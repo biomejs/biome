@@ -6,6 +6,7 @@ use rmcp::service::RunningService;
 use rmcp::{RoleClient, ServiceExt};
 use serde_json::{Value, json};
 use std::pin::pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Waker};
 use std::time::Duration;
 use tokio::io::{DuplexStream, ReadHalf, WriteHalf, duplex, split};
@@ -48,8 +49,18 @@ fn connect(daemon: &Arc<Daemon>) -> (DuplexStream, JoinHandle<()>) {
     (client, task)
 }
 
+/// Returns a new empty directory for an agent to start in. The session indexes
+/// and watches its working directory, so each test gets its own directory with
+/// nothing in it.
 fn working_directory() -> Utf8PathBuf {
-    Utf8PathBuf::from_path_buf(std::env::temp_dir()).expect("the temporary directory is UTF-8")
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "biome-daemon-tests-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&path).expect("the temporary directory should be writable");
+    Utf8PathBuf::from_path_buf(path).expect("the temporary directory is UTF-8")
 }
 
 type Agent = RunningService<RoleClient, ()>;
@@ -147,11 +158,8 @@ async fn an_agent_completes_the_handshake_through_the_daemon() {
     assert_eq!(server_info.version, biome_configuration::VERSION);
     assert!(info.instructions.is_some());
     let tools = agent.list_tools(None).await.unwrap();
-    assert!(
-        tools.tools.is_empty(),
-        "unexpected tools: {:?}",
-        tools.tools
-    );
+    let names: Vec<_> = tools.tools.iter().map(|tool| tool.name.as_ref()).collect();
+    assert_eq!(names, ["search"]);
 
     agent.cancel().await.unwrap();
     task.await.unwrap();
@@ -341,12 +349,10 @@ fn the_reply_is_a_line_of_json() {
 
 #[test]
 fn the_greeting_carries_the_working_directory() {
-    let line = greeting_v1(working_directory()).to_line().unwrap();
+    let cwd = working_directory();
+    let line = greeting_v1(cwd.clone()).to_line().unwrap();
 
-    assert_eq!(
-        FirstLine::parse(&line),
-        FirstLine::Mcp(greeting_v1(working_directory()))
-    );
+    assert_eq!(FirstLine::parse(&line), FirstLine::Mcp(greeting_v1(cwd)));
 }
 
 #[test]

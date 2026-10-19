@@ -34,8 +34,8 @@ pub use diagnostics::{TransportError, WorkspaceError, extension_error};
 #[cfg(feature = "lang_js")]
 pub use file_handlers::JsFormatterSettings;
 pub use scanner::{
-    ScanProgress, ScanWait, Watcher, WatcherInstruction, WatcherKind, WatcherOptions,
-    watcher_options,
+    ScanProgress, ScanWait, Watcher, WatcherInstruction, WatcherInstructionChannel, WatcherKind,
+    WatcherOptions, watcher_options,
 };
 pub use workspace::{LocalWorkspace, Workspace, WorkspaceServer};
 
