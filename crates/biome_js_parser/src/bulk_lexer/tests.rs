@@ -204,6 +204,24 @@ fn whitespace_and_line_breaks() {
 }
 
 #[test]
+fn chunks_without_gaps_between_starts() {
+    // Every byte starts a token, so that the chunks of 1024 bytes hold as many as they can.
+    // Checking every length with all options takes minutes under Miri, so only one full chunk is
+    // checked there.
+    let (lengths, options): (&[_], &[_]) = if cfg!(miri) {
+        (&[1024], &[JS])
+    } else {
+        (&[1023, 1024, 1025, 2048], &[JS, TS, JSX, TSX])
+    };
+    for &len in lengths {
+        for &options in options {
+            check_with(&";".repeat(len), options);
+            check_with(&"\n".repeat(len), options);
+        }
+    }
+}
+
+#[test]
 fn operators() {
     check_at_block_boundaries(
         "a!==b!=c!d===e==f=>g=h&&=i&&j&=k&l||=m||n|=o|p??=q??r?.s?.5:t?u**=v**w*=x*y",
