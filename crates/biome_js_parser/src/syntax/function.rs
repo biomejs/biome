@@ -762,8 +762,8 @@ fn token_after_parenthesized_group(p: &mut JsParser, start_offset: usize) -> JsS
 /// like [token_after_parenthesized_group], or `None` if the parser may end the group elsewhere.
 ///
 /// Returns `None` for a group that contains:
-/// - a `/` that may start a regex, a template, or in JSX a `<` that may start an element, because
-///   lookahead doesn't lex what follows them as the parser will.
+/// - a regex or a `/`, a template, or in JSX a `<` that may start an element, because lookahead
+///   may lex them, and what follows them, differently than the parser will.
 /// - `=>`, because a parameter list that ends early, right after an inner `)` that a `=>` follows,
 ///   still makes an arrow function head.
 /// - an error token, because it shows that the group is already malformed.
@@ -794,7 +794,14 @@ fn token_after_scannable_group(p: &mut JsParser, start_offset: usize) -> Option<
                     return Some(p.nth(offset + 1));
                 }
             }
-            T![/] | T![/=] | T![=>] | T![class] | BACKTICK | ERROR_TOKEN | EOF => return None,
+            T![/]
+            | T![/=]
+            | JS_REGEX_LITERAL
+            | T![=>]
+            | T![class]
+            | BACKTICK
+            | ERROR_TOKEN
+            | EOF => return None,
             T![<] if jsx => return None,
             _ => {}
         }
