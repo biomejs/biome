@@ -20,8 +20,7 @@ pub(crate) fn has_live() -> bool {
 ///
 /// Stands in for a `&'a GreenTrivia` and is `Copy` like one. A copy is another
 /// borrow of the same trivia, not a new owner: it leaves the reference count
-/// alone and can't outlive `'a`. [Self::to_owned] returns an owned
-/// [GreenTrivia].
+/// alone and can't outlive `'a`.
 #[derive(Clone, Copy)]
 pub(crate) struct GreenTriviaRef<'a> {
     ptr: Option<ThinArcBorrow<'a, GreenTriviaHead, TriviaPiece>>,
@@ -33,14 +32,6 @@ impl<'a> GreenTriviaRef<'a> {
         match self.ptr {
             None => &[],
             Some(ptr) => ptr.slice(),
-        }
-    }
-
-    /// Returns an owned handle to the trivia, incrementing its reference count.
-    #[inline]
-    pub(crate) fn to_owned(self) -> GreenTrivia {
-        GreenTrivia {
-            ptr: self.ptr.map(ThinArcBorrow::to_owned),
         }
     }
 
@@ -182,10 +173,24 @@ impl GreenTrivia {
     /// Returns a null pointer for [Self::empty], which has no allocation.
     /// Every other trivia returns a non-null pointer, including one that
     /// [Self::new] created from no pieces. A non-null pointer carries a
-    /// reference that is never released.
+    /// reference that leaks unless the pointer is passed to [Self::from_raw]
+    /// exactly once.
     pub(crate) fn into_raw(self) -> *mut () {
         self.ptr
             .map_or_else(ptr::null_mut, |ptr| ptr.into_raw().as_ptr())
+    }
+
+    /// Reconstructs the trivia from a pointer returned by [Self::into_raw].
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must come from [Self::into_raw], and each call to
+    /// [Self::into_raw] allows a single call to this function.
+    pub(crate) unsafe fn from_raw(ptr: *mut ()) -> Self {
+        Self {
+            // SAFETY: Guaranteed by the caller.
+            ptr: ptr::NonNull::new(ptr).map(|ptr| unsafe { ThinArc::from_raw(ptr) }),
+        }
     }
 }
 
