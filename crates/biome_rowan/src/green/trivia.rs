@@ -1,6 +1,6 @@
 use crate::TriviaPiece;
 use crate::arc::{ThinArc, ThinArcBorrow};
-use crate::green::GreenElementFlags;
+use crate::green::{GreenArena, GreenElementFlags};
 use biome_text_size::TextSize;
 use std::fmt::Formatter;
 use std::{fmt, ptr};
@@ -102,15 +102,41 @@ impl GreenTrivia {
         I: IntoIterator<Item = TriviaPiece>,
         I::IntoIter: ExactSizeIterator,
     {
-        let data = ThinArc::from_header_and_iter(
-            GreenTriviaHead {
-                #[cfg(feature = "countme")]
-                _c: countme::Count::new(),
-            },
-            pieces.into_iter(),
-        );
+        // SAFETY: there's no arena.
+        unsafe { Self::new_in(pieces, None) }
+    }
+
+    /// Creates a trivia, in `arena` if there is one.
+    ///
+    /// # Safety
+    /// As [GreenArena::alloc], if there is an arena.
+    pub(crate) unsafe fn new_in<I>(pieces: I, arena: Option<&GreenArena>) -> Self
+    where
+        I: IntoIterator<Item = TriviaPiece>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let head = GreenTriviaHead {
+            #[cfg(feature = "countme")]
+            _c: countme::Count::new(),
+        };
+        // SAFETY: the caller upholds the requirements of the arena.
+        let data = unsafe {
+            ThinArc::from_header_and_iter_with_in(head, pieces.into_iter(), |_, piece| piece, arena)
+        };
+        #[cfg(feature = "countme")]
+        if let Some(arena) = arena {
+            // SAFETY: the caller upholds the requirements of the arena, and the trivia never
+            // drops its count, as it's in the arena.
+            unsafe { arena.adopt_count(super::arena::duplicate(&data.header._c)) };
+        }
 
         Self { ptr: Some(data) }
+    }
+
+    /// The count field of the trivia, see [ThinArc::count_field], unless it's empty.
+    #[inline]
+    pub(crate) fn count_field(&self) -> Option<usize> {
+        self.ptr.as_ref().map(ThinArc::count_field)
     }
 
     /// Creates an empty trivia
@@ -156,24 +182,10 @@ impl GreenTrivia {
     /// Returns a null pointer for [Self::empty], which has no allocation.
     /// Every other trivia returns a non-null pointer, including one that
     /// [Self::new] created from no pieces. A non-null pointer carries a
-    /// reference that leaks unless the pointer is passed to [Self::from_raw]
-    /// exactly once.
+    /// reference that is never released.
     pub(crate) fn into_raw(self) -> *mut () {
         self.ptr
             .map_or_else(ptr::null_mut, |ptr| ptr.into_raw().as_ptr())
-    }
-
-    /// Reconstructs the trivia from a pointer returned by [Self::into_raw].
-    ///
-    /// # Safety
-    ///
-    /// `ptr` must come from [Self::into_raw], and each call to
-    /// [Self::into_raw] allows a single call to this function.
-    pub(crate) unsafe fn from_raw(ptr: *mut ()) -> Self {
-        Self {
-            // SAFETY: Guaranteed by the caller.
-            ptr: ptr::NonNull::new(ptr).map(|ptr| unsafe { ThinArc::from_raw(ptr) }),
-        }
     }
 }
 
