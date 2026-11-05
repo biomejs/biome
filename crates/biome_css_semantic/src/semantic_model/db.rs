@@ -129,7 +129,7 @@ pub fn css_property_definitions_from_model(model: &SemanticModel) -> Vec<CssProp
             model
                 .custom_property_prefixes()
                 .map(|(prefix, range)| CssPropertyDefinition {
-                    name: CssPropertyDefinitionName::AuthoredPrefix(prefix.to_string().into()),
+                    name: CssPropertyDefinitionName::AuthoredPrefix(prefix.clone()),
                     range,
                     range_is_host: false,
                     globally_scoped: false,
