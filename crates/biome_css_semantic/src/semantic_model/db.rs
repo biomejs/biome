@@ -22,6 +22,9 @@ pub struct CssPropertyDefinition {
 enum CssPropertyDefinitionName {
     /// A name written in the stylesheet, including the leading `--`.
     Authored(TokenText),
+    /// The part of an interpolated SCSS name before its first interpolation, such as `--color-` for
+    /// `--color-#{$name}`. It can define any custom property that starts with it.
+    AuthoredPrefix(Text),
     /// A name supplied by the embedding host, without the leading `--`.
     Synthetic(Text),
 }
@@ -32,6 +35,9 @@ impl CssPropertyDefinition {
         match &self.name {
             CssPropertyDefinitionName::Authored(authored) => {
                 decode_css_identifier(authored.text()) == name
+            }
+            CssPropertyDefinitionName::AuthoredPrefix(prefix) => {
+                name.starts_with(decode_css_identifier(prefix.text()).as_ref())
             }
             CssPropertyDefinitionName::Synthetic(synthetic) => name
                 .strip_prefix("--")
@@ -117,6 +123,16 @@ pub fn css_property_definitions_from_model(model: &SemanticModel) -> Vec<CssProp
                     range: property.range(),
                     range_is_host: false,
                     globally_scoped: true,
+                }),
+        )
+        .chain(
+            model
+                .custom_property_prefixes()
+                .map(|(prefix, range)| CssPropertyDefinition {
+                    name: CssPropertyDefinitionName::AuthoredPrefix(prefix.to_string().into()),
+                    range,
+                    range_is_host: false,
+                    globally_scoped: false,
                 }),
         )
         .chain(model.synthetic_custom_properties().iter().map(|property| {
