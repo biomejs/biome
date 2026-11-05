@@ -3989,6 +3989,11 @@ export interface Nursery {
 	 */
 	noVueRestrictedCallAfterAwait?: NoVueRestrictedCallAfterAwaitConfiguration;
 	/**
+	 * Disallow configured options in Vue components.
+	 * See https://biomejs.dev/linter/rules/no-vue-restricted-component-options
+	 */
+	noVueRestrictedComponentOptions?: NoVueRestrictedComponentOptionsConfiguration;
+	/**
 	 * Disallow configured event listeners in v-on directives.
 	 * See https://biomejs.dev/linter/rules/no-vue-restricted-v-on
 	 */
@@ -7635,6 +7640,9 @@ export type NoVueRequiredPropWithDefaultConfiguration =
 export type NoVueRestrictedCallAfterAwaitConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoVueRestrictedCallAfterAwaitOptions;
+export type NoVueRestrictedComponentOptionsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoVueRestrictedComponentOptionsOptions;
 export type NoVueRestrictedVOnConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoVueRestrictedVOnOptions;
@@ -11310,6 +11318,10 @@ export interface RuleWithNoVueRestrictedCallAfterAwaitOptions {
 	level: RulePlainConfiguration;
 	options?: NoVueRestrictedCallAfterAwaitOptions;
 }
+export interface RuleWithNoVueRestrictedComponentOptionsOptions {
+	level: RulePlainConfiguration;
+	options?: NoVueRestrictedComponentOptionsOptions;
+}
 export interface RuleWithNoVueRestrictedVOnOptions {
 	level: RulePlainConfiguration;
 	options?: NoVueRestrictedVOnOptions;
@@ -14779,6 +14791,12 @@ export interface NoVueRestrictedCallAfterAwaitOptions {
 	 */
 	functions?: RestrictedFunction[];
 }
+export interface NoVueRestrictedComponentOptionsOptions {
+	/**
+	 * Component options that must not be used. Defaults to an empty list.
+	 */
+	componentOptions?: RestrictedComponentOption[];
+}
 export interface NoVueRestrictedVOnOptions {
 	/**
 	 * Event listeners to restrict.
@@ -16292,6 +16310,13 @@ export interface RestrictedFunction {
 	 */
 	path?: RestrictedFunctionPath;
 }
+/**
+ * A component option that must not be used: either its path alone, or its
+ * path with a custom message.
+ */
+export type RestrictedComponentOption =
+	| ComponentOptionPath
+	| RestrictedComponentOptionWithMessage;
 export interface RestrictedVOnListener {
 	/**
 	 * The element or component name the entry applies to, such as `"MyButton"`.
@@ -16489,6 +16514,21 @@ export interface TailwindRestrictionOptions {
 }
 export type TailwindAllowedComponents = string | string[];
 export type RestrictedFunctionPath = string | string[];
+/**
+ * The name of a component option, or the list of property names that leads
+ * to it. The name `*` matches any property.
+ */
+export type ComponentOptionPath = string | string[];
+export interface RestrictedComponentOptionWithMessage {
+	/**
+	 * The message to show in place of the default message.
+	 */
+	message?: string;
+	/**
+	 * The name of the option, or the list of property names that leads to it.
+	 */
+	name: ComponentOptionPath;
+}
 export interface PathOptions {
 	/**
 	 * Names of the exported members that allowed to be not be used.
@@ -17123,6 +17163,7 @@ export type Category =
 	| "lint/nursery/noVueRefObjectReactivityLoss"
 	| "lint/nursery/noVueRequiredPropWithDefault"
 	| "lint/nursery/noVueRestrictedCallAfterAwait"
+	| "lint/nursery/noVueRestrictedComponentOptions"
 	| "lint/nursery/noVueRestrictedVOn"
 	| "lint/nursery/noVueRootVIf"
 	| "lint/nursery/noVueShadowNativeEvents"
