@@ -439,12 +439,12 @@ fn is_decimal_integer_name(name: &str) -> bool {
 ///   `source` is or inherits from, such as `at` of arrays or `cause` of
 ///   errors, because Biome's built-in types come from the ES2015 library
 ///   files.
-/// - The comparison of two instances of classes with the same contents is
-///   undetermined when Biome reaches the classes through different handles,
-///   or through a handle and without one, such as one class declared in each
-///   of two modules. TypeScript relates classes with private members only to
-///   themselves and their subclasses. Two such classes without handles, as
-///   in two namespaces of one module, can't be told from one class.
+/// - Two instances of classes with the same contents that Biome reaches
+///   through different handles, or through a handle and without one, such as
+///   one class declared in each of two modules, are undetermined, because
+///   TypeScript relates classes with private members only to themselves and
+///   their subclasses. Two such classes in two namespaces of one module are
+///   different classes, which are undetermined for the same reason.
 /// - A property of the type of an object literal or of an instance of a
 ///   class that is not built in can have the literal type of its
 ///   initializer, as `1` for `{ a: 1 }`, where TypeScript widens it to
@@ -573,17 +573,18 @@ pub(crate) fn instance_types<'db>(
 /// another type without a declaration, and none of these is derived from a
 /// class or an interface.
 ///
-/// Biome identifies a declaration by its collected contents, together with
-/// the handle that names it when Biome reaches it through one. Biome reaches
-/// a class declared in a module, or in a namespace that a module exports,
-/// through a handle. Two declarations with the same contents and different
+/// Biome identifies a declaration by the contents that it collects, which
+/// include the scope that the declaration opens in its module, together with
+/// the handle that names it when Biome reaches it through one, as for a class
+/// declared in a module or a namespace that a module exports. So two classes
+/// with the same members in two namespaces of one module are two
+/// declarations. Two declarations with the same contents and different
 /// handles, such as two identical classes in two modules, can't be told from
 /// one declaration that Biome reaches through two handles, so they give
-/// `None`. Two such declarations without handles, as in two namespaces of
-/// one module, count as one. A type that names an interface holds the
-/// interface itself, without a handle, so two interfaces with the same name,
-/// type parameters, `extends` clauses, and members count as one even when
-/// two modules declare them, where TypeScript tells them apart.
+/// `None`. A type that names an interface holds the interface itself,
+/// without a handle, so two interfaces with the same name, type parameters,
+/// `extends` clauses, and members count as one even when two modules declare
+/// them, where TypeScript tells them apart.
 ///
 /// Returns `None` when Biome can't tell: for a generic, an unresolved type,
 /// a parent that doesn't resolve, and when the walk exceeds its work limit.
@@ -3887,11 +3888,12 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         result
     }
 
-    /// Returns whether `a` and `b` are the same declaration, which they are
-    /// when they have the same contents, or `None` when they also have
-    /// different handles. [`is_derived_from`] explains why. Normalization can
-    /// intern a second copy of a built-in class, so built-in classes are also
-    /// compared by name.
+    /// Returns whether `a` and `b` are the same declaration, as
+    /// [`is_derived_from`] identifies declarations, or `None` when they have
+    /// the same contents and different handles, as identical declarations in
+    /// two modules can, whose scopes may be equal. Normalization can intern a
+    /// second copy of a built-in class, so built-in classes are also compared
+    /// by name.
     fn is_same_declaration(&self, a: Declaration<'db>, b: Declaration<'db>) -> Option<bool> {
         let is_same = a.data == b.data
             || matches!(
