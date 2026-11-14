@@ -1,4 +1,4 @@
-use super::subjects::{identifier_key, literal_key, member_name_key, subject_of};
+use super::subjects::{identifier_key, index_key, literal_key, member_name_key, subject_of};
 use super::{FlowSubject, FlowSubjectId, FlowSubjectTable, PropertyKey};
 use crate::js_module_info::TsBindingReferenceExt;
 use biome_js_semantic::{Binding, JsDeclarationKind, SemanticModel};
@@ -947,7 +947,7 @@ impl Decomposer<'_, '_> {
                     }
                     index += 1;
                 }
-                let key = PropertyKey::Name(Text::from(index.to_string()));
+                let key = index_key(index)?;
                 (pattern_declarator(element.syntax())?, Some(key))
             }
             _ => return None,
@@ -2298,7 +2298,7 @@ mod tests {
     #[test]
     fn finding_the_index_of_a_held_element_spends_the_condition_budget() {
         for (holes, expected) in [
-            (100, vec!["value[100]~".to_owned()]),
+            (15, vec!["value[15]~".to_owned()]),
             (MAX_CONDITION_STEPS, vec![]),
         ] {
             let program = format!(
