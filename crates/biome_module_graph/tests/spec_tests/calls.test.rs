@@ -299,6 +299,7 @@ fn class_call_signatures_select_declared_returns() {
             Some(Text::from("Callable")),
             is_builtin,
             None,
+            0,
         ))
     };
     // The call signatures of a built-in class, such as the call signature of
