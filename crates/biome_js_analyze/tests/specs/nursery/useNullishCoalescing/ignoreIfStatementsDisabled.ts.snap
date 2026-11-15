@@ -1,0 +1,601 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: ignoreIfStatementsDisabled.ts
+---
+# Input
+```ts
+// Tests for `ignoreIfStatements: false`, the default, where `if` statements are checked.
+// The rule reports an `if` that only assigns to a nullish variable. It offers the `??=`
+// fix only when the test matches exactly the nullish values the type can hold. A single
+// strict check that misses one of them is not reported.
+
+declare let obj: { x: number } | null;
+declare let other: { x: number } | null;
+declare function makeObj(): { x: number };
+
+// Object-shaped annotations do not prove truthiness, so no safe fix is offered.
+if (!obj) {
+	obj = makeObj();
+}
+
+// The same uncertainty applies to a single-statement body. The assignment
+// above makes `obj` non-nullish, so this uses another variable.
+if (!other) other = makeObj();
+
+// loose null check: always safe to fix.
+declare let loose: string | null;
+if (loose == null) {
+	loose = 'default';
+}
+
+// compound strict check: always safe to fix.
+declare let compound: string | null;
+if (compound === null || compound === undefined) {
+	compound = 'default';
+}
+
+// `!str` on a string union: '' is falsy but not nullish, so report WITHOUT a fix.
+declare let str: string | null;
+if (!str) {
+	str = 'default';
+}
+
+// single strict check that misses undefined: not reported.
+declare let maybe: string | null | undefined;
+if (maybe === null) {
+	maybe = 'default';
+}
+
+// single strict `=== null` on a union without undefined: safe to fix.
+declare let onlyNull: string | null;
+if (onlyNull === null) {
+	onlyNull = 'default';
+}
+
+// `=== undefined` on a union without null: safe to fix.
+declare let onlyUndef: string | undefined;
+if (onlyUndef === undefined) {
+	onlyUndef = 'default';
+}
+
+// `=== undefined` on a union that also has null: not reported.
+declare let undefCheck: string | null | undefined;
+if (undefCheck === undefined) {
+	undefCheck = 'default';
+}
+
+// reversed operand order: safe to fix.
+declare let reversed: string | null;
+if (null == reversed) {
+	reversed = 'default';
+}
+
+// vacuous compound (same literal twice) still misses undefined: not reported.
+declare let vacuous: string | null | undefined;
+if (vacuous === null || vacuous === null) {
+	vacuous = 'default';
+}
+
+// optional property that also accepts null: `=== null` misses undefined, not reported.
+declare let input: { fruits?: string[] | null };
+if (input.fruits === null) {
+	input.fruits = [];
+}
+
+// static member subject: safe to fix.
+declare let rec: { a: number | null };
+if (rec.a == null) {
+	rec.a = 1;
+}
+
+// computed member subject: safe to fix.
+declare let rec2: { a: number | null };
+if (rec2['a'] == null) {
+	rec2['a'] = 1;
+}
+
+// computed member subject with interior whitespace vs. the assignment: still the
+// same reference, safe to fix.
+declare let rec3: { a: number | null };
+if (rec3[ 'a' ] == null) {
+	rec3['a'] = 1;
+}
+
+// member subject with a side-effecting object: report WITHOUT a fix, since the
+// original evaluates `getRec()` twice but `??=` would evaluate it once.
+declare function getRec(): { a: number | null };
+if (getRec().a == null) {
+	getRec().a = 1;
+}
+
+// computed member on a side-effecting object: report WITHOUT a fix.
+if (getRec()['a'] == null) {
+	getRec()['a'] = 1;
+}
+
+// inner comment would be dropped by the rewrite: report WITHOUT a fix.
+declare let commented: string | null;
+if (commented == null) {
+	// keep me
+	commented = 'default';
+}
+
+// Negative: else branch present.
+declare let withElse: { x: number } | null;
+if (!withElse) {
+	withElse = makeObj();
+} else {
+	withElse = makeObj();
+}
+
+// Negative: subject is not nullish.
+declare let notNullish: { x: number };
+if (!notNullish) {
+	notNullish = makeObj();
+}
+
+// Negative: more than one statement in the body.
+declare let multi: { x: number } | null;
+if (!multi) {
+	multi = makeObj();
+	sideEffect();
+}
+
+// Negative: a ||= body is left to the operator logic, so the if is not reported twice.
+declare let assign: { x: number } | null;
+if (!assign) {
+	assign ||= makeObj();
+}
+
+// Negative: the test checks a different reference than the body assigns.
+declare let mismatchA: { x: number } | null;
+declare let mismatchB: { x: number } | null;
+if (!mismatchA) {
+	mismatchB = makeObj();
+}
+
+declare function sideEffect(): void;
+
+```
+
+# Diagnostics
+```
+ignoreIfStatementsDisabled.ts:11:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    10 │ // Object-shaped annotations do not prove truthiness, so no safe fix is offered.
+  > 11 │ if (!obj) {
+       │ ^^^^^^^^^^^
+  > 12 │ 	obj = makeObj();
+  > 13 │ }
+       │ ^
+    14 │ 
+    15 │ // The same uncertainty applies to a single-statement body. The assignment
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:17:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    15 │ // The same uncertainty applies to a single-statement body. The assignment
+    16 │ // above makes `obj` non-nullish, so this uses another variable.
+  > 17 │ if (!other) other = makeObj();
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ 
+    19 │ // loose null check: always safe to fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:21:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    19 │ // loose null check: always safe to fix.
+    20 │ declare let loose: string | null;
+  > 21 │ if (loose == null) {
+       │ ^^^^^^^^^^^^^^^^^^^^
+  > 22 │ 	loose = 'default';
+  > 23 │ }
+       │ ^
+    24 │ 
+    25 │ // compound strict check: always safe to fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     19  19 │   // loose null check: always safe to fix.
+     20  20 │   declare let loose: string | null;
+     21     │ - if·(loose·==·null)·{
+     22     │ - → loose·=·'default';
+     23     │ - }
+         21 │ + loose·??=·'default';
+     24  22 │   
+     25  23 │   // compound strict check: always safe to fix.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:27:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    25 │ // compound strict check: always safe to fix.
+    26 │ declare let compound: string | null;
+  > 27 │ if (compound === null || compound === undefined) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 28 │ 	compound = 'default';
+  > 29 │ }
+       │ ^
+    30 │ 
+    31 │ // `!str` on a string union: '' is falsy but not nullish, so report WITHOUT a fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     25  25 │   // compound strict check: always safe to fix.
+     26  26 │   declare let compound: string | null;
+     27     │ - if·(compound·===·null·||·compound·===·undefined)·{
+     28     │ - → compound·=·'default';
+     29     │ - }
+         27 │ + compound·??=·'default';
+     30  28 │   
+     31  29 │   // `!str` on a string union: '' is falsy but not nullish, so report WITHOUT a fix.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:33:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    31 │ // `!str` on a string union: '' is falsy but not nullish, so report WITHOUT a fix.
+    32 │ declare let str: string | null;
+  > 33 │ if (!str) {
+       │ ^^^^^^^^^^^
+  > 34 │ 	str = 'default';
+  > 35 │ }
+       │ ^
+    36 │ 
+    37 │ // single strict check that misses undefined: not reported.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:45:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    43 │ // single strict `=== null` on a union without undefined: safe to fix.
+    44 │ declare let onlyNull: string | null;
+  > 45 │ if (onlyNull === null) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  > 46 │ 	onlyNull = 'default';
+  > 47 │ }
+       │ ^
+    48 │ 
+    49 │ // `=== undefined` on a union without null: safe to fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     43  43 │   // single strict `=== null` on a union without undefined: safe to fix.
+     44  44 │   declare let onlyNull: string | null;
+     45     │ - if·(onlyNull·===·null)·{
+     46     │ - → onlyNull·=·'default';
+     47     │ - }
+         45 │ + onlyNull·??=·'default';
+     48  46 │   
+     49  47 │   // `=== undefined` on a union without null: safe to fix.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:51:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    49 │ // `=== undefined` on a union without null: safe to fix.
+    50 │ declare let onlyUndef: string | undefined;
+  > 51 │ if (onlyUndef === undefined) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 52 │ 	onlyUndef = 'default';
+  > 53 │ }
+       │ ^
+    54 │ 
+    55 │ // `=== undefined` on a union that also has null: not reported.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     49  49 │   // `=== undefined` on a union without null: safe to fix.
+     50  50 │   declare let onlyUndef: string | undefined;
+     51     │ - if·(onlyUndef·===·undefined)·{
+     52     │ - → onlyUndef·=·'default';
+     53     │ - }
+         51 │ + onlyUndef·??=·'default';
+     54  52 │   
+     55  53 │   // `=== undefined` on a union that also has null: not reported.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:63:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    61 │ // reversed operand order: safe to fix.
+    62 │ declare let reversed: string | null;
+  > 63 │ if (null == reversed) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+  > 64 │ 	reversed = 'default';
+  > 65 │ }
+       │ ^
+    66 │ 
+    67 │ // vacuous compound (same literal twice) still misses undefined: not reported.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     61  61 │   // reversed operand order: safe to fix.
+     62  62 │   declare let reversed: string | null;
+     63     │ - if·(null·==·reversed)·{
+     64     │ - → reversed·=·'default';
+     65     │ - }
+         63 │ + reversed·??=·'default';
+     66  64 │   
+     67  65 │   // vacuous compound (same literal twice) still misses undefined: not reported.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:81:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    79 │ // static member subject: safe to fix.
+    80 │ declare let rec: { a: number | null };
+  > 81 │ if (rec.a == null) {
+       │ ^^^^^^^^^^^^^^^^^^^^
+  > 82 │ 	rec.a = 1;
+  > 83 │ }
+       │ ^
+    84 │ 
+    85 │ // computed member subject: safe to fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     79  79 │   // static member subject: safe to fix.
+     80  80 │   declare let rec: { a: number | null };
+     81     │ - if·(rec.a·==·null)·{
+     82     │ - → rec.a·=·1;
+     83     │ - }
+         81 │ + rec.a·??=·1;
+     84  82 │   
+     85  83 │   // computed member subject: safe to fix.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:87:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    85 │ // computed member subject: safe to fix.
+    86 │ declare let rec2: { a: number | null };
+  > 87 │ if (rec2['a'] == null) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  > 88 │ 	rec2['a'] = 1;
+  > 89 │ }
+       │ ^
+    90 │ 
+    91 │ // computed member subject with interior whitespace vs. the assignment: still the
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     85  85 │   // computed member subject: safe to fix.
+     86  86 │   declare let rec2: { a: number | null };
+     87     │ - if·(rec2['a']·==·null)·{
+     88     │ - → rec2['a']·=·1;
+     89     │ - }
+         87 │ + rec2['a']·??=·1;
+     90  88 │   
+     91  89 │   // computed member subject with interior whitespace vs. the assignment: still the
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:94:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    92 │ // same reference, safe to fix.
+    93 │ declare let rec3: { a: number | null };
+  > 94 │ if (rec3[ 'a' ] == null) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 95 │ 	rec3['a'] = 1;
+  > 96 │ }
+       │ ^
+    97 │ 
+    98 │ // member subject with a side-effecting object: report WITHOUT a fix, since the
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+     92  92 │   // same reference, safe to fix.
+     93  93 │   declare let rec3: { a: number | null };
+     94     │ - if·(rec3[·'a'·]·==·null)·{
+     95     │ - → rec3['a']·=·1;
+     96     │ - }
+         94 │ + rec3['a']·??=·1;
+     97  95 │   
+     98  96 │   // member subject with a side-effecting object: report WITHOUT a fix, since the
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:101:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+     99 │ // original evaluates `getRec()` twice but `??=` would evaluate it once.
+    100 │ declare function getRec(): { a: number | null };
+  > 101 │ if (getRec().a == null) {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 102 │ 	getRec().a = 1;
+  > 103 │ }
+        │ ^
+    104 │ 
+    105 │ // computed member on a side-effecting object: report WITHOUT a fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:106:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    105 │ // computed member on a side-effecting object: report WITHOUT a fix.
+  > 106 │ if (getRec()['a'] == null) {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 107 │ 	getRec()['a'] = 1;
+  > 108 │ }
+        │ ^
+    109 │ 
+    110 │ // inner comment would be dropped by the rewrite: report WITHOUT a fix.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:112:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of an if statement for nullish assignment.
+  
+    110 │ // inner comment would be dropped by the rewrite: report WITHOUT a fix.
+    111 │ declare let commented: string | null;
+  > 112 │ if (commented == null) {
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  > 113 │ 	// keep me
+  > 114 │ 	commented = 'default';
+  > 115 │ }
+        │ ^
+    116 │ 
+    117 │ // Negative: else branch present.
+  
+  i This if statement only assigns when the variable is nullish, which ??= expresses directly.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreIfStatementsDisabled.ts:141:9 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    139 │ declare let assign: { x: number } | null;
+    140 │ if (!assign) {
+  > 141 │ 	assign ||= makeObj();
+        │ 	       ^^^
+    142 │ }
+    143 │ 
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
