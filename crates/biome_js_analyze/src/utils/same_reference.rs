@@ -1,6 +1,6 @@
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, AnyJsName,
-    AnyJsTemplateElement, JsNumberLiteralExpression,
+    AnyJsOptionalChainExpression, AnyJsTemplateElement, JsNumberLiteralExpression,
     numbers::{canonicalize_js_bigint_literal, parse_js_number_with_single_rounding},
     unescape_js_string,
 };
@@ -12,16 +12,98 @@ use biome_rowan::{AstNode, Text, TokenText};
 /// Parentheses and the TypeScript syntax removed by [`AnyJsExpression::omit_type_wrappers`]
 /// are ignored, so `f<T>` matches `f`. Properties are compared by name,
 /// so `a.b`, `a["b"]`, and ``a[`b`]`` match, and so do `a[0]` and `a["0"]`. Optional
-/// chaining (`?.`) must appear at the same places on both sides.
+/// chaining (`?.`) must appear at the same places on both sides, and so must parentheses that
+/// end an optional chain: `(a?.b).c` doesn't match `a?.b.c`, since it throws when `a` is
+/// nullish.
 ///
 /// Calls never match, since each call can return a different value. Regular expression
 /// literals never match, since each one creates a new object.
 ///
 /// Returns `None` if the syntax tree is incomplete.
 pub(crate) fn is_same_reference(left: AnyJsExpression, right: AnyJsExpression) -> Option<bool> {
-    let mut expressions = vec![(left, right)];
+    are_same_references(vec![(left, right, OptionalChaining::MustMatch)])
+}
 
-    while let Some((left, right)) = expressions.pop() {
+/// Returns whether `left` and `right` read the same value, like [`is_same_reference`], but
+/// optional chaining may appear at different places, so `a?.b.c`, `a.b?.c`, `(a?.b).c`, and
+/// `a.b.c` all match. Computed properties are still compared like [`is_same_reference`], so
+/// `a[b?.c]` doesn't match `a[b.c]`.
+///
+/// Returns `None` if the syntax tree is incomplete.
+pub(crate) fn is_equivalent_reference(
+    left: AnyJsExpression,
+    right: AnyJsExpression,
+) -> Option<bool> {
+    are_same_references(vec![(left, right, OptionalChaining::Ignored)])
+}
+
+/// Returns whether `expression` reads the variable or property that `target` assigns,
+/// comparing them like [`is_equivalent_reference`].
+///
+/// Parentheses around `target` are ignored, so `(a.b) = c` assigns the property that `a?.b`
+/// reads. Targets other than a variable or a property, such as destructuring patterns and
+/// TypeScript assertions, never match.
+///
+/// Returns `None` if the syntax tree is incomplete.
+pub(crate) fn is_equivalent_assignment(
+    target: AnyJsAssignment,
+    expression: AnyJsExpression,
+) -> Option<bool> {
+    let expression = expression.omit_type_wrappers()?;
+
+    let (target_object, target_key, member) = match (
+        target.omit_parentheses(),
+        &expression,
+        AnyJsMemberExpression::cast_ref(expression.syntax()),
+    ) {
+        (
+            AnyJsAssignment::JsIdentifierAssignment(target),
+            AnyJsExpression::JsIdentifierExpression(expression),
+            _,
+        ) => {
+            return Some(
+                target.name_token().ok()?.text_trimmed()
+                    == expression.name().ok()?.value_token().ok()?.text_trimmed(),
+            );
+        }
+        (AnyJsAssignment::JsStaticMemberAssignment(target), _, Some(member)) => (
+            target.object().ok()?,
+            name_key(target.member().ok()?)?,
+            member,
+        ),
+        (AnyJsAssignment::JsComputedMemberAssignment(target), _, Some(member)) => (
+            target.object().ok()?,
+            computed_key(target.member().ok()?)?,
+            member,
+        ),
+        _ => return Some(false),
+    };
+
+    let mut expressions = vec![(
+        target_object,
+        member.object().ok()?,
+        OptionalChaining::Ignored,
+    )];
+    if !push_same_key(target_key, member_key(&member)?, &mut expressions) {
+        return Some(false);
+    }
+    are_same_references(expressions)
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum OptionalChaining {
+    /// `?.` must appear at the same places on both sides.
+    MustMatch,
+    /// `?.` may appear anywhere on either side.
+    Ignored,
+}
+
+/// Returns whether every pair in `expressions` reads the same value, comparing optional
+/// chaining as the pair specifies, or `None` if the syntax tree is incomplete.
+fn are_same_references(
+    mut expressions: Vec<(AnyJsExpression, AnyJsExpression, OptionalChaining)>,
+) -> Option<bool> {
+    while let Some((left, right, optional_chaining)) = expressions.pop() {
         let left = left.omit_type_wrappers()?;
         let right = right.omit_type_wrappers()?;
 
@@ -53,13 +135,18 @@ pub(crate) fn is_same_reference(left: AnyJsExpression, right: AnyJsExpression) -
                 ) else {
                     return Some(false);
                 };
-                if is_optional_member(&left) != is_optional_member(&right) {
+                let (left_object, right_object) = (left.object().ok()?, right.object().ok()?);
+                if optional_chaining == OptionalChaining::MustMatch
+                    && (is_optional_member(&left) != is_optional_member(&right)
+                        || ends_optional_chain(&left_object)?
+                            != ends_optional_chain(&right_object)?)
+                {
                     return Some(false);
                 }
                 if !push_same_key(member_key(&left)?, member_key(&right)?, &mut expressions) {
                     return Some(false);
                 }
-                expressions.push((left.object().ok()?, right.object().ok()?));
+                expressions.push((left_object, right_object, optional_chaining));
             }
         }
     }
@@ -114,38 +201,73 @@ pub(crate) fn is_same_assignment_target(
     let Some(reference) = AnyJsMemberExpression::cast(reference.into_syntax()) else {
         return Some(false);
     };
-    if is_optional_member(&reference) {
+    let reference_object = reference.object().ok()?;
+    if is_optional_member(&reference)
+        || ends_optional_chain(&target_object)? != ends_optional_chain(&reference_object)?
+    {
         return Some(false);
     }
-    let mut expressions = Vec::new();
+    let mut expressions = vec![(target_object, reference_object, OptionalChaining::MustMatch)];
     if !push_same_key(target_key, member_key(&reference)?, &mut expressions) {
         return Some(false);
     }
-    expressions.push((target_object, reference.object().ok()?));
-    for (left, right) in expressions {
-        if !is_same_reference(left, right)? {
-            return Some(false);
-        }
-    }
-    Some(true)
+    are_same_references(expressions)
 }
 
 /// Returns `false` if `left` and `right` are different properties. Otherwise returns `true`,
 /// and if both are computed, pushes them to `expressions` to be compared next.
+///
+/// Computed properties are compared with [`OptionalChaining::MustMatch`]: a property name is
+/// evaluated every time the member is read, so `a[b.c]` throws when `b` is nullish even after
+/// `a[b?.c]` was checked.
 fn push_same_key(
     left: MemberKey,
     right: MemberKey,
-    expressions: &mut Vec<(AnyJsExpression, AnyJsExpression)>,
+    expressions: &mut Vec<(AnyJsExpression, AnyJsExpression, OptionalChaining)>,
 ) -> bool {
     match (left, right) {
         (MemberKey::Static(left), MemberKey::Static(right))
         | (MemberKey::Private(left), MemberKey::Private(right)) => left == right,
         (MemberKey::Computed(left), MemberKey::Computed(right)) => {
-            expressions.push((left, right));
+            expressions.push((left, right, OptionalChaining::MustMatch));
             true
         }
         _ => false,
     }
+}
+
+/// Returns whether `object`, the object of a member access, is parenthesized and contains
+/// optional chaining (`?.`), as in `(a?.b).c`. The parentheses end the chain, so reading `.c`
+/// throws when `a` is nullish, while `a?.b.c` returns `undefined`. A non-null assertion
+/// doesn't end the chain, so `a?.b!.c` continues it.
+///
+/// Returns `None` if the syntax tree is incomplete.
+fn ends_optional_chain(object: &AnyJsExpression) -> Option<bool> {
+    let chain = omit_non_null_assertions(object.clone())?;
+    let inner = chain.clone().omit_type_wrappers()?;
+    if chain == inner {
+        return Some(false);
+    }
+    let mut link = inner;
+    loop {
+        let Some(member) = AnyJsOptionalChainExpression::cast(link.into_syntax()) else {
+            return Some(false);
+        };
+        if member.is_optional() {
+            return Some(true);
+        }
+        link = omit_non_null_assertions(member.object().ok()?)?;
+    }
+}
+
+/// Returns `expression` without the non-null assertions (`!`) around it.
+///
+/// Returns `None` if the syntax tree is incomplete.
+fn omit_non_null_assertions(mut expression: AnyJsExpression) -> Option<AnyJsExpression> {
+    while let AnyJsExpression::TsNonNullAssertionExpression(assertion) = expression {
+        expression = assertion.expression().ok()?;
+    }
+    Some(expression)
 }
 
 /// The property that a member expression reads.
@@ -305,4 +427,91 @@ pub(crate) fn string_value(text: TokenText) -> Option<Text> {
         }
     }
     Some(unescape_js_string(text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use biome_js_parser::{JsParserOptions, parse};
+    use biome_js_syntax::JsExpressionStatement;
+    use biome_languages::JsFileSource;
+
+    /// Returns the expressions of the first two statements of `source`.
+    fn parse_pair(source: &str) -> (AnyJsExpression, AnyJsExpression) {
+        let root = parse(source, JsFileSource::ts(), JsParserOptions::default()).tree();
+        let mut expressions = root
+            .syntax()
+            .descendants()
+            .filter_map(JsExpressionStatement::cast)
+            .map(|statement| statement.expression().unwrap());
+        (expressions.next().unwrap(), expressions.next().unwrap())
+    }
+
+    #[test]
+    fn compare_optional_chaining() {
+        // (source, is_same_reference, is_equivalent_reference)
+        const CASES: &[(&str, bool, bool)] = &[
+            ("a?.b.c; a?.b.c;", true, true),
+            ("a.b.c; a?.b.c;", false, true),
+            ("(a.b).c; a.b.c;", true, true),
+            ("(a?.b).c; (a?.b).c;", true, true),
+            ("(a?.b).c; a?.b.c;", false, true),
+            ("(a?.b as T).c; a?.b.c;", false, true),
+            ("(a?.b)!.c; a?.b.c;", false, true),
+            ("a?.b!.c; a?.b.c;", true, true),
+            ("(a?.b!.c).d; a?.b.c.d;", false, true),
+            ("(a!?.b!).c; a?.b.c;", false, true),
+            ("(a?.b); a?.b;", true, true),
+            ("a[b?.c]; a[b?.c];", true, true),
+            ("a[b?.c]; a[b.c];", false, false),
+            ("a?.[b.c]; a[b.c];", false, true),
+            ("a[(b?.c).d]; a[b?.c.d];", false, false),
+        ];
+        for (source, same, equivalent) in CASES {
+            let (left, right) = parse_pair(source);
+            assert_eq!(
+                is_same_reference(left.clone(), right.clone()),
+                Some(*same),
+                "is_same_reference: {source}"
+            );
+            assert_eq!(
+                is_equivalent_reference(left, right),
+                Some(*equivalent),
+                "is_equivalent_reference: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn compare_assignment_optional_chaining() {
+        // (source, is_same_assignment_target, is_equivalent_assignment)
+        const CASES: &[(&str, bool, bool)] = &[
+            ("a.b.c = 1; a.b.c;", true, true),
+            ("a.b.c = 1; a?.b.c;", false, true),
+            ("(a?.b).c = 1; (a?.b).c;", true, true),
+            ("(a?.b).c = 1; a?.b.c;", false, true),
+            ("(a?.b!.c).d = 1; a?.b.c.d;", false, true),
+            ("a[b?.c] = 1; a[b?.c];", true, true),
+            ("a[b.c] = 1; a[b?.c];", false, false),
+        ];
+        for (source, same, equivalent) in CASES {
+            let (assignment, reference) = parse_pair(source);
+            let target = assignment
+                .as_js_assignment_expression()
+                .unwrap()
+                .left()
+                .unwrap();
+            let target = AnyJsAssignment::cast(target.into_syntax()).unwrap();
+            assert_eq!(
+                is_same_assignment_target(target.clone(), reference.clone()),
+                Some(*same),
+                "is_same_assignment_target: {source}"
+            );
+            assert_eq!(
+                is_equivalent_assignment(target, reference),
+                Some(*equivalent),
+                "is_equivalent_assignment: {source}"
+            );
+        }
+    }
 }
