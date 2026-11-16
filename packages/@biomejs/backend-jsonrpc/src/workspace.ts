@@ -14375,15 +14375,15 @@ export type UseNextScriptForGoogleAnalyticsOptions = {};
  */
 export interface UseNullishCoalescingOptions {
 	/**
-	 * Whether to ignore `||` and `||=` whose value is passed to the global `Boolean()` function (default: `false`).
+	 * Whether to ignore `||` and `||=` passed to the global `Boolean()` function (default: `false`).
 	 */
 	ignoreBooleanCoercion?: boolean;
 	/**
-	 * Ignore `||` and `||=` whose value decides the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).
+	 * Ignore `||`, `||=`, and ternary expressions such as `x ? x : y` used as the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).
 	 */
 	ignoreConditionalTests?: boolean;
 	/**
-	 * Whether to ignore `if` statements that only assign to a nullish variable and could be rewritten as `??=` (default: `false`).
+	 * Whether to ignore `if` statements that check whether a variable or property is missing and only assign to it, since they can be rewritten as `??=` (default: `false`).
 	 */
 	ignoreIfStatements?: boolean;
 	/**
@@ -14391,11 +14391,11 @@ export interface UseNullishCoalescingOptions {
 	 */
 	ignoreMixedLogicalExpressions?: boolean;
 	/**
-	 * Whether to ignore `||` and `||=` operations whose non-nullish operand types are all primitives of the configured kinds. Accepts `true` for every primitive, or an object selecting `string`, `number`, `boolean`, `bigint` (default: none).
+	 * Whether to ignore checks for a falsy value, such as `x || y`, when the type of `x` includes a `string`, `number`, `boolean`, or `bigint`. Accepts `true` for all four, or an object that selects some of them. Values typed `any` or `unknown` are ignored too (default: none).
 	 */
 	ignorePrimitives?: IgnorePrimitives;
 	/**
-	 * Ignore ternary expressions that check for `null` or `undefined` (default: `false`).
+	 * Ignore ternary expressions that `??` can replace, such as `x !== null ? x : y` and `x ? x : y` (default: `false`).
 	 */
 	ignoreTernaryTests?: boolean;
 }

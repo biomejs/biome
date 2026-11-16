@@ -32,10 +32,14 @@ declare_lint_rule! {
     ///
     /// `??` only checks for `null` and `undefined`, while `||` checks for any falsy value
     /// including `0`, `''`, and `false`. The rule reports `||` and `||=` when type analysis
-    /// shows the left operand is possibly nullish. It also reports ternary expressions that
-    /// compare a value with `null` or `undefined` to pick a fallback. A strict comparison
-    /// with only one of `null` and `undefined` is reported only when the value cannot hold
-    /// the other one.
+    /// shows the left operand is possibly nullish. It also reports ternary expressions such
+    /// as `x !== null ? x : y` or `x ? x : y` that pick a fallback for a missing value. A
+    /// strict comparison with only one of `null` and `undefined` is reported only when the
+    /// value cannot hold the other one.
+    ///
+    /// A check for a falsy value, such as `x || y` or `if (!x)`, gets a fix only when `??`
+    /// picks the same value as `||`, for example when `x` is an array, a `Date`, or a
+    /// function.
     ///
     /// ## Examples
     ///
@@ -66,7 +70,12 @@ declare_lint_rule! {
     /// const value = x == null ? 'default' : x;
     /// ```
     ///
-    /// An `if` statement that checks whether a variable or property is nullish and only
+    /// ```ts,expect_diagnostic,file=invalid-ternary-truthiness.ts
+    /// declare const user: { name: string } | undefined;
+    /// const value = user ? user : { name: 'guest' };
+    /// ```
+    ///
+    /// An `if` statement that checks whether a variable or property is missing and only
     /// assigns to it is also reported, since it can be rewritten as `??=`.
     ///
     /// ```ts,expect_diagnostic,file=invalid-if-assignment.ts
@@ -100,8 +109,9 @@ declare_lint_rule! {
     ///
     /// Default: `true`
     ///
-    /// Ignore `||` and `||=` used as the test of an `if`, `while`, `for`, or `do-while`
-    /// statement or of a ternary expression. Set this to `false` to report them.
+    /// Ignore `||`, `||=`, and ternary expressions such as `x ? x : y` used as the test of an
+    /// `if`, `while`, `for`, or `do-while` statement or of a ternary expression. Set this to
+    /// `false` to report them.
     ///
     /// ```json,options
     /// {
@@ -131,8 +141,8 @@ declare_lint_rule! {
     ///
     /// Default: `false`
     ///
-    /// Ignore ternary expressions that compare a value with `null` or `undefined` and can be
-    /// replaced with `??`.
+    /// Ignore ternary expressions that can be replaced with `??`, such as
+    /// `x !== null ? x : y` and `x ? x : y`.
     ///
     /// ```json,options
     /// {
@@ -156,6 +166,11 @@ declare_lint_rule! {
     /// ```ts,use_options,file=valid-ternary-tests.ts
     /// declare const x: string | null;
     /// const value = x !== null ? x : 'default';
+    /// ```
+    ///
+    /// ```ts,use_options,file=valid-ternary-tests-truthiness.ts
+    /// declare const user: { name: string } | undefined;
+    /// const value = user ? user : { name: 'guest' };
     /// ```
     ///
     /// ### `ignoreMixedLogicalExpressions`
@@ -227,6 +242,14 @@ declare_lint_rule! {
     /// const value = maybeString || 'default';
     /// ```
     ///
+    /// A ternary expression passed to `Boolean()` is still reported.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-boolean-coercion-ternary.ts
+    /// declare const a: { name: string } | null;
+    /// declare const b: { name: string };
+    /// const r = Boolean(a ? a : b);
+    /// ```
+    ///
     /// #### Valid
     ///
     /// `||` and `||=` that are the argument of a `Boolean()` call are not reported.
@@ -241,9 +264,11 @@ declare_lint_rule! {
     ///
     /// Default: `none`
     ///
-    /// Ignore values whose type is a nullable `string`, `number`, `boolean`, or `bigint`. Set
-    /// this to `true` to ignore all four, or to an object such as `{ "string": true }` to
-    /// ignore only some of them.
+    /// Ignore checks for a falsy value, such as `x || y`, when the type of `x` includes a
+    /// `string`, `number`, `boolean`, or `bigint`. Set this to `true` to ignore all four, or
+    /// to an object such as `{ "string": true }` to ignore only some of them. Values typed
+    /// `any` or `unknown` are ignored too. Comparisons with `null` or `undefined` are still
+    /// reported.
     ///
     /// ```json,options
     /// {
@@ -262,6 +287,13 @@ declare_lint_rule! {
     /// const value = count || 0;
     /// ```
     ///
+    /// A comparison with `null` is reported even when its value is a `string`.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-primitives-comparison.ts
+    /// declare const name: string | null;
+    /// const value = name !== null ? name : 'default';
+    /// ```
+    ///
     /// #### Valid
     ///
     /// A `string` operand is not reported when `string` is ignored.
@@ -271,11 +303,18 @@ declare_lint_rule! {
     /// const value = name || 'default';
     /// ```
     ///
+    /// A union that includes a `string` is not reported either.
+    ///
+    /// ```ts,use_options,file=valid-primitives-union.ts
+    /// declare const id: string | number | null;
+    /// const value = id || 'default';
+    /// ```
+    ///
     /// ### `ignoreIfStatements`
     ///
     /// Default: `false`
     ///
-    /// Ignore `if` statements that check whether a variable or property is nullish and only
+    /// Ignore `if` statements that check whether a variable or property is missing and only
     /// assign to it, since they can be rewritten as `??=`.
     ///
     /// ```json,options
@@ -316,7 +355,6 @@ declare_lint_rule! {
         severity: Severity::Information,
         fix_kind: FixKind::Safe,
         domains: &[RuleDomain::Types],
-        issue_number: Some("8043"),
     }
 }
 
@@ -349,6 +387,7 @@ pub enum UseNullishCoalescingState {
         fallback: AnyJsExpression,
         /// Whether the consequent is the branch taken when `subject` is present.
         is_positive: bool,
+        is_truthiness_check: bool,
         can_fix: bool,
     },
     IfStatement {
@@ -356,6 +395,7 @@ pub enum UseNullishCoalescingState {
         /// The assigned variable or property, without parentheses.
         assignment_target: AnyJsAssignment,
         assignment_value: AnyJsExpression,
+        is_truthiness_check: bool,
         can_fix: bool,
     },
 }
@@ -405,6 +445,22 @@ impl Rule for UseNullishCoalescing {
                     "The "<Emphasis>"||="</Emphasis>" operator assigns when the left side is falsy, while "<Emphasis>"??="</Emphasis>" only assigns when it is null or undefined."
                 }),
             ),
+            UseNullishCoalescingState::Ternary {
+                test_range,
+                is_truthiness_check: true,
+                ..
+            } => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    *test_range,
+                    markup! {
+                        "Prefer "<Emphasis>"??"</Emphasis>" over a ternary expression checking for a falsy value."
+                    },
+                )
+                .note(markup! {
+                    <Emphasis>"??"</Emphasis>" only uses the fallback when the value is null or undefined."
+                }),
+            ),
             UseNullishCoalescingState::Ternary { test_range, .. } => Some(
                 RuleDiagnostic::new(
                     rule_category!(),
@@ -415,6 +471,22 @@ impl Rule for UseNullishCoalescing {
                 )
                 .note(markup! {
                     "A ternary expression that checks for "<Emphasis>"null"</Emphasis>" or "<Emphasis>"undefined"</Emphasis>" does what "<Emphasis>"??"</Emphasis>" does, but "<Emphasis>"??"</Emphasis>" is shorter and easier to read."
+                }),
+            ),
+            UseNullishCoalescingState::IfStatement {
+                if_range,
+                is_truthiness_check: true,
+                ..
+            } => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    *if_range,
+                    markup! {
+                        "Prefer "<Emphasis>"??="</Emphasis>" over an "<Emphasis>"if"</Emphasis>" statement that assigns when the value is falsy."
+                    },
+                )
+                .note(markup! {
+                    <Emphasis>"??="</Emphasis>" only assigns when the value is null or undefined."
                 }),
             ),
             UseNullishCoalescingState::IfStatement { if_range, .. } => Some(
@@ -570,6 +642,8 @@ enum Negation {
 
 /// A ternary or `if` test that decides whether a value is missing.
 enum NullishTest {
+    /// `x`, where `x` is a variable or a property.
+    Truthy(AnyJsExpression),
     /// `!x`, where `x` is a variable or a property.
     Falsy(AnyJsExpression),
     /// A comparison with `==`, `!=`, `===`, or `!==`, or two of them joined by `||` or `&&`.
@@ -587,6 +661,10 @@ impl NullishTest {
     /// or returns `None` for any other test. The tested value keeps its type wrappers, since
     /// they decide its type.
     fn from_test(test: AnyJsExpression) -> Option<Self> {
+        let test = test.omit_parentheses();
+        if is_variable_or_property(&test.clone().omit_type_wrappers()?) {
+            return Some(Self::Truthy(test));
+        }
         match test.omit_type_wrappers()? {
             AnyJsExpression::JsUnaryExpression(unary) => {
                 if unary.operator().ok()? != JsUnaryOperator::LogicalNot {
@@ -643,6 +721,7 @@ impl NullishTest {
     /// or the `if` body provides the fallback.
     fn is_true_when_missing(&self) -> bool {
         match self {
+            Self::Truthy(_) => false,
             Self::Falsy(_) => true,
             Self::Comparison { operator, .. } => matches!(
                 operator,
@@ -659,7 +738,7 @@ impl NullishTest {
         is_subject: impl Fn(&AnyJsExpression) -> bool,
     ) -> Option<NullishSubject> {
         let (operator, first, second) = match self {
-            Self::Falsy(expression) => {
+            Self::Truthy(expression) | Self::Falsy(expression) => {
                 return is_subject(&expression).then_some(NullishSubject {
                     expression,
                     check: NullishCheck::Truthiness,
@@ -719,7 +798,7 @@ struct NullishSubject {
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum NullishCheck {
-    /// `!x`, which also treats `0`, `''`, and `false` as missing.
+    /// `x` or `!x`, which also treat `0`, `''`, and `false` as missing.
     Truthiness,
     /// Covers both `null` and `undefined`: a loose comparison with either, or strict
     /// comparisons with both.
@@ -755,6 +834,9 @@ impl NullishLiteral {
     /// Whether a strict comparison with this literal catches every nullish variant of
     /// `ty`, or `None` when the type cannot be resolved.
     fn covers_nullish_variants_of(self, ty: InferredType) -> Option<bool> {
+        if ty.includes_any_or_unknown_keyword() {
+            return Some(false);
+        }
         let misses_a_variant = match self {
             Self::Null => ty.has_undefined_variant()?,
             Self::Undefined => ty.has_null_variant()?,
@@ -783,8 +865,12 @@ fn run_logical_or(
         return None;
     }
 
-    let left_ty = ctx.type_of_expression(&logical.left().ok()?)?;
-    let can_fix = report_truthiness(options, left_ty)? && can_replace_operator(logical);
+    let left = logical.left().ok()?;
+    let left_ty = ctx.type_of_expression(&left)?;
+    // A type wrapper can claim a type that the value doesn't have.
+    let can_fix = report_truthiness(options, left_ty)?
+        && !contains_type_wrapper(left.syntax())
+        && can_replace_operator(logical);
 
     Some(UseNullishCoalescingState::LogicalOr {
         operator_range: logical.operator_token().ok()?.text_trimmed_range(),
@@ -813,15 +899,10 @@ fn run_logical_or_assignment(
     }
 
     let left = assignment.left().ok()?;
-    let left_ty = match &left {
-        AnyJsAssignmentPattern::AnyJsAssignment(assign) => {
-            let id = assign.as_js_identifier_assignment()?;
-            let name = id.name_token().ok()?;
-            ctx.type_of_named_value(assignment.range(), name.text_trimmed())?
-        }
-        _ => return None,
-    };
-    let can_fix = report_truthiness(options, left_ty)?;
+    let target = left.as_any_js_assignment()?;
+    let left_ty = ctx.type_of_assignment(target)?;
+    // A type wrapper can claim a type that the value doesn't have.
+    let can_fix = report_truthiness(options, left_ty)? && !contains_type_wrapper(target.syntax());
 
     Some(UseNullishCoalescingState::LogicalOrAssignment {
         operator_range: assignment.operator_token().ok()?.text_trimmed_range(),
@@ -841,9 +922,6 @@ fn run_ternary(
     let consequent = ternary.consequent().ok()?;
     let alternate = ternary.alternate().ok()?;
     let nullish_test = NullishTest::from_test(test.clone())?;
-    if matches!(nullish_test, NullishTest::Falsy(_)) {
-        return None;
-    }
     let is_positive = !nullish_test.is_true_when_missing();
     let (present_branch, fallback) = if is_positive {
         (consequent.clone(), alternate)
@@ -856,6 +934,13 @@ fn run_ternary(
     let subject = nullish_test.into_subject(ctx, |operand| {
         is_equivalent_reference(operand.clone(), present_branch.clone()) == Some(true)
     })?;
+
+    let is_truthiness_check = subject.check == NullishCheck::Truthiness;
+    if is_truthiness_check
+        && is_ignored_truthiness_context(ctx, &AnyJsExpression::from(ternary.clone()))
+    {
+        return None;
+    }
 
     // The fix keeps comments before either branch and around the ternary; comments
     // elsewhere have no place in `subject ?? fallback`.
@@ -874,8 +959,8 @@ fn run_ternary(
     // The subject and the present branch match even when only one of them has a type
     // wrapper, but the fix keeps only the subject, which could change the type of the
     // expression.
-    let crosses_type_wrapper =
-        contains_type_wrapper(&subject.expression) || contains_type_wrapper(&present_branch);
+    let crosses_type_wrapper = contains_type_wrapper(subject.expression.syntax())
+        || contains_type_wrapper(present_branch.syntax());
     let joins_previous_statement = starts_expression_statement(ternary)
         && joins_previous_statement(ternary.syntax(), subject.expression.syntax());
     let can_fix = report_check(ctx, &subject)?
@@ -889,6 +974,7 @@ fn run_ternary(
         subject: subject.expression,
         fallback,
         is_positive,
+        is_truthiness_check,
         can_fix,
     })
 }
@@ -918,14 +1004,6 @@ fn run_if_statement(
         is_equivalent_assignment(target.clone(), operand.clone()) == Some(true)
     })?;
 
-    // Unlike a ternary, an `if` is reported only for a subject that can be nullish.
-    if !ctx
-        .type_of_expression(&subject.expression)?
-        .has_nullish_variant()?
-    {
-        return None;
-    }
-
     // The parentheses around a type wrapper, as in `(x as T) = y`, are part of the syntax,
     // and `(x) = function () {}` leaves the function unnamed where `x ??= function () {}`
     // would name it.
@@ -950,6 +1028,7 @@ fn run_if_statement(
         if_range: if_stmt.syntax().text_trimmed_range(),
         assignment_target: target,
         assignment_value: value,
+        is_truthiness_check: subject.check == NullishCheck::Truthiness,
         can_fix,
     })
 }
@@ -991,57 +1070,40 @@ fn if_body_assignment(if_stmt: &JsIfStatement) -> Option<JsAssignmentExpression>
 /// Returns `None` when the check of `subject` is not reported, otherwise whether the
 /// `??` or `??=` rewrite keeps its behavior.
 fn report_check(ctx: &RuleContext<UseNullishCoalescing>, subject: &NullishSubject) -> Option<bool> {
-    let options = ctx.options();
     let ty = ctx.type_of_expression(&subject.expression);
     // A type wrapper can claim a type that the value doesn't have, so a fix that depends on
     // the type of the value isn't safe through one.
-    let asserts_type = contains_type_wrapper(&subject.expression);
-    if subject.check == NullishCheck::Truthiness {
-        return Some(report_truthiness(options, ty?)? && !asserts_type);
-    }
-
-    if options.has_any_ignore_primitives()
-        && let Some(ty) = ty
-        && should_ignore_for_primitives(options, ty)?
-    {
-        return None;
-    }
-
-    if let NullishCheck::Strict(literal) = subject.check {
-        return literal
+    let asserts_type = contains_type_wrapper(subject.expression.syntax());
+    match subject.check {
+        NullishCheck::Nullish => Some(subject.operands_match),
+        NullishCheck::Strict(literal) => literal
             .covers_nullish_variants_of(ty?)?
-            .then_some(subject.operands_match && !asserts_type);
+            .then_some(subject.operands_match && !asserts_type),
+        NullishCheck::Truthiness => Some(report_truthiness(ctx.options(), ty?)? && !asserts_type),
     }
-    Some(subject.operands_match)
 }
 
 /// Returns `None` when a truthiness check of a value of type `ty` is not reported,
 /// otherwise whether `??` keeps its behavior.
 fn report_truthiness(options: &UseNullishCoalescingOptions, ty: InferredType) -> Option<bool> {
+    let ignores_primitives = options.ignores_any_primitive();
+    if ty.includes_any_or_unknown_keyword() {
+        return (!ignores_primitives).then_some(false);
+    }
     if !ty.has_nullish_variant()? {
         return None;
     }
-
-    if options.has_any_ignore_primitives() && should_ignore_for_primitives(options, ty)? {
+    if ignores_primitives
+        && ty.has_ignored_primitive_variant(IgnoredPrimitiveTypes {
+            string: options.should_ignore_primitive_string(),
+            number: options.should_ignore_primitive_number(),
+            boolean: options.should_ignore_primitive_boolean(),
+            bigint: options.should_ignore_primitive_bigint(),
+        })?
+    {
         return None;
     }
-
     ty.is_safe_for_nullish_coalescing()
-}
-
-/// Returns `true` when `ty` is a nullish union whose non-nullish variants are all
-/// primitives that the configured `ignorePrimitives` option suppresses. A non-union
-/// type is never ignored.
-fn should_ignore_for_primitives(
-    options: &UseNullishCoalescingOptions,
-    ty: InferredType,
-) -> Option<bool> {
-    ty.nullish_union_matches_ignored_primitives(IgnoredPrimitiveTypes {
-        string: options.should_ignore_primitive_string(),
-        number: options.should_ignore_primitive_number(),
-        boolean: options.should_ignore_primitive_boolean(),
-        bigint: options.should_ignore_primitive_bigint(),
-    })
 }
 
 /// Whether the options ignore a truthiness check by `expression` because of how its
@@ -1097,12 +1159,21 @@ fn is_conditional_test(expression: &AnyJsExpression) -> bool {
 }
 
 /// Whether the truthiness of `expression` is the first argument of a call to the global
-/// `Boolean` function, the only one it converts. A `Boolean` bound in scope is a different function.
+/// `Boolean` function, the only one it converts, unless `expression` is a ternary passed as
+/// the argument itself. A `Boolean` bound in scope is a different function.
 fn is_boolean_coercion(
     ctx: &RuleContext<UseNullishCoalescing>,
     expression: &AnyJsExpression,
 ) -> bool {
     let argument = truthiness_root(expression, Negation::Stops);
+    if matches!(expression, AnyJsExpression::JsConditionalExpression(_))
+        && argument
+            .clone()
+            .omit_type_wrappers()
+            .is_some_and(|argument| argument.syntax() == expression.syntax())
+    {
+        return false;
+    }
     argument
         .parent::<JsCallArgumentList>()
         .filter(|arguments| {
@@ -1297,12 +1368,10 @@ const TYPE_WRAPPER_KINDS: SyntaxKindSet<JsLanguage> = TsAsExpression::KIND_SET
     .union(TsNonNullAssertionAssignment::KIND_SET)
     .union(TsTypeAssertionAssignment::KIND_SET);
 
-/// Whether `expression` contains TypeScript syntax that only affects types, such as
-/// `x as T` or `x!`.
-fn contains_type_wrapper(expression: &AnyJsExpression) -> bool {
-    expression
-        .syntax()
-        .descendants()
+/// Whether `node` contains TypeScript syntax that only affects types, such as `x as T` or
+/// `x!`.
+fn contains_type_wrapper(node: &JsSyntaxNode) -> bool {
+    node.descendants()
         .any(|node| TYPE_WRAPPER_KINDS.matches(node.kind()))
 }
 
