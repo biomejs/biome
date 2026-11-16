@@ -1,6 +1,6 @@
 ---
 source: crates/biome_js_analyze/tests/spec_tests.rs
-expression: ifStatementAsi.ts
+expression: asi.ts
 ---
 # Input
 ```ts
@@ -34,11 +34,29 @@ if ((obj as Holder).bar == null) (obj as Holder).bar = 'x'
 }
 if ((obj as Holder).bar == null) (obj as Holder).bar = 'x'
 
+// Truthiness check: a fix starting with `(` would continue the previous statement: no fix
+declare const dateHolder: { bar: Date | null };
+log()
+if (!(dateHolder).bar) (dateHolder).bar = new Date()
+
+// Previous statement ends with `;`
+log();
+if (!(dateHolder).bar) (dateHolder).bar = new Date()
+
+// Truthiness ternary: a fix starting with `(` would continue the previous statement: no fix
+declare const left: { c: Date | null };
+log()
+!(left).c ? new Date() : left.c
+
+// Previous statement ends with `;`
+log();
+!(left).c ? new Date() : left.c
+
 ```
 
 # Diagnostics
 ```
-ifStatementAsi.ts:2:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:2:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -49,8 +67,6 @@ ifStatementAsi.ts:2:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
     4 │ type Holder = { bar?: string | null };
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
-  
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -66,7 +82,7 @@ ifStatementAsi.ts:2:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
 ```
 
 ```
-ifStatementAsi.ts:11:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:11:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -79,15 +95,13 @@ ifStatementAsi.ts:11:1 lint/nursery/useNullishCoalescing ━━━━━━━�
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
   
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
-  
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
 
 ```
 
 ```
-ifStatementAsi.ts:15:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:15:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -99,8 +113,6 @@ ifStatementAsi.ts:15:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
     17 │ // Previous statement ends with `;`
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
-  
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -117,7 +129,7 @@ ifStatementAsi.ts:15:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
 ```
 
 ```
-ifStatementAsi.ts:19:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:19:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -129,8 +141,6 @@ ifStatementAsi.ts:19:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
     21 │ // First statement of a block
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
-  
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -147,7 +157,7 @@ ifStatementAsi.ts:19:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
 ```
 
 ```
-ifStatementAsi.ts:23:2 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:23:2 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -159,8 +169,6 @@ ifStatementAsi.ts:23:2 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
     25 │ 
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
-  
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -177,7 +185,7 @@ ifStatementAsi.ts:23:2 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━�
 ```
 
 ```
-ifStatementAsi.ts:29:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+asi.ts:29:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use ??= instead of an if statement for nullish assignment.
   
@@ -186,12 +194,103 @@ ifStatementAsi.ts:29:1 lint/nursery/useNullishCoalescing ━━━━━━━�
   > 29 │ if ((obj as Holder).bar == null) (obj as Holder).bar = 'x'
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     30 │ 
+    31 │ // Truthiness check: a fix starting with `(` would continue the previous statement: no fix
   
   i This if statement only assigns when the variable is nullish, which ??= expresses directly.
   
-  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+asi.ts:34:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ??= over an if statement that assigns when the value is falsy.
+  
+    32 │ declare const dateHolder: { bar: Date | null };
+    33 │ log()
+  > 34 │ if (!(dateHolder).bar) (dateHolder).bar = new Date()
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    35 │ 
+    36 │ // Previous statement ends with `;`
+  
+  i ??= only assigns when the value is null or undefined.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+asi.ts:38:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ??= over an if statement that assigns when the value is falsy.
+  
+    36 │ // Previous statement ends with `;`
+    37 │ log();
+  > 38 │ if (!(dateHolder).bar) (dateHolder).bar = new Date()
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39 │ 
+    40 │ // Truthiness ternary: a fix starting with `(` would continue the previous statement: no fix
+  
+  i ??= only assigns when the value is null or undefined.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the if statement with ??=.
+  
+    36 36 │   // Previous statement ends with `;`
+    37 37 │   log();
+    38    │ - if·(!(dateHolder).bar)·(dateHolder).bar·=·new·Date()
+       38 │ + (dateHolder).bar·??=·new·Date();
+    39 39 │   
+    40 40 │   // Truthiness ternary: a fix starting with `(` would continue the previous statement: no fix
+  
+
+```
+
+```
+asi.ts:43:1 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ?? over a ternary expression checking for a falsy value.
+  
+    41 │ declare const left: { c: Date | null };
+    42 │ log()
+  > 43 │ !(left).c ? new Date() : left.c
+       │ ^^^^^^^^^
+    44 │ 
+    45 │ // Previous statement ends with `;`
+  
+  i ?? only uses the fallback when the value is null or undefined.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+asi.ts:47:1 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ?? over a ternary expression checking for a falsy value.
+  
+    45 │ // Previous statement ends with `;`
+    46 │ log();
+  > 47 │ !(left).c ? new Date() : left.c
+       │ ^^^^^^^^^
+    48 │ 
+  
+  i ?? only uses the fallback when the value is null or undefined.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the ternary with ??.
+  
+    45 45 │   // Previous statement ends with `;`
+    46 46 │   log();
+    47    │ - !(left).c·?·new·Date()·:·left.c
+       47 │ + (left).c·??·new·Date()
+    48 48 │   
   
 
 ```
