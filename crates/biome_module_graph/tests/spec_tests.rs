@@ -112,6 +112,8 @@ mod queries;
 mod reachability;
 #[path = "spec_tests/requests.test.rs"]
 mod requests;
+#[path = "spec_tests/return_types.test.rs"]
+mod return_types;
 #[path = "spec_tests/scss_modules.test.rs"]
 mod scss_modules;
 #[path = "spec_tests/substitutions.test.rs"]
