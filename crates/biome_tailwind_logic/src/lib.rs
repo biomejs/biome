@@ -7,6 +7,7 @@ pub mod no_tailwind_legacy_utilities;
 pub mod no_tailwind_raw_colors;
 pub mod no_tailwind_restricted_classes;
 pub mod no_tailwind_restyled_components;
+pub mod no_tailwind_unknown_classes;
 pub mod syntax_service;
 pub mod tailwind_v4;
 pub mod use_tailwind_shorthand_classes;

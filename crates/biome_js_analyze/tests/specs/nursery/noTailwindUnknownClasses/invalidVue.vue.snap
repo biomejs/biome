@@ -1,0 +1,99 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidVue.vue
+---
+# Input
+```vue
+<!-- should generate diagnostics -->
+<template>
+  <div :class="['my-class', selected && 'hovr:flex']" />
+  <div v-bind:class="{ 'flex-cols': active }" />
+  <div :class="`unknown ${active ? 'w-1/2' : ''}`" />
+</template>
+
+```
+
+# Diagnostics
+```
+invalidVue.vue:3:18 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class my-class.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <template>
+  > 3 │   <div :class="['my-class', selected && 'hovr:flex']" />
+      │                  ^^^^^^^^
+    4 │   <div v-bind:class="{ 'flex-cols': active }" />
+    5 │   <div :class="`unknown ${active ? 'w-1/2' : ''}`" />
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidVue.vue:3:42 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class hovr:flex.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <template>
+  > 3 │   <div :class="['my-class', selected && 'hovr:flex']" />
+      │                                          ^^^^^^^^^
+    4 │   <div v-bind:class="{ 'flex-cols': active }" />
+    5 │   <div :class="`unknown ${active ? 'w-1/2' : ''}`" />
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidVue.vue:4:25 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class flex-cols.
+  
+    2 │ <template>
+    3 │   <div :class="['my-class', selected && 'hovr:flex']" />
+  > 4 │   <div v-bind:class="{ 'flex-cols': active }" />
+      │                         ^^^^^^^^^
+    5 │   <div :class="`unknown ${active ? 'w-1/2' : ''}`" />
+    6 │ </template>
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidVue.vue:5:17 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class unknown.
+  
+    3 │   <div :class="['my-class', selected && 'hovr:flex']" />
+    4 │   <div v-bind:class="{ 'flex-cols': active }" />
+  > 5 │   <div :class="`unknown ${active ? 'w-1/2' : ''}`" />
+      │                 ^^^^^^^
+    6 │ </template>
+    7 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

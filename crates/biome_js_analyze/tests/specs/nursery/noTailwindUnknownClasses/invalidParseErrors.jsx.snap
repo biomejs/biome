@@ -1,0 +1,81 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidParseErrors.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+<div className="p-4 text-" />;
+<div className="bg-[" />;
+<div className="hover:bg-" />;
+
+```
+
+# Diagnostics
+```
+invalidParseErrors.jsx:2:21 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a candidate but instead found 'text-'.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ <div className="p-4 text-" />;
+      │                     ^^^^^
+    3 │ <div className="bg-[" />;
+    4 │ <div className="hover:bg-" />;
+  
+  i Expected a candidate here.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ <div className="p-4 text-" />;
+      │                     ^^^^^
+    3 │ <div className="bg-[" />;
+    4 │ <div className="hover:bg-" />;
+  
+
+```
+
+```
+invalidParseErrors.jsx:3:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a value but instead found '['.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <div className="p-4 text-" />;
+  > 3 │ <div className="bg-[" />;
+      │                    ^
+    4 │ <div className="hover:bg-" />;
+    5 │ 
+  
+  i Expected a value here.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <div className="p-4 text-" />;
+  > 3 │ <div className="bg-[" />;
+      │                    ^
+    4 │ <div className="hover:bg-" />;
+    5 │ 
+  
+
+```
+
+```
+invalidParseErrors.jsx:4:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a candidate but instead found 'bg-'.
+  
+    2 │ <div className="p-4 text-" />;
+    3 │ <div className="bg-[" />;
+  > 4 │ <div className="hover:bg-" />;
+      │                       ^^^
+    5 │ 
+  
+  i Expected a candidate here.
+  
+    2 │ <div className="p-4 text-" />;
+    3 │ <div className="bg-[" />;
+  > 4 │ <div className="hover:bg-" />;
+      │                       ^^^
+    5 │ 
+  
+
+```

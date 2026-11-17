@@ -260,6 +260,17 @@ impl<N> TailwindSyntax<N> {
     pub fn touches_partial_class(&self, range: TextRange) -> bool {
         touches_any(&self.partial_classes, range)
     }
+
+    /// Whether `range`, relative to the start of the class string, touches a
+    /// parse error, such as the missing value of `bg-`.
+    pub fn touches_parse_error(&self, range: TextRange) -> bool {
+        self.parse.diagnostics().iter().any(|diagnostic| {
+            diagnostic
+                .location()
+                .span
+                .is_some_and(|span| span.intersect(range).is_some())
+        })
+    }
 }
 
 impl<N> QueryMatch for TailwindSyntax<N>
@@ -712,13 +723,67 @@ impl TailwindClassStringHost for JsStringLiteralExpression {
         if !inspect_string_literal(self.syntax(), options, is_class_attribute).unwrap_or(false) {
             return None;
         }
-        tailwind_class_string(
-            self.inner_string_text().ok()?,
-            self.value_token().ok()?.text_trimmed_range().start() + TextSize::from(1),
-            ClassStringHostKind::JsStringLiteralExpression,
-        )
-        .into()
+        let text = self.inner_string_text().ok()?;
+        // A class touching a `+`, as in `"bar-" + color`, continues past this
+        // string.
+        let (is_preceded, is_followed) = concatenated_sides(self.syntax());
+        Some(TailwindClassString {
+            partial_classes: partial_class_ranges(text.text(), is_preceded, is_followed),
+            ..tailwind_class_string(
+                text,
+                self.value_token().ok()?.text_trimmed_range().start() + TextSize::from(1),
+                ClassStringHostKind::JsStringLiteralExpression,
+            )
+        })
     }
+}
+
+/// Returns whether something is concatenated with `+` right before `node`, and
+/// right after it.
+fn concatenated_sides(node: &SyntaxNode<JsLanguage>) -> (bool, bool) {
+    let mut is_preceded = false;
+    let mut is_followed = false;
+    let mut child = node.clone();
+    for ancestor in node.ancestors().skip(1) {
+        if let Some(binary) = JsBinaryExpression::cast_ref(&ancestor) {
+            if binary.operator().ok() != Some(JsBinaryOperator::Plus) {
+                break;
+            }
+            if binary.left().is_ok_and(|left| left.syntax() == &child) {
+                is_followed = true;
+            } else {
+                is_preceded = true;
+            }
+        } else if !JsParenthesizedExpression::can_cast(ancestor.kind()) {
+            break;
+        }
+        child = ancestor;
+    }
+    (is_preceded, is_followed)
+}
+
+/// Returns the ranges of the first class of `text` when `is_preceded`, and of
+/// its last class when `is_followed`, unless whitespace separates them from
+/// the edge of `text`.
+fn partial_class_ranges(
+    text: &str,
+    is_preceded: bool,
+    is_followed: bool,
+) -> [Option<TextRange>; 2] {
+    let is_whitespace = |c: char| c.is_ascii_whitespace();
+    let leading = is_preceded
+        .then(|| {
+            let end = text.find(is_whitespace).unwrap_or(text.len());
+            TextRange::up_to(TextSize::of(&text[..end]))
+        })
+        .filter(|range| !range.is_empty());
+    let trailing = is_followed
+        .then(|| {
+            let start = text.rfind(is_whitespace).map_or(0, |index| index + 1);
+            TextRange::new(TextSize::of(&text[..start]), TextSize::of(text))
+        })
+        .filter(|range| !range.is_empty());
+    [leading, trailing]
 }
 
 impl TailwindClassStringHost for JsLiteralMemberName {
@@ -779,29 +844,29 @@ impl TailwindClassStringHost for JsTemplateChunkElement {
             return None;
         }
         let token = self.template_chunk_token().ok()?;
-        let text = token.text_trimmed();
         // A class touching an interpolation, as in `` `bar-${color}` ``, continues
-        // past this chunk.
+        // past this chunk. So does a class at the edge of an untagged template
+        // joined with `+`, as in `` `bar-` + color ``.
         let syntax = self.syntax();
-        let is_whitespace = |c: char| c.is_ascii_whitespace();
-        let leading = syntax
-            .prev_sibling()
-            .is_some_and(|sibling| JsTemplateElement::can_cast(sibling.kind()))
-            .then(|| {
-                let end = text.find(is_whitespace).unwrap_or(text.len());
-                TextRange::up_to(TextSize::of(&text[..end]))
-            })
-            .filter(|range| !range.is_empty());
-        let trailing = syntax
-            .next_sibling()
-            .is_some_and(|sibling| JsTemplateElement::can_cast(sibling.kind()))
-            .then(|| {
-                let start = text.rfind(is_whitespace).map_or(0, |index| index + 1);
-                TextRange::new(TextSize::of(&text[..start]), TextSize::of(text))
-            })
-            .filter(|range| !range.is_empty());
+        let (is_template_preceded, is_template_followed) = syntax
+            .grand_parent()
+            .and_then(JsTemplateExpression::cast)
+            .filter(|template| template.tag().is_none())
+            .map_or((false, false), |template| {
+                concatenated_sides(template.syntax())
+            });
+        let is_interpolation =
+            |sibling: SyntaxNode<JsLanguage>| JsTemplateElement::can_cast(sibling.kind());
         Some(TailwindClassString {
-            partial_classes: [leading, trailing],
+            partial_classes: partial_class_ranges(
+                token.text_trimmed(),
+                syntax
+                    .prev_sibling()
+                    .map_or(is_template_preceded, is_interpolation),
+                syntax
+                    .next_sibling()
+                    .map_or(is_template_followed, is_interpolation),
+            ),
             ..tailwind_class_string(
                 token.token_text(),
                 token.text_trimmed_range().start(),

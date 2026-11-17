@@ -7560,6 +7560,23 @@
 			},
 			"additionalProperties": false
 		},
+		"NoTailwindUnknownClassesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoTailwindUnknownClassesOptions" }
+			]
+		},
+		"NoTailwindUnknownClassesOptions": {
+			"type": "object",
+			"properties": {
+				"allowedClasses": {
+					"description": "Classes to allow, such as classes from a Tailwind CSS plugin or from a\nstylesheet that isn't part of the Tailwind CSS configuration. Write each\nclass without variants or `!`. Defaults to an empty list.",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoTanstackQueryRestDestructuringConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10683,6 +10700,13 @@
 					"description": "Disallow Tailwind utilities that override the appearance of components.\nSee https://biomejs.dev/linter/rules/no-tailwind-restyled-components",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoTailwindRestyledComponentsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noTailwindUnknownClasses": {
+					"description": "Disallow classes that Tailwind CSS doesn't know.\nSee https://biomejs.dev/linter/rules/no-tailwind-unknown-classes",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoTailwindUnknownClassesConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17162,6 +17186,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoTailwindRestyledComponentsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoTailwindUnknownClassesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoTailwindUnknownClassesOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

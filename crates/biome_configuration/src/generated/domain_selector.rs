@@ -190,6 +190,7 @@ static TAILWIND_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noTailwindRawColors"),
         RuleFilter::Rule("nursery", "noTailwindRestrictedClasses"),
         RuleFilter::Rule("nursery", "noTailwindRestyledComponents"),
+        RuleFilter::Rule("nursery", "noTailwindUnknownClasses"),
         RuleFilter::Rule("nursery", "useTailwindShorthandClasses"),
         RuleFilter::Rule("nursery", "useTailwindSortedClasses"),
         RuleFilter::Rule("nursery", "useTailwindStaticClassStrings"),

@@ -379,6 +379,7 @@ define_categories! {
     "lint/nursery/noTailwindRawColors": "https://biomejs.dev/linter/rules/no-tailwind-raw-colors",
     "lint/nursery/noTailwindRestrictedClasses": "https://biomejs.dev/linter/rules/no-tailwind-restricted-classes",
     "lint/nursery/noTailwindRestyledComponents": "https://biomejs.dev/linter/rules/no-tailwind-restyled-components",
+    "lint/nursery/noTailwindUnknownClasses": "https://biomejs.dev/linter/rules/no-tailwind-unknown-classes",
     "lint/nursery/noTanstackQueryRestDestructuring": "https://biomejs.dev/linter/rules/no-tanstack-query-rest-destructuring",
     "lint/nursery/noTanstackQueryUnstableDeps": "https://biomejs.dev/linter/rules/no-tanstack-query-unstable-deps",
     "lint/nursery/noTanstackQueryVoidQueryFn": "https://biomejs.dev/linter/rules/no-tanstack-query-void-query-fn",

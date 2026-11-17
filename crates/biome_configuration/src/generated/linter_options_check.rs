@@ -1727,6 +1727,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push(("nursery", "noTailwindRestyledComponents", TypeId::of::<biome_rule_options::no_tailwind_restyled_components::NoTailwindRestyledComponentsOptions>()));
+    result.push((
+        "nursery",
+        "noTailwindUnknownClasses",
+        TypeId::of::<
+            biome_rule_options::no_tailwind_unknown_classes::NoTailwindUnknownClassesOptions,
+        >(),
+    ));
     result.push(("nursery", "noTanstackQueryRestDestructuring", TypeId::of::<biome_rule_options::no_tanstack_query_rest_destructuring::NoTanstackQueryRestDestructuringOptions>()));
     result.push((
         "nursery",

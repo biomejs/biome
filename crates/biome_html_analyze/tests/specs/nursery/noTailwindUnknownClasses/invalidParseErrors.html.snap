@@ -1,0 +1,56 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalidParseErrors.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<div class="p-4 text-"></div>
+<div class="hover:bg-"></div>
+
+```
+
+# Diagnostics
+```
+invalidParseErrors.html:2:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a candidate but instead found 'text-'.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="p-4 text-"></div>
+      │                 ^^^^^
+    3 │ <div class="hover:bg-"></div>
+    4 │ 
+  
+  i Expected a candidate here.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="p-4 text-"></div>
+      │                 ^^^^^
+    3 │ <div class="hover:bg-"></div>
+    4 │ 
+  
+
+```
+
+```
+invalidParseErrors.html:3:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a candidate but instead found 'bg-'.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="p-4 text-"></div>
+  > 3 │ <div class="hover:bg-"></div>
+      │                   ^^^
+    4 │ 
+  
+  i Expected a candidate here.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="p-4 text-"></div>
+  > 3 │ <div class="hover:bg-"></div>
+      │                   ^^^
+    4 │ 
+  
+
+```

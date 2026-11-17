@@ -1,0 +1,8 @@
+---
+// should generate diagnostics
+
+const classes = clsx("my-class");
+---
+
+<div class={clsx("flex-cols", active && "hovr:flex")}></div>
+<div class:list={["unknown", condition && "p-4"]}></div>

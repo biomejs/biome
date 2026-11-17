@@ -1,0 +1,87 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalidAllowedClasses.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<div class="prose-lg editor -prose foo"></div>
+
+```
+
+# Diagnostics
+```
+invalidAllowedClasses.html:2:13 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class prose-lg.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="prose-lg editor -prose foo"></div>
+      │             ^^^^^^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowedClasses.html:2:22 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class editor.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="prose-lg editor -prose foo"></div>
+      │                      ^^^^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowedClasses.html:2:29 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class -prose.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="prose-lg editor -prose foo"></div>
+      │                             ^^^^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowedClasses.html:2:36 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class foo.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="prose-lg editor -prose foo"></div>
+      │                                    ^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

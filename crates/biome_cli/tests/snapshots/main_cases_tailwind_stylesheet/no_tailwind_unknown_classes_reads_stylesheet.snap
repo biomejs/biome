@@ -1,0 +1,143 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --only=nursery/noTailwindUnknownClasses '<TEMP_DIR>/no_tailwind_unknown_classes_reads_stylesheet'
+```
+
+## `biome.json`
+
+```json
+{
+  "html": { "linter": { "enabled": true } },
+  "tailwind": { "stylesheet": "./src/app.css" },
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noTailwindUnknownClasses": "error"
+      }
+    }
+  }
+}
+```
+
+## `src/App.jsx`
+
+```jsx
+export const a = <div className="bg-brand tap-target tab-4 pointer-fine:flex card" />;
+export const b = <div className="bg-brandd hover:card" />;
+
+```
+
+## `src/app.css`
+
+```css
+@import "tailwindcss";
+@import "./components.css";
+
+@theme {
+    --color-brand: #00f;
+}
+
+@utility tap-target {
+    min-height: 44px;
+}
+
+@utility tab-* {
+    tab-size: --value(integer);
+}
+
+@custom-variant pointer-fine (@media (pointer: fine));
+```
+
+## `src/components.css`
+
+```css
+.card {
+  border: 1px solid;
+}
+```
+
+## `src/index.html`
+
+```html
+<div class="text-brand card tap-targett"></div>
+
+```
+
+# Termination Message
+
+```block
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+src/App.jsx:2:34 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class bg-brandd.
+  
+    1 │ export const a = <div className="bg-brand tap-target tab-4 pointer-fine:flex card" />;
+  > 2 │ export const b = <div className="bg-brandd hover:card" />;
+      │                                  ^^^^^^^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```block
+src/App.jsx:2:44 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class hover:card.
+  
+    1 │ export const a = <div className="bg-brand tap-target tab-4 pointer-fine:flex card" />;
+  > 2 │ export const b = <div className="bg-brandd hover:card" />;
+      │                                            ^^^^^^^^^^
+    3 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```block
+src/index.html:1:29 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Tailwind CSS doesn't know the class tap-targett.
+  
+  > 1 │ <div class="text-brand card tap-targett"></div>
+      │                             ^^^^^^^^^^^
+    2 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```block
+Checked 5 files in <TIME>. No fixes applied.
+Found 3 errors.
+```

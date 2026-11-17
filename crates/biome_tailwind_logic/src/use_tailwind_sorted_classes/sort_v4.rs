@@ -55,6 +55,16 @@ pub fn sort_class_list(root: &TwRoot, design: &TailwindDesignSystem) -> String {
     result
 }
 
+/// Whether Tailwind CSS generates CSS for `candidate`, with the user's theme
+/// values, utilities, and variants from `design`. These are the candidates
+/// that sort by their CSS rather than in front of the list.
+pub fn is_known_candidate(candidate: &AnyTwFullCandidate, design: &TailwindDesignSystem) -> bool {
+    !matches!(
+        PendingSortKey::classify(candidate, design),
+        PendingSortKey::Unknown
+    )
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SortKey {
     Unknown,

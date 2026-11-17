@@ -1,0 +1,14 @@
+{
+	"linter": {
+		"rules": {
+			"nursery": {
+				"noTailwindUnknownClasses": {
+					"level": "error",
+					"options": {
+						"allowedClasses": ["prose", "editor-root", "-foo"]
+					}
+				}
+			}
+		}
+	}
+}

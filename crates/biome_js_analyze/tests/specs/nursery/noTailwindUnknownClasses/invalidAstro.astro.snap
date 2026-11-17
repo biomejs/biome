@@ -1,0 +1,99 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidAstro.astro
+---
+# Input
+```astro
+---
+// should generate diagnostics
+
+const classes = clsx("my-class");
+---
+
+<div class={clsx("flex-cols", active && "hovr:flex")}></div>
+<div class:list={["unknown", condition && "p-4"]}></div>
+
+```
+
+# Diagnostics
+```
+invalidAstro.astro:4:23 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class my-class.
+  
+    2 │ // should generate diagnostics
+    3 │ 
+  > 4 │ const classes = clsx("my-class");
+      │                       ^^^^^^^^
+    5 │ ---
+    6 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAstro.astro:7:19 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class flex-cols.
+  
+    5 │ ---
+    6 │ 
+  > 7 │ <div class={clsx("flex-cols", active && "hovr:flex")}></div>
+      │                   ^^^^^^^^^
+    8 │ <div class:list={["unknown", condition && "p-4"]}></div>
+    9 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAstro.astro:7:42 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class hovr:flex.
+  
+    5 │ ---
+    6 │ 
+  > 7 │ <div class={clsx("flex-cols", active && "hovr:flex")}></div>
+      │                                          ^^^^^^^^^
+    8 │ <div class:list={["unknown", condition && "p-4"]}></div>
+    9 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAstro.astro:8:20 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class unknown.
+  
+    7 │ <div class={clsx("flex-cols", active && "hovr:flex")}></div>
+  > 8 │ <div class:list={["unknown", condition && "p-4"]}></div>
+      │                    ^^^^^^^
+    9 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

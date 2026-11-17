@@ -3623,6 +3623,11 @@ export interface Nursery {
 	 */
 	noTailwindRestyledComponents?: NoTailwindRestyledComponentsConfiguration;
 	/**
+	 * Disallow classes that Tailwind CSS doesn't know.
+	 * See https://biomejs.dev/linter/rules/no-tailwind-unknown-classes
+	 */
+	noTailwindUnknownClasses?: NoTailwindUnknownClassesConfiguration;
+	/**
 	 * Disallow rest destructuring and object spread on TanStack Query results.
 	 * See https://biomejs.dev/linter/rules/no-tanstack-query-rest-destructuring
 	 */
@@ -7470,6 +7475,9 @@ export type NoTailwindRestrictedClassesConfiguration =
 export type NoTailwindRestyledComponentsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoTailwindRestyledComponentsOptions;
+export type NoTailwindUnknownClassesConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoTailwindUnknownClassesOptions;
 export type NoTanstackQueryRestDestructuringConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoTanstackQueryRestDestructuringOptions;
@@ -11024,6 +11032,10 @@ export interface RuleWithNoTailwindRestrictedClassesOptions {
 export interface RuleWithNoTailwindRestyledComponentsOptions {
 	level: RulePlainConfiguration;
 	options?: NoTailwindRestyledComponentsOptions;
+}
+export interface RuleWithNoTailwindUnknownClassesOptions {
+	level: RulePlainConfiguration;
+	options?: NoTailwindUnknownClassesOptions;
 }
 export interface RuleWithNoTanstackQueryRestDestructuringOptions {
 	level: RulePlainConfiguration;
@@ -14786,6 +14798,14 @@ export interface NoTailwindRestyledComponentsOptions {
 	 */
 	allow?: TailwindComponentAllowance[];
 }
+export interface NoTailwindUnknownClassesOptions {
+	/**
+	 * Classes to allow, such as classes from a Tailwind CSS plugin or from a
+	 * stylesheet that isn't part of the Tailwind CSS configuration. Write each
+	 * class without variants or `!`. Defaults to an empty list.
+	 */
+	allowedClasses?: string[];
+}
 export type NoTanstackQueryRestDestructuringOptions = {};
 export type NoTanstackQueryUnstableDepsOptions = {};
 export type NoTanstackQueryVoidQueryFnOptions = {};
@@ -17238,6 +17258,7 @@ export type Category =
 	| "lint/nursery/noTailwindRawColors"
 	| "lint/nursery/noTailwindRestrictedClasses"
 	| "lint/nursery/noTailwindRestyledComponents"
+	| "lint/nursery/noTailwindUnknownClasses"
 	| "lint/nursery/noTanstackQueryRestDestructuring"
 	| "lint/nursery/noTanstackQueryUnstableDeps"
 	| "lint/nursery/noTanstackQueryVoidQueryFn"

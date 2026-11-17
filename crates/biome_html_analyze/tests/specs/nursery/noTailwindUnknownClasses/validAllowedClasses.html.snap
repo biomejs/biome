@@ -1,0 +1,10 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: validAllowedClasses.html
+---
+# Input
+```html
+<!-- should not generate diagnostics -->
+<div class="prose md:prose prose! editor-root hover:editor-root -foo flex"></div>
+
+```

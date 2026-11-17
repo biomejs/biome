@@ -29,6 +29,12 @@ pub struct TailwindStylesheet {
     pub functional_utilities: Vec<TailwindFunctionalUtility>,
     /// Variant names from `@custom-variant` rules.
     pub custom_variants: Vec<Text>,
+    /// The names of the class selectors, such as `card` for `.card { ... }`.
+    /// Unlike the configuration, which keeps the source order of a single
+    /// file, [tailwind_stylesheet](crate::tailwind_stylesheet) fills this with
+    /// the classes of the stylesheet and of every file it imports, in no
+    /// particular order.
+    pub classes: Vec<Text>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -127,6 +133,7 @@ impl TailwindStylesheet {
             && self.utilities.is_empty()
             && self.functional_utilities.is_empty()
             && self.custom_variants.is_empty()
+            && self.classes.is_empty()
     }
 
     /// The position after everything declared so far.

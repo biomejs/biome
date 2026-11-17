@@ -666,3 +666,83 @@ fn tailwind_stylesheet_is_read_when_linting_stdin_in_another_folder() {
         "src/App.jsx",
     );
 }
+
+#[test]
+fn no_tailwind_unknown_classes_reads_stylesheet() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("no_tailwind_unknown_classes_reads_stylesheet");
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "html": { "linter": { "enabled": true } },
+    "tailwind": { "stylesheet": "./src/app.css" },
+    "linter": {
+        "rules": {
+            "nursery": {
+                "noTailwindUnknownClasses": "error"
+            }
+        }
+    }
+}"#,
+    );
+    fs.create_file(
+        "src/app.css",
+        r#"@import "tailwindcss";
+@import "./components.css";
+
+@theme {
+    --color-brand: #00f;
+}
+
+@utility tap-target {
+    min-height: 44px;
+}
+
+@utility tab-* {
+    tab-size: --value(integer);
+}
+
+@custom-variant pointer-fine (@media (pointer: fine));
+"#,
+    );
+    fs.create_file(
+        "src/components.css",
+        r#".card {
+    border: 1px solid;
+}
+"#,
+    );
+    // Each class in `a` is known only because of the stylesheet or the file
+    // it imports. Tailwind CSS doesn't apply variants to plain CSS classes, so
+    // `hover:card` is unknown.
+    fs.create_file(
+        "src/App.jsx",
+        r#"export const a = <div className="bg-brand tap-target tab-4 pointer-fine:flex card" />;
+export const b = <div className="bg-brandd hover:card" />;
+"#,
+    );
+    fs.create_file(
+        "src/index.html",
+        r#"<div class="text-brand card tap-targett"></div>
+"#,
+    );
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/noTailwindUnknownClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "no_tailwind_unknown_classes_reads_stylesheet",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}

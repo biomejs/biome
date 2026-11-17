@@ -420,7 +420,7 @@ invalid.jsx:10:18 lint/nursery/noTailwindLegacyImportant ━━━━━━━�
 ```
 
 ```
-invalid.jsx:11:27 lint/nursery/noTailwindLegacyImportant  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:11:27 lint/nursery/noTailwindLegacyImportant ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! The Tailwind CSS class !flex puts the important modifier ! before the utility name.
   
@@ -435,14 +435,6 @@ invalid.jsx:11:27 lint/nursery/noTailwindLegacyImportant  FIXABLE  ━━━━�
   i Use flex! instead.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
-  
-  i Safe fix: Move the ! to the end of the class name.
-  
-     9  9 │   <div className={`!flex${suffix}`} />;
-    10 10 │   <div className={"!flex" + suffix} />;
-    11    │ - <div·className={prefix·+·"!flex"}·/>;
-       11 │ + <div·className={prefix·+·"flex!"}·/>;
-    12 12 │   
   
 
 ```

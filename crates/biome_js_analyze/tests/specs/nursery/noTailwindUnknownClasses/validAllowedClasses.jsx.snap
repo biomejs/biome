@@ -1,0 +1,10 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validAllowedClasses.jsx
+---
+# Input
+```jsx
+/* should not generate diagnostics */
+<div className="prose md:prose prose! !prose editor-root hover:editor-root -foo md:-foo flex" />;
+
+```

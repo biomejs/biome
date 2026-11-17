@@ -1,0 +1,52 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalidAstro.astro
+---
+# Input
+```astro
+<!-- should generate diagnostics -->
+<div class="my-class"></div>
+<div class='hover:bg-green-500/50 flex-cols'></div>
+
+```
+
+# Diagnostics
+```
+invalidAstro.astro:2:13 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class my-class.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="my-class"></div>
+      │             ^^^^^^^^
+    3 │ <div class='hover:bg-green-500/50 flex-cols'></div>
+    4 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAstro.astro:3:35 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class flex-cols.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="my-class"></div>
+  > 3 │ <div class='hover:bg-green-500/50 flex-cols'></div>
+      │                                   ^^^^^^^^^
+    4 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

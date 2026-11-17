@@ -11,6 +11,7 @@ use crate::{
     ModuleInfoKind, TailwindStylesheet,
 };
 use biome_css_syntax::{TextRange, TextSize};
+use biome_rowan::Text;
 use camino::{Utf8Path, Utf8PathBuf};
 use indexmap::IndexMap;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -52,6 +53,9 @@ pub fn tailwind_stylesheet(db: &dyn ModuleDb, module: ModuleInfo) -> TailwindSty
             // Every import of this file has been inlined. Add the rest of its
             // own configuration, then resume the file that imported it.
             stylesheet.extend_between(tailwind, frame.inlined, tailwind.end());
+            stylesheet
+                .classes
+                .extend(css_info.classes.values().cloned().map(Text::from));
             stack.pop();
             continue;
         };

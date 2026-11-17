@@ -1,0 +1,97 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<div class="my-class"></div>
+<div class='flex flex-cols p-4'></div>
+<div title="é" class="
+  hovr:underline"></div>
+<div class="group-hover:group"></div>
+
+```
+
+# Diagnostics
+```
+invalid.html:2:13 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class my-class.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="my-class"></div>
+      │             ^^^^^^^^
+    3 │ <div class='flex flex-cols p-4'></div>
+    4 │ <div title="é" class="
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:3:18 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class flex-cols.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="my-class"></div>
+  > 3 │ <div class='flex flex-cols p-4'></div>
+      │                  ^^^^^^^^^
+    4 │ <div title="é" class="
+    5 │   hovr:underline"></div>
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:5:3 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class hovr:underline.
+  
+    3 │ <div class='flex flex-cols p-4'></div>
+    4 │ <div title="é" class="
+  > 5 │   hovr:underline"></div>
+      │   ^^^^^^^^^^^^^^
+    6 │ <div class="group-hover:group"></div>
+    7 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:6:13 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class group-hover:group.
+  
+    4 │ <div title="é" class="
+    5 │   hovr:underline"></div>
+  > 6 │ <div class="group-hover:group"></div>
+      │             ^^^^^^^^^^^^^^^^^
+    7 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

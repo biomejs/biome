@@ -44,6 +44,9 @@ pub struct TailwindDesignSystem {
     /// The built-in dashed basenames and the roots of the stylesheet's
     /// functional utilities, when it declares any with a dash.
     base_names: Option<BaseNameStore>,
+    /// The class selectors of the stylesheet and the files it imports, such
+    /// as `card` for `.card { ... }`. They don't change how classes sort.
+    classes: FxHashSet<Box<str>>,
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -155,6 +158,7 @@ impl TailwindDesignSystem {
     }
 
     /// Whether the design system has nothing beyond the default configuration.
+    /// Class selectors aren't configuration, so they don't count.
     pub fn is_default(&self) -> bool {
         self.theme.is_empty()
             && self.utilities.is_empty()
@@ -358,6 +362,12 @@ impl TailwindDesignSystem {
         !self.utilities.is_empty()
     }
 
+    /// Whether the stylesheet, or a file it imports, has a class selector
+    /// named `name`, such as `card` for `.card { ... }`.
+    pub fn has_class(&self, name: &str) -> bool {
+        self.classes.contains(name)
+    }
+
     /// The declaration index of a custom variant.
     pub(super) fn variant(&self, name: &str) -> Option<u16> {
         self.variants.get(name).copied()
@@ -399,6 +409,11 @@ impl From<&TailwindStylesheet> for TailwindDesignSystem {
         for variant in &stylesheet.custom_variants {
             design.add_variant(variant.text());
         }
+        design.classes = stylesheet
+            .classes
+            .iter()
+            .map(|class| class.text().into())
+            .collect();
         for utility in &stylesheet.functional_utilities {
             // The sign of a negative root such as `-zoom-in` is parsed
             // separately.

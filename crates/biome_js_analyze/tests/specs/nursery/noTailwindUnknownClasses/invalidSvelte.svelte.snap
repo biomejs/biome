@@ -1,0 +1,94 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidSvelte.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<div class={["my-class", selected && "hovr:flex"]}></div>
+<div class={{ "flex-cols": active }}></div>
+<div class={`unknown ${active ? 'w-1/2' : ''}`}></div>
+
+```
+
+# Diagnostics
+```
+invalidSvelte.svelte:2:15 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class my-class.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class={["my-class", selected && "hovr:flex"]}></div>
+      │               ^^^^^^^^
+    3 │ <div class={{ "flex-cols": active }}></div>
+    4 │ <div class={`unknown ${active ? 'w-1/2' : ''}`}></div>
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSvelte.svelte:2:39 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class hovr:flex.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class={["my-class", selected && "hovr:flex"]}></div>
+      │                                       ^^^^^^^^^
+    3 │ <div class={{ "flex-cols": active }}></div>
+    4 │ <div class={`unknown ${active ? 'w-1/2' : ''}`}></div>
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSvelte.svelte:3:16 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class flex-cols.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class={["my-class", selected && "hovr:flex"]}></div>
+  > 3 │ <div class={{ "flex-cols": active }}></div>
+      │                ^^^^^^^^^
+    4 │ <div class={`unknown ${active ? 'w-1/2' : ''}`}></div>
+    5 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSvelte.svelte:4:14 lint/nursery/noTailwindUnknownClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Tailwind CSS doesn't know the class unknown.
+  
+    2 │ <div class={["my-class", selected && "hovr:flex"]}></div>
+    3 │ <div class={{ "flex-cols": active }}></div>
+  > 4 │ <div class={`unknown ${active ? 'w-1/2' : ''}`}></div>
+      │              ^^^^^^^
+    5 │ 
+  
+  i Tailwind CSS doesn't generate styles for this class, so it has no effect. The class may be misspelled, or use a variant or value that doesn't exist.
+  
+  i Fix or remove the class. If it's defined somewhere that Biome doesn't read, such as a Tailwind CSS plugin, add it to the allowedClasses option.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
