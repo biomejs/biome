@@ -3142,6 +3142,11 @@ export interface Nursery {
 	 */
 	noDuplicateIfBranches?: NoDuplicateIfBranchesConfiguration;
 	/**
+	 * Disallow using the same operand on both sides of && or ||.
+	 * See https://biomejs.dev/linter/rules/no-duplicate-logical-operands
+	 */
+	noDuplicateLogicalOperands?: NoDuplicateLogicalOperandsConfiguration;
+	/**
 	 * Disallow two keys with the same name inside YAML maps.
 	 * See https://biomejs.dev/linter/rules/no-duplicate-map-keys
 	 */
@@ -7022,6 +7027,8 @@ export type NoDuplicateExportsConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateExportsOptions;
 export type NoDuplicateIfBranchesConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateIfBranchesOptions;
+export type NoDuplicateLogicalOperandsConfiguration =
+	RulePlainConfiguration | RuleWithNoDuplicateLogicalOperandsOptions;
 export type NoDuplicateMapKeysConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateMapKeysOptions;
 export type NoDuplicateTypeConstituentsConfiguration =
@@ -9780,6 +9787,14 @@ export interface RuleWithNoDuplicateExportsOptions {
 export interface RuleWithNoDuplicateIfBranchesOptions {
 	level: RulePlainConfiguration;
 	options?: NoDuplicateIfBranchesOptions;
+}
+export interface RuleWithNoDuplicateLogicalOperandsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoDuplicateLogicalOperandsOptions;
 }
 export interface RuleWithNoDuplicateMapKeysOptions {
 	level: RulePlainConfiguration;
@@ -13807,6 +13822,7 @@ export interface NoDrizzleDbObjectInsideTransactionOptions {
 }
 export type NoDuplicateExportsOptions = {};
 export type NoDuplicateIfBranchesOptions = {};
+export type NoDuplicateLogicalOperandsOptions = {};
 export type NoDuplicateMapKeysOptions = {};
 export interface NoDuplicateTypeConstituentsOptions {
 	/**
@@ -16510,6 +16526,7 @@ export type Category =
 	| "lint/nursery/noDuplicateExports"
 	| "lint/nursery/noDuplicateFieldDefinitionNames"
 	| "lint/nursery/noDuplicateIfBranches"
+	| "lint/nursery/noDuplicateLogicalOperands"
 	| "lint/nursery/noDuplicateMapKeys"
 	| "lint/nursery/noDuplicateSelectors"
 	| "lint/nursery/noDuplicateTypeConstituents"
