@@ -1,0 +1,956 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+foo && foo;
+foo || foo;
+foo && bar && bar;
+foo || bar || bar;
+(foo) && (foo);
+this && this;
+(foo && bar) && bar;
+if (isReady && isReady) {}
+x = foo && foo // trailing comment is kept
+x = !(foo && foo);
+foo || bar && bar;
+
+// Property reads
+foo.bar && foo.bar;
+foo.bar || foo.bar;
+foo.bar.baz && foo.bar.baz;
+foo && bar.baz && bar.baz;
+this.foo && this.foo;
+class Foo { #foo; method() { return this.#foo && this.#foo; } }
+class Bar extends Baz { method() { return super.foo && super.foo; } }
+foo[bar] && foo[bar];
+foo["bar"] || foo.bar;
+foo[0] && foo[0];
+foo[0] && foo["0"];
+foo["1"] && foo[1];
+foo[0x10] && foo[16];
+foo[1] && foo[1.0];
+foo[1e3] && foo["1000"];
+foo[true] && foo.true;
+foo[null] || foo.null;
+foo[0x10n] && foo[16n];
+foo[1n] && foo["1"];
+foo[1n] && foo[1];
+foo[this] && foo[this];
+
+// Comments that the fix would remove
+foo /* keep */ && foo;
+foo && /* keep */ foo;
+foo && bar /* keep */ && bar;
+foo && (foo /* keep */);
+(foo /* keep */) && foo;
+
+```
+
+# Diagnostics
+```
+invalid.js:2:8 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ foo && foo;
+      │        ^^^
+    3 │ foo || foo;
+    4 │ foo && bar && bar;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    2 │ foo·&&·foo;
+      │    ------- 
+
+```
+
+```
+invalid.js:3:8 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ foo && foo;
+  > 3 │ foo || foo;
+      │        ^^^
+    4 │ foo && bar && bar;
+    5 │ foo || bar || bar;
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    3 │ foo·||·foo;
+      │    ------- 
+
+```
+
+```
+invalid.js:4:15 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    2 │ foo && foo;
+    3 │ foo || foo;
+  > 4 │ foo && bar && bar;
+      │               ^^^
+    5 │ foo || bar || bar;
+    6 │ (foo) && (foo);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    4 │ foo·&&·bar·&&·bar;
+      │           ------- 
+
+```
+
+```
+invalid.js:5:15 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    3 │ foo || foo;
+    4 │ foo && bar && bar;
+  > 5 │ foo || bar || bar;
+      │               ^^^
+    6 │ (foo) && (foo);
+    7 │ this && this;
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    5 │ foo·||·bar·||·bar;
+      │           ------- 
+
+```
+
+```
+invalid.js:6:10 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    4 │ foo && bar && bar;
+    5 │ foo || bar || bar;
+  > 6 │ (foo) && (foo);
+      │          ^^^^^
+    7 │ this && this;
+    8 │ (foo && bar) && bar;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    6 │ (foo)·&&·(foo);
+      │      --------- 
+
+```
+
+```
+invalid.js:7:9 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    5 │ foo || bar || bar;
+    6 │ (foo) && (foo);
+  > 7 │ this && this;
+      │         ^^^^
+    8 │ (foo && bar) && bar;
+    9 │ if (isReady && isReady) {}
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    7 │ this·&&·this;
+      │     -------- 
+
+```
+
+```
+invalid.js:8:17 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     6 │ (foo) && (foo);
+     7 │ this && this;
+   > 8 │ (foo && bar) && bar;
+       │                 ^^^
+     9 │ if (isReady && isReady) {}
+    10 │ x = foo && foo // trailing comment is kept
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    8 │ (foo·&&·bar)·&&·bar;
+      │             ------- 
+
+```
+
+```
+invalid.js:9:16 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     7 │ this && this;
+     8 │ (foo && bar) && bar;
+   > 9 │ if (isReady && isReady) {}
+       │                ^^^^^^^
+    10 │ x = foo && foo // trailing comment is kept
+    11 │ x = !(foo && foo);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    9 │ if·(isReady·&&·isReady)·{}
+      │            -----------    
+
+```
+
+```
+invalid.js:10:12 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     8 │ (foo && bar) && bar;
+     9 │ if (isReady && isReady) {}
+  > 10 │ x = foo && foo // trailing comment is kept
+       │            ^^^
+    11 │ x = !(foo && foo);
+    12 │ foo || bar && bar;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    10 │ x·=·foo·&&·foo·//·trailing·comment·is·kept
+       │         -------                           
+
+```
+
+```
+invalid.js:11:14 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     9 │ if (isReady && isReady) {}
+    10 │ x = foo && foo // trailing comment is kept
+  > 11 │ x = !(foo && foo);
+       │              ^^^
+    12 │ foo || bar && bar;
+    13 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    11 │ x·=·!(foo·&&·foo);
+       │          -------  
+
+```
+
+```
+invalid.js:12:15 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    10 │ x = foo && foo // trailing comment is kept
+    11 │ x = !(foo && foo);
+  > 12 │ foo || bar && bar;
+       │               ^^^
+    13 │ 
+    14 │ // Property reads
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    12 │ foo·||·bar·&&·bar;
+       │           ------- 
+
+```
+
+```
+invalid.js:15:12 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    14 │ // Property reads
+  > 15 │ foo.bar && foo.bar;
+       │            ^^^^^^^
+    16 │ foo.bar || foo.bar;
+    17 │ foo.bar.baz && foo.bar.baz;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    15 │ foo.bar·&&·foo.bar;
+       │        ----------- 
+
+```
+
+```
+invalid.js:16:12 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    14 │ // Property reads
+    15 │ foo.bar && foo.bar;
+  > 16 │ foo.bar || foo.bar;
+       │            ^^^^^^^
+    17 │ foo.bar.baz && foo.bar.baz;
+    18 │ foo && bar.baz && bar.baz;
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    16 │ foo.bar·||·foo.bar;
+       │        ----------- 
+
+```
+
+```
+invalid.js:17:16 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    15 │ foo.bar && foo.bar;
+    16 │ foo.bar || foo.bar;
+  > 17 │ foo.bar.baz && foo.bar.baz;
+       │                ^^^^^^^^^^^
+    18 │ foo && bar.baz && bar.baz;
+    19 │ this.foo && this.foo;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    17 │ foo.bar.baz·&&·foo.bar.baz;
+       │            --------------- 
+
+```
+
+```
+invalid.js:18:19 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    16 │ foo.bar || foo.bar;
+    17 │ foo.bar.baz && foo.bar.baz;
+  > 18 │ foo && bar.baz && bar.baz;
+       │                   ^^^^^^^
+    19 │ this.foo && this.foo;
+    20 │ class Foo { #foo; method() { return this.#foo && this.#foo; } }
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    18 │ foo·&&·bar.baz·&&·bar.baz;
+       │               ----------- 
+
+```
+
+```
+invalid.js:19:13 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    17 │ foo.bar.baz && foo.bar.baz;
+    18 │ foo && bar.baz && bar.baz;
+  > 19 │ this.foo && this.foo;
+       │             ^^^^^^^^
+    20 │ class Foo { #foo; method() { return this.#foo && this.#foo; } }
+    21 │ class Bar extends Baz { method() { return super.foo && super.foo; } }
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    19 │ this.foo·&&·this.foo;
+       │         ------------ 
+
+```
+
+```
+invalid.js:20:50 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    18 │ foo && bar.baz && bar.baz;
+    19 │ this.foo && this.foo;
+  > 20 │ class Foo { #foo; method() { return this.#foo && this.#foo; } }
+       │                                                  ^^^^^^^^^
+    21 │ class Bar extends Baz { method() { return super.foo && super.foo; } }
+    22 │ foo[bar] && foo[bar];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    20 │ class·Foo·{·#foo;·method()·{·return·this.#foo·&&·this.#foo;·}·}
+       │                                              -------------     
+
+```
+
+```
+invalid.js:21:56 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    19 │ this.foo && this.foo;
+    20 │ class Foo { #foo; method() { return this.#foo && this.#foo; } }
+  > 21 │ class Bar extends Baz { method() { return super.foo && super.foo; } }
+       │                                                        ^^^^^^^^^
+    22 │ foo[bar] && foo[bar];
+    23 │ foo["bar"] || foo.bar;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    21 │ class·Bar·extends·Baz·{·method()·{·return·super.foo·&&·super.foo;·}·}
+       │                                                    -------------     
+
+```
+
+```
+invalid.js:22:13 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    20 │ class Foo { #foo; method() { return this.#foo && this.#foo; } }
+    21 │ class Bar extends Baz { method() { return super.foo && super.foo; } }
+  > 22 │ foo[bar] && foo[bar];
+       │             ^^^^^^^^
+    23 │ foo["bar"] || foo.bar;
+    24 │ foo[0] && foo[0];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    22 │ foo[bar]·&&·foo[bar];
+       │         ------------ 
+
+```
+
+```
+invalid.js:23:15 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    21 │ class Bar extends Baz { method() { return super.foo && super.foo; } }
+    22 │ foo[bar] && foo[bar];
+  > 23 │ foo["bar"] || foo.bar;
+       │               ^^^^^^^
+    24 │ foo[0] && foo[0];
+    25 │ foo[0] && foo["0"];
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    23 │ foo["bar"]·||·foo.bar;
+       │           ----------- 
+
+```
+
+```
+invalid.js:24:11 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    22 │ foo[bar] && foo[bar];
+    23 │ foo["bar"] || foo.bar;
+  > 24 │ foo[0] && foo[0];
+       │           ^^^^^^
+    25 │ foo[0] && foo["0"];
+    26 │ foo["1"] && foo[1];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    24 │ foo[0]·&&·foo[0];
+       │       ---------- 
+
+```
+
+```
+invalid.js:25:11 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    23 │ foo["bar"] || foo.bar;
+    24 │ foo[0] && foo[0];
+  > 25 │ foo[0] && foo["0"];
+       │           ^^^^^^^^
+    26 │ foo["1"] && foo[1];
+    27 │ foo[0x10] && foo[16];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    25 │ foo[0]·&&·foo["0"];
+       │       ------------ 
+
+```
+
+```
+invalid.js:26:13 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    24 │ foo[0] && foo[0];
+    25 │ foo[0] && foo["0"];
+  > 26 │ foo["1"] && foo[1];
+       │             ^^^^^^
+    27 │ foo[0x10] && foo[16];
+    28 │ foo[1] && foo[1.0];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    26 │ foo["1"]·&&·foo[1];
+       │         ---------- 
+
+```
+
+```
+invalid.js:27:14 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    25 │ foo[0] && foo["0"];
+    26 │ foo["1"] && foo[1];
+  > 27 │ foo[0x10] && foo[16];
+       │              ^^^^^^^
+    28 │ foo[1] && foo[1.0];
+    29 │ foo[1e3] && foo["1000"];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    27 │ foo[0x10]·&&·foo[16];
+       │          ----------- 
+
+```
+
+```
+invalid.js:28:11 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    26 │ foo["1"] && foo[1];
+    27 │ foo[0x10] && foo[16];
+  > 28 │ foo[1] && foo[1.0];
+       │           ^^^^^^^^
+    29 │ foo[1e3] && foo["1000"];
+    30 │ foo[true] && foo.true;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    28 │ foo[1]·&&·foo[1.0];
+       │       ------------ 
+
+```
+
+```
+invalid.js:29:13 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    27 │ foo[0x10] && foo[16];
+    28 │ foo[1] && foo[1.0];
+  > 29 │ foo[1e3] && foo["1000"];
+       │             ^^^^^^^^^^^
+    30 │ foo[true] && foo.true;
+    31 │ foo[null] || foo.null;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    29 │ foo[1e3]·&&·foo["1000"];
+       │         --------------- 
+
+```
+
+```
+invalid.js:30:14 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    28 │ foo[1] && foo[1.0];
+    29 │ foo[1e3] && foo["1000"];
+  > 30 │ foo[true] && foo.true;
+       │              ^^^^^^^^
+    31 │ foo[null] || foo.null;
+    32 │ foo[0x10n] && foo[16n];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    30 │ foo[true]·&&·foo.true;
+       │          ------------ 
+
+```
+
+```
+invalid.js:31:14 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    29 │ foo[1e3] && foo["1000"];
+    30 │ foo[true] && foo.true;
+  > 31 │ foo[null] || foo.null;
+       │              ^^^^^^^^
+    32 │ foo[0x10n] && foo[16n];
+    33 │ foo[1n] && foo["1"];
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    31 │ foo[null]·||·foo.null;
+       │          ------------ 
+
+```
+
+```
+invalid.js:32:15 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    30 │ foo[true] && foo.true;
+    31 │ foo[null] || foo.null;
+  > 32 │ foo[0x10n] && foo[16n];
+       │               ^^^^^^^^
+    33 │ foo[1n] && foo["1"];
+    34 │ foo[1n] && foo[1];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    32 │ foo[0x10n]·&&·foo[16n];
+       │           ------------ 
+
+```
+
+```
+invalid.js:33:12 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    31 │ foo[null] || foo.null;
+    32 │ foo[0x10n] && foo[16n];
+  > 33 │ foo[1n] && foo["1"];
+       │            ^^^^^^^^
+    34 │ foo[1n] && foo[1];
+    35 │ foo[this] && foo[this];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    33 │ foo[1n]·&&·foo["1"];
+       │        ------------ 
+
+```
+
+```
+invalid.js:34:12 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    32 │ foo[0x10n] && foo[16n];
+    33 │ foo[1n] && foo["1"];
+  > 34 │ foo[1n] && foo[1];
+       │            ^^^^^^
+    35 │ foo[this] && foo[this];
+    36 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    34 │ foo[1n]·&&·foo[1];
+       │        ---------- 
+
+```
+
+```
+invalid.js:35:14 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    33 │ foo[1n] && foo["1"];
+    34 │ foo[1n] && foo[1];
+  > 35 │ foo[this] && foo[this];
+       │              ^^^^^^^^^
+    36 │ 
+    37 │ // Comments that the fix would remove
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    35 │ foo[this]·&&·foo[this];
+       │          ------------- 
+
+```
+
+```
+invalid.js:38:19 lint/nursery/noDuplicateLogicalOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    37 │ // Comments that the fix would remove
+  > 38 │ foo /* keep */ && foo;
+       │                   ^^^
+    39 │ foo && /* keep */ foo;
+    40 │ foo && bar /* keep */ && bar;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:39:19 lint/nursery/noDuplicateLogicalOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    37 │ // Comments that the fix would remove
+    38 │ foo /* keep */ && foo;
+  > 39 │ foo && /* keep */ foo;
+       │                   ^^^
+    40 │ foo && bar /* keep */ && bar;
+    41 │ foo && (foo /* keep */);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:40:26 lint/nursery/noDuplicateLogicalOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    38 │ foo /* keep */ && foo;
+    39 │ foo && /* keep */ foo;
+  > 40 │ foo && bar /* keep */ && bar;
+       │                          ^^^
+    41 │ foo && (foo /* keep */);
+    42 │ (foo /* keep */) && foo;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:41:8 lint/nursery/noDuplicateLogicalOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    39 │ foo && /* keep */ foo;
+    40 │ foo && bar /* keep */ && bar;
+  > 41 │ foo && (foo /* keep */);
+       │        ^^^^^^^^^^^^^^^^
+    42 │ (foo /* keep */) && foo;
+    43 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:42:21 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    40 │ foo && bar /* keep */ && bar;
+    41 │ foo && (foo /* keep */);
+  > 42 │ (foo /* keep */) && foo;
+       │                     ^^^
+    43 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the repeated operand.
+  
+    42 │ (foo·/*·keep·*/)·&&·foo;
+       │                 ------- 
+
+```

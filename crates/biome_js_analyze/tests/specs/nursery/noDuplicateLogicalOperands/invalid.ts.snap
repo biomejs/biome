@@ -1,0 +1,268 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+(foo as boolean) && (foo as boolean);
+(foo as Foo) && (foo as Bar);
+foo && (foo as Foo);
+(<boolean>foo) && (<boolean>foo);
+foo! || foo!;
+foo! && foo;
+foo && foo!;
+(foo satisfies boolean) && (foo satisfies boolean);
+foo && (foo satisfies Foo);
+foo[bar as string] && foo[bar];
+
+```
+
+# Diagnostics
+```
+invalid.ts:2:21 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ (foo as boolean) && (foo as boolean);
+      │                     ^^^^^^^^^^^^^^^^
+    3 │ (foo as Foo) && (foo as Bar);
+    4 │ foo && (foo as Foo);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    2 │ (foo·as·boolean)·&&·(foo·as·boolean);
+      │                 -------------------- 
+
+```
+
+```
+invalid.ts:3:17 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ (foo as boolean) && (foo as boolean);
+  > 3 │ (foo as Foo) && (foo as Bar);
+      │                 ^^^^^^^^^^^^
+    4 │ foo && (foo as Foo);
+    5 │ (<boolean>foo) && (<boolean>foo);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    3 │ (foo·as·Foo)·&&·(foo·as·Bar);
+      │             ---------------- 
+
+```
+
+```
+invalid.ts:4:8 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    2 │ (foo as boolean) && (foo as boolean);
+    3 │ (foo as Foo) && (foo as Bar);
+  > 4 │ foo && (foo as Foo);
+      │        ^^^^^^^^^^^^
+    5 │ (<boolean>foo) && (<boolean>foo);
+    6 │ foo! || foo!;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    4 │ foo·&&·(foo·as·Foo);
+      │    ---------------- 
+
+```
+
+```
+invalid.ts:5:19 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    3 │ (foo as Foo) && (foo as Bar);
+    4 │ foo && (foo as Foo);
+  > 5 │ (<boolean>foo) && (<boolean>foo);
+      │                   ^^^^^^^^^^^^^^
+    6 │ foo! || foo!;
+    7 │ foo! && foo;
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    5 │ (<boolean>foo)·&&·(<boolean>foo);
+      │               ------------------ 
+
+```
+
+```
+invalid.ts:6:9 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    4 │ foo && (foo as Foo);
+    5 │ (<boolean>foo) && (<boolean>foo);
+  > 6 │ foo! || foo!;
+      │         ^^^^
+    7 │ foo! && foo;
+    8 │ foo && foo!;
+  
+  i Using the same value on both sides of || gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    6 │ foo!·||·foo!;
+      │     -------- 
+
+```
+
+```
+invalid.ts:7:9 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+    5 │ (<boolean>foo) && (<boolean>foo);
+    6 │ foo! || foo!;
+  > 7 │ foo! && foo;
+      │         ^^^
+    8 │ foo && foo!;
+    9 │ (foo satisfies boolean) && (foo satisfies boolean);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    7 │ foo!·&&·foo;
+      │     ------- 
+
+```
+
+```
+invalid.ts:8:8 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     6 │ foo! || foo!;
+     7 │ foo! && foo;
+   > 8 │ foo && foo!;
+       │        ^^^^
+     9 │ (foo satisfies boolean) && (foo satisfies boolean);
+    10 │ foo && (foo satisfies Foo);
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    8 │ foo·&&·foo!;
+      │    -------- 
+
+```
+
+```
+invalid.ts:9:28 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     7 │ foo! && foo;
+     8 │ foo && foo!;
+   > 9 │ (foo satisfies boolean) && (foo satisfies boolean);
+       │                            ^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ foo && (foo satisfies Foo);
+    11 │ foo[bar as string] && foo[bar];
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    9 │ (foo·satisfies·boolean)·&&·(foo·satisfies·boolean);
+      │                        --------------------------- 
+
+```
+
+```
+invalid.ts:10:8 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     8 │ foo && foo!;
+     9 │ (foo satisfies boolean) && (foo satisfies boolean);
+  > 10 │ foo && (foo satisfies Foo);
+       │        ^^^^^^^^^^^^^^^^^^^
+    11 │ foo[bar as string] && foo[bar];
+    12 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    10 │ foo·&&·(foo·satisfies·Foo);
+       │    ----------------------- 
+
+```
+
+```
+invalid.ts:11:23 lint/nursery/noDuplicateLogicalOperands  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This operand is the same as the operand before it.
+  
+     9 │ (foo satisfies boolean) && (foo satisfies boolean);
+    10 │ foo && (foo satisfies Foo);
+  > 11 │ foo[bar as string] && foo[bar];
+       │                       ^^^^^^^^
+    12 │ 
+  
+  i Using the same value on both sides of && gives the same result as using it once. This is usually a copy-paste mistake.
+  
+  i Remove the repeated operand, or replace it with the value you meant to check.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the repeated operand.
+  
+    11 │ foo[bar·as·string]·&&·foo[bar];
+       │                   ------------ 
+
+```

@@ -471,6 +471,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "noDuplicateLogicalOperands",
+        TypeId::of::<
+            biome_rule_options::no_duplicate_logical_operands::NoDuplicateLogicalOperandsOptions,
+        >(),
+    ));
+    result.push((
+        "nursery",
         "noDuplicateMapKeys",
         TypeId::of::<biome_rule_options::no_duplicate_map_keys::NoDuplicateMapKeysOptions>(),
     ));
