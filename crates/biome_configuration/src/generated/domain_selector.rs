@@ -22,6 +22,7 @@ static CONVEX_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noConvexDuplicateIndexes"),
         RuleFilter::Rule("nursery", "noConvexProcessEnv"),
         RuleFilter::Rule("nursery", "noConvexQueryFilter"),
+        RuleFilter::Rule("nursery", "noConvexTimeOrRandomInQueries"),
         RuleFilter::Rule("nursery", "noConvexTopOfHourCrons"),
         RuleFilter::Rule("nursery", "useConvexAccessControl"),
         RuleFilter::Rule("nursery", "useConvexArgsValidator"),
