@@ -3074,6 +3074,11 @@ export interface Nursery {
 	 */
 	noConstantComparisons?: NoConstantComparisonsConfiguration;
 	/**
+	 * Disallow loading every result of a Convex database query with .collect().
+	 * See https://biomejs.dev/linter/rules/no-convex-collect-in-query
+	 */
+	noConvexCollectInQuery?: NoConvexCollectInQueryConfiguration;
+	/**
 	 * Disallow Convex database indexes whose fields are the first fields of another index on the same table.
 	 * See https://biomejs.dev/linter/rules/no-convex-duplicate-indexes
 	 */
@@ -7106,6 +7111,9 @@ export type NoConsoleSpacesConfiguration =
 export type NoConstantComparisonsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConstantComparisonsOptions;
+export type NoConvexCollectInQueryConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoConvexCollectInQueryOptions;
 export type NoConvexDuplicateIndexesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexDuplicateIndexesOptions;
@@ -10389,6 +10397,10 @@ export interface RuleWithNoConsoleSpacesOptions {
 export interface RuleWithNoConstantComparisonsOptions {
 	level: RulePlainConfiguration;
 	options?: NoConstantComparisonsOptions;
+}
+export interface RuleWithNoConvexCollectInQueryOptions {
+	level: RulePlainConfiguration;
+	options?: NoConvexCollectInQueryOptions;
 }
 export interface RuleWithNoConvexDuplicateIndexesOptions {
 	level: RulePlainConfiguration;
@@ -14348,6 +14360,7 @@ export type NoChainedComparisonOptions = {};
 export type NoConfusingArraySpliceOptions = {};
 export type NoConsoleSpacesOptions = {};
 export type NoConstantComparisonsOptions = {};
+export type NoConvexCollectInQueryOptions = {};
 export type NoConvexDuplicateIndexesOptions = {};
 export type NoConvexProcessEnvOptions = {};
 export type NoConvexQueryFilterOptions = {};
@@ -17003,6 +17016,7 @@ export type Category =
 	| "lint/nursery/noConfusingArraySplice"
 	| "lint/nursery/noConsoleSpaces"
 	| "lint/nursery/noConstantComparisons"
+	| "lint/nursery/noConvexCollectInQuery"
 	| "lint/nursery/noConvexDuplicateIndexes"
 	| "lint/nursery/noConvexProcessEnv"
 	| "lint/nursery/noConvexQueryFilter"

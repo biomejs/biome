@@ -65,6 +65,7 @@ pub mod no_constant_math_min_max_clamp;
 pub mod no_constructor_return;
 pub mod no_continue;
 pub mod no_control_characters_in_regex;
+pub mod no_convex_collect_in_query;
 pub mod no_convex_duplicate_indexes;
 pub mod no_convex_process_env;
 pub mod no_convex_query_filter;

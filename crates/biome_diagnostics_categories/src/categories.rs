@@ -246,6 +246,7 @@ define_categories! {
     "lint/nursery/noConfusingArraySplice": "https://biomejs.dev/linter/rules/no-confusing-array-splice",
     "lint/nursery/noConsoleSpaces": "https://biomejs.dev/linter/rules/no-console-spaces",
     "lint/nursery/noConstantComparisons": "https://biomejs.dev/linter/rules/no-constant-comparisons",
+    "lint/nursery/noConvexCollectInQuery": "https://biomejs.dev/linter/rules/no-convex-collect-in-query",
     "lint/nursery/noConvexDuplicateIndexes": "https://biomejs.dev/linter/rules/no-convex-duplicate-indexes",
     "lint/nursery/noConvexProcessEnv": "https://biomejs.dev/linter/rules/no-convex-process-env",
     "lint/nursery/noConvexQueryFilter": "https://biomejs.dev/linter/rules/no-convex-query-filter",
