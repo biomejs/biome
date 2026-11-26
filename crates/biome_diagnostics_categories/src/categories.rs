@@ -517,6 +517,7 @@ define_categories! {
     "lint/nursery/useConsistentUnicodeBom": "https://biomejs.dev/linter/rules/use-consistent-unicode-bom",
     "lint/nursery/useControlLabel": "https://biomejs.dev/linter/rules/use-control-label",
     "lint/nursery/useConvexAccessControl": "https://biomejs.dev/linter/rules/use-convex-access-control",
+    "lint/nursery/useConvexArgsValidator": "https://biomejs.dev/linter/rules/use-convex-args-validator",
     "lint/nursery/useConvexExplicitTableIds": "https://biomejs.dev/linter/rules/use-convex-explicit-table-ids",
     "lint/nursery/useDescribeFunctionTitle": "https://biomejs.dev/linter/rules/use-describe-function-title",
     "lint/nursery/useDisposables": "https://biomejs.dev/linter/rules/use-disposables",

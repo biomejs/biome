@@ -4279,6 +4279,11 @@ export interface Nursery {
 	 */
 	useConvexAccessControl?: UseConvexAccessControlConfiguration;
 	/**
+	 * Require an args validator in Convex queries, mutations, and actions.
+	 * See https://biomejs.dev/linter/rules/use-convex-args-validator
+	 */
+	useConvexArgsValidator?: UseConvexArgsValidatorConfiguration;
+	/**
 	 * Require the table name as the first argument of Convex database calls.
 	 * See https://biomejs.dev/linter/rules/use-convex-explicit-table-ids
 	 */
@@ -7819,6 +7824,9 @@ export type UseControlLabelConfiguration =
 export type UseConvexAccessControlConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseConvexAccessControlOptions;
+export type UseConvexArgsValidatorConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseConvexArgsValidatorOptions;
 export type UseConvexExplicitTableIdsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseConvexExplicitTableIdsOptions;
@@ -11634,6 +11642,14 @@ export interface RuleWithUseConvexAccessControlOptions {
 	level: RulePlainConfiguration;
 	options?: UseConvexAccessControlOptions;
 }
+export interface RuleWithUseConvexArgsValidatorOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseConvexArgsValidatorOptions;
+}
 export interface RuleWithUseConvexExplicitTableIdsOptions {
 	level: RulePlainConfiguration;
 	options?: UseConvexExplicitTableIdsOptions;
@@ -15026,6 +15042,14 @@ export interface UseConvexAccessControlOptions {
 	 */
 	prefixes?: string[];
 }
+export interface UseConvexArgsValidatorOptions {
+	/**
+	 * Allow Convex functions without an `args` validator when their handler doesn't take an
+	 * arguments parameter.
+	 * Disabled by default.
+	 */
+	ignoreUnusedArguments?: boolean;
+}
 export type UseConvexExplicitTableIdsOptions = {};
 export type UseDescribeFunctionTitleOptions = {};
 export type UseDisposablesOptions = {};
@@ -17237,6 +17261,7 @@ export type Category =
 	| "lint/nursery/useConsistentUnicodeBom"
 	| "lint/nursery/useControlLabel"
 	| "lint/nursery/useConvexAccessControl"
+	| "lint/nursery/useConvexArgsValidator"
 	| "lint/nursery/useConvexExplicitTableIds"
 	| "lint/nursery/useDescribeFunctionTitle"
 	| "lint/nursery/useDisposables"
