@@ -67,6 +67,7 @@ pub mod no_continue;
 pub mod no_control_characters_in_regex;
 pub mod no_convex_collect_in_query;
 pub mod no_convex_duplicate_indexes;
+pub mod no_convex_old_registered_function_syntax;
 pub mod no_convex_process_env;
 pub mod no_convex_query_filter;
 pub mod no_convex_time_or_random_in_queries;

@@ -318,6 +318,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
             biome_rule_options::no_convex_duplicate_indexes::NoConvexDuplicateIndexesOptions,
         >(),
     ));
+    result.push(("nursery", "noConvexOldRegisteredFunctionSyntax", TypeId::of::<biome_rule_options::no_convex_old_registered_function_syntax::NoConvexOldRegisteredFunctionSyntaxOptions>()));
     result.push((
         "nursery",
         "noConvexProcessEnv",
