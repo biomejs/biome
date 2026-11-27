@@ -1,0 +1,95 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.vue
+---
+# Input
+```vue
+<!-- should generate diagnostics -->
+<template>
+<div class="data-[open]:block"></div>
+<div :class="['bg-red-500/[50%]', { 'bg-[color:red]': active }]"></div>
+</template>
+
+```
+
+# Diagnostics
+```
+invalid.vue:3:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[open]:block has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <template>
+  > 3 │ <div class="data-[open]:block"></div>
+      │             ^^^^^^^^^^^^^^^^^
+    4 │ <div :class="['bg-red-500/[50%]', { 'bg-[color:red]': active }]"></div>
+    5 │ </template>
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-open:block instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2 2 │   <template>
+    3   │ - <div·class="data-[open]:block"></div>
+      3 │ + <div·class="data-open:block"></div>
+    4 4 │   <div :class="['bg-red-500/[50%]', { 'bg-[color:red]': active }]"></div>
+    5 5 │   </template>
+  
+
+```
+
+```
+invalid.vue:4:16 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-red-500/[50%] has a shorter form.
+  
+    2 │ <template>
+    3 │ <div class="data-[open]:block"></div>
+  > 4 │ <div :class="['bg-red-500/[50%]', { 'bg-[color:red]': active }]"></div>
+      │                ^^^^^^^^^^^^^^^^
+    5 │ </template>
+    6 │ 
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use bg-red-500/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 │ ['bg-red-500/[50%]',·{·'bg-[color:red]':·active·}]
+      │              -  --                                
+
+```
+
+```
+invalid.vue:4:38 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[color:red] has a shorter form.
+  
+    2 │ <template>
+    3 │ <div class="data-[open]:block"></div>
+  > 4 │ <div :class="['bg-red-500/[50%]', { 'bg-[color:red]': active }]"></div>
+      │                                      ^^^^^^^^^^^^^^
+    5 │ </template>
+    6 │ 
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use bg-[red] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+  - ['bg-red-500/[50%]',·{·'bg-[color:red]':·active·}]
+  + ['bg-red-500/[50%]',·{·'bg-[red]':·active·}]
+  
+
+```

@@ -1,0 +1,238 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<div class="data-[selected]:flex"></div>
+<div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+<div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+<div CLASS="bg-[color:#008cc0]"></div>
+<div title="é" class="
+  supports-[gap]:grid
+  [color:red]/[0.5]"></div>
+
+```
+
+# Diagnostics
+```
+invalid.html:2:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[selected]:flex has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="data-[selected]:flex"></div>
+      │             ^^^^^^^^^^^^^^^^^^^^
+    3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+    4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-selected:flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2   │ - <div·class="data-[selected]:flex"></div>
+      2 │ + <div·class="data-selected:flex"></div>
+    3 3 │   <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+    4 4 │   <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+  
+
+```
+
+```
+invalid.html:3:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class group-data-[selected]:flex has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="data-[selected]:flex"></div>
+  > 3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+    5 │ <div CLASS="bg-[color:#008cc0]"></div>
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use group-data-selected:flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2 2 │   <div class="data-[selected]:flex"></div>
+    3   │ - <div·class='p-4·group-data-[selected]:flex·aria-[checked="true"]:underline'></div>
+      3 │ + <div·class='p-4·group-data-selected:flex·aria-[checked="true"]:underline'></div>
+    4 4 │   <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+    5 5 │   <div CLASS="bg-[color:#008cc0]"></div>
+  
+
+```
+
+```
+invalid.html:3:44 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class aria-[checked="true"]:underline has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="data-[selected]:flex"></div>
+  > 3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+      │                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+    5 │ <div CLASS="bg-[color:#008cc0]"></div>
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use aria-checked:underline instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2 2 │   <div class="data-[selected]:flex"></div>
+    3   │ - <div·class='p-4·group-data-[selected]:flex·aria-[checked="true"]:underline'></div>
+      3 │ + <div·class='p-4·group-data-[selected]:flex·aria-checked:underline'></div>
+    4 4 │   <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+    5 5 │   <div CLASS="bg-[color:#008cc0]"></div>
+  
+
+```
+
+```
+invalid.html:4:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-red-500/[50%] has a shorter form.
+  
+    2 │ <div class="data-[selected]:flex"></div>
+    3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+  > 4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+      │             ^^^^^^^^^^^^^^^^
+    5 │ <div CLASS="bg-[color:#008cc0]"></div>
+    6 │ <div title="é" class="
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use bg-red-500/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 │ <div·class="bg-red-500/[50%]·hover:bg-red-500/100!"></div>
+      │                        -  --                              
+
+```
+
+```
+invalid.html:4:30 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class hover:bg-red-500/100! has a shorter form.
+  
+    2 │ <div class="data-[selected]:flex"></div>
+    3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+  > 4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+      │                              ^^^^^^^^^^^^^^^^^^^^^
+    5 │ <div CLASS="bg-[color:#008cc0]"></div>
+    6 │ <div title="é" class="
+  
+  i An opacity of 100% doesn't change the color, so Tailwind CSS generates the same CSS without it.
+  
+  i Use hover:bg-red-500! instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 │ <div·class="bg-red-500/[50%]·hover:bg-red-500/100!"></div>
+      │                                              ----         
+
+```
+
+```
+invalid.html:5:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[color:#008cc0] has a shorter form.
+  
+    3 │ <div class='p-4 group-data-[selected]:flex aria-[checked="true"]:underline'></div>
+    4 │ <div class="bg-red-500/[50%] hover:bg-red-500/100!"></div>
+  > 5 │ <div CLASS="bg-[color:#008cc0]"></div>
+      │             ^^^^^^^^^^^^^^^^^^
+    6 │ <div title="é" class="
+    7 │   supports-[gap]:grid
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use bg-[#008cc0] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    5 │ <div·CLASS="bg-[color:#008cc0]"></div>
+      │                 ------                
+
+```
+
+```
+invalid.html:7:3 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class supports-[gap]:grid has a shorter form.
+  
+    5 │ <div CLASS="bg-[color:#008cc0]"></div>
+    6 │ <div title="é" class="
+  > 7 │   supports-[gap]:grid
+      │   ^^^^^^^^^^^^^^^^^^^
+    8 │   [color:red]/[0.5]"></div>
+    9 │ 
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use supports-gap:grid instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    5 5 │   <div CLASS="bg-[color:#008cc0]"></div>
+    6 6 │   <div title="é" class="
+    7   │ - ··supports-[gap]:grid
+      7 │ + ··supports-gap:grid
+    8 8 │     [color:red]/[0.5]"></div>
+    9 9 │   
+  
+
+```
+
+```
+invalid.html:8:3 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [color:red]/[0.5] has a shorter form.
+  
+    6 │ <div title="é" class="
+    7 │   supports-[gap]:grid
+  > 8 │   [color:red]/[0.5]"></div>
+      │   ^^^^^^^^^^^^^^^^^
+    9 │ 
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use [color:red]/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    6 6 │   <div title="é" class="
+    7 7 │     supports-[gap]:grid
+    8   │ - ··[color:red]/[0.5]"></div>
+      8 │ + ··[color:red]/50"></div>
+    9 9 │   
+  
+
+```

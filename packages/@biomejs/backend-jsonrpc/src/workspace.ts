@@ -4613,6 +4613,11 @@ export interface Nursery {
 	 */
 	useSvelteStoreInitialValue?: UseSvelteStoreInitialValueConfiguration;
 	/**
+	 * Succinct description of the rule.
+	 * See https://biomejs.dev/linter/rules/use-tailwind-canonical-classes
+	 */
+	useTailwindCanonicalClasses?: UseTailwindCanonicalClassesConfiguration;
+	/**
 	 * Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.
 	 * See https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes
 	 */
@@ -8064,6 +8069,9 @@ export type UseSvelteShorthandDirectiveConfiguration =
 export type UseSvelteStoreInitialValueConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseSvelteStoreInitialValueOptions;
+export type UseTailwindCanonicalClassesConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseTailwindCanonicalClassesOptions;
 export type UseTailwindShorthandClassesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseTailwindShorthandClassesOptions;
@@ -12101,6 +12109,10 @@ export interface RuleWithUseSvelteStoreInitialValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseSvelteStoreInitialValueOptions;
 }
+export interface RuleWithUseTailwindCanonicalClassesOptions {
+	level: RulePlainConfiguration;
+	options?: UseTailwindCanonicalClassesOptions;
+}
 export interface RuleWithUseTailwindShorthandClassesOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -15350,6 +15362,7 @@ export type UseSvelteReactiveClassesOptions = {};
 export type UseSvelteRequireEachKeyOptions = {};
 export type UseSvelteShorthandDirectiveOptions = {};
 export type UseSvelteStoreInitialValueOptions = {};
+export type UseTailwindCanonicalClassesOptions = {};
 export type UseTailwindShorthandClassesOptions = {};
 export type UseTailwindSortedClassesOptions = {};
 export type UseTailwindStaticClassStringsOptions = {};
@@ -17452,6 +17465,7 @@ export type Category =
 	| "lint/nursery/useSvelteRequireEachKey"
 	| "lint/nursery/useSvelteShorthandDirective"
 	| "lint/nursery/useSvelteStoreInitialValue"
+	| "lint/nursery/useTailwindCanonicalClasses"
 	| "lint/nursery/useTailwindShorthandClasses"
 	| "lint/nursery/useTailwindSortedClasses"
 	| "lint/nursery/useTailwindStaticClassStrings"

@@ -3649,6 +3649,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useTailwindCanonicalClasses",
+        TypeId::of::<
+            biome_rule_options::use_tailwind_canonical_classes::UseTailwindCanonicalClassesOptions,
+        >(),
+    ));
+    result.push((
+        "nursery",
         "useTailwindShorthandClasses",
         TypeId::of::<
             biome_rule_options::use_tailwind_shorthand_classes::UseTailwindShorthandClassesOptions,

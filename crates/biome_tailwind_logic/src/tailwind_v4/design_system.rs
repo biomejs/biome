@@ -319,7 +319,7 @@ impl TailwindDesignSystem {
 
     /// Whether the theme namespace `reference`, such as `--color` or
     /// `--percentage`, has the key `key`.
-    pub(super) fn has_theme_value(&self, reference: &str, key: &str) -> bool {
+    pub(crate) fn has_theme_value(&self, reference: &str, key: &str) -> bool {
         if let Some(namespace) = reference
             .strip_prefix("--")
             .and_then(ThemeNamespace::from_css_name)
@@ -359,7 +359,7 @@ impl TailwindDesignSystem {
     }
 
     /// The declaration index of a custom variant.
-    pub(super) fn variant(&self, name: &str) -> Option<u16> {
+    pub(crate) fn variant(&self, name: &str) -> Option<u16> {
         self.variants.get(name).copied()
     }
 

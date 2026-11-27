@@ -1,0 +1,518 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.jsx
+---
+# Input
+```jsx
+// should generate diagnostics
+<div className="data-[selected]:flex" />;
+<div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+<div className='aria-[checked="true"]:underline' />;
+<div className="peer-aria-[expanded=true]/menu:block" />;
+<div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+<div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+<div className="[color:red]/[50%]" />;
+<div className="bg-[color:#008cc0] -m-[length:2px]" />;
+<div className="bg-(color:--brand)" />;
+<div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+<div className={`p-4 ${extra} data-[open]:block`} />;
+<div className="
+  data-[open]:block
+  bg-[color:red]
+" />;
+
+```
+
+# Diagnostics
+```
+invalid.jsx:2:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[selected]:flex has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="data-[selected]:flex" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^
+    3 │ <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+    4 │ <div className='aria-[checked="true"]:underline' />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-selected:flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     1  1 │   // should generate diagnostics
+     2    │ - <div·className="data-[selected]:flex"·/>;
+        2 │ + <div·className="data-selected:flex"·/>;
+     3  3 │   <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+     4  4 │   <div className='aria-[checked="true"]:underline' />;
+  
+
+```
+
+```
+invalid.jsx:3:21 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class group-data-[selected]:flex has a shorter form.
+  
+    1 │ // should generate diagnostics
+    2 │ <div className="data-[selected]:flex" />;
+  > 3 │ <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+      │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ <div className='aria-[checked="true"]:underline' />;
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use group-data-selected:flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     1  1 │   // should generate diagnostics
+     2  2 │   <div className="data-[selected]:flex" />;
+     3    │ - <div·className="p-4·group-data-[selected]:flex·supports-[gap]:grid"·/>;
+        3 │ + <div·className="p-4·group-data-selected:flex·supports-[gap]:grid"·/>;
+     4  4 │   <div className='aria-[checked="true"]:underline' />;
+     5  5 │   <div className="peer-aria-[expanded=true]/menu:block" />;
+  
+
+```
+
+```
+invalid.jsx:3:48 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class supports-[gap]:grid has a shorter form.
+  
+    1 │ // should generate diagnostics
+    2 │ <div className="data-[selected]:flex" />;
+  > 3 │ <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+      │                                                ^^^^^^^^^^^^^^^^^^^
+    4 │ <div className='aria-[checked="true"]:underline' />;
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use supports-gap:grid instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     1  1 │   // should generate diagnostics
+     2  2 │   <div className="data-[selected]:flex" />;
+     3    │ - <div·className="p-4·group-data-[selected]:flex·supports-[gap]:grid"·/>;
+        3 │ + <div·className="p-4·group-data-[selected]:flex·supports-gap:grid"·/>;
+     4  4 │   <div className='aria-[checked="true"]:underline' />;
+     5  5 │   <div className="peer-aria-[expanded=true]/menu:block" />;
+  
+
+```
+
+```
+invalid.jsx:4:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class aria-[checked="true"]:underline has a shorter form.
+  
+    2 │ <div className="data-[selected]:flex" />;
+    3 │ <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+  > 4 │ <div className='aria-[checked="true"]:underline' />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+    6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use aria-checked:underline instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     2  2 │   <div className="data-[selected]:flex" />;
+     3  3 │   <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+     4    │ - <div·className='aria-[checked="true"]:underline'·/>;
+        4 │ + <div·className='aria-checked:underline'·/>;
+     5  5 │   <div className="peer-aria-[expanded=true]/menu:block" />;
+     6  6 │   <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+  
+
+```
+
+```
+invalid.jsx:5:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class peer-aria-[expanded=true]/menu:block has a shorter form.
+  
+    3 │ <div className="p-4 group-data-[selected]:flex supports-[gap]:grid" />;
+    4 │ <div className='aria-[checked="true"]:underline' />;
+  > 5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+    7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use peer-aria-expanded/menu:block instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    5 │ <div·className="peer-aria-[expanded=true]/menu:block"·/>;
+      │                           -        ------                
+
+```
+
+```
+invalid.jsx:6:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-red-500/[50%] has a shorter form.
+  
+    4 │ <div className='aria-[checked="true"]:underline' />;
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+  > 6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+      │                 ^^^^^^^^^^^^^^^^
+    7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+    8 │ <div className="[color:red]/[50%]" />;
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use bg-red-500/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    6 │ <div·className="bg-red-500/[50%]·text-blue-500/[0.25]"·/>;
+      │                            -  --                          
+
+```
+
+```
+invalid.jsx:6:34 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class text-blue-500/[0.25] has a shorter form.
+  
+    4 │ <div className='aria-[checked="true"]:underline' />;
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+  > 6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+      │                                  ^^^^^^^^^^^^^^^^^^^^
+    7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+    8 │ <div className="[color:red]/[50%]" />;
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use text-blue-500/25 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     4  4 │   <div className='aria-[checked="true"]:underline' />;
+     5  5 │   <div className="peer-aria-[expanded=true]/menu:block" />;
+     6    │ - <div·className="bg-red-500/[50%]·text-blue-500/[0.25]"·/>;
+        6 │ + <div·className="bg-red-500/[50%]·text-blue-500/25"·/>;
+     7  7 │   <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+     8  8 │   <div className="[color:red]/[50%]" />;
+  
+
+```
+
+```
+invalid.jsx:7:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class hover:bg-red-500/100! has a shorter form.
+  
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+    6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+  > 7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^
+    8 │ <div className="[color:red]/[50%]" />;
+    9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+  
+  i An opacity of 100% doesn't change the color, so Tailwind CSS generates the same CSS without it.
+  
+  i Use hover:bg-red-500! instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    7 │ <div·className="hover:bg-red-500/100!·border-red-500/[100%]"·/>;
+      │                                 ----                            
+
+```
+
+```
+invalid.jsx:7:39 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class border-red-500/[100%] has a shorter form.
+  
+    5 │ <div className="peer-aria-[expanded=true]/menu:block" />;
+    6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+  > 7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+      │                                       ^^^^^^^^^^^^^^^^^^^^^
+    8 │ <div className="[color:red]/[50%]" />;
+    9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+  
+  i An opacity of 100% doesn't change the color, so Tailwind CSS generates the same CSS without it.
+  
+  i Use border-red-500 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    7 │ <div·className="hover:bg-red-500/100!·border-red-500/[100%]"·/>;
+      │                                                     -------     
+
+```
+
+```
+invalid.jsx:8:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [color:red]/[50%] has a shorter form.
+  
+     6 │ <div className="bg-red-500/[50%] text-blue-500/[0.25]" />;
+     7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+   > 8 │ <div className="[color:red]/[50%]" />;
+       │                 ^^^^^^^^^^^^^^^^^
+     9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+    10 │ <div className="bg-(color:--brand)" />;
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use [color:red]/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    8 │ <div·className="[color:red]/[50%]"·/>;
+      │                             -  --     
+
+```
+
+```
+invalid.jsx:9:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[color:#008cc0] has a shorter form.
+  
+     7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+     8 │ <div className="[color:red]/[50%]" />;
+   > 9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+       │                 ^^^^^^^^^^^^^^^^^^
+    10 │ <div className="bg-(color:--brand)" />;
+    11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use bg-[#008cc0] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    9 │ <div·className="bg-[color:#008cc0]·-m-[length:2px]"·/>;
+      │                     ------                             
+
+```
+
+```
+invalid.jsx:9:36 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class -m-[length:2px] has a shorter form.
+  
+     7 │ <div className="hover:bg-red-500/100! border-red-500/[100%]" />;
+     8 │ <div className="[color:red]/[50%]" />;
+   > 9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+       │                                    ^^^^^^^^^^^^^^^
+    10 │ <div className="bg-(color:--brand)" />;
+    11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use -m-[2px] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    9 │ <div·className="bg-[color:#008cc0]·-m-[length:2px]"·/>;
+      │                                        -------         
+
+```
+
+```
+invalid.jsx:10:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-(color:--brand) has a shorter form.
+  
+     8 │ <div className="[color:red]/[50%]" />;
+     9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+  > 10 │ <div className="bg-(color:--brand)" />;
+       │                 ^^^^^^^^^^^^^^^^^^
+    11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+    12 │ <div className={`p-4 ${extra} data-[open]:block`} />;
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use bg-(--brand) instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    10 │ <div·className="bg-(color:--brand)"·/>;
+       │                     ------             
+
+```
+
+```
+invalid.jsx:11:23 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[open]:block has a shorter form.
+  
+     9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+    10 │ <div className="bg-(color:--brand)" />;
+  > 11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+       │                       ^^^^^^^^^^^^^^^^^
+    12 │ <div className={`p-4 ${extra} data-[open]:block`} />;
+    13 │ <div className="
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-open:block instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+     9  9 │   <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+    10 10 │   <div className="bg-(color:--brand)" />;
+    11    │ - <div·className={clsx("data-[open]:block",·{·"bg-black/[25%]":·active·})}·/>;
+       11 │ + <div·className={clsx("data-open:block",·{·"bg-black/[25%]":·active·})}·/>;
+    12 12 │   <div className={`p-4 ${extra} data-[open]:block`} />;
+    13 13 │   <div className="
+  
+
+```
+
+```
+invalid.jsx:11:46 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-black/[25%] has a shorter form.
+  
+     9 │ <div className="bg-[color:#008cc0] -m-[length:2px]" />;
+    10 │ <div className="bg-(color:--brand)" />;
+  > 11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+       │                                              ^^^^^^^^^^^^^^
+    12 │ <div className={`p-4 ${extra} data-[open]:block`} />;
+    13 │ <div className="
+  
+  i Tailwind CSS reads a number after / as a percentage of opacity, so the square brackets aren't needed.
+  
+  i Use bg-black/25 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    11 │ <div·className={clsx("data-[open]:block",·{·"bg-black/[25%]":·active·})}·/>;
+       │                                                       -  --                 
+
+```
+
+```
+invalid.jsx:12:31 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[open]:block has a shorter form.
+  
+    10 │ <div className="bg-(color:--brand)" />;
+    11 │ <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+  > 12 │ <div className={`p-4 ${extra} data-[open]:block`} />;
+       │                               ^^^^^^^^^^^^^^^^^
+    13 │ <div className="
+    14 │   data-[open]:block
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-open:block instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    10 10 │   <div className="bg-(color:--brand)" />;
+    11 11 │   <div className={clsx("data-[open]:block", { "bg-black/[25%]": active })} />;
+    12    │ - <div·className={`p-4·${extra}·data-[open]:block`}·/>;
+       12 │ + <div·className={`p-4·${extra}·data-open:block`}·/>;
+    13 13 │   <div className="
+    14 14 │     data-[open]:block
+  
+
+```
+
+```
+invalid.jsx:14:3 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class data-[open]:block has a shorter form.
+  
+    12 │ <div className={`p-4 ${extra} data-[open]:block`} />;
+    13 │ <div className="
+  > 14 │   data-[open]:block
+       │   ^^^^^^^^^^^^^^^^^
+    15 │   bg-[color:red]
+    16 │ " />;
+  
+  i Tailwind CSS accepts this variant value without square brackets and generates the same CSS.
+  
+  i Use data-open:block instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    12 12 │   <div className={`p-4 ${extra} data-[open]:block`} />;
+    13 13 │   <div className="
+    14    │ - ··data-[open]:block
+       14 │ + ··data-open:block
+    15 15 │     bg-[color:red]
+    16 16 │   " />;
+  
+
+```
+
+```
+invalid.jsx:15:3 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[color:red] has a shorter form.
+  
+    13 │ <div className="
+    14 │   data-[open]:block
+  > 15 │   bg-[color:red]
+       │   ^^^^^^^^^^^^^^
+    16 │ " />;
+    17 │ 
+  
+  i Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS.
+  
+  i Use bg-[red] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    13 13 │   <div className="
+    14 14 │     data-[open]:block
+    15    │ - ··bg-[color:red]
+       15 │ + ··bg-[red]
+    16 16 │   " />;
+    17 17 │   
+  
+
+```

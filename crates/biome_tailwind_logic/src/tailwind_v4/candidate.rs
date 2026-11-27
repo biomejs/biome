@@ -5,14 +5,16 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use biome_rowan::{AstNode, AstSeparatedList, TokenText};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TokenText};
 use biome_tailwind_parser::parse_tailwind;
 use biome_tailwind_syntax::{
-    AnyTwCandidate, AnyTwFullCandidate, AnyTwModifier, AnyTwValue, CssGenericComponentValueList,
-    TwFullCandidate, TwFunctionalCandidate, TwNumberValue,
+    AnyCssGenericComponentValue, AnyCssValue, AnyTwCandidate, AnyTwFullCandidate, AnyTwModifier,
+    AnyTwValue, CssGenericComponentValueList, TwArbitraryValue, TwFullCandidate,
+    TwFunctionalCandidate, TwNumberValue,
 };
 
 use super::arbitrary_value_match::value_matches_type;
+use super::candidate_properties::variable_signature;
 use super::design_system::{
     BareValueType, CustomFunctionalUtility, TailwindDesignSystem, ValueArgument,
     declared_properties,
@@ -21,8 +23,8 @@ use super::tailwind_preset_v4::{
     FUNCTIONAL_UTILITIES, KEYWORD_POOL, PROPERTY_INDEX, SIGNATURE_POOL, STATIC_UTILITIES,
 };
 use super::tailwind_preset_v4_types::{
-    ArbitraryBranch, ModifierKind, NamedBranch, NamedValueType, Negative, ThemeNamespace,
-    UtilityEntry,
+    ArbitraryBranch, CssDataType, ModifierKind, NamedBranch, NamedValueType, Negative,
+    ThemeNamespace, UtilityEntry,
 };
 use super::variants::{VariantKey, variant_keys_from_candidate};
 
@@ -379,22 +381,8 @@ fn built_in_placement(
             {
                 Some((Signature::Pool(entry.sig), entry.count))
             } else {
-                let entry = FUNCTIONAL_UTILITIES.get(base.text_trimmed())?;
-
-                let (named_branches, arbitrary_branches) = if is_negative {
-                    match entry.negative {
-                        None => return None,
-                        Some(Negative::SameBranches) => {
-                            (entry.named_branches, entry.arbitrary_branches)
-                        }
-                        Some(Negative::Distinct {
-                            named_branches,
-                            arbitrary_branches,
-                        }) => (named_branches, arbitrary_branches),
-                    }
-                } else {
-                    (entry.named_branches, entry.arbitrary_branches)
-                };
+                let (named_branches, arbitrary_branches) =
+                    utility_branches(base.text_trimmed(), is_negative)?;
 
                 let modifier = f.modifier();
                 let resolved = if let AnyTwValue::TwArbitraryValue(arb) = &value {
@@ -412,6 +400,215 @@ fn built_in_placement(
                 resolved.map(|(sig, count)| (Signature::Pool(sig), count))
             }
         }
+    }
+}
+
+/// Whether Tailwind applies the modifier of `candidate` as the opacity of a
+/// color, as it does for `bg-red-500/50` and `[color:red]/50`. Tailwind then
+/// reads a bare number `N` after the `/` as `N%`, and leaves the color as it is
+/// for an opacity of `100%`.
+///
+/// Returns `false` for other kinds of modifiers, such as the line height in
+/// `text-lg/7` and the shadow opacity in `shadow-lg/50`, for a value that
+/// isn't plainly a color, such as `bg-[var(--brand)]/50`, and for utilities
+/// declared in the user's stylesheet.
+pub(crate) fn modifies_color_opacity(
+    candidate: &TwFullCandidate,
+    design: &TailwindDesignSystem,
+) -> bool {
+    if candidate.negative_token().is_some() {
+        return false;
+    }
+    match candidate.candidate() {
+        // Tailwind reads the modifier of every arbitrary property as an
+        // opacity, whatever the property.
+        Ok(AnyTwCandidate::TwArbitraryCandidate(arbitrary)) => arbitrary.modifier().is_some(),
+        Ok(AnyTwCandidate::TwFunctionalCandidate(functional)) => {
+            functional_modifies_color_opacity(&functional, design).unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+fn functional_modifies_color_opacity(
+    functional: &TwFunctionalCandidate,
+    design: &TailwindDesignSystem,
+) -> Option<bool> {
+    let base = functional.base_token().ok()?;
+    let base = base.text_trimmed();
+    if design.is_functional_root(base) {
+        return Some(false);
+    }
+    let modifier = functional.modifier()?;
+    let (named_branches, arbitrary_branches) = utility_branches(base, false)?;
+    Some(match functional.value().ok()? {
+        AnyTwValue::TwArbitraryValue(arbitrary) => {
+            let list = arbitrary.value();
+            value_matches_type(&list, CssDataType::Color)
+                && matches!(
+                    match_arbitrary_branch(arbitrary_branches, &list, Some(&modifier), design)?,
+                    ArbitraryBranch::Typed(_, ModifierKind::Opacity, ..)
+                        | ArbitraryBranch::Fallback(ModifierKind::Opacity, ..)
+                )
+        }
+        AnyTwValue::TwCssVariableValue(_) => false,
+        value => matches!(
+            match_named_branch(named_branches, &value, Some(&modifier), design)?,
+            NamedBranch::Theme(ThemeNamespace::Color, ModifierKind::Opacity, ..)
+                | NamedBranch::Keyword(_, ModifierKind::Opacity, ..)
+        ),
+    })
+}
+
+/// Returns the range of the type hint of `candidate`, such as `color:` in
+/// `bg-[color:red]` or `bg-(color:--brand)`, when Tailwind generates the same
+/// CSS without it.
+///
+/// A hint is only needed when Tailwind would read the value as another type
+/// without it. The check is conservative: it keeps the hint when the value
+/// also has the type of a branch of the utility that sets other properties,
+/// and when the type of the value can't be told, as for most `var()` values.
+pub(crate) fn redundant_type_hint(
+    candidate: &TwFullCandidate,
+    design: &TailwindDesignSystem,
+) -> Option<TextRange> {
+    let AnyTwCandidate::TwFunctionalCandidate(functional) = candidate.candidate().ok()? else {
+        return None;
+    };
+    let base = functional.base_token().ok()?;
+    let base = base.text_trimmed();
+    if design.is_functional_root(base) {
+        return None;
+    }
+    let is_negative = candidate.negative_token().is_some();
+    let (_, branches) = utility_branches(base, is_negative)?;
+    let typed_branch = |data_type| {
+        branches.iter().find(
+            |branch| matches!(branch, ArbitraryBranch::Typed(typed, ..) if *typed == data_type),
+        )
+    };
+    match functional.value().ok()? {
+        AnyTwValue::TwCssVariableValue(variable) => {
+            let hint = variable.type_hint()?;
+            // A `var()` value matches no typed branch, so Tailwind reads
+            // `bg-(--brand)` with the branch it also uses for colors, unless
+            // the utility places `var()` values elsewhere.
+            let name = hint.name_token().ok()?;
+            (CssDataType::from_name(name.text_trimmed()) == Some(CssDataType::Color)
+                && typed_branch(CssDataType::Color).is_none()
+                && variable_signature(base, is_negative).is_none())
+            .then(|| hint.range())
+        }
+        AnyTwValue::TwArbitraryValue(arbitrary) => {
+            let (data_type, hint) = arbitrary_type_hint(&arbitrary)?;
+            let value = value_without_type_hint(&arbitrary, hint)?;
+            let value = value.value();
+            if !value_matches_type(&value, data_type) {
+                return None;
+            }
+            // A color that holds a math function, as in
+            // `hsl(calc(180+30)_50%_50%)`, also passes for a length, and
+            // Tailwind settles that by the order of the types it tries.
+            if data_type != CssDataType::Color
+                && typed_branch(CssDataType::Color).is_none()
+                && value_matches_type(&value, CssDataType::Color)
+            {
+                return None;
+            }
+            let placement = |branch: &ArbitraryBranch| match *branch {
+                ArbitraryBranch::Typed(_, modifier, signature, count)
+                | ArbitraryBranch::Fallback(modifier, signature, count) => {
+                    (modifier, signature, count)
+                }
+            };
+            let hinted = typed_branch(data_type)
+                .or_else(|| {
+                    branches
+                        .iter()
+                        .find(|branch| matches!(branch, ArbitraryBranch::Fallback(..)))
+                })
+                .map(placement)?;
+            branches
+                .iter()
+                .all(|branch| match branch {
+                    ArbitraryBranch::Typed(typed, ..) => {
+                        placement(branch) == hinted || !value_matches_type(&value, *typed)
+                    }
+                    ArbitraryBranch::Fallback(..) => true,
+                })
+                .then_some(hint)
+        }
+        _ => None,
+    }
+}
+
+/// Returns the type named by the hint of `arbitrary` and the range of the hint
+/// including its `:`, such as `color:` in `[color:red]`.
+fn arbitrary_type_hint(arbitrary: &TwArbitraryValue) -> Option<(CssDataType, TextRange)> {
+    let mut components = arbitrary.value().iter();
+    let AnyCssGenericComponentValue::AnyCssValue(AnyCssValue::CssIdentifier(name)) =
+        components.next()?
+    else {
+        return None;
+    };
+    let AnyCssGenericComponentValue::CssGenericDelimiter(colon) = components.next()? else {
+        return None;
+    };
+    let colon = colon.value().ok()?;
+    if colon.text_trimmed() != ":" || components.next().is_none() {
+        return None;
+    }
+    let name = name.ident_token().ok()?;
+    let data_type = CssDataType::from_name(name.text_trimmed())?;
+    Some((
+        data_type,
+        name.text_trimmed_range().cover(colon.text_trimmed_range()),
+    ))
+}
+
+/// Parses the value of `arbitrary` again without the type hint at `hint`, so
+/// that the value can be matched against types on its own.
+fn value_without_type_hint(
+    arbitrary: &TwArbitraryValue,
+    hint: TextRange,
+) -> Option<TwArbitraryValue> {
+    let value = arbitrary.value();
+    let value_range = value.syntax().text_trimmed_range();
+    let text = value.syntax().text_trimmed().to_string();
+    let rest = text.get(usize::from(hint.end() - value_range.start())..)?;
+    let parse = parse_tailwind(&format!("x-[{rest}]"));
+    if parse.has_errors() {
+        return None;
+    }
+    let candidate = parse.tree().candidates().iter().next()?.ok()?;
+    let AnyTwCandidate::TwFunctionalCandidate(functional) =
+        candidate.as_tw_full_candidate()?.candidate().ok()?
+    else {
+        return None;
+    };
+    match functional.value().ok()? {
+        AnyTwValue::TwArbitraryValue(value) => Some(value),
+        _ => None,
+    }
+}
+
+/// Returns the named and arbitrary branches of the built-in functional
+/// utility `base`, or of its negative form, or `None` when Tailwind has no
+/// such utility.
+fn utility_branches(
+    base: &str,
+    is_negative: bool,
+) -> Option<(&'static [NamedBranch], &'static [ArbitraryBranch])> {
+    let entry = FUNCTIONAL_UTILITIES.get(base)?;
+    if !is_negative {
+        return Some((entry.named_branches, entry.arbitrary_branches));
+    }
+    match entry.negative? {
+        Negative::SameBranches => Some((entry.named_branches, entry.arbitrary_branches)),
+        Negative::Distinct {
+            named_branches,
+            arbitrary_branches,
+        } => Some((named_branches, arbitrary_branches)),
     }
 }
 
@@ -713,6 +910,23 @@ fn resolve_named_branch(
     modifier: Option<&AnyTwModifier>,
     design: &TailwindDesignSystem,
 ) -> Option<(u16, u8)> {
+    match match_named_branch(branches, value, modifier, design)? {
+        NamedBranch::Theme(_, _, property_idx, property_count)
+        | NamedBranch::Keyword(_, _, property_idx, property_count)
+        | NamedBranch::Typed(_, _, property_idx, property_count) => {
+            Some((property_idx, property_count))
+        }
+    }
+}
+
+/// Returns the branch that places a named value, as [resolve_named_branch]
+/// does, or `None` when no branch accepts the value and the modifier.
+fn match_named_branch(
+    branches: &[NamedBranch],
+    value: &AnyTwValue,
+    modifier: Option<&AnyTwModifier>,
+    design: &TailwindDesignSystem,
+) -> Option<NamedBranch> {
     let has_fraction_modifier = match modifier {
         None => false,
         Some(m) if is_fraction_modifier(value, m, branches) => true,
@@ -721,11 +935,11 @@ fn resolve_named_branch(
     };
 
     for &branch in branches {
-        let (modifier_kind, property_idx, property_count) = match branch {
+        let modifier_kind = match branch {
             // Theme-namespace lookup (`text-lg` ↔ `--text-lg`). Both Named
             // and Number kinds query it — users can register numeric
             // theme keys like `--spacing-12`.
-            NamedBranch::Theme(namespace, m, p, c) => {
+            NamedBranch::Theme(namespace, m, ..) => {
                 if has_fraction_modifier {
                     continue;
                 }
@@ -735,23 +949,23 @@ fn resolve_named_branch(
                 if !design.has_theme_key(namespace, text.text()) {
                     continue;
                 }
-                (m, p, c)
+                m
             }
             // Hard-coded keyword pool (`origin-top`, `accent-current`).
-            NamedBranch::Keyword(pool_idx, m, p, c) => {
+            NamedBranch::Keyword(pool_idx, m, ..) => {
                 let Some(text) = named_text(value) else {
                     continue;
                 };
                 if !KEYWORD_POOL[usize::from(pool_idx)].contains(&text.text()) {
                     continue;
                 }
-                (m, p, c)
+                m
             }
-            NamedBranch::Typed(value_type, m, p, c) => {
+            NamedBranch::Typed(value_type, m, ..) => {
                 if !named_value_type_matches(value_type, value, has_fraction_modifier) {
                     continue;
                 }
-                (m, p, c)
+                m
             }
         };
         // A non-fraction modifier is valid only on the branch that accepts
@@ -764,7 +978,7 @@ fn resolve_named_branch(
         {
             return None;
         }
-        return Some((property_idx, property_count));
+        return Some(branch);
     }
     None
 }
@@ -820,22 +1034,39 @@ fn resolve_arbitrary_branch(
     modifier: Option<&AnyTwModifier>,
     design: &TailwindDesignSystem,
 ) -> Option<(u16, u8)> {
+    match match_arbitrary_branch(branches, list, modifier, design)? {
+        ArbitraryBranch::Typed(_, _, property_idx, property_count)
+        | ArbitraryBranch::Fallback(_, property_idx, property_count) => {
+            Some((property_idx, property_count))
+        }
+    }
+}
+
+/// Returns the branch that places an arbitrary value, as
+/// [resolve_arbitrary_branch] does, or `None` when no branch accepts the
+/// value and the modifier.
+fn match_arbitrary_branch(
+    branches: &[ArbitraryBranch],
+    list: &CssGenericComponentValueList,
+    modifier: Option<&AnyTwModifier>,
+    design: &TailwindDesignSystem,
+) -> Option<ArbitraryBranch> {
     for &branch in branches {
-        let (modifier_kind, property_idx, property_count) = match branch {
-            ArbitraryBranch::Typed(value_type, m, p, c) => {
+        let modifier_kind = match branch {
+            ArbitraryBranch::Typed(value_type, m, ..) => {
                 if !value_matches_type(list, value_type) {
                     continue;
                 }
-                (m, p, c)
+                m
             }
-            ArbitraryBranch::Fallback(m, p, c) => (m, p, c),
+            ArbitraryBranch::Fallback(m, ..) => m,
         };
         if let Some(modifier) = modifier
             && !modifier_accepted(modifier_kind, modifier, design)
         {
             return None;
         }
-        return Some((property_idx, property_count));
+        return Some(branch);
     }
     None
 }
