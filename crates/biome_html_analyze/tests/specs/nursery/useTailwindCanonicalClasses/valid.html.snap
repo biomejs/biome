@@ -1,0 +1,12 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: valid.html
+---
+# Input
+```html
+<!-- should not generate diagnostics -->
+<div class="data-selected:flex data-[state=open]:flex aria-[checked]:flex"></div>
+<div class="bg-red-500/50 shadow-lg/100 text-lg/[1.5]"></div>
+<div class="bg-[length:10px] text-[length:var(--size)]"></div>
+
+```

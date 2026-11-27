@@ -10,7 +10,9 @@ mod tailwind_preset_v4;
 mod tailwind_preset_v4_types;
 mod variants;
 
-pub(crate) use candidate::{CandidatePlacement, Signature};
+pub(crate) use candidate::{
+    CandidatePlacement, Signature, modifies_color_opacity, redundant_type_hint,
+};
 pub use candidate_properties::CandidateProperties;
 pub use design_system::TailwindDesignSystem;
 pub use tailwind_preset_v4::THEME_COLOR_VALUES;

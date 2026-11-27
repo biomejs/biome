@@ -8,6 +8,7 @@ pub mod no_tailwind_restricted_classes;
 pub mod no_tailwind_restyled_components;
 pub mod syntax_service;
 pub mod tailwind_v4;
+pub mod use_tailwind_canonical_classes;
 pub mod use_tailwind_shorthand_classes;
 pub mod use_tailwind_sorted_classes;
 pub mod use_tailwind_variables_shorthand;

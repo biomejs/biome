@@ -11690,6 +11690,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useTailwindCanonicalClasses": {
+					"description": "Succinct description of the rule.\nSee https://biomejs.dev/linter/rules/use-tailwind-canonical-classes",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseTailwindCanonicalClassesConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useTailwindShorthandClasses": {
 					"description": "Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.\nSee https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes",
 					"anyOf": [
@@ -20847,6 +20854,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseTailwindCanonicalClassesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseTailwindCanonicalClassesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseTailwindShorthandClassesOptions": {
 			"type": "object",
 			"properties": {
@@ -27124,6 +27140,16 @@
 			]
 		},
 		"UseSymbolDescriptionOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseTailwindCanonicalClassesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseTailwindCanonicalClassesOptions" }
+			]
+		},
+		"UseTailwindCanonicalClassesOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},

@@ -163,7 +163,7 @@ fn sets_only(signature: u16, property: &str) -> bool {
 
 /// The `SIGNATURE_POOL` index of the utility `base` with a `var()` value,
 /// when it isn't the one of its `Fallback` branch.
-fn variable_signature(base: &str, is_negative: bool) -> Option<u16> {
+pub(super) fn variable_signature(base: &str, is_negative: bool) -> Option<u16> {
     if is_negative {
         VARIABLE_SIGNATURES.get(format!("-{base}").as_str())
     } else {

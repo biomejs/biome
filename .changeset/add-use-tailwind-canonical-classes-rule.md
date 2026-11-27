@@ -1,0 +1,9 @@
+---
+"@biomejs/biome": patch
+---
+
+Added the nursery rule [`useTailwindCanonicalClasses`](https://biomejs.dev/linter/rules/use-tailwind-canonical-classes/) for JavaScript and HTML. It reports Tailwind CSS classes that have a shorter form generating the same CSS, such as variant values in square brackets, opacity modifiers in square brackets, and type hints that Tailwind CSS would infer anyway, and fixes them.
+
+```jsx
+<div className="data-[open]:flex bg-red-500/[50%] bg-[color:red]" />; // use `data-open:flex bg-red-500/50 bg-[red]`
+```
