@@ -308,6 +308,7 @@ define_categories! {
     "lint/nursery/noMixedReturns": "https://biomejs.dev/linter/rules/no-mixed-returns",
     "lint/nursery/noMutableExports": "https://biomejs.dev/linter/rules/no-mutable-exports",
     "lint/nursery/noNegatedArrayPredicate": "https://biomejs.dev/linter/rules/no-negated-array-predicate",
+    "lint/nursery/noNegatedComparison": "https://biomejs.dev/linter/rules/no-negated-comparison",
     "lint/nursery/noNegationInEqualityCheck": "https://biomejs.dev/linter/rules/no-negation-in-equality-check",
     "lint/nursery/noNestedSwitch": "https://biomejs.dev/linter/rules/no-nested-switch",
     "lint/nursery/noNestedTemplateLiterals": "https://biomejs.dev/linter/rules/no-nested-template-literals",
