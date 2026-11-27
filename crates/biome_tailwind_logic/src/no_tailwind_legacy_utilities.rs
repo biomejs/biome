@@ -7,11 +7,14 @@ use biome_tailwind_syntax::{
 use biome_unicode_table::{Dispatch, lookup_byte};
 use smallvec::SmallVec;
 
+use crate::tailwind_v4::TailwindVersion;
+
 /// A utility that Tailwind CSS v4 only keeps for compatibility with v3.
 #[derive(Clone, Debug)]
 pub struct LegacyUtility {
     pub candidate: TwFullCandidate,
     replacement: Replacement,
+    /// The first `tailwindcss` version that has the replacement.
     since: TailwindVersion,
 }
 
@@ -26,27 +29,6 @@ enum Replacement {
     Utility(&'static str),
     /// Rewrites `max-w-screen-<name>` to `max-w-(--breakpoint-<name>)`.
     BreakpointVariable,
-}
-
-/// The first `tailwindcss` version that has a replacement.
-#[derive(Clone, Copy, Debug)]
-enum TailwindVersion {
-    V3_0,
-    V4_0,
-    V4_1,
-    V4_2,
-}
-
-impl TailwindVersion {
-    /// Returns the range of versions released before this one.
-    const fn older_versions(self) -> &'static str {
-        match self {
-            Self::V3_0 => "<3.0.0",
-            Self::V4_0 => "<4.0.0",
-            Self::V4_1 => "<4.1.0",
-            Self::V4_2 => "<4.2.0",
-        }
-    }
 }
 
 impl LegacyUtility {

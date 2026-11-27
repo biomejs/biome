@@ -9,8 +9,9 @@
 use biome_css_syntax::{
     AnyCssBracketedValueItem, AnyCssCustomIdentifier, AnyCssDashedIdentifier,
     AnyCssDeclarationName, AnyCssDeclarationOrRule, AnyCssDeclarationOrRuleBlock, AnyCssExpression,
-    AnyCssFunction, AnyCssFunctionName, AnyCssProperty, AnyCssValue, AnyTwUtilityName,
-    CssDeclaration, CssIdentifier, TwCustomVariantAtRule, TwThemeAtRule, TwUtilityAtRule,
+    AnyCssFunction, AnyCssFunctionName, AnyCssProperty, AnyCssValue, AnyTwThemeOption,
+    AnyTwUtilityName, CssDeclaration, CssIdentifier, TwCustomVariantAtRule, TwThemeAtRule,
+    TwUtilityAtRule,
 };
 use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, Text};
 
@@ -33,8 +34,14 @@ pub struct TailwindStylesheet {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TailwindThemeEntry {
-    /// A theme variable, such as `--color-brand: #00f`.
-    Variable { name: Text, value: Text },
+    /// A theme variable, such as `--color-brand: #00f`. `inline` tells whether
+    /// it's declared in `@theme inline` or `@theme reference`, where utilities
+    /// that take the variable don't write `var(--color-brand)` as is.
+    Variable {
+        name: Text,
+        value: Text,
+        inline: bool,
+    },
     /// A namespace reset, such as `--color-*: initial`. `reference` is the part
     /// before `-*`: `--color`, or `--` for `--*: initial`.
     Reset { reference: Text },
@@ -162,6 +169,12 @@ impl TailwindStylesheet {
         else {
             return;
         };
+        let inline = theme.options().iter().any(|option| {
+            matches!(option, AnyTwThemeOption::CssIdentifier(identifier)
+            if identifier.value_token().is_ok_and(|token| {
+                matches!(token.text_trimmed(), "inline" | "reference")
+            }))
+        });
         // Only the block's own declarations define theme values. Nested rules,
         // such as `@keyframes`, don't.
         for item in block.items() {
@@ -182,6 +195,7 @@ impl TailwindStylesheet {
                     self.theme.push(TailwindThemeEntry::Variable {
                         name: name.syntax().text_trimmed().to_string().into(),
                         value: value.syntax().text_trimmed().to_string().into(),
+                        inline,
                     });
                 }
                 Ok(AnyCssDeclarationName::TwValueThemeReference(reference)) => {

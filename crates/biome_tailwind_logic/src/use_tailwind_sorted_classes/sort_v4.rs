@@ -590,6 +590,7 @@ mod tests {
                 .map(|(name, value)| TailwindThemeEntry::Variable {
                     name: name.to_string().into(),
                     value: value.to_string().into(),
+                    inline: false,
                 })
                 .collect(),
             functional_utilities: utilities.into(),

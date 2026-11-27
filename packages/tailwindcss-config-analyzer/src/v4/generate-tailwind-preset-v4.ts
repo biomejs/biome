@@ -18,6 +18,7 @@ import {
 	type ThemeKeysByPrefix,
 } from "./extract-theme-keys.js";
 import { extractUtilities } from "./extract-utilities.js";
+import { extractValueForms } from "./extract-value-forms.js";
 import { extractVariants } from "./extract-variants.js";
 import { renderRust } from "./render-rust.js";
 import { THEME_NAMESPACES } from "./theme-namespaces.js";
@@ -96,6 +97,7 @@ async function main() {
 	]);
 
 	verifyNamespaces(themeKeys);
+	const valueForms = await extractValueForms(utilities);
 
 	const repoRoot = await findRepoRoot();
 	const rust = renderRust({
@@ -103,6 +105,7 @@ async function main() {
 		themeKeys,
 		utilities,
 		variants,
+		valueForms,
 	});
 
 	const outPath = path.join(repoRoot, OUTPUT_PATH);

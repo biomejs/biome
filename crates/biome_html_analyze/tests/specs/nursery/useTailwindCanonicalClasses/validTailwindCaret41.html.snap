@@ -1,0 +1,10 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: validTailwindCaret41.html
+---
+# Input
+```html
+<!-- should not generate diagnostics -->
+<div class="[inset-inline-start:auto] inset-s-[1px]"></div>
+
+```

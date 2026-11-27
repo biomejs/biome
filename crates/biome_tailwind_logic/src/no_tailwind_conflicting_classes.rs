@@ -254,6 +254,7 @@ mod tests {
             theme: vec![TailwindThemeEntry::Variable {
                 name: "--color-brand".into(),
                 value: "#00f".into(),
+                inline: false,
             }],
             custom_variants: vec!["theme-midnight".into()],
             ..TailwindStylesheet::default()
@@ -273,6 +274,7 @@ mod tests {
         let variable = |name: &'static str, value: &'static str| TailwindThemeEntry::Variable {
             name: name.into(),
             value: value.into(),
+            inline: false,
         };
         let design = TailwindDesignSystem::from(&TailwindStylesheet {
             theme: vec![
@@ -301,6 +303,7 @@ mod tests {
         let variable = |name: &'static str, value: &'static str| TailwindThemeEntry::Variable {
             name: name.into(),
             value: value.into(),
+            inline: false,
         };
         let design = TailwindDesignSystem::from(&TailwindStylesheet {
             theme: vec![

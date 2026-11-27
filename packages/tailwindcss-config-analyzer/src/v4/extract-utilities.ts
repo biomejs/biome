@@ -28,7 +28,7 @@
 //      by (basename, placement) and emit `NamedBranch::Keyword` branches.
 //   5. Static utilities (`keys('static')`) get a flat per-name table.
 
-import { __unstable__loadDesignSystem } from "tailwindcss";
+import type { __unstable__loadDesignSystem } from "tailwindcss";
 import { makeLoadStylesheet } from "./css-helpers.js";
 import { extractThemeKeys } from "./extract-theme-keys.js";
 import {
@@ -164,7 +164,7 @@ export type ExtractedUtilities = {
 	variables: VariablePlacement[];
 };
 
-type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
+export type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
 type CompiledNode = ReturnType<DesignSystem["compileAstNodes"]>[number]["node"];
 
 // The `declarations` of a compiled candidate: every property it sets, each
@@ -260,20 +260,30 @@ function addModifierPlacement(
 	}
 }
 
-export async function extractUtilities(): Promise<ExtractedUtilities> {
-	const loadStylesheet = makeLoadStylesheet();
-
+// Loads the default design system of the Tailwind package `pkg`, with a probe
+// token added to every theme namespace, such as `--color-zzprobecolor`, and
+// `extraCss` after the theme.
+export async function loadProbeDesignSystem(
+	pkg = "tailwindcss",
+	extraCss = "",
+): Promise<DesignSystem> {
+	const tailwind: { __unstable__loadDesignSystem: typeof __unstable__loadDesignSystem } =
+		await import(pkg);
 	const themeLines: string[] = [];
 	for (const { variant, cssPrefix } of THEME_NAMESPACES) {
 		const token = probeToken(variant);
 		const value = NAMESPACE_PROBE_VALUE[variant];
 		themeLines.push(`  ${cssPrefix}${token}: ${value};`);
 	}
-	const css = `@import "tailwindcss";\n@theme {\n${themeLines.join("\n")}\n}`;
-	const ds = await __unstable__loadDesignSystem(css, {
+	const css = `@import "tailwindcss";\n@theme {\n${themeLines.join("\n")}\n}\n${extraCss}`;
+	return tailwind.__unstable__loadDesignSystem(css, {
 		base: process.cwd(),
-		loadStylesheet,
+		loadStylesheet: makeLoadStylesheet(pkg),
 	});
+}
+
+export async function extractUtilities(): Promise<ExtractedUtilities> {
+	const ds = await loadProbeDesignSystem();
 
 	const staticKeys = ds.utilities.keys("static");
 	const functionalKeys = ds.utilities.keys("functional");
