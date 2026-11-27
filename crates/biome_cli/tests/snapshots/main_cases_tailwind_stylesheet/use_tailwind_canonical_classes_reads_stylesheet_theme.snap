@@ -1,0 +1,195 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --only=nursery/useTailwindCanonicalClasses '<TEMP_DIR>/use_tailwind_canonical_classes_reads_stylesheet_theme'
+```
+
+## `biome.json`
+
+```json
+{
+  "tailwind": { "stylesheet": "./src/app.css" },
+  "linter": {
+    "rules": { "nursery": { "useTailwindCanonicalClasses": "error" } }
+  }
+}
+```
+
+## `src/App.jsx`
+
+```jsx
+export const spacing = <div className="w-[8px]" />;
+export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+export const removed = <div className="bg-[#000]" />;
+export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+
+```
+
+## `src/app.css`
+
+```css
+@import "tailwindcss";
+
+@theme {
+    --spacing: 4px;
+    --radius-lg: 1.1rem;
+    --radius-card: 0.5rem;
+    --color-black: initial;
+}
+
+@theme inline {
+    --color-primary: var(--primary);
+}
+
+@theme reference {
+    --radius-pill: 9999px;
+}
+```
+
+# Termination Message
+
+```block
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+src/App.jsx:1:40 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS class w-[8px] has a shorter form.
+  
+  > 1 │ export const spacing = <div className="w-[8px]" />;
+      │                                        ^^^^^^^
+    2 │ export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+    3 │ export const removed = <div className="bg-[#000]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value.
+  
+  i Use w-2 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    1   │ - export·const·spacing·=·<div·className="w-[8px]"·/>;
+      1 │ + export·const·spacing·=·<div·className="w-2"·/>;
+    2 2 │   export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+    3 3 │   export const removed = <div className="bg-[#000]" />;
+  
+
+```
+
+```block
+src/App.jsx:2:39 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS class rounded-[0.5rem] has a shorter form.
+  
+    1 │ export const spacing = <div className="w-[8px]" />;
+  > 2 │ export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+      │                                       ^^^^^^^^^^^^^^^^
+    3 │ export const removed = <div className="bg-[#000]" />;
+    4 │ export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value.
+  
+  i Use rounded-card instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    1 1 │   export const spacing = <div className="w-[8px]" />;
+    2   │ - export·const·radius·=·<div·className="rounded-[0.5rem]·rounded-(--radius-lg)"·/>;
+      2 │ + export·const·radius·=·<div·className="rounded-card·rounded-(--radius-lg)"·/>;
+    3 3 │   export const removed = <div className="bg-[#000]" />;
+    4 4 │   export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+  
+
+```
+
+```block
+src/App.jsx:2:56 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS class rounded-(--radius-lg) has a shorter form.
+  
+    1 │ export const spacing = <div className="w-[8px]" />;
+  > 2 │ export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+      │                                                        ^^^^^^^^^^^^^^^^^^^^^
+    3 │ export const removed = <div className="bg-[#000]" />;
+    4 │ export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 │ export·const·radius·=·<div·className="rounded-[0.5rem]·rounded-(--radius-lg)"·/>;
+      │                                                                ----------  -     
+
+```
+
+```block
+src/App.jsx:4:39 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS class bg-(--color-primary) has a shorter form.
+  
+    2 │ export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+    3 │ export const removed = <div className="bg-[#000]" />;
+  > 4 │ export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+      │                                       ^^^^^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i Your stylesheet declares this theme variable in @theme inline or @theme reference, so the shorter form writes its value in place of the variable, or as a fallback of it, and the CSS can differ where the variable has another value.
+  
+  i Use bg-primary instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    4 │ export·const·inline·=·<div·className="bg-(--color-primary)·rounded-(--radius-pill)"·/>;
+      │                                          ---------       -                             
+
+```
+
+```block
+src/App.jsx:4:60 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS class rounded-(--radius-pill) has a shorter form.
+  
+    2 │ export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+    3 │ export const removed = <div className="bg-[#000]" />;
+  > 4 │ export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+      │                                                            ^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i Your stylesheet declares this theme variable in @theme inline or @theme reference, so the shorter form writes its value in place of the variable, or as a fallback of it, and the CSS can differ where the variable has another value.
+  
+  i Use rounded-pill instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    4 │ export·const·inline·=·<div·className="bg-(--color-primary)·rounded-(--radius-pill)"·/>;
+      │                                                                    ----------    -     
+
+```
+
+```block
+Checked 3 files in <TIME>. No fixes applied.
+Found 5 errors.
+```

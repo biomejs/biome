@@ -19,8 +19,8 @@ use biome_tailwind_parser::{BaseNameStore, TailwindParserOptions};
 use biome_tailwind_syntax::metadata::BASENAMES_WITH_DASHES;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::tailwind_preset_v4::PROPERTY_INDEX;
-use super::tailwind_preset_v4_types::{CssDataType, ThemeNamespace};
+use super::tailwind_preset_v4::{DEFAULT_SPACING, PROPERTY_INDEX};
+use super::tailwind_preset_v4_types::{CssDataType, TailwindVersion, ThemeNamespace};
 
 /// The parts of a user's Tailwind CSS configuration that change which classes
 /// Tailwind knows and the CSS it generates for them. The default value
@@ -44,6 +44,23 @@ pub struct TailwindDesignSystem {
     /// The built-in dashed basenames and the roots of the stylesheet's
     /// functional utilities, when it declares any with a dash.
     base_names: Option<BaseNameStore>,
+    /// What the stylesheet does with `--spacing`, the step of the spacing
+    /// scale.
+    spacing: Spacing,
+    /// The theme variables declared in `@theme inline` or `@theme reference`,
+    /// whose utilities don't write `var(--name)` as is.
+    inline_variables: FxHashSet<Box<str>>,
+}
+
+/// What a stylesheet does with `--spacing`.
+#[derive(Debug, Default, Eq, PartialEq)]
+enum Spacing {
+    /// The stylesheet leaves the default value.
+    #[default]
+    Default,
+    Defined(Box<str>),
+    /// The stylesheet removed the variable, as `--spacing-*: initial` does.
+    Removed,
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -170,6 +187,12 @@ impl TailwindDesignSystem {
         } else {
             self.theme_variables.insert(name.into());
         }
+        if name == "--spacing" {
+            self.spacing = match value.trim() {
+                "initial" => Spacing::Removed,
+                value => Spacing::Defined(value.into()),
+            };
+        }
         let Some((namespace, key)) = theme_key(name) else {
             return;
         };
@@ -199,6 +222,11 @@ impl TailwindDesignSystem {
                     .strip_prefix(reference)
                     .is_none_or(|key| !key.starts_with('-'))
             });
+        }
+        // Tailwind removes every variable that starts with the reference,
+        // which includes `--spacing` for `--spacing-*: initial`.
+        if name.is_empty() || name == "spacing" {
+            self.spacing = Spacing::Removed;
         }
         if name.is_empty() {
             for namespace in ThemeNamespace::ALL {
@@ -272,6 +300,99 @@ impl TailwindDesignSystem {
             Some(value) => ThemeLookup::Defined(value),
             None if values.reset || values.removed.contains(key) => ThemeLookup::Removed,
             None => ThemeLookup::Default,
+        }
+    }
+
+    /// The oldest release from which every later release has `key` in the
+    /// theme `namespace`, or `None` when the stylesheet removed it or no release
+    /// has it. A key the stylesheet defines is in every release.
+    pub(super) fn theme_key_since(
+        &self,
+        namespace: ThemeNamespace,
+        key: &str,
+    ) -> Option<TailwindVersion> {
+        match self.theme_lookup(namespace, key) {
+            ThemeLookup::Defined(_) => Some(TailwindVersion::V3_0),
+            ThemeLookup::Removed => None,
+            ThemeLookup::Default => namespace.values().get(key).map(|(_, since)| *since),
+        }
+    }
+
+    /// Whether the stylesheet defines `key` in a namespace outside the known
+    /// ones, as `--background-color-primary` does for `primary`. Tailwind reads
+    /// some of those namespaces before a known one, as `bg-primary` reads
+    /// `--background-color-primary` before `--color-primary`.
+    pub(super) fn has_unknown_namespace_key(&self, key: &str) -> bool {
+        let suffix = format!("-{key}");
+        self.theme_variables.iter().any(|variable| {
+            variable.len() > suffix.len() + 2
+                && variable.ends_with(&suffix)
+                && theme_key(variable).is_none()
+        })
+    }
+
+    /// Records whether the theme variable `name` was last declared in
+    /// `@theme inline` or `@theme reference`.
+    pub fn set_inline_theme_variable(&mut self, name: &str, inline: bool) {
+        if inline {
+            self.inline_variables.insert(name.into());
+        } else {
+            self.inline_variables.remove(name);
+        }
+    }
+
+    /// Whether the stylesheet declares the theme variable `name` in
+    /// `@theme inline` or `@theme reference`, where utilities that take it
+    /// don't write `var(name)` as is.
+    pub(super) fn is_inline_theme_variable(&self, name: &str) -> bool {
+        self.inline_variables.contains(name)
+    }
+
+    /// The keys of the theme `namespace` with their values, both those of the
+    /// default theme and those the stylesheet defines, and the oldest release
+    /// from which every later release has a default value. The order is
+    /// unspecified.
+    pub(super) fn theme_entries(
+        &self,
+        namespace: ThemeNamespace,
+    ) -> impl Iterator<Item = (&str, &str, TailwindVersion)> {
+        let stylesheet = self.theme.get(&namespace);
+        let defaults = namespace
+            .values()
+            .entries()
+            .filter(move |(key, _)| {
+                stylesheet.is_none_or(|values| {
+                    !values.reset
+                        && !values.removed.contains(**key)
+                        && !values.values.contains_key(**key)
+                })
+            })
+            .map(|(key, (value, since))| (*key, *value, *since));
+        stylesheet
+            .into_iter()
+            .flat_map(|values| &values.values)
+            .map(|(key, value)| (key.as_ref(), value.as_ref(), TailwindVersion::V3_0))
+            .chain(defaults)
+    }
+
+    /// Whether the theme pairs `key` of `namespace` with another value, as
+    /// `--text-lg--line-height` does. A utility that takes `key` then sets
+    /// more than the value of `key`.
+    pub(super) fn has_companion(&self, namespace: ThemeNamespace, key: &str) -> bool {
+        let prefix = format!("--{}-{key}--", namespace.css_name());
+        self.theme_variables
+            .iter()
+            .any(|variable| variable.starts_with(&prefix))
+            // The default theme only pairs its font sizes.
+            || self.theme_pairs(namespace, key, "line-height")
+    }
+
+    /// The value of `--spacing`, or `None` when the stylesheet removed it.
+    pub(super) fn spacing(&self) -> Option<&str> {
+        match &self.spacing {
+            Spacing::Default => Some(DEFAULT_SPACING),
+            Spacing::Defined(value) => Some(value),
+            Spacing::Removed => None,
         }
     }
 
@@ -378,8 +499,13 @@ impl From<&TailwindStylesheet> for TailwindDesignSystem {
         let mut design = Self::default();
         for entry in &stylesheet.theme {
             match entry {
-                TailwindThemeEntry::Variable { name, value } => {
+                TailwindThemeEntry::Variable {
+                    name,
+                    value,
+                    inline,
+                } => {
                     design.add_theme_variable(name.text(), value.text());
+                    design.set_inline_theme_variable(name.text(), *inline);
                 }
                 TailwindThemeEntry::Reset { reference } => design.reset_theme(reference.text()),
             }
@@ -508,7 +634,7 @@ fn tailwind_design_system(db: &dyn ModuleDb, module: ModuleInfo) -> Arc<Tailwind
 /// `--color-brand-500` is key `brand-500` of the color namespace. Returns
 /// `None` for variables outside the known namespaces and for sub-properties
 /// such as `--text-lg--line-height`.
-fn theme_key(name: &str) -> Option<(ThemeNamespace, &str)> {
+pub(super) fn theme_key(name: &str) -> Option<(ThemeNamespace, &str)> {
     let name = name.strip_prefix("--")?;
     // Namespaces such as `text` and `text-shadow` share a prefix, so the
     // longest match wins.

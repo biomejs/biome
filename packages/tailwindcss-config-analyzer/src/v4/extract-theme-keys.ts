@@ -12,8 +12,8 @@
 // than a top-level theme key).
 
 import fs from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
+import { tailwindRootOf } from "./css-helpers.js";
 import {
 	THEME_NAMESPACES,
 	type ThemeNamespacePrefix,
@@ -22,13 +22,13 @@ import {
 // Theme key (e.g. `red-500`) to its value, with whitespace collapsed.
 export type ThemeKeysByPrefix = Map<ThemeNamespacePrefix, Map<string, string>>;
 
-export async function extractThemeKeys(): Promise<ThemeKeysByPrefix> {
-	const require = createRequire(import.meta.url);
-	const tailwindRoot = path.dirname(
-		require.resolve("tailwindcss/package.json"),
-	);
+// Reads the theme of the Tailwind package `pkg`, as `makeLoadStylesheet`
+// resolves it.
+export async function extractThemeKeys(
+	pkg = "tailwindcss",
+): Promise<ThemeKeysByPrefix> {
 	const themeCss = await fs.readFile(
-		path.join(tailwindRoot, "theme.css"),
+		path.join(tailwindRootOf(pkg), "theme.css"),
 		"utf8",
 	);
 

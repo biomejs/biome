@@ -1,0 +1,201 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalidUtilities.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+<div class="[display:flex] [width:10vw]"></div>
+<div class="rounded-[0.5rem] w-[16px]"></div>
+
+```
+
+# Diagnostics
+```
+invalidUtilities.html:2:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class rounded-(--radius-lg) has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+      │             ^^^^^^^^^^^^^^^^^^^^^
+    3 │ <div class="[display:flex] [width:10vw]"></div>
+    4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 │ <div·class="rounded-(--radius-lg)·w-[calc(var(--spacing)*4)]·z-[10]"></div>
+      │                     ----------  -                                          
+
+```
+
+```
+invalidUtilities.html:2:35 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[calc(var(--spacing)*4)] has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+      │                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ <div class="[display:flex] [width:10vw]"></div>
+    4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 │ <div·class="rounded-(--radius-lg)·w-[calc(var(--spacing)*4)]·z-[10]"></div>
+      │                                     --------------------- --               
+
+```
+
+```
+invalidUtilities.html:2:62 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class z-[10] has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+      │                                                              ^^^^^^
+    3 │ <div class="[display:flex] [width:10vw]"></div>
+    4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use z-10 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 │ <div·class="rounded-(--radius-lg)·w-[calc(var(--spacing)*4)]·z-[10]"></div>
+      │                                                                -  -        
+
+```
+
+```
+invalidUtilities.html:3:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [display:flex] has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+  > 3 │ <div class="[display:flex] [width:10vw]"></div>
+      │             ^^^^^^^^^^^^^^
+    4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+    5 │ 
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2 2 │   <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3   │ - <div·class="[display:flex]·[width:10vw]"></div>
+      3 │ + <div·class="flex·[width:10vw]"></div>
+    4 4 │   <div class="rounded-[0.5rem] w-[16px]"></div>
+    5 5 │   
+  
+
+```
+
+```
+invalidUtilities.html:3:28 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [width:10vw] has a shorter form.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+  > 3 │ <div class="[display:flex] [width:10vw]"></div>
+      │                            ^^^^^^^^^^^^
+    4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+    5 │ 
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-[10vw] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   <!-- should generate diagnostics -->
+    2 2 │   <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3   │ - <div·class="[display:flex]·[width:10vw]"></div>
+      3 │ + <div·class="[display:flex]·w-[10vw]"></div>
+    4 4 │   <div class="rounded-[0.5rem] w-[16px]"></div>
+    5 5 │   
+  
+
+```
+
+```
+invalidUtilities.html:4:13 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class rounded-[0.5rem] has a shorter form.
+  
+    2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3 │ <div class="[display:flex] [width:10vw]"></div>
+  > 4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+      │             ^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    2 2 │   <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3 3 │   <div class="[display:flex] [width:10vw]"></div>
+    4   │ - <div·class="rounded-[0.5rem]·w-[16px]"></div>
+      4 │ + <div·class="rounded-lg·w-[16px]"></div>
+    5 5 │   
+  
+
+```
+
+```
+invalidUtilities.html:4:30 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[16px] has a shorter form.
+  
+    2 │ <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3 │ <div class="[display:flex] [width:10vw]"></div>
+  > 4 │ <div class="rounded-[0.5rem] w-[16px]"></div>
+      │                              ^^^^^^^^
+    5 │ 
+  
+  i Your theme defines this value at a root font size of 16px, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value or the root font size differs.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use the shorter form.
+  
+    2 2 │   <div class="rounded-(--radius-lg) w-[calc(var(--spacing)*4)] z-[10]"></div>
+    3 3 │   <div class="[display:flex] [width:10vw]"></div>
+    4   │ - <div·class="rounded-[0.5rem]·w-[16px]"></div>
+      4 │ + <div·class="rounded-[0.5rem]·w-4"></div>
+    5 5 │   
+  
+
+```

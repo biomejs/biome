@@ -14,6 +14,7 @@ import type {
 	NamedBranch,
 	PropertySort,
 } from "./extract-utilities.js";
+import type { ExtractedValueForms } from "./extract-value-forms.js";
 import type {
 	ExtractedVariant,
 	ExtractedVariants,
@@ -42,7 +43,8 @@ use phf::{phf_map, phf_set};
 
 use super::tailwind_preset_v4_types::{
     ArbitraryBranch, CssDataType, FunctionalEntry, ModifierKind, NamedBranch, NamedValueType,
-    Negative::*, ThemeNamespace, UtilityEntry, VariantCompare, VariantEntry, VariantKind,
+    Negative::*, TailwindVersion, ThemeNamespace, ThemeValueForm, UtilityEntry, VariantCompare,
+    VariantEntry, VariantKind,
 };
 `;
 
@@ -528,11 +530,137 @@ ${lines.join("\n")}
 `;
 }
 
+function renderValueForms(
+	forms: ExtractedValueForms,
+	sigIdx: (sort: PropertySort) => number,
+): string {
+	const byName = <T>(entries: Iterable<[string, T]>) =>
+		[...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	const version = (since: string | null) =>
+		since === null ? "None" : `Some(TailwindVersion::${since})`;
+
+	const themeLines = byName(forms.themeValues).map(([root, list]) => {
+		const items = list
+			.map(
+				(f) =>
+					`ThemeValueForm { namespace: ThemeNamespace::${f.namespace}, variable: ${version(f.variable)}, value: ${version(f.value)} }`,
+			)
+			.join(", ");
+		return `    ${rustString(root)} => &[${items}],`;
+	});
+	const spacingLines = byName(forms.spacing).map(
+		([root, { since }]) =>
+			`    ${rustString(root)} => TailwindVersion::${since},`,
+	);
+	const bareLines = byName(forms.bareValues).map(
+		([root, types]) =>
+			`    ${rustString(root)} => &[${types.map((t) => `(NamedValueType::${t.type}, TailwindVersion::${t.since})`).join(", ")}],`,
+	);
+	const unitLines = byName(forms.bareUnits).map(
+		([root, { unit, since }]) =>
+			`    ${rustString(root)} => (${rustString(unit)}, TailwindVersion::${since}),`,
+	);
+	const propertyLines = byName(forms.propertyUtilities)
+		.filter(([property]) => !property.startsWith("--"))
+		.map(([property, list]) => {
+			// A utility can reach the same placement with several branches;
+			// the oldest release any of them has decides.
+			const items = new Map<string, string>();
+			for (const { basename, sort, since } of list) {
+				const key = `(${rustString(basename)}, ${checked(sort, sigIdx(sort)).sig}`;
+				const known = items.get(key);
+				if (known === undefined || since < known) items.set(key, since);
+			}
+			const rendered = [...items].map(
+				([key, since]) => `${key}, TailwindVersion::${since})`,
+			);
+			return `    ${rustString(property)} => &[${rendered.join(", ")}],`;
+		});
+	const staticLines = byName(forms.staticDeclarations).map(
+		([declaration, { name, since }]) =>
+			`    ${rustString(declaration)} => (${rustString(name)}, TailwindVersion::${since}),`,
+	);
+	const staticValueLines = byName(forms.staticValues).map(
+		([value, { name, since }]) =>
+			`    ${rustString(value)} => (${rustString(name)}, TailwindVersion::${since}),`,
+	);
+	const valueBlocks = THEME_NAMESPACES.map((ns) => {
+		const items = byName(forms.themeKeys.get(ns.cssPrefix) ?? [])
+			.map(
+				([key, { value, since }]) =>
+					`    ${rustString(key)} => (${rustString(value)}, TailwindVersion::${since}),`,
+			)
+			.join("\n");
+		return `pub(super) static THEME_VALUES_${camelToScreamingSnake(ns.variant)}: phf::Map<&'static str, (&'static str, TailwindVersion)> = phf_map! {\n${items}${items ? "\n" : ""}};\n`;
+	});
+
+	return `// Each form below holds the oldest release from which every later release
+// of Tailwind CSS has it.
+
+/// The theme namespaces whose keys each functional utility takes, with the
+/// arbitrary values that generate the same CSS as a key. See [ThemeValueForm].
+pub(super) static THEME_VALUE_UTILITIES: phf::Map<&'static str, &'static [ThemeValueForm]> = phf_map! {
+${themeLines.join("\n")}
+};
+
+/// The functional utilities that take the spacing scale: \`w-4\` generates the
+/// CSS of \`w-[calc(var(--spacing)*4)]\`, and the CSS of \`w-[1rem]\` with
+/// \`calc(var(--spacing) * 4)\` in place of \`1rem\`.
+pub(super) static SPACING_UTILITIES: phf::Map<&'static str, TailwindVersion> = phf_map! {
+${spacingLines.join("\n")}
+};
+
+/// The bare value types of each functional utility that generate the CSS of
+/// the same value in square brackets, as \`z-10\` does for \`z-[10]\`.
+pub(super) static BARE_VALUE_UTILITIES: phf::Map<&'static str, &'static [(NamedValueType, TailwindVersion)]> = phf_map! {
+${bareLines.join("\n")}
+};
+
+/// The unit each functional utility adds to a bare number: \`border-2\`
+/// generates the CSS of \`border-[2px]\`, and \`opacity-50\` that of
+/// \`opacity-[50%]\`.
+pub(super) static BARE_UNIT_UTILITIES: phf::Map<&'static str, (&'static str, TailwindVersion)> = phf_map! {
+${unitLines.join("\n")}
+};
+
+/// The functional utilities whose arbitrary value \`[V]\` generates the single
+/// declaration \`P: V\` and nothing else, keyed by \`P\`, with the
+/// \`SIGNATURE_POOL\` index of the branch that does. \`w-[10px]\` generates
+/// the CSS of \`[width:10px]\`.
+pub(super) static PROPERTY_UTILITIES: phf::Map<&'static str, &'static [(&'static str, u16, TailwindVersion)]> = phf_map! {
+${propertyLines.join("\n")}
+};
+
+/// The static utilities that generate the single declaration \`P: V\` and
+/// nothing else, keyed by \`P:V\`. \`flex\` generates the CSS of
+/// \`[display:flex]\`. A declaration that several utilities generate is left
+/// out.
+pub(super) static STATIC_DECLARATIONS: phf::Map<&'static str, (&'static str, TailwindVersion)> = phf_map! {
+${staticLines.join("\n")}
+};
+
+/// The static utilities that generate the CSS of a functional utility with an
+/// arbitrary value, keyed by the root and the value as \`R:V\`. \`size-px\`
+/// generates the CSS of \`size-[1px]\`, and \`shrink\` that of \`shrink-[1]\`.
+/// A value that several utilities stand for is left out.
+pub(super) static STATIC_VALUES: phf::Map<&'static str, (&'static str, TailwindVersion)> = phf_map! {
+${staticValueLines.join("\n")}
+};
+
+/// The default value of \`--spacing\`.
+pub(super) const DEFAULT_SPACING: &str = ${rustString(forms.defaultSpacing)};
+
+// The values of the default theme, by namespace, with the oldest release from
+// which every later release has the same value.
+${valueBlocks.join("")}`;
+}
+
 export function renderRust(input: {
 	propertyOrder: string[];
 	themeKeys: Map<ThemeNamespacePrefix, Map<string, string>>;
 	utilities: ExtractedUtilities;
 	variants: ExtractedVariants;
+	valueForms: ExtractedValueForms;
 }): string {
 	const { pool: keywordPool, idxOf: keywordIdx } = collectKeywordPool(
 		input.utilities,
@@ -559,5 +687,6 @@ export function renderRust(input: {
 		renderThemeValueMap("CONTAINER_VALUES", input.variants.containers),
 		renderThemeKeys(input.themeKeys),
 		renderThemeColors(input.themeKeys),
+		renderValueForms(input.valueForms, sigIdx),
 	].join("\n");
 }

@@ -6,7 +6,10 @@
 //!   value that Tailwind also accepts without them, as in `data-[open]`;
 //! - an opacity modifier of a color, written in square brackets or set to
 //!   100%, as in `bg-red-500/[50%]` and `bg-red-500/100`;
-//! - a type hint that Tailwind would infer anyway, as in `bg-[color:red]`.
+//! - a type hint that Tailwind would infer anyway, as in `bg-[color:red]`;
+//! - an arbitrary value or property that a theme key, a bare value, or another
+//!   utility stands for, as in `rounded-[var(--radius-lg)]` and
+//!   `[display:flex]`.
 
 use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, BatchMutation, TextRange, TextSize};
 use biome_tailwind_factory::make;
@@ -20,7 +23,8 @@ use biome_unicode_table::{Dispatch, lookup_byte};
 use smallvec::SmallVec;
 
 use crate::tailwind_v4::{
-    TailwindDesignSystem, TypeHint, modifies_color_opacity, redundant_type_hint,
+    CanonicalContext, TailwindDesignSystem, TypeHint, UtilityRewriteKind, canonical_utility, modifies_color_opacity,
+    redundant_type_hint,
 };
 
 /// A class that has a shorter form generating the same CSS, and the part of
@@ -45,6 +49,10 @@ pub enum CanonicalForm {
     FullOpacity(TwModifier),
     /// A type hint can go, as `color:` can in `bg-[color:red]`.
     RedundantTypeHint(TypeHint),
+    /// The utility has a canonical form, as `rounded-[var(--radius-lg)]` has
+    /// `rounded-lg` and `[display:flex]` has `flex`. Holds the utility in that
+    /// form.
+    Utility(AnyTwCandidate, UtilityRewriteKind),
 }
 
 impl CanonicalClass {
@@ -104,6 +112,9 @@ pub fn auto_fix(class: &CanonicalClass) -> Option<BatchMutation<TailwindLanguage
             let rest: Vec<_> = list.iter().skip(2).collect();
             mutation.replace_node(list, make::css_generic_component_value_list(rest));
         }
+        CanonicalForm::Utility(utility, _) => {
+            mutation.replace_node(class.candidate.candidate().ok()?, utility.clone());
+        }
     }
     Some(mutation)
 }
@@ -122,13 +133,14 @@ pub fn canonical_candidate(class: &CanonicalClass) -> Option<TwFullCandidate> {
         .find(|candidate| candidate.syntax().text_trimmed_range().start() == start)
 }
 
-/// Returns the classes in `candidates` that have a shorter form generating the
-/// same CSS. A class can appear more than once, once for each part that can
-/// be shorter, as in `data-[open]:bg-red-500/[50%]`.
+/// Returns the classes in `candidates` that have a canonical form. A class can
+/// appear more than once, once for each part that has one, as in
+/// `data-[open]:bg-red-500/[50%]`.
 pub fn canonical_classes(
     candidates: &TwCandidateList,
-    design: &TailwindDesignSystem,
+    context: &CanonicalContext,
 ) -> SmallVec<[CanonicalClass; 1]> {
+    let design = context.design;
     let mut classes = SmallVec::new();
     for candidate in candidates.iter().flatten() {
         let AnyTwFullCandidate::TwFullCandidate(candidate) = candidate else {
@@ -155,8 +167,14 @@ pub fn canonical_classes(
         }
         if let Some(hint) = redundant_type_hint(&candidate, design) {
             classes.push(CanonicalClass {
-                candidate,
+                candidate: candidate.clone(),
                 form: CanonicalForm::RedundantTypeHint(hint),
+            });
+        }
+        if let Some(rewrite) = canonical_utility(&candidate, context) {
+            classes.push(CanonicalClass {
+                candidate,
+                form: CanonicalForm::Utility(rewrite.candidate, rewrite.kind),
             });
         }
     }
@@ -347,30 +365,42 @@ const COMPOUND_VARIANTS: &[&str] = &["group", "has", "in", "not", "peer"];
 
 #[cfg(test)]
 mod tests {
-    use super::{auto_fix, canonical_classes};
+    fn context(design: &TailwindDesignSystem, root_font_size: f64) -> CanonicalContext<'_> {
+        CanonicalContext {
+            design,
+            root_font_size,
+            oldest_version: TailwindVersion::NEWEST,
+        }
+    }
+
+    use super::{CanonicalClass, CanonicalForm, auto_fix, canonical_classes};
     use crate::tailwind_v4::TailwindDesignSystem;
+    use crate::tailwind_v4::{CanonicalContext, TailwindVersion, UtilityRewriteKind};
+    use biome_rowan::AstNode;
     use biome_tailwind_parser::parse_tailwind;
 
-    /// Returns the class string with each finding fixed, and checks that the
-    /// fixed tree is the one the parser builds for its text.
+    /// Returns the class string with `class` fixed, and checks that the fixed
+    /// tree is the one the parser builds for its text.
+    fn fix(class: &CanonicalClass) -> String {
+        let fixed = auto_fix(class).unwrap().commit();
+        let text = fixed.to_string();
+        assert_eq!(
+            format!("{fixed:#?}"),
+            format!("{:#?}", parse_tailwind(&text).syntax()),
+            "{text}"
+        );
+        text
+    }
+
     fn fixed(class: &str) -> Vec<String> {
         let parse = parse_tailwind(class);
         assert!(!parse.has_errors(), "{class}: {:?}", parse.diagnostics());
         canonical_classes(
             &parse.tree().candidates(),
-            TailwindDesignSystem::default_ref(),
+            &context(TailwindDesignSystem::default_ref(), 16.0),
         )
         .iter()
-        .map(|found| {
-            let fixed = auto_fix(found).unwrap().commit();
-            let text = fixed.to_string();
-            assert_eq!(
-                format!("{fixed:#?}"),
-                format!("{:#?}", parse_tailwind(&text).syntax()),
-                "{class}"
-            );
-            text
-        })
+        .map(fix)
         .collect()
     }
 
@@ -497,18 +527,18 @@ mod tests {
         for class in ["bg-red-500/[50%]", "bg-red-500/100"] {
             let parse = parse_tailwind(class);
             assert!(
-                canonical_classes(&parse.tree().candidates(), &design).is_empty(),
+                canonical_classes(&parse.tree().candidates(), &context(&design, 16.0)).is_empty(),
                 "{class}"
             );
         }
         let mut design = TailwindDesignSystem::default();
         design.add_theme_variable("--opacity-12_5", "0.9");
         let parse = parse_tailwind("bg-red-500/[12.5%]");
-        assert!(canonical_classes(&parse.tree().candidates(), &design).is_empty());
+        assert!(canonical_classes(&parse.tree().candidates(), &context(&design, 16.0)).is_empty());
         design.add_theme_variable("--opacity-50", "0.3");
         let parse = parse_tailwind("bg-red-500/[100%]");
         assert_eq!(
-            canonical_classes(&parse.tree().candidates(), &design).len(),
+            canonical_classes(&parse.tree().candidates(), &context(&design, 16.0)).len(),
             1
         );
     }
@@ -525,14 +555,296 @@ mod tests {
         ] {
             let parse = parse_tailwind(class);
             assert!(
-                canonical_classes(&parse.tree().candidates(), &design).is_empty(),
+                canonical_classes(&parse.tree().candidates(), &context(&design, 16.0)).is_empty(),
                 "{class}"
             );
         }
         let parse = parse_tailwind("data-[closed]:flex aria-[checked=true]:flex");
         assert_eq!(
-            canonical_classes(&parse.tree().candidates(), &design).len(),
+            canonical_classes(&parse.tree().candidates(), &context(&design, 16.0)).len(),
             2
         );
+    }
+
+    fn utility_forms(
+        class: &str,
+        design: &TailwindDesignSystem,
+    ) -> Vec<(String, UtilityRewriteKind)> {
+        let parse = parse_tailwind(class);
+        assert!(!parse.has_errors(), "{class}: {:?}", parse.diagnostics());
+        let root = parse.tree();
+        canonical_classes(&root.candidates(), &context(design, 16.0))
+            .iter()
+            .filter_map(|found| match &found.form {
+                CanonicalForm::Utility(_, kind) => {
+                    Some((fix(found), *kind))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn rewrites_utilities() {
+        use UtilityRewriteKind::*;
+        let design = TailwindDesignSystem::default_ref();
+        for (class, expected, kind) in [
+            ("rounded-(--radius-lg)", "rounded-lg", SameCss),
+            ("bg-(--color-red-500)", "bg-red-500", SameCss),
+            (
+                "hover:bg-(--color-red-500)/50!",
+                "hover:bg-red-500/50!",
+                SameCss,
+            ),
+            ("[border-radius:var(--radius-lg)]", "rounded-lg", SameCss),
+            // Not the legacy `object-left-top`.
+            ("[object-position:left_top]", "object-top-left", SameCss),
+            ("max-w-(--container-md)", "max-w-md", SameCss),
+            ("w-[calc(var(--spacing)*4)]", "w-4", SameCss),
+            ("w-[calc(var(--spacing)_*_2.5)]", "w-2.5", SameCss),
+            ("z-[10]", "z-10", SameCss),
+            ("aspect-[4/3]", "aspect-4/3", SameCss),
+            ("w-[100%]", "w-full", SameCss),
+            ("top-[1px]", "top-px", SameCss),
+            ("[display:flex]", "flex", SameCss),
+            ("md:[position:absolute]!", "md:absolute!", SameCss),
+            (
+                "[justify-content:space-between]",
+                "justify-between",
+                SameCss,
+            ),
+            ("[width:10vw]", "w-[10vw]", SameCss),
+            ("[width:var(--x)]", "w-(--x)", SameCss),
+            ("size-[1px]", "size-px", SameCss),
+            ("shrink-[1]", "shrink", SameCss),
+            ("z-[auto]", "z-auto", SameCss),
+            ("border-[2px]", "border-2", SameCss),
+            ("opacity-[50%]", "opacity-50", SameCss),
+            ("opacity-[2.5%]", "opacity-2.5", SameCss),
+            ("w-[0]", "w-0", ThemeValue),
+            ("w-[0px]", "w-0", ThemeValue),
+            ("[width:0]", "w-0", ThemeValue),
+            ("[grid-column:1/-1]", "col-[1/-1]", SameCss),
+            ("[color:red]", "text-[red]", SameCss),
+            ("[z-index:10]", "z-10", SameCss),
+            ("rounded-[0.5rem]", "rounded-lg", ThemeValue),
+            ("rounded-[.5rem]", "rounded-lg", ThemeValue),
+            ("bg-[#000]", "bg-black", ThemeValue),
+            ("bg-[#FFF]", "bg-white", ThemeValue),
+            ("bg-[oklch(63.7%_0.237_25.331)]", "bg-red-500", ThemeValue),
+            ("bg-[theme(--color-red-500)]", "bg-red-500", ThemeValue),
+            ("font-[700]", "font-bold", ThemeValue),
+            ("tracking-[0.025em]", "tracking-wide", ThemeValue),
+            ("leading-[1.5]", "leading-normal", ThemeValue),
+            ("w-[1rem]", "w-4", ThemeValue),
+            ("w-[0.375rem]", "w-1.5", ThemeValue),
+            ("w-[28rem]", "w-md", ThemeValue),
+            ("[border-radius:0.5rem]", "rounded-lg", ThemeValue),
+            ("w-[16px]", "w-4", RootFontSize),
+            ("rounded-[8px]", "rounded-lg", RootFontSize),
+            ("[width:16px]", "w-4", RootFontSize),
+            ("[width:10px]", "w-2.5", RootFontSize),
+        ] {
+            assert_eq!(
+                utility_forms(class, design),
+                [(expected.to_string(), kind)],
+                "{class}"
+            );
+        }
+    }
+
+    #[test]
+    fn ignores_utilities_without_canonical_form() {
+        let design = TailwindDesignSystem::default_ref();
+        for class in [
+            "rounded-lg",
+            "w-4",
+            "rounded-[0.4rem]",
+            "rounded-(--radius-huge)",
+            "rounded-(--color-red-500)",
+            // `useTailwindVariablesShorthand` reports these.
+            "rounded-[var(--radius-lg)]",
+            "bg-[var(--color-red-500)]",
+            // `text-lg` also sets the line height.
+            "text-[1.125rem]",
+            "text-(--text-lg)",
+            "font-(--font-weight-bold)",
+            "w-[calc(var(--spacing)*1.3)]",
+            "w-[calc(var(--spacing)*-4)]",
+            "w-[calc(var(--gap)*4)]",
+            "w-[-1rem]",
+            "w-[1.3rem]",
+            "w-[10em]",
+            "w-[9999px]",
+            "z-[010]",
+            "z-[1.5]",
+            "border-[0.5px]",
+            "border-[02px]",
+            "-mt-[4px]",
+            "mt-[var(--spacing)]",
+            "bg-[#ef4444]",
+            "bg-[color:#000]",
+            "bg-(color:--color-red-500)",
+            "w-[10px]/50",
+            "[display:flex]/50",
+            "[--brand:red]",
+            "[display:inline_flex]",
+            "foo-[1rem]",
+        ] {
+            assert_eq!(utility_forms(class, design), [], "{class}");
+        }
+    }
+
+    #[test]
+    fn utilities_follow_the_stylesheet() {
+        let mut design = TailwindDesignSystem::default();
+        design.add_theme_variable("--radius-lg", "1rem");
+        design.add_theme_variable("--radius-card", "0.5rem");
+        design.add_theme_variable("--spacing", "4px");
+        design.add_theme_variable("--text-huge", "5rem");
+        design.add_theme_variable("--text-tall", "6rem");
+        design.add_theme_variable("--text-tall--line-height", "1");
+        design.add_theme_variable("--color-twin-a", "#123456");
+        design.add_theme_variable("--color-twin-b", "#123456");
+        for (class, expected) in [
+            ("rounded-[0.5rem]", Some("rounded-card")),
+            // The default `--radius-2xl` is `1rem` too.
+            ("rounded-[1rem]", None),
+            ("w-[16px]", Some("w-4")),
+            ("w-[1rem]", Some("w-4")),
+            ("text-[5rem]", Some("text-huge")),
+            ("text-[6rem]", None),
+            ("bg-[#123456]", None),
+        ] {
+            let found = utility_forms(class, &design);
+            assert_eq!(
+                found.first().map(|(text, _)| text.as_str()),
+                expected,
+                "{class}"
+            );
+        }
+        let parse = parse_tailwind("w-[16px] w-[1rem] rounded-[8px]");
+        let root = parse.tree();
+        let found: Vec<_> = canonical_classes(
+            &root.candidates(),
+            &context(TailwindDesignSystem::default_ref(), 0.0),
+        )
+        .iter()
+        .map(fix)
+        .collect();
+        assert_eq!(found, ["w-[16px] w-4 rounded-[8px]"]);
+
+        let mut design = TailwindDesignSystem::default();
+        design.reset_theme("--spacing");
+        design.add_utility("flex", ["display"], 1, Some(&["display"]));
+        design.add_theme_variable("--spacing-4", "3px");
+        for class in ["w-[1rem]", "[display:flex]", "w-[calc(var(--spacing)*4)]"] {
+            assert_eq!(utility_forms(class, &design), [], "{class}");
+        }
+    }
+
+    #[test]
+    fn utilities_follow_the_oldest_release() {
+        let parse = parse_tailwind(
+            "[inset-inline-start:auto] [overflow-wrap:break-word] bg-[oklch(63.7%_0.237_25.331)] bg-[#000] w-[1rem]",
+        );
+        let root = parse.tree();
+        let forms = |oldest_version| {
+            let context = CanonicalContext {
+                design: TailwindDesignSystem::default_ref(),
+                root_font_size: 16.0,
+                oldest_version,
+            };
+            canonical_classes(&root.candidates(), &context)
+                .into_iter()
+                .filter_map(|class| match class.form {
+                    CanonicalForm::Utility(utility, _) => Some(utility.syntax().text_trimmed().to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            forms(TailwindVersion::NEWEST),
+            [
+                "inset-s-auto",
+                "wrap-break-word",
+                "bg-red-500",
+                "bg-black",
+                "w-4"
+            ]
+        );
+        // `inset-s-*` is new in v4.2.
+        assert_eq!(
+            forms(TailwindVersion::V4_1),
+            ["wrap-break-word", "bg-red-500", "bg-black", "w-4"]
+        );
+        // `wrap-break-word` is new in v4.1, and v4.0 writes the colors
+        // differently.
+        assert_eq!(forms(TailwindVersion::V4_0), ["bg-black", "w-4"]);
+    }
+
+    #[test]
+    fn inline_theme_variables_have_unsafe_forms() {
+        use UtilityRewriteKind::*;
+        let mut design = TailwindDesignSystem::default();
+        design.add_theme_variable("--color-primary", "var(--primary)");
+        design.set_inline_theme_variable("--color-primary", true);
+        design.add_theme_variable("--spacing", "4px");
+        design.set_inline_theme_variable("--spacing", true);
+        assert_eq!(
+            utility_forms("bg-(--color-primary)", &design),
+            [("bg-primary".to_string(), InlineVariable)]
+        );
+        assert_eq!(
+            utility_forms("w-[calc(var(--spacing)*4)]", &design),
+            [("w-4".to_string(), InlineVariable)]
+        );
+        design.set_inline_theme_variable("--color-primary", false);
+        assert_eq!(
+            utility_forms("bg-(--color-primary)", &design),
+            [("bg-primary".to_string(), SameCss)]
+        );
+    }
+
+    #[test]
+    fn utilities_that_read_the_stylesheet_differently() {
+        use UtilityRewriteKind::*;
+        // `rounded` reads the deprecated `--radius`, which a stylesheet can
+        // change, so `--radius-sm` is suggested instead.
+        assert_eq!(
+            utility_forms("rounded-[0.25rem]", TailwindDesignSystem::default_ref()),
+            [("rounded-sm".to_string(), ThemeValue)]
+        );
+
+        // A bare multiple generates nothing without `--spacing`.
+        let mut design = TailwindDesignSystem::default();
+        design.reset_theme("--spacing");
+        assert_eq!(utility_forms("w-[calc(var(--spacing)*4)]", &design), []);
+
+        // `bg-primary` reads `--background-color-primary` first.
+        let mut design = TailwindDesignSystem::default();
+        design.add_theme_variable("--color-primary", "red");
+        design.add_theme_variable("--background-color-primary", "blue");
+        assert_eq!(utility_forms("bg-(--color-primary)", &design), []);
+        assert_eq!(utility_forms("bg-[red]", &design), []);
+    }
+
+    #[test]
+    fn theme_values_held_by_several_keys_in_any_release() {
+        let mut design = TailwindDesignSystem::default();
+        design.add_theme_variable("--color-brand", "oklch(63.7% 0.237 25.331)");
+        let parse = parse_tailwind("bg-[oklch(63.7%_0.237_25.331)]");
+        let root = parse.tree();
+        for oldest_version in [TailwindVersion::V4_0, TailwindVersion::NEWEST] {
+            let context = CanonicalContext {
+                design: &design,
+                root_font_size: 16.0,
+                oldest_version,
+            };
+            assert!(
+                canonical_classes(&root.candidates(), &context).is_empty(),
+                "{oldest_version:?}"
+            );
+        }
     }
 }

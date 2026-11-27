@@ -35,14 +35,19 @@ export function parseDeclarations(css: string): ParsedCss {
 	return { sort_property, property_count };
 }
 
-// Build a `loadStylesheet` resolver bound to the installed
-// `tailwindcss` package directory. Handles `@import "tailwindcss"`,
-// `@import "tailwindcss/<sub>"`, and relative imports.
-export function makeLoadStylesheet() {
+// The directory of the installed Tailwind package `pkg`, which is
+// `tailwindcss` or an alias of an older release such as `tailwindcss-4.0`.
+export function tailwindRootOf(pkg = "tailwindcss"): string {
 	const require = createRequire(import.meta.url);
-	const tailwindRoot = path.dirname(
-		require.resolve("tailwindcss/package.json"),
-	);
+	return path.dirname(require.resolve(`${pkg}/package.json`));
+}
+
+// Build a `loadStylesheet` resolver bound to the directory of the Tailwind
+// package `pkg`. Handles `@import "tailwindcss"`,
+// `@import "tailwindcss/<sub>"`, and relative imports.
+export function makeLoadStylesheet(pkg = "tailwindcss") {
+	const require = createRequire(import.meta.url);
+	const tailwindRoot = tailwindRootOf(pkg);
 	return async function loadStylesheet(id: string, base: string) {
 		let resolved: string;
 		if (id === "tailwindcss") resolved = path.join(tailwindRoot, "index.css");

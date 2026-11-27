@@ -3,13 +3,21 @@
 //! surface as a compile error against an unknown variant — add it
 //! (and its `keys()` arm for `ThemeNamespace`) below.
 
+use biome_package::PackageJson;
+
 use super::tailwind_preset_v4::{
     THEME_KEYS_ANIMATE, THEME_KEYS_ASPECT, THEME_KEYS_BACKGROUND_IMAGE, THEME_KEYS_BLUR,
     THEME_KEYS_BREAKPOINT, THEME_KEYS_COLOR, THEME_KEYS_CONTAINER, THEME_KEYS_DROP_SHADOW,
     THEME_KEYS_EASE, THEME_KEYS_FONT, THEME_KEYS_FONT_WEIGHT, THEME_KEYS_GRID_TEMPLATE_COLUMNS,
     THEME_KEYS_GRID_TEMPLATE_ROWS, THEME_KEYS_INSET_SHADOW, THEME_KEYS_LEADING,
     THEME_KEYS_PERSPECTIVE, THEME_KEYS_RADIUS, THEME_KEYS_SHADOW, THEME_KEYS_SPACING,
-    THEME_KEYS_TEXT, THEME_KEYS_TEXT_SHADOW, THEME_KEYS_TRACKING,
+    THEME_KEYS_TEXT, THEME_KEYS_TEXT_SHADOW, THEME_KEYS_TRACKING, THEME_VALUES_ANIMATE,
+    THEME_VALUES_ASPECT, THEME_VALUES_BACKGROUND_IMAGE, THEME_VALUES_BLUR, THEME_VALUES_BREAKPOINT,
+    THEME_VALUES_COLOR, THEME_VALUES_CONTAINER, THEME_VALUES_DROP_SHADOW, THEME_VALUES_EASE,
+    THEME_VALUES_FONT, THEME_VALUES_FONT_WEIGHT, THEME_VALUES_GRID_TEMPLATE_COLUMNS,
+    THEME_VALUES_GRID_TEMPLATE_ROWS, THEME_VALUES_INSET_SHADOW, THEME_VALUES_LEADING,
+    THEME_VALUES_PERSPECTIVE, THEME_VALUES_RADIUS, THEME_VALUES_SHADOW, THEME_VALUES_SPACING,
+    THEME_VALUES_TEXT, THEME_VALUES_TEXT_SHADOW, THEME_VALUES_TRACKING,
 };
 
 // Named-path typed value categories. Matching is dispatched by the consumer
@@ -166,6 +174,35 @@ impl ThemeNamespace {
             .find(|namespace| namespace.css_name() == name)
     }
 
+    /// The keys of the namespace in the default theme, with their values and
+    /// the oldest release from which every later release has the value.
+    pub fn values(self) -> &'static phf::Map<&'static str, (&'static str, TailwindVersion)> {
+        match self {
+            Self::Color => &THEME_VALUES_COLOR,
+            Self::Spacing => &THEME_VALUES_SPACING,
+            Self::Text => &THEME_VALUES_TEXT,
+            Self::TextShadow => &THEME_VALUES_TEXT_SHADOW,
+            Self::Font => &THEME_VALUES_FONT,
+            Self::FontWeight => &THEME_VALUES_FONT_WEIGHT,
+            Self::Leading => &THEME_VALUES_LEADING,
+            Self::Tracking => &THEME_VALUES_TRACKING,
+            Self::Breakpoint => &THEME_VALUES_BREAKPOINT,
+            Self::Container => &THEME_VALUES_CONTAINER,
+            Self::Radius => &THEME_VALUES_RADIUS,
+            Self::Shadow => &THEME_VALUES_SHADOW,
+            Self::InsetShadow => &THEME_VALUES_INSET_SHADOW,
+            Self::DropShadow => &THEME_VALUES_DROP_SHADOW,
+            Self::Blur => &THEME_VALUES_BLUR,
+            Self::Perspective => &THEME_VALUES_PERSPECTIVE,
+            Self::Aspect => &THEME_VALUES_ASPECT,
+            Self::Ease => &THEME_VALUES_EASE,
+            Self::Animate => &THEME_VALUES_ANIMATE,
+            Self::BackgroundImage => &THEME_VALUES_BACKGROUND_IMAGE,
+            Self::GridTemplateColumns => &THEME_VALUES_GRID_TEMPLATE_COLUMNS,
+            Self::GridTemplateRows => &THEME_VALUES_GRID_TEMPLATE_ROWS,
+        }
+    }
+
     pub fn keys(self) -> &'static phf::Set<&'static str> {
         match self {
             Self::Color => &THEME_KEYS_COLOR,
@@ -192,6 +229,71 @@ impl ThemeNamespace {
             Self::GridTemplateRows => &THEME_KEYS_GRID_TEMPLATE_ROWS,
         }
     }
+}
+
+/// A Tailwind CSS release, by its minor version.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TailwindVersion {
+    V3_0,
+    V4_0,
+    V4_1,
+    V4_2,
+    V4_3,
+}
+
+impl TailwindVersion {
+    /// The release the generated preset describes.
+    pub const NEWEST: Self = Self::V4_3;
+
+    /// Returns the range of versions released before this one.
+    pub const fn older_versions(self) -> &'static str {
+        match self {
+            Self::V3_0 => "<3.0.0",
+            Self::V4_0 => "<4.0.0",
+            Self::V4_1 => "<4.1.0",
+            Self::V4_2 => "<4.2.0",
+            Self::V4_3 => "<4.3.0",
+        }
+    }
+
+    /// Returns the oldest v4 release that the `tailwindcss` version range of
+    /// `manifest` allows, or [Self::NEWEST] without a manifest.
+    pub fn oldest_v4_allowed_by(manifest: Option<&PackageJson>) -> Self {
+        let Some(manifest) = manifest else {
+            return Self::NEWEST;
+        };
+        [Self::V4_0, Self::V4_1, Self::V4_2]
+            .into_iter()
+            .find(|version| {
+                manifest.matches_dependency("tailwindcss", version.next().older_versions())
+            })
+            .unwrap_or(Self::NEWEST)
+    }
+
+    const fn next(self) -> Self {
+        match self {
+            Self::V3_0 => Self::V4_0,
+            Self::V4_0 => Self::V4_1,
+            Self::V4_1 => Self::V4_2,
+            Self::V4_2 | Self::V4_3 => Self::V4_3,
+        }
+    }
+}
+
+/// A theme namespace a functional utility takes keys of, and the arbitrary
+/// values that generate the same CSS as a key of it. Each form holds the
+/// oldest release from which every later release has it, or `None`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct ThemeValueForm {
+    pub namespace: ThemeNamespace,
+    /// A key generates the CSS of its variable as an arbitrary value:
+    /// `rounded-lg` generates the CSS of `rounded-[var(--radius-lg)]` and of
+    /// `rounded-(--radius-lg)`.
+    pub variable: Option<TailwindVersion>,
+    /// The value of a key, as an arbitrary value, generates the CSS of the key
+    /// with that value in place of the variable: `rounded-[0.5rem]` generates
+    /// the CSS of `rounded-lg` with `0.5rem` in place of `var(--radius-lg)`.
+    pub value: Option<TailwindVersion>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

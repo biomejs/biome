@@ -1,0 +1,14 @@
+{
+  "linter": {
+    "rules": {
+      "nursery": {
+        "useTailwindCanonicalClasses": {
+          "level": "error",
+          "options": {
+            "rootFontSize": 0
+          }
+        }
+      }
+    }
+  }
+}
