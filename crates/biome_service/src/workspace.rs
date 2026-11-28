@@ -53,6 +53,7 @@
 
 mod client;
 pub(crate) mod document;
+mod hover;
 pub mod search;
 mod server;
 pub(crate) mod views;
@@ -1434,10 +1435,39 @@ pub struct HoverParams {
 pub struct HoverResult {
     /// The byte range of the whole name at the cursor.
     pub range: TextRange,
-    /// The declaration as written, without its documentation comment, body or
-    /// initial value, such as `const colors: Palette` or
-    /// `function paint(color)`. A parameter is prefixed with `(parameter)`.
-    pub signature: String,
+    /// The declaration, without its documentation comment, body or initial
+    /// value.
+    pub declaration: HoverDeclaration,
+    /// The documentation comment of the declaration, without its delimiters,
+    /// such as the text of the `/** … */` before a function. For a parameter,
+    /// the description that the documentation of its function gives it.
+    pub documentation: Option<String>,
+}
+
+/// A declaration split into parts that every language can fill, so that
+/// [HoverDeclaration::print] lays out declarations of every language the same
+/// way. Each part is written as in the source.
+///
+/// `function paint<T>(color: T, size = 1): void` has the keywords
+/// `["function"]`, the name `paint`, the type parameters `["T"]`, the
+/// parameters `["color: T", "size = 1"]` and the type `void`.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct HoverDeclaration {
+    /// The words before the name, such as `const`, `async` and `function*`,
+    /// or `(parameter)`.
+    pub keywords: Vec<String>,
+    /// The name, with the markers written next to it, such as `size?` or
+    /// `...rest`.
+    pub name: String,
+    pub type_parameters: Vec<String>,
+    /// The parameters of a declaration that can be called, or `None` for one
+    /// that can't. A call without parameters has an empty list.
+    pub parameters: Option<Vec<String>>,
+    /// The type of the declaration, or the return type of one that can be
+    /// called.
+    pub type_annotation: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]

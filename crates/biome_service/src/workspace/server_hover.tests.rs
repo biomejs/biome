@@ -52,7 +52,11 @@ fn assert_signatures(file_name: &str, cases: &[(&str, &str)]) {
     for (marked_source, expected) in cases {
         let (result, _) = hover_at(file_name, marked_source);
         let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
-        assert_eq!(result.signature, *expected, "{marked_source:?}");
+        assert_eq!(
+            result.declaration.print().unwrap(),
+            *expected,
+            "{marked_source:?}"
+        );
     }
 }
 
@@ -202,4 +206,99 @@ fn describes_nothing_in_vue_svelte_and_astro_components() {
             "expected no hover in {file_name}, got {result:?}"
         );
     }
+}
+
+/// Asserts that the hover at the cursor of each marked source in `cases`
+/// has the expected documentation.
+fn assert_documentation(file_name: &str, cases: &[(&str, Option<&str>)]) {
+    for (marked_source, expected) in cases {
+        let (result, _) = hover_at(file_name, marked_source);
+        let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+        assert_eq!(
+            result.documentation.as_deref(),
+            *expected,
+            "{marked_source:?}"
+        );
+    }
+}
+
+#[test]
+fn describes_the_documentation_comment_of_a_declaration() {
+    assert_documentation(
+        "file.ts",
+        &[
+            (
+                "/**\n * Paints a color.\n *\n * Uses the palette.\n */\nfunction paint(color) {}\npa<|>int('red');",
+                Some("Paints a color.\n\nUses the palette."),
+            ),
+            (
+                "/** Paints a color. */\nexport function paint(color) {}\npa<|>int('red');",
+                Some("Paints a color."),
+            ),
+            (
+                "/** Paints a color. */\nexport default function paint(color) {}\npa<|>int('red');",
+                Some("Paints a color."),
+            ),
+            (
+                "/** The size in pixels. */\nconst size = 1;\nsi<|>ze;",
+                Some("The size in pixels."),
+            ),
+            (
+                "/** The size in pixels. */\nexport const size = 1;\nsi<|>ze;",
+                Some("The size in pixels."),
+            ),
+            (
+                "/** Paints a color. */\nconst paint = (color) => color;\npa<|>int('red');",
+                Some("Paints a color."),
+            ),
+            ("// Not documentation.\nconst size = 1;\nsi<|>ze;", None),
+            ("/* Not documentation. */\nconst size = 1;\nsi<|>ze;", None),
+            ("const size = 1;\nsi<|>ze;", None),
+            (
+                "/** Draws the canvas. */\nfunction draw() {\n  function paint(color) {}\n  pa<|>int('red');\n}",
+                None,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn describes_a_parameter_with_its_param_tag() {
+    let documented = "/**\n\
+         \x20* Paints a color.\n\
+         \x20* @param {string} color - The color to paint.\n\
+         \x20* @param [size=1] The size,\n\
+         \x20*   in pixels.\n\
+         \x20* @returns Nothing.\n\
+         \x20*/\n";
+    assert_documentation(
+        "file.js",
+        &[
+            (
+                &format!(
+                    "{documented}function paint(color, size = 1, opacity) {{\n  co<|>lor;\n}}"
+                ),
+                Some("The color to paint."),
+            ),
+            (
+                &format!("{documented}function paint(color, size = 1, opacity) {{\n  si<|>ze;\n}}"),
+                Some("The size,\nin pixels."),
+            ),
+            (
+                &format!(
+                    "{documented}function paint(color, size = 1, opacity) {{\n  op<|>acity;\n}}"
+                ),
+                None,
+            ),
+            (
+                &format!("{documented}const paint = (color) => co<|>lor;"),
+                Some("The color to paint."),
+            ),
+            (
+                "class Painter {\n  /** @param color The color. */\n  paint(color) {\n    co<|>lor;\n  }\n}",
+                Some("The color."),
+            ),
+            ("function paint(color) {\n  co<|>lor;\n}", None),
+        ],
+    );
 }

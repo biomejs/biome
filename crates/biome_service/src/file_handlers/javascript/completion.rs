@@ -11,7 +11,9 @@ use biome_parser::db::{AnalyzedSource, SourceExt};
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize};
 use rustc_hash::FxHashSet;
+use tracing::debug;
 
+#[tracing::instrument(level = "debug", skip_all, fields(offset = ?params.offset))]
 pub(crate) fn complete(params: CompleteParams) -> Option<CompletionsResult> {
     // The Workspace requests completion only for whole documents, not for the
     // snippets embedded in them.
@@ -44,6 +46,7 @@ fn completions_at(
     db: &dyn LanguageDb,
     position: CompletionPosition<'_>,
 ) -> Option<CompletionsResult> {
+    debug!("Computing the completions");
     let source = position.source(db);
     let offset = TextSize::from(position.offset(db));
     let model = semantic_model_from_source(db, source);

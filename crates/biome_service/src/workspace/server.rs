@@ -4973,6 +4973,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }))
     }
 
+    #[instrument(level = "debug", skip(self))]
     fn completions(
         &self,
         CompletionsParams {
@@ -5011,6 +5012,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }))
     }
 
+    #[instrument(level = "debug", skip(self))]
     fn hover(
         &self,
         HoverParams {

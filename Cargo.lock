@@ -2071,6 +2071,7 @@ dependencies = [
  "biome_js_semantic",
  "biome_js_syntax",
  "biome_js_type_info",
+ "biome_jsdoc_comment",
  "biome_json_analyze",
  "biome_json_formatter",
  "biome_json_parser",
