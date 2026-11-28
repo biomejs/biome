@@ -143,7 +143,7 @@ async fn hovers_after_registering_hover_dynamically() -> Result<()> {
         content(hover),
         (
             MarkupKind::Markdown,
-            String::from("```ts\nfunction paint(color: string)\n```")
+            String::from("```ts\nfunction paint(color: string)\n```\n\nPaints a color.")
         )
     );
 
@@ -198,7 +198,7 @@ async fn hover_registration_follows_the_setting_while_the_server_runs() -> Resul
     wait_for_notification(&mut client.notifications, is_hover_registration).await;
     assert_eq!(
         content(client.hover(uri!("document.js"), position(1, 2)).await?),
-        (MarkupKind::Markdown, String::from("```js\nconst size\n```"))
+        (MarkupKind::Markdown, String::from("```jsx\nconst size\n```"))
     );
 
     client
@@ -272,17 +272,17 @@ async fn describes_in_plaintext_for_a_client_without_markdown() -> Result<()> {
     client
         .server
         .open_named_document(
-            "const theme: 'light' | 'dark' = 'light';\ntheme;\n",
+            "/** The color scheme. */\nconst theme: 'light' | 'dark' = 'light';\ntheme;\n",
             uri!("document.ts"),
             "typescript",
         )
         .await?;
 
     assert_eq!(
-        content(client.hover(uri!("document.ts"), position(1, 2)).await?),
+        content(client.hover(uri!("document.ts"), position(2, 2)).await?),
         (
             MarkupKind::PlainText,
-            String::from("const theme: 'light' | 'dark'")
+            String::from("const theme: 'light' | 'dark'\n\nThe color scheme.")
         )
     );
 
@@ -317,7 +317,7 @@ async fn hovers_with_linting_formatting_and_assists_disabled() -> Result<()> {
         content(client.hover(uri!("document.js"), position(1, 2)).await?),
         (
             MarkupKind::Markdown,
-            String::from("```js\nfunction paint(color)\n```")
+            String::from("```jsx\nfunction paint(color)\n```")
         )
     );
 

@@ -61,38 +61,34 @@ pub(crate) fn hover(
     debug!("Hover found");
 
     let range = to_proto::range(&doc.line_index, result.range, position_encoding)?;
-    let contents = if session.supports_hover_markdown() {
-        let language = if doc
-            .file_source
-            .to_js_file_source()
-            .is_some_and(|source| source.is_typescript())
-        {
-            "ts"
-        } else {
-            "js"
-        };
-        // A fence longer than any run of backticks in the signature, such as
+    let declaration = result
+        .declaration
+        .print()
+        .context("failed to print the declaration")?;
+    let (kind, mut value) = if session.supports_hover_markdown() {
+        let language = doc.file_source.file_extension();
+        // A fence longer than any run of backticks in the declaration, such as
         // one in a template literal, keeps the code block closed.
-        let longest_backticks = result
-            .signature
+        let longest_backticks = declaration
             .split(|character| character != '`')
             .map(str::len)
             .max()
             .unwrap_or_default();
         let fence = "`".repeat(longest_backticks.max(2) + 1);
-        MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: format!("{fence}{language}\n{}\n{fence}", result.signature),
-        }
+        (
+            MarkupKind::Markdown,
+            format!("{fence}{language}\n{declaration}\n{fence}"),
+        )
     } else {
-        MarkupContent {
-            kind: MarkupKind::PlainText,
-            value: result.signature,
-        }
+        (MarkupKind::PlainText, declaration)
     };
+    if let Some(documentation) = result.documentation {
+        value.push_str("\n\n");
+        value.push_str(&documentation);
+    }
 
     Ok(Some(Hover {
-        contents: HoverContents::Markup(contents),
+        contents: HoverContents::Markup(MarkupContent { kind, value }),
         range: Some(range),
     }))
 }
