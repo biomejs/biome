@@ -1257,11 +1257,18 @@ impl FencedCodeContentIterator {
             let mut newlines = vec![text];
             let mut blank_line_items = Vec::new();
 
-            while let Some(blank_line_len) = self.next_blank_line_len() {
-                blank_line_items.extend(self.items.by_ref().take(blank_line_len));
-                if let Some(AnyMdInline::MdTextual(next)) = self.items.next() {
-                    newlines.push(next);
+            loop {
+                let whitespace_len = self.whitespace_prefix_len();
+                let Some(AnyMdInline::MdTextual(next)) = self.items.clone().nth(whitespace_len)
+                else {
+                    break;
+                };
+                if !next.is_newline().ok()? {
+                    break;
                 }
+                blank_line_items.extend(self.items.by_ref().take(whitespace_len));
+                self.items.next();
+                newlines.push(next);
             }
 
             Some(FencedCodeContentItem::NewlineRun {
@@ -1283,21 +1290,21 @@ impl FencedCodeContentIterator {
             })
         }
     }
-}
 
-impl FencedCodeContentIterator {
-    /// If the next line is blank, returns the number of indentation and
-    /// whitespace nodes before its newline.
-    fn next_blank_line_len(&self) -> Option<usize> {
-        for (len, item) in self.items.clone().enumerate() {
-            match item {
-                AnyMdInline::MdTextual(text) if text.is_newline().ok()? => return Some(len),
-                AnyMdInline::MdTextual(text) if text.is_empty().ok()? => {}
-                AnyMdInline::MdIndentToken(_) => {}
-                _ => return None,
-            }
-        }
-        None
+    /// Returns the number of nodes at the start of the remaining content that
+    /// hold only list continuation indentation or whitespace, without a line
+    /// break.
+    fn whitespace_prefix_len(&self) -> usize {
+        self.items
+            .clone()
+            .take_while(|item| match item {
+                AnyMdInline::MdIndentToken(_) => true,
+                AnyMdInline::MdTextual(text) => {
+                    text.is_empty().unwrap_or(false) && !text.is_newline().unwrap_or(true)
+                }
+                _ => false,
+            })
+            .count()
     }
 }
 
