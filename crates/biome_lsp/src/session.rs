@@ -1150,6 +1150,26 @@ impl Session {
         result
     }
 
+    /// True if the client supports dynamic registration of "textDocument/completion" requests
+    /// and the extension settings enable completion
+    pub(crate) fn can_register_completion(&self) -> bool {
+        let result = self
+            .initialize_params
+            .get()
+            .and_then(|c| c.client_capabilities.text_document.as_ref())
+            .and_then(|c| c.completion.as_ref())
+            .and_then(|c| c.dynamic_registration)
+            == Some(true)
+            && self
+                .extension_settings
+                .read()
+                .editor_features()
+                .contains(EditorFeature::Completion);
+        info!("Can register completion: {result}");
+
+        result
+    }
+
     /// Get the current workspace folders
     pub(crate) fn get_workspace_folders(&self) -> Option<Vec<WorkspaceFolder>> {
         self.workspace_folders.read().clone()

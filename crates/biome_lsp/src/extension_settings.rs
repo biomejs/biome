@@ -36,6 +36,9 @@ pub struct WorkspaceSettings {
 
     /// Enables the "go-to" features, by-passing the use of linting or assist. Disabled by default.
     pub go_to_definition: Option<bool>,
+
+    /// Enables the completion of names at the cursor. Disabled by default.
+    pub completion: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -61,10 +64,7 @@ impl ExtensionSettings {
     pub(crate) fn set_workspace_settings(&mut self, value: Value) -> Result<(), Error> {
         let workspace_settings = serde_json::from_value(value)?;
         self.settings = workspace_settings;
-        debug!(
-            "Correctly stored the settings coming from the client: {:?}",
-            self.settings
-        );
+        debug!("Correctly stored the settings coming from the client.");
         Ok(())
     }
 
@@ -90,6 +90,9 @@ impl ExtensionSettings {
         if go_to_definition {
             features.insert(EditorFeature::GotoDefinition);
         }
+        if self.settings.completion.unwrap_or_default() {
+            features.insert(EditorFeature::Completion);
+        }
 
         features
     }
@@ -97,7 +100,9 @@ impl ExtensionSettings {
     /// Which [ScanKind] is required for the current editor features
     pub(crate) fn scan_kind_from_editor_features(&self) -> ScanKind {
         let features = self.editor_features();
-        if features.contains(EditorFeature::GotoDefinition) {
+        if features.contains(EditorFeature::GotoDefinition)
+            || features.contains(EditorFeature::Completion)
+        {
             ScanKind::Project
         } else {
             ScanKind::KnownFiles

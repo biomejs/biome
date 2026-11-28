@@ -13,10 +13,10 @@ use crate::embed::EmbedContent;
 #[cfg(feature = "lang_js")]
 use crate::file_handlers::AstroFileHandler;
 use crate::file_handlers::{
-    Capabilities, CodeActionsParams, DiagnosticsAndActionsParams, Features, FixAllParams,
-    FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult, ParsedOrigin,
-    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetsIterator,
-    UpdateSnippetsNodes,
+    Capabilities, CodeActionsParams, CompleteParams, DiagnosticsAndActionsParams, Features,
+    FixAllParams, FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult,
+    ParsedOrigin, ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams,
+    SnippetsIterator, UpdateSnippetsNodes,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -41,14 +41,14 @@ use crate::settings::{
 };
 use crate::workspace::{
     ChangeFileParams, ChangeFileResult, CheckFileSizeParams, CheckFileSizeResult, CloseFileParams,
-    CloseProjectParams, DropPatternParams, FeaturesBuilder, FileContent, FileExistsParams,
-    FileFeaturesResult, FixFileParams, FixFileResult, FormatFileParams, FormatOnTypeParams,
-    FormatRangeParams, GetControlFlowGraphParams, GetFileContentParams, GetFormatterIRParams,
-    GetModuleGraphParams, GetModuleGraphResult, GetRegisteredTypesParams, GetSemanticModelParams,
-    GetSyntaxTreeParams, GetSyntaxTreeResult, GetTypeInfoParams, GoToDefinitionParams,
-    GoToDefinitionResult, IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams,
-    OpenProjectResult, ParsePatternParams, ParsePatternResult, PathIsIgnoredParams,
-    PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
+    CloseProjectParams, CompletionsParams, CompletionsResult, DropPatternParams, FeaturesBuilder,
+    FileContent, FileExistsParams, FileFeaturesResult, FixFileParams, FixFileResult,
+    FormatFileParams, FormatOnTypeParams, FormatRangeParams, GetControlFlowGraphParams,
+    GetFileContentParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
+    GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
+    GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, IgnoreKind, OpenFileParams,
+    OpenFileResult, OpenProjectParams, OpenProjectResult, ParsePatternParams, ParsePatternResult,
+    PathIsIgnoredParams, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
     PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RageEntry,
     RageParams, RageResult, RenameParams, RenameResult, ScanKind, ScanProjectParams,
     ScanProjectResult, SearchPatternParams, SearchResults, ServerInfo, ServiceNotification,
@@ -3157,6 +3157,7 @@ impl Workspace for LocalWorkspace {
         fn pull_diagnostics_and_actions(params: PullDiagnosticsAndActionsParams) -> Result<PullDiagnosticsAndActionsResult, WorkspaceError>;
         fn rename(params: RenameParams) -> Result<RenameResult, WorkspaceError>;
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
+        fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
         fn get_syntax_tree(params: GetSyntaxTreeParams) -> Result<GetSyntaxTreeResult, WorkspaceError>;
         fn get_control_flow_graph(params: GetControlFlowGraphParams) -> Result<String, WorkspaceError>;
         fn get_formatter_ir(params: GetFormatterIRParams) -> Result<String, WorkspaceError>;
@@ -4971,6 +4972,44 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }))
     }
 
+    fn completions(
+        &self,
+        CompletionsParams {
+            project_key,
+            path,
+            offset,
+        }: CompletionsParams,
+    ) -> Result<Option<CompletionsResult>, WorkspaceError> {
+        self.associate_virtual_document_with_project(project_key, &path)?;
+        self.assert_parse(&path)?;
+        let workspace_db = self.get_db();
+        let settings = self
+            .project_get_settings_for_path(project_key, &path)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let parsed_source = workspace_db
+            .get_client_parsed_source(path.as_path(), self.client)
+            .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
+        let language =
+            self.get_file_source(&path, settings.experimental_full_html_support_enabled());
+        // The deprecated lookup sends Vue, Svelte and Astro components to their
+        // own handlers, which don't provide completion yet. The other lookup
+        // would treat them as JavaScript documents.
+        let Some(complete) = self
+            .features
+            .get_deprecated_capabilities(language)
+            .editors
+            .complete
+        else {
+            return Ok(None);
+        };
+
+        Ok(complete(CompleteParams {
+            parsed_source: parsed_source.into(),
+            workspace_db: workspace_db.into_untracked_db(),
+            offset,
+        }))
+    }
+
     /// Closes a file opened in the workspace.
     ///
     /// This only unloads the document from the workspace if the file is NOT
@@ -5661,6 +5700,10 @@ mod tests;
 #[cfg(all(test, feature = "module_graph"))]
 #[path = "server.e2e.rs"]
 mod e2e_tests;
+
+#[cfg(all(test, feature = "lang_js"))]
+#[path = "server_completions.tests.rs"]
+mod completions_tests;
 
 #[cfg(all(test, feature = "md_embeds"))]
 #[path = "md_embeds.tests.rs"]

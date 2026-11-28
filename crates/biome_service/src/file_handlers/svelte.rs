@@ -137,6 +137,7 @@ impl ExtensionHandler for SvelteFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: None,
                 resolve_definition: None,
+                complete: None,
             },
         }
     }

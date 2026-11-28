@@ -759,6 +759,7 @@ pub type SettingsWithEditor<'a> = SettingsHandle<'a, SettingsEditorState>;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum EditorFeature {
     GotoDefinition = 1 << 0,
+    Completion = 1 << 1,
 }
 
 #[derive(

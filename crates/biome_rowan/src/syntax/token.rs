@@ -642,6 +642,56 @@ impl<L: Language> SyntaxToken<L> {
         SyntaxTrivia::new(self.raw.trailing_trivia())
     }
 
+    /// Returns the piece of the token's leading or trailing trivia that
+    /// contains `offset`, or `None` when `offset` is in the token's text or
+    /// outside the token.
+    ///
+    /// A piece contains the offsets strictly between its start and its end. A
+    /// single-line comment also contains its end, because the comment runs
+    /// until the next line break, so text inserted there becomes part of the
+    /// comment.
+    ///
+    /// In the following token, an offset inside either comment, or at the end
+    /// of `// note`, is in a comment piece. The offset right after `/**/` and
+    /// the offsets inside `let` are not.
+    ///
+    /// ```
+    /// use biome_rowan::raw_language::{RawLanguage, RawLanguageKind, RawSyntaxTreeBuilder};
+    /// use biome_rowan::*;
+    /// let token = RawSyntaxTreeBuilder::wrap_with_node(RawLanguageKind::ROOT, |builder| {
+    ///     builder.token_with_trivia(
+    ///         RawLanguageKind::LET_TOKEN,
+    ///         "/**/ let // note",
+    ///         &[TriviaPiece::multi_line_comment(4), TriviaPiece::whitespace(1)],
+    ///         &[TriviaPiece::whitespace(1), TriviaPiece::single_line_comment(7)],
+    ///     );
+    /// })
+    /// .first_token()
+    /// .unwrap();
+    ///
+    /// let comment_at = |offset: u32| {
+    ///     token
+    ///         .trivia_piece_at_offset(TextSize::from(offset))
+    ///         .is_some_and(|piece| piece.is_comments())
+    /// };
+    /// assert!(comment_at(2), "inside `/**/`");
+    /// assert!(!comment_at(4), "after the end of `/**/`");
+    /// assert!(token.trivia_piece_at_offset(TextSize::from(6)).is_none(), "inside `let`");
+    /// assert!(comment_at(12), "inside `// note`");
+    /// assert!(comment_at(16), "at the end of `// note`");
+    /// ```
+    pub fn trivia_piece_at_offset(&self, offset: TextSize) -> Option<SyntaxTriviaPiece<L>> {
+        self.leading_trivia()
+            .pieces()
+            .chain(self.trailing_trivia().pieces())
+            .find(|piece| {
+                let range = piece.text_range();
+                range.start() < offset
+                    && (offset < range.end()
+                        || offset == range.end() && piece.kind().is_single_line_comment())
+            })
+    }
+
     /// Checks if the current token has trailing comments
     pub fn has_trailing_comments(&self) -> bool {
         self.trailing_trivia()
