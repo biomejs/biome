@@ -149,7 +149,7 @@ invalid.ts:27:26 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━━
     28 │ }
     29 │ 
   
-  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  i Removing a parameter default can change the function's length and, in sloppy mode, how arguments tracks the parameter.
   
   i Unsafe fix: Remove the undefined.
   

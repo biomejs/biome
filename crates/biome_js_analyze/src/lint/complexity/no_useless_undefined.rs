@@ -21,8 +21,8 @@ declare_lint_rule! {
     /// `return undefined` is allowed when the enclosing function has a return type annotation other than `undefined` or `void`.
     ///
     /// The fix for a parameter default such as `function foo(bar = undefined) {}` is unsafe:
-    /// any default value removes the parameter from the function's `length`,
-    /// and in sloppy mode it also unlinks `arguments` from the named parameters.
+    /// removing a default can change the function's `length`,
+    /// and in sloppy mode it can change how `arguments` tracks the parameters.
     ///
     /// ## Examples
     ///
@@ -220,7 +220,16 @@ impl Rule for NoUselessUndefined {
         signals.into_boxed_slice()
     }
 
-    fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
+    fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
+        let note = if matches!(ctx.query(), AnyUndefinedNode::JsFormalParameter(_)) {
+            markup! {
+                "Removing a parameter default can change the function's "<Emphasis>"length"</Emphasis>" and, in sloppy mode, how "<Emphasis>"arguments"</Emphasis>" tracks the parameter."
+            }
+        } else {
+            markup! {
+                ""<Emphasis>"undefined"</Emphasis>" is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference."
+            }
+        };
         Some(
             RuleDiagnostic::new(
                 rule_category!(),
@@ -229,9 +238,7 @@ impl Rule for NoUselessUndefined {
                     "Don't use unnecessary "<Emphasis>"undefined"</Emphasis>"."
                 },
             )
-                .note(markup! {
-                ""<Emphasis>"undefined"</Emphasis>" is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference."
-            }),
+            .note(note),
         )
     }
 

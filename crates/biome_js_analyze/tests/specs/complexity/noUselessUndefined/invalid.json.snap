@@ -292,7 +292,7 @@ invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━�
   > 1 │ function foo(bar = undefined) {}
       │                    ^^^^^^^^^
   
-  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  i Removing a parameter default can change the function's length and, in sloppy mode, how arguments tracks the parameter.
   
   i Unsafe fix: Remove the undefined.
   
@@ -407,7 +407,7 @@ invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━�
   > 1 │ function alias(a = undefined) { a = 2; return arguments[0]; }
       │                    ^^^^^^^^^
   
-  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  i Removing a parameter default can change the function's length and, in sloppy mode, how arguments tracks the parameter.
   
   i Unsafe fix: Remove the undefined.
   
@@ -430,7 +430,7 @@ invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━�
   > 1 │ const arity = (a = undefined, b) => {};
       │                    ^^^^^^^^^
   
-  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  i Removing a parameter default can change the function's length and, in sloppy mode, how arguments tracks the parameter.
   
   i Unsafe fix: Remove the undefined.
   
