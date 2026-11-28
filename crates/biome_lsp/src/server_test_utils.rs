@@ -467,6 +467,10 @@ pub(crate) async fn wait_for_no_notification(
     }
 }
 
+/// The capability registrations that the test client reports to the test as
+/// [ServerNotification]s. Other registrations are acknowledged silently.
+const FORWARDED_REGISTRATIONS: [&str; 2] = ["biome_did_change_watched_files", "biome_completion"];
+
 /// Basic handler for requests and notifications coming from the server for tests
 pub(crate) async fn client_handler<I, O>(
     stream: I,
@@ -513,43 +517,40 @@ where
             None => continue,
         };
 
-        let res = match req.method() {
-            "client/registerCapability" => {
-                let params: lsp::RegistrationParams =
-                    from_value(params).context("invalid registration params")?;
-                if params
-                    .registrations
-                    .iter()
-                    .any(|registration| registration.id == "biome_did_change_watched_files")
-                {
-                    let _ = notify
-                        .send(ServerNotification::RegisterCapability(params))
-                        .await;
+        let res =
+            match req.method() {
+                "client/registerCapability" => {
+                    let params: lsp::RegistrationParams =
+                        from_value(params).context("invalid registration params")?;
+                    if params.registrations.iter().any(|registration| {
+                        FORWARDED_REGISTRATIONS.contains(&registration.id.as_str())
+                    }) {
+                        let _ = notify
+                            .send(ServerNotification::RegisterCapability(params))
+                            .await;
+                    }
+                    Response::from_ok(id.clone(), to_value(())?)
                 }
-                Response::from_ok(id.clone(), to_value(())?)
-            }
-            "client/unregisterCapability" => {
-                let params: lsp::UnregistrationParams =
-                    from_value(params).context("invalid unregistration params")?;
-                if params
-                    .unregisterations
-                    .iter()
-                    .any(|unregistration| unregistration.id == "biome_did_change_watched_files")
-                {
-                    let _ = notify
-                        .send(ServerNotification::UnregisterCapability(params))
-                        .await;
+                "client/unregisterCapability" => {
+                    let params: lsp::UnregistrationParams =
+                        from_value(params).context("invalid unregistration params")?;
+                    if params.unregisterations.iter().any(|unregistration| {
+                        FORWARDED_REGISTRATIONS.contains(&unregistration.id.as_str())
+                    }) {
+                        let _ = notify
+                            .send(ServerNotification::UnregisterCapability(params))
+                            .await;
+                    }
+                    Response::from_ok(id.clone(), to_value(())?)
                 }
-                Response::from_ok(id.clone(), to_value(())?)
-            }
-            "workspace/configuration" => {
-                let result =
-                    to_value(slice::from_ref(&settings)).context("failed to serialize settings")?;
+                "workspace/configuration" => {
+                    let result = to_value(slice::from_ref(&settings))
+                        .context("failed to serialize settings")?;
 
-                Response::from_ok(id.clone(), result)
-            }
-            _ => Response::from_error(id.clone(), jsonrpc::Error::method_not_found()),
-        };
+                    Response::from_ok(id.clone(), result)
+                }
+                _ => Response::from_error(id.clone(), jsonrpc::Error::method_not_found()),
+            };
 
         sink.send(res).await.ok();
     }
