@@ -198,7 +198,10 @@ async fn hover_registration_follows_the_setting_while_the_server_runs() -> Resul
     wait_for_notification(&mut client.notifications, is_hover_registration).await;
     assert_eq!(
         content(client.hover(uri!("document.js"), position(1, 2)).await?),
-        (MarkupKind::Markdown, String::from("```jsx\nconst size\n```"))
+        (
+            MarkupKind::Markdown,
+            String::from("```jsx\nconst size\n```")
+        )
     );
 
     client

@@ -62,7 +62,9 @@ Scope {
       Exported: false
       Kind: Interface
       ident: Config
-      JsDoc Comments: The config shape.
+      JsDoc(
+        The config shape.
+      )
     }
     Scope {
       id: ScopeId(3) @ 120..159
@@ -124,8 +126,10 @@ Scope {
           Exported: false
           Kind: Value
           ident: cfg
-          JsDoc Comments: Creates a greeting.
-@param cfg - the configuration
+          JsDoc(
+            Creates a greeting.
+            @param cfg - the configuration
+          )
         }
         Scope {
           id: ScopeId(6) @ 312..347
@@ -140,8 +144,10 @@ Scope {
       Exported: true
       Kind: Function
       ident: greet
-      JsDoc Comments: Creates a greeting.
-@param cfg - the configuration
+      JsDoc(
+        Creates a greeting.
+        @param cfg - the configuration
+      )
     }
     Binding {
       Id: BindingId(9) @ 389..396
@@ -150,7 +156,9 @@ Scope {
       Exported: true
       Kind: Value
       ident: DEFAULT
-      JsDoc Comments: The default config.
+      JsDoc(
+        The default config.
+      )
     }
     Binding {
       Id: BindingId(10) @ 451..452

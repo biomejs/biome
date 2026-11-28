@@ -251,6 +251,12 @@ fn describes_the_documentation_comment_of_a_declaration() {
                 "/** Paints a color. */\nconst paint = (color) => color;\npa<|>int('red');",
                 Some("Paints a color."),
             ),
+            (
+                "/**\n * Paints a color.\n * @param {string} color - The color.\n * @returns Nothing.\n */\nfunction paint(color) {}\npa<|>int('red');",
+                Some(
+                    "Paints a color.\n\n**Parameters**\n\n- `color` (`string`) — The color.\n\n**Returns** — Nothing.",
+                ),
+            ),
             ("// Not documentation.\nconst size = 1;\nsi<|>ze;", None),
             ("/* Not documentation. */\nconst size = 1;\nsi<|>ze;", None),
             ("const size = 1;\nsi<|>ze;", None),
@@ -297,6 +303,10 @@ fn describes_a_parameter_with_its_param_tag() {
             (
                 "class Painter {\n  /** @param color The color. */\n  paint(color) {\n    co<|>lor;\n  }\n}",
                 Some("The color."),
+            ),
+            (
+                "/** @param color One of the colors of {@link Palette}. */\nfunction paint(color) {\n  co<|>lor;\n}",
+                Some("One of the colors of `Palette`."),
             ),
             ("function paint(color) {\n  co<|>lor;\n}", None),
         ],

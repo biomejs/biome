@@ -1438,19 +1438,16 @@ pub struct HoverResult {
     /// The declaration, without its documentation comment, body or initial
     /// value.
     pub declaration: HoverDeclaration,
-    /// The documentation comment of the declaration, without its delimiters,
-    /// such as the text of the `/** … */` before a function. For a parameter,
-    /// the description that the documentation of its function gives it.
+    /// The documentation of the declaration as Markdown, such as the JSDoc
+    /// comment before a function, or absent when the declaration has none.
+    /// For a parameter, the description that the documentation of its
+    /// function gives it.
     pub documentation: Option<String>,
 }
 
-/// A declaration split into parts that every language can fill, so that
-/// [HoverDeclaration::print] lays out declarations of every language the same
-/// way. Each part is written as in the source.
-///
-/// `function paint<T>(color: T, size = 1): void` has the keywords
-/// `["function"]`, the name `paint`, the type parameters `["T"]`, the
-/// parameters `["color: T", "size = 1"]` and the type `void`.
+/// A declaration split into parts that every language can fill, so that a
+/// client lays out declarations of every language the same way. Each part is
+/// written as in the source.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -1462,8 +1459,8 @@ pub struct HoverDeclaration {
     /// `...rest`.
     pub name: String,
     pub type_parameters: Vec<String>,
-    /// The parameters of a declaration that can be called, or `None` for one
-    /// that can't. A call without parameters has an empty list.
+    /// The parameters of a declaration that can be called, or absent for one
+    /// that can't. A declaration called without parameters has an empty list.
     pub parameters: Option<Vec<String>>,
     /// The type of the declaration, or the return type of one that can be
     /// called.
