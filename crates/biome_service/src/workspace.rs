@@ -1414,6 +1414,32 @@ pub struct CompletionCandidate {
     pub name: String,
 }
 
+/// Asks how the declaration of the name at a cursor position is written in an
+/// open document.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct HoverParams {
+    pub project_key: ProjectKey,
+    pub path: BiomePath,
+    /// The cursor position, as a byte offset in the current content of the
+    /// document.
+    pub offset: TextSize,
+}
+
+/// The written declaration of the name at a cursor position.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct HoverResult {
+    /// The byte range of the whole name at the cursor.
+    pub range: TextRange,
+    /// The declaration as written, without its documentation comment, body or
+    /// initial value, such as `const colors: Palette` or
+    /// `function paint(color)`. A parameter is prefixed with `(parameter)`.
+    pub signature: String,
+}
+
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -1856,6 +1882,19 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
         params: CompletionsParams,
     ) -> Result<Option<CompletionsResult>, WorkspaceError>;
 
+    /// Describes how the declaration of the name at the cursor position of an
+    /// open document is written, using its current content even when that
+    /// content is incomplete.
+    ///
+    /// Returns no result when the cursor isn't on a name, when the name has no
+    /// declaration in the document, or when the language of the document
+    /// doesn't describe that kind of declaration. This operation doesn't
+    /// depend on whether linting, formatting, or assists are enabled.
+    ///
+    /// Fails when the project isn't open, when this client hasn't opened the
+    /// document, or when the document is too large to be parsed.
+    fn hover(&self, params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
+
     /// Closes a file that this client opened.
     ///
     /// Other clients that have the file open keep their content. When no
@@ -2020,6 +2059,7 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
         fn rename(params: RenameParams) -> Result<RenameResult, WorkspaceError>;
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
+        fn hover(params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
         fn close_file(params: CloseFileParams) -> Result<(), WorkspaceError>;
         fn update_module_graph(params: UpdateModuleGraphParams) -> Result<(), WorkspaceError>;
         fn parse_pattern(params: ParsePatternParams) -> Result<ParsePatternResult, WorkspaceError>;

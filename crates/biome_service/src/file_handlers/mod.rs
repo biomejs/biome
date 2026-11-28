@@ -47,7 +47,7 @@ use crate::settings::{Settings, SettingsIdentity, SettingsWithEditor};
 use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
     CodeAction, CompletionsResult, DefinitionReference, FixAction, FixFileMode,
-    GetSyntaxTreeResult, GoToDefinitionResult, PatternId, PullActionsResult,
+    GetSyntaxTreeResult, GoToDefinitionResult, HoverResult, PatternId, PullActionsResult,
     PullDiagnosticsAndActionsResult, RenameResult, SearchQuery,
 };
 #[cfg(feature = "lang_js")]
@@ -1420,6 +1420,7 @@ pub(crate) struct EditorCapabilities {
     pub(crate) resolve_binding: Option<ResolveBinding>,
     pub(crate) resolve_definition: Option<ResolveDefinition>,
     pub(crate) complete: Option<Complete>,
+    pub(crate) hover: Option<ResolveHover>,
 }
 
 pub(crate) struct ResolveBindingParams {
@@ -1448,6 +1449,17 @@ type ResolveDefinition = fn(ResolveDefinitionParams) -> Option<GoToDefinitionRes
 /// Returns the candidates for the cursor, or `None` when the cursor isn't in a
 /// position the language completes.
 type Complete = fn(CompleteParams) -> Option<CompletionsResult>;
+
+pub(crate) struct ResolveHoverParams {
+    pub(crate) parsed_source: AnalyzedSource,
+    pub(crate) workspace_db: WorkspaceDb,
+    /// Byte offset of the cursor in the text of `parsed_source`.
+    pub(crate) offset: TextSize,
+}
+
+/// Returns the written declaration of the name at the cursor, or `None` when
+/// the cursor isn't on a name whose declaration the language describes.
+type ResolveHover = fn(ResolveHoverParams) -> Option<HoverResult>;
 
 /// Main trait to use to add a new language to Biome
 pub(crate) trait ExtensionHandler {

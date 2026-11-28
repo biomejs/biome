@@ -760,6 +760,7 @@ pub type SettingsWithEditor<'a> = SettingsHandle<'a, SettingsEditorState>;
 pub enum EditorFeature {
     GotoDefinition = 1 << 0,
     Completion = 1 << 1,
+    Hover = 1 << 2,
 }
 
 #[derive(

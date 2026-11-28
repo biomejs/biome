@@ -9,11 +9,12 @@ pub(crate) use crate::server::{LSPServer, ServerFactory};
 use anyhow::{Context, Error, Result, bail};
 use biome_fs::BiomePath;
 use camino::Utf8PathBuf;
-use futures::channel::mpsc::Sender;
+use futures::channel::mpsc::{Receiver, Sender, channel};
 use futures::{Sink, SinkExt, Stream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{from_value, to_value};
+use tokio::task::JoinHandle;
 use tokio::time::{Duration, sleep};
 use tower::timeout::Timeout;
 use tower::{Service, ServiceExt};
@@ -473,6 +474,7 @@ const FORWARDED_REGISTRATIONS: &[&str] = &[
     "biome_did_change_watched_files",
     #[cfg(feature = "lsp_language_features")]
     "biome_completion",
+    "biome_hover",
 ];
 
 /// Basic handler for requests and notifications coming from the server for tests
@@ -560,4 +562,63 @@ where
     }
 
     Ok(())
+}
+
+/// A test client connected to a server that has been initialized.
+pub(crate) struct TestClient {
+    pub(crate) server: Server,
+    pub(crate) notifications: Receiver<ServerNotification>,
+    reader: JoinHandle<Result<()>>,
+    pub(crate) initialize_result: InitializeResult,
+}
+
+impl TestClient {
+    /// Initializes a server with `capabilities`. The client answers requests
+    /// for its settings with `settings`.
+    #[expect(deprecated)]
+    pub(crate) async fn start(
+        factory: ServerFactory,
+        capabilities: ClientCapabilities,
+        settings: WorkspaceSettings,
+    ) -> Result<Self> {
+        let (service, client) = factory.create().into_inner();
+        let (stream, sink) = client.split();
+        let mut server = Server::new(service);
+        let (sender, notifications) = channel(CHANNEL_BUFFER_SIZE);
+        let reader = tokio::spawn(client_handler_with_settings(stream, sink, sender, settings));
+
+        let initialize_result = server
+            .request(
+                "initialize",
+                "_init",
+                InitializeParams {
+                    process_id: None,
+                    root_path: None,
+                    root_uri: Some(uri!("")),
+                    initialization_options: None,
+                    capabilities,
+                    trace: None,
+                    workspace_folders: None,
+                    client_info: None,
+                    locale: None,
+                    work_done_progress_params: Default::default(),
+                },
+            )
+            .await?
+            .context("initialize returned None")?;
+        server.initialized().await?;
+
+        Ok(Self {
+            server,
+            notifications,
+            reader,
+            initialize_result,
+        })
+    }
+
+    pub(crate) async fn shutdown(mut self) -> Result<()> {
+        self.server.shutdown().await?;
+        self.reader.abort();
+        Ok(())
+    }
 }

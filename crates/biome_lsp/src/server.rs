@@ -352,6 +352,23 @@ impl LSPServer {
             },
         );
 
+        capabilities.add_capability(
+            "biome_hover",
+            "textDocument/hover",
+            if is_linting_and_formatting_disabled || !self.session.can_register_hover() {
+                CapabilityStatus::Disable
+            } else {
+                // Like completion, hover defines registration options, which a
+                // client can require.
+                CapabilityStatus::Enable(Some(json!(HoverRegistrationOptions {
+                    text_document_registration_options: TextDocumentRegistrationOptions {
+                        document_selector: None,
+                    },
+                    hover_options: HoverOptions::default(),
+                })))
+            },
+        );
+
         self.session.register_capabilities(capabilities).await;
     }
 
@@ -659,6 +676,16 @@ impl LanguageServer for LSPServer {
     async fn completion(&self, params: CompletionParams) -> LspResult<Option<CompletionResponse>> {
         let result =
             catch_lsp_operation(move || handlers::completion::completion(&self.session, params));
+
+        match result {
+            Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
+            Ok(Err(cancelled)) => Err(cancelled_to_lsp_error(cancelled)),
+            Err(err) => Err(into_lsp_error(err)),
+        }
+    }
+
+    async fn hover(&self, params: HoverParams) -> LspResult<Option<Hover>> {
+        let result = catch_lsp_operation(move || handlers::hover::hover(&self.session, params));
 
         match result {
             Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
@@ -1033,6 +1060,7 @@ impl ServerFactory {
         workspace_method!(builder, rename);
         workspace_method!(builder, go_to_definition);
         workspace_method!(builder, completions);
+        workspace_method!(builder, hover);
         workspace_method!(builder, parse_pattern);
         workspace_method!(builder, search_pattern);
         workspace_method!(builder, drop_pattern);
@@ -1112,6 +1140,10 @@ mod server_completion;
 #[cfg(test)]
 #[path = "server_goto.tests.rs"]
 mod server_goto;
+
+#[cfg(test)]
+#[path = "server_hover.tests.rs"]
+mod server_hover;
 
 #[cfg(test)]
 #[path = "server_type_on_format.tests.rs"]
