@@ -15,7 +15,7 @@ use biome_markdown_syntax::{
     MdBullet, MdParagraph, MdQuote, MdQuoteFields, MdTextual,
 };
 use biome_rowan::AstNode;
-use biome_rowan::TextSize;
+use biome_rowan::{TextRange, TextSize};
 use std::ops::Add;
 
 pub(crate) struct Quote {
@@ -460,13 +460,24 @@ impl<'a> Format<MarkdownFormatContext> for QuoteParagraph<'a> {
     }
 }
 
-/// Whether the paragraph line starting at the item `start` consists of one run
-/// of `=` or `-` characters, the shape of a setext heading underline.
+/// Returns whether the line that starts at item `start` of `paragraph` has the
+/// shape of a setext heading underline: only `=` characters, or only `-`
+/// characters, with optional spaces or tabs around them.
 ///
-/// The parser keeps such a line in a quote paragraph only as a lazy
-/// continuation line, which doesn't continue the quote and so can't underline
-/// the paragraph. Printed after the quote's prefix, the line would turn the
-/// paragraph into a heading.
+/// [QuoteParagraph] prints every line of the paragraph after the quote's
+/// prefix, so a line with this shape must be escaped to stay paragraph text:
+///
+/// ```md
+/// > foo
+/// ===
+/// ```
+///
+/// is formatted as
+///
+/// ```md
+/// > foo
+/// > \===
+/// ```
 fn is_setext_underline_line(paragraph: &MdParagraph, start: usize) -> FormatResult<bool> {
     let mut marker = None;
     for item in paragraph.list().iter().skip(start) {
@@ -510,21 +521,36 @@ struct FormatEscapedLeadingMarker<'a> {
 
 impl Format<MarkdownFormatContext> for FormatEscapedLeadingMarker<'_> {
     fn fmt(&self, f: &mut MarkdownFormatter) -> FormatResult<()> {
-        let token = self.textual.value_token()?;
-        let mut token_text = token.text();
-        let mut start = token.text_range().start();
+        let value_token = self.textual.value_token()?;
+        let range = value_token.text_range();
+        let mut content = value_token.text();
         if self.strip_leading_space
-            && let Some(rest) = token_text.strip_prefix(' ')
+            && let Some(rest) = content.strip_prefix(' ')
         {
-            token_text = rest;
-            start = start.add(TextSize::from(1));
+            content = rest;
         }
-        let leading = token_text.len() - token_text.trim_start_matches([' ', '\t']).len();
-        let escaped = std::format!("{}\\{}", &token_text[..leading], &token_text[leading..]);
+        let marker_start = range.end() - TextSize::of(content.trim_start_matches([' ', '\t']));
+        let indent_start = range.end() - TextSize::of(content);
         f.context()
             .comments()
             .mark_suppression_checked(self.textual.syntax());
-        write!(f, [format_replaced(&token, &text(&escaped, Some(start)))])
+        write!(f, [format_removed(&value_token)])?;
+        if indent_start < marker_start {
+            write!(
+                f,
+                [located_token_text(
+                    &value_token,
+                    TextRange::new(indent_start, marker_start)
+                )]
+            )?;
+        }
+        write!(
+            f,
+            [
+                token("\\"),
+                located_token_text(&value_token, TextRange::new(marker_start, range.end()))
+            ]
+        )
     }
 }
 
