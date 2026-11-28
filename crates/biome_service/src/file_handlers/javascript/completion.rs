@@ -5,13 +5,13 @@ use biome_js_semantic::{Scope, SemanticModel, semantic_model_from_source};
 use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::{
     AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsRoot, JsDirectiveList, JsFunctionBody,
-    JsIdentifierAssignment, JsReturnStatement, JsSwitchStatement, JsSyntaxToken, T,
+    JsIdentifierAssignment, JsParameters, JsReturnStatement, JsSwitchStatement, JsSyntaxToken, T,
     unescape_js_identifier,
 };
 use biome_languages::LanguageDb;
 use biome_parser::db::{AnalyzedSource, SourceExt};
 use biome_parser::diagnostic::ParseDiagnostic;
-use biome_rowan::{AstNode, AstNodeList, TextRange, TextSize};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TextSize};
 use rustc_hash::FxHashSet;
 
 pub(crate) fn complete(params: CompleteParams) -> Option<CompletionsResult> {
@@ -53,29 +53,53 @@ fn completions_at(
     let diagnostics = parse.diagnostics();
     let root: AnyJsRoot = parse.tree();
 
-    let (range, scope) = match CursorPosition::new(&root, offset)? {
+    let (range, referents) = match CursorPosition::new(&root, offset)? {
         CursorPosition::Name(name) => {
             let parent = name.parent()?;
-            let refers_to_a_value = match parent.kind() {
-                // `col<|>` used as an expression, or in the shorthand
-                // property `{ col<|> }`.
-                JS_REFERENCE_IDENTIFIER => matches!(
-                    parent.parent()?.kind(),
-                    JS_IDENTIFIER_EXPRESSION | JS_SHORTHAND_PROPERTY_OBJECT_MEMBER
-                ),
+            // The node that holds the name. In `typeof col.dark`, the `typeof`
+            // type holds the qualified name `col.dark`, which holds `col`.
+            let holder = parent
+                .ancestors()
+                .skip(1)
+                .find(|node| node.kind() != TS_QUALIFIED_NAME)?;
+            let referents = match (parent.kind(), holder.kind()) {
+                // `col<|>` used as an expression, in the shorthand property
+                // `{ col<|> }`, or after `typeof` in a type, as in
+                // `typeof col<|>` and `typeof col<|>.dark`.
+                (
+                    JS_REFERENCE_IDENTIFIER,
+                    JS_IDENTIFIER_EXPRESSION | JS_SHORTHAND_PROPERTY_OBJECT_MEMBER | TS_TYPEOF_TYPE,
+                )
                 // `col<|> = 1`, `col<|> += 1`, `[col<|>] = list`: the target
                 // of an assignment.
-                JS_IDENTIFIER_ASSIGNMENT => true,
-                _ => false,
+                | (JS_IDENTIFIER_ASSIGNMENT, _) => Referents::Values(model.scope(&parent)),
+                // `export { pai<|> }`, `export { pai<|> as paint }`
+                (
+                    JS_REFERENCE_IDENTIFIER,
+                    JS_EXPORT_NAMED_SHORTHAND_SPECIFIER | JS_EXPORT_NAMED_SPECIFIER,
+                ) => Referents::ValuesAndTypes(model.scope(&parent)),
+                // `col<|> is Theme`, `asserts col<|>`: the subject of a type
+                // predicate, which is the return type of a function. The
+                // parameters of the function are next to its return type.
+                (JS_REFERENCE_IDENTIFIER, TS_PREDICATE_RETURN_TYPE | TS_ASSERTS_RETURN_TYPE) => {
+                    Referents::Parameters(
+                        holder
+                            .ancestors()
+                            .find_map(|node| node.children().find_map(JsParameters::cast))?,
+                    )
+                }
+                _ => return None,
             };
-            if !refers_to_a_value {
-                return None;
-            }
-            (name.text_trimmed_range(), model.scope(&parent))
+            (name.text_trimmed_range(), referents)
         }
         CursorPosition::Gap(previous) => (
             TextRange::empty(offset),
-            scope_of_expression_after(model, diagnostics, previous.as_ref(), offset)?,
+            Referents::Values(scope_of_expression_after(
+                model,
+                diagnostics,
+                previous.as_ref(),
+                offset,
+            )?),
         ),
         // The keyword is replaced like a name, where an expression can start
         // in its place.
@@ -95,43 +119,73 @@ fn completions_at(
                 keyword.prev_token().as_ref(),
                 range.start(),
             )?;
-            (range, scope)
+            (range, Referents::Values(scope))
         }
     };
 
-    // A type declaration doesn't hide a value of the same name further out.
-    let declared = scope
-        .ancestors()
-        // The switch scope spans the entire statement, but its bindings
-        // aren't visible while evaluating the discriminant.
-        .filter(|scope| {
-            scope.is_global_scope()
-                || scope.syntax_kind() != JS_SWITCH_STATEMENT
-                || JsSwitchStatement::unwrap_cast(scope.syntax())
-                    .l_curly_token()
-                    .is_ok_and(|brace| brace.text_trimmed_range().start() < offset)
-        })
-        .flat_map(|scope| scope.bindings())
-        .filter(|binding| binding.declaration_kind().declares_value())
-        .filter_map(|binding| binding.tree().name_token().ok());
-    // An unresolved assignment can create a global only in a non-strict
-    // script. The name being written at the cursor isn't a candidate.
-    let assigned = root
-        .as_js_script()
-        .filter(|script| !has_use_strict_directive(&script.directives()))
-        .into_iter()
-        .flat_map(|_| model.all_unresolved_references())
-        .filter_map(|reference| {
-            let assignment = JsIdentifierAssignment::cast(reference.syntax())?;
-            if is_in_strict_function_or_class(&assignment) {
-                return None;
-            }
-            assignment.name_token().ok()
-        })
-        .filter(|name| name.text_trimmed_range() != range);
+    let tokens: Vec<_> = match referents {
+        Referents::Values(scope) => {
+            // A type declaration doesn't hide a value of the same name further out.
+            let declared = scope
+                .ancestors()
+                // The switch scope spans the entire statement, but its bindings
+                // aren't visible while evaluating the discriminant.
+                .filter(|scope| {
+                    scope.is_global_scope()
+                        || scope.syntax_kind() != JS_SWITCH_STATEMENT
+                        || JsSwitchStatement::unwrap_cast(scope.syntax())
+                            .l_curly_token()
+                            .is_ok_and(|brace| brace.text_trimmed_range().start() < offset)
+                })
+                .flat_map(|scope| scope.bindings())
+                .filter(|binding| binding.declaration_kind().declares_value())
+                .filter_map(|binding| binding.tree().name_token().ok());
+            // An unresolved assignment can create a global only in a non-strict
+            // script. The name being written at the cursor isn't a candidate.
+            let assigned = root
+                .as_js_script()
+                .filter(|script| !has_use_strict_directive(&script.directives()))
+                .into_iter()
+                .flat_map(|_| model.all_unresolved_references())
+                .filter_map(|reference| {
+                    let assignment = JsIdentifierAssignment::cast(reference.syntax())?;
+                    if is_in_strict_function_or_class(&assignment) {
+                        return None;
+                    }
+                    assignment.name_token().ok()
+                })
+                .filter(|name| name.text_trimmed_range() != range);
+            declared.chain(assigned).collect()
+        }
+        // A module exports only what it declares, so a name that the file
+        // assigns without declaring it isn't a candidate.
+        Referents::ValuesAndTypes(scope) => scope
+            .ancestors()
+            .flat_map(|scope| scope.bindings())
+            .filter_map(|binding| binding.tree().name_token().ok())
+            .collect(),
+        // A type predicate can't refer to a rest parameter, or to a parameter
+        // that destructures its argument.
+        Referents::Parameters(parameters) => parameters
+            .items()
+            .iter()
+            .filter_map(|parameter| {
+                parameter
+                    .ok()?
+                    .as_any_js_formal_parameter()?
+                    .as_js_formal_parameter()?
+                    .binding()
+                    .ok()?
+                    .as_any_js_binding()?
+                    .as_js_identifier_binding()?
+                    .name_token()
+                    .ok()
+            })
+            .collect(),
+    };
 
-    let names: FxHashSet<_> = declared
-        .chain(assigned)
+    let names: FxHashSet<_> = tokens
+        .into_iter()
         .map(|name| unescape_js_identifier(name.text_trimmed()).into_owned())
         .collect();
     let candidates = names
@@ -140,6 +194,17 @@ fn completions_at(
         .collect();
 
     Some(CompletionsResult { range, candidates })
+}
+
+/// The declarations that a name written at the cursor can refer to.
+enum Referents {
+    /// The values visible in a scope, for a name in an expression.
+    Values(Scope),
+    /// The values and types visible in a scope, for a name in an export
+    /// specifier.
+    ValuesAndTypes(Scope),
+    /// The parameters of a function, for the subject of a type predicate.
+    Parameters(JsParameters),
 }
 
 enum CursorPosition {
