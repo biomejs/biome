@@ -13,6 +13,18 @@ expression: invalid.json
 		"lorem": "",
 		"ipsum": "",
 		"lorem": ""
+	},
+	"escaped": {
+		"a": 1,
+		"\u0061": 2
+	},
+	"slash": {
+		"/": 1,
+		"\/": 2
+	},
+	"surrogate": {
+		"😀": 1,
+		"\ud83d\ude00": 2
 	}
 }
 
@@ -80,8 +92,86 @@ invalid.json:7:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━�
      8 │ 		"ipsum": "",
    > 9 │ 		"lorem": ""
        │ 		^^^^^^^
-    10 │ 	}
-    11 │ }
+    10 │ 	},
+    11 │ 	"escaped": {
+  
+  i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
+  
+
+```
+
+```
+invalid.json:12:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The key a was already declared.
+  
+    10 │ 	},
+    11 │ 	"escaped": {
+  > 12 │ 		"a": 1,
+       │ 		^^^
+    13 │ 		"\u0061": 2
+    14 │ 	},
+  
+  i This is where a duplicated key was declared again.
+  
+    11 │ 	"escaped": {
+    12 │ 		"a": 1,
+  > 13 │ 		"\u0061": 2
+       │ 		^^^^^^^^
+    14 │ 	},
+    15 │ 	"slash": {
+  
+  i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
+  
+
+```
+
+```
+invalid.json:16:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The key / was already declared.
+  
+    14 │ 	},
+    15 │ 	"slash": {
+  > 16 │ 		"/": 1,
+       │ 		^^^
+    17 │ 		"\/": 2
+    18 │ 	},
+  
+  i This is where a duplicated key was declared again.
+  
+    15 │ 	"slash": {
+    16 │ 		"/": 1,
+  > 17 │ 		"\/": 2
+       │ 		^^^^
+    18 │ 	},
+    19 │ 	"surrogate": {
+  
+  i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
+  
+
+```
+
+```
+invalid.json:20:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The key 😀 was already declared.
+  
+    18 │ 	},
+    19 │ 	"surrogate": {
+  > 20 │ 		"😀": 1,
+       │ 		^^^^
+    21 │ 		"\ud83d\ude00": 2
+    22 │ 	}
+  
+  i This is where a duplicated key was declared again.
+  
+    19 │ 	"surrogate": {
+    20 │ 		"😀": 1,
+  > 21 │ 		"\ud83d\ude00": 2
+       │ 		^^^^^^^^^^^^^^
+    22 │ 	}
+    23 │ }
   
   i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
   

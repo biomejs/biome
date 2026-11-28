@@ -326,7 +326,7 @@ pub fn unescape_json_string(text: TokenText) -> Text {
     enum State {
         Normal,
         Escaped,
-        EscapedUnicode(u8, char),
+        EscapedUnicode(u8, u16),
     }
 
     match text.find('\\') {
@@ -334,55 +334,92 @@ pub fn unescape_json_string(text: TokenText) -> Text {
             let mut state = State::Escaped;
             let mut string = text[..index].to_string();
             string.reserve(usize::from(text.len()) - string.len());
+            let mut pending_high_surrogate: Option<u16> = None;
+
             for c in text[(index + 1)..].chars() {
                 match state {
                     State::Escaped => {
+                        if c == 'u' {
+                            state = State::EscapedUnicode(0, 0);
+                            continue;
+                        }
+                        if pending_high_surrogate.take().is_some() {
+                            string.push(char::REPLACEMENT_CHARACTER);
+                        }
                         let escaped = match c {
                             'b' => '\u{0008}',
                             'f' => '\u{000c}',
                             'n' => '\n',
                             'r' => '\r',
                             't' => '\t',
-                            'u' => {
-                                state = State::EscapedUnicode(0, '\0');
-                                continue;
-                            }
                             c => c,
                         };
                         string.push(escaped);
                         state = State::Normal;
                     }
-                    State::EscapedUnicode(digit, char) => {
+                    State::EscapedUnicode(digit, code_unit) => {
                         let value = if c.is_ascii_digit() {
-                            c as u32 - '0' as u32
+                            c as u16 - '0' as u16
                         } else if ('a'..='f').contains(&c) {
-                            c as u32 - 'a' as u32 + 10
+                            c as u16 - 'a' as u16 + 10
                         } else if ('A'..='F').contains(&c) {
-                            c as u32 - 'A' as u32 + 10
+                            c as u16 - 'A' as u16 + 10
                         } else {
+                            if pending_high_surrogate.take().is_some() {
+                                string.push(char::REPLACEMENT_CHARACTER);
+                            }
                             string.push(c);
                             state = State::Normal;
                             continue;
                         };
 
-                        let char = match (16 * char as u32 + value).try_into() {
-                            Ok(char) => char,
-                            Err(_) => {
-                                state = State::Normal;
-                                continue;
-                            }
-                        };
+                        let code_unit = 16 * code_unit + value;
                         if digit == 3 {
-                            string.push(char);
+                            if (0xD800..=0xDBFF).contains(&code_unit) {
+                                if pending_high_surrogate.take().is_some() {
+                                    string.push(char::REPLACEMENT_CHARACTER);
+                                }
+                                pending_high_surrogate = Some(code_unit);
+                            } else if (0xDC00..=0xDFFF).contains(&code_unit) {
+                                if let Some(high) = pending_high_surrogate.take() {
+                                    let scalar = 0x10000
+                                        + (((high - 0xD800) as u32) << 10)
+                                        + ((code_unit - 0xDC00) as u32);
+                                    if let Some(ch) = char::from_u32(scalar) {
+                                        string.push(ch);
+                                    } else {
+                                        string.push(char::REPLACEMENT_CHARACTER);
+                                    }
+                                } else {
+                                    string.push(char::REPLACEMENT_CHARACTER);
+                                }
+                            } else {
+                                if pending_high_surrogate.take().is_some() {
+                                    string.push(char::REPLACEMENT_CHARACTER);
+                                }
+                                if let Some(ch) = char::from_u32(code_unit as u32) {
+                                    string.push(ch);
+                                }
+                            }
                             state = State::Normal;
                         } else {
-                            state = State::EscapedUnicode(digit + 1, char);
+                            state = State::EscapedUnicode(digit + 1, code_unit);
                         }
                     }
                     State::Normal if c == '\\' => state = State::Escaped,
-                    State::Normal => string.push(c),
+                    State::Normal => {
+                        if pending_high_surrogate.take().is_some() {
+                            string.push(char::REPLACEMENT_CHARACTER);
+                        }
+                        string.push(c);
+                    }
                 }
             }
+
+            if pending_high_surrogate.take().is_some() {
+                string.push(char::REPLACEMENT_CHARACTER);
+            }
+
             string.into()
         }
         None => text.into(),
@@ -1081,5 +1118,26 @@ mod tests {
         );
         assert!(!diagnostics.is_empty());
         assert!(deserialized.is_none());
+    }
+
+    #[test]
+    fn test_unescape_json_string_surrogates() {
+        use biome_rowan::RawSyntaxKind;
+
+        let unescape = |text: &str| {
+            let token = TokenText::new_raw(RawSyntaxKind(0), text);
+            unescape_json_string(token).to_string()
+        };
+
+        assert_eq!(unescape("hello"), "hello");
+        assert_eq!(
+            unescape(r#"\"\\\/\b\f\n\r\t"#),
+            "\"\\/\u{0008}\u{000c}\n\r\t"
+        );
+        assert_eq!(unescape(r#"\u0061"#), "a");
+        assert_eq!(unescape(r#"\ud83d\ude00"#), "😀");
+        assert_eq!(unescape(r#"\ud834\udd1e"#), "\u{1d11e}");
+        assert_eq!(unescape(r#"\ud83d"#), "\u{fffd}");
+        assert_eq!(unescape(r#"\ude00"#), "\u{fffd}");
     }
 }
