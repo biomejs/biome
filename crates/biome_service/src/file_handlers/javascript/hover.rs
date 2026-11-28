@@ -5,14 +5,14 @@ use biome_js_semantic::semantic_model_from_source;
 use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::{
     AnyJsClassMember, AnyJsFunction, AnyJsIdentifierReference, AnyJsModuleItem, AnyJsObjectMember,
-    AnyJsRoot, AnyTsVariableAnnotation, JsForVariableDeclaration, JsFormalParameter,
+    AnyJsRoot, AnyTsVariableAnnotation, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
     JsRestParameter, JsSyntaxNode, JsVariableDeclaration, JsVariableDeclarator,
     TsDeclareFunctionDeclaration,
 };
-use biome_jsdoc_comment::JsdocComment;
+use biome_jsdoc_comment::{Jsdoc, jsdoc_comment_before};
 use biome_languages::LanguageDb;
 use biome_parser::db::{AnalyzedSource, SourceExt};
-use biome_rowan::{AstNode, AstSeparatedList, TextSize};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxTriviaPiece, TextSize};
 use tracing::debug;
 
 #[tracing::instrument(level = "debug", skip_all, fields(offset = ?params.offset))]
@@ -48,6 +48,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
     debug!("Computing the hover");
     let source = position.source(db);
     let offset = TextSize::from(position.offset(db));
+    let text = source.text(db);
     let root: AnyJsRoot = source.parsed(db).tree();
     let name = root.syntax().token_at_offset(offset).find(|token| {
         matches!(token.kind(), IDENT | JSX_IDENT)
@@ -96,7 +97,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                     parameters: None,
                     type_annotation,
                 },
-                documentation_of(declarator.syntax()),
+                documentation_of(declarator.syntax()).and_then(|comment| markdown(&comment, text)),
             )
         }
         // `function paint(color)`: the function as written before its body.
@@ -155,7 +156,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                         .and_then(|return_type| return_type.ty().ok())
                         .map(text_of),
                 },
-                documentation_of(&declaration),
+                documentation_of(&declaration).and_then(|comment| markdown(&comment, text)),
             )
         }
         // `(parameter) size?: number` and `(parameter) ...rest: string[]`,
@@ -201,7 +202,12 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
             let documentation = function
                 .as_ref()
                 .and_then(documentation_of)
-                .and_then(|documentation| parameter_description(&documentation, &binding_name));
+                .and_then(|comment| {
+                    Jsdoc::from_trivia(&comment)
+                        .parameter(text, &binding_name)
+                        .and_then(|tag| tag.description_to_markdown(text).ok())
+                })
+                .filter(|description| !description.is_empty());
             (
                 HoverDeclaration {
                     keywords: vec![String::from("(parameter)")],
@@ -231,10 +237,10 @@ fn text_of(node: impl AstNode) -> String {
 /// Returns the documentation comment written before `node`, or before the
 /// statement, export or member that holds it. The comment before
 /// `export const paint = (color) => color;` documents the arrow function.
-fn documentation_of(node: &JsSyntaxNode) -> Option<String> {
+fn documentation_of(node: &JsSyntaxNode) -> Option<SyntaxTriviaPiece<JsLanguage>> {
     for ancestor in node.ancestors() {
-        if let Ok(comment) = JsdocComment::try_from(&ancestor) {
-            return Some(comment.to_string());
+        if let Some(comment) = jsdoc_comment_before(&ancestor) {
+            return Some(comment);
         }
         // A statement or member ends the search, after the export that holds
         // it: the comment of `export function paint() {}` is before `export`.
@@ -245,60 +251,17 @@ fn documentation_of(node: &JsSyntaxNode) -> Option<String> {
             return ancestor
                 .parent()
                 .filter(|parent| parent.kind() == JS_EXPORT)
-                .and_then(|export| JsdocComment::try_from(&export).ok())
-                .map(|comment| comment.to_string());
+                .and_then(|export| jsdoc_comment_before(&export));
         }
     }
     None
 }
 
-/// Returns the description that the `@param` tag of `name` gives in
-/// `documentation`, with the lines it spans joined by line breaks, or `None`
-/// when no tag describes `name`.
-///
-/// The tag can give a type and mark the parameter optional, as in
-/// `@param {string} [color="red"] - The color.`
-fn parameter_description(documentation: &str, name: &str) -> Option<String> {
-    let mut lines = documentation.lines();
-    while let Some(line) = lines.next() {
-        let Some(tag) = line.strip_prefix("@param") else {
-            continue;
-        };
-        let mut rest = tag.trim_start();
-        if let Some(typed) = rest.strip_prefix('{') {
-            // A type can hold braces of its own, as in `{{ dark: boolean }}`.
-            let mut depth = 1;
-            let (end, _) = typed.char_indices().find(|(_, character)| {
-                match character {
-                    '{' => depth += 1,
-                    '}' => depth -= 1,
-                    _ => {}
-                }
-                depth == 0
-            })?;
-            rest = typed[end + 1..].trim_start();
-        }
-        let (tag_name, after_name) = match rest.strip_prefix('[') {
-            Some(optional) => {
-                let end = optional.find(']')?;
-                let name = optional[..end].split('=').next().unwrap_or_default();
-                (name.trim(), &optional[end + 1..])
-            }
-            None => rest.split_at(rest.find(char::is_whitespace).unwrap_or(rest.len())),
-        };
-        if tag_name != name {
-            continue;
-        }
-        let first_line = after_name.trim_start();
-        let first_line = first_line
-            .strip_prefix('-')
-            .unwrap_or(first_line)
-            .trim_start();
-        let continuation = lines.by_ref().take_while(|line| !line.starts_with('@'));
-        let lines: Vec<_> = std::iter::once(first_line).chain(continuation).collect();
-        let description = lines.join("\n");
-        let description = description.trim();
-        return (!description.is_empty()).then(|| description.to_string());
-    }
-    None
+/// Returns the JSDoc `comment` of the document `source` as Markdown, or
+/// `None` for an empty comment such as `/** */`.
+fn markdown(comment: &SyntaxTriviaPiece<JsLanguage>, source: &str) -> Option<String> {
+    Jsdoc::from_trivia(comment)
+        .to_markdown(source)
+        .ok()
+        .filter(|markdown| !markdown.is_empty())
 }
