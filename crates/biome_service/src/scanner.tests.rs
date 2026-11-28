@@ -1,5 +1,5 @@
-use biome_configuration::Configuration;
 use biome_configuration::vcs::{VcsClientKind, VcsConfiguration};
+use biome_configuration::{Configuration, FilesConfiguration};
 use biome_deserialize::json::deserialize_from_json_str;
 use biome_fs::{BiomePath, FileSystem, MemoryFileSystem, OsFileSystem};
 use biome_json_parser::JsonParserOptions;
@@ -637,6 +637,49 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
     assert!(
         !workspace.is_indexed(&fixtures_path.join("dist/package.json")),
         "package.json inside ignored dir should really be ignored"
+    );
+}
+
+#[test]
+fn package_manifest_not_force_ignored_when_project_inside_cache_dir() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/.cache/project/package.json"), "{}");
+    fs.insert(
+        Utf8PathBuf::from("/.cache/project/.cache/package.json"),
+        "{}",
+    );
+
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/.cache/project");
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/.cache/project")),
+            configuration: Configuration {
+                files: Some(FilesConfiguration::default()),
+                ..Default::default()
+            },
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+        })
+        .unwrap();
+
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+        })
+        .unwrap();
+
+    assert!(
+        workspace.is_indexed(Utf8Path::new("/.cache/project/package.json")),
+        "package.json in root should be indexed"
+    );
+    assert!(
+        !workspace.is_indexed(Utf8Path::new("/.cache/project/.cache/package.json")),
+        "package.json inside .cache directory should be ignored"
     );
 }
 

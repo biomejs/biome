@@ -163,7 +163,8 @@ pub trait ProjectDb: biome_db::Db {
         // Deprecated: Check `experimentalScannerIgnores` too.
         let root_settings = project_data.root_settings(self);
         let ignore_entries = &root_settings.as_ref().files.scanner_ignore_entries;
-        if path.components().any(|component| {
+        let relative_path = path.strip_prefix(project_data.path(self)).unwrap_or(path);
+        if relative_path.components().any(|component| {
             ignore_entries
                 .iter()
                 .any(|entry| entry == component.as_os_str().as_encoded_bytes())
