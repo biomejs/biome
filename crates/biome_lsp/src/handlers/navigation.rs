@@ -8,8 +8,10 @@ use biome_lsp_converters::{PositionEncoding, from_proto, to_proto};
 use biome_rowan::TextRange;
 use biome_service::Workspace;
 use biome_service::settings::EditorFeature;
+use biome_service::workspace::{GoToDefinitionResult, TypeDefinitionParams};
 use std::str::FromStr;
 use tower_lsp_server::ls_types::*;
+use tracing::debug;
 
 pub(crate) fn goto_definition(
     session: &Session,
@@ -48,7 +50,7 @@ pub(crate) fn goto_definition(
             .workspace()
             .go_to_definition(biome_service::workspace::GoToDefinitionParams {
                 project_key: doc.project_key,
-                path: path.clone(),
+                path,
                 cursor_range,
                 enabled,
             });
@@ -59,45 +61,98 @@ pub(crate) fn goto_definition(
     };
 
     match result {
-        Some(definition) => {
-            let result = if definition.matches.is_empty() {
-                None
-            } else if definition.matches.len() == 1 {
-                let (definition_path, range) = &definition.matches[0];
-
-                Some(GotoDefinitionResponse::Scalar(to_location(
-                    session,
-                    definition_path,
-                    range,
-                    &doc,
-                    position_encoding,
-                    &url,
-                    &path,
-                )?))
-            } else {
-                let locations: Vec<_> = definition
-                    .matches
-                    .iter()
-                    .map(|(definition_path, range)| {
-                        to_location(
-                            session,
-                            definition_path,
-                            range,
-                            &doc,
-                            position_encoding,
-                            &url,
-                            &path,
-                        )
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-
-                Some(GotoDefinitionResponse::Array(locations))
-            };
-
-            Ok(result)
-        }
+        Some(definition) => to_response(session, &definition, &doc, &url),
         None => Ok(None),
     }
+}
+
+/// Handler for the `textDocument/typeDefinition` LSP request.
+///
+/// Answers nothing while the `typeDefinition` setting is disabled. A client
+/// that can't register capabilities dynamically is told about type-definition
+/// at startup whatever its settings, so it sends requests even while the
+/// setting is disabled.
+#[tracing::instrument(
+    level = "debug",
+    skip_all,
+    fields(
+        text_document_uri = display(params.text_document_position_params.text_document.uri.as_str()),
+        position = ?params.text_document_position_params.position,
+    )
+)]
+pub(crate) fn goto_type_definition(
+    session: &Session,
+    params: request::GotoTypeDefinitionParams,
+) -> Result<Option<request::GotoTypeDefinitionResponse>, LspError> {
+    if !session
+        .extension_settings
+        .read()
+        .editor_features()
+        .contains(EditorFeature::TypeDefinition)
+    {
+        debug!("Type-definition is disabled in the settings");
+        return Ok(None);
+    }
+    let url = params.text_document_position_params.text_document.uri;
+    let position = params.text_document_position_params.position;
+    let Some(doc) = session.document(&url) else {
+        debug!("The document isn't open");
+        return Ok(None);
+    };
+
+    let offset = from_proto::offset(&doc.line_index, position, session.position_encoding())
+        .with_context(|| {
+            format!(
+                "failed to access position {position:?} in document {}",
+                url.as_str()
+            )
+        })?;
+    let Some(definition) =
+        session
+            .workspace_for_request()
+            .type_definition(TypeDefinitionParams {
+                project_key: doc.project_key,
+                path: doc.path.clone(),
+                offset,
+            })?
+    else {
+        debug!("The position has no type-definition");
+        return Ok(None);
+    };
+
+    to_response(session, &definition, &doc, &url)
+}
+
+/// Returns the locations of `definition`, found from the cursor in `doc`,
+/// whose URI is `url`. A definition without matches has no response.
+fn to_response(
+    session: &Session,
+    definition: &GoToDefinitionResult,
+    doc: &Document,
+    url: &Uri,
+) -> Result<Option<GotoDefinitionResponse>, LspError> {
+    let position_encoding = session.position_encoding();
+    let mut locations = definition
+        .matches
+        .iter()
+        .map(|(definition_path, range)| {
+            to_location(
+                session,
+                definition_path,
+                range,
+                doc,
+                position_encoding,
+                url,
+                &doc.path,
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(match locations.len() {
+        0 => None,
+        1 => locations.pop().map(GotoDefinitionResponse::Scalar),
+        _ => Some(GotoDefinitionResponse::Array(locations)),
+    })
 }
 
 fn to_location(
