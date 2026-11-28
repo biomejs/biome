@@ -29,6 +29,10 @@ function outer(): string {
 	return "";
 }
 
+class WithPropertyParameter {
+	constructor(private a = undefined) {}
+}
+
 ```
 
 # Diagnostics
@@ -131,5 +135,25 @@ invalid.ts:20:10 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━━
   
     20 │ → → return·undefined;
        │            --------- 
+
+```
+
+```
+invalid.ts:27:26 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Don't use unnecessary undefined.
+  
+    26 │ class WithPropertyParameter {
+  > 27 │ 	constructor(private a = undefined) {}
+       │ 	                        ^^^^^^^^^
+    28 │ }
+    29 │ 
+  
+  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  
+  i Unsafe fix: Remove the undefined.
+  
+    27 │ → constructor(private·a·=·undefined)·{}
+       │                         -----------    
 
 ```

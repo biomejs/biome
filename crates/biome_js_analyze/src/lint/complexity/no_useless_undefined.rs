@@ -2,7 +2,7 @@ use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_diagnostics::Severity;
+use biome_diagnostics::{Applicability, Severity};
 use biome_js_syntax::{
     AnyJsExpression, AnyTsReturnType, AnyTsType, JsArrayBindingPatternElement, JsFormalParameter,
     JsObjectBindingPatternShorthandProperty, JsReturnStatement, JsVariableStatement,
@@ -19,6 +19,10 @@ declare_lint_rule! {
     /// `undefined` is the default value for new variables, parameters, return statements, etc., so specifying it doesn't make any difference.
     ///
     /// `return undefined` is allowed when the enclosing function has a return type annotation other than `undefined` or `void`.
+    ///
+    /// The fix for a parameter default such as `function foo(bar = undefined) {}` is unsafe:
+    /// any default value removes the parameter from the function's `length`,
+    /// and in sloppy mode it also unlinks `arguments` from the named parameters.
     ///
     /// ## Examples
     ///
@@ -234,6 +238,7 @@ impl Rule for NoUselessUndefined {
     fn action(ctx: &RuleContext<Self>, state: &Self::State) -> Option<JsRuleAction> {
         let node = ctx.query();
         let mut mutation = ctx.root().begin();
+        let mut applicability = ctx.metadata().applicability();
 
         match node {
             AnyUndefinedNode::JsVariableStatement(js_variable_statement) => {
@@ -270,12 +275,14 @@ impl Rule for NoUselessUndefined {
             AnyUndefinedNode::JsFormalParameter(js_formal_parameter) => {
                 let init = js_formal_parameter.initializer()?;
                 mutation.remove_node(init);
+                // Removing a parameter default changes `fn.length` and sloppy-mode `arguments`.
+                applicability = Applicability::MaybeIncorrect;
             }
         };
 
         Some(JsRuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
-            ctx.metadata().applicability(),
+            applicability,
             markup! { "Remove the undefined."}.to_owned(),
             mutation,
         ))

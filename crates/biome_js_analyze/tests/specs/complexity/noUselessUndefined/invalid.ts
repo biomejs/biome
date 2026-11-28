@@ -22,3 +22,7 @@ function outer(): string {
 
 	return "";
 }
+
+class WithPropertyParameter {
+	constructor(private a = undefined) {}
+}

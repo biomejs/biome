@@ -294,7 +294,7 @@ invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━�
   
   i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
   
-  i Safe fix: Remove the undefined.
+  i Unsafe fix: Remove the undefined.
   
     1 │ function·foo(bar·=·undefined)·{}
       │                  -----------    
@@ -390,5 +390,51 @@ invalid.json:1:21 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━�
   
     1 │ function·foo([bar·=·undefined]·=·[])·{}
       │                   -----------          
+
+```
+
+# Input
+```cjs
+function alias(a = undefined) { a = 2; return arguments[0]; }
+```
+
+# Diagnostics
+```
+invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Don't use unnecessary undefined.
+  
+  > 1 │ function alias(a = undefined) { a = 2; return arguments[0]; }
+      │                    ^^^^^^^^^
+  
+  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  
+  i Unsafe fix: Remove the undefined.
+  
+    1 │ function·alias(a·=·undefined)·{·a·=·2;·return·arguments[0];·}
+      │                  -----------                                 
+
+```
+
+# Input
+```cjs
+const arity = (a = undefined, b) => {};
+```
+
+# Diagnostics
+```
+invalid.json:1:20 lint/complexity/noUselessUndefined  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Don't use unnecessary undefined.
+  
+  > 1 │ const arity = (a = undefined, b) => {};
+      │                    ^^^^^^^^^
+  
+  i undefined is the default value for new variables, parameters, return statements, etc… so specifying it doesn't make any difference.
+  
+  i Unsafe fix: Remove the undefined.
+  
+    1 │ const·arity·=·(a·=·undefined,·b)·=>·{};
+      │                  -----------           
 
 ```
