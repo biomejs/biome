@@ -882,6 +882,21 @@ mod tests {
     }
 
     #[test]
+    fn matches_dependency_caret_zero_versions() {
+        let package_json = PackageJson {
+            dependencies: Dependencies(Box::new([
+                ("react-native".into(), "^0.0.0".into()),
+                ("some-dep".into(), "^0.0".into()),
+            ])),
+            ..Default::default()
+        };
+
+        assert!(!package_json.matches_dependency("react-native", ">=0.60.0"));
+        assert!(!package_json.matches_dependency("some-dep", ">=0.60.0"));
+        assert!(package_json.matches_dependency("react-native", "<0.0.1"));
+    }
+
+    #[test]
     fn matches_dependency_with_named_pnpm_catalog() {
         let package_json = PackageJson {
             dependencies: Dependencies(Box::new([("react".into(), "catalog:react19".into())])),
