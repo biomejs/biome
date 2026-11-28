@@ -1194,6 +1194,26 @@ impl Session {
         result
     }
 
+    /// True if the client supports dynamic registration of "textDocument/typeDefinition"
+    /// requests and the extension settings enable type-definition
+    pub(crate) fn can_register_type_definition(&self) -> bool {
+        let result = self
+            .initialize_params
+            .get()
+            .and_then(|c| c.client_capabilities.text_document.as_ref())
+            .and_then(|c| c.type_definition.as_ref())
+            .and_then(|c| c.dynamic_registration)
+            == Some(true)
+            && self
+                .extension_settings
+                .read()
+                .editor_features()
+                .contains(EditorFeature::TypeDefinition);
+        info!("Can register typeDefinition: {result}");
+
+        result
+    }
+
     /// True if the client renders Markdown in the content of a hover
     #[cfg(feature = "lsp_language_features")]
     pub(crate) fn supports_hover_markdown(&self) -> bool {

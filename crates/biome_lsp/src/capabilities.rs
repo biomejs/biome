@@ -5,8 +5,8 @@ use biome_service::file_handlers::ON_TYPE_CHARS;
 use tower_lsp_server::ls_types::{
     ClientCapabilities, CodeActionKind, CodeActionOptions, CodeActionProviderCapability,
     DocumentOnTypeFormattingOptions, OneOf, PositionEncodingKind, ServerCapabilities,
-    TextDocumentSyncCapability, TextDocumentSyncKind, WorkspaceFoldersServerCapabilities,
-    WorkspaceServerCapabilities,
+    TextDocumentSyncCapability, TextDocumentSyncKind, TypeDefinitionProviderCapability,
+    WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
 };
 #[cfg(feature = "lsp_language_features")]
 use tower_lsp_server::ls_types::{CompletionOptions, HoverProviderCapability};
@@ -142,6 +142,18 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
             }
         });
 
+    let type_definition_provider = capabilities
+        .text_document
+        .as_ref()
+        .and_then(|text_document| text_document.type_definition.as_ref())
+        .and_then(|type_definition| {
+            if type_definition.dynamic_registration.unwrap_or(false) {
+                None
+            } else {
+                Some(TypeDefinitionProviderCapability::Simple(true))
+            }
+        });
+
     ServerCapabilities {
         position_encoding: Some(match negotiated_encoding(capabilities) {
             PositionEncoding::Utf8 => PositionEncodingKind::UTF8,
@@ -162,6 +174,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         completion_provider,
         #[cfg(feature = "lsp_language_features")]
         hover_provider,
+        type_definition_provider,
         rename_provider: None,
         workspace: Some(WorkspaceServerCapabilities {
             workspace_folders: Some(WorkspaceFoldersServerCapabilities {

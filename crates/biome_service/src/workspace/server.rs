@@ -53,7 +53,7 @@ use crate::workspace::{
     PullDiagnosticsParams, PullDiagnosticsResult, RageEntry, RageParams, RageResult, RenameParams,
     RenameResult, ScanKind, ScanProjectParams, ScanProjectResult, SearchPatternParams,
     SearchResults, ServerInfo, ServiceNotification, Settings, SupportsFeatureParams,
-    UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
+    TypeDefinitionParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
 };
 use crate::{Workspace, WorkspaceError};
 use biome_configuration::bool::Bool;
@@ -3159,6 +3159,7 @@ impl Workspace for LocalWorkspace {
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
         fn hover(params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
+        fn type_definition(params: TypeDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn get_syntax_tree(params: GetSyntaxTreeParams) -> Result<GetSyntaxTreeResult, WorkspaceError>;
         fn get_control_flow_graph(params: GetControlFlowGraphParams) -> Result<String, WorkspaceError>;
         fn get_formatter_ir(params: GetFormatterIRParams) -> Result<String, WorkspaceError>;
@@ -5051,6 +5052,52 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }))
     }
 
+    #[instrument(level = "debug", skip(self))]
+    fn type_definition(
+        &self,
+        TypeDefinitionParams {
+            project_key,
+            path,
+            offset,
+        }: TypeDefinitionParams,
+    ) -> Result<Option<GoToDefinitionResult>, WorkspaceError> {
+        self.associate_virtual_document_with_project(project_key, &path)?;
+        self.assert_parse(&path)?;
+        let workspace_db = self.get_db();
+        let settings = self
+            .project_get_settings_for_path(project_key, &path)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let parsed_source = workspace_db
+            .get_client_parsed_source(path.as_path(), self.client)
+            .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
+        let language =
+            self.get_file_source(&path, settings.experimental_full_html_support_enabled());
+        // The deprecated lookup sends Vue, Svelte and Astro components to their
+        // own handlers, which don't provide type-definition yet. The other
+        // lookup would treat them as JavaScript documents.
+        let editors = self.features.get_deprecated_capabilities(language).editors;
+        let (Some(resolve_type_binding), Some(resolve_definition)) =
+            (editors.resolve_type_binding, editors.resolve_definition)
+        else {
+            return Ok(None);
+        };
+        let Some(definition_ref) = resolve_type_binding(ResolveBindingParams {
+            parsed_source: parsed_source.into(),
+            cursor_offset: offset,
+            workspace_db: workspace_db.clone_untracked_db(),
+            path: path.to_path_buf(),
+        }) else {
+            return Ok(None);
+        };
+
+        Ok(resolve_definition(ResolveDefinitionParams {
+            path: &path,
+            definition_ref: &definition_ref,
+            workspace_db: workspace_db.into_untracked_db(),
+            parsed_source: parsed_source.into(),
+        }))
+    }
+
     /// Closes a file opened in the workspace.
     ///
     /// This only unloads the document from the workspace if the file is NOT
@@ -5749,6 +5796,10 @@ mod completions_tests;
 #[cfg(all(test, feature = "lang_js"))]
 #[path = "server_hover.tests.rs"]
 mod hover_tests;
+
+#[cfg(all(test, feature = "lang_js"))]
+#[path = "server_type_definition.tests.rs"]
+mod type_definition_tests;
 
 #[cfg(all(test, feature = "md_embeds"))]
 #[path = "md_embeds.tests.rs"]

@@ -1342,6 +1342,19 @@ impl GoToDefinitionResult {
     }
 }
 
+/// Asks where the type written for the name at a cursor position is declared,
+/// in an open document.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct TypeDefinitionParams {
+    pub project_key: ProjectKey,
+    pub path: BiomePath,
+    /// The cursor position, as a byte offset in the current content of the
+    /// document.
+    pub offset: TextSize,
+}
+
 /// The definition kind of definition
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1922,6 +1935,38 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// document, or when the document is too large to be parsed.
     fn hover(&self, params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
 
+    /// Finds the declaration of the type written for the name at the cursor
+    /// position of an open document, using its current content even when that
+    /// content is incomplete.
+    ///
+    /// For a variable or a parameter, the destination is the declaration of
+    /// the type in its annotation. For the name of a type, it's the
+    /// declaration of that type. For the name in the declaration of a type
+    /// alias, it's the declaration of the type the alias stands for, so
+    /// repeating the request from each destination follows a chain of aliases
+    /// one alias at a time. In an array type, a `readonly` type, or
+    /// parentheses, the destination is the declaration of the type inside
+    /// them. In a union, it's the declaration of the only member that names a
+    /// type, such as `Palette` in `Palette | null`.
+    ///
+    /// A type imported under its own name from another file of the project is
+    /// followed to its declaration in that file once the project has been
+    /// scanned. When the import renames the type, or that file doesn't export
+    /// the name, the destination is the default export of that file or its
+    /// start.
+    ///
+    /// Returns no destination when the written type doesn't name a declared
+    /// type, such as `number` or an unannotated variable, or when a union
+    /// names several types, such as `Light | Dark`. This operation doesn't
+    /// depend on whether linting, formatting, or assists are enabled.
+    ///
+    /// Fails when the project isn't open, when this client hasn't opened the
+    /// document, or when the document is too large to be parsed.
+    fn type_definition(
+        &self,
+        params: TypeDefinitionParams,
+    ) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
+
     /// Closes a file that this client opened.
     ///
     /// Other clients that have the file open keep their content. When no
@@ -2087,6 +2132,7 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
         fn hover(params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
+        fn type_definition(params: TypeDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn close_file(params: CloseFileParams) -> Result<(), WorkspaceError>;
         fn update_module_graph(params: UpdateModuleGraphParams) -> Result<(), WorkspaceError>;
         fn parse_pattern(params: ParsePatternParams) -> Result<ParsePatternResult, WorkspaceError>;

@@ -370,6 +370,18 @@ impl LSPServer {
             },
         );
 
+        capabilities.add_capability(
+            "biome_type_definition",
+            "textDocument/typeDefinition",
+            if is_linting_and_formatting_disabled || !self.session.can_register_type_definition() {
+                CapabilityStatus::Disable
+            } else {
+                CapabilityStatus::Enable(Some(json!(TextDocumentRegistrationOptions {
+                    document_selector: None,
+                })))
+            },
+        );
+
         self.session.register_capabilities(capabilities).await;
     }
 
@@ -688,6 +700,21 @@ impl LanguageServer for LSPServer {
     #[cfg(feature = "lsp_language_features")]
     async fn hover(&self, params: HoverParams) -> LspResult<Option<Hover>> {
         let result = catch_lsp_operation(move || handlers::hover::hover(&self.session, params));
+
+        match result {
+            Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
+            Ok(Err(cancelled)) => Err(cancelled_to_lsp_error(cancelled)),
+            Err(err) => Err(into_lsp_error(err)),
+        }
+    }
+
+    async fn goto_type_definition(
+        &self,
+        params: request::GotoTypeDefinitionParams,
+    ) -> LspResult<Option<request::GotoTypeDefinitionResponse>> {
+        let result = catch_lsp_operation(move || {
+            handlers::navigation::goto_type_definition(&self.session, params)
+        });
 
         match result {
             Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
@@ -1063,6 +1090,7 @@ impl ServerFactory {
         workspace_method!(builder, go_to_definition);
         workspace_method!(builder, completions);
         workspace_method!(builder, hover);
+        workspace_method!(builder, type_definition);
         workspace_method!(builder, parse_pattern);
         workspace_method!(builder, search_pattern);
         workspace_method!(builder, drop_pattern);
@@ -1146,6 +1174,10 @@ mod server_goto;
 #[cfg(all(test, feature = "lsp_language_features"))]
 #[path = "server_hover.tests.rs"]
 mod server_hover;
+
+#[cfg(test)]
+#[path = "server_type_definition.tests.rs"]
+mod server_type_definition;
 
 #[cfg(test)]
 #[path = "server_type_on_format.tests.rs"]
