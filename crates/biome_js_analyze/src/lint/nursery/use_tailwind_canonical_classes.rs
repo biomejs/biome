@@ -30,8 +30,6 @@ declare_lint_rule! {
     /// | `bg-red-500/100`, `bg-red-500/[100%]` | `bg-red-500` |
     /// | `bg-[color:red]` | `bg-[red]` |
     ///
-    /// This rule only applies to Tailwind CSS v4.
-    ///
     /// ## Examples
     ///
     /// ### Invalid
