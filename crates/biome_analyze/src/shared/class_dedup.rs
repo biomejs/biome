@@ -84,7 +84,17 @@ pub fn duplicate_classes_diagnostic(
 /// let result = find_duplicate_classes("  foo  bar  foo  ").unwrap();
 /// assert_eq!(result.deduplicated, "  foo  bar  ");
 /// ```
+fn contains_template_tag(value_str: &str) -> bool {
+    value_str.contains("{{")
+        || value_str.contains("{%")
+        || value_str.contains("{#")
+        || value_str.contains("<%")
+}
+
 pub fn find_duplicate_classes(value_str: &str) -> Option<ClassDedupResult<'_>> {
+    if contains_template_tag(value_str) {
+        return None;
+    }
     // Parse the class string into tokens, preserving whitespace positions.
     // Each token tracks: where its preceding whitespace starts, where the class ends,
     // and the class name itself.
@@ -325,5 +335,18 @@ mod tests {
         let result = find_duplicate_classes("hover:bg-red-500 text-sm hover:bg-red-500").unwrap();
         assert_eq!(result.deduplicated, "hover:bg-red-500 text-sm");
         assert_eq!(result.duplicates, vec!["hover:bg-red-500"]);
+    }
+
+    #[test]
+    fn skips_template_tags() {
+        assert!(
+            find_duplicate_classes(
+                "{% if active %}bg-blue-500{% else %}bg-gray-200{% endif %} text-sm"
+            )
+            .is_none()
+        );
+        assert!(find_duplicate_classes("{# comment #} btn btn").is_none());
+        assert!(find_duplicate_classes("btn {{ extra_class }} btn").is_none());
+        assert!(find_duplicate_classes("<% if active %>btn<% end %> btn").is_none());
     }
 }
