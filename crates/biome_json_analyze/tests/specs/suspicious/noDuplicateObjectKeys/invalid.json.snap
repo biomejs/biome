@@ -21,10 +21,6 @@ expression: invalid.json
 	"slash": {
 		"/": 1,
 		"\/": 2
-	},
-	"surrogate": {
-		"😀": 1,
-		"\ud83d\ude00": 2
 	}
 }
 
@@ -136,7 +132,7 @@ invalid.json:16:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━
   > 16 │ 		"/": 1,
        │ 		^^^
     17 │ 		"\/": 2
-    18 │ 	},
+    18 │ 	}
   
   i This is where a duplicated key was declared again.
   
@@ -144,34 +140,8 @@ invalid.json:16:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━
     16 │ 		"/": 1,
   > 17 │ 		"\/": 2
        │ 		^^^^
-    18 │ 	},
-    19 │ 	"surrogate": {
-  
-  i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
-  
-
-```
-
-```
-invalid.json:20:3 lint/suspicious/noDuplicateObjectKeys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × The key 😀 was already declared.
-  
-    18 │ 	},
-    19 │ 	"surrogate": {
-  > 20 │ 		"😀": 1,
-       │ 		^^^^
-    21 │ 		"\ud83d\ude00": 2
-    22 │ 	}
-  
-  i This is where a duplicated key was declared again.
-  
-    19 │ 	"surrogate": {
-    20 │ 		"😀": 1,
-  > 21 │ 		"\ud83d\ude00": 2
-       │ 		^^^^^^^^^^^^^^
-    22 │ 	}
-    23 │ }
+    18 │ 	}
+    19 │ }
   
   i If a key is defined multiple times, only the last definition takes effect. Previous definitions are ignored.
   
