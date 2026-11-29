@@ -10,7 +10,7 @@ use biome_rule_options::use_tailwind_canonical_classes::UseTailwindCanonicalClas
 use biome_tailwind_logic::syntax_service::TailwindSyntax;
 use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use biome_tailwind_logic::use_tailwind_canonical_classes::{
-    CanonicalClass, CanonicalForm, canonical_classes,
+    CanonicalClass, CanonicalForm, auto_fix, canonical_candidate, canonical_classes,
 };
 use std::sync::Arc;
 
@@ -29,23 +29,6 @@ declare_lint_rule! {
     /// | `bg-red-500/[50%]`, `bg-red-500/[0.5]` | `bg-red-500/50` |
     /// | `bg-red-500/100`, `bg-red-500/[100%]` | `bg-red-500` |
     /// | `bg-[color:red]` | `bg-[red]` |
-    ///
-    /// The `data-*`, `aria-*`, and `supports-*` variants are also reported inside
-    /// `group-*`, `peer-*`, `not-*`, `has-*`, and `in-*`, as in `group-data-[open]:flex`.
-    /// A value keeps its square brackets when it holds anything other than
-    /// letters, digits, and `-`, such as `data-[state=open]` or `data-[a_b]`.
-    ///
-    /// The part after `/` is only reported when it sets the opacity of a color.
-    /// Tailwind CSS reads a bare number after `/` as a percentage,
-    /// so `/50` means 50%, and an opacity of 100% doesn't change the color.
-    /// Other modifiers, such as the line height in `text-lg/[1.5]`, aren't reported.
-    /// When your stylesheet defines an opacity value such as `--opacity-50`,
-    /// `/50` reads that value instead, so the rule doesn't suggest it.
-    ///
-    /// A type hint, such as `color:` in `bg-[color:red]`, tells Tailwind CSS how to read a value.
-    /// The rule reports the hint when Tailwind CSS reads the value the same way without it.
-    /// It keeps hints that change the CSS, such as `length:` in `bg-[length:10px]`,
-    /// because `bg-[10px]` sets the background position instead of its size.
     ///
     /// This rule only applies to Tailwind CSS v4.
     ///
@@ -117,6 +100,8 @@ impl Rule for UseTailwindCanonicalClasses {
 
     fn diagnostic(ctx: &RuleContext<Self>, class: &Self::State) -> Option<RuleDiagnostic> {
         let original = class.candidate.syntax().text_trimmed();
+        let canonical = canonical_candidate(class)?;
+        let canonical = canonical.syntax().text_trimmed();
         Some(
             RuleDiagnostic::new(
                 rule_category!(),
@@ -125,28 +110,28 @@ impl Rule for UseTailwindCanonicalClasses {
                     "The Tailwind CSS class "<Emphasis>{format_args!("{original}")}</Emphasis>" has a shorter form."
                 },
             )
-            .note(match class.form {
-                CanonicalForm::BareVariantValue(_) => markup! {
+            .note(match &class.form {
+                CanonicalForm::BareVariantValue(..) => markup! {
                     "Tailwind CSS accepts this variant value without square brackets and generates the same CSS."
                 },
-                CanonicalForm::BareOpacity(_) => markup! {
+                CanonicalForm::BareOpacity(..) => markup! {
                     "Tailwind CSS reads a number after "<Emphasis>"/"</Emphasis>" as a percentage of opacity, so the square brackets aren't needed."
                 },
-                CanonicalForm::FullOpacity => markup! {
+                CanonicalForm::FullOpacity(_) => markup! {
                     "An opacity of 100% doesn't change the color, so Tailwind CSS generates the same CSS without it."
                 },
-                CanonicalForm::RedundantTypeHint => markup! {
+                CanonicalForm::RedundantTypeHint(_) => markup! {
                     "Tailwind CSS already reads this value as this type, so the type hint doesn't change the CSS."
                 },
             })
             .note(markup! {
-                "Use "<Emphasis>{class.canonical_text()}</Emphasis>" instead."
+                "Use "<Emphasis>{format_args!("{canonical}")}</Emphasis>" instead."
             }),
         )
     }
 
     fn action(ctx: &RuleContext<Self>, class: &Self::State) -> Option<JsRuleAction> {
-        let fixed = class.fixed_class_string(&ctx.query().tailwind_root())?;
+        let fixed = auto_fix(class)?.commit().to_string();
         let mut mutation = ctx.root().begin();
         apply_fixed_class_string(
             &mut mutation,
