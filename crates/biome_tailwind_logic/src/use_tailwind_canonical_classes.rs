@@ -8,45 +8,43 @@
 //!   100%, as in `bg-red-500/[50%]` and `bg-red-500/100`;
 //! - a type hint that Tailwind would infer anyway, as in `bg-[color:red]`.
 
-use std::fmt::Write as _;
-use std::ops::Range;
-
-use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, Direction, TextRange, TextSize};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, BatchMutation, TextRange, TextSize};
+use biome_tailwind_factory::make;
 use biome_tailwind_syntax::{
     AnyCssGenericComponentValue, AnyCssValue, AnyTwCandidate, AnyTwFullCandidate, AnyTwModifier,
-    AnyTwValue, AnyTwVariant, AnyTwVariantSegment, TailwindSyntaxToken, TwArbitraryValue,
-    TwCandidateList, TwFullCandidate, TwModifier, TwRoot, TwVariantExpression,
+    AnyTwValue, AnyTwVariant, AnyTwVariantSegment, TailwindLanguage, TailwindSyntaxKind,
+    TailwindSyntaxToken, TwArbitraryValue, TwArbitraryVariantSegment, TwCandidateList,
+    TwFullCandidate, TwModifier, TwRoot, TwVariantExpression, TwVariantSegmentList,
 };
 use biome_unicode_table::{Dispatch, lookup_byte};
 use smallvec::SmallVec;
 
-use crate::tailwind_v4::{TailwindDesignSystem, modifies_color_opacity, redundant_type_hint};
+use crate::tailwind_v4::{
+    TailwindDesignSystem, TypeHint, modifies_color_opacity, redundant_type_hint,
+};
 
 /// A class that has a shorter form generating the same CSS, and the part of
 /// it to rewrite.
 #[derive(Clone, Debug)]
 pub struct CanonicalClass {
     pub candidate: TwFullCandidate,
-    /// The range of the part to rewrite, within the class string.
-    edit: TextRange,
     pub form: CanonicalForm,
 }
 
-/// How a [CanonicalClass] gets shorter.
-#[derive(Clone, Copy, Debug)]
+/// How a [CanonicalClass] gets shorter, and the node to rewrite.
+#[derive(Clone, Debug)]
 pub enum CanonicalForm {
     /// The square brackets of a variant value can go, as in `data-[open]` to
-    /// `data-open`. Holds the range, within the class string, of the text the
-    /// value keeps: `open` in `data-[open]`, or `checked` in
-    /// `aria-[checked="true"]`.
-    BareVariantValue(TextRange),
+    /// `data-open`. Holds the bracketed segment and the length of the text it
+    /// keeps: `open` in `data-[open]`, or `checked` in `aria-[checked="true"]`.
+    BareVariantValue(TwArbitraryVariantSegment, TextSize),
     /// An opacity modifier in square brackets has a bare number form, as in
-    /// `/[50%]` and `/[0.5]` to `/50`. Holds that number.
-    BareOpacity(f64),
+    /// `/[50%]` and `/[0.5]` to `/50`. Holds the modifier and that number.
+    BareOpacity(TwModifier, f64),
     /// An opacity modifier of 100% can go, as in `/100` and `/[100%]`.
-    FullOpacity,
+    FullOpacity(TwModifier),
     /// A type hint can go, as `color:` can in `bg-[color:red]`.
-    RedundantTypeHint,
+    RedundantTypeHint(TypeHint),
 }
 
 impl CanonicalClass {
@@ -54,67 +52,74 @@ impl CanonicalClass {
     pub fn range(&self) -> TextRange {
         self.candidate.syntax().text_trimmed_range()
     }
-
-    /// Returns a value that writes the class in its shorter form.
-    pub fn canonical_text(&self) -> CanonicalText<'_> {
-        CanonicalText(self)
-    }
-
-    /// Returns the class string of `root` with this class in its shorter form.
-    pub fn fixed_class_string(&self, root: &TwRoot) -> Option<String> {
-        let text = root.syntax().text_with_trivia().to_string();
-        let mut fixed = String::with_capacity(text.len());
-        fixed.push_str(text.get(..usize::from(self.edit.start()))?);
-        match self.form {
-            CanonicalForm::BareVariantValue(range) => {
-                fixed.push_str(text.get(Range::<usize>::from(range))?);
-            }
-            CanonicalForm::BareOpacity(opacity) => {
-                write!(fixed, "/{opacity}").ok()?;
-            }
-            CanonicalForm::FullOpacity | CanonicalForm::RedundantTypeHint => {}
-        }
-        fixed.push_str(text.get(usize::from(self.edit.end())..)?);
-        Some(fixed)
-    }
-
-    /// Writes the text of the class that lies within `range`.
-    fn write_source(
-        &self,
-        fmt: &mut biome_console::fmt::Formatter,
-        range: TextRange,
-    ) -> std::io::Result<()> {
-        for token in self.candidate.syntax().descendants_tokens(Direction::Next) {
-            let token_range = token.text_trimmed_range();
-            let Some(overlap) = token_range.intersect(range) else {
-                continue;
-            };
-            let start = usize::from(overlap.start() - token_range.start());
-            let end = usize::from(overlap.end() - token_range.start());
-            if let Some(text) = token.text_trimmed().get(start..end) {
-                fmt.write_str(text)?;
-            }
-        }
-        Ok(())
-    }
 }
 
-/// Writes a [CanonicalClass] in its shorter form, such as `data-open:flex` for
-/// `data-[open]:flex`.
-pub struct CanonicalText<'a>(&'a CanonicalClass);
-
-impl biome_console::fmt::Display for CanonicalText<'_> {
-    fn fmt(&self, fmt: &mut biome_console::fmt::Formatter) -> std::io::Result<()> {
-        let class = self.0;
-        let range = class.range();
-        class.write_source(fmt, TextRange::new(range.start(), class.edit.start()))?;
-        match class.form {
-            CanonicalForm::BareVariantValue(value) => class.write_source(fmt, value)?,
-            CanonicalForm::BareOpacity(opacity) => fmt.write_fmt(format_args!("/{opacity}"))?,
-            CanonicalForm::FullOpacity | CanonicalForm::RedundantTypeHint => {}
+/// Returns a mutation of the class string that writes `class` in its shorter
+/// form.
+pub fn auto_fix(class: &CanonicalClass) -> Option<BatchMutation<TailwindLanguage>> {
+    let mut mutation = BatchMutation::new(class.candidate.syntax().ancestors().last()?);
+    match &class.form {
+        CanonicalForm::BareVariantValue(segment, len) => {
+            // The bracketed segment is the last one. Its value becomes a
+            // segment for each part between dashes, as the parser reads
+            // `data-foo-bar`.
+            let list = TwVariantSegmentList::cast(segment.syntax().parent()?)?;
+            let token = segment.value_token().ok()?;
+            let value = token.text_trimmed().get(..usize::from(*len))?;
+            let mut segments: Vec<_> = list.iter().collect::<Result<_, _>>().ok()?;
+            segments.pop();
+            let mut separators: Vec<_> = list.separators().collect::<Result<_, _>>().ok()?;
+            for (index, part) in value.split('-').enumerate() {
+                if index > 0 {
+                    separators.push(dash_token());
+                }
+                segments.push(AnyTwVariantSegment::from(make::tw_named_variant_segment(
+                    TailwindSyntaxToken::new_detached(
+                        TailwindSyntaxKind::TW_VARIANT_SEGMENT,
+                        part,
+                        [],
+                        [],
+                    ),
+                )));
+            }
+            mutation.replace_node(list, make::tw_variant_segment_list(segments, separators));
         }
-        class.write_source(fmt, TextRange::new(class.edit.end(), range.end()))
+        CanonicalForm::BareOpacity(modifier, opacity) => {
+            let number = make::tw_number_value(TailwindSyntaxToken::new_detached(
+                TailwindSyntaxKind::TW_NUMBER,
+                &opacity.to_string(),
+                [],
+                [],
+            ));
+            mutation.replace_node(modifier.value().ok()?, AnyTwValue::from(number));
+        }
+        CanonicalForm::FullOpacity(modifier) => mutation.remove_node(modifier.clone()),
+        CanonicalForm::RedundantTypeHint(TypeHint::Variable(hint)) => {
+            mutation.remove_node(hint.clone());
+        }
+        CanonicalForm::RedundantTypeHint(TypeHint::Arbitrary(arbitrary)) => {
+            // The hint is the first two components, as `color` and `:` are in
+            // `[color:red]`.
+            let list = arbitrary.value();
+            let rest: Vec<_> = list.iter().skip(2).collect();
+            mutation.replace_node(list, make::css_generic_component_value_list(rest));
+        }
     }
+    Some(mutation)
+}
+
+fn dash_token() -> TailwindSyntaxToken {
+    TailwindSyntaxToken::new_detached(TailwindSyntaxKind::DASH, "-", [], [])
+}
+
+/// Returns `class` in its shorter form.
+pub fn canonical_candidate(class: &CanonicalClass) -> Option<TwFullCandidate> {
+    let start = class.range().start();
+    let root = TwRoot::cast(auto_fix(class)?.commit())?;
+    root.candidates()
+        .iter()
+        .filter_map(|candidate| candidate.ok()?.as_tw_full_candidate().cloned())
+        .find(|candidate| candidate.syntax().text_trimmed_range().start() == start)
 }
 
 /// Returns the classes in `candidates` that have a shorter form generating the
@@ -131,12 +136,11 @@ pub fn canonical_classes(
         };
         for variant in candidate.variants().iter().flatten() {
             if let AnyTwVariant::TwVariantExpression(variant) = variant
-                && let Some((edit, value)) = bare_variant_value(&variant, design)
+                && let Some((segment, len)) = bare_variant_value(&variant, design)
             {
                 classes.push(CanonicalClass {
                     candidate: candidate.clone(),
-                    edit,
-                    form: CanonicalForm::BareVariantValue(value),
+                    form: CanonicalForm::BareVariantValue(segment, len),
                 });
             }
         }
@@ -146,23 +150,21 @@ pub fn canonical_classes(
         {
             classes.push(CanonicalClass {
                 candidate: candidate.clone(),
-                edit: modifier.range(),
                 form,
             });
         }
-        if let Some(edit) = redundant_type_hint(&candidate, design) {
+        if let Some(hint) = redundant_type_hint(&candidate, design) {
             classes.push(CanonicalClass {
                 candidate,
-                edit,
-                form: CanonicalForm::RedundantTypeHint,
+                form: CanonicalForm::RedundantTypeHint(hint),
             });
         }
     }
     classes
 }
 
-/// Returns the range of the bracketed value of `variant` and the range of the
-/// text that replaces it, when `variant` is a `data-*`, `aria-*`, or
+/// Returns the bracketed segment of `variant` and the length of the text it
+/// keeps, when `variant` is a `data-*`, `aria-*`, or
 /// `supports-*` variant that Tailwind also accepts without the brackets.
 ///
 /// The variant can be nested in `group-*`, `peer-*`, `not-*`, `has-*`, and
@@ -174,7 +176,7 @@ pub fn canonical_classes(
 fn bare_variant_value(
     variant: &TwVariantExpression,
     design: &TailwindDesignSystem,
-) -> Option<(TextRange, TextRange)> {
+) -> Option<(TwArbitraryVariantSegment, TextSize)> {
     if variant.glued_value().is_some() {
         return None;
     }
@@ -217,11 +219,7 @@ fn bare_variant_value(
     {
         return None;
     }
-    let start = token.text_trimmed_range().start();
-    Some((
-        value.range(),
-        TextRange::at(start, TextSize::try_from(kept_len).ok()?),
-    ))
+    Some((value, TextSize::try_from(kept_len).ok()?))
 }
 
 /// Whether the stylesheet declares a variant named like the bare form of a
@@ -295,13 +293,13 @@ fn opacity_form(modifier: &TwModifier, design: &TailwindDesignSystem) -> Option<
             let token = number.value_token().ok()?;
             let text = token.text_trimmed();
             return (text == "100" && !design.has_theme_value("--opacity", text))
-                .then_some(CanonicalForm::FullOpacity);
+                .then(|| CanonicalForm::FullOpacity(modifier.clone()));
         }
         AnyTwValue::TwArbitraryValue(arbitrary) => arbitrary_opacity(&arbitrary)?,
         _ => return None,
     };
     if percentage == 100.0 {
-        return Some(CanonicalForm::FullOpacity);
+        return Some(CanonicalForm::FullOpacity(modifier.clone()));
     }
     // Tailwind only reads bare opacities in steps of 0.25, and rejects `-0`.
     if !(0.0..100.0).contains(&percentage)
@@ -318,7 +316,7 @@ fn opacity_form(modifier: &TwModifier, design: &TailwindDesignSystem) -> Option<
     {
         return None;
     }
-    Some(CanonicalForm::BareOpacity(percentage))
+    Some(CanonicalForm::BareOpacity(modifier.clone(), percentage))
 }
 
 /// Returns the opacity, as a percentage, of an arbitrary opacity modifier
@@ -349,18 +347,31 @@ const COMPOUND_VARIANTS: &[&str] = &["group", "has", "in", "not", "peer"];
 
 #[cfg(test)]
 mod tests {
-    use super::canonical_classes;
+    use super::{auto_fix, canonical_classes};
     use crate::tailwind_v4::TailwindDesignSystem;
     use biome_tailwind_parser::parse_tailwind;
 
+    /// Returns the class string with each finding fixed, and checks that the
+    /// fixed tree is the one the parser builds for its text.
     fn fixed(class: &str) -> Vec<String> {
         let parse = parse_tailwind(class);
         assert!(!parse.has_errors(), "{class}: {:?}", parse.diagnostics());
-        let root = parse.tree();
-        canonical_classes(&root.candidates(), TailwindDesignSystem::default_ref())
-            .iter()
-            .map(|found| found.fixed_class_string(&root).unwrap())
-            .collect()
+        canonical_classes(
+            &parse.tree().candidates(),
+            TailwindDesignSystem::default_ref(),
+        )
+        .iter()
+        .map(|found| {
+            let fixed = auto_fix(found).unwrap().commit();
+            let text = fixed.to_string();
+            assert_eq!(
+                format!("{fixed:#?}"),
+                format!("{:#?}", parse_tailwind(&text).syntax()),
+                "{class}"
+            );
+            text
+        })
+        .collect()
     }
 
     #[test]

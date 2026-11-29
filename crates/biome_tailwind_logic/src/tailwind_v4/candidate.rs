@@ -10,7 +10,7 @@ use biome_tailwind_parser::parse_tailwind;
 use biome_tailwind_syntax::{
     AnyCssGenericComponentValue, AnyCssValue, AnyTwCandidate, AnyTwFullCandidate, AnyTwModifier,
     AnyTwValue, CssGenericComponentValueList, TwArbitraryValue, TwFullCandidate,
-    TwFunctionalCandidate, TwNumberValue,
+    TwFunctionalCandidate, TwNumberValue, TwTypeHint,
 };
 
 use super::arbitrary_value_match::value_matches_type;
@@ -452,12 +452,20 @@ fn functional_modifies_color_opacity(
     })
 }
 
-/// Returns the range of the type hint in `candidate`, such as `color:` in
+/// A type hint, such as `color:` in `bg-[color:red]` or `bg-(color:--brand)`.
+#[derive(Clone, Debug)]
+pub enum TypeHint {
+    /// The value in square brackets that starts with the hint.
+    Arbitrary(TwArbitraryValue),
+    Variable(TwTypeHint),
+}
+
+/// Returns the type hint in `candidate`, such as `color:` in
 /// `bg-[color:red]`, when Tailwind generates the same CSS without it.
 pub(crate) fn redundant_type_hint(
     candidate: &TwFullCandidate,
     design: &TailwindDesignSystem,
-) -> Option<TextRange> {
+) -> Option<TypeHint> {
     let AnyTwCandidate::TwFunctionalCandidate(functional) = candidate.candidate().ok()? else {
         return None;
     };
@@ -483,7 +491,7 @@ pub(crate) fn redundant_type_hint(
             (CssDataType::from_name(name.text_trimmed()) == Some(CssDataType::Color)
                 && typed_branch(CssDataType::Color).is_none()
                 && variable_signature(base, is_negative).is_none())
-            .then(|| hint.range())
+            .then_some(TypeHint::Variable(hint))
         }
         AnyTwValue::TwArbitraryValue(arbitrary) => {
             let (data_type, hint) = arbitrary_type_hint(&arbitrary)?;
@@ -522,7 +530,7 @@ pub(crate) fn redundant_type_hint(
                     }
                     ArbitraryBranch::Fallback(..) => true,
                 })
-                .then_some(hint)
+                .then(|| TypeHint::Arbitrary(arbitrary.clone()))
         }
         _ => None,
     }

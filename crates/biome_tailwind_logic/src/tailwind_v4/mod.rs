@@ -10,6 +10,7 @@ mod tailwind_preset_v4;
 mod tailwind_preset_v4_types;
 mod variants;
 
+pub use candidate::TypeHint;
 pub(crate) use candidate::{
     CandidatePlacement, Signature, modifies_color_opacity, redundant_type_hint,
 };
