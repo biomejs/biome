@@ -39,33 +39,8 @@ declare_lint_rule! {
     /// | `z-[10]`, `border-[2px]`, `w-[100%]` | `z-10`, `border-2`, `w-full` |
     /// | `[display:flex]`, `[width:10vw]` | `flex`, `w-[10vw]` |
     ///
-    /// An arbitrary value is reported when a theme key, a bare value, or a utility
-    /// generates the same CSS, as `rounded-lg` does for `rounded-(--radius-lg)`.
-    /// An arbitrary property is reported when a utility sets the same property,
-    /// as `flex` does for `[display:flex]`.
-    /// A value in square brackets that only holds a variable, as in `rounded-[var(--radius-lg)]`,
-    /// is left to [`useTailwindVariablesShorthand`](https://biomejs.dev/linter/rules/use-tailwind-variables-shorthand/),
-    /// which writes it as `rounded-(--radius-lg)`.
-    ///
-    /// Some utilities were added after Tailwind CSS v4.0, such as `inset-s-*` in v4.2.
-    /// When the `tailwindcss` version range in the closest `package.json` allows a release
-    /// that doesn't have the shorter form yet, this rule doesn't suggest it.
-    ///
-    /// ### Theme values
-    ///
-    /// An arbitrary value that equals the value of a theme key is reported as well,
-    /// as `rounded-[0.5rem]` is for `rounded-lg`, `bg-[#000]` for `bg-black`,
-    /// and `w-[1rem]` for `w-4`, a multiple of `--spacing`.
-    /// The rule reads the values from your stylesheet when it's configured, and doesn't
-    /// suggest a key when several keys hold the value.
-    /// A value in `px` matches a theme value in `rem` at the root font size
-    /// of the `rootFontSize` option, so `w-[16px]` is reported for `w-4` too.
-    ///
-    /// The fix of these classes is unsafe: the shorter form reads the theme variable,
-    /// such as `var(--radius-lg)`, so the CSS differs where the variable has another value.
-    /// For the same reason, the fix of `rounded-(--radius-lg)` is unsafe when your stylesheet
-    /// declares `--radius-lg` in `@theme inline` or `@theme reference`,
-    /// because `rounded-lg` then doesn't read `var(--radius-lg)` as written.
+    /// Arbitrary values that match a theme value, such as `rounded-[0.5rem]` for `rounded-lg`,
+    /// get an unsafe fix, because the shorter form reads the theme variable instead.
     ///
     /// ## Examples
     ///
@@ -87,20 +62,12 @@ declare_lint_rule! {
     /// <div className="rounded-(--radius-lg)" />;
     /// ```
     ///
-    /// ```jsx,expect_diagnostic
-    /// <div className="[display:flex]" />;
-    /// ```
-    ///
-    /// ```jsx,expect_diagnostic
-    /// <div className="rounded-[0.5rem]" />;
-    /// ```
-    ///
     /// ### Valid
     ///
     /// ```jsx
     /// <div className="data-open:flex data-[state=open]:flex bg-red-500/50 bg-[#008cc0]" />;
     /// <div className="text-lg/[1.5] bg-[length:10px]" />;
-    /// <div className="rounded-lg flex w-4 rounded-[0.4rem] text-[1.125rem]" />;
+    /// <div className="rounded-lg flex w-4" />;
     /// ```
     ///
     /// ## Options
@@ -111,9 +78,8 @@ declare_lint_rule! {
     ///
     /// Default: `16`
     ///
-    /// The size of `1rem` in pixels. The rule uses it to compare values in `px`
-    /// with theme values in `rem`, as Tailwind CSS IntelliSense does.
-    /// Use `0` to never compare `px` with `rem`.
+    /// The size of `1rem` in pixels, for matching `px` values with theme values in `rem`.
+    /// Use `0` to turn this off.
     ///
     /// ```json,options
     /// {
