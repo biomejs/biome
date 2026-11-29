@@ -459,12 +459,18 @@ pub(crate) trait CommandRunner {
         // Using `--config-path`, users can point to a (root) config file that
         // is not actually at the root of the project. So between the working
         // directory and configuration directory, we use whichever one is higher
-        // up in the file system.
+        // up in the file system. A configuration directory that doesn't contain
+        // the working directory, such as the user configuration directory or a
+        // `--config-path` elsewhere, isn't higher up: using it as the project
+        // root would leave the processed files outside the project.
         let project_dir = if root_configuration_dir.starts_with(&working_dir) {
             &working_dir
-        } else {
+        } else if working_dir.starts_with(&root_configuration_dir) {
             loaded_location = LoadedLocation::InProject;
             &root_configuration_dir
+        } else {
+            loaded_location = LoadedLocation::InProject;
+            &working_dir
         };
         if !loaded_location.is_in_project() {
             let config_file_path = config_file_path
