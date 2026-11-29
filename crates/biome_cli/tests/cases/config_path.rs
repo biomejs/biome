@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
+use crate::{run_cli, run_cli_with_dyn_fs};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::Utf8Path;
 
 #[test]
@@ -150,4 +150,58 @@ fn raises_an_error_for_no_configuration_file_found() {
         console,
         result,
     ));
+}
+
+#[test]
+fn applies_parser_options_from_absolute_external_config_path() {
+    let mut project_fs = TemporaryFs::new("applies_parser_options_from_abs_ext_project");
+    let mut external_cfg_fs = TemporaryFs::new("applies_parser_options_from_abs_ext_cfg");
+
+    let css_path = project_fs.create_file("a.css", ".a {\n\t@apply flex;\n}\n");
+    let top_level_cfg = external_cfg_fs.create_file(
+        "biome.json",
+        r#"{ "css": { "parser": { "tailwindDirectives": true } } }"#,
+    );
+
+    let mut console = BufferConsole::default();
+    let result = run_cli_with_dyn_fs(
+        Box::new(project_fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "format",
+                "--config-path",
+                top_level_cfg.as_str(),
+                css_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(
+        result.is_ok(),
+        "top-level parser options from external absolute config failed: {result:?}"
+    );
+
+    let overrides_cfg = external_cfg_fs.create_file(
+        "overrides.json",
+        r#"{ "overrides": [{ "includes": ["**/*.css"], "css": { "parser": { "tailwindDirectives": true } } }] }"#,
+    );
+    let mut override_console = BufferConsole::default();
+    let override_result = run_cli_with_dyn_fs(
+        Box::new(project_fs.create_os()),
+        &mut override_console,
+        Args::from(
+            [
+                "format",
+                "--config-path",
+                overrides_cfg.as_str(),
+                css_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(
+        override_result.is_ok(),
+        "override parser options from external absolute config failed: {override_result:?}"
+    );
 }
