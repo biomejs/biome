@@ -3692,6 +3692,11 @@ export interface Nursery {
 	 */
 	noUnsafeIframeSandbox?: NoUnsafeIframeSandboxConfiguration;
 	/**
+	 * Disallow accessing members of a value typed as any.
+	 * See https://biomejs.dev/linter/rules/no-unsafe-member-access
+	 */
+	noUnsafeMemberAccess?: NoUnsafeMemberAccessConfiguration;
+	/**
 	 * Disallow + operations with operands that are known to be unsafe.
 	 * See https://biomejs.dev/linter/rules/no-unsafe-plus-operands
 	 */
@@ -7188,6 +7193,8 @@ export type NoUnresolvedDefaultImportConfiguration =
 	RulePlainConfiguration | RuleWithNoUnresolvedDefaultImportOptions;
 export type NoUnsafeIframeSandboxConfiguration =
 	RulePlainConfiguration | RuleWithNoUnsafeIframeSandboxOptions;
+export type NoUnsafeMemberAccessConfiguration =
+	RulePlainConfiguration | RuleWithNoUnsafeMemberAccessOptions;
 export type NoUnsafePlusOperandsConfiguration =
 	RulePlainConfiguration | RuleWithNoUnsafePlusOperandsOptions;
 export type NoUnsafeReturnConfiguration =
@@ -10267,6 +10274,10 @@ export interface RuleWithNoUnresolvedDefaultImportOptions {
 export interface RuleWithNoUnsafeIframeSandboxOptions {
 	level: RulePlainConfiguration;
 	options?: NoUnsafeIframeSandboxOptions;
+}
+export interface RuleWithNoUnsafeMemberAccessOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnsafeMemberAccessOptions;
 }
 export interface RuleWithNoUnsafePlusOperandsOptions {
 	level: RulePlainConfiguration;
@@ -14031,6 +14042,7 @@ export type NoUnreadableForOfExpressionOptions = {};
 export type NoUnreadableIifeOptions = {};
 export type NoUnresolvedDefaultImportOptions = {};
 export type NoUnsafeIframeSandboxOptions = {};
+export type NoUnsafeMemberAccessOptions = {};
 export type NoUnsafePlusOperandsOptions = {};
 export type NoUnsafeReturnOptions = {};
 export type NoUnsafeSqliteInterpolationOptions = {};
@@ -16478,6 +16490,7 @@ export type Category =
 	| "lint/nursery/noUnreadableIife"
 	| "lint/nursery/noUnresolvedDefaultImport"
 	| "lint/nursery/noUnsafeIframeSandbox"
+	| "lint/nursery/noUnsafeMemberAccess"
 	| "lint/nursery/noUnsafePlusOperands"
 	| "lint/nursery/noUnsafeReturn"
 	| "lint/nursery/noUnsafeSqliteInterpolation"
