@@ -23,8 +23,8 @@ use biome_unicode_table::{Dispatch, lookup_byte};
 use smallvec::SmallVec;
 
 use crate::tailwind_v4::{
-    CanonicalContext, TailwindDesignSystem, TypeHint, UtilityRewriteKind, canonical_utility, modifies_color_opacity,
-    redundant_type_hint,
+    CanonicalContext, TailwindDesignSystem, TypeHint, UtilityRewriteKind, canonical_utility,
+    modifies_color_opacity, redundant_type_hint,
 };
 
 /// A class that has a shorter form generating the same CSS, and the part of
@@ -576,9 +576,7 @@ mod tests {
         canonical_classes(&root.candidates(), &context(design, 16.0))
             .iter()
             .filter_map(|found| match &found.form {
-                CanonicalForm::Utility(_, kind) => {
-                    Some((fix(found), *kind))
-                }
+                CanonicalForm::Utility(_, kind) => Some((fix(found), *kind)),
                 _ => None,
             })
             .collect()
@@ -758,7 +756,9 @@ mod tests {
             canonical_classes(&root.candidates(), &context)
                 .into_iter()
                 .filter_map(|class| match class.form {
-                    CanonicalForm::Utility(utility, _) => Some(utility.syntax().text_trimmed().to_string()),
+                    CanonicalForm::Utility(utility, _) => {
+                        Some(utility.syntax().text_trimmed().to_string())
+                    }
                     _ => None,
                 })
                 .collect::<Vec<_>>()
@@ -784,7 +784,7 @@ mod tests {
     }
 
     #[test]
-    fn inline_theme_variables_have_unsafe_forms() {
+    fn inline_theme_variables_have_forms() {
         use UtilityRewriteKind::*;
         let mut design = TailwindDesignSystem::default();
         design.add_theme_variable("--color-primary", "var(--primary)");

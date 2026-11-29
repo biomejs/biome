@@ -5,7 +5,6 @@ use biome_analyze::{
     declare_lint_rule,
 };
 use biome_console::markup;
-use biome_diagnostics::Applicability;
 use biome_html_syntax::HtmlAttribute;
 use biome_project_layout::ProjectLayout;
 use biome_rowan::{AstNode, BatchMutationExt};
@@ -40,7 +39,7 @@ declare_lint_rule! {
     /// | `[display:flex]`, `[width:10vw]` | `flex`, `w-[10vw]` |
     ///
     /// Arbitrary values that match a theme value, such as `rounded-[0.5rem]` for `rounded-lg`,
-    /// get an unsafe fix, because the shorter form reads the theme variable instead.
+    /// are replaced with the theme utility.
     ///
     /// ## Examples
     ///
@@ -187,15 +186,15 @@ impl Rule for UseTailwindCanonicalClasses {
                 "Tailwind CSS generates the same CSS for the shorter form."
             }),
             CanonicalForm::Utility(_, UtilityRewriteKind::ThemeValue) => diagnostic.note(markup! {
-                "Your theme defines this value, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value."
+                "Your theme defines this value, as a theme key or as a multiple of the spacing scale."
             }),
             CanonicalForm::Utility(_, UtilityRewriteKind::InlineVariable) => diagnostic.note(markup! {
-                "Your stylesheet declares this theme variable in "<Emphasis>"@theme inline"</Emphasis>" or "<Emphasis>"@theme reference"</Emphasis>", so the shorter form writes its value in place of the variable, or as a fallback of it, and the CSS can differ where the variable has another value."
+                "Your stylesheet declares this theme variable in "<Emphasis>"@theme inline"</Emphasis>" or "<Emphasis>"@theme reference"</Emphasis>", so the shorter form uses its value."
             }),
             CanonicalForm::Utility(_, UtilityRewriteKind::RootFontSize) => {
                 let root_font_size = ctx.options().root_font_size();
                 diagnostic.note(markup! {
-                    "Your theme defines this value at a root font size of "{root_font_size}"px, as a theme key or as a multiple of the spacing scale. The shorter form takes it from the theme, so the CSS can differ where a theme variable has another value or the root font size differs."
+                    "Your theme defines this value at a root font size of "{root_font_size}"px, as a theme key or as a multiple of the spacing scale."
                 })
             }
         };
@@ -208,18 +207,9 @@ impl Rule for UseTailwindCanonicalClasses {
         let fixed = auto_fix(class)?.commit().to_string();
         let mut mutation = ctx.root().begin();
         apply_fixed_class_string(&mut mutation, ctx.query().node(), &fixed)?;
-        let applicability = match class.form {
-            CanonicalForm::Utility(
-                _,
-                UtilityRewriteKind::ThemeValue
-                | UtilityRewriteKind::RootFontSize
-                | UtilityRewriteKind::InlineVariable,
-            ) => Applicability::MaybeIncorrect,
-            _ => ctx.metadata().applicability(),
-        };
         Some(RuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
-            applicability,
+            ctx.metadata().applicability(),
             markup! { "Use the shorter form." }.to_owned(),
             mutation,
         ))
