@@ -1,0 +1,585 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidUtilities.jsx
+---
+# Input
+```jsx
+// should generate diagnostics
+<div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+<div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+<div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+<div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+<div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+<div className="w-[16px] [border-radius:8px]" />;
+<div className="bg-[theme(--color-red-500)]" />;
+
+```
+
+# Diagnostics
+```
+invalidUtilities.jsx:2:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class rounded-(--radius-lg) has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 │ <div·className="rounded-(--radius-lg)·bg-[var(--color-red-500)]"·/>;
+      │                         ----------  -                               
+
+```
+
+```
+invalidUtilities.jsx:3:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[calc(var(--spacing)*4)] has a shorter form.
+  
+    1 │ // should generate diagnostics
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+  > 3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    3 │ <div·className="w-[calc(var(--spacing)*4)]·hover:p-[calc(var(--spacing)_*_2.5)]!"·/>;
+      │                   --------------------- --                                           
+
+```
+
+```
+invalidUtilities.jsx:3:44 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class hover:p-[calc(var(--spacing)_*_2.5)]! has a shorter form.
+  
+    1 │ // should generate diagnostics
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+  > 3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+      │                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use hover:p-2.5! instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2 2 │   <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3   │ - <div·className="w-[calc(var(--spacing)*4)]·hover:p-[calc(var(--spacing)_*_2.5)]!"·/>;
+      3 │ + <div·className="w-[calc(var(--spacing)*4)]·hover:p-2.5!"·/>;
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:4:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class z-[10] has a shorter form.
+  
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+  > 4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+      │                 ^^^^^^
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use z-10 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 │ <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-[100%]·shrink-[1]"·/>;
+      │                   -  -                                                   
+
+```
+
+```
+invalidUtilities.jsx:4:24 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class aspect-[4/3] has a shorter form.
+  
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+  > 4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+      │                        ^^^^^^^^^^^^
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use aspect-4/3 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 │ <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-[100%]·shrink-[1]"·/>;
+      │                               -   -                                      
+
+```
+
+```
+invalidUtilities.jsx:4:37 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class border-[2px] has a shorter form.
+  
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+  > 4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+      │                                     ^^^^^^^^^^^^
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use border-2 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 2 │   <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4   │ - <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-[100%]·shrink-[1]"·/>;
+      4 │ + <div·className="z-[10]·aspect-[4/3]·border-2·w-[100%]·shrink-[1]"·/>;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:4:50 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[100%] has a shorter form.
+  
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+  > 4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+      │                                                  ^^^^^^^^
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-full instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    2 2 │   <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4   │ - <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-[100%]·shrink-[1]"·/>;
+      4 │ + <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-full·shrink-[1]"·/>;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:4:59 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class shrink-[1] has a shorter form.
+  
+    2 │ <div className="rounded-(--radius-lg) bg-[var(--color-red-500)]" />;
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+  > 4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+      │                                                           ^^^^^^^^^^
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use shrink instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 │ <div·className="z-[10]·aspect-[4/3]·border-[2px]·w-[100%]·shrink-[1]"·/>;
+      │                                                                 ----     
+
+```
+
+```
+invalidUtilities.jsx:5:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [display:flex] has a shorter form.
+  
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+  > 5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+      │                 ^^^^^^^^^^^^^^
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5   │ - <div·className="[display:flex]·md:[position:absolute]·[width:10vw]·[width:var(--size)]"·/>;
+      5 │ + <div·className="flex·md:[position:absolute]·[width:10vw]·[width:var(--size)]"·/>;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:5:32 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class md:[position:absolute] has a shorter form.
+  
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+  > 5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+      │                                ^^^^^^^^^^^^^^^^^^^^^^
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use md:absolute instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5   │ - <div·className="[display:flex]·md:[position:absolute]·[width:10vw]·[width:var(--size)]"·/>;
+      5 │ + <div·className="[display:flex]·md:absolute·[width:10vw]·[width:var(--size)]"·/>;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:5:55 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [width:10vw] has a shorter form.
+  
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+  > 5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+      │                                                       ^^^^^^^^^^^^
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-[10vw] instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5   │ - <div·className="[display:flex]·md:[position:absolute]·[width:10vw]·[width:var(--size)]"·/>;
+      5 │ + <div·className="[display:flex]·md:[position:absolute]·w-[10vw]·[width:var(--size)]"·/>;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:5:68 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [width:var(--size)] has a shorter form.
+  
+    3 │ <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+  > 5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+      │                                                                    ^^^^^^^^^^^^^^^^^^^
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use w-(--size) instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    3 3 │   <div className="w-[calc(var(--spacing)*4)] hover:p-[calc(var(--spacing)_*_2.5)]!" />;
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5   │ - <div·className="[display:flex]·md:[position:absolute]·[width:10vw]·[width:var(--size)]"·/>;
+      5 │ + <div·className="[display:flex]·md:[position:absolute]·[width:10vw]·w-(--size)"·/>;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:6:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class rounded-[0.5rem] has a shorter form.
+  
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  > 6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+      │                 ^^^^^^^^^^^^^^^^
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6   │ - <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+      6 │ + <div·className="rounded-lg·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:6:34 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[#000] has a shorter form.
+  
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  > 6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+      │                                  ^^^^^^^^^
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use bg-black instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6   │ - <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+      6 │ + <div·className="rounded-[0.5rem]·bg-black·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:6:44 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class font-[700] has a shorter form.
+  
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  > 6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+      │                                            ^^^^^^^^^^
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use font-bold instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6   │ - <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+      6 │ + <div·className="rounded-[0.5rem]·bg-[#000]·font-bold·w-[1rem]·text-[#fff]/50"·/>;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:6:55 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[1rem] has a shorter form.
+  
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  > 6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+      │                                                       ^^^^^^^^
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6   │ - <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+      6 │ + <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-4·text-[#fff]/50"·/>;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:6:64 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class text-[#fff]/50 has a shorter form.
+  
+    4 │ <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+  > 6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+      │                                                                ^^^^^^^^^^^^^^
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use text-white/50 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    4 4 │   <div className="z-[10] aspect-[4/3] border-[2px] w-[100%] shrink-[1]" />;
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6   │ - <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-[#fff]/50"·/>;
+      6 │ + <div·className="rounded-[0.5rem]·bg-[#000]·font-[700]·w-[1rem]·text-white/50"·/>;
+    7 7 │   <div className="w-[16px] [border-radius:8px]" />;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+  
+
+```
+
+```
+invalidUtilities.jsx:7:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[16px] has a shorter form.
+  
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  > 7 │ <div className="w-[16px] [border-radius:8px]" />;
+      │                 ^^^^^^^^
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+    9 │ 
+  
+  i Your theme defines this value at a root font size of 16px, as a theme key or as a multiple of the spacing scale.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7   │ - <div·className="w-[16px]·[border-radius:8px]"·/>;
+      7 │ + <div·className="w-4·[border-radius:8px]"·/>;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+    9 9 │   
+  
+
+```
+
+```
+invalidUtilities.jsx:7:26 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [border-radius:8px] has a shorter form.
+  
+    5 │ <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+  > 7 │ <div className="w-[16px] [border-radius:8px]" />;
+      │                          ^^^^^^^^^^^^^^^^^^^
+    8 │ <div className="bg-[theme(--color-red-500)]" />;
+    9 │ 
+  
+  i Your theme defines this value at a root font size of 16px, as a theme key or as a multiple of the spacing scale.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    5 5 │   <div className="[display:flex] md:[position:absolute] [width:10vw] [width:var(--size)]" />;
+    6 6 │   <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7   │ - <div·className="w-[16px]·[border-radius:8px]"·/>;
+      7 │ + <div·className="w-[16px]·rounded-lg"·/>;
+    8 8 │   <div className="bg-[theme(--color-red-500)]" />;
+    9 9 │   
+  
+
+```
+
+```
+invalidUtilities.jsx:8:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[theme(--color-red-500)] has a shorter form.
+  
+    6 │ <div className="rounded-[0.5rem] bg-[#000] font-[700] w-[1rem] text-[#fff]/50" />;
+    7 │ <div className="w-[16px] [border-radius:8px]" />;
+  > 8 │ <div className="bg-[theme(--color-red-500)]" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    9 │ 
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use bg-red-500 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    8 │ <div·className="bg-[theme(--color-red-500)]"·/>;
+      │                    ---------------       --     
+
+```

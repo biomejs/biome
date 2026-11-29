@@ -16,6 +16,9 @@
   "devDependencies": {
     "@types/node": "24.13.6",
     "read-package-up": "12.0.0",
+    "tailwindcss-4.0": "npm:tailwindcss@4.0.0",
+    "tailwindcss-4.1": "npm:tailwindcss@4.1.0",
+    "tailwindcss-4.2": "npm:tailwindcss@4.2.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3"
   }

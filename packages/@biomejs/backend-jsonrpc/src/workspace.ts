@@ -4475,7 +4475,7 @@ export interface Nursery {
 	 */
 	useSvelteStoreInitialValue?: UseSvelteStoreInitialValueConfiguration;
 	/**
-	 * Succinct description of the rule.
+	 * Enforce the shortest form of Tailwind CSS classes that have several equivalent spellings.
 	 * See https://biomejs.dev/linter/rules/use-tailwind-canonical-classes
 	 */
 	useTailwindCanonicalClasses?: UseTailwindCanonicalClassesConfiguration;
@@ -11752,6 +11752,10 @@ export interface RuleWithUseSvelteStoreInitialValueOptions {
 	options?: UseSvelteStoreInitialValueOptions;
 }
 export interface RuleWithUseTailwindCanonicalClassesOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: UseTailwindCanonicalClassesOptions;
 }
@@ -14940,7 +14944,13 @@ export type UseSvelteReactiveClassesOptions = {};
 export type UseSvelteRequireEachKeyOptions = {};
 export type UseSvelteShorthandDirectiveOptions = {};
 export type UseSvelteStoreInitialValueOptions = {};
-export type UseTailwindCanonicalClassesOptions = {};
+export interface UseTailwindCanonicalClassesOptions {
+	/**
+	 * The size of `1rem` in pixels, used to compare values in `px` with theme values in `rem`
+	 * (default: 16). Use `0` to never compare `px` with `rem`.
+	 */
+	rootFontSize?: number;
+}
 export type UseTailwindShorthandClassesOptions = {};
 export type UseTailwindSortedClassesOptions = {};
 export type UseTailwindStaticClassStringsOptions = {};

@@ -433,3 +433,70 @@ export const b = <div className="enter-legacy" />;
         result,
     ));
 }
+
+#[test]
+fn use_tailwind_canonical_classes_reads_stylesheet_theme() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("use_tailwind_canonical_classes_reads_stylesheet_theme");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "./src/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindCanonicalClasses": "error" } } }
+}"#,
+    );
+    // `--spacing` makes `w-[8px]` a multiple of the spacing scale, `--radius-lg`
+    // no longer holds `0.5rem`, `--color-black` was removed, and `bg-primary`
+    // doesn't read the inline `--color-primary` as written, nor `rounded-pill` the
+    // `--radius-pill` of `@theme reference`.
+    fs.create_file(
+        "src/app.css",
+        r#"@import "tailwindcss";
+
+@theme {
+    --spacing: 4px;
+    --radius-lg: 1.1rem;
+    --radius-card: 0.5rem;
+    --color-black: initial;
+}
+
+@theme inline {
+    --color-primary: var(--primary);
+}
+
+@theme reference {
+    --radius-pill: 9999px;
+}
+"#,
+    );
+    fs.create_file(
+        "src/App.jsx",
+        r#"export const spacing = <div className="w-[8px]" />;
+export const radius = <div className="rounded-[0.5rem] rounded-(--radius-lg)" />;
+export const removed = <div className="bg-[#000]" />;
+export const inline = <div className="bg-(--color-primary) rounded-(--radius-pill)" />;
+"#,
+    );
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindCanonicalClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "use_tailwind_canonical_classes_reads_stylesheet_theme",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}

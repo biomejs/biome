@@ -538,7 +538,9 @@ pub(crate) fn redundant_type_hint(
 
 /// Returns the type named by the hint of `arbitrary` and the range of the hint
 /// including its `:`, such as `color:` in `[color:red]`.
-fn arbitrary_type_hint(arbitrary: &TwArbitraryValue) -> Option<(CssDataType, TextRange)> {
+pub(super) fn arbitrary_type_hint(
+    arbitrary: &TwArbitraryValue,
+) -> Option<(CssDataType, TextRange)> {
     let mut components = arbitrary.value().iter();
     let AnyCssGenericComponentValue::AnyCssValue(AnyCssValue::CssIdentifier(name)) =
         components.next()?
@@ -589,7 +591,7 @@ fn value_without_type_hint(
 /// Returns the named and arbitrary branches of the built-in functional
 /// utility `base`, or of its negative form, or `None` when Tailwind has no
 /// such utility.
-fn utility_branches(
+pub(super) fn utility_branches(
     base: &str,
     is_negative: bool,
 ) -> Option<(&'static [NamedBranch], &'static [ArbitraryBranch])> {
@@ -879,7 +881,7 @@ fn named_value_type_matches(
 /// Look up `base-value` in `STATIC_UTILITIES` without allocating,
 /// reassembling the name in a stack buffer sized for the longest static
 /// utility name (`font-stretch-ultra-condensed`, 28 bytes).
-fn joined_static_entry(base: &str, value: &str) -> Option<&'static UtilityEntry> {
+pub(super) fn joined_static_entry(base: &str, value: &str) -> Option<&'static UtilityEntry> {
     const LONGEST_STATIC_NAME: usize = 32;
     let len = base.len() + 1 + value.len();
     if len > LONGEST_STATIC_NAME {
@@ -915,7 +917,7 @@ fn resolve_named_branch(
 
 /// Returns the branch that places a named value, as [resolve_named_branch]
 /// does, or `None` when no branch accepts the value and the modifier.
-fn match_named_branch(
+pub(super) fn match_named_branch(
     branches: &[NamedBranch],
     value: &AnyTwValue,
     modifier: Option<&AnyTwModifier>,
@@ -1039,7 +1041,7 @@ fn resolve_arbitrary_branch(
 /// Returns the branch that places an arbitrary value, as
 /// [resolve_arbitrary_branch] does, or `None` when no branch accepts the
 /// value and the modifier.
-fn match_arbitrary_branch(
+pub(super) fn match_arbitrary_branch(
     branches: &[ArbitraryBranch],
     list: &CssGenericComponentValueList,
     modifier: Option<&AnyTwModifier>,

@@ -1,0 +1,63 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidRootFontSize.jsx
+---
+# Input
+```jsx
+// should generate diagnostics
+<div className="w-[10px] rounded-[0.5rem]" />;
+
+```
+
+# Diagnostics
+```
+invalidRootFontSize.jsx:2:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class w-[10px] has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="w-[10px] rounded-[0.5rem]" />;
+      │                 ^^^^^^^^
+    3 │ 
+  
+  i Your theme defines this value at a root font size of 10px, as a theme key or as a multiple of the spacing scale.
+  
+  i Use w-4 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2   │ - <div·className="w-[10px]·rounded-[0.5rem]"·/>;
+      2 │ + <div·className="w-4·rounded-[0.5rem]"·/>;
+    3 3 │   
+  
+
+```
+
+```
+invalidRootFontSize.jsx:2:26 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class rounded-[0.5rem] has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="w-[10px] rounded-[0.5rem]" />;
+      │                          ^^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use rounded-lg instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2   │ - <div·className="w-[10px]·rounded-[0.5rem]"·/>;
+      2 │ + <div·className="w-[10px]·rounded-lg"·/>;
+    3 3 │   
+  
+
+```

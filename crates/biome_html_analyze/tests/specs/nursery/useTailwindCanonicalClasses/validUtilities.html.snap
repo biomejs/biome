@@ -1,0 +1,10 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: validUtilities.html
+---
+# Input
+```html
+<!-- should not generate diagnostics -->
+<div class="rounded-lg w-4 z-10 flex rounded-[0.4rem] text-[1.125rem]"></div>
+
+```

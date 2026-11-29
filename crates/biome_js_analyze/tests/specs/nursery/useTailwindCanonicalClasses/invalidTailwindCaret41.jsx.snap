@@ -1,0 +1,89 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidTailwindCaret41.jsx
+---
+# Input
+```jsx
+// should generate diagnostics
+<div className="[overflow-wrap:break-word] [display:flex] bg-[oklch(63.7%_0.237_25.331)]" />;
+
+```
+
+# Diagnostics
+```
+invalidTailwindCaret41.jsx:2:17 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [overflow-wrap:break-word] has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="[overflow-wrap:break-word] [display:flex] bg-[oklch(63.7%_0.237_25.331)]" />;
+      │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use wrap-break-word instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2   │ - <div·className="[overflow-wrap:break-word]·[display:flex]·bg-[oklch(63.7%_0.237_25.331)]"·/>;
+      2 │ + <div·className="wrap-break-word·[display:flex]·bg-[oklch(63.7%_0.237_25.331)]"·/>;
+    3 3 │   
+  
+
+```
+
+```
+invalidTailwindCaret41.jsx:2:44 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class [display:flex] has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="[overflow-wrap:break-word] [display:flex] bg-[oklch(63.7%_0.237_25.331)]" />;
+      │                                            ^^^^^^^^^^^^^^
+    3 │ 
+  
+  i Tailwind CSS generates the same CSS for the shorter form.
+  
+  i Use flex instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2   │ - <div·className="[overflow-wrap:break-word]·[display:flex]·bg-[oklch(63.7%_0.237_25.331)]"·/>;
+      2 │ + <div·className="[overflow-wrap:break-word]·flex·bg-[oklch(63.7%_0.237_25.331)]"·/>;
+    3 3 │   
+  
+
+```
+
+```
+invalidTailwindCaret41.jsx:2:59 lint/nursery/useTailwindCanonicalClasses  FIXABLE  ━━━━━━━━━━━━━━━━━
+
+  i The Tailwind CSS class bg-[oklch(63.7%_0.237_25.331)] has a shorter form.
+  
+    1 │ // should generate diagnostics
+  > 2 │ <div className="[overflow-wrap:break-word] [display:flex] bg-[oklch(63.7%_0.237_25.331)]" />;
+      │                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i Your theme defines this value, as a theme key or as a multiple of the spacing scale.
+  
+  i Use bg-red-500 instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Use the shorter form.
+  
+    1 1 │   // should generate diagnostics
+    2   │ - <div·className="[overflow-wrap:break-word]·[display:flex]·bg-[oklch(63.7%_0.237_25.331)]"·/>;
+      2 │ + <div·className="[overflow-wrap:break-word]·[display:flex]·bg-red-500"·/>;
+    3 3 │   
+  
+
+```
