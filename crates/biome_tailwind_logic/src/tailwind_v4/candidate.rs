@@ -403,15 +403,7 @@ fn built_in_placement(
     }
 }
 
-/// Whether Tailwind applies the modifier of `candidate` as the opacity of a
-/// color, as it does for `bg-red-500/50` and `[color:red]/50`. Tailwind then
-/// reads a bare number `N` after the `/` as `N%`, and leaves the color as it is
-/// for an opacity of `100%`.
-///
-/// Returns `false` for other kinds of modifiers, such as the line height in
-/// `text-lg/7` and the shadow opacity in `shadow-lg/50`, for a value that
-/// isn't plainly a color, such as `bg-[var(--brand)]/50`, and for utilities
-/// declared in the user's stylesheet.
+/// Whether the modifier of `candidate` sets the opacity of a color, as in `bg-red-500/50`.
 pub(crate) fn modifies_color_opacity(
     candidate: &TwFullCandidate,
     design: &TailwindDesignSystem,
@@ -460,14 +452,8 @@ fn functional_modifies_color_opacity(
     })
 }
 
-/// Returns the range of the type hint of `candidate`, such as `color:` in
-/// `bg-[color:red]` or `bg-(color:--brand)`, when Tailwind generates the same
-/// CSS without it.
-///
-/// A hint is only needed when Tailwind would read the value as another type
-/// without it. The check is conservative: it keeps the hint when the value
-/// also has the type of a branch of the utility that sets other properties,
-/// and when the type of the value can't be told, as for most `var()` values.
+/// Returns the range of the type hint in `candidate`, such as `color:` in
+/// `bg-[color:red]`, when Tailwind generates the same CSS without it.
 pub(crate) fn redundant_type_hint(
     candidate: &TwFullCandidate,
     design: &TailwindDesignSystem,
