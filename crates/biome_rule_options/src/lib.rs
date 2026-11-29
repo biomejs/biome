@@ -737,6 +737,7 @@ pub mod use_package_json_valid_engines;
 pub mod use_package_json_valid_license;
 pub mod use_parse_int_radix;
 pub mod use_playwright_valid_describe_callback;
+pub mod use_promise_param_names;
 pub mod use_promise_reject_errors;
 pub mod use_qwik_classlist;
 pub mod use_qwik_loader_location;

@@ -3428,6 +3428,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     result.push(("correctness", "usePlaywrightValidDescribeCallback", TypeId::of::<biome_rule_options::use_playwright_valid_describe_callback::UsePlaywrightValidDescribeCallbackOptions>()));
     result.push((
         "nursery",
+        "usePromiseParamNames",
+        TypeId::of::<biome_rule_options::use_promise_param_names::UsePromiseParamNamesOptions>(),
+    ));
+    result.push((
+        "nursery",
         "usePromiseRejectErrors",
         TypeId::of::<biome_rule_options::use_promise_reject_errors::UsePromiseRejectErrorsOptions>(
         ),

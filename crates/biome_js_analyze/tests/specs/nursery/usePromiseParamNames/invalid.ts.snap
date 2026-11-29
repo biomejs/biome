@@ -1,0 +1,52 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+new Promise<void>(function (this: unknown, reject) {});
+new Promise<number>((ok: (value: number) => void) => {});
+
+```
+
+# Diagnostics
+```
+invalid.ts:2:44 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The first parameter of the function passed to new Promise() is named reject.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ new Promise<void>(function (this: unknown, reject) {});
+      │                                            ^^^^^^
+    3 │ new Promise<number>((ok: (value: number) => void) => {});
+    4 │ 
+  
+  i This parameter completes the Promise with a value. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to resolve.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:3:22 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The first parameter of the function passed to new Promise() is named ok.
+  
+    1 │ /* should generate diagnostics */
+    2 │ new Promise<void>(function (this: unknown, reject) {});
+  > 3 │ new Promise<number>((ok: (value: number) => void) => {});
+      │                      ^^
+    4 │ 
+  
+  i This parameter completes the Promise with a value. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to resolve.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
