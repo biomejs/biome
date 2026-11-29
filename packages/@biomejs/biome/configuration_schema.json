@@ -11983,6 +11983,13 @@
 						{ "type": "null" }
 					]
 				},
+				"usePackageJsonValidOs": {
+					"description": "Require the os field in package.json to be a valid list of operating systems.\nSee https://biomejs.dev/linter/rules/use-package-json-valid-os",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePackageJsonValidOsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"usePromiseParamNames": {
 					"description": "Enforce standard names for the parameters of the function passed to new Promise().\nSee https://biomejs.dev/linter/rules/use-promise-param-names",
 					"anyOf": [
@@ -21092,6 +21099,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUsePackageJsonValidOsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePackageJsonValidOsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseParseIntRadixOptions": {
 			"type": "object",
 			"properties": {
@@ -27430,6 +27446,16 @@
 			]
 		},
 		"UsePackageJsonValidLicenseOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UsePackageJsonValidOsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePackageJsonValidOsOptions" }
+			]
+		},
+		"UsePackageJsonValidOsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},

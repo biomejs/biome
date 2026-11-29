@@ -1,0 +1,13 @@
+{
+	"name": "my-package",
+	"os": [
+		"aix",
+		"android",
+		"darwin",
+		"freebsd",
+		"linux",
+		"openbsd",
+		"sunos",
+		"win32"
+	]
+}
