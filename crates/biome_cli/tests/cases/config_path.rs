@@ -181,3 +181,37 @@ fn applies_parser_options_from_absolute_config_path_outside_working_directory() 
 
     assert!(result.is_ok(), "run_cli returned {result:?}\n{console:#?}");
 }
+
+/// A relative path in a configuration file outside the working directory still
+/// starts from the folder of the configuration file.
+#[test]
+fn resolves_relative_paths_from_absolute_config_path_outside_working_directory() {
+    let mut fs = TemporaryFs::new("resolves_relative_paths_from_absolute_config_path");
+    let config_path = fs.create_file(
+        "external/biome.json",
+        r#"{ "tailwind": { "stylesheet": "./theme.css" } }"#,
+    );
+    fs.create_file("external/theme.css", "@theme {\n\t--color-brand: red;\n}\n");
+    fs.append_to_working_directory("project");
+    let css_path = fs.create_file("a.css", ".a {\n\t@apply flex;\n}\n");
+
+    let mut console = BufferConsole::default();
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "format",
+                &format!("--config-path={config_path}"),
+                css_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}\n{console:#?}");
+    assert!(
+        !format!("{console:?}").contains("stylesheet"),
+        "the stylesheet should be found next to the configuration file\n{console:#?}"
+    );
+}
