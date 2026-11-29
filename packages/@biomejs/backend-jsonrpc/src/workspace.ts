@@ -4459,6 +4459,11 @@ export interface Nursery {
 	 */
 	usePackageJsonValidLicense?: UsePackageJsonValidLicenseConfiguration;
 	/**
+	 * Enforce standard names for the parameters of the function passed to new Promise().
+	 * See https://biomejs.dev/linter/rules/use-promise-param-names
+	 */
+	usePromiseParamNames?: UsePromiseParamNamesConfiguration;
+	/**
 	 * Require Error objects as Promise rejection reasons.
 	 * See https://biomejs.dev/linter/rules/use-promise-reject-errors
 	 */
@@ -7917,6 +7922,9 @@ export type UsePackageJsonValidEnginesConfiguration =
 export type UsePackageJsonValidLicenseConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUsePackageJsonValidLicenseOptions;
+export type UsePromiseParamNamesConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUsePromiseParamNamesOptions;
 export type UsePromiseRejectErrorsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUsePromiseRejectErrorsOptions;
@@ -11846,6 +11854,10 @@ export interface RuleWithUsePackageJsonValidLicenseOptions {
 	level: RulePlainConfiguration;
 	options?: UsePackageJsonValidLicenseOptions;
 }
+export interface RuleWithUsePromiseParamNamesOptions {
+	level: RulePlainConfiguration;
+	options?: UsePromiseParamNamesOptions;
+}
 export interface RuleWithUsePromiseRejectErrorsOptions {
 	level: RulePlainConfiguration;
 	options?: UsePromiseRejectErrorsOptions;
@@ -15128,6 +15140,22 @@ export type UsePackageJsonEnginesOptions = {};
 export type UsePackageJsonValidCpuOptions = {};
 export type UsePackageJsonValidEnginesOptions = {};
 export type UsePackageJsonValidLicenseOptions = {};
+export interface UsePromiseParamNamesOptions {
+	/**
+	 * Names allowed for the second parameter of the function passed to `new Promise()`.
+	 * Each name is also allowed with a leading underscore.
+	 *
+	 * Default: `["reject"]`
+	 */
+	rejectNames?: string[];
+	/**
+	 * Names allowed for the first parameter of the function passed to `new Promise()`.
+	 * Each name is also allowed with a leading underscore.
+	 *
+	 * Default: `["resolve"]`
+	 */
+	resolveNames?: string[];
+}
 export type UsePromiseRejectErrorsOptions = {};
 export interface UseReactCompilerOptions {
 	/**
@@ -17085,10 +17113,10 @@ export type Category =
 	| "lint/nursery/noVueBooleanDefault"
 	| "lint/nursery/noVueChildContent"
 	| "lint/nursery/noVueComputedPropertiesInData"
+	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueContentOutsideBlock"
 	| "lint/nursery/noVueDefineModelDefault"
 	| "lint/nursery/noVueDeprecatedConfigKeyCodes"
-	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueDeprecatedDeleteSet"
 	| "lint/nursery/noVueDeprecatedDestroyedLifecycle"
 	| "lint/nursery/noVueDeprecatedEventsApi"
@@ -17227,6 +17255,7 @@ export type Category =
 	| "lint/nursery/usePackageJsonValidCpu"
 	| "lint/nursery/usePackageJsonValidEngines"
 	| "lint/nursery/usePackageJsonValidLicense"
+	| "lint/nursery/usePromiseParamNames"
 	| "lint/nursery/usePromiseRejectErrors"
 	| "lint/nursery/useReactCompiler"
 	| "lint/nursery/useReactFunctionComponentDefinition"
