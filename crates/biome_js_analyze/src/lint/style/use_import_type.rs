@@ -224,7 +224,10 @@ impl Rule for UseImportType {
                             Some(NamedImportTypeFix::AddInlineTypeQualifiers(specifiers)) => {
                                 if is_default_used_as_type {
                                     if style == Style::SeparatedType {
-                                        Some(ImportTypeFix::UseSplitImportType(specifiers))
+                                        Some(ImportTypeFix::UseSplitImportType {
+                                            specifiers_requiring_type_marker: specifiers,
+                                            is_default_used_as_type,
+                                        })
                                     } else {
                                         Some(ImportTypeFix::ExtractDefaultImportType(specifiers))
                                     }
@@ -242,7 +245,10 @@ impl Rule for UseImportType {
                             }
                             Some(NamedImportTypeFix::CanSeparateType) => {
                                 if style == Style::SeparatedType {
-                                    Some(ImportTypeFix::UseSplitImportType(Box::default()))
+                                    Some(ImportTypeFix::UseSplitImportType {
+                                        specifiers_requiring_type_marker: Box::default(),
+                                        is_default_used_as_type,
+                                    })
                                 } else {
                                     None
                                 }
@@ -325,7 +331,10 @@ impl Rule for UseImportType {
                     }
                     NamedImportTypeFix::AddInlineTypeQualifiers(specifiers) => {
                         if style == Style::SeparatedType {
-                            Some(ImportTypeFix::UseSplitImportType(specifiers))
+                            Some(ImportTypeFix::UseSplitImportType {
+                                specifiers_requiring_type_marker: specifiers,
+                                is_default_used_as_type: false,
+                            })
                         } else {
                             Some(ImportTypeFix::AddTypeQualifiers(specifiers))
                         }
@@ -335,7 +344,10 @@ impl Rule for UseImportType {
                     }
                     NamedImportTypeFix::CanSeparateType => {
                         if style == Style::SeparatedType {
-                            Some(ImportTypeFix::UseSplitImportType(Box::default()))
+                            Some(ImportTypeFix::UseSplitImportType {
+                                specifiers_requiring_type_marker: Box::default(),
+                                is_default_used_as_type: false,
+                            })
                         } else {
                             None
                         }
@@ -367,7 +379,7 @@ impl Rule for UseImportType {
                 import_clause.range(),
                 "All these imports are only used as types.",
             ),
-            ImportTypeFix::UseSplitImportType(_) => RuleDiagnostic::new(
+            ImportTypeFix::UseSplitImportType { .. } => RuleDiagnostic::new(
                 rule_category!(),
                 import_clause.range(),
                 "Separate type imports from other imports.",
@@ -541,10 +553,14 @@ impl Rule for UseImportType {
                     mutation.replace_node(import_clause, new_import_clause);
                 }
             },
-            ImportTypeFix::UseSplitImportType(specifiers_requiring_type_marker) => {
+            ImportTypeFix::UseSplitImportType {
+                specifiers_requiring_type_marker,
+                is_default_used_as_type,
+            } => {
                 match import_clause {
                     AnyJsImportClause::JsImportCombinedClause(import_combined_clause) => {
-                        let type_token = Some(make::token(T![type]).with_trailing_space());
+                        let type_token = is_default_used_as_type
+                            .then(|| make::token(T![type]).with_trailing_space());
                         let Ok(AnyJsCombinedSpecifier::JsNamedImportSpecifiers(named)) =
                             import_combined_clause.specifier()
                         else {
@@ -552,7 +568,7 @@ impl Rule for UseImportType {
                         };
                         let default_clause = extract_into_default_import_clause(
                             &import_combined_clause,
-                            type_token.clone(),
+                            type_token,
                         )
                         .ok()?;
                         let default_import =
@@ -789,7 +805,13 @@ pub struct ImportTypeOptions {}
 #[derive(Debug)]
 pub enum ImportTypeFix {
     UseImportType,
-    UseSplitImportType(Box<[AnyJsNamedImportSpecifier]>),
+    UseSplitImportType {
+        specifiers_requiring_type_marker: Box<[AnyJsNamedImportSpecifier]>,
+        /// Whether the default import of a combined import clause is used only
+        /// as a type and should become `import type`. Ignored for named import
+        /// clauses.
+        is_default_used_as_type: bool,
+    },
     ExtractDefaultImportType(Box<[AnyJsNamedImportSpecifier]>),
     ExtractCombinedImportType(Box<[AnyJsNamedImportSpecifier]>),
     AddTypeQualifiers(Box<[AnyJsNamedImportSpecifier]>),
