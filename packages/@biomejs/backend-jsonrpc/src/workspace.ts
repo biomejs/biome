@@ -4459,6 +4459,11 @@ export interface Nursery {
 	 */
 	usePackageJsonValidLicense?: UsePackageJsonValidLicenseConfiguration;
 	/**
+	 * Require the os field in package.json to be a valid list of operating systems.
+	 * See https://biomejs.dev/linter/rules/use-package-json-valid-os
+	 */
+	usePackageJsonValidOs?: UsePackageJsonValidOsConfiguration;
+	/**
 	 * Require Error objects as Promise rejection reasons.
 	 * See https://biomejs.dev/linter/rules/use-promise-reject-errors
 	 */
@@ -7917,6 +7922,9 @@ export type UsePackageJsonValidEnginesConfiguration =
 export type UsePackageJsonValidLicenseConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUsePackageJsonValidLicenseOptions;
+export type UsePackageJsonValidOsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUsePackageJsonValidOsOptions;
 export type UsePromiseRejectErrorsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUsePromiseRejectErrorsOptions;
@@ -11846,6 +11854,10 @@ export interface RuleWithUsePackageJsonValidLicenseOptions {
 	level: RulePlainConfiguration;
 	options?: UsePackageJsonValidLicenseOptions;
 }
+export interface RuleWithUsePackageJsonValidOsOptions {
+	level: RulePlainConfiguration;
+	options?: UsePackageJsonValidOsOptions;
+}
 export interface RuleWithUsePromiseRejectErrorsOptions {
 	level: RulePlainConfiguration;
 	options?: UsePromiseRejectErrorsOptions;
@@ -15128,6 +15140,7 @@ export type UsePackageJsonEnginesOptions = {};
 export type UsePackageJsonValidCpuOptions = {};
 export type UsePackageJsonValidEnginesOptions = {};
 export type UsePackageJsonValidLicenseOptions = {};
+export type UsePackageJsonValidOsOptions = {};
 export type UsePromiseRejectErrorsOptions = {};
 export interface UseReactCompilerOptions {
 	/**
@@ -17227,6 +17240,7 @@ export type Category =
 	| "lint/nursery/usePackageJsonValidCpu"
 	| "lint/nursery/usePackageJsonValidEngines"
 	| "lint/nursery/usePackageJsonValidLicense"
+	| "lint/nursery/usePackageJsonValidOs"
 	| "lint/nursery/usePromiseRejectErrors"
 	| "lint/nursery/useReactCompiler"
 	| "lint/nursery/useReactFunctionComponentDefinition"
