@@ -4149,6 +4149,11 @@ export interface Nursery {
 	 */
 	useAtomicUpdates?: UseAtomicUpdatesConfiguration;
 	/**
+	 * Require await instead of .then(), .catch(), and .finally() to read promise results.
+	 * See https://biomejs.dev/linter/rules/use-await-instead-of-then
+	 */
+	useAwaitInsteadOfThen?: UseAwaitInsteadOfThenConfiguration;
+	/**
 	 * Enforce that await is only used on Promise values.
 	 * See https://biomejs.dev/linter/rules/use-await-thenable
 	 */
@@ -7731,6 +7736,9 @@ export type UseAstroClientOnlyDirectiveValueConfiguration =
 export type UseAtomicUpdatesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseAtomicUpdatesOptions;
+export type UseAwaitInsteadOfThenConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseAwaitInsteadOfThenOptions;
 export type UseAwaitThenableConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseAwaitThenableOptions;
@@ -11458,6 +11466,10 @@ export interface RuleWithUseAtomicUpdatesOptions {
 	level: RulePlainConfiguration;
 	options?: UseAtomicUpdatesOptions;
 }
+export interface RuleWithUseAwaitInsteadOfThenOptions {
+	level: RulePlainConfiguration;
+	options?: UseAwaitInsteadOfThenOptions;
+}
 export interface RuleWithUseAwaitThenableOptions {
 	level: RulePlainConfiguration;
 	options?: UseAwaitThenableOptions;
@@ -14848,6 +14860,7 @@ export type NoZeroLengthUnitOptions = {};
 export type UseAccessorPairsOptions = {};
 export type UseAstroClientOnlyDirectiveValueOptions = {};
 export type UseAtomicUpdatesOptions = {};
+export type UseAwaitInsteadOfThenOptions = {};
 export type UseAwaitThenableOptions = {};
 export type UseBetterDomTraversingOptions = {};
 export type UseBigintLiteralsOptions = {};
@@ -17085,10 +17098,10 @@ export type Category =
 	| "lint/nursery/noVueBooleanDefault"
 	| "lint/nursery/noVueChildContent"
 	| "lint/nursery/noVueComputedPropertiesInData"
+	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueContentOutsideBlock"
 	| "lint/nursery/noVueDefineModelDefault"
 	| "lint/nursery/noVueDeprecatedConfigKeyCodes"
-	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueDeprecatedDeleteSet"
 	| "lint/nursery/noVueDeprecatedDestroyedLifecycle"
 	| "lint/nursery/noVueDeprecatedEventsApi"
@@ -17156,6 +17169,7 @@ export type Category =
 	| "lint/nursery/useAccessorPairs"
 	| "lint/nursery/useAstroClientOnlyDirectiveValue"
 	| "lint/nursery/useAtomicUpdates"
+	| "lint/nursery/useAwaitInsteadOfThen"
 	| "lint/nursery/useAwaitThenable"
 	| "lint/nursery/useBetterDomTraversing"
 	| "lint/nursery/useBigintLiterals"
