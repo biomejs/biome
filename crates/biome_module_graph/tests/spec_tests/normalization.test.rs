@@ -641,6 +641,38 @@ fn test_utility_and_mapped_types_record_readonly_properties() {
 }
 
 #[test]
+fn test_readonly_utility_type_makes_getters_readonly_properties() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        type WithGetter = { get g(): number; s: string };
+        declare const frozen: Readonly<WithGetter>;
+        declare const mapped: { readonly [K in keyof WithGetter]: WithGetter[K] };
+    "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    // `Readonly<T>` makes a getter of `T` a readonly property, as a mapped
+    // type with a `readonly` modifier does.
+    for name in ["frozen", "mapped"] {
+        let ty = projected_binding(&db, module, name);
+        assert_eq!(
+            readonly_member_summaries(&db, ty),
+            [("g".to_owned(), false, true), ("s".to_owned(), false, true)],
+            "{name}"
+        );
+    }
+    let frozen = projected_binding(&db, module, "frozen");
+    let getter = find_value_member_type(&db, frozen, "g").expect("g must be found");
+    assert!(
+        contains_inferred_number(&db, getter),
+        "{}",
+        format_inferred_type(&db, getter)
+    );
+}
+
+#[test]
 fn test_mapped_type_alias_members_are_found_after_instantiation() {
     let fs = MemoryFileSystem::default();
     fs.insert(

@@ -5,8 +5,9 @@ use biome_js_type_info::{
     TypeResolverLevel, global_type_id_for_qualifier,
     interned_types::{
         InternedObject as InferredObject, Literal as InferredLiteral, LocalTypeHandle, LocalTypeId,
-        TypeData as InferredTypeData, TypeMember as InferredTypeMember,
-        TypeMemberKind as InferredTypeMemberKind, well_known_symbol_type,
+        ReturnType as InferredReturnType, TypeData as InferredTypeData,
+        TypeMember as InferredTypeMember, TypeMemberKind as InferredTypeMemberKind,
+        well_known_symbol_type,
     },
 };
 use biome_rowan::Text;
@@ -628,30 +629,78 @@ impl<'db> ResolutionCtx<'db, '_> {
         self.preserve_unknown_members(ty, has_unknown_members)
     }
 
-    /// Resolves `Readonly<T>` to an object with the own members of `T` and
-    /// marks its named instance properties readonly. Returns `Unknown` when
-    /// the own members of `T` can't be collected.
+    /// Resolves `Readonly<T>` to an object with the own members of `T`, in
+    /// which named instance properties and getters become readonly
+    /// properties. Returns `Unknown` when the own members of `T` can't be
+    /// collected.
     fn resolve_readonly(&mut self, qualifier: &TypeReferenceQualifier) -> InferredTypeData<'db> {
         let target_ty = self.resolve(&qualifier.type_parameters[0]);
-        self.own_members(target_ty).map_or(
-            InferredTypeData::Unknown,
-            |(members, has_unknown_members)| {
-                let members: Box<[_]> = members
-                    .into_iter()
-                    .map(|member| InferredTypeMember {
-                        kind: member.kind.with_readonly(),
-                        ty: member.ty,
-                    })
-                    .collect();
-                InferredTypeData::Object(InferredObject::new(
-                    self.db,
-                    None,
-                    members,
-                    has_unknown_members,
-                    ObjectKind::Shape,
-                ))
-            },
-        )
+        let Some((members, has_unknown_members)) = self.own_members(target_ty) else {
+            return InferredTypeData::Unknown;
+        };
+        let members: Box<[_]> = members
+            .into_iter()
+            .map(|member| self.readonly_member(member))
+            .collect();
+        InferredTypeData::Object(InferredObject::new(
+            self.db,
+            None,
+            members,
+            has_unknown_members,
+            ObjectKind::Shape,
+        ))
+    }
+
+    /// Returns `member` as `Readonly<T>` gives it. A named instance property
+    /// becomes readonly. A getter becomes a readonly property with the return
+    /// type of the getter, whether or not `T` declares a setter, as in the
+    /// mapped type `{ readonly [K in keyof T]: T[K] }`. A getter whose return
+    /// type can't be found, and every other member, stays unchanged.
+    fn readonly_member(&mut self, member: InferredTypeMember<'db>) -> InferredTypeMember<'db> {
+        if let InferredTypeMemberKind::Getter(name) = &member.kind
+            && let Some(ty) = self.getter_return_type(member.ty)
+        {
+            return InferredTypeMember {
+                kind: InferredTypeMemberKind::ReadonlyNamed(name.clone()),
+                ty,
+            };
+        }
+        InferredTypeMember {
+            kind: member.kind.with_readonly(),
+            ty: member.ty,
+        }
+    }
+
+    /// Returns the return type of the getter whose member type is `ty`, or
+    /// `None` when `ty` doesn't resolve to a function with a return type. The
+    /// getters of interfaces and type literals have the type of their function
+    /// or `undefined`, so a union of one function and `undefined` counts as
+    /// that function.
+    fn getter_return_type(&mut self, ty: InferredTypeData<'db>) -> Option<InferredTypeData<'db>> {
+        let function = match self.resolve_inferred_type(ty) {
+            InferredTypeData::Function(function) => function,
+            InferredTypeData::Union(union) => {
+                let mut function = None;
+                for member in union.types(self.db).to_vec() {
+                    match self
+                        .resolve_inferred_type(member)
+                        .expand_canonical_global(self.db)
+                    {
+                        InferredTypeData::Function(found) if function.is_none() => {
+                            function = Some(found);
+                        }
+                        InferredTypeData::Undefined => {}
+                        _ => return None,
+                    }
+                }
+                function?
+            }
+            _ => return None,
+        };
+        match function.return_type(self.db) {
+            InferredReturnType::Type(ty) => Some(*ty),
+            _ => None,
+        }
     }
 
     /// Keeps an incomplete key list incomplete after a utility type changes its members.
