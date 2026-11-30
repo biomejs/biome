@@ -207,9 +207,7 @@ fn fresh_literal_step(raw: &RawTypeData) -> Option<FreshLiteralStep<'_>> {
             | RawTypeofExpression::Index(_)
             | RawTypeofExpression::OptionalChainIndex(_)
             | RawTypeofExpression::StaticMember(_)
-            | RawTypeofExpression::OptionalChainStaticMember(_) => {
-                Some(FreshLiteralStep::Untraced)
-            }
+            | RawTypeofExpression::OptionalChainStaticMember(_) => Some(FreshLiteralStep::Untraced),
             // A widened value has no fresh literal type left, and the
             // end of a function gives `undefined` or nothing. The others
             // give no literal type, or one that a declaration states.
