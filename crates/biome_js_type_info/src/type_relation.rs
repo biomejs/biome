@@ -667,7 +667,7 @@ pub(crate) fn instance_types<'db>(
                         {
                             instances.push(InstanceType {
                                 target,
-                                is_generic: instance.is_generic,
+                                type_parameters: instance.type_parameters,
                             });
                         }
                     }
