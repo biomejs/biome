@@ -326,6 +326,20 @@ pub fn discover(
     Ok(discovered)
 }
 
+/// Reads a tracked declaration file directly without traversing its reference directives.
+pub(super) fn read_declaration_file(
+    checkout: &AcquiredCheckout,
+    relative: &str,
+) -> anyhow::Result<DiscoveredFile> {
+    let source = validate_reference_source_file(checkout.root.as_path(), relative)?;
+    let bytes = read_source_file(source.path.as_path())?;
+    Ok(DiscoveredFile {
+        path: source.path,
+        repo_relative: source.repo_relative,
+        bytes,
+    })
+}
+
 /// Stack frame used while traversing TypeScript triple-slash dependency references.
 struct Frame {
     source: TrackedSourceFile,
