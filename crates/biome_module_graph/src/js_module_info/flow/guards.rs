@@ -1945,7 +1945,7 @@ mod tests {
                 vec![],
             ),
             (
-                "function f({ kind, inner: [v] }) { v = 1; if (kind === 'a') {} }",
+                "function f({ kind, v, inner: [w] }) { w = 1; if (kind === 'a') {} }",
                 vec![],
             ),
             (
