@@ -203,10 +203,11 @@ runs only when the root reads a tested path.
 Those reads, plus the enclosing expressions that can use a narrowed operand,
 become candidates. A test inside a nested function never reaches reads in the
 enclosing one, and an array or object literal ends the chain of enclosing
-candidates. A candidate that only reads of one variable in
-`RootFlow::property_only` make a candidate records that variable
-(`ModuleFlow::property_only_candidate`), so inference can skip it as a whole
-when that variable can't narrow. A root that declares no variable that can narrow and has no `this`
+candidates. When every read that makes an expression a candidate reads the
+same variable in `RootFlow::property_only`, the candidate records that
+variable (`ModuleFlow::property_only_candidate`), so inference keeps the
+candidate's type without solving it when no test of a property can narrow
+that variable. A root that declares no variable that can narrow and has no `this`
 subject gets no graph.
 Other variable types are resolved only when a candidate read is queried,
 because resolving them can be costly.

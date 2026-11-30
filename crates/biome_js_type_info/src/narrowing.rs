@@ -7,6 +7,7 @@ use biome_js_syntax::numbers::{
     canonicalize_js_bigint_literal, parse_js_number_with_single_rounding,
 };
 use biome_rowan::Text;
+use rustc_hash::FxHashSet;
 
 use crate::generated::global_types::ids::FUNCTION_ID_GLOBAL_TYPE_ID;
 use crate::globals::{
@@ -478,7 +479,7 @@ pub fn narrow_by_property<'db>(
         }
     }
     let is_discriminant = if ty == declared {
-        properties.iter().flatten().any(is_unit)
+        is_discriminant_property(properties.iter().flatten())
     } else {
         is_discriminant(db, declared, test.name, resolve, &mut remaining)
     };
@@ -564,9 +565,10 @@ pub fn may_narrow_by_property(db: &dyn TypeDb, declared: InferredTypeData) -> bo
 }
 
 /// Returns whether the property `name` is a discriminant of `declared`: the
-/// property type of at least one member of `declared` is made of unit types.
-/// Members that are `null`, `undefined`, or primitives, and members that lack
-/// the property, don't count.
+/// property type of at least one member of `declared` is made of unit types,
+/// and the members don't all have the same property type. Members that are
+/// `null`, `undefined`, or primitives, and members that lack the property,
+/// don't count.
 ///
 /// Returns false when a member's property can't be looked up or has a type
 /// that [`PropertyValue`] does not describe, and when the `remaining` budget
@@ -581,21 +583,42 @@ fn is_discriminant<'db>(
     let Some(members) = union_members(db, declared, remaining) else {
         return false;
     };
-    let mut is_discriminant = false;
+    let mut properties = Vec::with_capacity(members.len());
     for member in members {
         match member_property(db, member, name, resolve, remaining) {
-            Some(MemberProperty::Values(values)) => is_discriminant |= is_unit(&values),
+            Some(MemberProperty::Values(values)) => properties.push(values),
             Some(MemberProperty::Nullish | MemberProperty::Primitive | MemberProperty::Missing) => {
             }
             Some(MemberProperty::Unknown) | None => return false,
         }
     }
-    is_discriminant
+    is_discriminant_property(&properties)
+}
+
+/// Returns whether a property with the property types `properties`, one for
+/// each union member that has the property, is a discriminant: at least one
+/// property type is made of unit types, and the property types are not all
+/// the same. Property types with the same values in a different order, such as
+/// `"a" | "b"` and `"b" | "a"`, are the same.
+fn is_discriminant_property<'a, 'db: 'a>(
+    properties: impl IntoIterator<Item = &'a PropertyValues<'db>>,
+) -> bool {
+    let mut properties = properties.into_iter();
+    let Some(first) = properties.next() else {
+        return false;
+    };
+    let first_types: FxHashSet<_> = first.iter().map(|(ty, _)| *ty).collect();
+    let mut has_unit = is_unit(first);
+    let mut is_uniform = true;
+    for values in properties {
+        has_unit |= is_unit(values);
+        is_uniform &= values.iter().map(|(ty, _)| *ty).collect::<FxHashSet<_>>() == first_types;
+    }
+    has_unit && !is_uniform
 }
 
 /// Returns whether every value of a property type is a unit type: a literal
-/// type, `null`, `undefined`, or `boolean`. A member with such a property
-/// type makes the property a discriminant.
+/// type, `null`, `undefined`, or `boolean`.
 fn is_unit(values: &PropertyValues) -> bool {
     values.iter().all(|(_, value)| value.is_unit())
 }

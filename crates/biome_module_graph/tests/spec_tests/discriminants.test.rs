@@ -353,6 +353,7 @@ fn tests_of_properties_that_are_not_discriminants_keep_the_object() {
         function nonLiteral(o: { k: string; a: 1 } | { k: number; b: 2 }) { if (typeof o.k === "string") /*nonLiteral*/o; }
         function uniform(o: { k: string; a: 1 } | { k: string; b: 2 }) { if (o.k === "x") /*uniform*/o; }
         function sameLiterals(o: { k: "a" | "b"; x: 1 } | { k: "a" | "b"; y: 2 }) { if (o.k === "a") /*sameLiterals*/o; }
+        function sameLiteralRuledOut(o: { k: "a"; x: 1 } | { k: "a"; y: 2 }) { if (o.k !== "a") /*sameLiteralRuledOut*/o; }
         function missing(o: { k: "a"; a: 1 } | { b: 2 }) { if (o.k === "a") /*missing*/o; }
         function partial(o: Circle | Square | { r: string }) { if (o.kind === "c") /*partial*/o; }
         function other(s: Shape, t: Shape) { if (s.kind === t.kind) /*other*/s; }
@@ -388,6 +389,14 @@ fn tests_of_properties_that_are_not_discriminants_keep_the_object() {
                 &[
                     r#"["k": string: a | string: b, "x": number: 1]"#,
                     r#"["k": string: a | string: b, "y": number: 2]"#,
+                ],
+            ),
+            (
+                "sameLiteralRuledOut",
+                "o",
+                &[
+                    r#"["k": string: a, "x": number: 1]"#,
+                    r#"["k": string: a, "y": number: 2]"#,
                 ],
             ),
             (
