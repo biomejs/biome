@@ -35,6 +35,7 @@ expression: invalidWithFix.js
 /(?=[👍])/;
 /([👍])\1/;
 /(?<thumb>[👍])\k<thumb>/;
+/(?<a>[👍])\k<\u0061>/;
 
 ```
 
@@ -465,7 +466,7 @@ invalidWithFix.js:30:4 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━�
   > 30 │ /([👍])\1/;
        │    ^^
     31 │ /(?<thumb>[👍])\k<thumb>/;
-    32 │ 
+    32 │ /(?<a>[👍])\k<\u0061>/;
   
   i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
   
@@ -485,7 +486,8 @@ invalidWithFix.js:31:12 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━
     30 │ /([👍])\1/;
   > 31 │ /(?<thumb>[👍])\k<thumb>/;
        │            ^^
-    32 │ 
+    32 │ /(?<a>[👍])\k<\u0061>/;
+    33 │ 
   
   i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
   
@@ -493,5 +495,25 @@ invalidWithFix.js:31:12 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━
   
     31 │ /(?<thumb>[👍])\k<thumb>/u;
        │                          + 
+
+```
+
+```
+invalidWithFix.js:32:8 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    30 │ /([👍])\1/;
+    31 │ /(?<thumb>[👍])\k<thumb>/;
+  > 32 │ /(?<a>[👍])\k<\u0061>/;
+       │        ^^
+    33 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    32 │ /(?<a>[👍])\k<\u0061>/u;
+       │                       + 
 
 ```

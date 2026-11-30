@@ -131,7 +131,7 @@ impl Rule for UseUnicodeRegex {
 
     fn action(ctx: &RuleContext<Self>, state: &Self::State) -> Option<JsRuleAction> {
         let node = ctx.query();
-        if !is_pattern_valid_with_unicode_flag(node)? {
+        if !is_compatible_with_unicode_flag(node)? {
             return None;
         }
         let mut mutation = ctx.root().begin();
@@ -331,22 +331,30 @@ fn parse_regexp_node(node: &JsNewOrCallExpression) -> Option<(AnyJsExpression, J
     }
 }
 
-/// Returns whether the pattern of the regular expression is known to stay
-/// valid once the `u` flag is added.
+/// Returns whether the regular expression is known to stay valid and to match
+/// the same strings once the `u` flag is added.
 ///
-/// Returns `None` if the pattern can't be retrieved statically.
-fn is_pattern_valid_with_unicode_flag(node: &AnyRegexExpression) -> Option<bool> {
-    match node {
+/// Returns `None` if the pattern or the flags can't be retrieved statically.
+fn is_compatible_with_unicode_flag(node: &AnyRegexExpression) -> Option<bool> {
+    let compatibility = match node {
         AnyRegexExpression::JsRegexLiteralExpression(regex) => {
-            let (pattern, _) = regex.decompose().ok()?;
-            Some(is_compatible(pattern.text()))
+            let (pattern, flags) = regex.decompose().ok()?;
+            UnicodeModeCompatibility::new(pattern.text(), flags.text())
         }
         AnyRegexExpression::JsNewOrCallExpression(expr) => {
             let (_, arguments) = parse_regexp_node(expr)?;
-            let pattern = arguments.args().iter().next()?.ok()?;
+            let [Some(pattern), Some(flags)] = arguments.get_arguments_by_index([0, 1]) else {
+                return None;
+            };
+            let flags = flags.as_any_js_expression()?.as_static_value()?;
+            let flags = flags.as_string_constant()?;
+            // The text of the flags is raw, so an escape may hide a flag.
+            if flags.contains('\\') {
+                return None;
+            }
             let pattern = pattern.as_any_js_expression()?.clone().omit_parentheses();
             match pattern.as_static_value()? {
-                StaticValue::EmptyString(_) => Some(true),
+                StaticValue::EmptyString(_) => UnicodeModeCompatibility::new("", flags),
                 StaticValue::String(token) if token.kind() == JsSyntaxKind::JS_STRING_LITERAL => {
                     let text = inner_string_text(&token);
                     // Legacy octal escapes, allowed in sloppy mode, aren't
@@ -357,16 +365,16 @@ fn is_pattern_valid_with_unicode_flag(node: &AnyRegexExpression) -> Option<bool>
                     let pattern = unescape_js_string(text);
                     // Lone surrogates are replaced with U+FFFD when unescaped,
                     // so the pattern can't be checked reliably.
-                    Some(!pattern.contains('\u{fffd}') && is_compatible(&pattern))
+                    if pattern.contains('\u{fffd}') {
+                        return Some(false);
+                    }
+                    UnicodeModeCompatibility::new(&pattern, flags)
                 }
-                _ => None,
+                _ => return None,
             }
         }
-    }
-}
-
-fn is_compatible(pattern: &str) -> bool {
-    UnicodeModeCompatibility::from_pattern(pattern) == UnicodeModeCompatibility::Compatible
+    };
+    Some(compatibility == UnicodeModeCompatibility::Compatible)
 }
 
 /// Returns whether the raw text of a string literal contains a legacy octal

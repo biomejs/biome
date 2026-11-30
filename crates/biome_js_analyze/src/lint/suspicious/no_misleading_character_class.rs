@@ -146,8 +146,8 @@ impl Rule for NoMisleadingCharacterClass {
             return None;
         }
         let node = ctx.query();
-        let (pattern, _) = node.decompose().ok()?;
-        if UnicodeModeCompatibility::from_pattern(pattern.text())
+        let (pattern, flags) = node.decompose().ok()?;
+        if UnicodeModeCompatibility::new(pattern.text(), flags.text())
             == UnicodeModeCompatibility::Invalid
         {
             return None;
