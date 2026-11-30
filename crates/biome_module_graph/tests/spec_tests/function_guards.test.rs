@@ -990,7 +990,6 @@ fn object_targets_narrow_both_branches() {
         function g29(x: Foo | string) { if (isObj(x)) /*g29*/x; else /*g29Else*/x; }
         function g30(x: Foo | null | undefined) { if (isEmpty(x)) /*g30*/x; else /*g30Else*/x; }
         function g33() { const o = { a: 1, b: 2 }; if (isFoo(o)) /*g33*/o; else /*g33Else*/o; }
-        function h1(x: Error | string) { if (isHttpError(x)) /*h1*/x; else /*h1Else*/x; }
         function h2(x: Foo | Foo[]) { if (isFoo(x)) /*h2*/x; else /*h2Else*/x; }
         "#,
         &[
@@ -1059,13 +1058,16 @@ fn object_targets_narrow_both_branches() {
             // `Foo`.
             ("g33", "o", &[r#"["a": number: 1, "b": number: 2]"#]),
             ("g33Else", "o", &["unknown"]),
-            // A built-in type that lacks a member that no TypeScript library
-            // declares on it, as `status` of `Error` and `a` of arrays, is
-            // not a subtype of the target.
-            ("h1", "x", &["HttpError"]),
-            ("h1Else", "x", &["instanceof Error", "string"]),
+            // An array lacks `a`, which no TypeScript library declares on
+            // arrays, so it is not a subtype of the target.
             ("h2", "x", &["Foo"]),
-            ("h2Else", "x", &["instanceof Array<Foo>"]),
+            (
+                "h2Else",
+                "x",
+                &[
+                    r#"instanceof Array<interface "Foo" { extends: [] type_args: [] members: ["a": number] }>"#,
+                ],
+            ),
         ],
     );
 }
@@ -1091,6 +1093,7 @@ fn object_targets_keep_the_declared_type_where_biome_cannot_tell() {
         function w3() { const action = { type: "add", payload: 1 }; if (isAdd(action)) /*w3*/action; else /*w3Else*/action; }
         function n1(x: string[] | Indexable) { if (isIndexable(x)) /*n1*/x; else /*n1Else*/x; }
         function n2(x: Error | Caused) { if (isCaused(x)) /*n2*/x; else /*n2Else*/x; }
+        function h1(x: Error | string) { if (isHttpError(x)) /*h1*/x; else /*h1Else*/x; }
         "#,
         &[
             // `(string | number) & Foo`
@@ -1162,6 +1165,13 @@ fn object_targets_keep_the_declared_type_where_biome_cannot_tell() {
             ("n2", "x", &["Caused", "instanceof Error"]),
             // `never`
             ("n2Else", "x", &["Caused", "instanceof Error"]),
+            // `HttpError`. `status` is a member that no TypeScript library
+            // declares on `Error`, but Biome can't tell whether an instance
+            // of the built-in class `Error` is a subtype of an interface that
+            // extends it, so both branches keep the type of `x`.
+            ("h1", "x", &["instanceof Error", "string"]),
+            // `string`
+            ("h1Else", "x", &["instanceof Error", "string"]),
         ],
     );
 }
