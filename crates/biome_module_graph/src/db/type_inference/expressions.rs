@@ -2957,13 +2957,16 @@ impl<'db> ResolutionCtx<'db, '_> {
         if !element.is_rest {
             return element.ty;
         }
-        match self.resolve_inferred_type(element.ty) {
-            InferredTypeData::InstanceOf(instance) if self.is_array_instance(instance) => instance
+        if let InferredTypeData::InstanceOf(instance) = self.resolve_inferred_type(element.ty)
+            && self.is_array_instance(instance)
+        {
+            instance
                 .type_parameters(self.db)
                 .first()
                 .copied()
-                .unwrap_or(InferredTypeData::Unknown),
-            _ => InferredTypeData::Unknown,
+                .unwrap_or(InferredTypeData::Unknown)
+        } else {
+            InferredTypeData::Unknown
         }
     }
 
