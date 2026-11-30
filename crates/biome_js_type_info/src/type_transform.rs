@@ -728,9 +728,7 @@ where
             {
                 instance.ty(db)
             }
-            TypeData::InstanceOf(instance) => self
-                .instantiate_alias(db, instance)
-                .unwrap_or(ty),
+            TypeData::InstanceOf(instance) => self.instantiate_alias(db, instance).unwrap_or(ty),
             TypeData::Extends(extends) => match evaluate_extends(db, extends, self.resolve) {
                 Some(evaluated) if evaluated.needs_normalization => {
                     self.normalize_instantiation(db, evaluated.ty)
