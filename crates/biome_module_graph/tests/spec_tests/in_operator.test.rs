@@ -263,6 +263,7 @@ fn in_keeps_the_declared_type_where_biome_cannot_tell() {
         function tuples(x: [1] | []) { if (0 in x) /*tuples*/x; else /*tuplesElse*/x; }
         function escapedMember(x: { "\u0061": 1 } | B) { if ("a" in x) /*escapedMember*/x; }
         function numberMember(x: { 1.0: "a" } | B) { if (1 in x) /*numberMember*/x; }
+        function numberMemberName(x: { 1.0: "a" } | B) { if ("1.0" in x) /*numberMemberName*/x; else /*numberMemberNameElse*/x; }
         function callable(x: Call | B) { if ("call" in x) /*callable*/x; }
         function intersection(x: (A & { c: 3 }) | B) { if ("a" in x) /*intersection*/x; }
         function hashMember(x: { "#a": 1 } | B) { if ("#a" in x) /*hashMember*/x; }
@@ -294,6 +295,9 @@ fn in_keeps_the_declared_type_where_biome_cannot_tell() {
             ("escapedMember", "x", &["B", r#"["\u0061": number: 1]"#]),
             // `{ 1: "a" }`
             ("numberMember", "x", &["B", r#"["1.0": string: a]"#]),
+            // `({ 1: "a" } | B) & Record<"1.0", unknown>`
+            ("numberMemberName", "x", &["B", r#"["1.0": string: a]"#]),
+            ("numberMemberNameElse", "x", &["B", r#"["1.0": string: a]"#]),
             // `Call`
             ("callable", "x", &["B", "Call"]),
             // `A & { c: 3 }`

@@ -336,7 +336,8 @@ pub(crate) enum PropertyPresence {
 /// - a type with a member whose name may spell `name` differently, because
 ///   Biome keeps names as written: a name with an escape, as `"\u0061"`
 ///   spells `a`, or a number other than a decimal integer, as `1.0` spells
-///   `1`.
+///   `1`. Biome doesn't record whether such a name was quoted, so `"1.0"`
+///   counts too, even when `name` is `1.0`.
 ///
 /// `null` and `undefined` are missing every property. Unions, primitives,
 /// functions, tuples, arrays, intersections, generics, and unresolved types
@@ -2702,19 +2703,20 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
                 | TypeMemberKind::ConstAssertedNamed(own_name)
                 | TypeMemberKind::NamedOptional(own_name)
                 | TypeMemberKind::ConstAssertedNamedOptional(own_name) => {
-                    if own_name.text() == name {
-                        return if member.kind.is_optional() {
-                            PropertyPresence::Optional
-                        } else {
-                            PropertyPresence::Required
-                        };
-                    }
                     let own_name = own_name.text();
+                    // Even a name equal to `name` may spell another property,
+                    // as the number `1.0` names the property `1`.
                     if own_name.contains('\\')
                         || (own_name.starts_with(|c: char| c.is_ascii_digit() || c == '.')
                             && !is_decimal_integer_name(own_name))
                     {
                         is_complete = false;
+                    } else if own_name == name {
+                        return if member.kind.is_optional() {
+                            PropertyPresence::Optional
+                        } else {
+                            PropertyPresence::Required
+                        };
                     }
                 }
                 TypeMemberKind::IndexSignature(key)
