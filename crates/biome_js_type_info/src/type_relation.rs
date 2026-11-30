@@ -3222,7 +3222,17 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             return true;
         }
         let parents = match target.expand_canonical_global(self.db) {
-            TypeData::Class(class) => class.extends(self.db).into_iter().collect::<Vec<_>>(),
+            TypeData::Class(class) => {
+                let ClassParents {
+                    extends,
+                    interface_bases,
+                } = class.parents(self.db);
+                extends
+                    .iter()
+                    .copied()
+                    .chain(interface_bases.iter().copied())
+                    .collect()
+            }
             TypeData::Interface(interface) => interface.extends(self.db).to_vec(),
             TypeData::Object(object) => object.prototype(self.db).into_iter().collect(),
             _ => return false,
