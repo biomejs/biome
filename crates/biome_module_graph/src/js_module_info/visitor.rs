@@ -139,7 +139,9 @@ impl JsModuleVisitor {
             | AnyJsRoot::JsSvelteDeclarationRoot(_)
             | AnyJsRoot::JsSvelteLegacyConstRoot(_)
             | AnyJsRoot::JsVueGenericRoot(_)
-            | AnyJsRoot::JsVueSlotPropsRoot(_) => return,
+            | AnyJsRoot::JsVueSlotPropsRoot(_)
+            | AnyJsRoot::JsSvelteEachBindingRoot(_)
+            | AnyJsRoot::JsxSingleTagRoot(_) => return,
         };
         let Ok(source) = JsFileSource::try_from(self.file_path.as_path()) else {
             return;

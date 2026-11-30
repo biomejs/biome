@@ -705,7 +705,7 @@ impl JsModuleInfoCollector {
         }
 
         let mut methods: Vec<Method> = Vec::new();
-        let mut method_indices = FxHashMap::default();
+        let mut method_indices: FxHashMap<_, usize> = FxHashMap::default();
         for type_id in declarations {
             let members = match self.types.get_by_id(*type_id) {
                 TypeData::Class(class) => &class.members,
