@@ -3084,6 +3084,11 @@ export interface Nursery {
 	 */
 	noConvexDuplicateIndexes?: NoConvexDuplicateIndexesConfiguration;
 	/**
+	 * Require the object syntax when registering Convex queries, mutations, and actions.
+	 * See https://biomejs.dev/linter/rules/no-convex-old-registered-function-syntax
+	 */
+	noConvexOldRegisteredFunctionSyntax?: NoConvexOldRegisteredFunctionSyntaxConfiguration;
+	/**
 	 * Disallow process.env in Convex functions.
 	 * See https://biomejs.dev/linter/rules/no-convex-process-env
 	 */
@@ -7117,6 +7122,9 @@ export type NoConvexCollectInQueryConfiguration =
 export type NoConvexDuplicateIndexesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexDuplicateIndexesOptions;
+export type NoConvexOldRegisteredFunctionSyntaxConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoConvexOldRegisteredFunctionSyntaxOptions;
 export type NoConvexProcessEnvConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexProcessEnvOptions;
@@ -10405,6 +10413,14 @@ export interface RuleWithNoConvexCollectInQueryOptions {
 export interface RuleWithNoConvexDuplicateIndexesOptions {
 	level: RulePlainConfiguration;
 	options?: NoConvexDuplicateIndexesOptions;
+}
+export interface RuleWithNoConvexOldRegisteredFunctionSyntaxOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoConvexOldRegisteredFunctionSyntaxOptions;
 }
 export interface RuleWithNoConvexProcessEnvOptions {
 	/**
@@ -14362,6 +14378,7 @@ export type NoConsoleSpacesOptions = {};
 export type NoConstantComparisonsOptions = {};
 export type NoConvexCollectInQueryOptions = {};
 export type NoConvexDuplicateIndexesOptions = {};
+export type NoConvexOldRegisteredFunctionSyntaxOptions = {};
 export type NoConvexProcessEnvOptions = {};
 export type NoConvexQueryFilterOptions = {};
 export type NoConvexTimeOrRandomInQueriesOptions = {};
@@ -17018,6 +17035,7 @@ export type Category =
 	| "lint/nursery/noConstantComparisons"
 	| "lint/nursery/noConvexCollectInQuery"
 	| "lint/nursery/noConvexDuplicateIndexes"
+	| "lint/nursery/noConvexOldRegisteredFunctionSyntax"
 	| "lint/nursery/noConvexProcessEnv"
 	| "lint/nursery/noConvexQueryFilter"
 	| "lint/nursery/noConvexTimeOrRandomInQueries"
