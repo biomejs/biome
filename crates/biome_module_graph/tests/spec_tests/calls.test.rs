@@ -349,10 +349,10 @@ fn class_call_signatures_select_declared_returns() {
 }
 
 // TypeScript 7.0.2 (`tsc --strict`) types `promise` as `Promise<void>` and
-// `text` as `string`, accepts `e()`, and reports `G()` (TS2348) and `h()`
-// (TS2349) as errors. An interface merged into a class that isn't built in
-// gives its call signatures, and those of the types it extends, to the
-// instances of the class.
+// `text` as `string`, accepts `e()` and `s()`, and reports `G()` (TS2348) and
+// `h()` (TS2349) as errors. An interface merged into a class that isn't built
+// in gives its call signatures, and those of the types it extends, to the
+// instances of the class and of its subclasses.
 #[test]
 fn merged_interfaces_give_call_signatures_to_class_instances() {
     let fs = MemoryFileSystem::default();
@@ -365,9 +365,11 @@ fn merged_interfaces_give_call_signatures_to_class_instances() {
         class E { e = 1 }
         interface E extends Fn {}
         class H { h = 1 }
+        class S extends G {}
         declare const g: G;
         declare const e: E;
         declare const h: H;
+        declare const s: S;
         const promise = g();
         const text = g(1);
         const fromClass = G();
@@ -388,6 +390,7 @@ fn merged_interfaces_give_call_signatures_to_class_instances() {
     assert_eq!(InferredType::new(&db, ty("g")).is_callable(), Some(true));
     assert_eq!(InferredType::new(&db, ty("e")).is_callable(), Some(true));
     assert_eq!(InferredType::new(&db, ty("h")).is_callable(), Some(false));
+    assert_eq!(InferredType::new(&db, ty("s")).is_callable(), Some(true));
 }
 
 #[test]

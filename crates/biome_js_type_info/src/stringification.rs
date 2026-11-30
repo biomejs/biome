@@ -387,10 +387,15 @@ impl<'db, 'names> StringificationAnalyzer<'db, 'names> {
                 }
                 BaseStringificationFrame::Combine { data, child_count } => {
                     let first_child = results.len() - child_count;
-                    let result = results[first_child..]
-                        .iter()
-                        .copied()
-                        .fold(BaseStringification::Unknown, BaseStringification::merge);
+                    let children = results[first_child..].iter().copied();
+                    let result = if matches!(data, TypeData::Class(_)) {
+                        children.fold(
+                            BaseStringification::Report,
+                            BaseStringification::merge_parents,
+                        )
+                    } else {
+                        children.fold(BaseStringification::Unknown, BaseStringification::merge)
+                    };
                     results.truncate(first_child);
                     results.push(result);
                     active.remove(&data);
@@ -500,6 +505,18 @@ impl BaseStringification {
             (Self::Suppress, _) | (_, Self::Suppress) => Self::Suppress,
             (Self::Report, _) | (_, Self::Report) => Self::Report,
             (Self::Unknown, Self::Unknown) => Self::Unknown,
+        }
+    }
+
+    /// Combines the results of two types that a class inherits from. The
+    /// class uses the base object representation only when every parent does,
+    /// because a parent that isn't resolved can declare a custom conversion.
+    /// A parent with a custom conversion suppresses the diagnostic.
+    fn merge_parents(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Suppress, _) | (_, Self::Suppress) => Self::Suppress,
+            (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
+            (Self::Report, Self::Report) => Self::Report,
         }
     }
 

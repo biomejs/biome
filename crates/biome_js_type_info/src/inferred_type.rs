@@ -1999,12 +1999,22 @@ impl<'db> DepthFirstVisitor<TypeData<'db>> for CallableVisitor<'db> {
             }
             TypeData::InstanceOf(instance) => {
                 let target = instance.ty(self.db);
-                // The types extended by the interfaces merged into a class
-                // give their call signatures to its instances.
+                // The instances of the parent class and the types extended by
+                // the interfaces merged into a class give their call
+                // signatures to its instances.
                 if let TypeData::Class(class) = target.expand_canonical_global(self.db)
                     && !class.is_builtin(self.db)
                 {
-                    context.extend(class.parents(self.db).interface_bases.iter().copied());
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    context.extend(
+                        extends
+                            .iter()
+                            .map(|parent| TypeData::instance_of(self.db, *parent, Box::default())),
+                    );
+                    context.extend(interface_bases.iter().copied());
                 }
                 context.push(target);
             }
