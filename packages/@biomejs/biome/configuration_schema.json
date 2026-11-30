@@ -1040,6 +1040,13 @@
 				}
 			]
 		},
+		"ComponentOptionPath": {
+			"description": "The name of a component option, or the list of property names that leads\nto it. The name `*` matches any property.",
+			"anyOf": [
+				{ "type": "string" },
+				{ "type": "array", "items": { "type": "string" } }
+			]
+		},
 		"ConsistentArrayType": {
 			"oneOf": [
 				{
@@ -9235,6 +9242,23 @@
 			},
 			"additionalProperties": false
 		},
+		"NoVueRestrictedComponentOptionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoVueRestrictedComponentOptionsOptions" }
+			]
+		},
+		"NoVueRestrictedComponentOptionsOptions": {
+			"type": "object",
+			"properties": {
+				"componentOptions": {
+					"description": "Component options that must not be used. Defaults to an empty list.",
+					"type": ["array", "null"],
+					"items": { "$ref": "#/$defs/RestrictedComponentOption" }
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoVueRestrictedVOnConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -11107,6 +11131,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noVueRestrictedComponentOptions": {
+					"description": "Disallow configured options in Vue components.\nSee https://biomejs.dev/linter/rules/no-vue-restricted-component-options",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoVueRestrictedComponentOptionsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noVueRestrictedVOn": {
 					"description": "Disallow configured event listeners in v-on directives.\nSee https://biomejs.dev/linter/rules/no-vue-restricted-v-on",
 					"anyOf": [
@@ -12926,6 +12957,28 @@
 					"const": "kebab-case"
 				}
 			]
+		},
+		"RestrictedComponentOption": {
+			"description": "A component option that must not be used: either its path alone, or its\npath with a custom message.",
+			"anyOf": [
+				{ "$ref": "#/$defs/ComponentOptionPath" },
+				{ "$ref": "#/$defs/RestrictedComponentOptionWithMessage" }
+			]
+		},
+		"RestrictedComponentOptionWithMessage": {
+			"type": "object",
+			"properties": {
+				"message": {
+					"description": "The message to show in place of the default message.",
+					"type": ["string", "null"]
+				},
+				"name": {
+					"description": "The name of the option, or the list of property names that leads to it.",
+					"$ref": "#/$defs/ComponentOptionPath"
+				}
+			},
+			"additionalProperties": false,
+			"required": ["name"]
 		},
 		"RestrictedFunction": {
 			"type": "object",
@@ -18510,6 +18563,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoVueRestrictedCallAfterAwaitOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoVueRestrictedComponentOptionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoVueRestrictedComponentOptionsOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

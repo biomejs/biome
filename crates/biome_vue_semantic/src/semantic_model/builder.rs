@@ -168,6 +168,7 @@ impl ModelBuilder {
             setup_function: None,
             options_object: None,
             mixins: None,
+            options_literal: None,
             is_defined_in_place: false,
             is_default_export: false,
             merged: None,

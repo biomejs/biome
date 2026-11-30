@@ -456,6 +456,7 @@ define_categories! {
     "lint/nursery/noVueRefObjectReactivityLoss": "https://biomejs.dev/linter/rules/no-vue-ref-object-reactivity-loss",
     "lint/nursery/noVueRequiredPropWithDefault": "https://biomejs.dev/linter/rules/no-vue-required-prop-with-default",
     "lint/nursery/noVueRestrictedCallAfterAwait": "https://biomejs.dev/linter/rules/no-vue-restricted-call-after-await",
+    "lint/nursery/noVueRestrictedComponentOptions": "https://biomejs.dev/linter/rules/no-vue-restricted-component-options",
     "lint/nursery/noVueRestrictedVOn": "https://biomejs.dev/linter/rules/no-vue-restricted-v-on",
     "lint/nursery/noVueRootVIf": "https://biomejs.dev/linter/rules/no-vue-root-v-if",
     "lint/nursery/noVueShadowNativeEvents": "https://biomejs.dev/linter/rules/no-vue-shadow-native-events",
