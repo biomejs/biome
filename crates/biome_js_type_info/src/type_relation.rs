@@ -3318,8 +3318,15 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             .iter()
             .filter(|member| !member.kind.is_static() && member.kind.has_name(name));
         if let Some(member) = matching.next() {
-            // Overloads would have to be compared as a set of signatures.
-            if matching.next().is_some() {
+            // Overloads would have to be compared as a set of signatures. A
+            // property that several merged declarations declare takes its
+            // type and `readonly` from the first, as in TypeScript.
+            if matching.next().is_some()
+                && matches!(
+                    self.resolve(member_type(self.db, member)),
+                    TypeData::Function(_)
+                )
+            {
                 return MemberLookup::Unknown;
             }
             return match substitute_all(self.db, member_type(self.db, member), substitutions) {
