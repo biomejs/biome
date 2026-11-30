@@ -638,7 +638,14 @@ fn union_members<'db>(
     while let Some(current) = pending.pop() {
         *remaining = remaining.checked_sub(1)?;
         match current {
-            InferredTypeData::Union(union) => pending.extend(union.types(db).iter().rev()),
+            InferredTypeData::Union(union) => {
+                let types = union.types(db);
+                // Reserve the budget for pending siblings before copying children.
+                if types.len() > remaining.saturating_sub(pending.len()) {
+                    return None;
+                }
+                pending.extend(types.iter().rev());
+            }
             _ => members.push(current),
         }
     }
