@@ -197,6 +197,7 @@ impl FreshLiteralSearch<'_> {
                 | RawTypeofExpression::IterableValueOf(_)
                 | RawTypeofExpression::New(_)
                 | RawTypeofExpression::Parameter(_)
+                | RawTypeofExpression::DefaultedParameter(_)
                 | RawTypeofExpression::StaticMember(_)
                 | RawTypeofExpression::OptionalChainStaticMember(_)
                 | RawTypeofExpression::Super(_)
