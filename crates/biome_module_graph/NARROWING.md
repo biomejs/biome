@@ -311,6 +311,17 @@ These limits apply to every *Supported* and *Partial* row below:
     differ. So `x: { a: 1 } | string` keeps its type in both branches of
     `isA(x)` with `class A { a = 1 }`, where TypeScript gives `{ a: 1 }` and
     `string`.
+- A type-guard function keeps a member of the type of `x` in both branches
+  when the member lacks a member of the target that a TypeScript library
+  file newer than ES2015 declares on a built-in type that the member is or
+  inherits from, such as `at` of arrays or `cause` of errors, because
+  Biome's built-in types lack those members. Unless the target is a subtype
+  of the member, the whole type of `x` stays. So `x: string[] | Indexable`
+  with `interface Indexable { at(i: number): unknown }` keeps its type in
+  both branches of `isIndexable(x)`, where TypeScript gives
+  `string[] | Indexable` and `never`. A member that no library declares,
+  such as `status` of `interface HttpError extends Error { status: number }`,
+  narrows as in TypeScript.
 - The false branch of a type-guard function also keeps a member of the type
   of `x` where TypeScript removes it in these cases:
   - The member and a member of the target are subtypes of each other and not

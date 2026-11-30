@@ -923,6 +923,12 @@ const OBJECT_TARGETS: &str = r#"
     declare function isString(v: unknown): v is string;
     declare function isNever(v: unknown): v is never;
     declare function isAdd(v: unknown): v is { type: "add"; payload: number };
+    interface Indexable { at(i: number): unknown }
+    interface Caused { cause?: unknown; message: string; name: string }
+    declare function isIndexable(v: unknown): v is Indexable;
+    declare function isCaused(v: unknown): v is Caused;
+    interface HttpError extends Error { status: number }
+    declare function isHttpError(v: unknown): v is HttpError;
 "#;
 
 /// How [`variant_names`] names `() => void`.
@@ -984,6 +990,8 @@ fn object_targets_narrow_both_branches() {
         function g29(x: Foo | string) { if (isObj(x)) /*g29*/x; else /*g29Else*/x; }
         function g30(x: Foo | null | undefined) { if (isEmpty(x)) /*g30*/x; else /*g30Else*/x; }
         function g33() { const o = { a: 1, b: 2 }; if (isFoo(o)) /*g33*/o; else /*g33Else*/o; }
+        function h1(x: Error | string) { if (isHttpError(x)) /*h1*/x; else /*h1Else*/x; }
+        function h2(x: Foo | Foo[]) { if (isFoo(x)) /*h2*/x; else /*h2Else*/x; }
         "#,
         &[
             ("f1", "x", &["Foo"]),
@@ -1051,6 +1059,13 @@ fn object_targets_narrow_both_branches() {
             // `Foo`.
             ("g33", "o", &[r#"["a": number: 1, "b": number: 2]"#]),
             ("g33Else", "o", &["unknown"]),
+            // A built-in type that lacks a member that no TypeScript library
+            // declares on it, as `status` of `Error` and `a` of arrays, is
+            // not a subtype of the target.
+            ("h1", "x", &["HttpError"]),
+            ("h1Else", "x", &["instanceof Error", "string"]),
+            ("h2", "x", &["Foo"]),
+            ("h2Else", "x", &["instanceof Array<Foo>"]),
         ],
     );
 }
@@ -1074,6 +1089,8 @@ fn object_targets_keep_the_declared_type_where_biome_cannot_tell() {
         function w1(x: { a: 1 } | string) { if (isA(x)) /*w1*/x; else /*w1Else*/x; }
         function w2(x: A2 | string) { if (isA1(x)) /*w2*/x; else /*w2Else*/x; }
         function w3() { const action = { type: "add", payload: 1 }; if (isAdd(action)) /*w3*/action; else /*w3Else*/action; }
+        function n1(x: string[] | Indexable) { if (isIndexable(x)) /*n1*/x; else /*n1Else*/x; }
+        function n2(x: Error | Caused) { if (isCaused(x)) /*n2*/x; else /*n2Else*/x; }
         "#,
         &[
             // `(string | number) & Foo`
@@ -1134,6 +1151,17 @@ fn object_targets_keep_the_declared_type_where_biome_cannot_tell() {
                 "action",
                 &[r#"["type": string: add, "payload": number: 1]"#],
             ),
+            // Biome's built-in types come from the ES2015 library files, which
+            // lack members that newer ones add, such as `at` of arrays and
+            // `cause` of errors, so a built-in type that lacks one of them
+            // can't tell. `string[]` is a subtype of `Indexable`, and `Error`
+            // of `Caused`.
+            ("n1", "x", &["Indexable", "instanceof Array<string>"]),
+            // `never`
+            ("n1Else", "x", &["Indexable", "instanceof Array<string>"]),
+            ("n2", "x", &["Caused", "instanceof Error"]),
+            // `never`
+            ("n2Else", "x", &["Caused", "instanceof Error"]),
         ],
     );
 }

@@ -409,6 +409,11 @@ fn is_decimal_integer_name(name: &str) -> bool {
 ///   [`primitive_can_satisfy`].
 /// - `object` is not a subtype of an object type with a member, optional or
 ///   not, that `Object` lacks, as `{ a?: number }`.
+/// - The comparison is undetermined when `source` lacks a member of `target`
+///   that a newer TypeScript library file declares on a built-in type that
+///   `source` is or inherits from, such as `at` of arrays or `cause` of
+///   errors, because Biome's built-in types come from the ES2015 library
+///   files.
 /// - The comparison of two instances of classes with the same contents is
 ///   undetermined when Biome reaches the classes through different handles,
 ///   or through a handle and without one, such as one class declared in each
@@ -612,6 +617,138 @@ pub(crate) fn resolve_wrapped_type<'db>(
     resolve: &mut TypeResolver<'db, '_>,
 ) -> TypeData<'db> {
     AssignabilityCheck::new(db, resolve, &[]).resolve(ty)
+}
+
+/// Returns the instance members that TypeScript 7.0.2's library files
+/// declare on the built-in class or interface `name` but the generated
+/// globals lack, because they come from library files that the generated
+/// globals leave out, such as `lib.es2022.array.d.ts`. A primitive wrapper,
+/// such as `String`, has the members of [`members_from_newer_libraries`].
+fn builtin_members_from_newer_libraries(name: &str) -> &'static [&'static str] {
+    const ARRAY: &[&str] = &[
+        "at",
+        "findLast",
+        "findLastIndex",
+        "flat",
+        "flatMap",
+        "includes",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+    ];
+    const TYPED_ARRAY: &[&str] = &[
+        "at",
+        "findLast",
+        "findLastIndex",
+        "includes",
+        "toReversed",
+        "toSorted",
+        "with",
+    ];
+    const SET: &[&str] = &[
+        "difference",
+        "intersection",
+        "isDisjointFrom",
+        "isSubsetOf",
+        "isSupersetOf",
+        "symmetricDifference",
+        "union",
+    ];
+    match name.strip_prefix("Intl.").unwrap_or(name) {
+        "Array" | "ReadonlyArray" => ARRAY,
+        "ArrayBuffer" => &[
+            "detached",
+            "maxByteLength",
+            "resizable",
+            "resize",
+            "transfer",
+            "transferToFixedLength",
+        ],
+        "DataView" => &[
+            "getBigInt64",
+            "getBigUint64",
+            "getFloat16",
+            "setBigInt64",
+            "setBigUint64",
+            "setFloat16",
+        ],
+        "Date" => &["toTemporalInstant"],
+        "DateTimeFormat" | "NumberFormat" => {
+            &["formatRange", "formatRangeToParts", "formatToParts"]
+        }
+        "DateTimeFormatOptions" => &[
+            "calendar",
+            "dateStyle",
+            "dayPeriod",
+            "fractionalSecondDigits",
+            "hourCycle",
+            "numberingSystem",
+            "timeStyle",
+        ],
+        "Error" => &["cause"],
+        "Float32Array" | "Float64Array" | "Int8Array" | "Int16Array" | "Int32Array"
+        | "Uint8ClampedArray" | "Uint16Array" | "Uint32Array" => TYPED_ARRAY,
+        "GeneratorFunction" => &["length", "name", "prototype"],
+        "IteratorObject" => &[
+            "drop", "every", "filter", "find", "flatMap", "forEach", "map", "reduce", "some",
+            "take", "toArray",
+        ],
+        "Map" | "WeakMap" => &["getOrInsert", "getOrInsertComputed"],
+        "Math" => &["f16round"],
+        "NumberFormatOptions" => &[
+            "compactDisplay",
+            "currencySign",
+            "notation",
+            "numberingSystem",
+            "roundingIncrement",
+            "roundingMode",
+            "roundingPriority",
+            "signDisplay",
+            "trailingZeroDisplay",
+            "unit",
+            "unitDisplay",
+        ],
+        "ReadonlySet" | "Set" => SET,
+        "RegExp" => &["dotAll", "hasIndices", "unicodeSets"],
+        "RegExpExecArray" | "RegExpMatchArray" => &["groups", "indices"],
+        "ResolvedDateTimeFormatOptions" => &[
+            "dateStyle",
+            "dayPeriod",
+            "formatMatcher",
+            "fractionalSecondDigits",
+            "hourCycle",
+            "timeStyle",
+        ],
+        "ResolvedNumberFormatOptions" => &[
+            "compactDisplay",
+            "currencySign",
+            "notation",
+            "roundingIncrement",
+            "roundingMode",
+            "roundingPriority",
+            "signDisplay",
+            "trailingZeroDisplay",
+            "unit",
+            "unitDisplay",
+        ],
+        "String" => members_from_newer_libraries(TypeofKind::String),
+        "Symbol" => members_from_newer_libraries(TypeofKind::Symbol),
+        "Uint8Array" => &[
+            "at",
+            "findLast",
+            "findLastIndex",
+            "includes",
+            "setFromBase64",
+            "setFromHex",
+            "toBase64",
+            "toHex",
+            "toReversed",
+            "toSorted",
+            "with",
+        ],
+        _ => &[],
+    }
 }
 
 /// Returns the members that TypeScript 7.0.2's library files declare on the
@@ -2582,6 +2719,17 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
                     target_is_optional,
                 )),
                 MemberLookup::Missing if target_is_optional && !requires_optional_members => {}
+                MemberLookup::Missing
+                    if self.is_subtype
+                        && self.may_lack_newer_library_member(
+                            source,
+                            &name,
+                            0,
+                            &mut FxHashSet::default(),
+                        ) =>
+                {
+                    result = Assignability::Undetermined;
+                }
                 MemberLookup::Missing => return Assignability::NotAssignable,
                 MemberLookup::Unknown => result = Assignability::Undetermined,
             }
@@ -2911,6 +3059,48 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             }
             result => result,
         }
+    }
+
+    /// Returns whether a TypeScript library file that the generated globals
+    /// leave out may declare the instance member `name` on `ty` or on a
+    /// built-in type that `ty` inherits from, as `at` of `Array`. Only the
+    /// members that [`builtin_members_from_newer_libraries`] lists count, so a
+    /// name that no library declares, as `status` of `Error`, gives `false`.
+    ///
+    /// `visited` holds the types already walked. A type reached again through
+    /// another parent gives `false`, because its first visit already answered.
+    /// Inheritance deeper than [`MAX_MEMBER_LOOKUP_DEPTH`] levels gives `true`.
+    fn may_lack_newer_library_member(
+        &mut self,
+        ty: TypeData<'db>,
+        name: &str,
+        depth: usize,
+        visited: &mut FxHashSet<TypeData<'db>>,
+    ) -> bool {
+        if depth > MAX_MEMBER_LOOKUP_DEPTH {
+            return true;
+        }
+        let target = match self.resolve(ty) {
+            TypeData::InstanceOf(instance) => self.resolve(instance.ty(self.db)),
+            ty => ty,
+        };
+        if !visited.insert(target) {
+            return false;
+        }
+        if let Some(builtin) = self.builtin_name(target)
+            && builtin_members_from_newer_libraries(builtin.text()).contains(&name)
+        {
+            return true;
+        }
+        let parents = match target.expand_canonical_global(self.db) {
+            TypeData::Class(class) => class.extends(self.db).into_iter().collect::<Vec<_>>(),
+            TypeData::Interface(interface) => interface.extends(self.db).to_vec(),
+            TypeData::Object(object) => object.prototype(self.db).into_iter().collect(),
+            _ => return false,
+        };
+        parents
+            .into_iter()
+            .any(|parent| self.may_lack_newer_library_member(parent, name, depth + 1, visited))
     }
 
     /// Looks up an instance member of `ty` by name, following inheritance.
