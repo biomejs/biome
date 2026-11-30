@@ -978,7 +978,13 @@ fn promise_declarations_preserve_handlers_and_overloads() -> Result<()> {
     };
 
     let then = class.member("then").unwrap();
-    assert_eq!(then.kind(), &LoweredMemberKind::Named { optional: false });
+    assert_eq!(
+        then.kind(),
+        &LoweredMemberKind::Named {
+            optional: false,
+            readonly: false,
+        }
+    );
     let LoweredTypeData::Function(then) = local(promise, then.type_reference()) else {
         panic!("expected method")
     };
