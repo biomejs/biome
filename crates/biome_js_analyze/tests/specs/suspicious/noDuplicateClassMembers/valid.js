@@ -29,9 +29,12 @@ class A { foo; static foo; }
 class A { foo; #foo; }
 class A { '#foo'; #foo; }
 
-// Currently, biome doesn't handles these computed and numerical property cases.
-// This is because these cases needed runtime evaluation.
-class A { 10() {} 1e1() {} }
+class A { '0x1'() {} 0x1() {} }
+class A { '1n'() {} 1n() {} }
+class A { get 0x1() {} set 1(value) {} }
+class A { static 0x1() {} 1() {} }
+
+// Computed member names are not checked.
 class A { ['foo']() {} ['foo']() {} }
 class A { static ['foo']() {} static foo() {} }
 class A { set 'foo'(value) {} set ['foo'](val) {} }
