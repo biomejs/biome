@@ -143,14 +143,63 @@ pub struct Job {
     pub env: Option<FxHashMap<String, Scalar>>,
     pub uses: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
-    pub steps: Option<Vec<Step>>,
+    pub steps: Option<Steps>,
+}
+
+/// The `steps` of a job, in source order.
+#[derive(Debug, Default)]
+pub struct Steps(pub Vec<StepEntry>);
+
+#[derive(Debug)]
+pub struct StepEntry {
+    /// The range of the whole step.
+    pub range: TextRange,
+    pub step: Step,
+}
+
+impl Deserializable for Steps {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, StepsVisitor, name)
+    }
+}
+
+struct StepsVisitor;
+
+impl<S> DeserializationVisitor<S> for StepsVisitor {
+    type Output = Steps;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::ARRAY;
+
+    fn visit_array(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut steps = Vec::with_capacity(items.len());
+        for (index, item) in items.enumerate() {
+            let Some(item) = item else {
+                continue;
+            };
+            let range = item.range();
+            ctx.enter_index(index, range);
+            let step = Step::deserialize(ctx, &item, "");
+            ctx.exit_index();
+            steps.extend(step.map(|step| StepEntry { range, step }));
+        }
+        Some(Steps(steps))
+    }
 }
 
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub struct Step {
     pub id: Option<String>,
-    pub name: Option<String>,
+    pub name: Name,
     pub r#if: Option<Scalar>,
     pub uses: Option<String>,
     pub run: Option<String>,
@@ -548,7 +597,14 @@ jobs:
             Some(Scalar("github.ref == 'refs/heads/main'".to_string()))
         );
 
-        let steps = build.steps.as_ref().unwrap();
+        let steps: Vec<_> = build
+            .steps
+            .as_ref()
+            .unwrap()
+            .0
+            .iter()
+            .map(|entry| &entry.step)
+            .collect();
         assert_eq!(steps.len(), 3);
         assert_eq!(steps[0].uses.as_deref(), Some("actions/checkout@v4"));
         assert_eq!(steps[1].id.as_deref(), Some("setup"));
