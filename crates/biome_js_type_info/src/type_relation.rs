@@ -1371,7 +1371,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         if self.is_empty_object(target) {
             return Assignability::Assignable;
         }
-        match (kind, self.signatures(target, 0)) {
+        match (kind, self.signatures(target, 0, &mut FxHashSet::default())) {
             (TypeofKind::Function, Signatures::Present | Signatures::Unknown) => {
                 return Assignability::Undetermined;
             }
@@ -1441,10 +1441,20 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
     /// already visited. Past [`MAX_MEMBER_LOOKUP_DEPTH`], the result is
     /// [`Signatures::Unknown`].
     ///
+    /// `visited` holds the types already inspected. A type reached again
+    /// through another parent, as in a diamond-shaped hierarchy, counts as
+    /// [`Signatures::Absent`], because its first visit already contributed its
+    /// result.
+    ///
     /// An instance of a class has one only through a built-in parent class
     /// such as `Function`. The signatures listed on a built-in class, such as
     /// the call signature of `String`, belong to its constructor.
-    fn signatures(&mut self, ty: TypeData<'db>, depth: usize) -> Signatures {
+    fn signatures(
+        &mut self,
+        ty: TypeData<'db>,
+        depth: usize,
+        visited: &mut FxHashSet<TypeData<'db>>,
+    ) -> Signatures {
         if depth > MAX_MEMBER_LOOKUP_DEPTH {
             return Signatures::Unknown;
         }
@@ -1452,13 +1462,16 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             TypeData::InstanceOf(instance) => self.resolve(instance.ty(self.db)),
             ty => ty,
         };
+        if !visited.insert(ty) {
+            return Signatures::Absent;
+        }
         let (members, parents, mut result) = match ty.expand_canonical_global(self.db) {
             TypeData::Class(class) => {
                 if depth > 0 && class.is_builtin(self.db) {
                     return Signatures::Unknown;
                 }
                 return match class.extends(self.db) {
-                    Some(parent) => self.signatures(parent, depth + 1),
+                    Some(parent) => self.signatures(parent, depth + 1, visited),
                     None => Signatures::Absent,
                 };
             }
@@ -1489,7 +1502,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             return Signatures::Present;
         }
         for parent in parents {
-            match self.signatures(parent, depth + 1) {
+            match self.signatures(parent, depth + 1, visited) {
                 Signatures::Present => return Signatures::Present,
                 Signatures::Absent => {}
                 Signatures::Unknown => result = Signatures::Unknown,

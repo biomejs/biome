@@ -1643,6 +1643,7 @@ fn typeof_removes_or_replaces_object_types() {
         function t30(x: Desc | number) { if (typeof x === "symbol") /*symbolDescription*/x; }
         function t31(x: Str | number) { if (typeof x === "bigint") /*bigintString*/x; }
         function t32(x: E | number) { if (typeof x === "string") /*stringEmptyClass*/x; }
+        function t33(x: { length: number; foo?: string } | number) { if (typeof x === "string") /*stringOptional*/x; }
         "#,
         &[
             ("stringFoo", &["string"]),
@@ -1699,8 +1700,47 @@ fn typeof_removes_or_replaces_object_types() {
             ("bigintString", &["Str"]),
             // TypeScript: `string`. A class can declare private members.
             ("stringEmptyClass", &["instanceof E"]),
+            // TypeScript: `never`. TypeScript replaces an object type with the
+            // primitive only when the primitive also has its optional members.
+            ("stringOptional", &["string"]),
         ],
     );
+}
+
+// Each interface of a layer extends every interface of the layer above, so the
+// number of inheritance paths from `Leaf` to the top grows exponentially with
+// the depth, while the number of interfaces grows linearly. The comparison with
+// falsy primitives finishes quickly only when it inspects each interface once.
+#[test]
+fn falsy_branch_compares_diamond_hierarchies_once_per_interface() {
+    const WIDTH: usize = 3;
+    const LAYERS: usize = 15;
+    let layer_names = |layer: usize| {
+        (0..WIDTH)
+            .map(|index| format!("I{layer}_{index}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut source = String::new();
+    for index in 0..WIDTH {
+        source.push_str(&format!("interface I0_{index} {{}}\n"));
+    }
+    for layer in 1..LAYERS {
+        let parents = layer_names(layer - 1);
+        for index in 0..WIDTH {
+            source.push_str(&format!(
+                "interface I{layer}_{index} extends {parents} {{}}\n"
+            ));
+        }
+    }
+    source.push_str(&format!(
+        "interface Leaf extends {} {{ z: number }}\n\
+         function f(x: Leaf | undefined) {{ if (!x) /*leaf*/x; }}\n",
+        layer_names(LAYERS - 1)
+    ));
+    let (db, module) = narrowing_db(&source);
+    let ty = normalized_type_at(&db, module, &source, "leaf", "x");
+    assert_eq!(variant_names(&db, ty), ["undefined"]);
 }
 
 // TypeScript 7.0.2 (`tsc --strict`) types both `&&` expressions as

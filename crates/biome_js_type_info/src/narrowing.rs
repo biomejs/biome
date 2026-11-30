@@ -203,8 +203,11 @@ pub fn raw_primitive_target<'a>(
 ///   number, boolean, or bigint can have it.
 /// - The true branch of `typeof` with a primitive kind or `"function"` removes
 ///   it when no value of that kind can have it. It replaces it with the
-///   primitive type or `Function` when every value of that kind has it, as
-///   TypeScript does.
+///   primitive type or `Function` when every value of that kind has it.
+///   TypeScript removes it instead when it has an optional member that the
+///   primitive type or `Function` lacks, so Biome is wider there. For
+///   example, `"string"` replaces `{ length: number; foo?: string }` with
+///   `string`, where TypeScript removes it.
 /// - The true branch of `typeof` with `"undefined"` removes it.
 /// - The false branch of `typeof` with `"object"` removes it when no primitive
 ///   and no function can have it.
