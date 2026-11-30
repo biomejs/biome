@@ -2476,16 +2476,16 @@ impl<'db> ResolutionCtx<'db, '_> {
                 InferredTypeData::Tuple(tuple) => match index {
                     Some(index) => {
                         if let Some(element) = tuple.elements(self.db).get(index) {
-                            let element_ty = self.optional_element_type(
-                                element.ty,
-                                element.is_optional || element.is_rest,
-                            );
+                            let ty = self.tuple_element_type(element);
+                            let element_ty = self
+                                .optional_element_type(ty, element.is_optional || element.is_rest);
                             types.push(element_ty);
                         }
                     }
                     None => {
                         for element in tuple.elements(self.db) {
-                            let element_ty = self.optional_element_type(element.ty, true);
+                            let ty = self.tuple_element_type(element);
+                            let element_ty = self.optional_element_type(ty, true);
                             types.push(element_ty);
                         }
                     }
@@ -2944,6 +2944,27 @@ impl<'db> ResolutionCtx<'db, '_> {
     fn is_array_instance(&mut self, instance: InferredTypeInstance<'db>) -> bool {
         let target = self.resolve_inferred_type(instance.ty(self.db));
         target.is_array_class(self.db) || target.is_readonly_array_interface(self.db)
+    }
+
+    /// Returns the type of one value that `element` of a tuple holds. A rest
+    /// element, such as `...number[]` in `[string, ...number[]]`, holds values
+    /// of its array's element type, `number`, and holds `Unknown` when its type
+    /// isn't an array, such as a type parameter.
+    fn tuple_element_type(
+        &mut self,
+        element: &InferredTupleElementType<'db>,
+    ) -> InferredTypeData<'db> {
+        if !element.is_rest {
+            return element.ty;
+        }
+        match self.resolve_inferred_type(element.ty) {
+            InferredTypeData::InstanceOf(instance) if self.is_array_instance(instance) => instance
+                .type_parameters(self.db)
+                .first()
+                .copied()
+                .unwrap_or(InferredTypeData::Unknown),
+            _ => InferredTypeData::Unknown,
+        }
     }
 
     fn optional_element_type(

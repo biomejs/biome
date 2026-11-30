@@ -2729,6 +2729,37 @@ fn primitive_and_readonly_array_members_resolve() {
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
 
+// An element read from the rest element of a tuple, `readonly` or not, has the
+// element type of the rest element's array. TypeScript gives `number` for
+// `t[1]` and `m[1]`, and `string | number` for `t[i]`: Biome adds `undefined`
+// to an element that the tuple may not have, as for an array.
+#[test]
+fn rest_elements_of_tuples_hold_their_array_element_type() {
+    const SOURCE: &str = r#"
+        function f(t: readonly [string, ...number[]], m: [string, ...number[]], i: number) {
+            /*first*/t[0];
+            /*readonlyRest*/t[1];
+            /*mutableRest*/m[1];
+            /*anyIndex*/t[i];
+        }
+    "#;
+    let (db, module) = narrowing_db(SOURCE);
+    let mismatches: Vec<_> = [
+        ("first", "t[0]", &["string"][..]),
+        ("readonlyRest", "t[1]", &["number", "undefined"]),
+        ("mutableRest", "m[1]", &["number", "undefined"]),
+        ("anyIndex", "t[i]", &["number", "string", "undefined"]),
+    ]
+    .into_iter()
+    .filter_map(|(marker, expression, expected)| {
+        let ty = normalized_type_at(&db, module, SOURCE, marker, expression);
+        let actual = variant_texts(&db, ty);
+        (actual != expected).then(|| format!("{marker}: expected {expected:?}, got {actual:?}"))
+    })
+    .collect();
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
 // TypeScript 7.0.2 (`tsc --strict`) gives every read below the expected type,
 // except where a comment gives TypeScript's type. A variable that `catch`
 // declares has its annotation, or `unknown` without one, wherever the `catch`
