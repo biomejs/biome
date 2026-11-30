@@ -55,8 +55,10 @@ pub use interned::{
 };
 pub(crate) use interned::{
     BindingTypeWithImportBudgetInput, CallableFunctionInput, FlowAssignedTypes, FlowCallEffect,
-    FlowCallEffects, FlowCallInput, FlowCallParameter, FlowComparedTypes, FlowPredicateInput, FlowReachability, FlowReachabilityInput, FlowSubjectRootInput, FlowSubjectTypeInput, FlowSubjectWritesInput, FlowSwitchInput, GlobalNameInput, LocalTypeWithImportBudgetInput, MemberTypeInput,
-    TypeSubstitutionInput,
+    FlowCallEffects, FlowCallInput, FlowCallParameter, FlowComparedTypes, FlowPredicateInput,
+    FlowReachability, FlowReachabilityInput, FlowSubjectRootInput, FlowSubjectTypeInput,
+    FlowSubjectWritesInput, FlowSwitchInput, GlobalNameInput, LocalTypeWithImportBudgetInput,
+    MemberTypeInput, TypeSubstitutionInput,
 };
 pub use lookups::{
     find_member_type, find_value_member_type, infer_binding_type, infer_expression_type,

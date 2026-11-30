@@ -52,11 +52,20 @@ use crate::literal::{BooleanLiteral, NumberLiteral, RegexpLiteral, StringLiteral
 use crate::{
     AssertsReturnType, CallArgumentType, Class, Constructor, ConstructorParameter,
     DestructureField, ExtendsType, Function, FunctionParameter, FunctionParameterBinding,
-    GenericTypeParameter, IndexedAccessType, InferredPredicateReturnType, Interface, Intersection, Literal, MappedType, MappedTypeKeys, MappedTypeModifier, Module, NamedFunctionParameter, Namespace, Object, ObjectKind, Path, PatternFunctionParameter, PredicateReturnType, RawTypeCollector, RawTypeId, ReturnType, ScopeId, Tuple, TupleElementType, TypeData, TypeInstance, TypeMember, TypeMemberAccessibility, TypeMemberKind, TypeofAdditionExpression, TypeofAwaitExpression, TypeofBitwiseNotExpression, TypeofCallArgumentExpression, TypeofCallExpression, TypeofComputedMemberExpression, TypeofConditionalExpression, TypeofDefaultedParameterExpression, TypeofDestructureExpression, TypeofExpression, TypeofImplicitReturnExpression, TypeofIndexExpression, TypeofInferredPredicateExpression, TypeofIterableValueOfExpression, TypeOperator, TypeOperatorType, TypeReference, TypeReferenceQualifier,
-    TypeofLogicalAndExpression, TypeofLogicalOrExpression, TypeofNewExpression,
-    TypeofNullishCoalescingExpression, TypeofParameterExpression, TypeofStaticMemberExpression,
-    TypeofThisOrSuperExpression, TypeofTypeofExpression, TypeofUnaryMinusExpression, TypeofValue,
-    TypeofWidenedLiteralExpression, Union,
+    GenericTypeParameter, IndexedAccessType, InferredPredicateReturnType, Interface, Intersection,
+    Literal, MappedType, MappedTypeKeys, MappedTypeModifier, Module, NamedFunctionParameter,
+    Namespace, Object, ObjectKind, Path, PatternFunctionParameter, PredicateReturnType,
+    RawTypeCollector, RawTypeId, ReturnType, ScopeId, Tuple, TupleElementType, TypeData,
+    TypeInstance, TypeMember, TypeMemberAccessibility, TypeMemberKind, TypeOperator,
+    TypeOperatorType, TypeReference, TypeReferenceQualifier, TypeofAdditionExpression,
+    TypeofAwaitExpression, TypeofBitwiseNotExpression, TypeofCallArgumentExpression,
+    TypeofCallExpression, TypeofComputedMemberExpression, TypeofConditionalExpression,
+    TypeofDefaultedParameterExpression, TypeofDestructureExpression, TypeofExpression,
+    TypeofImplicitReturnExpression, TypeofIndexExpression, TypeofInferredPredicateExpression,
+    TypeofIterableValueOfExpression, TypeofLogicalAndExpression, TypeofLogicalOrExpression,
+    TypeofNewExpression, TypeofNullishCoalescingExpression, TypeofParameterExpression,
+    TypeofStaticMemberExpression, TypeofThisOrSuperExpression, TypeofTypeofExpression,
+    TypeofUnaryMinusExpression, TypeofValue, TypeofWidenedLiteralExpression, Union,
 };
 
 const MAX_CONST_ASSERTION_DEPTH: usize = 50;
