@@ -490,10 +490,24 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             continue;
         }
 
-        let own_member = find_own_member_type(db, ty, key, state.mode);
+        let own_member = find_own_member_type(db, ty, key, state.mode, true);
         let own_member = match key {
             MemberLookupKey::Name(name) if !contributions(db, ty).is_empty() => {
-                merged_contributed_method(db, resolver, ty, own_member, name, state.mode)
+                // TypeScript counts the members of contributions as `ty`'s
+                // own, and finds a member by name before it falls back to an
+                // index signature, so a member that a contribution declares
+                // hides an index signature of `ty`.
+                let own_named = own_member
+                    .filter(|_| find_own_member_type(db, ty, key, state.mode, false).is_some());
+                merged_contributed_method(db, resolver, ty, own_named, name, state.mode)
+                    .or(own_named)
+                    .or_else(|| {
+                        own_member.and_then(|_| {
+                            contributions(db, ty).iter().find_map(|contribution| {
+                                contributed_member(db, resolver, *contribution, key, false)
+                            })
+                        })
+                    })
                     .or(own_member)
             }
             MemberLookupKey::Name(_) | MemberLookupKey::Symbol(_) => own_member,
@@ -714,26 +728,11 @@ fn merged_contributed_method<'db>(
         is_optional = Some(own_is_optional);
     }
     for contribution in contributions(db, ty) {
-        let contribution = resolver
-            .resolve_type(db, *contribution)
-            .expand_canonical_global(db);
-        let (target, substitutions) = if let InferredTypeData::InstanceOf(instance) = contribution {
-            let target = resolver
-                .resolve_type(db, instance.ty(db))
-                .expand_canonical_global(db);
-            // The contribution's type parameters stand for `ty`'s.
-            let substitutions =
-                substitutions_for_instance(db, target, instance.type_parameters(db), &[]);
-            (target, substitutions)
-        } else {
-            (contribution, Vec::new())
-        };
         let Some((member_ty, member_is_optional)) =
-            find_own_member_type(db, target, key, MemberLookupMode::Instance)
+            contributed_member(db, resolver, *contribution, key, true)
         else {
             continue;
         };
-        let member_ty = apply_substitutions(db, member_ty, &substitutions);
         declarations.push(method_signatures(db, resolver, member_ty)?);
         is_optional.get_or_insert(member_is_optional);
     }
@@ -751,6 +750,46 @@ fn merged_contributed_method<'db>(
     Some((
         InferredTypeData::object_from_members(db, signatures),
         is_optional.unwrap_or(false),
+    ))
+}
+
+/// Returns the instance member `key` that `contribution` declares, not one
+/// that it inherits, and whether the member is optional. The member's type
+/// has the type parameters of the target that `contribution` merges into.
+///
+/// An index signature of `contribution` counts only when `index_signatures`
+/// is set.
+fn contributed_member<'db>(
+    db: &'db dyn ModuleDb,
+    resolver: &mut impl MemberLookupResolver<'db>,
+    contribution: InferredTypeData<'db>,
+    key: MemberLookupKey<'_, 'db>,
+    index_signatures: bool,
+) -> Option<(InferredTypeData<'db>, bool)> {
+    let contribution = resolver
+        .resolve_type(db, contribution)
+        .expand_canonical_global(db);
+    let (target, substitutions) = if let InferredTypeData::InstanceOf(instance) = contribution {
+        let target = resolver
+            .resolve_type(db, instance.ty(db))
+            .expand_canonical_global(db);
+        // The contribution's type parameters stand for its target's.
+        let substitutions =
+            substitutions_for_instance(db, target, instance.type_parameters(db), &[]);
+        (target, substitutions)
+    } else {
+        (contribution, Vec::new())
+    };
+    let (member_ty, is_optional) = find_own_member_type(
+        db,
+        target,
+        key,
+        MemberLookupMode::Instance,
+        index_signatures,
+    )?;
+    Some((
+        apply_substitutions(db, member_ty, &substitutions),
+        is_optional,
     ))
 }
 
@@ -809,20 +848,22 @@ fn method_signatures<'db>(
 }
 
 /// Returns whether a parameter of `function` has a literal type, such as
-/// `"a"`, `1`, or `true`, which makes TypeScript try the signature before the
-/// others of its method.
+/// `"a"`, `1`, `true`, or `null`, which makes TypeScript try the signature
+/// before the others of its method.
 fn is_specialized<'db>(db: &'db dyn ModuleDb, function: InternedFunction<'db>) -> bool {
     function.parameters(db).iter().any(|parameter| {
-        matches!(
-            parameter.ty(),
-            InferredTypeData::Literal(literal) if matches!(
-                literal.literal(db),
-                InferredLiteral::BigInt(_)
-                    | InferredLiteral::Boolean(_)
-                    | InferredLiteral::Number(_)
-                    | InferredLiteral::String(_)
+        let ty = parameter.ty();
+        matches!(ty, InferredTypeData::Null)
+            || matches!(
+                ty,
+                InferredTypeData::Literal(literal) if matches!(
+                    literal.literal(db),
+                    InferredLiteral::BigInt(_)
+                        | InferredLiteral::Boolean(_)
+                        | InferredLiteral::Number(_)
+                        | InferredLiteral::String(_)
+                )
             )
-        )
     })
 }
 
@@ -1175,22 +1216,25 @@ fn class_side_type<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Inf
 /// Finds a member defined directly on `ty` without traversing related types.
 ///
 /// Named, computed, and index-signature members are filtered according to
-/// `mode`. Modules and namespaces accept members from either side. Getter
-/// members produce their return type. The returned boolean indicates whether
-/// the member declaration is optional.
+/// `mode`. Index signatures, and computed members with a key type such as
+/// `string`, count only when `index_signatures` is set. Modules and
+/// namespaces accept members from either side. Getter members produce their
+/// return type. The returned boolean indicates whether the member
+/// declaration is optional.
 fn find_own_member_type<'db>(
     db: &'db dyn ModuleDb,
     ty: InferredTypeData<'db>,
     key: MemberLookupKey<'_, 'db>,
     mode: MemberLookupMode,
+    index_signatures: bool,
 ) -> Option<(InferredTypeData<'db>, bool)> {
-    let find = |members, mode: MemberLookupMode, allow_index_signature| {
+    let find = |members, mode: MemberLookupMode, allow_index_signature: bool| {
         find_member_in_members(
             db,
             members,
             key,
             |kind| mode.allows_named_member(kind),
-            allow_index_signature,
+            index_signatures && allow_index_signature,
         )
     };
 

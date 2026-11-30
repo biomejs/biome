@@ -857,12 +857,14 @@ impl JsModuleInfoCollector {
     }
 
     /// Returns whether a parameter of `function` has a literal type, such
-    /// as `"a"`, `1`, or `true`, which makes TypeScript try the signature
-    /// before the others of its method.
+    /// as `"a"`, `1`, `true`, or `null`, which makes TypeScript try the
+    /// signature before the others of its method.
     fn is_specialized(&self, function: &Function) -> bool {
         function.parameters.iter().any(|parameter| {
-            matches!(
-                self.local_data(parameter.ty()),
+            let ty = self.local_data(parameter.ty());
+            matches!(ty, Some(TypeData::Null))
+                || matches!(
+                ty,
                 Some(TypeData::Literal(literal)) if matches!(
                     literal.as_ref(),
                     Literal::BigInt(_) | Literal::Boolean(_) | Literal::Number(_) | Literal::String(_)

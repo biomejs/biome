@@ -319,6 +319,9 @@ declare const o6: O6;
 interface O8 { f(x: string): 3 } interface O8 { f(x: "a"): 1; f(x: string): 2 }
 declare const o8: O8;
 /*specializedOfLater*/o8.f("b");
+interface O9 { f(x: null): 1 } interface O9 { f(x: string | null): 2 }
+declare const o9: O9;
+/*nullLiteral*/o9.f(null);
 "#;
     assert_file_reads(
         &[("/src/index.ts", source)],
@@ -339,6 +342,7 @@ declare const o8: O8;
             // declaration.
             ("oneDeclaration", "o6.f(\"a\")", &["number: 2"]),
             ("specializedOfLater", "o8.f(\"b\")", &["number: 2"]),
+            ("nullLiteral", "o9.f(null)", &["number: 1"]),
         ],
     );
 }

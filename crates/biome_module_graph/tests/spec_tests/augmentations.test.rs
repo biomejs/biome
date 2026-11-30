@@ -543,6 +543,27 @@ export {};
             ("at", "xs.at(0)", &["number: 2"]),
         ],
     );
+    // A parameter of type `null` has a literal type, like `"a"` or `1`, so
+    // the target's overload is tried before the contribution's.
+    assert_file_reads(
+        &[
+            ("/src/a.ts", "export interface X { f(x: null): 1 }\n"),
+            (
+                "/src/b.ts",
+                "declare module \"./a\" { interface X { f(x: string | null): 2 } }\nexport {};\n",
+            ),
+            (
+                "/src/use.ts",
+                r#"
+import type { X } from "./a";
+declare const x: X;
+/*null*/x.f(null);
+"#,
+            ),
+        ],
+        "/src/use.ts",
+        &[("null", "x.f(null)", &["number: 1"])],
+    );
 }
 
 // The members that an augmentation declares on a class are the class's own
@@ -570,6 +591,42 @@ declare const c: C;
         ],
         "/src/use.ts",
         &[("member", "c.m", &["number: 1"])],
+    );
+}
+
+// TypeScript counts the members that an augmentation declares as its
+// target's own, and finds a member by name before it falls back to an index
+// signature, so these members hide the index signature of their target.
+#[test]
+fn contributed_members_come_before_the_index_signature_of_their_target() {
+    assert_file_reads(
+        &[
+            (
+                "/src/a.ts",
+                "export interface Env { [key: string]: string | undefined }\n",
+            ),
+            (
+                "/src/b.ts",
+                "declare module \"./a\" { interface Env { NODE_ENV: \"production\" | \"development\" } }\nexport {};\n",
+            ),
+            (
+                "/src/use.ts",
+                r#"
+import type { Env } from "./a";
+declare const env: Env;
+/*named*/env.NODE_ENV; /*indexed*/env.other;
+"#,
+            ),
+        ],
+        "/src/use.ts",
+        &[
+            (
+                "named",
+                "env.NODE_ENV",
+                &["string: development", "string: production"],
+            ),
+            ("indexed", "env.other", &["string", "undefined"]),
+        ],
     );
 }
 
