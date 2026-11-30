@@ -24,6 +24,7 @@ static CONVEX_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noConvexQueryFilter"),
         RuleFilter::Rule("nursery", "noConvexTopOfHourCrons"),
         RuleFilter::Rule("nursery", "useConvexAccessControl"),
+        RuleFilter::Rule("nursery", "useConvexExplicitTableIds"),
     ]
 });
 static DRIZZLE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
