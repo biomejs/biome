@@ -1963,6 +1963,18 @@ impl<'db> DepthFirstVisitor<TypeData<'db>> for CallableVisitor<'db> {
                 .members(self.db)
                 .iter()
                 .any(|member| member.kind.is_call_signature()),
+            // The call signatures of a built-in class, such as the call
+            // signature of `String`, belong to its constructor value. Those of
+            // another class come from the interfaces merged into it and belong
+            // to its instances.
+            TypeData::InstanceOf(instance) => matches!(
+                instance.ty(self.db).expand_canonical_global(self.db),
+                TypeData::Class(class) if !class.is_builtin(self.db)
+                    && class
+                        .members(self.db)
+                        .iter()
+                        .any(|member| member.kind.is_call_signature())
+            ),
             _ => false,
         };
         if data.callable_function(self.db).is_some() || has_call_signature {
@@ -1985,7 +1997,17 @@ impl<'db> DepthFirstVisitor<TypeData<'db>> for CallableVisitor<'db> {
                     self.indeterminate = true;
                 }
             }
-            TypeData::InstanceOf(instance) => context.push(instance.ty(self.db)),
+            TypeData::InstanceOf(instance) => {
+                let target = instance.ty(self.db);
+                // The types extended by the interfaces merged into a class
+                // give their call signatures to its instances.
+                if let TypeData::Class(class) = target.expand_canonical_global(self.db)
+                    && !class.is_builtin(self.db)
+                {
+                    context.extend(class.parents(self.db).interface_bases.iter().copied());
+                }
+                context.push(target);
+            }
             TypeData::Interface(interface) => {
                 context.extend(interface.extends(self.db).iter().copied());
             }

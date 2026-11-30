@@ -142,6 +142,57 @@ fn test_infer_module_types_merges_interfaces_and_classes_of_one_name() {
     assert_eq!(binding("omittedWithoutDefault"), InferredTypeData::Unknown);
 }
 
+// TypeScript 7.0.2 (`tsc --strict`) merges a declaration in a `declare global`
+// block into the global type of its name, so the module's `W` has no `b` and
+// the global `W` no `a` (TS2339), while the two global `V`s merge.
+#[test]
+fn test_infer_module_types_merges_global_declarations_only_with_each_other() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            export {};
+            interface W { a: number }
+            declare global { interface W { b: string } }
+            declare global { interface V { a: number } }
+            declare global { interface V { b: string } }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let ModuleInfoKind::Js(info) = module.kind(&db) else {
+        panic!("module must contain JavaScript information");
+    };
+    // Lists, for each binding of `name` in source order, which of `a` and `b`
+    // its type has.
+    let members = |name: &str| -> Vec<_> {
+        info.semantic_model
+            .all_bindings()
+            .filter(|binding| {
+                binding
+                    .tree()
+                    .name_token()
+                    .is_ok_and(|token| token.text_trimmed() == name)
+            })
+            .map(|binding| {
+                let ty =
+                    normalize_type(&db, module, inferred.binding_type_data[&binding.range()].ty);
+                ["a", "b"]
+                    .into_iter()
+                    .filter(|member| inferred.find_member_type(&db, ty, member).is_some())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+
+    assert_eq!(members("W"), [vec!["a"], vec!["b"]]);
+    assert_eq!(members("V"), [vec!["a", "b"], vec!["a", "b"]]);
+}
+
 // TypeScript 7.0.2 (`tsc --strict`) merges a class and an interface of one
 // name, so a module that imports the name sees the members of both, whether
 // the interface or the class comes first.

@@ -289,7 +289,7 @@ fn class_call_signatures_select_declared_returns() {
             _ => None,
         })
         .expect("expected controlled signatures");
-    let class = |members| {
+    let class = |members, is_builtin| {
         InferredTypeData::Class(InternedClass::new(
             &db,
             Box::default(),
@@ -297,11 +297,13 @@ fn class_call_signatures_select_declared_returns() {
             Box::default(),
             members,
             Some(Text::from("Callable")),
-            false,
+            is_builtin,
             None,
         ))
     };
-    let callable = class(signatures.clone());
+    // The call signatures of a built-in class, such as the call signature of
+    // `Symbol`, belong to its constructor value.
+    let callable = class(signatures.clone(), true);
     assert!(is_inferred_string(
         &db,
         infer_call_expression_type(&db, module, callable, Vec::new())
@@ -317,14 +319,75 @@ fn class_call_signatures_select_declared_returns() {
     );
     let constructor_only = class(
         signatures
-            .into_iter()
+            .iter()
             .filter(|member| !member.kind.is_call_signature())
+            .cloned()
             .collect(),
+        true,
     );
     assert_eq!(
         infer_call_expression_type(&db, module, constructor_only, Vec::new()),
         InferredTypeData::Unknown
     );
+
+    // The call signatures of another class come from the interfaces merged
+    // into it and belong to its instances.
+    let merged = class(signatures, false);
+    assert_eq!(
+        infer_call_expression_type(&db, module, merged, Vec::new()),
+        InferredTypeData::Unknown
+    );
+    let instance = InferredTypeData::instance_of(&db, merged, Box::default());
+    assert!(is_inferred_string(
+        &db,
+        infer_call_expression_type(&db, module, instance, Vec::new())
+    ));
+    assert!(is_inferred_boolean(
+        &db,
+        infer_call_expression_type(&db, module, instance, vec![InferredTypeData::Number])
+    ));
+}
+
+// TypeScript 7.0.2 (`tsc --strict`) types `promise` as `Promise<void>` and
+// `text` as `string`, accepts `e()`, and reports `G()` (TS2348) and `h()`
+// (TS2349) as errors. An interface merged into a class that isn't built in
+// gives its call signatures, and those of the types it extends, to the
+// instances of the class.
+#[test]
+fn merged_interfaces_give_call_signatures_to_class_instances() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        interface Fn { (): number }
+        class G { g = 1 }
+        interface G { (): Promise<void>; (value: number): string }
+        class E { e = 1 }
+        interface E extends Fn {}
+        class H { h = 1 }
+        declare const g: G;
+        declare const e: E;
+        declare const h: H;
+        const promise = g();
+        const text = g(1);
+        const fromClass = G();
+        "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let inferred = infer_module_types(&db, module).unwrap();
+    let ty = |name| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    assert!(is_inferred_promise_instance(&db, ty("promise")));
+    assert!(is_inferred_string(&db, ty("text")));
+    assert_eq!(ty("fromClass"), InferredTypeData::Unknown);
+    assert_eq!(InferredType::new(&db, ty("g")).is_callable(), Some(true));
+    assert_eq!(InferredType::new(&db, ty("e")).is_callable(), Some(true));
+    assert_eq!(InferredType::new(&db, ty("h")).is_callable(), Some(false));
 }
 
 #[test]

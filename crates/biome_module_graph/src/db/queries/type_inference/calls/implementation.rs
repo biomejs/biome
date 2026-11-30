@@ -98,24 +98,36 @@ fn infer_function_call_type<'db>(
         InferredTypeData::Function(function) => infer_function_return_type(db, function, args),
         InferredTypeData::InstanceOf(instance) => {
             let target = instance.ty(db);
-            // A class's call signatures belong to its constructor value.
+            // The call signatures of a built-in class, such as the call
+            // signature of `String`, belong to its constructor value. Those of
+            // another class come from the interfaces merged into it and
+            // belong to its instances.
             if matches!(
                 target.expand_canonical_global(db),
-                InferredTypeData::Class(_)
+                InferredTypeData::Class(class) if class.is_builtin(db)
             ) {
                 return None;
             }
             let substitutions =
                 substitutions_for_instance(db, target, instance.type_parameters(db), &[]);
             let target = apply_substitutions_to_root_body(db, target, &substitutions);
-            infer_function_call_type(db, target, args)
+            match target.expand_canonical_global(db) {
+                InferredTypeData::Class(class) => {
+                    select_call_signature(db, class.members(db), args)
+                        .and_then(|function| infer_function_return_type(db, function, args))
+                }
+                target => infer_function_call_type(db, target, args),
+            }
         }
         InferredTypeData::Interface(interface) => {
             select_call_signature(db, interface.members(db), args)
                 .and_then(|function| infer_function_return_type(db, function, args))
         }
-        InferredTypeData::Class(class) => select_call_signature(db, class.members(db), args)
-            .and_then(|function| infer_function_return_type(db, function, args)),
+        // The value of a class that isn't built in has no call signature.
+        InferredTypeData::Class(class) if class.is_builtin(db) => {
+            select_call_signature(db, class.members(db), args)
+                .and_then(|function| infer_function_return_type(db, function, args))
+        }
         InferredTypeData::Object(object) => select_call_signature(db, object.members(db), args)
             .and_then(|function| infer_function_return_type(db, function, args)),
         InferredTypeData::Union(union) => collected_type_result(
