@@ -34,7 +34,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -87,7 +87,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
 
       - name: Check CLI version changes
         id: cli-version-changed
@@ -331,7 +331,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
 
       - name: Install just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -375,7 +375,7 @@ jobs:
 
   publish-cli:
     name: Publish CLI
-    runs-on: ubuntu-24.04 # Must be a GitHub hosted runner for provenance
+    runs-on: ubuntu-26.04 # Must be a GitHub hosted runner for provenance
     needs:
       - build-binaries
       - build-binaries-gnu
@@ -406,7 +406,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm
@@ -477,7 +477,7 @@ jobs:
       - name: Setup node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Update package.json
@@ -501,7 +501,7 @@ jobs:
 
   publish-js-api:
     name: Publish JS API
-    runs-on: ubuntu-24.04 # Must be a GitHub hosted runner for provenance
+    runs-on: ubuntu-26.04 # Must be a GitHub hosted runner for provenance
     needs: build-js-api
     if: needs.build-js-api.outputs.version
     environment: npm-publish
@@ -522,7 +522,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm
