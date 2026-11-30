@@ -164,15 +164,16 @@ fn clause_has_external_binding_reference(
     switch_clause: &AnyJsSwitchClause,
     model: &SemanticModel,
 ) -> bool {
-    let clause_range = switch_clause.range();
-    switch_clause.consequent().syntax().children().any(|node| {
+    let consequent = switch_clause.consequent();
+    let consequent_range = consequent.range();
+    consequent.syntax().children().any(|node| {
         if let Some(var_stmt) = JsVariableStatement::cast_ref(&node) {
             var_stmt.declaration().is_ok_and(|decl| {
                 !decl.is_var()
-                    && variable_declaration_referenced_outside(&decl, clause_range, model)
+                    && variable_declaration_referenced_outside(&decl, consequent_range, model)
             })
         } else if let Some(decl) = AnyJsDeclaration::cast(node) {
-            declaration_referenced_outside(&decl, clause_range, model)
+            declaration_referenced_outside(&decl, consequent_range, model)
         } else {
             false
         }

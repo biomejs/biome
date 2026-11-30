@@ -43,6 +43,16 @@ function fDestructured(k, obj) {
 	}
 }
 
+function fInSelector() {
+	switch (1) {
+		case g():
+			function g() {
+				return 1;
+			}
+			break;
+	}
+}
+
 function fSameClauseOnly(k) {
 	switch (k) {
 		case 1:
@@ -226,37 +236,85 @@ invalidReferencedOutside.cjs:43:4 lint/correctness/noSwitchDeclarations  FIXABLE
   × Other switch clauses can erroneously access this declaration.
     Wrap the declaration in a block to restrict its access to the switch clause.
   
-    41 │ 	switch (k) {
-    42 │ 		case 1:
-  > 43 │ 			const local = 1;
-       │ 			^^^^^^^^^^^^^^^
-    44 │ 			return local;
-    45 │ 		case 2:
+    41 │ 	switch (1) {
+    42 │ 		case g():
+  > 43 │ 			function g() {
+       │ 			^^^^^^^^^^^^^^
+  > 44 │ 				return 1;
+  > 45 │ 			}
+       │ 			^
+    46 │ 			break;
+    47 │ 	}
   
   i The declaration is defined in this switch clause:
   
-    40 │ function fSameClauseOnly(k) {
-    41 │ 	switch (k) {
-  > 42 │ 		case 1:
+    40 │ function fInSelector() {
+    41 │ 	switch (1) {
+  > 42 │ 		case g():
+       │ 		^^^^^^^^^
+  > 43 │ 			function g() {
+  > 44 │ 				return 1;
+  > 45 │ 			}
+  > 46 │ 			break;
+       │ 			^^^^^^
+    47 │ 	}
+    48 │ }
+  
+  i Unsafe fix: Wrap the declaration in a block.
+  
+    40 40 │   function fInSelector() {
+    41 41 │     switch (1) {
+    42    │ - → → case·g():
+       42 │ + → → case·g():·{
+    43 43 │         function g() {
+    44 44 │           return 1;
+    45 45 │         }
+    46    │ - → → → break;
+       46 │ + → → → break;
+       47 │ + → → }
+    47 48 │     }
+    48 49 │   }
+  
+
+```
+
+```
+invalidReferencedOutside.cjs:53:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    51 │ 	switch (k) {
+    52 │ 		case 1:
+  > 53 │ 			const local = 1;
+       │ 			^^^^^^^^^^^^^^^
+    54 │ 			return local;
+    55 │ 		case 2:
+  
+  i The declaration is defined in this switch clause:
+  
+    50 │ function fSameClauseOnly(k) {
+    51 │ 	switch (k) {
+  > 52 │ 		case 1:
        │ 		^^^^^^^
-  > 43 │ 			const local = 1;
-  > 44 │ 			return local;
+  > 53 │ 			const local = 1;
+  > 54 │ 			return local;
        │ 			^^^^^^^^^^^^^
-    45 │ 		case 2:
-    46 │ 			return 2;
+    55 │ 		case 2:
+    56 │ 			return 2;
   
   i Safe fix: Wrap the declaration in a block.
   
-    40 40 │   function fSameClauseOnly(k) {
-    41 41 │     switch (k) {
-    42    │ - → → case·1:
-       42 │ + → → case·1:·{
-    43 43 │         const local = 1;
-    44    │ - → → → return·local;
-       44 │ + → → → return·local;
-       45 │ + → → }
-    45 46 │       case 2:
-    46 47 │         return 2;
+    50 50 │   function fSameClauseOnly(k) {
+    51 51 │     switch (k) {
+    52    │ - → → case·1:
+       52 │ + → → case·1:·{
+    53 53 │         const local = 1;
+    54    │ - → → → return·local;
+       54 │ + → → → return·local;
+       55 │ + → → }
+    55 56 │       case 2:
+    56 57 │         return 2;
   
 
 ```
