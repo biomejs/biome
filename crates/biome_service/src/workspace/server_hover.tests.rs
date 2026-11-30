@@ -1,11 +1,10 @@
 use super::*;
-use crate::test_utils::setup_workspace_and_open_project;
+use crate::test_utils::{
+    CURSOR, ScannedProjectDocument, open_in_scanned_project, setup_workspace_and_open_project,
+    unmark,
+};
 use biome_fs::MemoryFileSystem;
 use biome_rowan::{TextRange, TextSize};
-
-/// Marks the cursor in test sources. `|` is not used because it is the
-/// TypeScript union operator.
-const CURSOR: &str = "<|>";
 
 /// Opens `marked_source` as an unsaved document named `file_name` and requests
 /// the hover at the [CURSOR] marker, which is removed from the document.
@@ -53,7 +52,12 @@ fn assert_signatures(file_name: &str, cases: &[(&str, &str)]) {
         let (result, _) = hover_at(file_name, marked_source);
         let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
         assert_eq!(
-            result.declaration.print().unwrap(),
+            HoverResult {
+                documentation: None,
+                ..result
+            }
+            .print(&HoverFormat::PlainText)
+            .unwrap(),
             *expected,
             "{marked_source:?}"
         );
@@ -154,6 +158,42 @@ fn describes_a_parameter_without_its_default_value() {
 }
 
 #[test]
+fn describes_a_type_alias_and_an_interface() {
+    assert_signatures(
+        "file.ts",
+        &[
+            (
+                "type Theme = { dark: boolean };\ntype Palette = Theme;\nconst colors: Pal<|>ette = { dark: true };",
+                "type Palette = Theme",
+            ),
+            ("type Pal<|>ette = Theme;", "type Palette = Theme"),
+            (
+                "type Box<T> = { value: T };\nlet box: Bo<|>x<number>;",
+                "type Box<T> = { value: T }",
+            ),
+            (
+                "interface Swatch<T> extends Base {\n  name: T;\n}\nlet swatch: Swa<|>tch<string>;",
+                "interface Swatch<T>",
+            ),
+            ("export interface Pa<|>nel {}", "interface Panel"),
+        ],
+    );
+    assert_documentation(
+        "file.ts",
+        &[
+            (
+                "/** The palette in use. */\ntype Palette = {};\nlet colors: Pa<|>lette;",
+                Some("The palette in use."),
+            ),
+            (
+                "/** A color sample. */\nexport interface Swatch {}\nlet swatch: Swa<|>tch;",
+                Some("A color sample."),
+            ),
+        ],
+    );
+}
+
+#[test]
 fn covers_the_whole_hovered_name() {
     let (result, cursor) = hover_at("file.js", "function paint(color) {}\npa<|>int('red');");
 
@@ -169,8 +209,6 @@ fn covers_the_whole_hovered_name() {
 fn describes_nothing_for_other_names() {
     for marked_source in [
         "class Painter {}\nnew Pa<|>inter();",
-        "type Palette = {};\nlet colors: Pa<|>lette;",
-        "interface Panel {}\nlet panel: Pa<|>nel;",
         "import { paint } from './ui';\npa<|>int('red');",
         "const { size } = { size: 1 };\nsi<|>ze;",
         "con<|>sole.log('red');",
@@ -311,4 +349,223 @@ fn describes_a_parameter_with_its_param_tag() {
             ("function paint(color) {\n  co<|>lor;\n}", None),
         ],
     );
+}
+
+/// Opens `marked_source` with [open_in_scanned_project] and requests the hover
+/// at its cursor.
+///
+/// Returns the hover, the document without its markers, and the ranges marked
+/// in the project.
+fn hover_in_project(
+    files: &[(&str, &str)],
+    file_name: &str,
+    marked_source: &str,
+) -> (Option<HoverResult>, String, Vec<(BiomePath, TextRange)>) {
+    let (source, _, _) = unmark(marked_source);
+    let ScannedProjectDocument {
+        workspace,
+        project_key,
+        path,
+        cursor,
+        marked_ranges,
+    } = open_in_scanned_project(files, file_name, marked_source);
+
+    let result = workspace
+        .hover(HoverParams {
+            project_key,
+            path,
+            offset: cursor,
+        })
+        .unwrap();
+    (result, source, marked_ranges)
+}
+
+/// Opens `marked_source` with [open_in_scanned_project] and asserts that the
+/// hover at its cursor targets, for the type written as `Palette`, the
+/// declaration marked in the project, or no declaration when no range is
+/// marked.
+fn assert_type_definition_in_project(files: &[(&str, &str)], file_name: &str, marked_source: &str) {
+    let (result, source, marked_ranges) = hover_in_project(files, file_name, marked_source);
+    let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+
+    assert_eq!(
+        result
+            .type_definition
+            .map(|type_definition| (&source[type_definition.name], type_definition.destination)),
+        marked_ranges
+            .into_iter()
+            .next()
+            .map(|destination| ("Palette", destination)),
+        "{marked_source:?}"
+    );
+}
+
+/// Asserts the type target of the hover of each of `cases` with
+/// [assert_type_definition_in_project], in a project without other files.
+fn assert_type_definitions(file_name: &str, cases: &[&str]) {
+    for marked_source in cases {
+        assert_type_definition_in_project(&[], file_name, marked_source);
+    }
+}
+
+#[test]
+fn targets_the_declaration_of_the_written_type_without_the_next_alias() {
+    assert_type_definitions(
+        "file.ts",
+        &[
+            "type Theme = { dark: boolean };\ntype «Palette» = Theme;\nconst colors: Palette = { dark: true };\nco<|>lors;",
+            "type «Palette» = { dark: boolean };\nfunction paint(color: Palette) {\n  co<|>lor;\n}",
+            "type «Palette» = { dark: boolean };\nlet colors: Palette | null = null;\nco<|>lors;",
+        ],
+    );
+}
+
+#[test]
+fn targets_no_declaration_without_a_single_named_type() {
+    assert_type_definitions(
+        "file.ts",
+        &[
+            "const size: number = 1;\nsi<|>ze;",
+            "type Light = { dark: false };\ntype Dark = { dark: true };\nlet theme: Light | Dark;\nth<|>eme;",
+            "type Palette = { dark: boolean };\nconst colors: Palette = { dark: true };\nconst copy = colors;\nco<|>py;",
+            "type Palette = { dark: boolean };\nfunction paint(color: Palette): Palette {\n  return color;\n}\npa<|>int;",
+        ],
+    );
+}
+
+#[test]
+fn targets_an_imported_type_once_the_project_is_scanned() {
+    assert_type_definition_in_project(
+        &[("theme.ts", "export type «Palette» = { dark: boolean };")],
+        "index.ts",
+        "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+    );
+    // The declaration has another name than the export.
+    assert_type_definition_in_project(
+        &[(
+            "theme.ts",
+            "type «Theme» = { dark: boolean };\nexport type { Theme as Palette };",
+        )],
+        "index.ts",
+        "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+    );
+    // A module without the export has no declaration to target.
+    assert_type_definition_in_project(
+        &[("theme.ts", "export const other = 1;")],
+        "index.ts",
+        "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+    );
+
+    // The same files on disk, without a scan.
+    let source =
+        "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\ncolors;";
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/project/theme.ts".into(),
+        "export type Palette = { dark: boolean };",
+    );
+    fs.insert("/project/index.ts".into(), source);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+    let path = BiomePath::new("/project/index.ts");
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: path.clone(),
+            content: FileContent::FromClient {
+                content: source.into(),
+                version: 0,
+            },
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+    let result = workspace
+        .hover(HoverParams {
+            project_key,
+            path,
+            offset: TextSize::from(source.rfind("colors").unwrap() as u32),
+        })
+        .unwrap()
+        .expect("the variable should have a hover in a project that isn't scanned");
+    assert_eq!(result.type_definition, None);
+}
+
+#[test]
+fn describes_the_declaration_that_an_import_names() {
+    let theme = "/** The palette in use. */\nexport type «Palette» = Theme;\nexport type Theme = { dark: boolean };";
+    for (marked_source, hovered_name) in [
+        ("import type { Pal<|>ette as P } from './theme';", "Palette"),
+        ("import type { Palette as <|>P } from './theme';", "P"),
+        ("import type { Pa<|>lette } from './theme';", "Palette"),
+        (
+            "import type { Palette as P } from './theme';\nlet colors: <|>P;",
+            "P",
+        ),
+    ] {
+        let (result, source, marked_ranges) =
+            hover_in_project(&[("theme.ts", theme)], "index.ts", marked_source);
+        let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+
+        assert_eq!(&source[result.range], hovered_name, "{marked_source:?}");
+        assert_eq!(
+            HoverResult {
+                documentation: None,
+                ..result.clone()
+            }
+            .print(&HoverFormat::PlainText)
+            .unwrap(),
+            "type Palette = Theme",
+            "{marked_source:?}"
+        );
+        assert_eq!(
+            result.documentation.as_deref(),
+            Some("The palette in use."),
+            "{marked_source:?}"
+        );
+        assert_eq!(
+            result.declared_in,
+            marked_ranges.into_iter().next(),
+            "{marked_source:?}"
+        );
+    }
+}
+
+#[test]
+fn describes_the_default_export_that_an_import_names() {
+    for marked_source in [
+        "import pa<|>int from './defaults';",
+        "import paint from './defaults';\npa<|>int('red');",
+    ] {
+        let (result, _, marked_ranges) = hover_in_project(
+            &[(
+                "defaults.ts",
+                "export default function «paint»(color: string): void {}",
+            )],
+            "index.ts",
+            marked_source,
+        );
+        let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+
+        assert_eq!(
+            result.print(&HoverFormat::PlainText).unwrap(),
+            "function paint(color: string): void",
+            "{marked_source:?}"
+        );
+        assert_eq!(result.declared_in, marked_ranges.into_iter().next());
+    }
+}
+
+#[test]
+fn describes_no_import_of_a_whole_module_or_outside_a_scanned_project() {
+    let (result, _, _) = hover_in_project(
+        &[("theme.ts", "export type Palette = { dark: boolean };")],
+        "index.ts",
+        "import * as th<|>eme from './theme';",
+    );
+    assert_eq!(result, None, "a namespace stands for a whole module");
+
+    let (result, _) = hover_at("index.ts", "import type { Pa<|>lette } from './theme';");
+    assert_eq!(result, None, "the project isn't scanned");
 }

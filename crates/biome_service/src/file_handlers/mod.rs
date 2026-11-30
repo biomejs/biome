@@ -1423,7 +1423,78 @@ pub(crate) struct EditorCapabilities {
     pub(crate) hover: Option<ResolveHover>,
     /// Identifies the declaration of the type written for the name at the
     /// cursor, which `resolve_definition` then locates.
-    pub(crate) resolve_type_binding: Option<ResolveBinding>,
+    pub(crate) resolve_type_binding: Option<ResolveNamedBinding>,
+    /// Identifies the import that the name at the cursor stands for, when the
+    /// name is in an `import` statement or uses a binding that one declares.
+    pub(crate) resolve_import: Option<ResolveNamedBinding>,
+}
+
+impl EditorCapabilities {
+    /// Returns the range of the type name written for the name at `offset`
+    /// in `parsed_source`, the document at `path`, with the destinations of
+    /// type-definition from there. Returns `None` when the language doesn't
+    /// provide type-definition or the name at `offset` has no written type to
+    /// follow.
+    pub(crate) fn type_definition(
+        &self,
+        path: &BiomePath,
+        parsed_source: Source,
+        offset: TextSize,
+        workspace_db: WorkspaceDb,
+    ) -> Option<(TextRange, GoToDefinitionResult)> {
+        self.locate(
+            self.resolve_type_binding?,
+            path,
+            parsed_source,
+            offset,
+            workspace_db,
+        )
+    }
+
+    /// Returns the range of the name at `offset` in `parsed_source`, the
+    /// document at `path`, with the declarations that the import it stands for
+    /// names. Returns `None` when the language doesn't resolve imports or the
+    /// name at `offset` doesn't stand for an import.
+    pub(crate) fn imported_declaration(
+        &self,
+        path: &BiomePath,
+        parsed_source: Source,
+        offset: TextSize,
+        workspace_db: WorkspaceDb,
+    ) -> Option<(TextRange, GoToDefinitionResult)> {
+        self.locate(
+            self.resolve_import?,
+            path,
+            parsed_source,
+            offset,
+            workspace_db,
+        )
+    }
+
+    /// Returns the range of the name that `resolve` finds at `offset`, with
+    /// the destinations of the declaration it identifies.
+    fn locate(
+        &self,
+        resolve: ResolveNamedBinding,
+        path: &BiomePath,
+        parsed_source: Source,
+        offset: TextSize,
+        workspace_db: WorkspaceDb,
+    ) -> Option<(TextRange, GoToDefinitionResult)> {
+        let (name, definition_ref) = resolve(ResolveBindingParams {
+            parsed_source: parsed_source.into(),
+            cursor_offset: offset,
+            workspace_db: workspace_db.clone(),
+            path: path.to_path_buf(),
+        })?;
+        let destinations = (self.resolve_definition?)(ResolveDefinitionParams {
+            path,
+            definition_ref: &definition_ref,
+            workspace_db,
+            parsed_source: parsed_source.into(),
+        })?;
+        Some((name, destinations))
+    }
 }
 
 pub(crate) struct ResolveBindingParams {
@@ -1448,6 +1519,9 @@ pub(crate) struct CompleteParams {
 }
 
 type ResolveBinding = fn(ResolveBindingParams) -> Option<DefinitionReference>;
+/// Returns the range of a name found from the cursor and the declaration that
+/// the name leads to, for `resolve_definition` to locate.
+type ResolveNamedBinding = fn(ResolveBindingParams) -> Option<(TextRange, DefinitionReference)>;
 type ResolveDefinition = fn(ResolveDefinitionParams) -> Option<GoToDefinitionResult>;
 /// Returns the candidates for the cursor, or `None` when the cursor isn't in a
 /// position the language completes.

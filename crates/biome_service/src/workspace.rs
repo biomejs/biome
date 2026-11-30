@@ -54,6 +54,7 @@
 mod client;
 pub(crate) mod document;
 mod hover;
+pub use hover::{HoverFormat, HoverLink};
 pub mod search;
 mod server;
 pub(crate) mod views;
@@ -1379,9 +1380,26 @@ pub enum DefinitionReference {
     Import {
         local_name: String,
         specifier: String,
+        /// What the import binds `local_name` to.
+        imported: ImportedSymbol,
     },
     /// A CSS class name from a JSX className/class attribute or a CSS-in-JS snippet (not yet supported)
     CssClass { class_name: String },
+}
+
+/// What an import binds its local name to.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum ImportedSymbol {
+    /// The export with this name, such as `paint` in both
+    /// `import { paint } from './ui'` and `import { paint as draw } from './ui'`.
+    Named(String),
+    /// The default export, as in `import paint from './ui'`.
+    Default,
+    /// The whole module, as in `import * as ui from './ui'` or
+    /// `const ui = await import('./ui')`.
+    Namespace,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1456,6 +1474,33 @@ pub struct HoverResult {
     /// For a parameter, the description that the documentation of its
     /// function gives it.
     pub documentation: Option<String>,
+    /// The type written for the name and its declaration, such as `Palette`
+    /// in `const colors: Palette` and `type Palette`. Absent when
+    /// type-definition from the same position finds no single declaration,
+    /// when the type is imported from a file that the project scan hasn't
+    /// indexed or that doesn't export it, and when the declaration is
+    /// described from another document.
+    pub type_definition: Option<HoverTypeDefinition>,
+    /// The document and the byte range of the name of the declaration, when
+    /// the declaration is in another document than the hovered name, as for
+    /// `Palette` in `import { Palette } from './theme'`. The declaration is
+    /// described as it's written there. Absent for a declaration in the same
+    /// document.
+    pub declared_in: Option<(BiomePath, TextRange)>,
+}
+
+/// The type written for a hovered name, and where that type is declared.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct HoverTypeDefinition {
+    /// The byte range of the type name as written in the document, such as
+    /// `Palette` in `const colors: Palette | null`.
+    pub name: TextRange,
+    /// The document and byte range of the declaration of the type: the
+    /// destination of type-definition from the hovered name. Its name can
+    /// differ from the written one, as with `export { Theme as Palette }`.
+    pub destination: (BiomePath, TextRange),
 }
 
 /// A declaration split into parts that every language can fill, so that a
@@ -1478,6 +1523,9 @@ pub struct HoverDeclaration {
     /// The type of the declaration, or the return type of one that can be
     /// called.
     pub type_annotation: Option<String>,
+    /// What the declaration is equal to, printed after `=`, such as `Theme`
+    /// in `type Palette = Theme`.
+    pub value: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1952,8 +2000,7 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// A type imported under its own name from another file of the project is
     /// followed to its declaration in that file once the project has been
     /// scanned. When the import renames the type, or that file doesn't export
-    /// the name, the destination is the default export of that file or its
-    /// start.
+    /// the name, there's no destination.
     ///
     /// Returns no destination when the written type doesn't name a declared
     /// type, such as `number` or an unannotated variable, or when a union

@@ -47,13 +47,14 @@ use crate::workspace::{
     GetFileContentParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
     GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
     GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, HoverParams, HoverResult,
-    IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams, OpenProjectResult,
-    ParsePatternParams, ParsePatternResult, PathIsIgnoredParams, PullActionsParams,
-    PullActionsResult, PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult,
-    PullDiagnosticsParams, PullDiagnosticsResult, RageEntry, RageParams, RageResult, RenameParams,
-    RenameResult, ScanKind, ScanProjectParams, ScanProjectResult, SearchPatternParams,
-    SearchResults, ServerInfo, ServiceNotification, Settings, SupportsFeatureParams,
-    TypeDefinitionParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
+    HoverTypeDefinition, IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams,
+    OpenProjectResult, ParsePatternParams, ParsePatternResult, PathIsIgnoredParams,
+    PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
+    PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RageEntry,
+    RageParams, RageResult, RenameParams, RenameResult, ScanKind, ScanProjectParams,
+    ScanProjectResult, SearchPatternParams, SearchResults, ServerInfo, ServiceNotification,
+    Settings, SupportsFeatureParams, TypeDefinitionParams, UpdateModuleGraphParams,
+    UpdateSettingsParams, UpdateSettingsResult,
 };
 use crate::{Workspace, WorkspaceError};
 use biome_configuration::bool::Bool;
@@ -5036,20 +5037,62 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         // The deprecated lookup sends Vue, Svelte and Astro components to their
         // own handlers, which don't provide hover yet. The other lookup would
         // treat them as JavaScript documents.
-        let Some(hover) = self
-            .features
-            .get_deprecated_capabilities(language)
-            .editors
-            .hover
-        else {
+        let editors = self.features.get_deprecated_capabilities(language).editors;
+        let Some(hover) = editors.hover else {
+            return Ok(None);
+        };
+        let Some(mut result) = hover(ResolveHoverParams {
+            parsed_source: parsed_source.into(),
+            workspace_db: workspace_db.clone_untracked_db(),
+            offset,
+        }) else {
+            // A name that an import declares, or a use of it, is described by
+            // the declaration it imports, in the document that declares it.
+            if let Some((name, definition)) = editors.imported_declaration(
+                &path,
+                parsed_source,
+                offset,
+                workspace_db.clone_untracked_db(),
+            ) && let [(declaration_path, declaration_range)] = definition.matches.as_slice()
+                && let Some(declaration_source) =
+                    workspace_db.get_parsed_source(declaration_path.as_path())
+                && let Some(declaration_hover) = self
+                    .features
+                    .get_deprecated_capabilities(self.get_file_source(
+                        declaration_path,
+                        settings.experimental_full_html_support_enabled(),
+                    ))
+                    .editors
+                    .hover
+            {
+                return Ok(declaration_hover(ResolveHoverParams {
+                    parsed_source: declaration_source.into(),
+                    workspace_db: workspace_db.into_untracked_db(),
+                    offset: declaration_range.start(),
+                })
+                .map(|declaration| HoverResult {
+                    range: name,
+                    declared_in: Some((declaration_path.clone(), *declaration_range)),
+                    ..declaration
+                }));
+            }
             return Ok(None);
         };
 
-        Ok(hover(ResolveHoverParams {
-            parsed_source: parsed_source.into(),
-            workspace_db: workspace_db.into_untracked_db(),
+        // A link has a single destination.
+        if let Some((name, definition)) = editors.type_definition(
+            &path,
+            parsed_source,
             offset,
-        }))
+            workspace_db.into_untracked_db(),
+        ) && let [destination] = definition.matches.as_slice()
+        {
+            result.type_definition = Some(HoverTypeDefinition {
+                name,
+                destination: destination.clone(),
+            });
+        }
+        Ok(Some(result))
     }
 
     #[instrument(level = "debug", skip(self))]
@@ -5075,27 +5118,17 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         // The deprecated lookup sends Vue, Svelte and Astro components to their
         // own handlers, which don't provide type-definition yet. The other
         // lookup would treat them as JavaScript documents.
-        let editors = self.features.get_deprecated_capabilities(language).editors;
-        let (Some(resolve_type_binding), Some(resolve_definition)) =
-            (editors.resolve_type_binding, editors.resolve_definition)
-        else {
-            return Ok(None);
-        };
-        let Some(definition_ref) = resolve_type_binding(ResolveBindingParams {
-            parsed_source: parsed_source.into(),
-            cursor_offset: offset,
-            workspace_db: workspace_db.clone_untracked_db(),
-            path: path.to_path_buf(),
-        }) else {
-            return Ok(None);
-        };
-
-        Ok(resolve_definition(ResolveDefinitionParams {
-            path: &path,
-            definition_ref: &definition_ref,
-            workspace_db: workspace_db.into_untracked_db(),
-            parsed_source: parsed_source.into(),
-        }))
+        Ok(self
+            .features
+            .get_deprecated_capabilities(language)
+            .editors
+            .type_definition(
+                &path,
+                parsed_source,
+                offset,
+                workspace_db.into_untracked_db(),
+            )
+            .map(|(_, destinations)| destinations))
     }
 
     /// Closes a file opened in the workspace.

@@ -375,6 +375,7 @@ impl ExtensionHandler for YamlFileHandler {
                 complete: None,
                 hover: None,
                 resolve_type_binding: None,
+                resolve_import: None,
             },
         }
     }

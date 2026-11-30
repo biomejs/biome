@@ -7,7 +7,7 @@ use biome_js_syntax::{
     AnyJsClassMember, AnyJsFunction, AnyJsIdentifierReference, AnyJsModuleItem, AnyJsObjectMember,
     AnyJsRoot, AnyTsVariableAnnotation, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
     JsRestParameter, JsSyntaxNode, JsVariableDeclaration, JsVariableDeclarator,
-    TsDeclareFunctionDeclaration,
+    TsDeclareFunctionDeclaration, TsInterfaceDeclaration, TsTypeAliasDeclaration, TsTypeParameters,
 };
 use biome_jsdoc_comment::{Jsdoc, jsdoc_comment_before};
 use biome_languages::LanguageDb;
@@ -96,6 +96,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                     type_parameters: Vec::new(),
                     parameters: None,
                     type_annotation,
+                    value: None,
                 },
                 documentation_of(declarator.syntax()).and_then(|comment| markdown(&comment, text)),
             )
@@ -138,13 +139,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                         .chain([function_keyword.to_string()])
                         .collect(),
                     name: binding_name,
-                    type_parameters: type_parameters.map_or_default(|type_parameters| {
-                        type_parameters
-                            .items()
-                            .iter()
-                            .filter_map(|parameter| parameter.ok().map(text_of))
-                            .collect()
-                    }),
+                    type_parameters: texts_of_type_parameters(type_parameters),
                     parameters: Some(
                         parameters
                             .items()
@@ -155,6 +150,7 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                     type_annotation: return_type
                         .and_then(|return_type| return_type.ty().ok())
                         .map(text_of),
+                    value: None,
                 },
                 documentation_of(&declaration).and_then(|comment| markdown(&comment, text)),
             )
@@ -215,8 +211,39 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
                     type_parameters: Vec::new(),
                     parameters: None,
                     type_annotation,
+                    value: None,
                 },
                 documentation,
+            )
+        }
+        // `type Palette = Theme`, with the type the alias stands for.
+        TS_TYPE_ALIAS_DECLARATION => {
+            let alias = TsTypeAliasDeclaration::cast(declaration)?;
+            (
+                HoverDeclaration {
+                    keywords: vec![String::from("type")],
+                    name: binding_name,
+                    type_parameters: texts_of_type_parameters(alias.type_parameters()),
+                    parameters: None,
+                    type_annotation: None,
+                    value: alias.ty().ok().map(text_of),
+                },
+                documentation_of(alias.syntax()).and_then(|comment| markdown(&comment, text)),
+            )
+        }
+        // `interface Swatch<T>`, without its `extends` clause and its body.
+        TS_INTERFACE_DECLARATION => {
+            let interface = TsInterfaceDeclaration::cast(declaration)?;
+            (
+                HoverDeclaration {
+                    keywords: vec![String::from("interface")],
+                    name: binding_name,
+                    type_parameters: texts_of_type_parameters(interface.type_parameters()),
+                    parameters: None,
+                    type_annotation: None,
+                    value: None,
+                },
+                documentation_of(interface.syntax()).and_then(|comment| markdown(&comment, text)),
             )
         }
         _ => return None,
@@ -226,6 +253,22 @@ fn hover_at(db: &dyn LanguageDb, position: HoverPosition<'_>) -> Option<HoverRes
         range: name.text_trimmed_range(),
         declaration,
         documentation,
+        // The Workspace fills the destinations, which can be in other
+        // modules, after this query.
+        type_definition: None,
+        declared_in: None,
+    })
+}
+
+/// Returns the text of each type parameter as written, such as
+/// `T extends string`, or no text when there are no type parameters.
+fn texts_of_type_parameters(type_parameters: Option<TsTypeParameters>) -> Vec<String> {
+    type_parameters.map_or_default(|type_parameters| {
+        type_parameters
+            .items()
+            .iter()
+            .filter_map(|parameter| parameter.ok().map(text_of))
+            .collect()
     })
 }
 
