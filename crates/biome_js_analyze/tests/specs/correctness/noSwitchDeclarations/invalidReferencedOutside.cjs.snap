@@ -1,0 +1,262 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidReferencedOutside.cjs
+---
+# Input
+```cjs
+function f(k) {
+	switch (k) {
+		case 1:
+			function g() {}
+			return "one";
+		case 2:
+			return typeof g;
+	}
+}
+
+function fAfterSwitch(k) {
+	switch (k) {
+		case 1:
+			function h() {}
+			break;
+	}
+	return typeof h;
+}
+
+function fConst(k) {
+	switch (k) {
+		case 1:
+			const x = 1;
+			break;
+		case 2:
+			return typeof x;
+	}
+}
+
+function fDestructured(k, obj) {
+	switch (k) {
+		case 1:
+			const { a } = obj;
+			break;
+		case 2:
+			return a;
+	}
+}
+
+function fSameClauseOnly(k) {
+	switch (k) {
+		case 1:
+			const local = 1;
+			return local;
+		case 2:
+			return 2;
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalidReferencedOutside.cjs:4:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    2 │ 	switch (k) {
+    3 │ 		case 1:
+  > 4 │ 			function g() {}
+      │ 			^^^^^^^^^^^^^^^
+    5 │ 			return "one";
+    6 │ 		case 2:
+  
+  i The declaration is defined in this switch clause:
+  
+    1 │ function f(k) {
+    2 │ 	switch (k) {
+  > 3 │ 		case 1:
+      │ 		^^^^^^^
+  > 4 │ 			function g() {}
+  > 5 │ 			return "one";
+      │ 			^^^^^^^^^^^^^
+    6 │ 		case 2:
+    7 │ 			return typeof g;
+  
+  i Unsafe fix: Wrap the declaration in a block.
+  
+     1  1 │   function f(k) {
+     2  2 │     switch (k) {
+     3    │ - → → case·1:
+        3 │ + → → case·1:·{
+     4  4 │         function g() {}
+     5    │ - → → → return·"one";
+        5 │ + → → → return·"one";
+        6 │ + → → }
+     6  7 │       case 2:
+     7  8 │         return typeof g;
+  
+
+```
+
+```
+invalidReferencedOutside.cjs:14:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    12 │ 	switch (k) {
+    13 │ 		case 1:
+  > 14 │ 			function h() {}
+       │ 			^^^^^^^^^^^^^^^
+    15 │ 			break;
+    16 │ 	}
+  
+  i The declaration is defined in this switch clause:
+  
+    11 │ function fAfterSwitch(k) {
+    12 │ 	switch (k) {
+  > 13 │ 		case 1:
+       │ 		^^^^^^^
+  > 14 │ 			function h() {}
+  > 15 │ 			break;
+       │ 			^^^^^^
+    16 │ 	}
+    17 │ 	return typeof h;
+  
+  i Unsafe fix: Wrap the declaration in a block.
+  
+    11 11 │   function fAfterSwitch(k) {
+    12 12 │     switch (k) {
+    13    │ - → → case·1:
+       13 │ + → → case·1:·{
+    14 14 │         function h() {}
+    15    │ - → → → break;
+       15 │ + → → → break;
+       16 │ + → → }
+    16 17 │     }
+    17 18 │     return typeof h;
+  
+
+```
+
+```
+invalidReferencedOutside.cjs:23:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    21 │ 	switch (k) {
+    22 │ 		case 1:
+  > 23 │ 			const x = 1;
+       │ 			^^^^^^^^^^^
+    24 │ 			break;
+    25 │ 		case 2:
+  
+  i The declaration is defined in this switch clause:
+  
+    20 │ function fConst(k) {
+    21 │ 	switch (k) {
+  > 22 │ 		case 1:
+       │ 		^^^^^^^
+  > 23 │ 			const x = 1;
+  > 24 │ 			break;
+       │ 			^^^^^^
+    25 │ 		case 2:
+    26 │ 			return typeof x;
+  
+  i Unsafe fix: Wrap the declaration in a block.
+  
+    20 20 │   function fConst(k) {
+    21 21 │     switch (k) {
+    22    │ - → → case·1:
+       22 │ + → → case·1:·{
+    23 23 │         const x = 1;
+    24    │ - → → → break;
+       24 │ + → → → break;
+       25 │ + → → }
+    25 26 │       case 2:
+    26 27 │         return typeof x;
+  
+
+```
+
+```
+invalidReferencedOutside.cjs:33:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    31 │ 	switch (k) {
+    32 │ 		case 1:
+  > 33 │ 			const { a } = obj;
+       │ 			^^^^^^^^^^^^^^^^^
+    34 │ 			break;
+    35 │ 		case 2:
+  
+  i The declaration is defined in this switch clause:
+  
+    30 │ function fDestructured(k, obj) {
+    31 │ 	switch (k) {
+  > 32 │ 		case 1:
+       │ 		^^^^^^^
+  > 33 │ 			const { a } = obj;
+  > 34 │ 			break;
+       │ 			^^^^^^
+    35 │ 		case 2:
+    36 │ 			return a;
+  
+  i Unsafe fix: Wrap the declaration in a block.
+  
+    30 30 │   function fDestructured(k, obj) {
+    31 31 │     switch (k) {
+    32    │ - → → case·1:
+       32 │ + → → case·1:·{
+    33 33 │         const { a } = obj;
+    34    │ - → → → break;
+       34 │ + → → → break;
+       35 │ + → → }
+    35 36 │       case 2:
+    36 37 │         return a;
+  
+
+```
+
+```
+invalidReferencedOutside.cjs:43:4 lint/correctness/noSwitchDeclarations  FIXABLE  ━━━━━━━━━━━━━━━━━━
+
+  × Other switch clauses can erroneously access this declaration.
+    Wrap the declaration in a block to restrict its access to the switch clause.
+  
+    41 │ 	switch (k) {
+    42 │ 		case 1:
+  > 43 │ 			const local = 1;
+       │ 			^^^^^^^^^^^^^^^
+    44 │ 			return local;
+    45 │ 		case 2:
+  
+  i The declaration is defined in this switch clause:
+  
+    40 │ function fSameClauseOnly(k) {
+    41 │ 	switch (k) {
+  > 42 │ 		case 1:
+       │ 		^^^^^^^
+  > 43 │ 			const local = 1;
+  > 44 │ 			return local;
+       │ 			^^^^^^^^^^^^^
+    45 │ 		case 2:
+    46 │ 			return 2;
+  
+  i Safe fix: Wrap the declaration in a block.
+  
+    40 40 │   function fSameClauseOnly(k) {
+    41 41 │     switch (k) {
+    42    │ - → → case·1:
+       42 │ + → → case·1:·{
+    43 43 │         const local = 1;
+    44    │ - → → → return·local;
+       44 │ + → → → return·local;
+       45 │ + → → }
+    45 46 │       case 2:
+    46 47 │         return 2;
+  
+
+```
