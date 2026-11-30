@@ -3,12 +3,14 @@ use biome_console::markup;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, JsCallArguments, JsCallExpression, JsNewExpression,
-    JsNewOrCallExpression, JsRegexLiteralExpression, global_identifier,
+    JsNewOrCallExpression, JsRegexLiteralExpression, global_identifier, inner_string_text,
+    static_value::StaticValue,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize, declare_node_union};
 use biome_rule_options::use_named_capture_group::UseNamedCaptureGroupOptions;
 
 use crate::services::semantic::Semantic;
+use crate::utils::same_reference::string_value;
 
 declare_lint_rule! {
     /// Enforce using named capture groups in regular expression.
@@ -186,8 +188,8 @@ fn get_first_arg_expr(arguments: &JsCallArguments) -> Option<AnyJsExpression> {
 }
 
 /// Try to compute precise TextRange for each unnamed group in a string literal.
-/// Returns `Some` if the argument is a simple string literal without escape sequences
-/// (so byte offsets map 1:1 to source positions). Returns `None` otherwise.
+/// Returns `Some` if the argument is a string literal without `\`, so that byte offsets
+/// in the pattern map 1:1 to source positions. Returns `None` otherwise.
 fn try_precise_string_ranges(arg_expr: &AnyJsExpression) -> Option<Box<[TextRange]>> {
     let AnyJsExpression::AnyJsLiteralExpression(
         biome_js_syntax::AnyJsLiteralExpression::JsStringLiteralExpression(string_lit),
@@ -198,9 +200,9 @@ fn try_precise_string_ranges(arg_expr: &AnyJsExpression) -> Option<Box<[TextRang
     let token = string_lit.value_token().ok()?;
     let token_text = token.text_trimmed();
     let raw_inner = &token_text[1..token_text.len() - 1];
-    let inner_text = string_lit.inner_string_text().ok()?;
-    // If raw source and interpreted text differ, escapes are present
-    if raw_inner != inner_text.text() {
+    // A `\` starts a string escape sequence, so the source text isn't the pattern
+    // that `RegExp` receives: `"\\("` is the pattern `\(`, and `"\("` is `(`.
+    if raw_inner.contains('\\') {
         return None;
     }
     let offsets = find_unnamed_capture_groups(raw_inner);
@@ -251,18 +253,28 @@ fn run_regexp_constructor(
     let Some(arg_expr) = get_first_arg_expr(&arguments) else {
         return Default::default();
     };
-    // Try precise per-group diagnostics for simple string literals (no escapes)
     if let Some(ranges) = try_precise_string_ranges(&arg_expr) {
         return ranges;
     }
-    // Fallback: use interpreted value, single diagnostic on the whole expression
-    let Some(static_val) = arg_expr.omit_parentheses().as_static_value() else {
+    // Fallback: scan the decoded value and report a single diagnostic on the whole expression.
+    let arg_expr = arg_expr.omit_parentheses();
+    let Some(StaticValue::String(token)) = arg_expr.as_static_value() else {
         return Default::default();
     };
-    let Some(pattern) = static_val.as_string_constant() else {
-        return Default::default();
+    let text = inner_string_text(&token);
+    // A tag such as `String.raw` receives the template's source text, not its decoded value.
+    let is_tagged_template = arg_expr
+        .as_js_template_expression()
+        .is_some_and(|template| template.tag().is_some());
+    let pattern = if is_tagged_template {
+        text.into()
+    } else {
+        let Some(pattern) = string_value(text) else {
+            return Default::default();
+        };
+        pattern
     };
-    if find_unnamed_capture_groups(pattern).is_empty() {
+    if find_unnamed_capture_groups(&pattern).is_empty() {
         return Default::default();
     }
     Box::new([node.range()])
