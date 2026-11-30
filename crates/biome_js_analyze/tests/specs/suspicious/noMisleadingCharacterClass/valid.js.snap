@@ -55,6 +55,9 @@ var cyrillicChars = /[\u200E\u2066-\u2069]/gu;
 /[a-z]👍/;
 /\[👍]/;
 
+// A pattern that is invalid with the u flag is not reported when the class is not misleading.
+var validWithIncompleteQuantifier = /[a]{$/;
+
 // Issue: https://github.com/biomejs/biome/issues/4950
 // 1. The hyphen is treated as a range operator in the character class
 /[\u0300-\u0302]/;

@@ -1,0 +1,80 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidNoFix.js
+---
+# Input
+```js
+// Patterns that are invalid with the u flag should not be fixed
+const vote = /[👍]{$/;
+const escapedVote = /[\uD83D\uDC4D]{$/;
+const identityEscape = /[👍]\a/;
+const surrogateRange = /[\uD83D\uDE00-\uDE01]/;
+
+```
+
+# Diagnostics
+```
+invalidNoFix.js:2:16 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    1 │ // Patterns that are invalid with the u flag should not be fixed
+  > 2 │ const vote = /[👍]{$/;
+      │                ^^
+    3 │ const escapedVote = /[\uD83D\uDC4D]{$/;
+    4 │ const identityEscape = /[👍]\a/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:3:23 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    1 │ // Patterns that are invalid with the u flag should not be fixed
+    2 │ const vote = /[👍]{$/;
+  > 3 │ const escapedVote = /[\uD83D\uDC4D]{$/;
+      │                       ^^^^^^^^^^^^
+    4 │ const identityEscape = /[👍]\a/;
+    5 │ const surrogateRange = /[\uD83D\uDE00-\uDE01]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:4:26 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    2 │ const vote = /[👍]{$/;
+    3 │ const escapedVote = /[\uD83D\uDC4D]{$/;
+  > 4 │ const identityEscape = /[👍]\a/;
+      │                          ^^
+    5 │ const surrogateRange = /[\uD83D\uDE00-\uDE01]/;
+    6 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:5:26 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    3 │ const escapedVote = /[\uD83D\uDC4D]{$/;
+    4 │ const identityEscape = /[👍]\a/;
+  > 5 │ const surrogateRange = /[\uD83D\uDE00-\uDE01]/;
+      │                          ^^^^^^^^^^^^
+    6 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
