@@ -199,7 +199,15 @@ These limits apply to every *Supported* and *Partial* row below:
   read such as `t[0]` in `t: readonly [string | null]` the type Unknown
   even without a condition, so it doesn't narrow yet. A property of an
   intersection is readonly only when every operand that declares it
-  declares it readonly, as in TypeScript.
+  declares it readonly, as in TypeScript. An operand that is an interface,
+  a class instance, a namespace, or an object type with members that Biome
+  doesn't collect may inherit a property that isn't readonly, so the
+  property also needs to be declared readonly by each such operand. So
+  `o: Child & { readonly v: string | null }` with
+  `interface Child extends Base {}` and `interface Base { v: string | null }`
+  doesn't narrow `o.v`, as in TypeScript, and neither does
+  `o: I & { readonly v: string | null }` with `interface I { w: 1 }`, where
+  TypeScript narrows it.
 - A runtime test of a property, such as `s.kind === "c"`, `s["kind"]`, or
   `t[0] === "a"` on a tuple, also narrows the object that holds the property,
   as TypeScript narrows a discriminated union. Only that object narrows:

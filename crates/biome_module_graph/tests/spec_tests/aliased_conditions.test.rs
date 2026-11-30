@@ -493,6 +493,9 @@ fn mutable_property_paths_keep_their_declared_types() {
         function indexSignature(o: { readonly [k: string]: string | null }) { const ok = o.a !== null; if (ok) /*index*/o.a; }
         function after(o: { readonly v: string | null }) { const ok = o.v !== null; if (ok) {} /*after*/o.v; }
         function mixedIntersection(o: { readonly v: string | null } & { v: string | null }) { const ok = o.v !== null; if (ok) /*intersection*/o.v; }
+        interface IBase { v: string | null }
+        interface IChild extends IBase {}
+        function inheritedIntersection(o: IChild & { readonly v: string | null }) { const ok = o.v !== null; if (ok) /*inheritedIntersection*/o.v; }
     "#;
     assert_reads(
         SOURCE,
@@ -505,6 +508,7 @@ fn mutable_property_paths_keep_their_declared_types() {
             ("index", "o.a", &[String, Null]),
             ("after", "o.v", &[String, Null]),
             ("intersection", "o.v", &[String, Null]),
+            ("inheritedIntersection", "o.v", &[String, Null]),
         ],
     );
 }
@@ -534,6 +538,8 @@ fn paths_that_biome_cannot_prove_readonly_keep_their_declared_types() {
         class GT { get v(): string | null { return null; } m() { const ok = this.v !== null; if (ok) /*thisGetter*/this.v; } }
         class Outer { readonly v: string | null = null; m() { const ok = this.v !== null; const g = () => { if (ok) /*outerAlias*/this.v; }; } }
         function testedElsewhere(o: Base) { const ok = o.v !== null; if (ok) /*testedElsewhere*/o.v; if (o instanceof Derived) {} }
+        interface IW { w: 1 }
+        function interfaceIntersection(o: IW & { readonly v: string | null }) { const ok = o.v !== null; if (ok) /*interfaceIntersection*/o.v; }
     "#;
     assert_reads(
         SOURCE,
@@ -565,6 +571,10 @@ fn paths_that_biome_cannot_prove_readonly_keep_their_declared_types() {
             // A test that can replace the type of `o` anywhere in the
             // function keeps every read of its paths from narrowing.
             ("testedElsewhere", "o.v", &[String, Null]),
+            // An interface may inherit a property that isn't readonly, so a
+            // property of an intersection with an interface is readonly only
+            // when the interface declares it readonly.
+            ("interfaceIntersection", "o.v", &[String, Null]),
         ],
     );
 }

@@ -462,7 +462,13 @@ impl<'db> MergedType<'db> {
                 let (left_kind, left_members, left_unknown) = left.into_kind_with_members();
                 let (right_kind, right_members, right_unknown) = right.into_kind_with_members();
                 let mut members = left_members;
-                merge_members(db, &mut members, &right_members);
+                merge_members(
+                    db,
+                    &mut members,
+                    &right_members,
+                    left_unknown,
+                    right_unknown,
+                );
                 Self::from_kind_and_members(
                     left_kind.intersection_with(right_kind),
                     members,
@@ -596,32 +602,60 @@ fn class_static_members<'db>(members: &[TypeMember<'db>]) -> Vec<TypeMember<'db>
         .collect()
 }
 
+/// Adds the instance members of one operand of an intersection, `members`,
+/// to the members merged from the other operands, `merged`.
+///
+/// As in TypeScript, a property of an intersection is readonly only when
+/// every operand that declares it declares it readonly. An operand whose
+/// members may be incomplete, as `merged_is_incomplete` and
+/// `members_are_incomplete` tell, may inherit a property that isn't readonly,
+/// as an interface does through its `extends` clause. So a property that only
+/// the other side declares stays readonly only when that operand's members
+/// are complete.
 fn merge_members<'db>(
     db: &'db dyn TypeDb,
     merged: &mut Vec<TypeMember<'db>>,
     members: &[TypeMember<'db>],
+    merged_is_incomplete: bool,
+    members_are_incomplete: bool,
 ) {
+    let merged_len = merged.len();
+    let mut declared_by_members = vec![false; merged_len];
     for member in members.iter().filter(|member| !member.kind.is_static()) {
         let existing = member.name().and_then(|name| {
             merged
-                .iter_mut()
-                .find(|merged_member| merged_member.kind.has_name(name.text()))
+                .iter()
+                .position(|merged_member| merged_member.kind.has_name(name.text()))
         });
 
         match existing {
-            Some(existing) => {
+            Some(index) => {
+                if let Some(declared) = declared_by_members.get_mut(index) {
+                    *declared = true;
+                }
+                let existing = &mut merged[index];
                 if existing.ty != member.ty {
                     existing.ty =
                         TypeData::union_from_types(db, Vec::from([existing.ty, member.ty]));
                 }
-                // As in TypeScript, a property of an intersection is readonly
-                // only when every operand that declares it declares it
-                // readonly.
                 if existing.kind.is_readonly() && !member.kind.is_readonly() {
                     existing.kind = existing.kind.clone().without_readonly();
                 }
             }
-            None => merged.push(member.clone()),
+            None => {
+                let mut member = member.clone();
+                if merged_is_incomplete {
+                    member.kind = member.kind.without_readonly();
+                }
+                merged.push(member);
+            }
+        }
+    }
+    if members_are_incomplete {
+        for (member, declared) in merged.iter_mut().zip(declared_by_members) {
+            if !declared && member.kind.is_readonly() {
+                member.kind = member.kind.clone().without_readonly();
+            }
         }
     }
 }
