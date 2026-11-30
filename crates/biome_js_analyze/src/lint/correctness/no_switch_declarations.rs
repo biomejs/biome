@@ -167,7 +167,7 @@ fn clause_has_external_binding_reference(
     let clause_range = switch_clause.range();
     switch_clause.consequent().syntax().children().any(|node| {
         if let Some(var_stmt) = JsVariableStatement::cast_ref(&node) {
-            var_stmt.declaration().ok().is_some_and(|decl| {
+            var_stmt.declaration().is_ok_and(|decl| {
                 !decl.is_var()
                     && variable_declaration_referenced_outside(&decl, clause_range, model)
             })
@@ -217,12 +217,10 @@ fn pattern_referenced_outside(
             .any(|element| match element {
                 AnyJsArrayBindingPatternElement::JsArrayBindingPatternElement(el) => el
                     .pattern()
-                    .ok()
-                    .is_some_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
                 AnyJsArrayBindingPatternElement::JsArrayBindingPatternRestElement(rest) => rest
                     .pattern()
-                    .ok()
-                    .is_some_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
                 AnyJsArrayBindingPatternElement::JsArrayHole(_) => false,
             }),
         AnyJsBindingPattern::JsObjectBindingPattern(object) => object
@@ -232,8 +230,7 @@ fn pattern_referenced_outside(
             .any(|prop| match prop {
                 AnyJsObjectBindingPatternMember::JsObjectBindingPatternProperty(p) => p
                     .pattern()
-                    .ok()
-                    .is_some_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
                 AnyJsObjectBindingPatternMember::JsObjectBindingPatternShorthandProperty(p) => p
                     .identifier()
                     .ok()
@@ -258,8 +255,7 @@ fn variable_declaration_referenced_outside(
     decl.declarators().into_iter().flatten().any(|declarator| {
         declarator
             .id()
-            .ok()
-            .is_some_and(|pattern| pattern_referenced_outside(&pattern, clause_range, model))
+            .is_ok_and(|pattern| pattern_referenced_outside(&pattern, clause_range, model))
     })
 }
 
