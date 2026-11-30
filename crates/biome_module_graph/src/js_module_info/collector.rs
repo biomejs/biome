@@ -705,6 +705,7 @@ impl JsModuleInfoCollector {
         }
 
         let mut methods: Vec<Method> = Vec::new();
+        let mut method_indices = FxHashMap::default();
         for type_id in declarations {
             let members = match self.types.get_by_id(*type_id) {
                 TypeData::Class(class) => &class.members,
@@ -724,24 +725,30 @@ impl JsModuleInfoCollector {
                     _ => None,
                 };
                 let is_optional = member.kind.is_optional();
-                match methods.iter_mut().find(|method| method.name == name) {
-                    Some(entry) => match method {
-                        Some(signatures) if entry.is_optional == is_optional => {
-                            entry.signatures.push(signatures);
+                match method_indices.get(&name) {
+                    Some(&index) => {
+                        let entry = &mut methods[index];
+                        match method {
+                            Some(signatures) if entry.is_optional == is_optional => {
+                                entry.signatures.push(signatures);
+                            }
+                            _ => entry.is_mergeable = false,
                         }
-                        _ => entry.is_mergeable = false,
-                    },
-                    None => methods.push(Method {
-                        name,
-                        is_optional,
-                        is_mergeable: method.is_some(),
-                        signatures: method.into_iter().collect(),
-                    }),
+                    }
+                    None => {
+                        method_indices.insert(name.clone(), methods.len());
+                        methods.push(Method {
+                            name,
+                            is_optional,
+                            is_mergeable: method.is_some(),
+                            signatures: method.into_iter().collect(),
+                        });
+                    }
                 }
             }
         }
 
-        let mut merged_types = Vec::new();
+        let mut merged_types = FxHashMap::default();
         for method in methods {
             if !method.is_mergeable || method.signatures.len() < 2 {
                 continue;
@@ -764,7 +771,7 @@ impl JsModuleInfoCollector {
             } else {
                 ty
             };
-            merged_types.push((method.name, ty, false));
+            merged_types.insert(method.name, (ty, false));
         }
         if merged_types.is_empty() {
             return merged;
@@ -775,11 +782,8 @@ impl JsModuleInfoCollector {
                 .iter()
                 .filter_map(|member| {
                     let name = member.kind.name().filter(|_| !member.kind.is_static());
-                    let Some((_, ty, placed)) = name.and_then(|name| {
-                        merged_types
-                            .iter_mut()
-                            .find(|(merged_name, ..)| *merged_name == name)
-                    }) else {
+                    let Some((ty, placed)) = name.and_then(|name| merged_types.get_mut(&name))
+                    else {
                         return Some(member.clone());
                     };
                     if std::mem::replace(placed, true) {

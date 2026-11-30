@@ -150,6 +150,42 @@ function viaNamed(v: Y | E) { if ("extra" in v) /*named*/v; else /*notNamed*/v; 
     );
 }
 
+// TypeScript merges an augmentation into the declaration that the augmented
+// module re-exports. Biome can't resolve `./missing`, which may declare `X`
+// and `Y`, so the augmentations add no export and `X` and `Y` stay unknown.
+#[test]
+fn module_augmentations_add_no_export_behind_an_unresolved_reexport() {
+    assert_file_reads(
+        &[
+            (
+                "/src/augment.ts",
+                r#"
+import "./star";
+import "./named";
+declare module "./star" { interface X { extra: 1 } }
+declare module "./named" { interface Y { extra: 1 } }
+export {};
+"#,
+            ),
+            ("/src/named.ts", "export { Y } from \"./missing\";\n"),
+            ("/src/star.ts", "export * from \"./missing\";\n"),
+            (
+                "/src/use.ts",
+                r#"
+import type { X } from "./star";
+import type { Y } from "./named";
+declare const x: X;
+declare const y: Y;
+/*star*/x;
+/*named*/y;
+"#,
+            ),
+        ],
+        "/src/use.ts",
+        &[("star", "x", &["unknown"]), ("named", "y", &["unknown"])],
+    );
+}
+
 const GLOBAL_AUGMENT: &str = r#"
 export {};
 declare global {
@@ -628,6 +664,85 @@ declare const env: Env;
             ("indexed", "env.other", &["string", "undefined"]),
         ],
     );
+    // A member that a later contribution declares also hides the index
+    // signature of an earlier contribution.
+    assert_file_reads(
+        &[
+            ("/src/a.ts", "export interface Env {}\n"),
+            (
+                "/src/b.ts",
+                "declare module \"./a\" { interface Env { [key: string]: unknown } }\nexport {};\n",
+            ),
+            (
+                "/src/c.ts",
+                "declare module \"./a\" { interface Env { NODE_ENV: \"production\" } }\nexport {};\n",
+            ),
+            (
+                "/src/use.ts",
+                r#"
+import type { Env } from "./a";
+declare const env: Env;
+/*named*/env.NODE_ENV;
+"#,
+            ),
+        ],
+        "/src/use.ts",
+        &[("named", "env.NODE_ENV", &["string: production"])],
+    );
+}
+
+// An index signature of a contribution declares no method, so the target's
+// overload stays the only one of `f`, and `x.f()` is `1` in TypeScript.
+#[test]
+fn index_signatures_of_contributions_add_no_overloads() {
+    assert_file_reads(
+        &[
+            ("/src/a.ts", "export interface X { f(): 1 }\n"),
+            (
+                "/src/b.ts",
+                "declare module \"./a\" { interface X { [key: string]: { (): unknown } } }\nexport {};\n",
+            ),
+            (
+                "/src/use.ts",
+                r#"
+import type { X } from "./a";
+declare const x: X;
+/*f*/x.f();
+"#,
+            ),
+        ],
+        "/src/use.ts",
+        &[("f", "x.f()", &["number: 1"])],
+    );
+}
+
+// TypeScript types `x.f`, read without a call, as the overloads of both
+// declarations or `undefined`, because both declare `f` optional. A lookup
+// through the module's inferred types keeps `undefined` too.
+#[test]
+fn merged_optional_methods_include_undefined() {
+    let db = build_files_db(&[
+        ("/src/a.ts", "export interface X { f?(): 1 }\n"),
+        (
+            "/src/b.ts",
+            "declare module \"./a\" { interface X { f?(x: string): 2 } }\nexport {};\n",
+        ),
+        (
+            "/src/use.ts",
+            "import type { X } from \"./a\";\ndeclare const x: X;\n",
+        ),
+    ]);
+    let module = db.module_for_path(Utf8Path::new("/src/use.ts")).unwrap();
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let x = inferred_binding_ty_by_name(&db, module, inferred, "x").expect("x must have a type");
+    let x = normalize_type(&db, module, x);
+    let f = inferred
+        .find_member_type(&db, x, "f")
+        .expect("f must be found");
+    let InferredTypeData::Union(union) = f else {
+        panic!("f must be a union with undefined, got {f:?}");
+    };
+    assert!(union.types(&db).contains(&InferredTypeData::Undefined));
 }
 
 // #region SALSA EXECUTION

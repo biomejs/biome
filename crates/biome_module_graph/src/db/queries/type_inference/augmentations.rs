@@ -20,7 +20,9 @@
 //! change, so a declaration depends only on the contributions that it has.
 
 use super::interned::{AugmentedExportInput, GlobalNameInput, GlobalTypeContributionsInput};
-use crate::db::type_inference::{ExportOriginResult, find_export_origin, module_for_import};
+use crate::db::type_inference::{
+    ExportOriginResult, find_export_origin_and_skips, module_for_import,
+};
 use crate::type_inference::profiling::{
     TypeInferenceProfileOrigin, TypeInferenceQueryKind, execute_query,
 };
@@ -258,9 +260,10 @@ pub(crate) enum AugmentationTarget {
     /// The module exports nothing of the name, so the augmentation adds the
     /// export.
     NewExport,
-    /// The export is ambiguous, the search ran out of work, or the export
-    /// isn't an interface or a class, so the augmentation merges into
-    /// nothing that Biome can see.
+    /// The export is ambiguous, the search ran out of work, the export isn't
+    /// an interface or a class, or the search skipped a module that could
+    /// export the name, such as a module that Biome can't resolve. The
+    /// augmentation merges into nothing that Biome can see.
     None,
 }
 
@@ -315,10 +318,15 @@ fn augmentation_target_impl(
     mut name: Text,
 ) -> AugmentationTarget {
     for step in 0..MAX_AUGMENTATION_TARGET_STEPS {
-        let (origin, origin_name) = match find_export_origin(db, module, name) {
+        let (origin, skipped) = find_export_origin_and_skips(db, module, name);
+        let (origin, origin_name) = match origin {
             ExportOriginResult::Found { module, name } => (module, name),
-            // Only the module that the augmentation names gains an export.
-            ExportOriginResult::Missing if step == 0 => return AugmentationTarget::NewExport,
+            // Only the module that the augmentation names gains an export,
+            // and only when the search saw every module that could export
+            // the name.
+            ExportOriginResult::Missing if step == 0 && !skipped => {
+                return AugmentationTarget::NewExport;
+            }
             ExportOriginResult::Missing
             | ExportOriginResult::Ambiguous
             | ExportOriginResult::Indeterminate => return AugmentationTarget::None,

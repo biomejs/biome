@@ -496,17 +496,26 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
                 // TypeScript counts the members of contributions as `ty`'s
                 // own, and finds a member by name before it falls back to an
                 // index signature, so a member that a contribution declares
-                // hides an index signature of `ty`.
+                // hides an index signature of `ty` or of another
+                // contribution. Contributions give only instance-side members,
+                // which a lookup on a class value doesn't reach.
+                let is_instance_side = match state.mode {
+                    MemberLookupMode::Any | MemberLookupMode::Instance => true,
+                    MemberLookupMode::Value => !matches!(ty, InferredTypeData::Class(_)),
+                    MemberLookupMode::Class => false,
+                };
                 let own_named = own_member
                     .filter(|_| find_own_member_type(db, ty, key, state.mode, false).is_some());
                 merged_contributed_method(db, resolver, ty, own_named, name, state.mode)
                     .or(own_named)
                     .or_else(|| {
-                        own_member.and_then(|_| {
-                            contributions(db, ty).iter().find_map(|contribution| {
-                                contributed_member(db, resolver, *contribution, key, false)
+                        is_instance_side
+                            .then(|| {
+                                contributions(db, ty).iter().find_map(|contribution| {
+                                    contributed_member(db, resolver, *contribution, key, false)
+                                })
                             })
-                        })
+                            .flatten()
                     })
                     .or(own_member)
             }
@@ -729,7 +738,7 @@ fn merged_contributed_method<'db>(
     }
     for contribution in contributions(db, ty) {
         let Some((member_ty, member_is_optional)) =
-            contributed_member(db, resolver, *contribution, key, true)
+            contributed_member(db, resolver, *contribution, key, false)
         else {
             continue;
         };
@@ -747,10 +756,16 @@ fn merged_contributed_method<'db>(
             ty,
         })
         .collect();
-    Some((
-        InferredTypeData::object_from_members(db, signatures),
-        is_optional.unwrap_or(false),
-    ))
+    let method = InferredTypeData::object_from_members(db, signatures);
+    let is_optional = is_optional.unwrap_or(false);
+    // An optional method's type includes `undefined`, as the type of an
+    // optional member that isn't merged does.
+    let method = if is_optional {
+        InferredTypeData::union_from_types(db, Vec::from([method, InferredTypeData::Undefined]))
+    } else {
+        method
+    };
+    Some((method, is_optional))
 }
 
 /// Returns the instance member `key` that `contribution` declares, not one

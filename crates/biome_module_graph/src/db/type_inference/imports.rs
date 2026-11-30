@@ -132,13 +132,27 @@ pub(in crate::db) fn find_export_origin(
     root_module: ModuleInfo,
     root_name: Text,
 ) -> ExportOriginResult {
+    find_export_origin_and_skips(db, root_module, root_name).0
+}
+
+/// Searches as [`find_export_origin`] does, and also returns whether the
+/// search skipped a module: an unresolved path, an unavailable module, a
+/// module that isn't JavaScript, or a module with type inference disabled.
+/// [`ExportOriginResult::Missing`] proves that no module exports the name
+/// only when the search skipped none.
+pub(in crate::db) fn find_export_origin_and_skips(
+    db: &dyn ModuleDb,
+    root_module: ModuleInfo,
+    root_name: Text,
+) -> (ExportOriginResult, bool) {
     let mut stack = Vec::new();
     let mut seen = FxHashSet::default();
     let mut resolved = None;
     let mut remaining_steps = MAX_EXPORT_RESOLUTION_STEPS;
+    let mut skipped = false;
 
     seen.insert((ModuleKey::new(root_module.as_id()), root_name.clone()));
-    match find_export_origin_in_module(db, root_module, &root_name, &mut stack) {
+    match find_export_origin_in_module(db, root_module, &root_name, &mut stack, &mut skipped) {
         ExportOriginStep::Continue => {}
         ExportOriginStep::Found(candidate) => resolved = Some(candidate),
     }
@@ -148,16 +162,16 @@ pub(in crate::db) fn find_export_origin(
             continue;
         }
         if remaining_steps == 0 {
-            return ExportOriginResult::Indeterminate;
+            return (ExportOriginResult::Indeterminate, skipped);
         }
         remaining_steps -= 1;
 
-        match find_export_origin_in_module(db, module, &name, &mut stack) {
+        match find_export_origin_in_module(db, module, &name, &mut stack, &mut skipped) {
             ExportOriginStep::Continue => {}
             ExportOriginStep::Found(candidate) => {
                 if let Some(previous) = &resolved {
                     if previous.identity != candidate.identity {
-                        return ExportOriginResult::Ambiguous;
+                        return (ExportOriginResult::Ambiguous, skipped);
                     }
                 } else {
                     resolved = Some(candidate);
@@ -166,12 +180,13 @@ pub(in crate::db) fn find_export_origin(
         }
     }
 
-    resolved.map_or(ExportOriginResult::Missing, |origin| {
+    let result = resolved.map_or(ExportOriginResult::Missing, |origin| {
         ExportOriginResult::Found {
             module: origin.module,
             name: origin.name,
         }
-    })
+    });
+    (result, skipped)
 }
 
 /// Collects the names visible on a module namespace without resolving types.
@@ -264,12 +279,15 @@ fn find_export_origin_in_module(
     module: ModuleInfo,
     name: &Text,
     stack: &mut Vec<(ModuleInfo, Text)>,
+    skipped: &mut bool,
 ) -> ExportOriginStep {
     let module_key = ModuleKey::new(module.as_id());
     let ModuleInfoKind::Js(js_info) = module.kind(db) else {
+        *skipped = true;
         return ExportOriginStep::Continue;
     };
     if !js_info.infer_types {
+        *skipped = true;
         return ExportOriginStep::Continue;
     }
 
@@ -292,14 +310,17 @@ fn find_export_origin_in_module(
                     ImportSymbol::Named(name) => name.clone(),
                 };
                 stack.push((module, name));
+            } else {
+                *skipped = true;
             }
             ExportOriginStep::Continue
         }
         None if name.text() == "default" => ExportOriginStep::Continue,
         None => {
             for reexport in js_info.blanket_reexports.iter().rev() {
-                if let Some(module) = module_for_import(db, module, &reexport.import) {
-                    stack.push((module, name.clone()));
+                match module_for_import(db, module, &reexport.import) {
+                    Some(module) => stack.push((module, name.clone())),
+                    None => *skipped = true,
                 }
             }
             ExportOriginStep::Continue
