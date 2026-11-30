@@ -12,10 +12,10 @@ use crate::{AsFormat, MarkdownFormatContext, MarkdownFormatter};
 use biome_formatter::{Format, FormatResult, format_args, write};
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownSyntaxNode, MdBlockList,
-    MdBullet, MdParagraph, MdQuote, MdQuoteFields,
+    MdBullet, MdParagraph, MdQuote, MdQuoteFields, MdTextual,
 };
 use biome_rowan::AstNode;
-use biome_rowan::TextSize;
+use biome_rowan::{TextRange, TextSize};
 use std::ops::Add;
 
 pub(crate) struct Quote {
@@ -329,7 +329,17 @@ impl<'a> Format<MarkdownFormatContext> for QuoteParagraph<'a> {
         for (index, item) in self.paragraph.list().iter().enumerate() {
             match item {
                 AnyMdInline::MdTextual(textual) => {
-                    if after_removed_continuation_prefix
+                    if (after_quote_continuation_newline || after_removed_continuation_prefix)
+                        && is_setext_underline_line(self.paragraph, index)?
+                    {
+                        joiner.entry(&FormatEscapedLeadingMarker {
+                            textual: &textual,
+                            strip_leading_space: after_removed_continuation_prefix,
+                        });
+                        after_quote_continuation_newline = false;
+                        after_removed_continuation_prefix = false;
+                        after_indented_continuation_newline = false;
+                    } else if after_removed_continuation_prefix
                         && textual.value_token()?.text().starts_with(' ')
                     {
                         let token = textual.value_token()?;
@@ -447,6 +457,100 @@ impl<'a> Format<MarkdownFormatContext> for QuoteParagraph<'a> {
         }
 
         joiner.finish()
+    }
+}
+
+/// Returns whether the line that starts at item `start` of `paragraph` has the
+/// shape of a setext heading underline: only `=` characters, or only `-`
+/// characters, with optional spaces or tabs around them.
+///
+/// [QuoteParagraph] prints every line of the paragraph after the quote's
+/// prefix, so a line with this shape must be escaped to stay paragraph text:
+///
+/// ```md
+/// > foo
+/// ===
+/// ```
+///
+/// is formatted as
+///
+/// ```md
+/// > foo
+/// > \===
+/// ```
+fn is_setext_underline_line(paragraph: &MdParagraph, start: usize) -> FormatResult<bool> {
+    let mut marker = None;
+    for item in paragraph.list().iter().skip(start) {
+        let textual = match item {
+            AnyMdInline::MdTextual(textual) => textual,
+            // Trailing spaces before the line ending form a hard line break.
+            AnyMdInline::MdHardLine(_) => break,
+            _ => return Ok(false),
+        };
+        if textual.is_newline()? {
+            break;
+        }
+        let token = textual.value_token()?;
+        let text = token.text();
+        let trimmed = text.trim_matches([' ', '\t']);
+        if trimmed.is_empty() {
+            continue;
+        }
+        // Whitespace between markers, as in `= =`, ends the underline.
+        if marker.is_some() && (trimmed.len() != text.len() || text.starts_with([' ', '\t'])) {
+            return Ok(false);
+        }
+        for byte in trimmed.bytes() {
+            if !matches!(byte, b'=' | b'-') || marker.is_some_and(|marker| marker != byte) {
+                return Ok(false);
+            }
+            marker = Some(byte);
+        }
+    }
+
+    Ok(marker.is_some())
+}
+
+/// Prints a textual element with a backslash before its first non-whitespace
+/// character, so that a marker at the start of a line prints as literal text.
+struct FormatEscapedLeadingMarker<'a> {
+    textual: &'a MdTextual,
+    /// Drops one leading space, which the printed line prefix replaces.
+    strip_leading_space: bool,
+}
+
+impl Format<MarkdownFormatContext> for FormatEscapedLeadingMarker<'_> {
+    fn fmt(&self, f: &mut MarkdownFormatter) -> FormatResult<()> {
+        let value_token = self.textual.value_token()?;
+        let range = value_token.text_range();
+        let mut content = value_token.text();
+        if self.strip_leading_space
+            && let Some(rest) = content.strip_prefix(' ')
+        {
+            content = rest;
+        }
+        let marker_start = range.end() - TextSize::of(content.trim_start_matches([' ', '\t']));
+        let indent_start = range.end() - TextSize::of(content);
+        f.context()
+            .comments()
+            .mark_suppression_checked(self.textual.syntax());
+        write!(f, [format_removed(&value_token)])?;
+        if indent_start < marker_start {
+            write!(
+                f,
+                [located_token_text(
+                    &value_token,
+                    TextRange::new(indent_start, marker_start)
+                )]
+            )?;
+        }
+        write!(
+            f,
+            [
+                token("\\"),
+                located_token_text(&value_token, TextRange::new(marker_start, range.end()))
+            ]
+        )
     }
 }
 
