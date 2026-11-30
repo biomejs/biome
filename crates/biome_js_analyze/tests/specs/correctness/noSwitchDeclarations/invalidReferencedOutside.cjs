@@ -37,6 +37,16 @@ function fDestructured(k, obj) {
 	}
 }
 
+function fInSelector() {
+	switch (1) {
+		case g():
+			function g() {
+				return 1;
+			}
+			break;
+	}
+}
+
 function fSameClauseOnly(k) {
 	switch (k) {
 		case 1:
