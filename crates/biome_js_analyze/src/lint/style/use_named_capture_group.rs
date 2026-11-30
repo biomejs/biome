@@ -253,6 +253,7 @@ fn run_regexp_constructor(
     let Some(arg_expr) = get_first_arg_expr(&arguments) else {
         return Default::default();
     };
+    // Try precise per-group diagnostics for simple string literals (no escapes)
     if let Some(ranges) = try_precise_string_ranges(&arg_expr) {
         return ranges;
     }
