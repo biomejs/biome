@@ -3089,6 +3089,11 @@ export interface Nursery {
 	 */
 	noConvexQueryFilter?: NoConvexQueryFilterConfiguration;
 	/**
+	 * Disallow reading the current time or generating random values in Convex queries.
+	 * See https://biomejs.dev/linter/rules/no-convex-time-or-random-in-queries
+	 */
+	noConvexTimeOrRandomInQueries?: NoConvexTimeOrRandomInQueriesConfiguration;
+	/**
 	 * Disallow scheduling Convex cron jobs at the start of the hour.
 	 * See https://biomejs.dev/linter/rules/no-convex-top-of-hour-crons
 	 */
@@ -7110,6 +7115,9 @@ export type NoConvexProcessEnvConfiguration =
 export type NoConvexQueryFilterConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexQueryFilterOptions;
+export type NoConvexTimeOrRandomInQueriesConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoConvexTimeOrRandomInQueriesOptions;
 export type NoConvexTopOfHourCronsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexTopOfHourCronsOptions;
@@ -10397,6 +10405,10 @@ export interface RuleWithNoConvexProcessEnvOptions {
 export interface RuleWithNoConvexQueryFilterOptions {
 	level: RulePlainConfiguration;
 	options?: NoConvexQueryFilterOptions;
+}
+export interface RuleWithNoConvexTimeOrRandomInQueriesOptions {
+	level: RulePlainConfiguration;
+	options?: NoConvexTimeOrRandomInQueriesOptions;
 }
 export interface RuleWithNoConvexTopOfHourCronsOptions {
 	level: RulePlainConfiguration;
@@ -14339,6 +14351,7 @@ export type NoConstantComparisonsOptions = {};
 export type NoConvexDuplicateIndexesOptions = {};
 export type NoConvexProcessEnvOptions = {};
 export type NoConvexQueryFilterOptions = {};
+export type NoConvexTimeOrRandomInQueriesOptions = {};
 export type NoConvexTopOfHourCronsOptions = {};
 export type NoDanglingUnderscoreOptions = {};
 export type NoDisabledAttributeOptions = {};
@@ -16993,6 +17006,7 @@ export type Category =
 	| "lint/nursery/noConvexDuplicateIndexes"
 	| "lint/nursery/noConvexProcessEnv"
 	| "lint/nursery/noConvexQueryFilter"
+	| "lint/nursery/noConvexTimeOrRandomInQueries"
 	| "lint/nursery/noConvexTopOfHourCrons"
 	| "lint/nursery/noDanglingUnderscore"
 	| "lint/nursery/noDisabledAttribute"
