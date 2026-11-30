@@ -1,4 +1,4 @@
-use crate::JsRuleAction;
+use crate::{JsRuleAction, utils::regex::is_valid_unicode_pattern_syntax};
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -16,6 +16,10 @@ declare_lint_rule! {
     /// For example, the character `❇️` consists of two code points: `❇` (U+2747) and `VARIATION SELECTOR-16` (U+FE0F).
     /// If this character is in a RegExp character class, it will match to either `❇` or `VARIATION SELECTOR-16` rather than `❇️`.
     /// This rule reports the regular expression literals which include multiple code point characters in character class syntax.
+    ///
+    /// Some patterns that are valid without the `u` flag become a syntax error
+    /// in Unicode mode, for example `/[👍]{$/`. The rule still reports them,
+    /// but no fix is offered because adding the `u` flag would break the code.
     ///
     /// ## Examples
     ///
@@ -146,6 +150,10 @@ impl Rule for NoMisleadingCharacterClass {
             return None;
         }
         let node = ctx.query();
+        let (pattern, _) = node.decompose().ok()?;
+        if !is_valid_unicode_pattern_syntax(pattern.text()) {
+            return None;
+        }
         let prev_token = node.value_token().ok()?;
         let text = prev_token.text_trimmed();
         let next_token = JsSyntaxToken::new_detached(
