@@ -36,10 +36,10 @@
   },
   "license": "MIT OR Apache-2.0",
   "devDependencies": {
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.4",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vitest": "4.1.11"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "provenance": true
