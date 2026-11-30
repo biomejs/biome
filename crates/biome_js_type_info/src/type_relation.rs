@@ -425,7 +425,8 @@ fn is_decimal_integer_name(name: &str) -> bool {
 ///   initializer, as `1` for `{ a: 1 }`, where TypeScript widens it to
 ///   `number` unless it is readonly or `as const`. Such a property is also
 ///   compared with its literal types widened, and the result is undetermined
-///   when the two comparisons disagree.
+///   when the two comparisons disagree or the property has a union with more
+///   members than Biome widens.
 pub(crate) fn is_subtype<'db>(
     db: &'db dyn TypeDb,
     source: TypeData<'db>,
@@ -2749,6 +2750,10 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             self.is_subtype && self.may_widen_members(source),
             self.is_subtype && self.may_widen_members(target),
         );
+        // Only an instance of a class can share a member with the source
+        // through inheritance. `is_unrelated_class_instance` below makes the
+        // result undetermined for a source that doesn't inherit from it.
+        let may_inherit = widens.0 && widens.1 && matches!(target, TypeData::InstanceOf(_));
         for (name, source_ty, source_is_optional, target_ty, target_is_optional) in found {
             let member_result = if source_is_optional && !target_is_optional {
                 Assignability::NotAssignable
@@ -2759,6 +2764,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
                     target_is_optional,
                     &name,
                     widens,
+                    may_inherit,
                 )
             };
             match member_result {
@@ -2783,8 +2789,14 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
     /// `as const`, and Biome doesn't record either, so `{ a: 1 }` can be
     /// `{ a: number }` in TypeScript. The member is then also compared with
     /// its literal types widened, and the result is undetermined when the
-    /// comparisons disagree. Two members of the same type on two sides that
-    /// both may widen are taken as the same member, as a subclass inherits it.
+    /// comparisons disagree or when a union is too large to widen.
+    ///
+    /// `may_inherit` tells whether the target is an instance of a class that
+    /// the source may inherit the member from. Two members of the same type
+    /// are then taken as the same member, which TypeScript widens on both
+    /// sides or on neither. Two object literals don't share members this way:
+    /// `{ a: 1 }` and `{ a: 1 as const }` have the same member type in Biome,
+    /// but TypeScript widens only the first.
     fn is_widened_member_assignable(
         &mut self,
         source: TypeData<'db>,
@@ -2792,6 +2804,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         target_is_optional: bool,
         name: &str,
         widens: (bool, bool),
+        may_inherit: bool,
     ) -> Assignability {
         let compare = |check: &mut Self, source, target| {
             let target = if target_is_optional {
@@ -2804,11 +2817,23 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         let result = compare(self, source, target);
         // A member that a class inherits has the same type in both, whether
         // TypeScript widens it or not.
-        if result == Assignability::Undetermined || (source == target && widens.0 && widens.1) {
+        if result == Assignability::Undetermined || (source == target && may_inherit) {
             return result;
         }
-        let widened_source = if widens.0 { self.widened(source) } else { None };
-        let widened_target = if widens.1 { self.widened(target) } else { None };
+        let (Some(widened_source), Some(widened_target)) = (
+            if widens.0 {
+                self.widened(source)
+            } else {
+                Some(None)
+            },
+            if widens.1 {
+                self.widened(target)
+            } else {
+                Some(None)
+            },
+        ) else {
+            return Assignability::Undetermined;
+        };
         for source_variant in [Some(source), widened_source].into_iter().flatten() {
             for target_variant in [Some(target), widened_target].into_iter().flatten() {
                 if (source_variant, target_variant) != (source, target)
@@ -2839,15 +2864,17 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
 
     /// Returns `ty` with its primitive literal types, and those of the
     /// members of a union, replaced by their primitive types, as `number`
-    /// replaces `1`, or `None` when it has none or is a union with more than
-    /// [`MAX_STRUCTURAL_MEMBERS`] members.
-    fn widened(&mut self, ty: TypeData<'db>) -> Option<TypeData<'db>> {
+    /// replaces `1`, or `Some(None)` when it has none.
+    ///
+    /// Returns `None` for a union with more than [`MAX_STRUCTURAL_MEMBERS`]
+    /// members, whose members aren't inspected, so it may have such types.
+    fn widened(&mut self, ty: TypeData<'db>) -> Option<Option<TypeData<'db>>> {
         let ty = self.resolve(ty);
         if let Some(widened) = widened_literal(self.db, ty) {
-            return Some(widened);
+            return Some(Some(widened));
         }
         let TypeData::Union(union) = ty else {
-            return None;
+            return Some(None);
         };
         let members = union.types(self.db);
         if members.len() > MAX_STRUCTURAL_MEMBERS {
@@ -2864,7 +2891,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
                 })
             })
             .collect();
-        is_widened.then(|| TypeData::union_from_types(self.db, widened))
+        Some(is_widened.then(|| TypeData::union_from_types(self.db, widened)))
     }
 
     /// Returns whether `target` is an instance of a user-defined class that

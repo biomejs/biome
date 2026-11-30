@@ -294,7 +294,11 @@ These limits apply to every *Supported* and *Partial* row below:
   - The target has only object types and the type of `x` has none and isn't
     `unknown`, as `string | number`, which TypeScript can narrow to a
     primitive, as to `string` with `{ length: number }`, or to an
-    intersection.
+    intersection. This holds only when the module shows that the target has
+    only object types. An imported name can be an alias of a primitive, so a
+    target that names an import, as an alias of `{ length: number }` exported
+    by another module, narrows `string | number` to `string` and `number`, as
+    TypeScript does.
   - Biome can't tell whether one of two members is a subtype of the other in
     the way that decides the result: for a generic, an index signature,
     `unknown` in a union, instances of two different built-in classes, as
@@ -518,7 +522,7 @@ The rows use `type Circle = { kind: "c"; r: number }` and
 | --- | --- | --- | --- |
 | A local, non-generic type-guard function with a primitive target | `function isString(v: unknown): v is string;`<br>`x: string \| number; if (isString(x)) x` | `string` | Supported, with the restrictions below the table |
 | The false branch excludes the target | `x: string \| number; if (!isString(x)) x` | `number` | Supported |
-| An object, interface, class, or union target | `function isFoo(v: unknown): v is Foo;`<br>`x: Foo \| string; if (isFoo(x)) x` | `Foo`; `string` in the `else` branch | Partial: both branches narrow by TypeScript's subtype relation, as the limits above describe. Biome keeps the type of `x` where TypeScript narrows a type without an object type by a target with only object types, or gives an intersection, and when two members can't be compared, as for instances of classes, which can declare private members, and the literal types that Biome infers for properties of object literals and class fields. The `else` branch also keeps a member that is a subtype of a member of the target and the other way around, as `{ a: number }` with the target `Foo`, and `unknown` with the target `{}`, where TypeScript gives `null \| undefined`. |
+| An object, interface, class, or union target | `function isFoo(v: unknown): v is Foo;`<br>`x: Foo \| string; if (isFoo(x)) x` | `Foo`; `string` in the `else` branch | Partial: both branches narrow by TypeScript's subtype relation, as the limits above describe. Biome keeps the type of `x` where TypeScript narrows a type without an object type by a target with only object types, unless the target names an import, or gives an intersection, and when two members can't be compared, as for instances of classes, which can declare private members, and the literal types that Biome infers for properties of object literals and class fields. The `else` branch also keeps a member that is a subtype of a member of the target and the other way around, as `{ a: number }` with the target `Foo`, and `unknown` with the target `{}`, where TypeScript gives `null \| undefined`. |
 | An imported, namespace, or method type-guard function | `import { isString } from "./guards"`; `u.isString(x)` | `string` | Not yet |
 | A generic type-guard function | `function isNonNull<T>(v: T \| null): v is T;`<br>`x: string \| null; if (isNonNull(x)) x` | `string` | Not yet |
 | An overloaded type-guard function | `function isS(v: string \| number): v is string;`<br>`function isS(v: boolean): boolean;`<br>`x: string \| number; if (isS(x)) x` | `string` | Not yet |
@@ -533,9 +537,9 @@ initializes an unannotated `let` or `const`. Nothing reassigns it, and it has
 one signature that is not generic, `async`, or a generator. The tested
 parameter is named, is not a rest parameter, and has no default value. The
 target is not `any` or `unknown`. The call is not optional, has no type
-arguments, passes a variable as the tested argument, and has no spread
-argument before or at the tested one. Neither Biome nor TypeScript checks the
-body of a type-guard function.
+arguments, passes a variable or a property path, as `o.v`, as the tested
+argument, and has no spread argument before or at the tested one. Neither
+Biome nor TypeScript checks the body of a type-guard function.
 
 ### Assertions
 

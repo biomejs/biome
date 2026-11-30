@@ -1263,7 +1263,7 @@ declare function isCopy(v: unknown): v is KC;
 function foo(x: Foo | string) { if (isFoo(x)) /*foo*/x; else /*fooElse*/x; }
 function bar(x: Bar | string) { if (isBar(x)) /*bar*/x; else /*barElse*/x; }
 function k(x: K | string) { if (isK(x)) /*k*/x; else /*kElse*/x; }
-function copy(x: K | string) { if (isCopy(x)) /*copy*/x; else /*copyElse*/x; }
+function copy(x: K | string) { /*copyBefore*/x; if (isCopy(x)) /*copy*/x; else /*copyElse*/x; }
 "#,
         ),
     ];
@@ -1291,6 +1291,13 @@ function copy(x: K | string) { if (isCopy(x)) /*copy*/x; else /*copyElse*/x; }
     ] {
         let ty = normalized_type_at(&db, module, source, marker, "x");
         assert_eq!(variant_names(&db, ty), expected, "{marker}");
+    }
+    // `K` and `KC` have the same name, so the reads must also keep the class
+    // that the declared type names.
+    let declared = normalized_type_at(&db, module, source, "copyBefore", "x");
+    for marker in ["copy", "copyElse"] {
+        let ty = normalized_type_at(&db, module, source, marker, "x");
+        assert_eq!(ty, declared, "{marker}");
     }
     assert_no_whole_module_inference(&db, &db.take_salsa_events());
 }

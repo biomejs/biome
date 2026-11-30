@@ -905,7 +905,7 @@ pub fn may_narrow_by_instanceof(db: &dyn TypeDb, declared: InferredTypeData) -> 
 ///   these comparisons.
 /// - `ty` is a union with `unknown`.
 /// - Biome may reach two classes with the same contents as one.
-/// - `target` has `any` or an undetermined member.
+/// - `target` has `any`, `unknown`, or an undetermined member.
 /// - The comparisons run out of their budget of 256 visited types and pairs.
 ///
 /// `resolve` resolves handles as for [`narrow_type`].
@@ -992,10 +992,11 @@ fn predicate_branch<'db>(
 ) -> Option<InferredTypeData<'db>> {
     let mut remaining = MAX_NARROWING_STEPS;
     let candidates = union_members(db, target, &mut remaining)?;
-    if candidates
-        .iter()
-        .any(|candidate| is_narrowing_invariant(*candidate))
-    {
+    // A target of `unknown` narrows nothing. Collection skips such a target
+    // only when it is written in the module, not when an import names it.
+    if candidates.iter().any(|candidate| {
+        is_narrowing_invariant(*candidate) || *candidate == InferredTypeData::UnknownKeyword
+    }) {
         return None;
     }
     if ty == InferredTypeData::UnknownKeyword {
@@ -4233,6 +4234,11 @@ mod tests {
                 union(db, &[foo, InferredTypeData::String]),
                 InferredTypeData::AnyKeyword,
             ),
+            // Such a target comes from an alias that another module exports.
+            (
+                union(db, &[foo, InferredTypeData::String]),
+                InferredTypeData::UnknownKeyword,
+            ),
             (
                 union(db, &[foo, InferredTypeData::String]),
                 union(db, &[foo, InferredTypeData::Unknown]),
@@ -4274,6 +4280,54 @@ mod tests {
         let ty = union(db, &[wide, InferredTypeData::String]);
         assert_eq!(narrow_predicate(db, ty, class, true), wide);
         assert_eq!(narrow_predicate(db, ty, class, false), ty);
+    }
+
+    #[test]
+    fn type_predicates_do_not_take_members_of_two_object_literals_as_shared() {
+        let db = &TestDb::default();
+        let one = number(db, "1");
+        let source = InferredTypeData::Object(InternedObject::new(
+            db,
+            None,
+            Box::from([member("a", one), member("b", number(db, "0"))]),
+            false,
+            ObjectKind::Expression,
+        ));
+        let target = InferredTypeData::Object(InternedObject::new(
+            db,
+            None,
+            Box::from([member("a", one)]),
+            false,
+            ObjectKind::Expression,
+        ));
+        // TypeScript widens `{ a: 1, b: 0 }` to `{ a: number; b: number }`,
+        // which is not a subtype of `{ a: 1 as const }`, typed `{ a: 1 }`.
+        // Biome types `a` as `1` in both, so it can't tell.
+        let ty = union(db, &[source, InferredTypeData::String]);
+        for positive in [true, false] {
+            assert_eq!(narrow_predicate(db, ty, target, positive), ty, "{positive}");
+        }
+    }
+
+    #[test]
+    fn type_predicates_leave_the_type_unchanged_when_a_union_is_too_large_to_widen() {
+        let db = &TestDb::default();
+        // One more member than the type relation widens.
+        let literals: Vec<_> = (0..65)
+            .map(|value| number(db, &value.to_string()))
+            .collect();
+        let target = InferredTypeData::Object(InternedObject::new(
+            db,
+            None,
+            Box::from([member("a", union(db, &literals))]),
+            false,
+            ObjectKind::Expression,
+        ));
+        let shape = object(db, vec![member("a", InferredTypeData::Number)]);
+        let ty = union(db, &[shape, InferredTypeData::String]);
+        for positive in [true, false] {
+            assert_eq!(narrow_predicate(db, ty, target, positive), ty, "{positive}");
+        }
     }
 
     #[test]
