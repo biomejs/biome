@@ -510,7 +510,10 @@ pub(crate) fn instance_types<'db>(
 /// handles, such as two identical classes in two modules, can't be told from
 /// one declaration that Biome reaches through two handles, so they give
 /// `None`. Two such declarations without handles, as in two namespaces of
-/// one module, count as one.
+/// one module, count as one. A type that names an interface holds the
+/// interface itself, without a handle, so two interfaces with the same name,
+/// type parameters, `extends` clauses, and members count as one even when
+/// two modules declare them, where TypeScript tells them apart.
 ///
 /// Returns `None` when Biome can't tell: for a generic, an unresolved type,
 /// a parent that doesn't resolve, and when the walk exceeds its work limit.

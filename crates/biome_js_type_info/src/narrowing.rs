@@ -682,8 +682,15 @@ pub fn narrow_by_in_operator<'db>(
 ///   type, and the other members are removed. So `A | string` becomes `B`
 ///   with `class B extends A`. When no member remains, the result is the
 ///   instance type if it is a subtype of `ty`, as `A` is of
-///   `{ a: number } | string` with `class A { a = 1 }`, and `ty` otherwise,
-///   where TypeScript gives the intersection of the two. `unknown` becomes
+///   `{ a: number } | string` with `class A { a = 1 }`, and `ty` otherwise.
+///   TypeScript checks in order whether the instance type is a subtype of
+///   `ty`, which gives the instance type, whether `ty` is assignable to the
+///   instance type, which gives `ty`, and whether the instance type is
+///   assignable to `ty`, which gives the instance type, and otherwise gives
+///   the intersection of the two. So Biome keeps `ty` where TypeScript gives
+///   the instance type because it is assignable to `ty` without being a
+///   subtype, where TypeScript gives the intersection, and where Biome can't
+///   tell whether the instance type is a subtype of `ty`. `unknown` becomes
 ///   the instance type.
 /// - When `positive` is false, the members derived from the instance type
 ///   are removed, which can give `never`. As in TypeScript, nothing is

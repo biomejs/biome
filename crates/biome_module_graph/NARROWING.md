@@ -233,12 +233,20 @@ These limits apply to every *Supported* and *Partial* row below:
   that the instance type is derived from with the instance type, and removes
   the others. When no member remains, it gives the instance type if that is a
   subtype of the type of `x`, as `A` is of `{ a: number } | string` with
-  `class A { a = 1 }`, and keeps the type of `x` otherwise, where TypeScript
-  gives an intersection such as `(string | number) & A`. `unknown` becomes
-  the instance type. The false branch removes the members derived from the
-  instance type when `C` has a single instance type that is an object type
-  other than `{}`. The deliberate choices above describe why each branch
-  removes members that a value reaching it can have.
+  `class A { a = 1 }`, and keeps the type of `x` otherwise. TypeScript checks
+  in order whether the instance type is a subtype of the type of `x`, which
+  gives the instance type, whether the type of `x` is assignable to the
+  instance type, which gives the type of `x`, and whether the instance type
+  is assignable to the type of `x`, which gives the instance type, and
+  otherwise gives an intersection such as `(string | number) & A`. So Biome
+  keeps the type of `x` where TypeScript gives the instance type because it
+  is assignable to the type of `x` without being a subtype, where TypeScript
+  gives the intersection, and where Biome can't tell whether the instance
+  type is a subtype of the type of `x`. `unknown` becomes the instance type.
+  The false branch removes the members derived from the instance type when
+  `C` has a single instance type that is an object type other than `{}`.
+  The deliberate choices above describe why each branch removes members that
+  a value reaching it can have.
 - `x instanceof C` keeps the type of `x`, where TypeScript narrows it, when
   `C` is `Object` or `Function`, when its type is `any` or has a generic
   construct signature, as in `new <T>() => Box<T>`, when `C` declares or
@@ -252,6 +260,14 @@ These limits apply to every *Supported* and *Partial* row below:
   name and members in two modules, such as `class K { k = 1 }` in `./a` and
   in `./b`, can't be told apart from one class that Biome reaches through two
   modules, so a test of one of them keeps the type of a value of the other.
+- Two interfaces with the same name, type parameters, `extends` clauses, and
+  members count as one interface, even in two modules, because a type that
+  names an interface holds the interface itself rather than a reference to
+  its module. So with
+  `interface P { x: number }` in `./a` and in `./b`, `x: P | string` with
+  `P` of `./b`, and `declare const C: { new (): P }` with `P` of `./a`, the
+  false branch of `x instanceof C` gives `string`, where TypeScript gives
+  `P | string`.
 - Members that one module adds to an interface of another module through
   module augmentation are not seen. So with
   `declare module "./shapes" { interface X { extra: 1 } }` in one module,

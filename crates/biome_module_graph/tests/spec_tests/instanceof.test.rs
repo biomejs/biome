@@ -457,3 +457,45 @@ function copy(x: KA | string) { if (x instanceof KB) /*copy*/x; else /*copyElse*
         assert_eq!(variant_names(&db, ty), expected, "{marker}");
     }
 }
+
+// TypeScript 7.0.2 (`tsc --strict`) gives every read below the expected type,
+// except where a comment gives TypeScript's type.
+#[test]
+fn instanceof_compares_interfaces_of_other_modules() {
+    let files = [
+        (
+            "/src/a.ts",
+            "export interface P { x: number }\nexport declare const PCtor: { new (): P };\n",
+        ),
+        ("/src/b.ts", "export interface P { x: number }\n"),
+        (
+            "/src/index.ts",
+            r#"import { type P as PA, PCtor } from "./a";
+import type { P as PB } from "./b";
+function same(x: PA | string) { if (x instanceof PCtor) /*same*/x; else /*sameElse*/x; }
+function copy(x: PB | string) { if (x instanceof PCtor) /*copy*/x; else /*copyElse*/x; }
+"#,
+        ),
+    ];
+    let fs = MemoryFileSystem::default();
+    for (path, source) in files {
+        fs.insert(path.into(), source);
+    }
+    let paths: Vec<_> = files.iter().map(|(path, _)| *path).collect();
+    let db = build_js_test_module_db(&fs, &paths, true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let source = files[2].1;
+    for (marker, expected) in [
+        ("same", &["P"][..]),
+        ("sameElse", &["string"]),
+        // `P` of `./a`, a subtype of `P` of `./b`
+        ("copy", &["P"]),
+        // `P | string`, with `P` of `./b`. A type that names an interface
+        // holds the interface itself, so two identical interfaces in two
+        // modules count as one.
+        ("copyElse", &["string"]),
+    ] {
+        let ty = normalized_type_at(&db, module, source, marker, "x");
+        assert_eq!(variant_names(&db, ty), expected, "{marker}");
+    }
+}
