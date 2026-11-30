@@ -1,6 +1,6 @@
 /* should generate diagnostics */
 
-declare let obj: { x: number } | null;
+declare let obj: { x: number } | null, other: { x: number } | null;
 declare function makeObj(): { x: number };
 
 // `!obj` on an object union: no fix
@@ -9,7 +9,7 @@ if (!obj) {
 }
 
 // Body without braces: no fix
-if (!obj) obj = makeObj();
+if (!other) other = makeObj();
 
 // Loose `== null`
 declare let loose: string | null;

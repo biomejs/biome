@@ -6,7 +6,7 @@ expression: ifStatementInvalid.ts
 ```ts
 /* should generate diagnostics */
 
-declare let obj: { x: number } | null;
+declare let obj: { x: number } | null, other: { x: number } | null;
 declare function makeObj(): { x: number };
 
 // `!obj` on an object union: no fix
@@ -15,7 +15,7 @@ if (!obj) {
 }
 
 // Body without braces: no fix
-if (!obj) obj = makeObj();
+if (!other) other = makeObj();
 
 // Loose `== null`
 declare let loose: string | null;
@@ -126,8 +126,8 @@ ifStatementInvalid.ts:12:1 lint/nursery/useNullishCoalescing ━━━━━━�
   i Use ??= instead of an if statement for nullish assignment.
   
     11 │ // Body without braces: no fix
-  > 12 │ if (!obj) obj = makeObj();
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 12 │ if (!other) other = makeObj();
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     13 │ 
     14 │ // Loose `== null`
   
