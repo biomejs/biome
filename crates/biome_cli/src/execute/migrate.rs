@@ -338,7 +338,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                 let printed = workspace.format_file(FormatFileParams {
                     project_key,
                     path: biome_path,
-                    inline_config: Some(format_configuration),
+                    inline_config: Some(Box::new(format_configuration)),
                 })?;
                 if write {
                     biome_config_file.set_content(printed.as_code().as_bytes())?;
