@@ -652,12 +652,14 @@ impl<'db> ResolutionCtx<'db, '_> {
     }
 
     /// Returns `member` as `Readonly<T>` gives it. A named instance property
-    /// becomes readonly. A getter becomes a readonly property with the return
-    /// type of the getter, whether or not `T` declares a setter, as in the
-    /// mapped type `{ readonly [K in keyof T]: T[K] }`. A getter whose return
-    /// type can't be found, and every other member, stays unchanged.
+    /// becomes readonly. A getter, including one of an object under an
+    /// `as const` assertion, becomes a readonly property with the return type
+    /// of the getter, whether or not `T` declares a setter, as in the mapped
+    /// type `{ readonly [K in keyof T]: T[K] }`. A getter whose return type
+    /// can't be found, and every other member, stays unchanged.
     fn readonly_member(&mut self, member: InferredTypeMember<'db>) -> InferredTypeMember<'db> {
-        if let InferredTypeMemberKind::Getter(name) = &member.kind
+        if let InferredTypeMemberKind::Getter(name)
+        | InferredTypeMemberKind::ConstAssertedGetter(name) = &member.kind
             && let Some(ty) = self.getter_return_type(member.ty)
         {
             return InferredTypeMember {

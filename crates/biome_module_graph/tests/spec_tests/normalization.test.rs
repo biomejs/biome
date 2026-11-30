@@ -649,6 +649,8 @@ fn test_readonly_utility_type_makes_getters_readonly_properties() {
         type WithGetter = { get g(): number; s: string };
         declare const frozen: Readonly<WithGetter>;
         declare const mapped: { readonly [K in keyof WithGetter]: WithGetter[K] };
+        const constant = { get g(): number { return 1; } } as const;
+        declare const constantFrozen: Readonly<typeof constant>;
     "#,
     );
     let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
@@ -663,13 +665,20 @@ fn test_readonly_utility_type_makes_getters_readonly_properties() {
             "{name}"
         );
     }
-    let frozen = projected_binding(&db, module, "frozen");
-    let getter = find_value_member_type(&db, frozen, "g").expect("g must be found");
-    assert!(
-        contains_inferred_number(&db, getter),
-        "{}",
-        format_inferred_type(&db, getter)
+    // So does it for a getter of an object under an `as const` assertion.
+    let constant_frozen = projected_binding(&db, module, "constantFrozen");
+    assert_eq!(
+        readonly_member_summaries(&db, constant_frozen),
+        [("g".to_owned(), false, true)]
     );
+    for frozen in [projected_binding(&db, module, "frozen"), constant_frozen] {
+        let getter = find_value_member_type(&db, frozen, "g").expect("g must be found");
+        assert!(
+            contains_inferred_number(&db, getter),
+            "{}",
+            format_inferred_type(&db, getter)
+        );
+    }
 }
 
 #[test]
