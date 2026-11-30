@@ -535,3 +535,28 @@ fn instanceof_tells_classes_with_the_same_contents_apart() {
         ],
     );
 }
+
+// TypeScript 7.0.2 (`tsc --strict`) gives every read below the expected type.
+// Two interfaces with the same name and members in two namespaces of one module
+// are two declarations, each with a constructor value of its own.
+#[test]
+fn instanceof_tells_interfaces_with_the_same_contents_apart() {
+    assert_reads(
+        r#"
+        namespace I1 { export interface K { k: number } export declare const C: { new (): K } }
+        namespace I2 { export interface K { k: number } export declare const C: { new (): K } }
+        function other(x: I1.K | string) { if (x instanceof I2.C) /*other*/x; else /*otherElse*/x; }
+        function same(x: I1.K | string) { if (x instanceof I1.C) /*same*/x; else /*sameElse*/x; }
+        function both(x: I1.K | I2.K) { /*bothDeclared*/x; if (x instanceof I1.C) /*both*/x; else /*bothElse*/x; }
+        "#,
+        &[
+            ("other", "x", &["K"]),
+            ("otherElse", "x", &["K", "string"]),
+            ("same", "x", &["K"]),
+            ("sameElse", "x", &["string"]),
+            ("bothDeclared", "x", &["K", "K"]),
+            ("both", "x", &["K"]),
+            ("bothElse", "x", &["K"]),
+        ],
+    );
+}

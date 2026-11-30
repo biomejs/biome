@@ -198,7 +198,7 @@ fn test_infer_module_types_aggregates_merged_namespace_members() {
 
 // TypeScript 7.0.2 (`tsc --strict`) merges namespaces of one name only when
 // one scope or one namespace declares them, so `A.N` has no `b` and `B.N` no
-// `a` (TS2339), while `M.N` has both members.
+// `a` (TS2339), while `M.N` and `D.N` have both members.
 #[test]
 fn test_infer_module_types_keeps_namespaces_of_one_name_in_different_scopes_apart() {
     let fs = MemoryFileSystem::default();
@@ -228,6 +228,18 @@ fn test_infer_module_types_keeps_namespaces_of_one_name_in_different_scopes_apar
                     export const second = "s";
                 }
             }
+
+            namespace D {
+                export declare namespace N {
+                    const first: number;
+                }
+            }
+
+            namespace D {
+                export declare namespace N {
+                    const second: string;
+                }
+            }
         "#,
     );
 
@@ -255,6 +267,10 @@ fn test_infer_module_types_keeps_namespaces_of_one_name_in_different_scopes_apar
     let m = nested("M");
     assert!(inferred.find_member_type(&db, m, "first").is_some());
     assert!(inferred.find_member_type(&db, m, "second").is_some());
+
+    let d = nested("D");
+    assert!(inferred.find_member_type(&db, d, "first").is_some());
+    assert!(inferred.find_member_type(&db, d, "second").is_some());
 }
 
 #[test]

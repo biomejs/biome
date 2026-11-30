@@ -27,9 +27,9 @@ use biome_js_syntax::{
     JsReturnStatement, JsSetterObjectMember, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
     JsTemplateExpression, JsUnaryExpression, JsUnaryOperator, JsVariableDeclaration,
     JsVariableDeclarator, TsConditionalType, TsDeclareFunctionDeclaration, TsDeclareStatement,
-    TsExternalModuleDeclaration, TsInferType, TsInstantiationExpression, TsInterfaceDeclaration,
-    TsMappedType, TsMethodSignatureTypeMember, TsModuleBlock, TsModuleDeclaration,
-    TsPropertyParameterModifierList, TsReferenceType, TsReturnTypeAnnotation,
+    TsExportDeclareClause, TsExternalModuleDeclaration, TsInferType, TsInstantiationExpression,
+    TsInterfaceDeclaration, TsMappedType, TsMethodSignatureTypeMember, TsModuleBlock,
+    TsModuleDeclaration, TsPropertyParameterModifierList, TsReferenceType, TsReturnTypeAnnotation,
     TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeList,
     TsTypeMemberList, TsTypeParameter, TsTypeParameters, TsTypeofType, inner_string_text,
     unescape_js_string,
@@ -3693,9 +3693,11 @@ fn push_reversed_module_name_parts(
 }
 
 /// The nodes that can stand between a namespace declaration and the body of
-/// the namespace that encloses it, as in `namespace A { export namespace N {} }`.
+/// the namespace that encloses it, as in `namespace A { export namespace N {} }`
+/// or `namespace A { export declare namespace N {} }`.
 const NAMESPACE_ITEM_KINDS: SyntaxKindSet<JsLanguage> = JsModuleItemList::KIND_SET
     .union(JsExport::KIND_SET)
+    .union(TsExportDeclareClause::KIND_SET)
     .union(TsDeclareStatement::KIND_SET);
 
 /// Returns the namespace whose body declares `decl`, or `None` when `decl` is
