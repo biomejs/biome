@@ -1,7 +1,7 @@
 use crate::react::components::{
     AnyPotentialReactComponentDeclaration, ReactComponentInfo, is_react_component_name,
 };
-use crate::react::hooks::is_react_hook_name;
+use crate::react::hooks::{is_react_hook_call, is_react_hook_name};
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -118,13 +118,17 @@ impl Rule for NoComponentHookFactories {
                     return None;
                 }
 
-                // Capitalised object keys are often fixed API names, so require the function to render JSX.
+                // Capitalised object keys are often fixed API names, so require the function to render JSX or call a hook.
                 if let AnyPotentialReactComponentDeclaration::JsPropertyObjectMember(member) = decl
                     && !matches!(member.value(), Ok(AnyJsExpression::JsClassExpression(_)))
                     && !syntax
                         .descendants()
                         .skip(1)
-                        .any(|node| JsxTagExpression::can_cast(node.kind()))
+                        .any(|node| {
+                            JsxTagExpression::can_cast(node.kind())
+                                || JsCallExpression::cast(node)
+                                    .is_some_and(|call| is_react_hook_call(&call))
+                        })
                 {
                     return None;
                 }

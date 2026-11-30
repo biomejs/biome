@@ -206,5 +206,6 @@ function createSlots(theme) {
         return null;
       }
     },
+    Sidebar: () => useSidebar(theme),
   };
 }

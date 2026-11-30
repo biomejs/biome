@@ -212,6 +212,7 @@ function createSlots(theme) {
         return null;
       }
     },
+    Sidebar: () => useSidebar(theme),
   };
 }
 
@@ -671,6 +672,23 @@ invalid.jsx:204:5 lint/correctness/noComponentHookFactories ━━━━━━�
         │     ^^^^
     205 │       render() {
     206 │         return null;
+  
+  i React treats components defined inside functions as completely different on each call, destroying the entire subtree and losing all state. Move it to the module level.
+  
+
+```
+
+```
+invalid.jsx:209:5 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define component Sidebar inside a function.
+  
+    207 │       }
+    208 │     },
+  > 209 │     Sidebar: () => useSidebar(theme),
+        │     ^^^^^^^
+    210 │   };
+    211 │ }
   
   i React treats components defined inside functions as completely different on each call, destroying the entire subtree and losing all state. Move it to the module level.
   
