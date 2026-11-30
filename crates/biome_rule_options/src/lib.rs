@@ -72,6 +72,7 @@ pub mod no_convex_process_env;
 pub mod no_convex_query_filter;
 pub mod no_convex_time_or_random_in_queries;
 pub mod no_convex_top_of_hour_crons;
+pub mod no_convex_wrong_runtime_imports;
 pub mod no_dangerously_set_inner_html;
 pub mod no_dangerously_set_inner_html_with_children;
 pub mod no_dangling_underscore;

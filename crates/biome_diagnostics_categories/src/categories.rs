@@ -253,6 +253,7 @@ define_categories! {
     "lint/nursery/noConvexQueryFilter": "https://biomejs.dev/linter/rules/no-convex-query-filter",
     "lint/nursery/noConvexTimeOrRandomInQueries": "https://biomejs.dev/linter/rules/no-convex-time-or-random-in-queries",
     "lint/nursery/noConvexTopOfHourCrons": "https://biomejs.dev/linter/rules/no-convex-top-of-hour-crons",
+    "lint/nursery/noConvexWrongRuntimeImports": "https://biomejs.dev/linter/rules/no-convex-wrong-runtime-imports",
     "lint/nursery/noDanglingUnderscore": "https://biomejs.dev/linter/rules/no-dangling-underscore",
     "lint/nursery/noDisabledAttribute": "https://biomejs.dev/linter/rules/no-disabled-attribute",
     "lint/nursery/noDoubleComparison": "https://biomejs.dev/linter/rules/no-double-comparison",

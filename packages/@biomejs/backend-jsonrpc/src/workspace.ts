@@ -3109,6 +3109,11 @@ export interface Nursery {
 	 */
 	noConvexTopOfHourCrons?: NoConvexTopOfHourCronsConfiguration;
 	/**
+	 * Disallow importing Node.js runtime files from Convex runtime files.
+	 * See https://biomejs.dev/linter/rules/no-convex-wrong-runtime-imports
+	 */
+	noConvexWrongRuntimeImports?: NoConvexWrongRuntimeImportsConfiguration;
+	/**
 	 * Disallow names that start or end with an underscore.
 	 * See https://biomejs.dev/linter/rules/no-dangling-underscore
 	 */
@@ -7137,6 +7142,9 @@ export type NoConvexTimeOrRandomInQueriesConfiguration =
 export type NoConvexTopOfHourCronsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConvexTopOfHourCronsOptions;
+export type NoConvexWrongRuntimeImportsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoConvexWrongRuntimeImportsOptions;
 export type NoDanglingUnderscoreConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoDanglingUnderscoreOptions;
@@ -10441,6 +10449,10 @@ export interface RuleWithNoConvexTimeOrRandomInQueriesOptions {
 export interface RuleWithNoConvexTopOfHourCronsOptions {
 	level: RulePlainConfiguration;
 	options?: NoConvexTopOfHourCronsOptions;
+}
+export interface RuleWithNoConvexWrongRuntimeImportsOptions {
+	level: RulePlainConfiguration;
+	options?: NoConvexWrongRuntimeImportsOptions;
 }
 export interface RuleWithNoDanglingUnderscoreOptions {
 	level: RulePlainConfiguration;
@@ -14383,6 +14395,7 @@ export type NoConvexProcessEnvOptions = {};
 export type NoConvexQueryFilterOptions = {};
 export type NoConvexTimeOrRandomInQueriesOptions = {};
 export type NoConvexTopOfHourCronsOptions = {};
+export type NoConvexWrongRuntimeImportsOptions = {};
 export type NoDanglingUnderscoreOptions = {};
 export type NoDisabledAttributeOptions = {};
 export type NoDoubleComparisonOptions = {};
@@ -17040,6 +17053,7 @@ export type Category =
 	| "lint/nursery/noConvexQueryFilter"
 	| "lint/nursery/noConvexTimeOrRandomInQueries"
 	| "lint/nursery/noConvexTopOfHourCrons"
+	| "lint/nursery/noConvexWrongRuntimeImports"
 	| "lint/nursery/noDanglingUnderscore"
 	| "lint/nursery/noDisabledAttribute"
 	| "lint/nursery/noDoubleComparison"

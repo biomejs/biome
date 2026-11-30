@@ -161,6 +161,7 @@ pub enum RuleName {
     NoConvexQueryFilter,
     NoConvexTimeOrRandomInQueries,
     NoConvexTopOfHourCrons,
+    NoConvexWrongRuntimeImports,
     NoDangerouslySetInnerHtml,
     NoDangerouslySetInnerHtmlWithChildren,
     NoDanglingUnderscore,
@@ -1042,6 +1043,7 @@ impl RuleName {
             Self::NoConvexQueryFilter => "noConvexQueryFilter",
             Self::NoConvexTimeOrRandomInQueries => "noConvexTimeOrRandomInQueries",
             Self::NoConvexTopOfHourCrons => "noConvexTopOfHourCrons",
+            Self::NoConvexWrongRuntimeImports => "noConvexWrongRuntimeImports",
             Self::NoDangerouslySetInnerHtml => "noDangerouslySetInnerHtml",
             Self::NoDangerouslySetInnerHtmlWithChildren => "noDangerouslySetInnerHtmlWithChildren",
             Self::NoDanglingUnderscore => "noDanglingUnderscore",
@@ -1935,6 +1937,7 @@ impl RuleName {
             Self::NoConvexQueryFilter => RuleGroup::Nursery,
             Self::NoConvexTimeOrRandomInQueries => RuleGroup::Nursery,
             Self::NoConvexTopOfHourCrons => RuleGroup::Nursery,
+            Self::NoConvexWrongRuntimeImports => RuleGroup::Nursery,
             Self::NoDangerouslySetInnerHtml => RuleGroup::Security,
             Self::NoDangerouslySetInnerHtmlWithChildren => RuleGroup::Security,
             Self::NoDanglingUnderscore => RuleGroup::Nursery,
@@ -2819,6 +2822,7 @@ impl std::str::FromStr for RuleName {
             "noConvexQueryFilter" => Ok(Self::NoConvexQueryFilter),
             "noConvexTimeOrRandomInQueries" => Ok(Self::NoConvexTimeOrRandomInQueries),
             "noConvexTopOfHourCrons" => Ok(Self::NoConvexTopOfHourCrons),
+            "noConvexWrongRuntimeImports" => Ok(Self::NoConvexWrongRuntimeImports),
             "noDangerouslySetInnerHtml" => Ok(Self::NoDangerouslySetInnerHtml),
             "noDangerouslySetInnerHtmlWithChildren" => {
                 Ok(Self::NoDangerouslySetInnerHtmlWithChildren)
