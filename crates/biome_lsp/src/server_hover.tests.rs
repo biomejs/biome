@@ -326,3 +326,228 @@ async fn hovers_with_linting_formatting_and_assists_disabled() -> Result<()> {
 
     client.shutdown().await
 }
+
+/// A documented value annotated with an alias of another type. Its use is on
+/// line 4, and `Palette` is declared on line 1.
+const PALETTE: &str = "type Theme = { dark: boolean };\ntype Palette = Theme;\n/** The colors in use. */\nconst colors: Palette = { dark: true };\ncolors;\n";
+
+#[tokio::test]
+async fn links_the_written_type_without_enabling_type_definition() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true, vec![MarkupKind::Markdown]),
+        settings_with_hover(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_hover_registration).await;
+
+    client
+        .server
+        .open_named_document(PALETTE, uri!("document.ts"), "typescript")
+        .await?;
+
+    // The link selects `Palette` at line 2, column 6 counted from 1, and
+    // doesn't name `Theme`, the type `Palette` stands for.
+    assert_eq!(
+        content(client.hover(uri!("document.ts"), position(4, 2)).await?),
+        (
+            MarkupKind::Markdown,
+            format!(
+                "```ts\nconst colors: Palette\n```\n\nType: [Palette]({}#L2,6)\n\nThe colors in use.",
+                uri!("document.ts").as_str()
+            )
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn keeps_the_written_type_without_a_link_in_plaintext() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true, vec![MarkupKind::PlainText]),
+        settings_with_hover(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_hover_registration).await;
+
+    client
+        .server
+        .open_named_document(PALETTE, uri!("document.ts"), "typescript")
+        .await?;
+
+    assert_eq!(
+        content(client.hover(uri!("document.ts"), position(4, 2)).await?),
+        (
+            MarkupKind::PlainText,
+            String::from("const colors: Palette\n\nThe colors in use.")
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn links_an_imported_type_when_only_hover_is_enabled() -> Result<()> {
+    let source = "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\ncolors;\n";
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("theme.ts")),
+        "export type Palette = { dark: boolean };\n",
+    );
+    fs.insert(to_utf8_file_path_buf(uri!("document.ts")), source);
+    let mut client = TestClient::start(
+        ServerFactory::new_with_fs(Arc::new(fs)),
+        client_capabilities(true, vec![MarkupKind::Markdown]),
+        settings_with_hover(true),
+    )
+    .await?;
+    client.server.load_configuration().await?;
+
+    client
+        .server
+        .open_named_document(source, uri!("document.ts"), "typescript")
+        .await?;
+
+    assert_eq!(
+        content(client.hover(uri!("document.ts"), position(2, 2)).await?),
+        (
+            MarkupKind::Markdown,
+            format!(
+                "```ts\nconst colors: Palette\n```\n\nType: [Palette]({}#L1,13)",
+                uri!("theme.ts").as_str()
+            )
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn escapes_the_markdown_of_the_type_link() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true, vec![MarkupKind::Markdown]),
+        settings_with_hover(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_hover_registration).await;
+
+    // Unescaped, `__Palette__` renders as a bold `Palette`, and the
+    // parentheses of the folder end the link early.
+    client
+        .server
+        .open_named_document(
+            "type __Palette__ = { dark: boolean };\nconst colors: __Palette__ = { dark: true };\ncolors;\n",
+            uri!("(app)/document.ts"),
+            "typescript",
+        )
+        .await?;
+
+    let (_, value) = content(
+        client
+            .hover(uri!("(app)/document.ts"), position(2, 2))
+            .await?,
+    );
+    let link = value
+        .lines()
+        .find(|line| line.starts_with("Type: "))
+        .context("the hover should link the written type")?;
+    assert_eq!(
+        link,
+        format!(
+            "Type: [\\_\\_Palette\\_\\_]({}#L1,6)",
+            uri!("(app)/document.ts")
+                .as_str()
+                .replace('(', "%28")
+                .replace(')', "%29")
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn labels_the_type_link_with_the_written_name() -> Result<()> {
+    let source = "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\ncolors;\n";
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("theme.ts")),
+        "type Theme = { dark: boolean };\nexport type { Theme as Palette };\n",
+    );
+    fs.insert(to_utf8_file_path_buf(uri!("document.ts")), source);
+    let mut client = TestClient::start(
+        ServerFactory::new_with_fs(Arc::new(fs)),
+        client_capabilities(true, vec![MarkupKind::Markdown]),
+        settings_with_hover(true),
+    )
+    .await?;
+    client.server.load_configuration().await?;
+
+    client
+        .server
+        .open_named_document(source, uri!("document.ts"), "typescript")
+        .await?;
+
+    // The link opens `Theme`, the declaration exported as `Palette`.
+    assert_eq!(
+        content(client.hover(uri!("document.ts"), position(2, 2)).await?),
+        (
+            MarkupKind::Markdown,
+            format!(
+                "```ts\nconst colors: Palette\n```\n\nType: [Palette]({}#L1,6)",
+                uri!("theme.ts").as_str()
+            )
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn describes_the_declaration_that_an_import_names() -> Result<()> {
+    let source = "import type { Palette as P } from './theme';\nlet colors: P;\n";
+    let theme = "/** The palette in use. */\nexport type Palette = Theme;\nexport type Theme = { dark: boolean };\n";
+    for (content_format, expected) in [
+        (
+            MarkupKind::Markdown,
+            format!(
+                "```ts\ntype Palette = Theme\n```\n\nDeclared in: [theme\\.ts]({}#L2,13)\n\nThe palette in use.",
+                uri!("theme.ts").as_str()
+            ),
+        ),
+        (
+            MarkupKind::PlainText,
+            String::from("type Palette = Theme\n\nThe palette in use."),
+        ),
+    ] {
+        let fs = MemoryFileSystem::default();
+        fs.insert(to_utf8_file_path_buf(uri!("theme.ts")), theme);
+        fs.insert(to_utf8_file_path_buf(uri!("document.ts")), source);
+        let mut client = TestClient::start(
+            ServerFactory::new_with_fs(Arc::new(fs)),
+            client_capabilities(true, vec![content_format.clone()]),
+            settings_with_hover(true),
+        )
+        .await?;
+        client.server.load_configuration().await?;
+        client
+            .server
+            .open_named_document(source, uri!("document.ts"), "typescript")
+            .await?;
+
+        // `P` in the import and `P` in the annotation describe the same
+        // declaration.
+        for position in [position(0, 25), position(1, 12)] {
+            assert_eq!(
+                content(client.hover(uri!("document.ts"), position).await?),
+                (content_format.clone(), expected.clone()),
+                "{position:?}"
+            );
+        }
+
+        client.shutdown().await?;
+    }
+    Ok(())
+}

@@ -1,115 +1,28 @@
 use super::*;
-use crate::settings::ModuleGraphResolutionKind;
-use crate::test_utils::setup_workspace_and_open_project;
-use biome_fs::MemoryFileSystem;
-use biome_rowan::{TextRange, TextSize};
+use crate::test_utils::{ScannedProjectDocument, open_in_scanned_project};
 
-/// Marks the cursor in test sources. `|` is not used because it is the
-/// TypeScript union operator.
-const CURSOR: &str = "<|>";
-
-/// Removes the [CURSOR] marker and the `«` and `»` destination markers from
-/// `marked_source`.
-///
-/// Returns the source, the cursor offset, and the ranges between each pair of
-/// destination markers.
-fn unmark(marked_source: &str) -> (String, Option<TextSize>, Vec<TextRange>) {
-    let mut source = String::new();
-    let mut cursor = None;
-    let mut destinations = Vec::new();
-    let mut destination_start = None;
-    let mut rest = marked_source;
-    while let Some(character) = rest.chars().next() {
-        let offset = TextSize::from(source.len() as u32);
-        if let Some(after) = rest.strip_prefix(CURSOR) {
-            cursor = Some(offset);
-            rest = after;
-            continue;
-        }
-        match character {
-            '«' => destination_start = Some(offset),
-            '»' => destinations.push(TextRange::new(
-                destination_start
-                    .take()
-                    .expect("a destination should open before it closes"),
-                offset,
-            )),
-            _ => source.push(character),
-        }
-        rest = &rest[character.len_utf8()..];
-    }
-    (source, cursor, destinations)
-}
-
-/// Opens `marked_source` as the unsaved content of the document
-/// `/project/{file_name}`, saved empty in a scanned project that also contains
-/// `files`, given by path relative to `/project`. Asserts that type-definition
-/// at the [CURSOR] selects the ranges marked with `«` and `»` in the document
-/// and in `files`, or nothing when no range is marked.
+/// Opens `marked_source` with [open_in_scanned_project] and asserts that
+/// type-definition at its cursor selects the ranges marked in the project,
+/// or nothing when no range is marked.
 fn assert_destinations_in_project(files: &[(&str, &str)], file_name: &str, marked_source: &str) {
-    let fs = MemoryFileSystem::default();
-    // The scan indexes only the files on disk, and a document that isn't
-    // indexed has no imports to follow.
-    fs.insert(format!("/project/{file_name}").into(), "");
-    let mut expected = Vec::new();
-    for (name, marked_content) in files {
-        let (content, _, destinations) = unmark(marked_content);
-        let path = format!("/project/{name}");
-        fs.insert(path.clone().into(), content);
-        expected.extend(
-            destinations
-                .into_iter()
-                .map(|range| (BiomePath::new(&path), range)),
-        );
-    }
-    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-    workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
-        })
-        .unwrap();
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
-        })
-        .unwrap();
-
-    let (source, cursor, destinations) = unmark(marked_source);
-    let path = BiomePath::new(format!("/project/{file_name}"));
-    expected.extend(destinations.into_iter().map(|range| (path.clone(), range)));
-    workspace
-        .open_file(OpenFileParams {
-            project_key,
-            path: path.clone(),
-            content: FileContent::FromClient {
-                content: source,
-                version: 0,
-            },
-            document_file_source: None,
-            persist_node_cache: false,
-            inline_config: None,
-            editor_features: None,
-        })
-        .unwrap();
+    let ScannedProjectDocument {
+        workspace,
+        project_key,
+        path,
+        cursor,
+        marked_ranges,
+    } = open_in_scanned_project(files, file_name, marked_source);
 
     let result = workspace
         .type_definition(TypeDefinitionParams {
             project_key,
             path,
-            offset: cursor.expect("the source should contain a cursor marker"),
+            offset: cursor,
         })
         .unwrap();
 
     let destinations = result.map_or_default(|result| result.matches);
-    assert_eq!(destinations, expected, "{marked_source:?}");
+    assert_eq!(destinations, marked_ranges, "{marked_source:?}");
 }
 
 /// Asserts the destinations of each of `cases` with
@@ -233,5 +146,45 @@ fn follows_an_imported_type_to_its_declaration() {
         )],
         "index.ts",
         "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+    );
+}
+
+#[test]
+fn follows_a_re_exported_type_to_the_module_that_declares_it() {
+    for barrel in [
+        "export type { Palette } from './palette';",
+        "export * from './palette';",
+    ] {
+        assert_destinations_in_project(
+            &[
+                ("types.ts", barrel),
+                ("palette.ts", "export type «Palette» = { dark: boolean };"),
+            ],
+            "index.ts",
+            "import type { Palette } from './types';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+        );
+    }
+}
+
+#[test]
+fn has_no_destination_for_a_type_the_module_does_not_export() {
+    for module in [
+        "export const other = 1;",
+        "export default function paint() {}",
+    ] {
+        assert_destinations_in_project(
+            &[("theme.ts", module)],
+            "index.ts",
+            "import type { Palette } from './theme';\nconst colors: Palette = { dark: true };\nco<|>lors;",
+        );
+    }
+}
+
+#[test]
+fn follows_a_renamed_import_by_the_name_it_imports() {
+    assert_destinations_in_project(
+        &[("theme.ts", "export type «Palette» = { dark: boolean };")],
+        "index.ts",
+        "import type { Palette as P } from './theme';\nconst colors: P = { dark: true };\nco<|>lors;",
     );
 }

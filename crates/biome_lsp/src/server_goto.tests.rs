@@ -423,6 +423,80 @@ async fn goto_definition_cross_file_named_import() -> Result<()> {
 }
 
 #[tokio::test]
+async fn goto_definition_cross_file_reexported_import() -> Result<()> {
+    // Cursor on `greet` in `greet()` at line 1, character 0, imported through
+    // `index.js`, which re-exports it from `utils.js`.
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_cross_file_reexported_import",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            ("index.js", "export { greet } from './utils.js';\n"),
+            ("main.js", "import { greet } from './index.js';\ngreet();\n"),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import { greet } from './index.js';\ngreet();\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "utils.js"), range(0, 16, 0, 21));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_cross_file_namespace_import() -> Result<()> {
+    // Cursor on `utils` in `utils.greet()` at line 1, character 0. The
+    // namespace stands for the whole module, which is the file.
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_cross_file_namespace_import",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            (
+                "main.js",
+                "import * as utils from './utils.js';\nutils.greet();\n",
+            ),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import * as utils from './utils.js';\nutils.greet();\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "utils.js"), range(0, 0, 0, 0));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_cross_file_default_import_without_default_export() -> Result<()> {
+    // Cursor on `greet` in `greet()` at line 1, character 0. The module has a
+    // named `greet` but no default export, so the default import has no
+    // declaration.
+    let (res, _fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_cross_file_default_import_without_default_export",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            ("main.js", "import greet from './utils.js';\ngreet();\n"),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import greet from './utils.js';\ngreet();\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert!(res.is_none(), "{res:?}");
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn goto_definition_on_import_specifier() -> Result<()> {
     // Cursor on `greet` in the import specifier `import { greet }` at line 0, character 9
     let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
