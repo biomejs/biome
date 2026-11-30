@@ -36,6 +36,10 @@ declare_lint_rule! {
     /// in Unicode mode, for example `/{/` or `/\-/`. The rule still reports them,
     /// but no fix is offered because adding the `u` flag would break the code.
     ///
+    /// The fix is unsafe because the `u` flag can also change what a valid pattern
+    /// matches. For example, `/k/i` starts matching the Kelvin sign (`\u212A`),
+    /// and `/^.$/` starts matching an emoji such as `😀` as a single character.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -73,7 +77,7 @@ declare_lint_rule! {
         language: "js",
         sources: &[RuleSource::Eslint("require-unicode-regexp").same()],
         recommended: false,
-        fix_kind: FixKind::Safe,
+        fix_kind: FixKind::Unsafe,
     }
 }
 

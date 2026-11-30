@@ -65,6 +65,9 @@ new RegExp("foo", /* leading */ "gi" /* trailing */);
 new RegExp("\\d+", "g");
 // An escaped backslash followed by a digit is not a legacy octal escape
 new RegExp("\\1(a)", "g");
+// Valid in Unicode mode, but the `u` flag changes what they match
+/k/i;
+/^.$/;
 
 ```
 
@@ -84,7 +87,7 @@ invalid.js:2:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     2 │ /foo/u;
       │      + 
@@ -107,7 +110,7 @@ invalid.js:3:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
      1  1 │   // Regex literals without u/v flag
      2  2 │   /foo/;
@@ -135,7 +138,7 @@ invalid.js:4:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
      2  2 │   /foo/;
      3  3 │   /bar/i;
@@ -163,7 +166,7 @@ invalid.js:5:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
      3  3 │   /bar/i;
      4  4 │   /baz/gi;
@@ -191,7 +194,7 @@ invalid.js:6:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
      4  4 │   /baz/gi;
      5  5 │   /qux/gim;
@@ -218,7 +221,7 @@ invalid.js:9:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━�
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     9 │ /😀/u;
       │     + 
@@ -241,7 +244,7 @@ invalid.js:10:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
      8  8 │   // Unicode patterns WITHOUT u/v flag - this is the problem!
      9  9 │   /😀/;
@@ -268,7 +271,7 @@ invalid.js:13:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     13 │ RegExp("foo",·"u");
        │                +   
@@ -291,7 +294,7 @@ invalid.js:14:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     12 12 │   // RegExp constructor with non-unicode flags
     13 13 │   RegExp("foo", "");
@@ -319,7 +322,7 @@ invalid.js:15:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     13 13 │   RegExp("foo", "");
     14 14 │   RegExp("foo", "g");
@@ -347,7 +350,7 @@ invalid.js:16:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     14 14 │   RegExp("foo", "g");
     15 15 │   RegExp("foo", "gi");
@@ -375,7 +378,7 @@ invalid.js:17:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     15 15 │   RegExp("foo", "gi");
     16 16 │   RegExp("foo", "gim");
@@ -403,7 +406,7 @@ invalid.js:18:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     18 │ new·RegExp("foo",·"u");
        │                    +   
@@ -426,7 +429,7 @@ invalid.js:19:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     17 17 │   RegExp("foo", "gimy");
     18 18 │   new RegExp("foo", "");
@@ -454,7 +457,7 @@ invalid.js:20:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     18 18 │   new RegExp("foo", "");
     19 19 │   new RegExp("foo", "i");
@@ -482,7 +485,7 @@ invalid.js:21:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     19 19 │   new RegExp("foo", "i");
     20 20 │   new RegExp("foo", "gi");
@@ -509,7 +512,7 @@ invalid.js:24:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     22 22 │   
     23 23 │   // Single quotes - should preserve quote style in fix
@@ -537,7 +540,7 @@ invalid.js:25:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     23 23 │   // Single quotes - should preserve quote style in fix
     24 24 │   new RegExp("foo", 'gi');
@@ -564,7 +567,7 @@ invalid.js:28:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     26 26 │   
     27 27 │   // Unicode in RegExp constructor WITHOUT u/v flag
@@ -591,7 +594,7 @@ invalid.js:31:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     29 29 │   
     30 30 │   // Parenthesized pattern
@@ -618,7 +621,7 @@ invalid.js:34:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     32 32 │   
     33 33 │   // globalThis.RegExp
@@ -646,7 +649,7 @@ invalid.js:35:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     33 33 │   // globalThis.RegExp
     34 34 │   globalThis.RegExp("foo", "gi");
@@ -673,7 +676,7 @@ invalid.js:38:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     36 36 │   
     37 37 │   // window.RegExp (browser)
@@ -701,7 +704,7 @@ invalid.js:39:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     37 37 │   // window.RegExp (browser)
     38 38 │   window.RegExp("foo", "gi");
@@ -728,7 +731,7 @@ invalid.js:42:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     40 40 │   
     41 41 │   // Trivia preservation in constructor flags
@@ -755,7 +758,7 @@ invalid.js:45:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     45 │ /a{2}/u;
        │       + 
@@ -778,7 +781,7 @@ invalid.js:46:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     44 44 │   // Patterns that stay valid with the u flag - should be fixed
     45 45 │   /a{2}/;
@@ -806,7 +809,7 @@ invalid.js:47:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     47 │ /[\d-]/u;
        │        + 
@@ -829,7 +832,7 @@ invalid.js:48:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     48 │ /[-\w]/u;
        │        + 
@@ -852,7 +855,7 @@ invalid.js:49:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     49 │ /[a-z\-]/u;
        │          + 
@@ -875,7 +878,7 @@ invalid.js:50:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     50 │ /(a)\1/u;
        │        + 
@@ -898,7 +901,7 @@ invalid.js:51:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     51 │ /(?<n>a)\k<n>/u;
        │               + 
@@ -921,7 +924,7 @@ invalid.js:52:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     52 │ /\k<n>(?<n>a)/u;
        │               + 
@@ -944,7 +947,7 @@ invalid.js:53:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     53 │ /\cA\x41\u0041\0/u;
        │                  + 
@@ -967,7 +970,7 @@ invalid.js:54:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     54 │ /[\w\s\b]/u;
        │           + 
@@ -990,7 +993,7 @@ invalid.js:55:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     55 │ /(?=a)b/u;
        │         + 
@@ -1013,7 +1016,7 @@ invalid.js:56:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     56 │ /(?<!a)b/u;
        │          + 
@@ -1036,7 +1039,7 @@ invalid.js:57:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     57 │ /\/\.\*/u;
        │         + 
@@ -1059,7 +1062,7 @@ invalid.js:58:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     58 │ /[^\]]/u;
        │        + 
@@ -1082,7 +1085,7 @@ invalid.js:59:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     57 57 │   /\/\.\*/;
     58 58 │   /[^\]]/;
@@ -1103,19 +1106,71 @@ invalid.js:61:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━
     60 │ // An escaped backslash followed by a digit is not a legacy octal escape
   > 61 │ new RegExp("\\1(a)", "g");
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^
-    62 │ 
+    62 │ // Valid in Unicode mode, but the `u` flag changes what they match
+    63 │ /k/i;
   
   i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
   
   i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
   
-  i Safe fix: Add the u flag.
+  i Unsafe fix: Add the u flag.
   
     59 59 │   new RegExp("\\d+", "g");
     60 60 │   // An escaped backslash followed by a digit is not a legacy octal escape
     61    │ - new·RegExp("\\1(a)",·"g");
        61 │ + new·RegExp("\\1(a)",·"gu");
-    62 62 │   
+    62 62 │   // Valid in Unicode mode, but the `u` flag changes what they match
+    63 63 │   /k/i;
   
+
+```
+
+```
+invalid.js:63:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    61 │ new RegExp("\\1(a)", "g");
+    62 │ // Valid in Unicode mode, but the `u` flag changes what they match
+  > 63 │ /k/i;
+       │ ^^^^
+    64 │ /^.$/;
+    65 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+  i Unsafe fix: Add the u flag.
+  
+    61 61 │   new RegExp("\\1(a)", "g");
+    62 62 │   // Valid in Unicode mode, but the `u` flag changes what they match
+    63    │ - /k/i;
+       63 │ + /k/iu;
+    64 64 │   /^.$/;
+    65 65 │   
+  
+
+```
+
+```
+invalid.js:64:1 lint/style/useUnicodeRegex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    62 │ // Valid in Unicode mode, but the `u` flag changes what they match
+    63 │ /k/i;
+  > 64 │ /^.$/;
+       │ ^^^^^
+    65 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+  i Unsafe fix: Add the u flag.
+  
+    64 │ /^.$/u;
+       │      + 
 
 ```

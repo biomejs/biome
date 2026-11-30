@@ -59,3 +59,6 @@ new RegExp("foo", /* leading */ "gi" /* trailing */);
 new RegExp("\\d+", "g");
 // An escaped backslash followed by a digit is not a legacy octal escape
 new RegExp("\\1(a)", "g");
+// Valid in Unicode mode, but the `u` flag changes what they match
+/k/i;
+/^.$/;
