@@ -2639,7 +2639,17 @@ impl<'db> ResolutionCtx<'db, '_> {
         subject: InferredTypeData<'db>,
         excluded_names: &[Text],
     ) -> InferredTypeData<'db> {
-        let InferredTypeData::Union(union) = self.resolve_inferred_type(subject) else {
+        let mut resolved = self.resolve_inferred_type(subject);
+        // An annotation that names an alias of a union, as `s: S` with
+        // `type S = A | B`, is an instance of the alias.
+        if let InferredTypeData::InstanceOf(instance) = resolved
+            && instance.type_parameters(self.db).is_empty()
+            && let target @ InferredTypeData::Union(_) =
+                self.resolve_inferred_type(instance.ty(self.db))
+        {
+            resolved = target;
+        }
+        let InferredTypeData::Union(union) = resolved else {
             return self.resolve_rest_except_member(subject, excluded_names);
         };
         let members = union.types(self.db).to_vec();
