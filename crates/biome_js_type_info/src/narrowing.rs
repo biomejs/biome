@@ -3244,6 +3244,27 @@ mod tests {
         InferredTypeData::instance_of(db, class, Box::default())
     }
 
+    /// Returns the type `new () => returns`.
+    fn constructor<'db>(db: &'db TestDb, returns: InferredTypeData<'db>) -> InferredTypeData<'db> {
+        InferredTypeData::Constructor(InternedConstructor::new(
+            db,
+            Box::default(),
+            Box::default(),
+            Some(returns),
+        ))
+    }
+
+    /// Returns the construct signature `new (): returns` of an object type.
+    fn construct_signature<'db>(
+        db: &'db TestDb,
+        returns: InferredTypeData<'db>,
+    ) -> TypeMember<'db> {
+        TypeMember {
+            kind: TypeMemberKind::Constructor,
+            ty: constructor(db, returns),
+        }
+    }
+
     #[test]
     fn instanceof_keeps_derived_members_and_replaces_their_parents() {
         let db = &TestDb::default();
@@ -3447,6 +3468,100 @@ mod tests {
                 ty
             );
         }
+    }
+
+    // TypeScript gives the same types as the assertions below.
+    #[test]
+    fn instanceof_compares_each_member_of_a_union_instance_type() {
+        let db = &TestDb::default();
+        let a = class(db, "A", None, vec![member("a", InferredTypeData::Number)]);
+        let c = class(db, "C", None, vec![member("c", InferredTypeData::Number)]);
+        let (ia, ic) = (instance(db, a), instance(db, c));
+        let returns_union = constructor(db, union(db, &[ia, ic]));
+        let value = union(db, &[ia, ic, InferredTypeData::String]);
+        assert_eq!(
+            narrow_instance(db, value, returns_union, true),
+            union(db, &[ia, ic])
+        );
+        // Several instance types remove nothing in the false branch.
+        assert_eq!(narrow_instance(db, value, returns_union, false), value);
+    }
+
+    // TypeScript gives the same types as the assertions below.
+    #[test]
+    fn instanceof_reads_what_a_constructor_interface_inherits() {
+        let db = &TestDb::default();
+        let a = class(db, "A", None, vec![member("a", InferredTypeData::Number)]);
+        let c = class(db, "C", None, vec![member("c", InferredTypeData::Number)]);
+        let (ia, ic) = (instance(db, a), instance(db, c));
+        let value = union(db, &[ia, ic, InferredTypeData::String]);
+        // `interface Base { new (): A }`
+        let base = interface(db, &[], vec![construct_signature(db, ia)]);
+        // `interface Ctor extends Base {}`
+        let inherits = interface(db, &[base], Vec::new());
+        assert_eq!(narrow_instance(db, value, inherits, true), ia);
+        assert_eq!(
+            narrow_instance(db, value, inherits, false),
+            union(db, &[ic, InferredTypeData::String])
+        );
+        // `interface Ctor extends Base { new (): C }` has the instance types
+        // `C` and `A`, so its false branch removes nothing.
+        let adds = interface(db, &[base], vec![construct_signature(db, ic)]);
+        assert_eq!(narrow_instance(db, value, adds, true), union(db, &[ic, ia]));
+        assert_eq!(narrow_instance(db, value, adds, false), value);
+        // `interface Ctor extends Proto { new (): C }` with
+        // `interface Proto { prototype: A }` has the instance type `A`,
+        // because an inherited `prototype` property comes before construct
+        // signatures.
+        let proto = interface(db, &[], vec![member("prototype", ia)]);
+        let shadowed = interface(db, &[proto], vec![construct_signature(db, ic)]);
+        assert_eq!(narrow_instance(db, value, shadowed, true), ia);
+        assert_eq!(
+            narrow_instance(db, value, shadowed, false),
+            union(db, &[ic, InferredTypeData::String])
+        );
+    }
+
+    // TypeScript gives the same types as the assertions below.
+    #[test]
+    fn instanceof_removes_an_interface_without_members_in_the_false_branch() {
+        let db = &TestDb::default();
+        // `interface P {}`
+        let empty = interface(db, &[], Vec::new());
+        let value = union(db, &[empty, InferredTypeData::Undefined]);
+        assert_eq!(
+            narrow_instance(db, value, constructor(db, empty), true),
+            empty
+        );
+        assert_eq!(
+            narrow_instance(db, value, constructor(db, empty), false),
+            InferredTypeData::Undefined
+        );
+        // The instance type `{}` removes nothing in the false branch.
+        let literal = object(db, Vec::new());
+        let value = union(db, &[literal, InferredTypeData::Undefined]);
+        assert_eq!(
+            narrow_instance(db, value, constructor(db, literal), false),
+            value
+        );
+    }
+
+    #[test]
+    fn instanceof_counts_each_instance_type_against_the_work_limit() {
+        let db = &TestDb::default();
+        let signatures = (0..300)
+            .map(|index| construct_signature(db, string(db, &index.to_string())))
+            .collect();
+        let constructor_object = object(db, signatures);
+        assert_eq!(
+            narrow_instance(
+                db,
+                InferredTypeData::UnknownKeyword,
+                constructor_object,
+                true
+            ),
+            InferredTypeData::UnknownKeyword
+        );
     }
 
     #[test]

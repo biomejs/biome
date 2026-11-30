@@ -1329,7 +1329,7 @@ mod tests {
     #[test]
     fn subjects_of_instanceof_are_property_only_subjects() {
         const SOURCE: &str = r#"
-            function f(x: Date | string, y: Date | null, z: string | null, w: unknown, v: Date | { a: 1 }) {
+            function f(x: Date | string, y: Date | null, z: string | null, w: unknown, v: { a: 1 }) {
                 if (x instanceof Date) { /*x*/x; }
                 if (y && y instanceof Date) { /*y*/y; }
                 if (z instanceof Date) { /*z*/z; }

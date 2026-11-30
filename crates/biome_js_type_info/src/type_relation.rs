@@ -17,16 +17,12 @@
 //! The operands must already be normalized, as with the operations in
 //! [`crate::type_operations`].
 
+use crate::ObjectKind;
 use crate::TypeOperator;
 use crate::TypeofKind;
 use crate::generated::global_types::ids::{
     BOOLEAN_ID_GLOBAL_TYPE_ID, FUNCTION_ID_GLOBAL_TYPE_ID, NUMBER_ID_GLOBAL_TYPE_ID,
-    OBJECT_ID_GLOBAL_TYPE_ID, PROMISE_ALL_ID_GLOBAL_TYPE_ID, PROMISE_ALL_SETTLED_ID_GLOBAL_TYPE_ID,
-    PROMISE_ANY_ID_GLOBAL_TYPE_ID, PROMISE_CATCH_ID_GLOBAL_TYPE_ID,
-    PROMISE_CONSTRUCT_ID_GLOBAL_TYPE_ID, PROMISE_FINALLY_ID_GLOBAL_TYPE_ID,
-    PROMISE_RACE_ID_GLOBAL_TYPE_ID, PROMISE_REJECT_ID_GLOBAL_TYPE_ID,
-    PROMISE_RESOLVE_ID_GLOBAL_TYPE_ID, PROMISE_THEN_ID_GLOBAL_TYPE_ID,
-    PROMISE_TRY_ID_GLOBAL_TYPE_ID, REG_EXP_ID_GLOBAL_TYPE_ID, STRING_ID_GLOBAL_TYPE_ID,
+    OBJECT_ID_GLOBAL_TYPE_ID, REG_EXP_ID_GLOBAL_TYPE_ID, STRING_ID_GLOBAL_TYPE_ID,
     SYMBOL_ID_GLOBAL_TYPE_ID,
 };
 use crate::interned_types::{
@@ -38,7 +34,6 @@ use crate::interned_types::{
 use crate::literal::StringLiteral;
 use crate::type_operations::keyof;
 use crate::type_transform::TypeSubstitution;
-use crate::{GlobalTypeId, ObjectKind, TypeOperator, TypeofKind};
 use biome_js_syntax::numbers::canonicalize_js_bigint_literal;
 use biome_rowan::Text;
 use rustc_hash::FxHashSet;
@@ -415,8 +410,12 @@ pub(crate) fn is_subtype<'db>(
     check.is_assignable(source, target)
 }
 
-/// Returns whether the normalized type `ty` is `{}`, which every value other
-/// than `null` and `undefined` has.
+/// Returns whether the normalized type `ty` is a type literal without
+/// members, such as `{}`, which every value other than `null` and
+/// `undefined` has.
+///
+/// An interface without members, such as `interface P {}`, is not one,
+/// because TypeScript compares it with other types by its declaration.
 pub(crate) fn is_empty_object_type<'db>(
     db: &'db dyn TypeDb,
     ty: TypeData<'db>,
@@ -424,7 +423,7 @@ pub(crate) fn is_empty_object_type<'db>(
 ) -> bool {
     let mut check = AssignabilityCheck::new(db, resolve, &[]);
     let ty = check.resolve(ty);
-    check.is_empty_object(ty)
+    !matches!(ty, TypeData::Interface(_)) && check.is_empty_object(ty)
 }
 
 /// One type of the instances of a constructor, which `value instanceof C`
@@ -447,13 +446,19 @@ pub(crate) struct InstanceType<'db> {
 /// - a class gives an instance of itself;
 /// - another object type gives the type of its `prototype` property, unless
 ///   that is `any`, and otherwise the return types of its construct
-///   signatures, as `new () => Foo` gives `Foo`;
-/// - a union of constructors gives the instance types of its members.
+///   signatures, as `new () => Foo` gives `Foo`. An interface also has the
+///   `prototype` property and the construct signatures of the interfaces it
+///   extends, after its own;
+/// - a union of constructors gives the instance types of its members;
+/// - a union instance type gives its members, so `new () => A | B` gives `A`
+///   and `B`.
 ///
 /// Returns `None` when Biome can't tell the instance types, so the test must
 /// leave the value unchanged. This happens for:
 ///
 /// - a constructor that is not one of the above;
+/// - an interface without its own `prototype` property that extends a type
+///   other than an interface or a type literal without type parameters;
 /// - `Object` and `Function`, whose instances TypeScript treats specially;
 /// - a generic construct signature;
 /// - a constructor that declares or inherits a static `[Symbol.hasInstance]`
@@ -475,12 +480,24 @@ pub(crate) fn instance_types<'db>(
             resolved => {
                 let handle = matches!(constructor, TypeData::Local(_)).then_some(constructor);
                 for instance in check.instance_type(resolved, handle)? {
-                    // Overloaded construct signatures often return one type.
-                    if !instances
-                        .iter()
-                        .any(|known: &InstanceType| known.target == instance.target)
-                    {
-                        instances.push(instance);
+                    // TypeScript compares a value with each member of a union
+                    // instance type, as in `new () => A | B`, separately.
+                    let targets = match check.resolve(instance.target) {
+                        TypeData::Union(union) => union.types(db).to_vec(),
+                        _ => vec![instance.target],
+                    };
+                    for target in targets {
+                        check.remaining_steps = check.remaining_steps.checked_sub(1)?;
+                        // Overloaded construct signatures often return one type.
+                        if !instances
+                            .iter()
+                            .any(|known: &InstanceType| known.target == target)
+                        {
+                            instances.push(InstanceType {
+                                target,
+                                is_generic: instance.is_generic,
+                            });
+                        }
                     }
                 }
             }
@@ -2978,7 +2995,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         resolved: TypeData<'db>,
         handle: Option<TypeData<'db>>,
     ) -> Option<Vec<InstanceType<'db>>> {
-        let members = match resolved.expand_canonical_global(self.db) {
+        let mut members = match resolved.expand_canonical_global(self.db) {
             TypeData::Class(class) => {
                 let name = self.builtin_name(resolved);
                 if matches!(name.as_ref().map(Text::text), Some("Object" | "Function"))
@@ -3029,13 +3046,18 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
         if self.has_instance_hook(resolved, 0)? {
             return None;
         }
-        let prototype = members
-            .iter()
-            .find(|member| !member.kind.is_static() && member.kind.has_name("prototype"))
-            .map(|member| self.resolve(member_type(self.db, member)));
-        if let Some(prototype) = prototype
-            && prototype != TypeData::AnyKeyword
+        let mut prototype = self.prototype_type(&members);
+        if prototype.is_none()
+            && let TypeData::Interface(interface) = resolved.expand_canonical_global(self.db)
         {
+            // The own members stay first, so an own `prototype` property of
+            // type `any` still hides an inherited one, as in TypeScript.
+            for parent in interface.extends(self.db).iter().copied() {
+                self.inherited_members(parent, 0, &mut members)?;
+            }
+            prototype = self.prototype_type(&members);
+        }
+        if let Some(prototype) = prototype {
             return Some(vec![InstanceType {
                 target: prototype,
                 is_generic: false,
@@ -3058,6 +3080,50 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             });
         }
         (!instances.is_empty()).then_some(instances)
+    }
+
+    /// Returns the type of the first non-static `prototype` property in
+    /// `members`, or `None` when there is none or its type is `any`.
+    fn prototype_type(&mut self, members: &[TypeMember<'db>]) -> Option<TypeData<'db>> {
+        members
+            .iter()
+            .find(|member| !member.kind.is_static() && member.kind.has_name("prototype"))
+            .map(|member| self.resolve(member_type(self.db, member)))
+            .filter(|prototype| *prototype != TypeData::AnyKeyword)
+    }
+
+    /// Appends to `members` the members of the interface or type literal
+    /// that the `extends` clause `parent` names, followed by the members that
+    /// it inherits, in the order of its `extends` clauses.
+    ///
+    /// Returns `None` when `parent` names another type or has type
+    /// parameters, or when the walk, which `depth` counts, exceeds its limit.
+    fn inherited_members(
+        &mut self,
+        parent: TypeData<'db>,
+        depth: usize,
+        members: &mut Vec<TypeMember<'db>>,
+    ) -> Option<()> {
+        if depth > MAX_MEMBER_LOOKUP_DEPTH {
+            return None;
+        }
+        self.remaining_steps = self.remaining_steps.checked_sub(1)?;
+        match self.resolve(parent).expand_canonical_global(self.db) {
+            TypeData::Interface(interface) if interface.type_parameters(self.db).is_empty() => {
+                members.extend_from_slice(interface.members(self.db));
+                for parent in interface.extends(self.db).iter().copied() {
+                    self.inherited_members(parent, depth + 1, members)?;
+                }
+                Some(())
+            }
+            TypeData::Object(object)
+                if object.prototype(self.db).is_none() && !object.has_unknown_members(self.db) =>
+            {
+                members.extend_from_slice(object.members(self.db));
+                Some(())
+            }
+            _ => None,
+        }
     }
 
     /// Returns whether the constructor `ty`, or a class or an interface it

@@ -41,7 +41,11 @@ The remaining work is tracked in
 Every narrowing behaviour follows these rules:
 
 1. At any read, Biome's narrowed type is never narrower than TypeScript's
-   narrowed type at the same read.
+   narrowed type at the same read. The only exceptions are the bullets in
+   [Limits](#limits) that give a narrower type than TypeScript because Biome
+   doesn't see a declaration the way TypeScript does, such as an `extends`
+   clause added through module augmentation. They are gaps to close, not
+   deliberate choices.
 2. When inference cannot decide, the read keeps its declared type. Where a
    work limit or a query cycle stops the computation, the read has type
    Unknown instead.
@@ -222,7 +226,8 @@ These limits apply to every *Supported* and *Partial* row below:
   `undefined` from `o`, as in TypeScript. The instance type of `C` is an
   instance of `C` when `C` is a class, and otherwise the type of its
   `prototype` property or the return types of its construct signatures, as
-  `new () => Foo` gives `Foo`. A union of constructors gives the union of
+  `new () => Foo` gives `Foo`, including those that an interface inherits
+  through its `extends` clauses. A union of constructors gives the union of
   their instance types. As in TypeScript, the members of the type of `x` are
   compared with the instance type by their declarations: a class or an
   interface is derived from another when its `extends` clauses lead to that
@@ -249,14 +254,16 @@ These limits apply to every *Supported* and *Partial* row below:
   a value reaching it can have.
 - `x instanceof C` keeps the type of `x`, where TypeScript narrows it, when
   `C` is `Object` or `Function`, when its type is `any` or has a generic
-  construct signature, as in `new <T>() => Box<T>`, when `C` declares or
-  inherits a static `[Symbol.hasInstance]` method, or a static member with a
-  computed key that Biome can't name, and when a member of the type of `x` is
-  a type parameter, as in `x: T | C`. An instance of a generic class has no
-  type arguments in Biome, where TypeScript gives it `any` ones, as in
-  `Map<any, any>`, so `unknown` stays `unknown` for such a class, a member
-  that its instance type is derived from stays as it is, and the true branch
-  keeps the type of `x` when no member remains. Two classes with the same
+  construct signature, as in `new <T>() => Box<T>`, when its type is an
+  interface without its own `prototype` property that extends a generic
+  interface or a type other than an interface or a type literal, when `C`
+  declares or inherits a static `[Symbol.hasInstance]` method, or a static
+  member with a computed key that Biome can't name, and when a member of the
+  type of `x` is a type parameter, as in `x: T | C`. An instance of a generic
+  class has no type arguments in Biome, where TypeScript gives it `any` ones,
+  as in `Map<any, any>`, so `unknown` stays `unknown` for such a class, a
+  member that its instance type is derived from stays as it is, and the true
+  branch keeps the type of `x` when no member remains. Two classes with the same
   name and members in two modules, such as `class K { k = 1 }` in `./a` and
   in `./b`, can't be told apart from one class that Biome reaches through two
   modules, so a test of one of them keeps the type of a value of the other.
