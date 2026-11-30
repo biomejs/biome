@@ -869,11 +869,15 @@ impl Decomposer<'_, '_> {
                     return None;
                 }
                 // Holes count, so `k` holds `t[1]` in `const [, k] = t`.
-                let index = element
-                    .syntax()
-                    .parent()?
-                    .children()
-                    .position(|sibling| sibling == *element.syntax())?;
+                let mut siblings = element.syntax().parent()?.children();
+                let mut index = 0;
+                loop {
+                    self.remaining = self.remaining.checked_sub(1)?;
+                    if siblings.next()? == *element.syntax() {
+                        break;
+                    }
+                    index += 1;
+                }
                 let key = PropertyKey::Name(Text::from(index.to_string()));
                 (pattern_declarator(element.syntax())?, Some(key))
             }
@@ -2091,6 +2095,24 @@ mod tests {
                 property_names_in(program, Truthy),
                 Vec::<String>::new(),
                 "{program}"
+            );
+        }
+    }
+
+    #[test]
+    fn finding_the_index_of_a_held_element_spends_the_condition_budget() {
+        for (holes, expected) in [
+            (100, vec!["value[100]~".to_owned()]),
+            (MAX_CONDITION_STEPS, vec![]),
+        ] {
+            let program = format!(
+                "function f(value) {{ const [{}k] = value; if (k === 'a') {{}} }}",
+                ",".repeat(holes)
+            );
+            assert_eq!(
+                property_names_in(&program, FlowOutcome::Truthy),
+                expected,
+                "{holes} holes"
             );
         }
     }
