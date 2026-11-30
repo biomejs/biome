@@ -2830,6 +2830,12 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useConvexArgsValidator",
+        TypeId::of::<biome_rule_options::use_convex_args_validator::UseConvexArgsValidatorOptions>(
+        ),
+    ));
+    result.push((
+        "nursery",
         "useConvexExplicitTableIds",
         TypeId::of::<
             biome_rule_options::use_convex_explicit_table_ids::UseConvexExplicitTableIdsOptions,
