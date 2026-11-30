@@ -679,29 +679,31 @@ impl<'db> ResolutionCtx<'db, '_> {
     /// or `undefined`, so a union of one function and `undefined` counts as
     /// that function.
     fn getter_return_type(&mut self, ty: InferredTypeData<'db>) -> Option<InferredTypeData<'db>> {
-        let function = match self.resolve_inferred_type(ty) {
-            InferredTypeData::Function(function) => function,
-            InferredTypeData::Union(union) => {
-                let mut function = None;
-                for member in union.types(self.db).to_vec() {
-                    match self
-                        .resolve_inferred_type(member)
-                        .expand_canonical_global(self.db)
-                    {
-                        InferredTypeData::Function(found) if function.is_none() => {
-                            function = Some(found);
-                        }
-                        InferredTypeData::Undefined => {}
-                        _ => return None,
-                    }
+        let resolved = self.resolve_inferred_type(ty);
+        let function = if let InferredTypeData::Function(function) = resolved {
+            function
+        } else if let InferredTypeData::Union(union) = resolved {
+            let mut function = None;
+            for member in union.types(self.db).to_vec() {
+                let member = self
+                    .resolve_inferred_type(member)
+                    .expand_canonical_global(self.db);
+                if let InferredTypeData::Function(found) = member
+                    && function.is_none()
+                {
+                    function = Some(found);
+                } else if member != InferredTypeData::Undefined {
+                    return None;
                 }
-                function?
             }
-            _ => return None,
+            function?
+        } else {
+            return None;
         };
-        match function.return_type(self.db) {
-            InferredReturnType::Type(ty) => Some(*ty),
-            _ => None,
+        if let InferredReturnType::Type(ty) = function.return_type(self.db) {
+            Some(*ty)
+        } else {
+            None
         }
     }
 
