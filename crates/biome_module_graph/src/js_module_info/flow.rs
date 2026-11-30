@@ -174,27 +174,29 @@ impl FlowSubjectTable {
     /// computed key of an object literal method or accessor inside it. That
     /// `this` is the root's own, but Biome types it as an instance of the
     /// class or as the object.
+    ///
+    /// Also returns `None` for a `this` outside the root, such as one in the
+    /// initializer of a `const` that an enclosing function declares and the
+    /// root tests. That `this` belongs to another function.
     fn this(&mut self, expression: &JsThisExpression) -> Option<FlowSubjectId> {
         let root = self.this_root.as_ref()?;
-        let in_member_owner = expression
-            .syntax()
-            .ancestors()
-            .take_while(|node| node != root)
-            .any(|node| {
-                matches!(
-                    node.kind(),
-                    JsSyntaxKind::JS_CLASS_DECLARATION
-                        | JsSyntaxKind::JS_CLASS_EXPRESSION
-                        | JsSyntaxKind::JS_CLASS_EXPORT_DEFAULT_DECLARATION
-                        | JsSyntaxKind::JS_METHOD_OBJECT_MEMBER
-                        | JsSyntaxKind::JS_GETTER_OBJECT_MEMBER
-                        | JsSyntaxKind::JS_SETTER_OBJECT_MEMBER
-                )
-            });
-        if in_member_owner {
-            return None;
+        for node in expression.syntax().ancestors() {
+            if node == *root {
+                return self.intern(FlowSubject::This);
+            }
+            if matches!(
+                node.kind(),
+                JsSyntaxKind::JS_CLASS_DECLARATION
+                    | JsSyntaxKind::JS_CLASS_EXPRESSION
+                    | JsSyntaxKind::JS_CLASS_EXPORT_DEFAULT_DECLARATION
+                    | JsSyntaxKind::JS_METHOD_OBJECT_MEMBER
+                    | JsSyntaxKind::JS_GETTER_OBJECT_MEMBER
+                    | JsSyntaxKind::JS_SETTER_OBJECT_MEMBER
+            ) {
+                return None;
+            }
         }
-        self.intern(FlowSubject::This)
+        None
     }
 
     fn intern(&mut self, subject: FlowSubject) -> Option<FlowSubjectId> {

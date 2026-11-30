@@ -1219,11 +1219,14 @@ fn rest_elements_hold_no_discriminant() {
     );
 }
 
-// TypeScript 7.0.2 (`tsc --strict`) gives every read below the expected type.
-// Inside an aliased condition, the held discriminant narrows the object only
-// when the object cannot change between the `const` and the test, so never a
-// property path such as `w.s`. Outside one, a `const` in a block or a loop,
-// and one that holds a property of a path on `this`, narrow as elsewhere.
+// TypeScript 7.0.2 (`tsc --strict`) gives every read below the expected type,
+// except `outerThis`, where it gives `Circle`. Inside an aliased condition, the
+// held discriminant narrows the object only when the object cannot change
+// between the `const` and the test, so never a property path such as `w.s`.
+// Outside one, a `const` in a block or a loop, and one that holds a property
+// of a path on `this`, narrow as elsewhere. A `const` that holds a property of
+// a path on the `this` of an enclosing function doesn't narrow the `this` of a
+// method, because the two are different objects.
 #[test]
 fn held_discriminants_narrow_through_aliased_conditions() {
     assert_reads(
@@ -1239,6 +1242,13 @@ fn held_discriminants_narrow_through_aliased_conditions() {
             m() { const k = this.s.kind; if (k === "c") /*thisPath*/this.s; }
             n() { const { kind } = this.s; if (kind === "c") /*thisPattern*/this.s; }
         }
+        function outer(this: { s: Shape }) {
+            const k = this.s.kind;
+            class B {
+                s!: Shape;
+                n() { if (k === "c") /*outerThis*/this.s; }
+            }
+        }
         "#,
         &[
             ("access", "s", &["Circle"]),
@@ -1249,6 +1259,7 @@ fn held_discriminants_narrow_through_aliased_conditions() {
             ("loop", "s", &["Circle"]),
             ("thisPath", "this.s", &["Circle"]),
             ("thisPattern", "this.s", &["Circle"]),
+            ("outerThis", "this.s", &["Circle", "Square"]),
         ],
     );
 }
