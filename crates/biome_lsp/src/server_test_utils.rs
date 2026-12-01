@@ -474,6 +474,7 @@ const FORWARDED_REGISTRATIONS: &[&str] = &[
     "biome_did_change_watched_files",
     #[cfg(feature = "lsp_language_features")]
     "biome_completion",
+    #[cfg(feature = "lsp_language_features")]
     "biome_hover",
 ];
 

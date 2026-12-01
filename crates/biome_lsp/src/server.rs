@@ -352,6 +352,7 @@ impl LSPServer {
             },
         );
 
+        #[cfg(feature = "lsp_language_features")]
         capabilities.add_capability(
             "biome_hover",
             "textDocument/hover",
@@ -694,6 +695,7 @@ impl LanguageServer for LSPServer {
         }
     }
 
+    #[cfg(feature = "lsp_language_features")]
     async fn hover(&self, params: HoverParams) -> LspResult<Option<Hover>> {
         let result = catch_lsp_operation(move || handlers::hover::hover(&self.session, params));
 
@@ -1151,7 +1153,7 @@ mod server_completion;
 #[path = "server_goto.tests.rs"]
 mod server_goto;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "lsp_language_features"))]
 #[path = "server_hover.tests.rs"]
 mod server_hover;
 

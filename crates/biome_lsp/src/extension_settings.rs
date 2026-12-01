@@ -43,6 +43,7 @@ pub struct WorkspaceSettings {
 
     /// Enables the description of the declaration under the cursor. Disabled
     /// by default.
+    #[cfg(feature = "lsp_language_features")]
     pub hover: Option<bool>,
 }
 
@@ -99,6 +100,7 @@ impl ExtensionSettings {
         if self.settings.completion.unwrap_or_default() {
             features.insert(EditorFeature::Completion);
         }
+        #[cfg(feature = "lsp_language_features")]
         if self.settings.hover.unwrap_or_default() {
             features.insert(EditorFeature::Hover);
         }
