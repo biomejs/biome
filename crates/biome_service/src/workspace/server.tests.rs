@@ -977,6 +977,165 @@ fn watcher_updates_retry_when_a_write_is_pending() {
     );
 }
 
+/// Sends a `scan_project` request for `scan_kind` that isn't forced and that
+/// asks to watch the project.
+///
+/// No watcher thread runs in these tests, so the project folder is then
+/// registered as watched here, which the watcher thread does otherwise.
+#[cfg(feature = "module_graph")]
+fn request_scan_of_watched_project(
+    workspace: &LocalWorkspace,
+    project_key: ProjectKey,
+    scan_kind: ScanKind,
+) {
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: true,
+            force: false,
+            scan_kind,
+            verbose: false,
+        })
+        .expect("can scan the project");
+    watcher(workspace).insert_watched_folder("/project".into());
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn watched_project_is_indexed_again_for_the_project_scan_kind() {
+    const SOURCE: &str = "/project/src/index.js";
+    const NEW_SOURCE: &str = "/project/src/new.js";
+
+    // ARRANGE: The project is watched and indexed with the `KnownFiles` scan
+    // kind, which skips source files.
+    let fs = MemoryFileSystem::default();
+    fs.insert("/project/package.json".into(), br#"{"name":"project"}"#);
+    fs.insert(SOURCE.into(), b"export const value = 1;");
+    let fs = Arc::new(fs);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
+    request_scan_of_watched_project(&workspace, project_key, ScanKind::KnownFiles);
+    assert!(!workspace.is_indexed(Utf8Path::new(SOURCE)));
+
+    // ACT: Request the `Project` scan kind, which indexes every file.
+    request_scan_of_watched_project(&workspace, project_key, ScanKind::Project);
+
+    // ASSERT: The request isn't skipped, although the project is watched.
+    assert!(workspace.is_indexed(Utf8Path::new(SOURCE)));
+
+    // ACT: Create a file, and request the `Project` scan kind again.
+    fs.insert(NEW_SOURCE.into(), b"export const other = 1;");
+    request_scan_of_watched_project(&workspace, project_key, ScanKind::Project);
+
+    // ASSERT: The request is skipped, because the project is already indexed
+    // with that scan kind. Only the watcher would index the new file.
+    assert!(!workspace.is_indexed(Utf8Path::new(NEW_SOURCE)));
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn watched_project_is_indexed_again_for_the_type_aware_scan_kind() {
+    const SOURCE: &str = "/project/src/index.ts";
+    const NEW_SOURCE: &str = "/project/src/new.ts";
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("/project/package.json".into(), br#"{"name":"project"}"#);
+    fs.insert(SOURCE.into(), b"export const value = 1;");
+    let fs = Arc::new(fs);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
+    // The settings decide whether a file is indexed with type inference, so
+    // they change with the scan kind, like in the CLI and the language server.
+    let request_scan = |scan_kind| {
+        workspace
+            .update_settings(UpdateSettingsParams {
+                project_key,
+                workspace_directory: Some(BiomePath::new("/project")),
+                configuration: Configuration::default(),
+                extended_configurations: vec![],
+                module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            })
+            .expect("can update settings");
+        request_scan_of_watched_project(&workspace, project_key, scan_kind);
+    };
+    // Only a module indexed with type inference registers types.
+    let source_registers_types = || {
+        let db = workspace.get_db();
+        let module = db
+            .module_for_path(Utf8Path::new(SOURCE))
+            .expect("the source is indexed");
+        let ModuleInfoKind::Js(info) = module.kind(&db) else {
+            panic!("the source is a JavaScript module");
+        };
+        !info.raw_types.is_empty()
+    };
+
+    // ARRANGE: The project is watched and indexed with the `Project` scan
+    // kind, which doesn't infer types.
+    request_scan(ScanKind::Project);
+    assert!(!source_registers_types());
+
+    // ACT: Request the `TypeAware` scan kind.
+    request_scan(ScanKind::TypeAware);
+
+    // ASSERT: The request isn't skipped, although every file is indexed.
+    assert!(source_registers_types());
+
+    // ACT: Create a file, and request each scan kind that indexes no more
+    // than the `TypeAware` one.
+    fs.insert(NEW_SOURCE.into(), b"export const other = 1;");
+    request_scan(ScanKind::TypeAware);
+    request_scan(ScanKind::Project);
+    request_scan(ScanKind::KnownFiles);
+
+    // ASSERT: The requests are skipped. Only the watcher would index the new
+    // file.
+    assert!(!workspace.is_indexed(Utf8Path::new(NEW_SOURCE)));
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn watched_project_loads_ignore_files_when_it_is_indexed_again() {
+    const SOURCE: &str = "/project/src/index.js";
+    const IGNORED: &str = "/project/src/ignored.js";
+
+    // ARRANGE: The project uses the ignore files of Git, and is watched and
+    // indexed with the `KnownFiles` scan kind.
+    let fs = MemoryFileSystem::default();
+    fs.insert("/project/.git/HEAD".into(), b"ref: refs/heads/main\n");
+    fs.insert("/project/.gitignore".into(), b"");
+    fs.insert("/project/package.json".into(), br#"{"name":"project"}"#);
+    fs.insert(SOURCE.into(), b"export const a = 1;");
+    fs.insert(IGNORED.into(), b"export const b = 1;");
+    let fs = Arc::new(fs);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/project")),
+            configuration: Configuration {
+                vcs: Some(biome_configuration::vcs::VcsConfiguration {
+                    enabled: Some(true.into()),
+                    client_kind: Some(biome_configuration::vcs::VcsClientKind::Git),
+                    use_ignore_file: Some(true.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            extended_configurations: vec![],
+            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+        })
+        .expect("can update settings");
+    request_scan_of_watched_project(&workspace, project_key, ScanKind::KnownFiles);
+
+    // ACT: Create a nested ignore file, which no watcher reports here, and
+    // request the `Project` scan kind.
+    fs.insert("/project/src/.gitignore".into(), b"ignored.js\n");
+    request_scan_of_watched_project(&workspace, project_key, ScanKind::Project);
+
+    // ASSERT: The request loads the ignore files before it indexes the files.
+    assert!(workspace.is_indexed(Utf8Path::new(SOURCE)));
+    assert!(!workspace.is_indexed(Utf8Path::new(IGNORED)));
+}
+
 #[cfg(feature = "module_graph")]
 #[test]
 fn renaming_a_manifest_indexes_newly_reachable_dependencies() {

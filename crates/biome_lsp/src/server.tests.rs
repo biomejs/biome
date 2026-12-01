@@ -6380,6 +6380,61 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
 }
 
 #[tokio::test]
+async fn watches_project_with_tailwind_stylesheet_and_no_project_rules() -> Result<()> {
+    // ARRANGE: The Tailwind rules don't need a project scan, but the
+    // stylesheet at the project root and its import must stay up to date.
+    let mut fs = TemporaryFs::new("watches_project_with_tailwind_stylesheet_and_no_project_rules");
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "./app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file("app.css", "@import \"./styles/theme.css\";\n");
+    fs.create_file("styles/theme.css", "@theme { --color-brand: #00f; }\n");
+
+    // No watcher runs, so the instructions stay in the channel.
+    let (instruction_tx, instruction_rx) = crossbeam::channel::unbounded();
+    let factory = ServerFactory::new(true, instruction_tx);
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, _) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    // ACT: Load `biome.json` and scan the project.
+    let root_uri = url::Url::from_directory_path(&fs.working_directory).unwrap();
+    server
+        .initialize_with_root(Uri::from_str(root_uri.as_str())?)
+        .await?;
+    server.initialized().await?;
+
+    // ASSERT
+    let watched_folders: Vec<_> = instruction_rx
+        .try_iter()
+        .filter_map(|instruction| match instruction {
+            biome_service::WatcherInstruction::WatchFolders(folders) => Some(folders),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(
+        watched_folders.contains(&fs.working_directory),
+        "the project folder should be watched, got {watched_folders:?}"
+    );
+    assert!(
+        watched_folders.contains(&fs.working_directory.join("styles")),
+        "the folder of the import should be watched, got {watched_folders:?}"
+    );
+
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}
+
+#[tokio::test]
 #[ignore]
 async fn watcher_updates_module_graph_with_directories() -> Result<()> {
     const FOO_CONTENT: &str = r#"import { bar } from "./utils/bar.ts";

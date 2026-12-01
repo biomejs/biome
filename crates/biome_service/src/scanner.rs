@@ -218,8 +218,9 @@ impl Scanner {
     /// Runs the setup phase of the scan of the project `project_key`: reads
     /// its configuration files, manifests and ignore files.
     ///
-    /// Returns `None` when the project is watched and `scan_options` doesn't
-    /// force the scan, because the watcher keeps the index up to date.
+    /// Returns `None` when the project is watched, the scan kind it was
+    /// scanned with covers the one of `scan_options`, and `scan_options`
+    /// doesn't force the scan, because the watcher keeps the index up to date.
     /// Otherwise, publish the changes of `workspace`, then pass the result to
     /// [`Self::finish_project_scan()`], with the paths of the files that the
     /// setup phase deferred.
@@ -233,7 +234,7 @@ impl Scanner {
             .get_project_path(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
 
-        if !scan_options.force && self.is_project_watched(project_key, &project_path) {
+        if self.can_skip_scan(project_key, &project_path, &scan_options) {
             return Ok(None);
         }
 
@@ -397,7 +398,7 @@ impl Scanner {
             .get_project_path(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
         if scan_options.scan_kind.is_none()
-            || (!scan_options.force && self.is_project_watched(project_key, &project_path))
+            || self.can_skip_scan(project_key, &project_path, scan_options)
             || workspace.get_vcs_root(project_key).is_none()
         {
             return Ok((Vec::new(), start.elapsed()));
@@ -651,15 +652,27 @@ impl Scanner {
         })
     }
 
-    /// Returns whether the project was scanned with a watcher that still watches its folder.
+    /// Returns whether a scan with `scan_options` can be skipped, because the watcher keeps what
+    /// it would index up to date.
     ///
-    /// A folder can also be watched for the ignore files of another project, so a watched folder
-    /// alone doesn't mean that the watcher keeps the index of the project up to date.
-    fn is_project_watched(&self, project_key: ProjectKey, project_path: &Utf8Path) -> bool {
-        self.projects
-            .pin()
-            .get(&project_key)
-            .is_some_and(|project| project.watched)
+    /// The project must have been scanned with a scan kind that covers the requested one, and
+    /// with a watcher that still watches its folder. A folder can also be watched for the ignore
+    /// files of another project, so a watched folder alone doesn't mean that the watcher keeps
+    /// the index of the project up to date.
+    fn can_skip_scan(
+        &self,
+        project_key: ProjectKey,
+        project_path: &Utf8Path,
+        scan_options: &ScanOptions,
+    ) -> bool {
+        !scan_options.force
+            && self
+                .projects
+                .pin()
+                .get(&project_key)
+                .is_some_and(|project| {
+                    project.watched && project.scan_kind.covers(&scan_options.scan_kind)
+                })
             && self.is_watched(project_path)
     }
 
@@ -945,6 +958,13 @@ impl Scanner {
                     let mut all_dependencies =
                         mem::take(&mut ctx.dependencies).into_inner().unwrap();
                     all_dependencies.extend(dependencies);
+                    // Scans of known files don't index the Tailwind
+                    // stylesheets, and no traversal reaches the ones in
+                    // ignored folders or outside its targets. As dependencies,
+                    // they are indexed with the files they import. Like any
+                    // other dependency, a stylesheet outside `folder` is
+                    // skipped.
+                    all_dependencies.extend(ctx.workspace.get_tailwind_stylesheets(project_key));
                     if !all_dependencies.is_empty() {
                         let (dependencies_duration, folders_to_watch) =
                             scan_dependencies(folder, all_dependencies.into_iter().collect(), ctx);
@@ -1476,6 +1496,20 @@ impl ScanKind {
 
     pub const fn is_none(&self) -> bool {
         matches!(self, Self::NoScanner)
+    }
+
+    /// Returns whether a project scanned with this kind needs no scan of the
+    /// `requested` kind.
+    ///
+    /// Only project and type-aware scans index all the files, and only
+    /// type-aware scans index them with type inference. The kinds that index
+    /// known files are treated alike, whatever their targets.
+    const fn covers(&self, requested: &Self) -> bool {
+        match requested {
+            Self::NoScanner | Self::KnownFiles | Self::TargetedKnownFiles { .. } => true,
+            Self::Project => self.is_project() || self.is_type_aware(),
+            Self::TypeAware => self.is_type_aware(),
+        }
     }
 }
 
