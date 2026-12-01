@@ -1362,6 +1362,7 @@ impl WorkspaceServerWithDb<'_> {
                     Some(def_ref) => match def_ref {
                         DefinitionReference::Local { .. }
                         | DefinitionReference::Import { .. }
+                        | DefinitionReference::ModulePath { .. }
                         | DefinitionReference::HtmlComponent { .. } => default_caps,
                         DefinitionReference::LocalEmbedded { to_language, .. } => match to_language
                         {
@@ -5833,6 +5834,10 @@ mod hover_tests;
 #[cfg(all(test, feature = "lang_js"))]
 #[path = "server_type_definition.tests.rs"]
 mod type_definition_tests;
+
+#[cfg(all(test, feature = "lang_js"))]
+#[path = "server_go_to_definition.tests.rs"]
+mod go_to_definition_tests;
 
 #[cfg(all(test, feature = "md_embeds"))]
 #[path = "md_embeds.tests.rs"]
