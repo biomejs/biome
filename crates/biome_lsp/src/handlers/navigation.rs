@@ -178,6 +178,11 @@ fn to_location(
     // For cross-file definitions, read the target and build a LineIndex.
     let target_range = if definition_path == original_path {
         to_proto::range(&doc.line_index, *definition_range, position_encoding)?
+    } else if *definition_range == TextRange::default() {
+        // The start of a file, such as the destination of a module path, has
+        // the same position in every file, including one that the workspace
+        // doesn't read, such as an image.
+        Range::default()
     } else {
         let content = session.workspace_for_request().get_file_content(
             biome_service::workspace::GetFileContentParams {
