@@ -61,6 +61,10 @@ impl ParseSeparatedList for LayerReferenceList {
     const LIST_KIND: Self::Kind = CSS_LAYER_REFERENCE_LIST;
 
     fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
+        if p.at(T![')']) {
+            return Absent;
+        }
+
         LayerNameList.parse_list(p).into()
     }
 
