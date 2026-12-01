@@ -5959,6 +5959,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoMisleadingLineBreaksConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMisleadingLineBreaksOptions" }
+			]
+		},
+		"NoMisleadingLineBreaksOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoMisleadingReturnTypeConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10244,6 +10254,13 @@
 					"description": "Disallow void when it does not discard a call's return value or a thenable.\nSee https://biomejs.dev/linter/rules/no-meaningless-void-operator",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoMeaninglessVoidOperatorConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMisleadingLineBreaks": {
+					"description": "Disallow line breaks that look like the end of a statement but aren't.\nSee https://biomejs.dev/linter/rules/no-misleading-line-breaks",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMisleadingLineBreaksConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -15706,6 +15723,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoMisleadingInstantiatorOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMisleadingLineBreaksOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMisleadingLineBreaksOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
