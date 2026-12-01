@@ -334,6 +334,7 @@ impl LSPServer {
             },
         );
 
+        #[cfg(feature = "lsp_language_features")]
         capabilities.add_capability(
             "biome_completion",
             "textDocument/completion",
@@ -654,6 +655,7 @@ impl LanguageServer for LSPServer {
         }
     }
 
+    #[cfg(feature = "lsp_language_features")]
     async fn completion(&self, params: CompletionParams) -> LspResult<Option<CompletionResponse>> {
         let result =
             catch_lsp_operation(move || handlers::completion::completion(&self.session, params));
@@ -1103,7 +1105,7 @@ mod tests;
 #[path = "server_astro.tests.rs"]
 mod server_astro;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "lsp_language_features"))]
 #[path = "server_completion.tests.rs"]
 mod server_completion;
 

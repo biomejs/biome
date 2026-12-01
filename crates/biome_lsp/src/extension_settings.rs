@@ -38,6 +38,7 @@ pub struct WorkspaceSettings {
     pub go_to_definition: Option<bool>,
 
     /// Enables the completion of names at the cursor. Disabled by default.
+    #[cfg(feature = "lsp_language_features")]
     pub completion: Option<bool>,
 }
 
@@ -90,6 +91,7 @@ impl ExtensionSettings {
         if go_to_definition {
             features.insert(EditorFeature::GotoDefinition);
         }
+        #[cfg(feature = "lsp_language_features")]
         if self.settings.completion.unwrap_or_default() {
             features.insert(EditorFeature::Completion);
         }
@@ -101,7 +103,8 @@ impl ExtensionSettings {
     pub(crate) fn scan_kind_from_editor_features(&self) -> ScanKind {
         let features = self.editor_features();
         if features.contains(EditorFeature::GotoDefinition)
-            || features.contains(EditorFeature::Completion)
+            || (cfg!(feature = "lsp_language_features")
+                && features.contains(EditorFeature::Completion))
         {
             ScanKind::Project
         } else {

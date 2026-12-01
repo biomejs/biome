@@ -469,7 +469,11 @@ pub(crate) async fn wait_for_no_notification(
 
 /// The capability registrations that the test client reports to the test as
 /// [ServerNotification]s. Other registrations are acknowledged silently.
-const FORWARDED_REGISTRATIONS: [&str; 2] = ["biome_did_change_watched_files", "biome_completion"];
+const FORWARDED_REGISTRATIONS: &[&str] = &[
+    "biome_did_change_watched_files",
+    #[cfg(feature = "lsp_language_features")]
+    "biome_completion",
+];
 
 /// Basic handler for requests and notifications coming from the server for tests
 pub(crate) async fn client_handler<I, O>(
