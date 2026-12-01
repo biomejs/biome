@@ -61,15 +61,13 @@ impl ParseSeparatedList for LayerReferenceList {
     const LIST_KIND: Self::Kind = CSS_LAYER_REFERENCE_LIST;
 
     fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
-        if p.at(T![')']) {
-            return Absent;
-        }
-
         LayerNameList.parse_list(p).into()
     }
 
     fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        p.at_ts(LAYER_REFERENCE_LIST_END_SET)
+        // `LayerNameList` stops at `)` (it also parses `layer(...)` in `@import`),
+        // so a stray `)` here must end this list too.
+        p.at_ts(LAYER_REFERENCE_LIST_END_SET) || p.at(T![')'])
     }
 
     fn recover(
