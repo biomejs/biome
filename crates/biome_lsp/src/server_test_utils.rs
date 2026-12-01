@@ -476,6 +476,7 @@ const FORWARDED_REGISTRATIONS: &[&str] = &[
     "biome_completion",
     #[cfg(feature = "lsp_language_features")]
     "biome_hover",
+    #[cfg(feature = "lsp_language_features")]
     "biome_type_definition",
 ];
 

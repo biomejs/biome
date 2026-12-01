@@ -8,9 +8,12 @@ use biome_lsp_converters::{PositionEncoding, from_proto, to_proto};
 use biome_rowan::TextRange;
 use biome_service::Workspace;
 use biome_service::settings::EditorFeature;
-use biome_service::workspace::{GoToDefinitionResult, TypeDefinitionParams};
+use biome_service::workspace::GoToDefinitionResult;
+#[cfg(feature = "lsp_language_features")]
+use biome_service::workspace::TypeDefinitionParams;
 use std::str::FromStr;
 use tower_lsp_server::ls_types::*;
+#[cfg(feature = "lsp_language_features")]
 use tracing::debug;
 
 pub(crate) fn goto_definition(
@@ -72,6 +75,7 @@ pub(crate) fn goto_definition(
 /// that can't register capabilities dynamically is told about type-definition
 /// at startup whatever its settings, so it sends requests even while the
 /// setting is disabled.
+#[cfg(feature = "lsp_language_features")]
 #[tracing::instrument(
     level = "debug",
     skip_all,

@@ -370,6 +370,7 @@ impl LSPServer {
             },
         );
 
+        #[cfg(feature = "lsp_language_features")]
         capabilities.add_capability(
             "biome_type_definition",
             "textDocument/typeDefinition",
@@ -708,6 +709,7 @@ impl LanguageServer for LSPServer {
         }
     }
 
+    #[cfg(feature = "lsp_language_features")]
     async fn goto_type_definition(
         &self,
         params: request::GotoTypeDefinitionParams,
@@ -1175,7 +1177,7 @@ mod server_goto;
 #[path = "server_hover.tests.rs"]
 mod server_hover;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "lsp_language_features"))]
 #[path = "server_type_definition.tests.rs"]
 mod server_type_definition;
 
