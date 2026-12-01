@@ -1,0 +1,78 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid_global_object.js
+---
+# Input
+```js
+globalThis.process.exitCode = 1;
+window.process.exitCode = 1;
+globalThis["process"].exitCode = 1;
+window.globalThis.process.exitCode = 1;
+
+```
+
+# Diagnostics
+```
+invalid_global_object.js:1:1 lint/correctness/noProcessGlobal ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+  > 1 │ globalThis.process.exitCode = 1;
+      │ ^^^^^^^^^^^^^^^^^^
+    2 │ window.process.exitCode = 1;
+    3 │ globalThis["process"].exitCode = 1;
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+
+```
+
+```
+invalid_global_object.js:2:1 lint/correctness/noProcessGlobal ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    1 │ globalThis.process.exitCode = 1;
+  > 2 │ window.process.exitCode = 1;
+      │ ^^^^^^^^^^^^^^
+    3 │ globalThis["process"].exitCode = 1;
+    4 │ window.globalThis.process.exitCode = 1;
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+
+```
+
+```
+invalid_global_object.js:3:1 lint/correctness/noProcessGlobal ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    1 │ globalThis.process.exitCode = 1;
+    2 │ window.process.exitCode = 1;
+  > 3 │ globalThis["process"].exitCode = 1;
+      │ ^^^^^^^^^^^^^^^^^^^^^
+    4 │ window.globalThis.process.exitCode = 1;
+    5 │ 
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+
+```
+
+```
+invalid_global_object.js:4:1 lint/correctness/noProcessGlobal ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    2 │ window.process.exitCode = 1;
+    3 │ globalThis["process"].exitCode = 1;
+  > 4 │ window.globalThis.process.exitCode = 1;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+
+```
