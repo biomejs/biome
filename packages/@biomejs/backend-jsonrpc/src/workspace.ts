@@ -4489,6 +4489,11 @@ export interface Nursery {
 	 */
 	useRegexpExec?: UseRegexpExecConfiguration;
 	/**
+	 * Succinct description of the rule.
+	 * See https://biomejs.dev/linter/rules/use-set-has
+	 */
+	useSetHas?: UseSetHasConfiguration;
+	/**
 	 * Prefer the methods of Set for combining and comparing Sets.
 	 * See https://biomejs.dev/linter/rules/use-set-methods
 	 */
@@ -7935,6 +7940,9 @@ export type UseReactNativeValidPlatformColorsConfiguration =
 export type UseRegexpExecConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseRegexpExecOptions;
+export type UseSetHasConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseSetHasOptions;
 export type UseSetMethodsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseSetMethodsOptions;
@@ -11874,6 +11882,10 @@ export interface RuleWithUseRegexpExecOptions {
 	level: RulePlainConfiguration;
 	options?: UseRegexpExecOptions;
 }
+export interface RuleWithUseSetHasOptions {
+	level: RulePlainConfiguration;
+	options?: UseSetHasOptions;
+}
 export interface RuleWithUseSetMethodsOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -15144,6 +15156,7 @@ export interface UseReactFunctionComponentDefinitionOptions {
 export type UseReactNamingConventionOptions = {};
 export type UseReactNativeValidPlatformColorsOptions = {};
 export type UseRegexpExecOptions = {};
+export type UseSetHasOptions = {};
 export type UseSetMethodsOptions = {};
 export type UseSetSizeOptions = {};
 export type UseSimplifiedBooleanReturnOptions = {};
@@ -17085,10 +17098,10 @@ export type Category =
 	| "lint/nursery/noVueBooleanDefault"
 	| "lint/nursery/noVueChildContent"
 	| "lint/nursery/noVueComputedPropertiesInData"
+	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueContentOutsideBlock"
 	| "lint/nursery/noVueDefineModelDefault"
 	| "lint/nursery/noVueDeprecatedConfigKeyCodes"
-	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueDeprecatedDeleteSet"
 	| "lint/nursery/noVueDeprecatedDestroyedLifecycle"
 	| "lint/nursery/noVueDeprecatedEventsApi"
@@ -17235,6 +17248,7 @@ export type Category =
 	| "lint/nursery/useRegexpExec"
 	| "lint/nursery/useRegexpTest"
 	| "lint/nursery/useScopedStyles"
+	| "lint/nursery/useSetHas"
 	| "lint/nursery/useSetMethods"
 	| "lint/nursery/useSetSize"
 	| "lint/nursery/useSimplifiedBooleanReturn"

@@ -1,0 +1,48 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidMinimumItemsOne.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+// A single argument that isn't a number creates an array with that one item.
+const single = new Array("a");
+function check() {
+	return single.includes(1);
+}
+
+```
+
+# Diagnostics
+```
+invalidMinimumItemsOne.js:4:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    3 │ // A single argument that isn't a number creates an array with that one item.
+  > 4 │ const single = new Array("a");
+      │       ^^^^^^
+    5 │ function check() {
+    6 │ 	return single.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert single to a Set.
+  
+    2 2 │   
+    3 3 │   // A single argument that isn't a number creates an array with that one item.
+    4   │ - const·single·=·new·Array("a");
+      4 │ + const·single·=·new·Set(new·Array("a"));
+    5 5 │   function check() {
+    6   │ - → return·single.includes(1);
+      6 │ + → return·single.has(1);
+    7 7 │   }
+    8 8 │   
+  
+
+```

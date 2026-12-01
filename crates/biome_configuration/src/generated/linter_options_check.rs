@@ -3473,6 +3473,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useSetHas",
+        TypeId::of::<biome_rule_options::use_set_has::UseSetHasOptions>(),
+    ));
+    result.push((
+        "nursery",
         "useSetMethods",
         TypeId::of::<biome_rule_options::use_set_methods::UseSetMethodsOptions>(),
     ));

@@ -11811,6 +11811,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useSetHas": {
+					"description": "Succinct description of the rule.\nSee https://biomejs.dev/linter/rules/use-set-has",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseSetHasConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useSetMethods": {
 					"description": "Prefer the methods of Set for combining and comparing Sets.\nSee https://biomejs.dev/linter/rules/use-set-methods",
 					"anyOf": [
@@ -20940,6 +20947,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseSetHasOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseSetHasOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseSetMethodsOptions": {
 			"type": "object",
 			"properties": {
@@ -27208,6 +27224,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseSetHasConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseSetHasOptions" }
+			]
+		},
+		"UseSetHasOptions": { "type": "object", "additionalProperties": false },
 		"UseSetMethodsConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
