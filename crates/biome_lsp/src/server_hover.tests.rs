@@ -94,6 +94,11 @@ fn content(hover: Option<lsp::Hover>) -> (MarkupKind, String) {
     }
 }
 
+fn file_url(uri: lsp::Uri) -> url::Url {
+    url::Url::from_file_path(to_utf8_file_path_buf(uri))
+        .expect("the test URI should contain a file path")
+}
+
 #[tokio::test]
 async fn hovers_after_registering_hover_dynamically() -> Result<()> {
     let mut client = TestClient::start(
@@ -416,7 +421,7 @@ async fn links_an_imported_type_when_only_hover_is_enabled() -> Result<()> {
             MarkupKind::Markdown,
             format!(
                 "```ts\nconst colors: Palette\n```\n\nType: [Palette]({}#L1,13)",
-                uri!("theme.ts").as_str()
+                file_url(uri!("theme.ts"))
             )
         )
     );
@@ -497,7 +502,7 @@ async fn labels_the_type_link_with_the_written_name() -> Result<()> {
             MarkupKind::Markdown,
             format!(
                 "```ts\nconst colors: Palette\n```\n\nType: [Palette]({}#L1,6)",
-                uri!("theme.ts").as_str()
+                file_url(uri!("theme.ts"))
             )
         )
     );
@@ -514,7 +519,7 @@ async fn describes_the_declaration_that_an_import_names() -> Result<()> {
             MarkupKind::Markdown,
             format!(
                 "```ts\ntype Palette = Theme\n```\n\nDeclared in: [theme\\.ts]({}#L2,13)\n\nThe palette in use.",
-                uri!("theme.ts").as_str()
+                file_url(uri!("theme.ts"))
             ),
         ),
         (
