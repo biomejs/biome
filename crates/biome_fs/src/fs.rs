@@ -539,6 +539,21 @@ pub trait TraversalContext: Sync {
     fn should_store_dirs(&self) -> bool {
         false
     }
+
+    /// Returns whether the traversal may skip a symbolic link to a directory
+    /// when both the link and its target are inside `node_modules`, and the
+    /// target is also reached without following a symbolic link.
+    ///
+    /// Package managers such as pnpm link every package from many places in
+    /// `node_modules`, so walking each link repeats most of the walk.
+    ///
+    /// Return `true` only if the context handles every path inside
+    /// `node_modules` the same way, whichever `node_modules` path reaches it.
+    /// The traversal still asks [Self::can_handle_with_kind] about each
+    /// directory between `node_modules` and the target before skipping.
+    fn skips_dependency_aliases(&self) -> bool {
+        false
+    }
 }
 
 /// Identifies a traversal context while a traversal is running.

@@ -500,6 +500,69 @@ fn handle_dir_entry<'scope>(
     handle_any_file(scope, ctx, state, path.to_path_buf(), file_type, route);
 }
 
+/// Returns the outermost `node_modules` folder that contains `path`.
+fn outermost_dependency_folder(path: &Utf8Path) -> Option<&Utf8Path> {
+    path.ancestors()
+        .filter(|ancestor| ancestor.file_name() == Some("node_modules"))
+        .last()
+}
+
+/// Returns whether walking the directory behind the symbolic link `link_path`
+/// can't change the traversal result.
+///
+/// That's the case when the link and its target `physical_path` are both inside
+/// `node_modules`, and the target is also walked directly: the context handles
+/// both paths the same way, and a direct path always wins over a symbolic-link
+/// path when the context selects the owner of a physical file.
+///
+/// The target is walked directly when:
+/// - no symbolic link was followed to reach `link_path`;
+/// - the parent of the outermost `node_modules` folder of the target was
+///   walked on this route;
+/// - the context handles every folder from that `node_modules` folder down to
+///   the target.
+fn is_redundant_dependency_alias(
+    ctx: &dyn TraversalContext,
+    route: &Route,
+    link_path: &Utf8Path,
+    physical_path: &Utf8Path,
+) -> bool {
+    if route.is_alias
+        || ctx.should_store_dirs()
+        || !ctx.skips_dependency_aliases()
+        || outermost_dependency_folder(link_path).is_none()
+    {
+        return false;
+    }
+    let Some(dependency_folder) = outermost_dependency_folder(physical_path) else {
+        return false;
+    };
+    let Some(dependency_parent) = dependency_folder.parent() else {
+        return false;
+    };
+    if !route
+        .physical_ancestors
+        .iter()
+        .any(|ancestor| ancestor == dependency_parent)
+    {
+        return false;
+    }
+    // Check the folders from the top down, so each one's ancestors were accepted
+    // before it: `dependency_parent` on this route, then each folder below it.
+    let mut folders: Vec<_> = physical_path
+        .ancestors()
+        .take_while(|folder| *folder != dependency_parent)
+        .collect();
+    folders.reverse();
+    folders.into_iter().all(|folder| {
+        ctx.can_handle_with_kind(
+            &BiomePath::new(folder),
+            PathKind::Directory { is_symlink: false },
+            true,
+        )
+    })
+}
+
 fn canonicalize_physical_path(path: &Utf8Path) -> Utf8PathBuf {
     fs::canonicalize(path)
         .ok()
@@ -644,6 +707,7 @@ fn handle_any_file<'scope>(
                 ctx.store_path(biome_path);
             }
             if route.physical_ancestors.contains(&physical_path)
+                || is_redundant_dependency_alias(ctx, route, &unresolved_path, &physical_path)
                 || !state.directory_aliases.try_enumerate(&physical_path)
             {
                 return;
@@ -906,6 +970,7 @@ mod tests {
         ancestors_checked: HashSet<BiomePath>,
         ignored_path: Option<BiomePath>,
         store_dirs: bool,
+        skip_dependency_aliases: bool,
     }
 
     impl TestContext {
@@ -920,6 +985,7 @@ mod tests {
                 ancestors_checked: HashSet::default(),
                 ignored_path,
                 store_dirs,
+                skip_dependency_aliases: false,
             }
         }
     }
@@ -966,6 +1032,10 @@ mod tests {
 
         fn should_store_dirs(&self) -> bool {
             self.store_dirs
+        }
+
+        fn skips_dependency_aliases(&self) -> bool {
+            self.skip_dependency_aliases
         }
     }
 
@@ -1252,6 +1322,109 @@ mod tests {
         assert!(!visited.contains(&fs.biome_path(&first_alias.join("file.js"))));
         assert!(!visited.contains(&fs.biome_path(&second_alias.join("file.js"))));
         drop(visited);
+        std::fs::remove_dir_all(temporary.project_directory).unwrap();
+    }
+
+    /// Creates a pnpm-like layout: `node_modules/dependency` links to the
+    /// package inside `node_modules/.pnpm`.
+    fn create_pnpm_layout(temporary: &mut TemporaryFs) -> (Utf8PathBuf, Utf8PathBuf, Utf8PathBuf) {
+        let store = "node_modules/.pnpm/dependency@1.0.0/node_modules";
+        temporary.create_file(&format!("{store}/dependency/package.json"), "{}");
+        temporary.create_file("src/index.js", "statement();");
+        let project = temporary.working_directory.clone();
+        let target = project.join(store).join("dependency");
+        let link = project.join("node_modules/dependency");
+        symlink(&target, &link).unwrap();
+        (project, target, link)
+    }
+
+    #[test]
+    fn skips_dependency_aliases_that_are_walked_directly() {
+        let mut temporary = TemporaryFs::new("skips_dependency_aliases_that_are_walked_directly");
+        let (project, target, link) = create_pnpm_layout(&mut temporary);
+
+        let fs = temporary.create_os();
+        let mut ctx = TestContext::new(None, false);
+        ctx.skip_dependency_aliases = true;
+        fs.traversal(Box::new(|scope| {
+            scope.evaluate(&ctx, project.clone());
+        }));
+
+        let visited = ctx.visited.pin();
+        assert!(visited.contains(&fs.biome_path(&target.join("package.json"))));
+        assert!(!visited.contains(&fs.biome_path(&link.join("package.json"))));
+        drop(visited);
+        assert!(
+            ctx.symlink_files.is_empty(),
+            "walked the link: {:?}",
+            ctx.symlink_files
+        );
+        std::fs::remove_dir_all(temporary.project_directory).unwrap();
+    }
+
+    #[test]
+    fn walks_dependency_aliases_without_the_context_opting_in() {
+        let mut temporary =
+            TemporaryFs::new("walks_dependency_aliases_without_the_context_opting_in");
+        let (project, _, link) = create_pnpm_layout(&mut temporary);
+
+        let fs = temporary.create_os();
+        let ctx = TestContext::new(None, false);
+        fs.traversal(Box::new(|scope| {
+            scope.evaluate(&ctx, project.clone());
+        }));
+
+        assert!(
+            ctx.symlink_files
+                .pin()
+                .contains(&fs.biome_path(&link.join("package.json")))
+        );
+        std::fs::remove_dir_all(temporary.project_directory).unwrap();
+    }
+
+    #[test]
+    fn walks_dependency_aliases_whose_target_folder_is_ignored() {
+        let mut temporary =
+            TemporaryFs::new("walks_dependency_aliases_whose_target_folder_is_ignored");
+        let (project, target, link) = create_pnpm_layout(&mut temporary);
+
+        let fs = temporary.create_os();
+        let ignored = fs.biome_path(&project.join("node_modules/.pnpm"));
+        let mut ctx = TestContext::new(Some(ignored), false);
+        ctx.skip_dependency_aliases = true;
+        fs.traversal(Box::new(|scope| {
+            scope.evaluate(&ctx, project.clone());
+        }));
+
+        let visited = ctx.visited.pin();
+        assert!(!visited.contains(&fs.biome_path(&target.join("package.json"))));
+        assert!(visited.contains(&fs.biome_path(&link.join("package.json"))));
+        drop(visited);
+        std::fs::remove_dir_all(temporary.project_directory).unwrap();
+    }
+
+    #[test]
+    fn walks_dependency_aliases_to_folders_outside_node_modules() {
+        let mut temporary =
+            TemporaryFs::new("walks_dependency_aliases_to_folders_outside_node_modules");
+        temporary.create_file("packages/library/package.json", "{}");
+        let project = temporary.working_directory.clone();
+        std::fs::create_dir_all(project.join("node_modules")).unwrap();
+        let link = project.join("node_modules/library");
+        symlink(project.join("packages/library"), &link).unwrap();
+
+        let fs = temporary.create_os();
+        let mut ctx = TestContext::new(None, false);
+        ctx.skip_dependency_aliases = true;
+        fs.traversal(Box::new(|scope| {
+            scope.evaluate(&ctx, project.clone());
+        }));
+
+        assert!(
+            ctx.symlink_files
+                .pin()
+                .contains(&fs.biome_path(&link.join("package.json")))
+        );
         std::fs::remove_dir_all(temporary.project_directory).unwrap();
     }
 }

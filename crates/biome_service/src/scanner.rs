@@ -949,7 +949,11 @@ impl Scanner {
                         let (dependencies_duration, folders_to_watch) =
                             scan_dependencies(folder, all_dependencies.into_iter().collect(), ctx);
                         duration += dependencies_duration;
-                        self.watch_folders(workspace.fs(), folders_to_watch);
+                        // A large project has thousands of dependency folders,
+                        // so only keep track of them when they're watched.
+                        if ctx.watch {
+                            self.watch_folders(workspace.fs(), folders_to_watch);
+                        }
                     }
                 }
                 #[cfg(target_family = "wasm")]
@@ -1229,19 +1233,20 @@ fn logical_watch_paths(
     physical_path: &Utf8Path,
     aliases: &FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
 ) -> FxHashSet<Utf8PathBuf> {
-    aliases
-        .iter()
-        .flat_map(|(physical_root, logical_roots)| {
-            physical_path
-                .strip_prefix(physical_root)
-                .ok()
-                .into_iter()
-                .flat_map(move |relative| {
-                    logical_roots
-                        .iter()
-                        .map(move |logical_root| logical_root.join(relative))
-                })
+    // Look up the ancestors of `physical_path` instead of iterating over every
+    // alias, which made watching thousands of folders quadratic.
+    physical_path
+        .ancestors()
+        .filter_map(|physical_root| {
+            let logical_roots = aliases.get(physical_root)?;
+            let relative = physical_path.strip_prefix(physical_root).ok()?;
+            Some(
+                logical_roots
+                    .iter()
+                    .map(move |logical_root| logical_root.join(relative)),
+            )
         })
+        .flatten()
         .collect()
 }
 
@@ -1554,6 +1559,12 @@ impl<W: WorkspaceScannerBridge> TraversalContext for ScanContext<'_, W> {
 
     fn should_store_dirs(&self) -> bool {
         self.watch
+    }
+
+    // Inside `node_modules`, the scanner decides by the kind of entry and the
+    // kind of scan, not by which `node_modules` path reaches the entry.
+    fn skips_dependency_aliases(&self) -> bool {
+        true
     }
 }
 
