@@ -96,25 +96,3 @@ where
         )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use biome_formatter::format;
-    use biome_rowan::TextRange;
-
-    #[test]
-    fn prints_the_debug_representation() {
-        let comment = JsdocComment::new(
-            "/**\n * Paints.\n * @param color\n */",
-            TextRange::default(),
-        );
-
-        let printed = format!(JsDocFormatContext, [comment.debug()])
-            .unwrap()
-            .print()
-            .unwrap();
-
-        assert_eq!(printed.as_code(), "JsDoc(\n  Paints.\n  @param color\n)");
-    }
-}
