@@ -133,6 +133,73 @@ fn scanner_watches_external_symlink_directories() {
 
 #[test]
 #[cfg(unix)]
+fn scanner_skips_dependency_folders_behind_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    // This is the layout that pnpm creates. Every package has a real folder
+    // inside `node_modules/.pnpm`, and symbolic links make it available to the
+    // project and to the packages that depend on it.
+    let mut fs = biome_fs::TemporaryFs::new("scanner_skips_dependency_folders_behind_symlinks");
+    fs.create_file("project/index.ts", r#"import { a } from "a";"#);
+    fs.create_file(
+        "project/node_modules/.pnpm/a@1.0.0/node_modules/a/package.json",
+        r#"{ "name": "a", "version": "1.0.0", "types": "index.d.ts", "dependencies": { "b": "1.0.0" } }"#,
+    );
+    fs.create_file(
+        "project/node_modules/.pnpm/a@1.0.0/node_modules/a/index.d.ts",
+        "export declare const a: string;",
+    );
+    fs.create_file(
+        "project/node_modules/.pnpm/b@1.0.0/node_modules/b/package.json",
+        r#"{ "name": "b", "version": "1.0.0" }"#,
+    );
+    let project_path = fs.working_directory.join("project");
+    let store_path = project_path.join("node_modules/.pnpm");
+    let package_a = store_path.join("a@1.0.0/node_modules/a");
+    let package_b = store_path.join("b@1.0.0/node_modules/b");
+    symlink(&package_a, project_path.join("node_modules/a")).unwrap();
+    symlink(&package_b, store_path.join("a@1.0.0/node_modules/b")).unwrap();
+
+    let (workspace, project_key, _watcher_rx) =
+        setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
+            fs.create_os(),
+            project_path.as_str(),
+        );
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: true,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+        })
+        .unwrap();
+
+    for package_path in [&package_a, &package_b] {
+        let manifest_path = package_path.join("package.json");
+        assert!(
+            workspace.is_indexed(&manifest_path),
+            "{manifest_path} should be indexed through its real folder"
+        );
+        // A scan that follows the links registers every link as another path
+        // to the package, and reports its changes once for each of them.
+        assert_eq!(
+            workspace
+                .scanner
+                .logical_paths_for_watcher_event(&manifest_path),
+            vec![manifest_path]
+        );
+    }
+    assert!(
+        workspace.is_indexed(&package_a.join("index.d.ts")),
+        "the import of `a` should resolve through the link to its real folder"
+    );
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
 fn watcher_projects_events_to_every_symlink_alias() {
     use std::os::unix::fs::symlink;
 
