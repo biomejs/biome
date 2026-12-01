@@ -240,6 +240,7 @@ define_categories! {
     "lint/nursery/noBunModules": "https://biomejs.dev/linter/rules/no-bun-modules",
     "lint/nursery/noCanvasToImage": "https://biomejs.dev/linter/rules/no-canvas-to-image",
     "lint/nursery/noChainedComparison": "https://biomejs.dev/linter/rules/no-chained-comparison",
+    "lint/nursery/noCollectionBracketAccess": "https://biomejs.dev/linter/rules/no-collection-bracket-access",
     "lint/nursery/noColorInvalidHex": "https://biomejs.dev/linter/rules/no-color-invalid-hex",
     "lint/nursery/noComponentHookFactories": "https://biomejs.dev/linter/rules/no-component-hook-factories",
     "lint/nursery/noConditionalExpect": "https://biomejs.dev/linter/rules/no-conditional-expect",
