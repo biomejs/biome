@@ -1,0 +1,445 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+const arrayShorthand: string[] = ["foo", "bar"];
+const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+const readonlyShorthand: readonly string[] = ["foo", "bar"];
+const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+type Items = string[];
+const alias: Items = ["foo", "bar"];
+const tuple: [string, string] = ["foo", "bar"];
+const commentInArray: string /* comment */ [] = ["foo", "bar"];
+const commentInReadonly: readonly /* comment */ string[] = ["foo", "bar"];
+const commentInGeneric: Array /* comment */ <string> = ["foo", "bar"];
+
+for (let i = 0; i < 3; i++) {
+	arrayGeneric.includes(someString);
+	arrayShorthand.includes(someString);
+	arrayParenthesized.includes(someString);
+	readonlyGeneric.includes(someString);
+	readonlyShorthand.includes(someString);
+	readonlyParenthesized.includes(someString);
+	alias.includes(someString);
+	tuple.includes(someString);
+	commentInArray.includes(someString);
+	commentInReadonly.includes(someString);
+	commentInGeneric.includes(someString);
+}
+
+const withLength: string[] = ["a", "b"];
+const length = withLength.length;
+function has(value) {
+	return withLength.includes(value);
+}
+
+const items = [1, 2, 3];
+function checkCast() {
+	const sliced = (items as number[]).slice(1);
+	for (const c of [1, 2]) {
+		if (sliced.includes(c)) console.log(c);
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+      │       ^^^^^^^^^^^^
+    4 │ const arrayShorthand: string[] = ["foo", "bar"];
+    5 │ const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayGeneric to a Set.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   
+     3    │ - const·arrayGeneric:·Array<"foo"·|·"bar">·=·["foo",·"bar"];
+        3 │ + const·arrayGeneric:·Set<"foo"·|·"bar">·=·new·Set(["foo",·"bar"]);
+     4  4 │   const arrayShorthand: string[] = ["foo", "bar"];
+     5  5 │   const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+    ····· │ 
+    15 15 │   
+    16 16 │   for (let i = 0; i < 3; i++) {
+    17    │ - → arrayGeneric.includes(someString);
+       17 │ + → arrayGeneric.has(someString);
+    18 18 │     arrayShorthand.includes(someString);
+    19 19 │     arrayParenthesized.includes(someString);
+  
+
+```
+
+```
+invalid.ts:4:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    3 │ const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+  > 4 │ const arrayShorthand: string[] = ["foo", "bar"];
+      │       ^^^^^^^^^^^^^^
+    5 │ const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+    6 │ const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayShorthand to a Set.
+  
+     2  2 │   
+     3  3 │   const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+     4    │ - const·arrayShorthand:·string[]·=·["foo",·"bar"];
+        4 │ + const·arrayShorthand:·Set<string>·=·new·Set(["foo",·"bar"]);
+     5  5 │   const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+     6  6 │   const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+    ····· │ 
+    16 16 │   for (let i = 0; i < 3; i++) {
+    17 17 │     arrayGeneric.includes(someString);
+    18    │ - → arrayShorthand.includes(someString);
+       18 │ + → arrayShorthand.has(someString);
+    19 19 │     arrayParenthesized.includes(someString);
+    20 20 │     readonlyGeneric.includes(someString);
+  
+
+```
+
+```
+invalid.ts:5:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    3 │ const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+    4 │ const arrayShorthand: string[] = ["foo", "bar"];
+  > 5 │ const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+      │       ^^^^^^^^^^^^^^^^^^
+    6 │ const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+    7 │ const readonlyShorthand: readonly string[] = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayParenthesized to a Set.
+  
+     3  3 │   const arrayGeneric: Array<"foo" | "bar"> = ["foo", "bar"];
+     4  4 │   const arrayShorthand: string[] = ["foo", "bar"];
+     5    │ - const·arrayParenthesized:·(string·|·number)[]·=·["foo",·"bar"];
+        5 │ + const·arrayParenthesized:·Set<string·|·number>·=·new·Set(["foo",·"bar"]);
+     6  6 │   const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+     7  7 │   const readonlyShorthand: readonly string[] = ["foo", "bar"];
+    ····· │ 
+    17 17 │     arrayGeneric.includes(someString);
+    18 18 │     arrayShorthand.includes(someString);
+    19    │ - → arrayParenthesized.includes(someString);
+       19 │ + → arrayParenthesized.has(someString);
+    20 20 │     readonlyGeneric.includes(someString);
+    21 21 │     readonlyShorthand.includes(someString);
+  
+
+```
+
+```
+invalid.ts:6:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    4 │ const arrayShorthand: string[] = ["foo", "bar"];
+    5 │ const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+  > 6 │ const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+      │       ^^^^^^^^^^^^^^^
+    7 │ const readonlyShorthand: readonly string[] = ["foo", "bar"];
+    8 │ const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert readonlyGeneric to a Set.
+  
+     4  4 │   const arrayShorthand: string[] = ["foo", "bar"];
+     5  5 │   const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+     6    │ - const·readonlyGeneric:·ReadonlyArray<string>·=·["foo",·"bar"];
+        6 │ + const·readonlyGeneric:·ReadonlySet<string>·=·new·Set(["foo",·"bar"]);
+     7  7 │   const readonlyShorthand: readonly string[] = ["foo", "bar"];
+     8  8 │   const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+    ····· │ 
+    18 18 │     arrayShorthand.includes(someString);
+    19 19 │     arrayParenthesized.includes(someString);
+    20    │ - → readonlyGeneric.includes(someString);
+       20 │ + → readonlyGeneric.has(someString);
+    21 21 │     readonlyShorthand.includes(someString);
+    22 22 │     readonlyParenthesized.includes(someString);
+  
+
+```
+
+```
+invalid.ts:7:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    5 │ const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+    6 │ const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+  > 7 │ const readonlyShorthand: readonly string[] = ["foo", "bar"];
+      │       ^^^^^^^^^^^^^^^^^
+    8 │ const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+    9 │ type Items = string[];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert readonlyShorthand to a Set.
+  
+     5  5 │   const arrayParenthesized: (string | number)[] = ["foo", "bar"];
+     6  6 │   const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+     7    │ - const·readonlyShorthand:·readonly·string[]·=·["foo",·"bar"];
+        7 │ + const·readonlyShorthand:·ReadonlySet<string>·=·new·Set(["foo",·"bar"]);
+     8  8 │   const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+     9  9 │   type Items = string[];
+    ····· │ 
+    19 19 │     arrayParenthesized.includes(someString);
+    20 20 │     readonlyGeneric.includes(someString);
+    21    │ - → readonlyShorthand.includes(someString);
+       21 │ + → readonlyShorthand.has(someString);
+    22 22 │     readonlyParenthesized.includes(someString);
+    23 23 │     alias.includes(someString);
+  
+
+```
+
+```
+invalid.ts:8:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     6 │ const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+     7 │ const readonlyShorthand: readonly string[] = ["foo", "bar"];
+   > 8 │ const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+       │       ^^^^^^^^^^^^^^^^^^^^^
+     9 │ type Items = string[];
+    10 │ const alias: Items = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert readonlyParenthesized to a Set.
+  
+     6  6 │   const readonlyGeneric: ReadonlyArray<string> = ["foo", "bar"];
+     7  7 │   const readonlyShorthand: readonly string[] = ["foo", "bar"];
+     8    │ - const·readonlyParenthesized:·readonly·(string·|·number)[]·=·["foo",·"bar"];
+        8 │ + const·readonlyParenthesized:·ReadonlySet<string·|·number>·=·new·Set(["foo",·"bar"]);
+     9  9 │   type Items = string[];
+    10 10 │   const alias: Items = ["foo", "bar"];
+    ····· │ 
+    20 20 │     readonlyGeneric.includes(someString);
+    21 21 │     readonlyShorthand.includes(someString);
+    22    │ - → readonlyParenthesized.includes(someString);
+       22 │ + → readonlyParenthesized.has(someString);
+    23 23 │     alias.includes(someString);
+    24 24 │     tuple.includes(someString);
+  
+
+```
+
+```
+invalid.ts:10:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     8 │ const readonlyParenthesized: readonly (string | number)[] = ["foo", "bar"];
+     9 │ type Items = string[];
+  > 10 │ const alias: Items = ["foo", "bar"];
+       │       ^^^^^
+    11 │ const tuple: [string, string] = ["foo", "bar"];
+    12 │ const commentInArray: string /* comment */ [] = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:11:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     9 │ type Items = string[];
+    10 │ const alias: Items = ["foo", "bar"];
+  > 11 │ const tuple: [string, string] = ["foo", "bar"];
+       │       ^^^^^
+    12 │ const commentInArray: string /* comment */ [] = ["foo", "bar"];
+    13 │ const commentInReadonly: readonly /* comment */ string[] = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:12:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    10 │ const alias: Items = ["foo", "bar"];
+    11 │ const tuple: [string, string] = ["foo", "bar"];
+  > 12 │ const commentInArray: string /* comment */ [] = ["foo", "bar"];
+       │       ^^^^^^^^^^^^^^
+    13 │ const commentInReadonly: readonly /* comment */ string[] = ["foo", "bar"];
+    14 │ const commentInGeneric: Array /* comment */ <string> = ["foo", "bar"];
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:13:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    11 │ const tuple: [string, string] = ["foo", "bar"];
+    12 │ const commentInArray: string /* comment */ [] = ["foo", "bar"];
+  > 13 │ const commentInReadonly: readonly /* comment */ string[] = ["foo", "bar"];
+       │       ^^^^^^^^^^^^^^^^^
+    14 │ const commentInGeneric: Array /* comment */ <string> = ["foo", "bar"];
+    15 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:14:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    12 │ const commentInArray: string /* comment */ [] = ["foo", "bar"];
+    13 │ const commentInReadonly: readonly /* comment */ string[] = ["foo", "bar"];
+  > 14 │ const commentInGeneric: Array /* comment */ <string> = ["foo", "bar"];
+       │       ^^^^^^^^^^^^^^^^
+    15 │ 
+    16 │ for (let i = 0; i < 3; i++) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:30:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    28 │ }
+    29 │ 
+  > 30 │ const withLength: string[] = ["a", "b"];
+       │       ^^^^^^^^^^
+    31 │ const length = withLength.length;
+    32 │ function has(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert withLength to a Set.
+  
+    28 28 │   }
+    29 29 │   
+    30    │ - const·withLength:·string[]·=·["a",·"b"];
+    31    │ - const·length·=·withLength.length;
+       30 │ + const·withLength:·Set<string>·=·new·Set(["a",·"b"]);
+       31 │ + const·length·=·withLength.size;
+    32 32 │   function has(value) {
+    33    │ - → return·withLength.includes(value);
+       33 │ + → return·withLength.has(value);
+    34 34 │   }
+    35 35 │   
+  
+
+```
+
+```
+invalid.ts:38:8 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    36 │ const items = [1, 2, 3];
+    37 │ function checkCast() {
+  > 38 │ 	const sliced = (items as number[]).slice(1);
+       │ 	      ^^^^^^
+    39 │ 	for (const c of [1, 2]) {
+    40 │ 		if (sliced.includes(c)) console.log(c);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert sliced to a Set.
+  
+    36 36 │   const items = [1, 2, 3];
+    37 37 │   function checkCast() {
+    38    │ - → const·sliced·=·(items·as·number[]).slice(1);
+       38 │ + → const·sliced·=·new·Set((items·as·number[]).slice(1));
+    39 39 │     for (const c of [1, 2]) {
+    40    │ - → → if·(sliced.includes(c))·console.log(c);
+       40 │ + → → if·(sliced.has(c))·console.log(c);
+    41 41 │     }
+    42 42 │   }
+  
+
+```

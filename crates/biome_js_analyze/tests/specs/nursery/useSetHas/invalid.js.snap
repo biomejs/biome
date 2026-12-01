@@ -1,0 +1,2171 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+const inFunction = [1, 2, 3];
+function checkInFunction() {
+	return inFunction.includes(1);
+}
+
+const calledTwice = [1, 2, 3];
+const exists1 = calledTwice.includes(1);
+const exists2 = calledTwice.includes(2);
+
+const inForOf = [1, 2, 3];
+for (const a of b) {
+	inForOf.includes(1);
+}
+
+async function forAwait() {
+	const inForAwait = [1, 2, 3];
+	for await (const a of b) {
+		inForAwait.includes(1);
+	}
+}
+
+const inFor = [1, 2, 3];
+for (let i = 0; i < n; i++) {
+	inFor.includes(1);
+}
+
+const inForIn = [1, 2, 3];
+for (let a in b) {
+	inForIn.includes(1);
+}
+
+const inWhile = [1, 2, 3];
+while (a) {
+	inWhile.includes(1);
+}
+
+const inDoWhile = [1, 2, 3];
+do {
+	inDoWhile.includes(1);
+} while (a);
+
+const inDoWhileTest = [1, 2, 3];
+do {
+	// ...
+} while (inDoWhileTest.includes(1));
+
+const inGenerator = [1, 2, 3];
+function* generator() {
+	return inGenerator.includes(1);
+}
+
+const inFunctionExpression = [1, 2, 3];
+const functionExpression = function () {
+	return inFunctionExpression.includes(1);
+};
+
+const inArrow = [1, 2, 3];
+const arrow = () => inArrow.includes(1);
+
+const inObjectMethod = [1, 2, 3];
+const object = {
+	b() {
+		return inObjectMethod.includes(1);
+	},
+};
+
+const inClassMethod = [1, 2, 3];
+class A {
+	b() {
+		return inClassMethod.includes(1);
+	}
+}
+
+const inDefaultParameter = [1, 2, 3];
+function defaultParameter(value = inDefaultParameter.includes(1)) {}
+
+const inConstructorParameter = [1, 2, 3];
+class WithConstructor {
+	constructor(value = inConstructorParameter.includes(1)) {}
+}
+
+const inSetterParameter = [1, 2, 3];
+const withSetter = {
+	set value(value = inSetterParameter.includes(1)) {},
+};
+
+const parenthesizedReference = [1, 2, 3];
+for (const element of (parenthesizedReference)) {}
+function checkParenthesizedReference(value) {
+	return (parenthesizedReference).includes(value) || ((parenthesizedReference)).length;
+}
+
+const fromSpread = [...bar];
+function checkFromSpread() {
+	return fromSpread.includes(1);
+}
+bar.pop();
+
+const nested = [1, 2, 3];
+function nestedCalls() {
+	const exists = nested.includes(1);
+	function isExists(find) {
+		return nested.includes(find);
+	}
+}
+
+function wrap() {
+	const shadowed = [1, 2, 3];
+	function inner() {
+		return shadowed.includes(1);
+	}
+}
+
+let letArray = [1, 2, 3];
+function checkLet() {
+	return letArray.includes(1);
+}
+
+const usedInForOf = [1, 2, 3];
+for (const element of usedInForOf) {
+	console.log(element);
+}
+function checkUsedInForOf(value) {
+	return usedInForOf.includes(value);
+}
+
+const usedInArraySpread = [1, 2, 3];
+const copy = [...usedInArraySpread];
+function checkUsedInArraySpread(value) {
+	return usedInArraySpread.includes(value);
+}
+
+const usedInCallSpread = [1, 2, 3];
+call(...usedInCallSpread);
+function checkUsedInCallSpread(value) {
+	return usedInCallSpread.includes(value);
+}
+
+const usedInNewSpread = [1, 2, 3];
+new Call(...usedInNewSpread);
+function checkUsedInNewSpread(value) {
+	return usedInNewSpread.includes(value);
+}
+
+const usedLength = [1, 2, 3];
+const length = usedLength.length;
+function checkUsedLength(value) {
+	return usedLength.includes(value);
+}
+
+const usedForEach = [1, 2, 3];
+usedForEach.forEach((element) => {
+	console.log(element);
+});
+usedForEach.forEach(element => console.log(element));
+function checkUsedForEach(value) {
+	return usedForEach.includes(value);
+}
+
+const uniqueValues = ["a", "b", 'c', `d`, 1, 0x2, -3, 4n, true, false, null, undefined];
+for (const element of uniqueValues) {}
+function checkUniqueValues(value) {
+	return uniqueValues.includes(value);
+}
+
+const arrayCall = Array(1, 2);
+function checkArrayCall() {
+	return arrayCall.includes(1);
+}
+
+const arrayNew = new Array(1, 2);
+function checkArrayNew() {
+	return arrayNew.includes(1);
+}
+
+const arrayFrom = Array.from({ length: 1 }, (_, index) => index);
+function checkArrayFrom() {
+	return arrayFrom.includes(1);
+}
+
+const arrayOf = Array.of(1, 2);
+function checkArrayOf() {
+	return arrayOf.includes(1);
+}
+
+const copyWithin = bar.copyWithin();
+const fill = bar.fill();
+const filter = bar.filter();
+const flat = bar.flat();
+const flatMap = bar.flatMap();
+const map = bar.map();
+const reverse = bar.reverse();
+const sort = bar.sort();
+const splice = bar.splice();
+const split = bar.split();
+const toArray = bar.toArray();
+const toReversed = bar.toReversed();
+const toSorted = bar.toSorted();
+const toSpliced = bar.toSpliced();
+const withMethod = bar.with();
+function checkMethods() {
+	return (
+		copyWithin.includes(1) ||
+		fill.includes(1) ||
+		filter.includes(1) ||
+		flat.includes(1) ||
+		flatMap.includes(1) ||
+		map.includes(1) ||
+		reverse.includes(1) ||
+		sort.includes(1) ||
+		splice.includes(1) ||
+		split.includes(1) ||
+		toArray.includes(1) ||
+		toReversed.includes(1) ||
+		toSorted.includes(1) ||
+		toSpliced.includes(1) ||
+		withMethod.includes(1)
+	);
+}
+
+const sliceOfArray = [1, 2, 3].slice();
+sliceOfArray.includes(1) || sliceOfArray.includes(2);
+
+const concatOfArray = [1, 2, 3].concat(4);
+concatOfArray.includes(1) || concatOfArray.includes(2);
+
+const items = [1, 2, 3];
+const sliceOfVariable = items.slice();
+sliceOfVariable.includes(1) || sliceOfVariable.includes(2);
+
+const chained = [1, 2, 3].slice(1).concat(4);
+chained.includes(1) || chained.includes(2);
+
+const wrapped = _([1, 2, 3]);
+const mapOfWrapped = wrapped.map((value) => value);
+function checkMapOfWrapped() {
+	return mapOfWrapped.includes(1);
+}
+
+const withComments = /* before */ [1, 2, 3] /* after */;
+function checkWithComments() {
+	return withComments /* object */ . /* dot */ includes /* name */ (1);
+}
+
+const parenthesized = ([1, 2, 3]);
+function checkParenthesized() {
+	return parenthesized.includes(1);
+}
+
+// The fix isn't offered because `Set` refers to a local variable.
+function localSet(Set) {
+	const withLocalSet = [1, 2, 3];
+	return () => withLocalSet.includes(1);
+}
+
+```
+
+# Diagnostics
+```
+invalid.js:3:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ const inFunction = [1, 2, 3];
+      │       ^^^^^^^^^^
+    4 │ function checkInFunction() {
+    5 │ 	return inFunction.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inFunction to a Set.
+  
+      1   1 │   /* should generate diagnostics */
+      2   2 │   
+      3     │ - const·inFunction·=·[1,·2,·3];
+          3 │ + const·inFunction·=·new·Set([1,·2,·3]);
+      4   4 │   function checkInFunction() {
+      5     │ - → return·inFunction.includes(1);
+          5 │ + → return·inFunction.has(1);
+      6   6 │   }
+      7   7 │   
+  
+
+```
+
+```
+invalid.js:8:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     6 │ }
+     7 │ 
+   > 8 │ const calledTwice = [1, 2, 3];
+       │       ^^^^^^^^^^^
+     9 │ const exists1 = calledTwice.includes(1);
+    10 │ const exists2 = calledTwice.includes(2);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert calledTwice to a Set.
+  
+      6   6 │   }
+      7   7 │   
+      8     │ - const·calledTwice·=·[1,·2,·3];
+      9     │ - const·exists1·=·calledTwice.includes(1);
+     10     │ - const·exists2·=·calledTwice.includes(2);
+          8 │ + const·calledTwice·=·new·Set([1,·2,·3]);
+          9 │ + const·exists1·=·calledTwice.has(1);
+         10 │ + const·exists2·=·calledTwice.has(2);
+     11  11 │   
+     12  12 │   const inForOf = [1, 2, 3];
+  
+
+```
+
+```
+invalid.js:12:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    10 │ const exists2 = calledTwice.includes(2);
+    11 │ 
+  > 12 │ const inForOf = [1, 2, 3];
+       │       ^^^^^^^
+    13 │ for (const a of b) {
+    14 │ 	inForOf.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inForOf to a Set.
+  
+     10  10 │   const exists2 = calledTwice.includes(2);
+     11  11 │   
+     12     │ - const·inForOf·=·[1,·2,·3];
+         12 │ + const·inForOf·=·new·Set([1,·2,·3]);
+     13  13 │   for (const a of b) {
+     14     │ - → inForOf.includes(1);
+         14 │ + → inForOf.has(1);
+     15  15 │   }
+     16  16 │   
+  
+
+```
+
+```
+invalid.js:18:8 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    17 │ async function forAwait() {
+  > 18 │ 	const inForAwait = [1, 2, 3];
+       │ 	      ^^^^^^^^^^
+    19 │ 	for await (const a of b) {
+    20 │ 		inForAwait.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inForAwait to a Set.
+  
+     16  16 │   
+     17  17 │   async function forAwait() {
+     18     │ - → const·inForAwait·=·[1,·2,·3];
+         18 │ + → const·inForAwait·=·new·Set([1,·2,·3]);
+     19  19 │     for await (const a of b) {
+     20     │ - → → inForAwait.includes(1);
+         20 │ + → → inForAwait.has(1);
+     21  21 │     }
+     22  22 │   }
+  
+
+```
+
+```
+invalid.js:24:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    22 │ }
+    23 │ 
+  > 24 │ const inFor = [1, 2, 3];
+       │       ^^^^^
+    25 │ for (let i = 0; i < n; i++) {
+    26 │ 	inFor.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inFor to a Set.
+  
+     22  22 │   }
+     23  23 │   
+     24     │ - const·inFor·=·[1,·2,·3];
+         24 │ + const·inFor·=·new·Set([1,·2,·3]);
+     25  25 │   for (let i = 0; i < n; i++) {
+     26     │ - → inFor.includes(1);
+         26 │ + → inFor.has(1);
+     27  27 │   }
+     28  28 │   
+  
+
+```
+
+```
+invalid.js:29:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    27 │ }
+    28 │ 
+  > 29 │ const inForIn = [1, 2, 3];
+       │       ^^^^^^^
+    30 │ for (let a in b) {
+    31 │ 	inForIn.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inForIn to a Set.
+  
+     27  27 │   }
+     28  28 │   
+     29     │ - const·inForIn·=·[1,·2,·3];
+         29 │ + const·inForIn·=·new·Set([1,·2,·3]);
+     30  30 │   for (let a in b) {
+     31     │ - → inForIn.includes(1);
+         31 │ + → inForIn.has(1);
+     32  32 │   }
+     33  33 │   
+  
+
+```
+
+```
+invalid.js:34:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    32 │ }
+    33 │ 
+  > 34 │ const inWhile = [1, 2, 3];
+       │       ^^^^^^^
+    35 │ while (a) {
+    36 │ 	inWhile.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inWhile to a Set.
+  
+     32  32 │   }
+     33  33 │   
+     34     │ - const·inWhile·=·[1,·2,·3];
+         34 │ + const·inWhile·=·new·Set([1,·2,·3]);
+     35  35 │   while (a) {
+     36     │ - → inWhile.includes(1);
+         36 │ + → inWhile.has(1);
+     37  37 │   }
+     38  38 │   
+  
+
+```
+
+```
+invalid.js:39:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    37 │ }
+    38 │ 
+  > 39 │ const inDoWhile = [1, 2, 3];
+       │       ^^^^^^^^^
+    40 │ do {
+    41 │ 	inDoWhile.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inDoWhile to a Set.
+  
+     37  37 │   }
+     38  38 │   
+     39     │ - const·inDoWhile·=·[1,·2,·3];
+         39 │ + const·inDoWhile·=·new·Set([1,·2,·3]);
+     40  40 │   do {
+     41     │ - → inDoWhile.includes(1);
+         41 │ + → inDoWhile.has(1);
+     42  42 │   } while (a);
+     43  43 │   
+  
+
+```
+
+```
+invalid.js:44:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    42 │ } while (a);
+    43 │ 
+  > 44 │ const inDoWhileTest = [1, 2, 3];
+       │       ^^^^^^^^^^^^^
+    45 │ do {
+    46 │ 	// ...
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inDoWhileTest to a Set.
+  
+     42  42 │   } while (a);
+     43  43 │   
+     44     │ - const·inDoWhileTest·=·[1,·2,·3];
+         44 │ + const·inDoWhileTest·=·new·Set([1,·2,·3]);
+     45  45 │   do {
+     46  46 │   	// ...
+     47     │ - }·while·(inDoWhileTest.includes(1));
+         47 │ + }·while·(inDoWhileTest.has(1));
+     48  48 │   
+     49  49 │   const inGenerator = [1, 2, 3];
+  
+
+```
+
+```
+invalid.js:49:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    47 │ } while (inDoWhileTest.includes(1));
+    48 │ 
+  > 49 │ const inGenerator = [1, 2, 3];
+       │       ^^^^^^^^^^^
+    50 │ function* generator() {
+    51 │ 	return inGenerator.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inGenerator to a Set.
+  
+     47  47 │   } while (inDoWhileTest.includes(1));
+     48  48 │   
+     49     │ - const·inGenerator·=·[1,·2,·3];
+         49 │ + const·inGenerator·=·new·Set([1,·2,·3]);
+     50  50 │   function* generator() {
+     51     │ - → return·inGenerator.includes(1);
+         51 │ + → return·inGenerator.has(1);
+     52  52 │   }
+     53  53 │   
+  
+
+```
+
+```
+invalid.js:54:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    52 │ }
+    53 │ 
+  > 54 │ const inFunctionExpression = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^^^^^^^
+    55 │ const functionExpression = function () {
+    56 │ 	return inFunctionExpression.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inFunctionExpression to a Set.
+  
+     52  52 │   }
+     53  53 │   
+     54     │ - const·inFunctionExpression·=·[1,·2,·3];
+         54 │ + const·inFunctionExpression·=·new·Set([1,·2,·3]);
+     55  55 │   const functionExpression = function () {
+     56     │ - → return·inFunctionExpression.includes(1);
+         56 │ + → return·inFunctionExpression.has(1);
+     57  57 │   };
+     58  58 │   
+  
+
+```
+
+```
+invalid.js:59:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    57 │ };
+    58 │ 
+  > 59 │ const inArrow = [1, 2, 3];
+       │       ^^^^^^^
+    60 │ const arrow = () => inArrow.includes(1);
+    61 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inArrow to a Set.
+  
+     57  57 │   };
+     58  58 │   
+     59     │ - const·inArrow·=·[1,·2,·3];
+     60     │ - const·arrow·=·()·=>·inArrow.includes(1);
+         59 │ + const·inArrow·=·new·Set([1,·2,·3]);
+         60 │ + const·arrow·=·()·=>·inArrow.has(1);
+     61  61 │   
+     62  62 │   const inObjectMethod = [1, 2, 3];
+  
+
+```
+
+```
+invalid.js:62:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    60 │ const arrow = () => inArrow.includes(1);
+    61 │ 
+  > 62 │ const inObjectMethod = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^
+    63 │ const object = {
+    64 │ 	b() {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inObjectMethod to a Set.
+  
+     60  60 │   const arrow = () => inArrow.includes(1);
+     61  61 │   
+     62     │ - const·inObjectMethod·=·[1,·2,·3];
+         62 │ + const·inObjectMethod·=·new·Set([1,·2,·3]);
+     63  63 │   const object = {
+     64  64 │     b() {
+     65     │ - → → return·inObjectMethod.includes(1);
+         65 │ + → → return·inObjectMethod.has(1);
+     66  66 │     },
+     67  67 │   };
+  
+
+```
+
+```
+invalid.js:69:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    67 │ };
+    68 │ 
+  > 69 │ const inClassMethod = [1, 2, 3];
+       │       ^^^^^^^^^^^^^
+    70 │ class A {
+    71 │ 	b() {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inClassMethod to a Set.
+  
+     67  67 │   };
+     68  68 │   
+     69     │ - const·inClassMethod·=·[1,·2,·3];
+         69 │ + const·inClassMethod·=·new·Set([1,·2,·3]);
+     70  70 │   class A {
+     71  71 │     b() {
+     72     │ - → → return·inClassMethod.includes(1);
+         72 │ + → → return·inClassMethod.has(1);
+     73  73 │     }
+     74  74 │   }
+  
+
+```
+
+```
+invalid.js:76:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    74 │ }
+    75 │ 
+  > 76 │ const inDefaultParameter = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^^^^^
+    77 │ function defaultParameter(value = inDefaultParameter.includes(1)) {}
+    78 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inDefaultParameter to a Set.
+  
+     74  74 │   }
+     75  75 │   
+     76     │ - const·inDefaultParameter·=·[1,·2,·3];
+     77     │ - function·defaultParameter(value·=·inDefaultParameter.includes(1))·{}
+         76 │ + const·inDefaultParameter·=·new·Set([1,·2,·3]);
+         77 │ + function·defaultParameter(value·=·inDefaultParameter.has(1))·{}
+     78  78 │   
+     79  79 │   const inConstructorParameter = [1, 2, 3];
+  
+
+```
+
+```
+invalid.js:79:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    77 │ function defaultParameter(value = inDefaultParameter.includes(1)) {}
+    78 │ 
+  > 79 │ const inConstructorParameter = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^^^^^^^^^
+    80 │ class WithConstructor {
+    81 │ 	constructor(value = inConstructorParameter.includes(1)) {}
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inConstructorParameter to a Set.
+  
+     77  77 │   function defaultParameter(value = inDefaultParameter.includes(1)) {}
+     78  78 │   
+     79     │ - const·inConstructorParameter·=·[1,·2,·3];
+         79 │ + const·inConstructorParameter·=·new·Set([1,·2,·3]);
+     80  80 │   class WithConstructor {
+     81     │ - → constructor(value·=·inConstructorParameter.includes(1))·{}
+         81 │ + → constructor(value·=·inConstructorParameter.has(1))·{}
+     82  82 │   }
+     83  83 │   
+  
+
+```
+
+```
+invalid.js:84:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    82 │ }
+    83 │ 
+  > 84 │ const inSetterParameter = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^^^^
+    85 │ const withSetter = {
+    86 │ 	set value(value = inSetterParameter.includes(1)) {},
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inSetterParameter to a Set.
+  
+     82  82 │   }
+     83  83 │   
+     84     │ - const·inSetterParameter·=·[1,·2,·3];
+         84 │ + const·inSetterParameter·=·new·Set([1,·2,·3]);
+     85  85 │   const withSetter = {
+     86     │ - → set·value(value·=·inSetterParameter.includes(1))·{},
+         86 │ + → set·value(value·=·inSetterParameter.has(1))·{},
+     87  87 │   };
+     88  88 │   
+  
+
+```
+
+```
+invalid.js:89:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    87 │ };
+    88 │ 
+  > 89 │ const parenthesizedReference = [1, 2, 3];
+       │       ^^^^^^^^^^^^^^^^^^^^^^
+    90 │ for (const element of (parenthesizedReference)) {}
+    91 │ function checkParenthesizedReference(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert parenthesizedReference to a Set.
+  
+     87  87 │   };
+     88  88 │   
+     89     │ - const·parenthesizedReference·=·[1,·2,·3];
+         89 │ + const·parenthesizedReference·=·new·Set([1,·2,·3]);
+     90  90 │   for (const element of (parenthesizedReference)) {}
+     91  91 │   function checkParenthesizedReference(value) {
+     92     │ - → return·(parenthesizedReference).includes(value)·||·((parenthesizedReference)).length;
+         92 │ + → return·(parenthesizedReference).has(value)·||·((parenthesizedReference)).size;
+     93  93 │   }
+     94  94 │   
+  
+
+```
+
+```
+invalid.js:95:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    93 │ }
+    94 │ 
+  > 95 │ const fromSpread = [...bar];
+       │       ^^^^^^^^^^
+    96 │ function checkFromSpread() {
+    97 │ 	return fromSpread.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fromSpread to a Set.
+  
+     93  93 │   }
+     94  94 │   
+     95     │ - const·fromSpread·=·[...bar];
+         95 │ + const·fromSpread·=·new·Set([...bar]);
+     96  96 │   function checkFromSpread() {
+     97     │ - → return·fromSpread.includes(1);
+         97 │ + → return·fromSpread.has(1);
+     98  98 │   }
+     99  99 │   bar.pop();
+  
+
+```
+
+```
+invalid.js:101:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     99 │ bar.pop();
+    100 │ 
+  > 101 │ const nested = [1, 2, 3];
+        │       ^^^^^^
+    102 │ function nestedCalls() {
+    103 │ 	const exists = nested.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert nested to a Set.
+  
+     99  99 │   bar.pop();
+    100 100 │   
+    101     │ - const·nested·=·[1,·2,·3];
+        101 │ + const·nested·=·new·Set([1,·2,·3]);
+    102 102 │   function nestedCalls() {
+    103     │ - → const·exists·=·nested.includes(1);
+        103 │ + → const·exists·=·nested.has(1);
+    104 104 │     function isExists(find) {
+    105     │ - → → return·nested.includes(find);
+        105 │ + → → return·nested.has(find);
+    106 106 │     }
+    107 107 │   }
+  
+
+```
+
+```
+invalid.js:110:8 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    109 │ function wrap() {
+  > 110 │ 	const shadowed = [1, 2, 3];
+        │ 	      ^^^^^^^^
+    111 │ 	function inner() {
+    112 │ 		return shadowed.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert shadowed to a Set.
+  
+    108 108 │   
+    109 109 │   function wrap() {
+    110     │ - → const·shadowed·=·[1,·2,·3];
+        110 │ + → const·shadowed·=·new·Set([1,·2,·3]);
+    111 111 │     function inner() {
+    112     │ - → → return·shadowed.includes(1);
+        112 │ + → → return·shadowed.has(1);
+    113 113 │     }
+    114 114 │   }
+  
+
+```
+
+```
+invalid.js:116:5 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    114 │ }
+    115 │ 
+  > 116 │ let letArray = [1, 2, 3];
+        │     ^^^^^^^^
+    117 │ function checkLet() {
+    118 │ 	return letArray.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert letArray to a Set.
+  
+    114 114 │   }
+    115 115 │   
+    116     │ - let·letArray·=·[1,·2,·3];
+        116 │ + let·letArray·=·new·Set([1,·2,·3]);
+    117 117 │   function checkLet() {
+    118     │ - → return·letArray.includes(1);
+        118 │ + → return·letArray.has(1);
+    119 119 │   }
+    120 120 │   
+  
+
+```
+
+```
+invalid.js:121:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    119 │ }
+    120 │ 
+  > 121 │ const usedInForOf = [1, 2, 3];
+        │       ^^^^^^^^^^^
+    122 │ for (const element of usedInForOf) {
+    123 │ 	console.log(element);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedInForOf to a Set.
+  
+    119 119 │   }
+    120 120 │   
+    121     │ - const·usedInForOf·=·[1,·2,·3];
+        121 │ + const·usedInForOf·=·new·Set([1,·2,·3]);
+    122 122 │   for (const element of usedInForOf) {
+    123 123 │     console.log(element);
+    124 124 │   }
+    125 125 │   function checkUsedInForOf(value) {
+    126     │ - → return·usedInForOf.includes(value);
+        126 │ + → return·usedInForOf.has(value);
+    127 127 │   }
+    128 128 │   
+  
+
+```
+
+```
+invalid.js:129:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    127 │ }
+    128 │ 
+  > 129 │ const usedInArraySpread = [1, 2, 3];
+        │       ^^^^^^^^^^^^^^^^^
+    130 │ const copy = [...usedInArraySpread];
+    131 │ function checkUsedInArraySpread(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedInArraySpread to a Set.
+  
+    127 127 │   }
+    128 128 │   
+    129     │ - const·usedInArraySpread·=·[1,·2,·3];
+        129 │ + const·usedInArraySpread·=·new·Set([1,·2,·3]);
+    130 130 │   const copy = [...usedInArraySpread];
+    131 131 │   function checkUsedInArraySpread(value) {
+    132     │ - → return·usedInArraySpread.includes(value);
+        132 │ + → return·usedInArraySpread.has(value);
+    133 133 │   }
+    134 134 │   
+  
+
+```
+
+```
+invalid.js:135:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    133 │ }
+    134 │ 
+  > 135 │ const usedInCallSpread = [1, 2, 3];
+        │       ^^^^^^^^^^^^^^^^
+    136 │ call(...usedInCallSpread);
+    137 │ function checkUsedInCallSpread(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedInCallSpread to a Set.
+  
+    133 133 │   }
+    134 134 │   
+    135     │ - const·usedInCallSpread·=·[1,·2,·3];
+        135 │ + const·usedInCallSpread·=·new·Set([1,·2,·3]);
+    136 136 │   call(...usedInCallSpread);
+    137 137 │   function checkUsedInCallSpread(value) {
+    138     │ - → return·usedInCallSpread.includes(value);
+        138 │ + → return·usedInCallSpread.has(value);
+    139 139 │   }
+    140 140 │   
+  
+
+```
+
+```
+invalid.js:141:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    139 │ }
+    140 │ 
+  > 141 │ const usedInNewSpread = [1, 2, 3];
+        │       ^^^^^^^^^^^^^^^
+    142 │ new Call(...usedInNewSpread);
+    143 │ function checkUsedInNewSpread(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedInNewSpread to a Set.
+  
+    139 139 │   }
+    140 140 │   
+    141     │ - const·usedInNewSpread·=·[1,·2,·3];
+        141 │ + const·usedInNewSpread·=·new·Set([1,·2,·3]);
+    142 142 │   new Call(...usedInNewSpread);
+    143 143 │   function checkUsedInNewSpread(value) {
+    144     │ - → return·usedInNewSpread.includes(value);
+        144 │ + → return·usedInNewSpread.has(value);
+    145 145 │   }
+    146 146 │   
+  
+
+```
+
+```
+invalid.js:147:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    145 │ }
+    146 │ 
+  > 147 │ const usedLength = [1, 2, 3];
+        │       ^^^^^^^^^^
+    148 │ const length = usedLength.length;
+    149 │ function checkUsedLength(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedLength to a Set.
+  
+    145 145 │   }
+    146 146 │   
+    147     │ - const·usedLength·=·[1,·2,·3];
+    148     │ - const·length·=·usedLength.length;
+        147 │ + const·usedLength·=·new·Set([1,·2,·3]);
+        148 │ + const·length·=·usedLength.size;
+    149 149 │   function checkUsedLength(value) {
+    150     │ - → return·usedLength.includes(value);
+        150 │ + → return·usedLength.has(value);
+    151 151 │   }
+    152 152 │   
+  
+
+```
+
+```
+invalid.js:153:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    151 │ }
+    152 │ 
+  > 153 │ const usedForEach = [1, 2, 3];
+        │       ^^^^^^^^^^^
+    154 │ usedForEach.forEach((element) => {
+    155 │ 	console.log(element);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert usedForEach to a Set.
+  
+    151 151 │   }
+    152 152 │   
+    153     │ - const·usedForEach·=·[1,·2,·3];
+        153 │ + const·usedForEach·=·new·Set([1,·2,·3]);
+    154 154 │   usedForEach.forEach((element) => {
+    155 155 │     console.log(element);
+    ······· │ 
+    157 157 │   usedForEach.forEach(element => console.log(element));
+    158 158 │   function checkUsedForEach(value) {
+    159     │ - → return·usedForEach.includes(value);
+        159 │ + → return·usedForEach.has(value);
+    160 160 │   }
+    161 161 │   
+  
+
+```
+
+```
+invalid.js:162:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    160 │ }
+    161 │ 
+  > 162 │ const uniqueValues = ["a", "b", 'c', `d`, 1, 0x2, -3, 4n, true, false, null, undefined];
+        │       ^^^^^^^^^^^^
+    163 │ for (const element of uniqueValues) {}
+    164 │ function checkUniqueValues(value) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert uniqueValues to a Set.
+  
+    160 160 │   }
+    161 161 │   
+    162     │ - const·uniqueValues·=·["a",·"b",·'c',·`d`,·1,·0x2,·-3,·4n,·true,·false,·null,·undefined];
+        162 │ + const·uniqueValues·=·new·Set(["a",·"b",·'c',·`d`,·1,·0x2,·-3,·4n,·true,·false,·null,·undefined]);
+    163 163 │   for (const element of uniqueValues) {}
+    164 164 │   function checkUniqueValues(value) {
+    165     │ - → return·uniqueValues.includes(value);
+        165 │ + → return·uniqueValues.has(value);
+    166 166 │   }
+    167 167 │   
+  
+
+```
+
+```
+invalid.js:168:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    166 │ }
+    167 │ 
+  > 168 │ const arrayCall = Array(1, 2);
+        │       ^^^^^^^^^
+    169 │ function checkArrayCall() {
+    170 │ 	return arrayCall.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayCall to a Set.
+  
+    166 166 │   }
+    167 167 │   
+    168     │ - const·arrayCall·=·Array(1,·2);
+        168 │ + const·arrayCall·=·new·Set(Array(1,·2));
+    169 169 │   function checkArrayCall() {
+    170     │ - → return·arrayCall.includes(1);
+        170 │ + → return·arrayCall.has(1);
+    171 171 │   }
+    172 172 │   
+  
+
+```
+
+```
+invalid.js:173:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    171 │ }
+    172 │ 
+  > 173 │ const arrayNew = new Array(1, 2);
+        │       ^^^^^^^^
+    174 │ function checkArrayNew() {
+    175 │ 	return arrayNew.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayNew to a Set.
+  
+    171 171 │   }
+    172 172 │   
+    173     │ - const·arrayNew·=·new·Array(1,·2);
+        173 │ + const·arrayNew·=·new·Set(new·Array(1,·2));
+    174 174 │   function checkArrayNew() {
+    175     │ - → return·arrayNew.includes(1);
+        175 │ + → return·arrayNew.has(1);
+    176 176 │   }
+    177 177 │   
+  
+
+```
+
+```
+invalid.js:178:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    176 │ }
+    177 │ 
+  > 178 │ const arrayFrom = Array.from({ length: 1 }, (_, index) => index);
+        │       ^^^^^^^^^
+    179 │ function checkArrayFrom() {
+    180 │ 	return arrayFrom.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayFrom to a Set.
+  
+    176 176 │   }
+    177 177 │   
+    178     │ - const·arrayFrom·=·Array.from({·length:·1·},·(_,·index)·=>·index);
+        178 │ + const·arrayFrom·=·new·Set(Array.from({·length:·1·},·(_,·index)·=>·index));
+    179 179 │   function checkArrayFrom() {
+    180     │ - → return·arrayFrom.includes(1);
+        180 │ + → return·arrayFrom.has(1);
+    181 181 │   }
+    182 182 │   
+  
+
+```
+
+```
+invalid.js:183:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    181 │ }
+    182 │ 
+  > 183 │ const arrayOf = Array.of(1, 2);
+        │       ^^^^^^^
+    184 │ function checkArrayOf() {
+    185 │ 	return arrayOf.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayOf to a Set.
+  
+    181 181 │   }
+    182 182 │   
+    183     │ - const·arrayOf·=·Array.of(1,·2);
+        183 │ + const·arrayOf·=·new·Set(Array.of(1,·2));
+    184 184 │   function checkArrayOf() {
+    185     │ - → return·arrayOf.includes(1);
+        185 │ + → return·arrayOf.has(1);
+    186 186 │   }
+    187 187 │   
+  
+
+```
+
+```
+invalid.js:188:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    186 │ }
+    187 │ 
+  > 188 │ const copyWithin = bar.copyWithin();
+        │       ^^^^^^^^^^
+    189 │ const fill = bar.fill();
+    190 │ const filter = bar.filter();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert copyWithin to a Set.
+  
+    186 186 │   }
+    187 187 │   
+    188     │ - const·copyWithin·=·bar.copyWithin();
+        188 │ + const·copyWithin·=·new·Set(bar.copyWithin());
+    189 189 │   const fill = bar.fill();
+    190 190 │   const filter = bar.filter();
+    ······· │ 
+    203 203 │   function checkMethods() {
+    204 204 │     return (
+    205     │ - → → copyWithin.includes(1)·||
+        205 │ + → → copyWithin.has(1)·||
+    206 206 │       fill.includes(1) ||
+    207 207 │       filter.includes(1) ||
+  
+
+```
+
+```
+invalid.js:189:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    188 │ const copyWithin = bar.copyWithin();
+  > 189 │ const fill = bar.fill();
+        │       ^^^^
+    190 │ const filter = bar.filter();
+    191 │ const flat = bar.flat();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fill to a Set.
+  
+    187 187 │   
+    188 188 │   const copyWithin = bar.copyWithin();
+    189     │ - const·fill·=·bar.fill();
+        189 │ + const·fill·=·new·Set(bar.fill());
+    190 190 │   const filter = bar.filter();
+    191 191 │   const flat = bar.flat();
+    ······· │ 
+    204 204 │     return (
+    205 205 │       copyWithin.includes(1) ||
+    206     │ - → → fill.includes(1)·||
+        206 │ + → → fill.has(1)·||
+    207 207 │       filter.includes(1) ||
+    208 208 │       flat.includes(1) ||
+  
+
+```
+
+```
+invalid.js:190:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    188 │ const copyWithin = bar.copyWithin();
+    189 │ const fill = bar.fill();
+  > 190 │ const filter = bar.filter();
+        │       ^^^^^^
+    191 │ const flat = bar.flat();
+    192 │ const flatMap = bar.flatMap();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert filter to a Set.
+  
+    188 188 │   const copyWithin = bar.copyWithin();
+    189 189 │   const fill = bar.fill();
+    190     │ - const·filter·=·bar.filter();
+        190 │ + const·filter·=·new·Set(bar.filter());
+    191 191 │   const flat = bar.flat();
+    192 192 │   const flatMap = bar.flatMap();
+    ······· │ 
+    205 205 │       copyWithin.includes(1) ||
+    206 206 │       fill.includes(1) ||
+    207     │ - → → filter.includes(1)·||
+        207 │ + → → filter.has(1)·||
+    208 208 │       flat.includes(1) ||
+    209 209 │       flatMap.includes(1) ||
+  
+
+```
+
+```
+invalid.js:191:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    189 │ const fill = bar.fill();
+    190 │ const filter = bar.filter();
+  > 191 │ const flat = bar.flat();
+        │       ^^^^
+    192 │ const flatMap = bar.flatMap();
+    193 │ const map = bar.map();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert flat to a Set.
+  
+    189 189 │   const fill = bar.fill();
+    190 190 │   const filter = bar.filter();
+    191     │ - const·flat·=·bar.flat();
+        191 │ + const·flat·=·new·Set(bar.flat());
+    192 192 │   const flatMap = bar.flatMap();
+    193 193 │   const map = bar.map();
+    ······· │ 
+    206 206 │       fill.includes(1) ||
+    207 207 │       filter.includes(1) ||
+    208     │ - → → flat.includes(1)·||
+        208 │ + → → flat.has(1)·||
+    209 209 │       flatMap.includes(1) ||
+    210 210 │       map.includes(1) ||
+  
+
+```
+
+```
+invalid.js:192:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    190 │ const filter = bar.filter();
+    191 │ const flat = bar.flat();
+  > 192 │ const flatMap = bar.flatMap();
+        │       ^^^^^^^
+    193 │ const map = bar.map();
+    194 │ const reverse = bar.reverse();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert flatMap to a Set.
+  
+    190 190 │   const filter = bar.filter();
+    191 191 │   const flat = bar.flat();
+    192     │ - const·flatMap·=·bar.flatMap();
+        192 │ + const·flatMap·=·new·Set(bar.flatMap());
+    193 193 │   const map = bar.map();
+    194 194 │   const reverse = bar.reverse();
+    ······· │ 
+    207 207 │       filter.includes(1) ||
+    208 208 │       flat.includes(1) ||
+    209     │ - → → flatMap.includes(1)·||
+        209 │ + → → flatMap.has(1)·||
+    210 210 │       map.includes(1) ||
+    211 211 │       reverse.includes(1) ||
+  
+
+```
+
+```
+invalid.js:193:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    191 │ const flat = bar.flat();
+    192 │ const flatMap = bar.flatMap();
+  > 193 │ const map = bar.map();
+        │       ^^^
+    194 │ const reverse = bar.reverse();
+    195 │ const sort = bar.sort();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert map to a Set.
+  
+    191 191 │   const flat = bar.flat();
+    192 192 │   const flatMap = bar.flatMap();
+    193     │ - const·map·=·bar.map();
+        193 │ + const·map·=·new·Set(bar.map());
+    194 194 │   const reverse = bar.reverse();
+    195 195 │   const sort = bar.sort();
+    ······· │ 
+    208 208 │       flat.includes(1) ||
+    209 209 │       flatMap.includes(1) ||
+    210     │ - → → map.includes(1)·||
+        210 │ + → → map.has(1)·||
+    211 211 │       reverse.includes(1) ||
+    212 212 │       sort.includes(1) ||
+  
+
+```
+
+```
+invalid.js:194:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    192 │ const flatMap = bar.flatMap();
+    193 │ const map = bar.map();
+  > 194 │ const reverse = bar.reverse();
+        │       ^^^^^^^
+    195 │ const sort = bar.sort();
+    196 │ const splice = bar.splice();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert reverse to a Set.
+  
+    192 192 │   const flatMap = bar.flatMap();
+    193 193 │   const map = bar.map();
+    194     │ - const·reverse·=·bar.reverse();
+        194 │ + const·reverse·=·new·Set(bar.reverse());
+    195 195 │   const sort = bar.sort();
+    196 196 │   const splice = bar.splice();
+    ······· │ 
+    209 209 │       flatMap.includes(1) ||
+    210 210 │       map.includes(1) ||
+    211     │ - → → reverse.includes(1)·||
+        211 │ + → → reverse.has(1)·||
+    212 212 │       sort.includes(1) ||
+    213 213 │       splice.includes(1) ||
+  
+
+```
+
+```
+invalid.js:195:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    193 │ const map = bar.map();
+    194 │ const reverse = bar.reverse();
+  > 195 │ const sort = bar.sort();
+        │       ^^^^
+    196 │ const splice = bar.splice();
+    197 │ const split = bar.split();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert sort to a Set.
+  
+    193 193 │   const map = bar.map();
+    194 194 │   const reverse = bar.reverse();
+    195     │ - const·sort·=·bar.sort();
+        195 │ + const·sort·=·new·Set(bar.sort());
+    196 196 │   const splice = bar.splice();
+    197 197 │   const split = bar.split();
+    ······· │ 
+    210 210 │       map.includes(1) ||
+    211 211 │       reverse.includes(1) ||
+    212     │ - → → sort.includes(1)·||
+        212 │ + → → sort.has(1)·||
+    213 213 │       splice.includes(1) ||
+    214 214 │       split.includes(1) ||
+  
+
+```
+
+```
+invalid.js:196:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    194 │ const reverse = bar.reverse();
+    195 │ const sort = bar.sort();
+  > 196 │ const splice = bar.splice();
+        │       ^^^^^^
+    197 │ const split = bar.split();
+    198 │ const toArray = bar.toArray();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert splice to a Set.
+  
+    194 194 │   const reverse = bar.reverse();
+    195 195 │   const sort = bar.sort();
+    196     │ - const·splice·=·bar.splice();
+        196 │ + const·splice·=·new·Set(bar.splice());
+    197 197 │   const split = bar.split();
+    198 198 │   const toArray = bar.toArray();
+    ······· │ 
+    211 211 │       reverse.includes(1) ||
+    212 212 │       sort.includes(1) ||
+    213     │ - → → splice.includes(1)·||
+        213 │ + → → splice.has(1)·||
+    214 214 │       split.includes(1) ||
+    215 215 │       toArray.includes(1) ||
+  
+
+```
+
+```
+invalid.js:197:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    195 │ const sort = bar.sort();
+    196 │ const splice = bar.splice();
+  > 197 │ const split = bar.split();
+        │       ^^^^^
+    198 │ const toArray = bar.toArray();
+    199 │ const toReversed = bar.toReversed();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert split to a Set.
+  
+    195 195 │   const sort = bar.sort();
+    196 196 │   const splice = bar.splice();
+    197     │ - const·split·=·bar.split();
+        197 │ + const·split·=·new·Set(bar.split());
+    198 198 │   const toArray = bar.toArray();
+    199 199 │   const toReversed = bar.toReversed();
+    ······· │ 
+    212 212 │       sort.includes(1) ||
+    213 213 │       splice.includes(1) ||
+    214     │ - → → split.includes(1)·||
+        214 │ + → → split.has(1)·||
+    215 215 │       toArray.includes(1) ||
+    216 216 │       toReversed.includes(1) ||
+  
+
+```
+
+```
+invalid.js:198:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    196 │ const splice = bar.splice();
+    197 │ const split = bar.split();
+  > 198 │ const toArray = bar.toArray();
+        │       ^^^^^^^
+    199 │ const toReversed = bar.toReversed();
+    200 │ const toSorted = bar.toSorted();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert toArray to a Set.
+  
+    196 196 │   const splice = bar.splice();
+    197 197 │   const split = bar.split();
+    198     │ - const·toArray·=·bar.toArray();
+        198 │ + const·toArray·=·new·Set(bar.toArray());
+    199 199 │   const toReversed = bar.toReversed();
+    200 200 │   const toSorted = bar.toSorted();
+    ······· │ 
+    213 213 │       splice.includes(1) ||
+    214 214 │       split.includes(1) ||
+    215     │ - → → toArray.includes(1)·||
+        215 │ + → → toArray.has(1)·||
+    216 216 │       toReversed.includes(1) ||
+    217 217 │       toSorted.includes(1) ||
+  
+
+```
+
+```
+invalid.js:199:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    197 │ const split = bar.split();
+    198 │ const toArray = bar.toArray();
+  > 199 │ const toReversed = bar.toReversed();
+        │       ^^^^^^^^^^
+    200 │ const toSorted = bar.toSorted();
+    201 │ const toSpliced = bar.toSpliced();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert toReversed to a Set.
+  
+    197 197 │   const split = bar.split();
+    198 198 │   const toArray = bar.toArray();
+    199     │ - const·toReversed·=·bar.toReversed();
+        199 │ + const·toReversed·=·new·Set(bar.toReversed());
+    200 200 │   const toSorted = bar.toSorted();
+    201 201 │   const toSpliced = bar.toSpliced();
+    ······· │ 
+    214 214 │       split.includes(1) ||
+    215 215 │       toArray.includes(1) ||
+    216     │ - → → toReversed.includes(1)·||
+        216 │ + → → toReversed.has(1)·||
+    217 217 │       toSorted.includes(1) ||
+    218 218 │       toSpliced.includes(1) ||
+  
+
+```
+
+```
+invalid.js:200:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    198 │ const toArray = bar.toArray();
+    199 │ const toReversed = bar.toReversed();
+  > 200 │ const toSorted = bar.toSorted();
+        │       ^^^^^^^^
+    201 │ const toSpliced = bar.toSpliced();
+    202 │ const withMethod = bar.with();
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert toSorted to a Set.
+  
+    198 198 │   const toArray = bar.toArray();
+    199 199 │   const toReversed = bar.toReversed();
+    200     │ - const·toSorted·=·bar.toSorted();
+        200 │ + const·toSorted·=·new·Set(bar.toSorted());
+    201 201 │   const toSpliced = bar.toSpliced();
+    202 202 │   const withMethod = bar.with();
+    ······· │ 
+    215 215 │       toArray.includes(1) ||
+    216 216 │       toReversed.includes(1) ||
+    217     │ - → → toSorted.includes(1)·||
+        217 │ + → → toSorted.has(1)·||
+    218 218 │       toSpliced.includes(1) ||
+    219 219 │       withMethod.includes(1)
+  
+
+```
+
+```
+invalid.js:201:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    199 │ const toReversed = bar.toReversed();
+    200 │ const toSorted = bar.toSorted();
+  > 201 │ const toSpliced = bar.toSpliced();
+        │       ^^^^^^^^^
+    202 │ const withMethod = bar.with();
+    203 │ function checkMethods() {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert toSpliced to a Set.
+  
+    199 199 │   const toReversed = bar.toReversed();
+    200 200 │   const toSorted = bar.toSorted();
+    201     │ - const·toSpliced·=·bar.toSpliced();
+        201 │ + const·toSpliced·=·new·Set(bar.toSpliced());
+    202 202 │   const withMethod = bar.with();
+    203 203 │   function checkMethods() {
+    ······· │ 
+    216 216 │       toReversed.includes(1) ||
+    217 217 │       toSorted.includes(1) ||
+    218     │ - → → toSpliced.includes(1)·||
+        218 │ + → → toSpliced.has(1)·||
+    219 219 │       withMethod.includes(1)
+    220 220 │     );
+  
+
+```
+
+```
+invalid.js:202:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    200 │ const toSorted = bar.toSorted();
+    201 │ const toSpliced = bar.toSpliced();
+  > 202 │ const withMethod = bar.with();
+        │       ^^^^^^^^^^
+    203 │ function checkMethods() {
+    204 │ 	return (
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert withMethod to a Set.
+  
+    200 200 │   const toSorted = bar.toSorted();
+    201 201 │   const toSpliced = bar.toSpliced();
+    202     │ - const·withMethod·=·bar.with();
+        202 │ + const·withMethod·=·new·Set(bar.with());
+    203 203 │   function checkMethods() {
+    204 204 │     return (
+    ······· │ 
+    217 217 │       toSorted.includes(1) ||
+    218 218 │       toSpliced.includes(1) ||
+    219     │ - → → withMethod.includes(1)
+        219 │ + → → withMethod.has(1)
+    220 220 │     );
+    221 221 │   }
+  
+
+```
+
+```
+invalid.js:223:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    221 │ }
+    222 │ 
+  > 223 │ const sliceOfArray = [1, 2, 3].slice();
+        │       ^^^^^^^^^^^^
+    224 │ sliceOfArray.includes(1) || sliceOfArray.includes(2);
+    225 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert sliceOfArray to a Set.
+  
+    221 221 │   }
+    222 222 │   
+    223     │ - const·sliceOfArray·=·[1,·2,·3].slice();
+    224     │ - sliceOfArray.includes(1)·||·sliceOfArray.includes(2);
+        223 │ + const·sliceOfArray·=·new·Set([1,·2,·3].slice());
+        224 │ + sliceOfArray.has(1)·||·sliceOfArray.has(2);
+    225 225 │   
+    226 226 │   const concatOfArray = [1, 2, 3].concat(4);
+  
+
+```
+
+```
+invalid.js:226:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    224 │ sliceOfArray.includes(1) || sliceOfArray.includes(2);
+    225 │ 
+  > 226 │ const concatOfArray = [1, 2, 3].concat(4);
+        │       ^^^^^^^^^^^^^
+    227 │ concatOfArray.includes(1) || concatOfArray.includes(2);
+    228 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert concatOfArray to a Set.
+  
+    224 224 │   sliceOfArray.includes(1) || sliceOfArray.includes(2);
+    225 225 │   
+    226     │ - const·concatOfArray·=·[1,·2,·3].concat(4);
+    227     │ - concatOfArray.includes(1)·||·concatOfArray.includes(2);
+        226 │ + const·concatOfArray·=·new·Set([1,·2,·3].concat(4));
+        227 │ + concatOfArray.has(1)·||·concatOfArray.has(2);
+    228 228 │   
+    229 229 │   const items = [1, 2, 3];
+  
+
+```
+
+```
+invalid.js:230:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    229 │ const items = [1, 2, 3];
+  > 230 │ const sliceOfVariable = items.slice();
+        │       ^^^^^^^^^^^^^^^
+    231 │ sliceOfVariable.includes(1) || sliceOfVariable.includes(2);
+    232 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert sliceOfVariable to a Set.
+  
+    228 228 │   
+    229 229 │   const items = [1, 2, 3];
+    230     │ - const·sliceOfVariable·=·items.slice();
+    231     │ - sliceOfVariable.includes(1)·||·sliceOfVariable.includes(2);
+        230 │ + const·sliceOfVariable·=·new·Set(items.slice());
+        231 │ + sliceOfVariable.has(1)·||·sliceOfVariable.has(2);
+    232 232 │   
+    233 233 │   const chained = [1, 2, 3].slice(1).concat(4);
+  
+
+```
+
+```
+invalid.js:233:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    231 │ sliceOfVariable.includes(1) || sliceOfVariable.includes(2);
+    232 │ 
+  > 233 │ const chained = [1, 2, 3].slice(1).concat(4);
+        │       ^^^^^^^
+    234 │ chained.includes(1) || chained.includes(2);
+    235 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert chained to a Set.
+  
+    231 231 │   sliceOfVariable.includes(1) || sliceOfVariable.includes(2);
+    232 232 │   
+    233     │ - const·chained·=·[1,·2,·3].slice(1).concat(4);
+    234     │ - chained.includes(1)·||·chained.includes(2);
+        233 │ + const·chained·=·new·Set([1,·2,·3].slice(1).concat(4));
+        234 │ + chained.has(1)·||·chained.has(2);
+    235 235 │   
+    236 236 │   const wrapped = _([1, 2, 3]);
+  
+
+```
+
+```
+invalid.js:237:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    236 │ const wrapped = _([1, 2, 3]);
+  > 237 │ const mapOfWrapped = wrapped.map((value) => value);
+        │       ^^^^^^^^^^^^
+    238 │ function checkMapOfWrapped() {
+    239 │ 	return mapOfWrapped.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert mapOfWrapped to a Set.
+  
+    235 235 │   
+    236 236 │   const wrapped = _([1, 2, 3]);
+    237     │ - const·mapOfWrapped·=·wrapped.map((value)·=>·value);
+        237 │ + const·mapOfWrapped·=·new·Set(wrapped.map((value)·=>·value));
+    238 238 │   function checkMapOfWrapped() {
+    239     │ - → return·mapOfWrapped.includes(1);
+        239 │ + → return·mapOfWrapped.has(1);
+    240 240 │   }
+    241 241 │   
+  
+
+```
+
+```
+invalid.js:242:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    240 │ }
+    241 │ 
+  > 242 │ const withComments = /* before */ [1, 2, 3] /* after */;
+        │       ^^^^^^^^^^^^
+    243 │ function checkWithComments() {
+    244 │ 	return withComments /* object */ . /* dot */ includes /* name */ (1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert withComments to a Set.
+  
+    240 240 │   }
+    241 241 │   
+    242     │ - const·withComments·=·/*·before·*/·[1,·2,·3]·/*·after·*/;
+        242 │ + const·withComments·=·/*·before·*/·new·Set([1,·2,·3])·/*·after·*/;
+    243 243 │   function checkWithComments() {
+    244     │ - → return·withComments·/*·object·*/·.·/*·dot·*/·includes·/*·name·*/·(1);
+        244 │ + → return·withComments·/*·object·*/·.·/*·dot·*/·has·/*·name·*/·(1);
+    245 245 │   }
+    246 246 │   
+  
+
+```
+
+```
+invalid.js:247:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    245 │ }
+    246 │ 
+  > 247 │ const parenthesized = ([1, 2, 3]);
+        │       ^^^^^^^^^^^^^
+    248 │ function checkParenthesized() {
+    249 │ 	return parenthesized.includes(1);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert parenthesized to a Set.
+  
+    245 245 │   }
+    246 246 │   
+    247     │ - const·parenthesized·=·([1,·2,·3]);
+        247 │ + const·parenthesized·=·new·Set(([1,·2,·3]));
+    248 248 │   function checkParenthesized() {
+    249     │ - → return·parenthesized.includes(1);
+        249 │ + → return·parenthesized.has(1);
+    250 250 │   }
+    251 251 │   
+  
+
+```
+
+```
+invalid.js:254:8 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    252 │ // The fix isn't offered because `Set` refers to a local variable.
+    253 │ function localSet(Set) {
+  > 254 │ 	const withLocalSet = [1, 2, 3];
+        │ 	      ^^^^^^^^^^^^
+    255 │ 	return () => withLocalSet.includes(1);
+    256 │ }
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

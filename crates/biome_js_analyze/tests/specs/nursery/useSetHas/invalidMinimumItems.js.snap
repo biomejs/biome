@@ -1,0 +1,405 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidMinimumItems.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+const literal = [1, 2, 3, 4, 5];
+const arrayOf = Array.of(1, 2, 3, 4, 5);
+const fromLength = Array.from({ length: 5 }, (_, index) => index);
+const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+const fromArray = Array.from([1, 2, 3, 4, 5]);
+const fromString = Array.from("hello");
+const arrayCall = Array(5);
+const arrayCallItems = Array(1, 2, 3, 4, 5);
+const arrayNew = new Array(5);
+const arrayNewItems = new Array(1, 2, 3, 4, 5);
+
+function check() {
+	return (
+		literal.includes(1) ||
+		arrayOf.includes(1) ||
+		fromLength.includes(1) ||
+		fromQuotedLength.includes(1) ||
+		fromArray.includes(1) ||
+		fromString.includes("h") ||
+		arrayCall.includes(1) ||
+		arrayCallItems.includes(1) ||
+		arrayNew.includes(1) ||
+		arrayNewItems.includes(1)
+	);
+}
+
+```
+
+# Diagnostics
+```
+invalidMinimumItems.js:3:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ const literal = [1, 2, 3, 4, 5];
+      │       ^^^^^^^
+    4 │ const arrayOf = Array.of(1, 2, 3, 4, 5);
+    5 │ const fromLength = Array.from({ length: 5 }, (_, index) => index);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert literal to a Set.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   
+     3    │ - const·literal·=·[1,·2,·3,·4,·5];
+        3 │ + const·literal·=·new·Set([1,·2,·3,·4,·5]);
+     4  4 │   const arrayOf = Array.of(1, 2, 3, 4, 5);
+     5  5 │   const fromLength = Array.from({ length: 5 }, (_, index) => index);
+    ····· │ 
+    14 14 │   function check() {
+    15 15 │     return (
+    16    │ - → → literal.includes(1)·||
+       16 │ + → → literal.has(1)·||
+    17 17 │       arrayOf.includes(1) ||
+    18 18 │       fromLength.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:4:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    3 │ const literal = [1, 2, 3, 4, 5];
+  > 4 │ const arrayOf = Array.of(1, 2, 3, 4, 5);
+      │       ^^^^^^^
+    5 │ const fromLength = Array.from({ length: 5 }, (_, index) => index);
+    6 │ const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayOf to a Set.
+  
+     2  2 │   
+     3  3 │   const literal = [1, 2, 3, 4, 5];
+     4    │ - const·arrayOf·=·Array.of(1,·2,·3,·4,·5);
+        4 │ + const·arrayOf·=·new·Set(Array.of(1,·2,·3,·4,·5));
+     5  5 │   const fromLength = Array.from({ length: 5 }, (_, index) => index);
+     6  6 │   const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+    ····· │ 
+    15 15 │     return (
+    16 16 │       literal.includes(1) ||
+    17    │ - → → arrayOf.includes(1)·||
+       17 │ + → → arrayOf.has(1)·||
+    18 18 │       fromLength.includes(1) ||
+    19 19 │       fromQuotedLength.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:5:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    3 │ const literal = [1, 2, 3, 4, 5];
+    4 │ const arrayOf = Array.of(1, 2, 3, 4, 5);
+  > 5 │ const fromLength = Array.from({ length: 5 }, (_, index) => index);
+      │       ^^^^^^^^^^
+    6 │ const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+    7 │ const fromArray = Array.from([1, 2, 3, 4, 5]);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fromLength to a Set.
+  
+     3  3 │   const literal = [1, 2, 3, 4, 5];
+     4  4 │   const arrayOf = Array.of(1, 2, 3, 4, 5);
+     5    │ - const·fromLength·=·Array.from({·length:·5·},·(_,·index)·=>·index);
+        5 │ + const·fromLength·=·new·Set(Array.from({·length:·5·},·(_,·index)·=>·index));
+     6  6 │   const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+     7  7 │   const fromArray = Array.from([1, 2, 3, 4, 5]);
+    ····· │ 
+    16 16 │       literal.includes(1) ||
+    17 17 │       arrayOf.includes(1) ||
+    18    │ - → → fromLength.includes(1)·||
+       18 │ + → → fromLength.has(1)·||
+    19 19 │       fromQuotedLength.includes(1) ||
+    20 20 │       fromArray.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:6:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    4 │ const arrayOf = Array.of(1, 2, 3, 4, 5);
+    5 │ const fromLength = Array.from({ length: 5 }, (_, index) => index);
+  > 6 │ const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+      │       ^^^^^^^^^^^^^^^^
+    7 │ const fromArray = Array.from([1, 2, 3, 4, 5]);
+    8 │ const fromString = Array.from("hello");
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fromQuotedLength to a Set.
+  
+     4  4 │   const arrayOf = Array.of(1, 2, 3, 4, 5);
+     5  5 │   const fromLength = Array.from({ length: 5 }, (_, index) => index);
+     6    │ - const·fromQuotedLength·=·Array.from({·"length":·5·},·(_,·index)·=>·index);
+        6 │ + const·fromQuotedLength·=·new·Set(Array.from({·"length":·5·},·(_,·index)·=>·index));
+     7  7 │   const fromArray = Array.from([1, 2, 3, 4, 5]);
+     8  8 │   const fromString = Array.from("hello");
+    ····· │ 
+    17 17 │       arrayOf.includes(1) ||
+    18 18 │       fromLength.includes(1) ||
+    19    │ - → → fromQuotedLength.includes(1)·||
+       19 │ + → → fromQuotedLength.has(1)·||
+    20 20 │       fromArray.includes(1) ||
+    21 21 │       fromString.includes("h") ||
+  
+
+```
+
+```
+invalidMinimumItems.js:7:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    5 │ const fromLength = Array.from({ length: 5 }, (_, index) => index);
+    6 │ const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+  > 7 │ const fromArray = Array.from([1, 2, 3, 4, 5]);
+      │       ^^^^^^^^^
+    8 │ const fromString = Array.from("hello");
+    9 │ const arrayCall = Array(5);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fromArray to a Set.
+  
+     5  5 │   const fromLength = Array.from({ length: 5 }, (_, index) => index);
+     6  6 │   const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+     7    │ - const·fromArray·=·Array.from([1,·2,·3,·4,·5]);
+        7 │ + const·fromArray·=·new·Set(Array.from([1,·2,·3,·4,·5]));
+     8  8 │   const fromString = Array.from("hello");
+     9  9 │   const arrayCall = Array(5);
+    ····· │ 
+    18 18 │       fromLength.includes(1) ||
+    19 19 │       fromQuotedLength.includes(1) ||
+    20    │ - → → fromArray.includes(1)·||
+       20 │ + → → fromArray.has(1)·||
+    21 21 │       fromString.includes("h") ||
+    22 22 │       arrayCall.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:8:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     6 │ const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+     7 │ const fromArray = Array.from([1, 2, 3, 4, 5]);
+   > 8 │ const fromString = Array.from("hello");
+       │       ^^^^^^^^^^
+     9 │ const arrayCall = Array(5);
+    10 │ const arrayCallItems = Array(1, 2, 3, 4, 5);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert fromString to a Set.
+  
+     6  6 │   const fromQuotedLength = Array.from({ "length": 5 }, (_, index) => index);
+     7  7 │   const fromArray = Array.from([1, 2, 3, 4, 5]);
+     8    │ - const·fromString·=·Array.from("hello");
+        8 │ + const·fromString·=·new·Set(Array.from("hello"));
+     9  9 │   const arrayCall = Array(5);
+    10 10 │   const arrayCallItems = Array(1, 2, 3, 4, 5);
+    ····· │ 
+    19 19 │       fromQuotedLength.includes(1) ||
+    20 20 │       fromArray.includes(1) ||
+    21    │ - → → fromString.includes("h")·||
+       21 │ + → → fromString.has("h")·||
+    22 22 │       arrayCall.includes(1) ||
+    23 23 │       arrayCallItems.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:9:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     7 │ const fromArray = Array.from([1, 2, 3, 4, 5]);
+     8 │ const fromString = Array.from("hello");
+   > 9 │ const arrayCall = Array(5);
+       │       ^^^^^^^^^
+    10 │ const arrayCallItems = Array(1, 2, 3, 4, 5);
+    11 │ const arrayNew = new Array(5);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayCall to a Set.
+  
+     7  7 │   const fromArray = Array.from([1, 2, 3, 4, 5]);
+     8  8 │   const fromString = Array.from("hello");
+     9    │ - const·arrayCall·=·Array(5);
+        9 │ + const·arrayCall·=·new·Set(Array(5));
+    10 10 │   const arrayCallItems = Array(1, 2, 3, 4, 5);
+    11 11 │   const arrayNew = new Array(5);
+    ····· │ 
+    20 20 │       fromArray.includes(1) ||
+    21 21 │       fromString.includes("h") ||
+    22    │ - → → arrayCall.includes(1)·||
+       22 │ + → → arrayCall.has(1)·||
+    23 23 │       arrayCallItems.includes(1) ||
+    24 24 │       arrayNew.includes(1) ||
+  
+
+```
+
+```
+invalidMinimumItems.js:10:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     8 │ const fromString = Array.from("hello");
+     9 │ const arrayCall = Array(5);
+  > 10 │ const arrayCallItems = Array(1, 2, 3, 4, 5);
+       │       ^^^^^^^^^^^^^^
+    11 │ const arrayNew = new Array(5);
+    12 │ const arrayNewItems = new Array(1, 2, 3, 4, 5);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayCallItems to a Set.
+  
+     8  8 │   const fromString = Array.from("hello");
+     9  9 │   const arrayCall = Array(5);
+    10    │ - const·arrayCallItems·=·Array(1,·2,·3,·4,·5);
+       10 │ + const·arrayCallItems·=·new·Set(Array(1,·2,·3,·4,·5));
+    11 11 │   const arrayNew = new Array(5);
+    12 12 │   const arrayNewItems = new Array(1, 2, 3, 4, 5);
+    ····· │ 
+    21 21 │       fromString.includes("h") ||
+    22 22 │       arrayCall.includes(1) ||
+    23    │ - → → arrayCallItems.includes(1)·||
+       23 │ + → → arrayCallItems.has(1)·||
+    24 24 │       arrayNew.includes(1) ||
+    25 25 │       arrayNewItems.includes(1)
+  
+
+```
+
+```
+invalidMinimumItems.js:11:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+     9 │ const arrayCall = Array(5);
+    10 │ const arrayCallItems = Array(1, 2, 3, 4, 5);
+  > 11 │ const arrayNew = new Array(5);
+       │       ^^^^^^^^
+    12 │ const arrayNewItems = new Array(1, 2, 3, 4, 5);
+    13 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayNew to a Set.
+  
+     9  9 │   const arrayCall = Array(5);
+    10 10 │   const arrayCallItems = Array(1, 2, 3, 4, 5);
+    11    │ - const·arrayNew·=·new·Array(5);
+       11 │ + const·arrayNew·=·new·Set(new·Array(5));
+    12 12 │   const arrayNewItems = new Array(1, 2, 3, 4, 5);
+    13 13 │   
+    ····· │ 
+    22 22 │       arrayCall.includes(1) ||
+    23 23 │       arrayCallItems.includes(1) ||
+    24    │ - → → arrayNew.includes(1)·||
+       24 │ + → → arrayNew.has(1)·||
+    25 25 │       arrayNewItems.includes(1)
+    26 26 │     );
+  
+
+```
+
+```
+invalidMinimumItems.js:12:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    10 │ const arrayCallItems = Array(1, 2, 3, 4, 5);
+    11 │ const arrayNew = new Array(5);
+  > 12 │ const arrayNewItems = new Array(1, 2, 3, 4, 5);
+       │       ^^^^^^^^^^^^^
+    13 │ 
+    14 │ function check() {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert arrayNewItems to a Set.
+  
+    10 10 │   const arrayCallItems = Array(1, 2, 3, 4, 5);
+    11 11 │   const arrayNew = new Array(5);
+    12    │ - const·arrayNewItems·=·new·Array(1,·2,·3,·4,·5);
+       12 │ + const·arrayNewItems·=·new·Set(new·Array(1,·2,·3,·4,·5));
+    13 13 │   
+    14 14 │   function check() {
+    ····· │ 
+    23 23 │       arrayCallItems.includes(1) ||
+    24 24 │       arrayNew.includes(1) ||
+    25    │ - → → arrayNewItems.includes(1)
+       25 │ + → → arrayNewItems.has(1)
+    26 26 │     );
+    27 27 │   }
+  
+
+```
