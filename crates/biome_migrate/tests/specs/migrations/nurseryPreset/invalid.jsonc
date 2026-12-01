@@ -1,0 +1,76 @@
+// should generate diagnostics
+{
+  "linter": {
+    "rules": {
+      "nursery": {
+        // "noDanglingUnderscore": "error",
+        "preset": "recommended", // This comment describes the preset.
+        // This comment describes noUnusedClasses.
+        "noUnusedClasses": "error",
+      },
+    },
+  },
+  "overrides": [
+    {
+      "includes": ["last-member-with-trailing-comma/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error",
+            "recommended": true,
+          },
+        },
+      },
+    },
+    {
+      "includes": ["only-member-with-trailing-comma/**"],
+      "linter": { "rules": { "nursery": { "preset": "all", } } },
+    },
+    {
+      "includes": ["comments-before-last-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+            // "noDanglingUnderscore": "error",
+            "preset": "all"
+          },
+        },
+      },
+    },
+    {
+      "includes": ["next-member-on-same-line/**"],
+      "linter": {
+        "rules": {
+          "nursery": { // This comment describes the group.
+            "preset": "all", "noUnusedClasses": "error"
+          },
+        },
+      },
+    },
+    {
+      "includes": ["comment-before-next-member-on-same-line/**"],
+      "linter": { "rules": { "nursery": { "preset": "all", /* This comment describes noUnusedClasses. */ "noUnusedClasses": "error" } } },
+    },
+    {
+      "includes": ["closing-brace-on-same-line/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+            "recommended": false }
+        },
+      },
+    },
+    {
+      "includes": ["comma-first/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error" // This comment describes noUnusedClasses.
+            , "preset": "all" }
+        },
+      },
+    },
+  ],
+}
