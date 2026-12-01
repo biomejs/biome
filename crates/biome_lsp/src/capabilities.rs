@@ -5,11 +5,13 @@ use biome_service::file_handlers::ON_TYPE_CHARS;
 use tower_lsp_server::ls_types::{
     ClientCapabilities, CodeActionKind, CodeActionOptions, CodeActionProviderCapability,
     DocumentOnTypeFormattingOptions, OneOf, PositionEncodingKind, ServerCapabilities,
-    TextDocumentSyncCapability, TextDocumentSyncKind, TypeDefinitionProviderCapability,
-    WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
+    TextDocumentSyncCapability, TextDocumentSyncKind, WorkspaceFoldersServerCapabilities,
+    WorkspaceServerCapabilities,
 };
 #[cfg(feature = "lsp_language_features")]
-use tower_lsp_server::ls_types::{CompletionOptions, HoverProviderCapability};
+use tower_lsp_server::ls_types::{
+    CompletionOptions, HoverProviderCapability, TypeDefinitionProviderCapability,
+};
 
 pub(crate) const DEFAULT_CODE_ACTION_CAPABILITIES: &[&str] = &[
     "quickfix.biome",
@@ -137,6 +139,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
             }
         });
 
+    #[cfg(feature = "lsp_language_features")]
     let type_definition_provider = capabilities
         .text_document
         .as_ref()
@@ -169,6 +172,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         completion_provider: (!dynamic_completion).then(CompletionOptions::default),
         #[cfg(feature = "lsp_language_features")]
         hover_provider,
+        #[cfg(feature = "lsp_language_features")]
         type_definition_provider,
         rename_provider: None,
         workspace: Some(WorkspaceServerCapabilities {

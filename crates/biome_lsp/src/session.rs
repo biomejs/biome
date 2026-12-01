@@ -1196,6 +1196,7 @@ impl Session {
 
     /// True if the client supports dynamic registration of "textDocument/typeDefinition"
     /// requests and the extension settings enable type-definition
+    #[cfg(feature = "lsp_language_features")]
     pub(crate) fn can_register_type_definition(&self) -> bool {
         let result = self
             .initialize_params
