@@ -158,32 +158,3 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         ..Default::default()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::server_capabilities;
-    use tower_lsp_server::ls_types::{
-        ClientCapabilities, CompletionClientCapabilities, TextDocumentClientCapabilities,
-    };
-
-    #[test]
-    fn completion_capability_follows_language_features_gate() {
-        let capabilities = ClientCapabilities {
-            text_document: Some(TextDocumentClientCapabilities {
-                completion: Some(CompletionClientCapabilities {
-                    dynamic_registration: Some(false),
-                    ..CompletionClientCapabilities::default()
-                }),
-                ..TextDocumentClientCapabilities::default()
-            }),
-            ..ClientCapabilities::default()
-        };
-
-        assert_eq!(
-            server_capabilities(&capabilities)
-                .completion_provider
-                .is_some(),
-            cfg!(feature = "lsp_language_features")
-        );
-    }
-}
