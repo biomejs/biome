@@ -13,10 +13,10 @@ use crate::embed::EmbedContent;
 #[cfg(feature = "lang_js")]
 use crate::file_handlers::AstroFileHandler;
 use crate::file_handlers::{
-    Capabilities, CodeActionsParams, CompleteParams, DiagnosticsAndActionsParams, Features,
-    FixAllParams, FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult,
-    ParsedOrigin, ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams,
-    ResolveHoverParams, SnippetsIterator, UpdateSnippetsNodes,
+    Capabilities, CodeActionsParams, CompleteParams, DiagnosticsAndActionsParams,
+    EditorCapabilities, Features, FixAllParams, FixedFileResult, LintParams, LintResults,
+    ParseEmbeddedParams, ParseResult, ParsedOrigin, ParsedSnippetOrigin, ResolveBindingParams,
+    ResolveDefinitionParams, ResolveHoverParams, SnippetsIterator, UpdateSnippetsNodes,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -26,7 +26,9 @@ use crate::module_graph::resolve_css_module;
 #[cfg(all(feature = "module_graph", feature = "lang_html"))]
 use crate::module_graph::resolve_html_module;
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
-use crate::module_graph::resolve_js_module;
+use crate::module_graph::{
+    ExportedDeclaration, find_exported_declaration, resolve_import_path, resolve_js_module,
+};
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
@@ -47,9 +49,9 @@ use crate::workspace::{
     GetFileContentParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
     GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
     GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, HoverParams, HoverResult,
-    HoverTypeDefinition, IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams,
-    OpenProjectResult, ParsePatternParams, ParsePatternResult, PathIsIgnoredParams,
-    PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
+    HoverTypeDefinition, IgnoreKind, InspectDependencyParams, OpenFileParams, OpenFileResult,
+    OpenProjectParams, OpenProjectResult, ParsePatternParams, ParsePatternResult,
+    PathIsIgnoredParams, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
     PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RageEntry,
     RageParams, RageResult, RenameParams, RenameResult, ScanKind, ScanProjectParams,
     ScanProjectResult, SearchPatternParams, SearchResults, ServerInfo, ServiceNotification,
@@ -163,6 +165,13 @@ pub struct WorkspaceServer {
 
     /// Tracks which clients still use each project so one client cannot unload another's context.
     project_clients: Mutex<FxHashMap<ProjectKey, FxHashSet<ClientId>>>,
+
+    /// The files of installed packages whose views
+    /// [Workspace::inspect_dependency] stored. Once they number
+    /// [INSPECTED_DEPENDENCY_LIMIT] or more, the next inspection discards
+    /// them all.
+    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    inspected_dependencies: Mutex<FxHashSet<Utf8PathBuf>>,
 
     #[cfg(test)]
     cancel_change_file_after_document_update: AtomicBool,
@@ -648,6 +657,8 @@ impl WorkspaceServer {
             notification_tx,
             closed_clients: Default::default(),
             project_clients: Default::default(),
+            #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+            inspected_dependencies: Default::default(),
             #[cfg(test)]
             cancel_change_file_after_document_update: AtomicBool::new(false),
             #[cfg(test)]
@@ -1010,23 +1021,24 @@ impl WorkspaceServerWithDb<'_> {
         }
     }
 
+    /// Publishes the content of `params`, or the content of its file on disk,
+    /// as a view of that file: the editor view of this client for content from
+    /// a client, the disk view otherwise. The file source is detected with the
+    /// settings of the project, and the text is parsed the first time a query
+    /// reads the view. A text larger than the maximum file size isn't
+    /// published.
+    ///
+    /// Returns `None` when Biome can't read the file, such as an image.
     #[instrument(
         level = "debug",
         skip(self, params),
         fields(path = display(&params.path))
     )]
-    fn open_file_internal(
+    fn store_file_view(
         &self,
         reason: OpenFileReason,
         params: OpenFileParams,
-    ) -> Result<InternalOpenFileResult, WorkspaceError> {
-        if params.path.is_virtual() && matches!(&params.content, FileContent::FromServer) {
-            return Err(WorkspaceError::not_found(params.path.to_string()));
-        }
-
-        #[cfg(test)]
-        self.scanner_test_state.enter_file_indexing(reason);
-
+    ) -> Result<Option<StoredFileView>, WorkspaceError> {
         let OpenFileParams {
             project_key,
             path: biome_path,
@@ -1037,21 +1049,12 @@ impl WorkspaceServerWithDb<'_> {
             editor_features: _,
         } = params;
         let path: Utf8PathBuf = biome_path.clone().into();
-
         // Detecting the source of a path is costly enough that this function
         // does it at most once without and once with full HTML support.
         let default_path_source = self.file_source_from_path(&path, false);
 
         if document_file_source.is_none() && !default_path_source.is_readable() {
-            if reason.is_index()
-                && path
-                    .file_name()
-                    .is_some_and(|filename| filename == "pnpm-workspace.yaml")
-                && let Some(workspace_root) = path.parent()
-            {
-                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, workspace_root);
-            }
-            return Ok(Default::default());
+            return Ok(None);
         }
 
         let (_, settings, query) = {
@@ -1187,6 +1190,58 @@ impl WorkspaceServerWithDb<'_> {
                 };
                 Some(Ok(()))
             }
+        };
+
+        Ok(Some(StoredFileView {
+            content,
+            version,
+            view,
+            file_source_index,
+            syntax,
+            parsed_source,
+        }))
+    }
+
+    #[instrument(
+        level = "debug",
+        skip(self, params),
+        fields(path = display(&params.path))
+    )]
+    fn open_file_internal(
+        &self,
+        reason: OpenFileReason,
+        params: OpenFileParams,
+    ) -> Result<InternalOpenFileResult, WorkspaceError> {
+        if params.path.is_virtual() && matches!(&params.content, FileContent::FromServer) {
+            return Err(WorkspaceError::not_found(params.path.to_string()));
+        }
+
+        #[cfg(test)]
+        self.scanner_test_state.enter_file_indexing(reason);
+
+        let project_key = params.project_key;
+        let biome_path = params.path.clone();
+        let path: Utf8PathBuf = biome_path.clone().into();
+        let inline_config = params.inline_config.clone();
+
+        let Some(StoredFileView {
+            content,
+            version,
+            view,
+            file_source_index,
+            syntax,
+            parsed_source,
+        }) = self.store_file_view(reason, params)?
+        else {
+            if reason.is_index()
+                && path
+                    .file_name()
+                    .is_some_and(|filename| filename == "pnpm-workspace.yaml")
+                && let Some(workspace_root) = path.parent()
+            {
+                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, workspace_root);
+            }
+            return Ok(Default::default());
         };
 
         let virtual_source = if self.is_virtual_document(&biome_path) && parsed_source.is_some() {
@@ -2737,6 +2792,154 @@ impl WorkspaceServerWithDb<'_> {
         }
     }
 
+    /// Returns the destinations of `reference`, found with `editors` in
+    /// `parsed_source`, the document at `path`, after inspecting the files of
+    /// installed packages that its lookup needs. Inspecting writes to the
+    /// database, so the caller must not hold a read of it.
+    fn locate(
+        &self,
+        project_key: ProjectKey,
+        path: &BiomePath,
+        parsed_source: Source,
+        editors: &EditorCapabilities,
+        reference: &DefinitionReference,
+    ) -> Option<GoToDefinitionResult> {
+        self.inspect_dependencies_of_import(project_key, path, reference);
+        editors.destinations(
+            path,
+            parsed_source,
+            reference,
+            self.get_db().into_untracked_db(),
+        )
+    }
+
+    /// Inspects, one at a time, the files of installed packages that the
+    /// lookup of the declaration that `reference` imports needs, until the
+    /// lookup needs no other file. `reference` is found in the document at
+    /// `path`. A file that the project indexes needs no inspection.
+    /// Inspecting writes to the database, so the caller must not hold a read
+    /// of it.
+    fn inspect_dependencies_of_import(
+        &self,
+        project_key: ProjectKey,
+        path: &BiomePath,
+        reference: &DefinitionReference,
+    ) {
+        #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+        {
+            let DefinitionReference::Import {
+                specifier,
+                imported,
+                ..
+            } = reference
+            else {
+                return;
+            };
+            let Some(export_name) = imported.export_name() else {
+                return;
+            };
+            // Discarding the inspected files before the lookup, never during
+            // it, keeps the files that the lookup inspected until it ends.
+            self.discard_inspected_dependencies_when_full();
+            // The lookup needs a file again after its inspection when the
+            // inspection didn't store it, such as during a scan.
+            let mut inspected = FxHashSet::default();
+            loop {
+                let lookup = {
+                    let db = self.get_db();
+                    let Some(target) = resolve_import_path(&db, path.as_path(), specifier) else {
+                        return;
+                    };
+                    find_exported_declaration(&db, target, export_name)
+                };
+                let ExportedDeclaration::Uninspected(file) = lookup else {
+                    return;
+                };
+                if !inspected.insert(file.clone()) {
+                    return;
+                }
+                let file = self.fs.biome_path(&file);
+                if let Err(error) = self.store_dependency_view(project_key, &file) {
+                    debug!("Couldn't inspect {file}: {error}");
+                    return;
+                }
+            }
+        }
+        #[cfg(not(all(feature = "module_graph", feature = "lang_js")))]
+        let _ = (project_key, path, reference);
+    }
+
+    /// Stores the view of the file of an installed package at `path`, unless
+    /// the project indexes it, another operation stored it, or a scan runs.
+    /// Writes to the database, so the caller must not hold a read of it.
+    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    fn store_dependency_view(
+        &self,
+        project_key: ProjectKey,
+        path: &BiomePath,
+    ) -> Result<(), WorkspaceError> {
+        let file_path = path.as_path();
+        if !path.is_dependency()
+            || self.is_indexed(file_path)
+            || self.get_db().get_parsed_source(file_path).is_some()
+        {
+            return Ok(());
+        }
+        let Some(_scans_excluded) = self.db_state.try_exclude_scans() else {
+            return Ok(());
+        };
+        let stored = self.store_file_view(
+            OpenFileReason::InspectDependency,
+            OpenFileParams {
+                project_key,
+                path: path.clone(),
+                content: FileContent::FromServer,
+                document_file_source: None,
+                persist_node_cache: false,
+                inline_config: None,
+                editor_features: None,
+            },
+        )?;
+        // A file that is too large or can't be parsed has no view.
+        if stored.is_some_and(|stored| stored.parsed_source.is_some()) {
+            self.inspected_dependencies
+                .lock()
+                .insert(file_path.to_path_buf());
+        }
+        Ok(())
+    }
+
+    /// Removes the views that inspections stored, once they number
+    /// [INSPECTED_DEPENDENCY_LIMIT] or more. A file that the project indexed
+    /// since its inspection keeps its view, which the module graph reads.
+    /// Does nothing while a scan runs. Writes to the database, so the caller
+    /// must not hold a read of it.
+    ///
+    /// The views are shared by the clients of the workspace. A lookup of
+    /// another client that runs meanwhile loses the files it inspected, so it
+    /// finds no declaration that time.
+    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    fn discard_inspected_dependencies_when_full(&self) {
+        let Some(_scans_excluded) = self.db_state.try_exclude_scans() else {
+            return;
+        };
+        let inspected = {
+            let mut inspected = self.inspected_dependencies.lock();
+            if inspected.len() < INSPECTED_DEPENDENCY_LIMIT {
+                return;
+            }
+            std::mem::take(&mut *inspected)
+        };
+        let discarded: Vec<_> = inspected
+            .iter()
+            .map(Utf8PathBuf::as_path)
+            .filter(|path| !self.is_indexed(path))
+            .collect();
+        if !discarded.is_empty() {
+            self.db_state.remove_file_views(discarded, ViewId::Disk);
+        }
+    }
+
     /// Returns the parsed source of `path` and references to its snippets.
     ///
     /// The references are created from `db`, so they resolve only while `db`
@@ -3134,6 +3337,7 @@ impl Workspace for LocalWorkspace {
         fn update_settings(params: UpdateSettingsParams) -> Result<UpdateSettingsResult, WorkspaceError>;
         fn close_project(params: CloseProjectParams) -> Result<(), WorkspaceError>;
         fn open_file(params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
+        fn inspect_dependency(params: InspectDependencyParams) -> Result<(), WorkspaceError>;
         fn file_exists(params: FileExistsParams) -> Result<bool, WorkspaceError>;
         fn is_path_ignored(params: PathIsIgnoredParams) -> Result<bool, WorkspaceError>;
         fn get_file_content(params: GetFileContentParams) -> Result<String, WorkspaceError>;
@@ -3908,12 +4112,20 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
     fn get_file_content(&self, params: GetFileContentParams) -> Result<String, WorkspaceError> {
         let path = params.path.clone();
-        self.documents
+        let content = self
+            .documents
             .pin()
             .get(path.as_path())
             .and_then(|document| document.content(self.client))
-            .map(ToString::to_string)
-            .ok_or_else(|| WorkspaceError::not_found(params.path.to_string()))
+            .map(ToString::to_string);
+        // A file of an installed package has no document, only the view that
+        // the database holds.
+        let content = content.or_else(|| {
+            let db = self.get_db();
+            let source = db.get_client_parsed_source(path.as_path(), self.client)?;
+            Some(source.text(&*db).to_string())
+        });
+        content.ok_or_else(|| WorkspaceError::not_found(params.path.to_string()))
     }
 
     fn check_file_size(
@@ -4929,6 +5141,10 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let Some(definition_ref) = definition_ref else {
             return Ok(None);
         };
+        // Inspecting writes to the database.
+        drop(workspace_db);
+        self.inspect_dependencies_of_import(params.project_key, path, &definition_ref);
+        let workspace_db = self.get_db();
 
         for snippet in embedded_snippets {
             if let DefinitionReference::LocalEmbedded { range, .. } = &definition_ref {
@@ -5042,51 +5258,69 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let Some(hover) = editors.hover else {
             return Ok(None);
         };
-        let Some(mut result) = hover(ResolveHoverParams {
+        let local_hover = hover(ResolveHoverParams {
             parsed_source: parsed_source.into(),
             workspace_db: workspace_db.clone_untracked_db(),
             offset,
-        }) else {
-            // A name that an import declares, or a use of it, is described by
-            // the declaration it imports, in the document that declares it.
-            if let Some((name, definition)) = editors.imported_declaration(
+        });
+        // A name that an import declares, or a use of it, is described by the
+        // declaration it imports. Any other name links its written type.
+        let reference = match local_hover {
+            None => editors.import_reference(
                 &path,
                 parsed_source,
                 offset,
-                workspace_db.clone_untracked_db(),
-            ) && let [(declaration_path, declaration_range)] = definition.matches.as_slice()
-                && let Some(declaration_source) =
-                    workspace_db.get_parsed_source(declaration_path.as_path())
-                && let Some(declaration_hover) = self
-                    .features
+                workspace_db.into_untracked_db(),
+            ),
+            Some(_) => editors.type_reference(
+                &path,
+                parsed_source,
+                offset,
+                workspace_db.into_untracked_db(),
+            ),
+        };
+        let Some((name, reference)) = reference else {
+            return Ok(local_hover);
+        };
+        let definition = self.locate(project_key, &path, parsed_source, &editors, &reference);
+        let Some(mut result) = local_hover else {
+            // The declaration is described as it's written in the document
+            // that declares it.
+            let Some([(declaration_path, declaration_range)]) = definition
+                .as_ref()
+                .map(|definition| definition.matches.as_slice())
+            else {
+                return Ok(None);
+            };
+            let workspace_db = self.get_db();
+            let (Some(declaration_source), Some(declaration_hover)) = (
+                workspace_db.get_parsed_source(declaration_path.as_path()),
+                self.features
                     .get_deprecated_capabilities(self.get_file_source(
                         declaration_path,
                         settings.experimental_full_html_support_enabled(),
                     ))
                     .editors
-                    .hover
-            {
-                return Ok(declaration_hover(ResolveHoverParams {
-                    parsed_source: declaration_source.into(),
-                    workspace_db: workspace_db.into_untracked_db(),
-                    offset: declaration_range.start(),
-                })
-                .map(|declaration| HoverResult {
-                    range: name,
-                    declared_in: Some((declaration_path.clone(), *declaration_range)),
-                    ..declaration
-                }));
-            }
-            return Ok(None);
+                    .hover,
+            ) else {
+                return Ok(None);
+            };
+            return Ok(declaration_hover(ResolveHoverParams {
+                parsed_source: declaration_source.into(),
+                workspace_db: workspace_db.into_untracked_db(),
+                offset: declaration_range.start(),
+            })
+            .map(|declaration| HoverResult {
+                range: name,
+                declared_in: Some((declaration_path.clone(), *declaration_range)),
+                ..declaration
+            }));
         };
 
         // A link has a single destination.
-        if let Some((name, definition)) = editors.type_definition(
-            &path,
-            parsed_source,
-            offset,
-            workspace_db.into_untracked_db(),
-        ) && let [destination] = definition.matches.as_slice()
+        if let Some([destination]) = definition
+            .as_ref()
+            .map(|definition| definition.matches.as_slice())
         {
             result.type_definition = Some(HoverTypeDefinition {
                 name,
@@ -5107,29 +5341,50 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError> {
         self.associate_virtual_document_with_project(project_key, &path)?;
         self.assert_parse(&path)?;
-        let workspace_db = self.get_db();
-        let settings = self
-            .project_get_settings_for_path(project_key, &path)
-            .ok_or_else(WorkspaceError::no_project)?;
-        let parsed_source = workspace_db
-            .get_client_parsed_source(path.as_path(), self.client)
-            .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
-        let language =
-            self.get_file_source(&path, settings.experimental_full_html_support_enabled());
-        // The deprecated lookup sends Vue, Svelte and Astro components to their
-        // own handlers, which don't provide type-definition yet. The other
-        // lookup would treat them as JavaScript documents.
-        Ok(self
-            .features
-            .get_deprecated_capabilities(language)
-            .editors
-            .type_definition(
+        let (parsed_source, editors, reference) = {
+            let workspace_db = self.get_db();
+            let settings = self
+                .project_get_settings_for_path(project_key, &path)
+                .ok_or_else(WorkspaceError::no_project)?;
+            let parsed_source = workspace_db
+                .get_client_parsed_source(path.as_path(), self.client)
+                .ok_or_else(|| {
+                    WorkspaceError::not_found(self.public_document_path_string(&path))
+                })?;
+            let language =
+                self.get_file_source(&path, settings.experimental_full_html_support_enabled());
+            // The deprecated lookup sends Vue, Svelte and Astro components to
+            // their own handlers, which don't provide type-definition yet. The
+            // other lookup would treat them as JavaScript documents.
+            let editors = self.features.get_deprecated_capabilities(language).editors;
+            let Some((_, reference)) = editors.type_reference(
                 &path,
                 parsed_source,
                 offset,
                 workspace_db.into_untracked_db(),
-            )
-            .map(|(_, destinations)| destinations))
+            ) else {
+                return Ok(None);
+            };
+            (parsed_source, editors, reference)
+        };
+        Ok(self.locate(project_key, &path, parsed_source, &editors, &reference))
+    }
+
+    #[instrument(level = "debug", skip(self))]
+    fn inspect_dependency(
+        &self,
+        InspectDependencyParams { project_key, path }: InspectDependencyParams,
+    ) -> Result<(), WorkspaceError> {
+        #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+        {
+            self.discard_inspected_dependencies_when_full();
+            self.store_dependency_view(project_key, &path)
+        }
+        #[cfg(not(all(feature = "module_graph", feature = "lang_js")))]
+        {
+            let _ = (project_key, path);
+            Ok(())
+        }
     }
 
     /// Closes a file opened in the workspace.
@@ -5755,6 +6010,30 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     }
 }
 
+/// The number of files of installed packages whose views
+/// [Workspace::inspect_dependency] stores before the next inspection discards
+/// them all. A single lookup can store more, because the views are discarded
+/// only between lookups.
+///
+/// It bounds the views, not the memory: like any file that loses its last
+/// view, a discarded file keeps its inputs, text included, for its next view.
+#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+const INSPECTED_DEPENDENCY_LIMIT: usize = 64;
+
+/// A view of a file that [WorkspaceServerWithDb::store_file_view] published.
+struct StoredFileView {
+    content: Arc<str>,
+    /// The version of the content of a client.
+    version: Option<i32>,
+    view: ViewId,
+    file_source_index: usize,
+    /// The text that queries parse, an error when it's too large, or `None`
+    /// when the file source can't be parsed.
+    syntax: Option<Result<(), FileTooLarge>>,
+    /// The published view, or `None` when a scan deferred it.
+    parsed_source: Option<Source>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct InternalOpenFileResult {
     /// Dependencies we discovered of the opened file.
@@ -5771,6 +6050,10 @@ pub enum OpenFileReason {
 
     /// The file is being indexed by the scanner.
     Index(IndexTrigger),
+
+    /// [Workspace::inspect_dependency] reads a file of an installed package
+    /// without indexing it.
+    InspectDependency,
 }
 
 impl OpenFileReason {

@@ -185,7 +185,9 @@ use biome_resolver::FsWithResolverProxy;
 #[cfg(feature = "module_graph")]
 use biome_resolver::ResolverPathChanges;
 use camino::{Utf8Path, Utf8PathBuf};
-use parking_lot::{Mutex, MutexGuard};
+#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+use parking_lot::RwLockReadGuard;
+use parking_lot::{Mutex, MutexGuard, RwLock, RwLockWriteGuard};
 #[cfg(feature = "module_graph")]
 use salsa::Setter;
 use std::cell::Cell;
@@ -313,7 +315,9 @@ enum DbStorage {
 /// associations.
 ///
 /// With Owned storage, the session holds the setter gate from start to end,
-/// so the scan is a single epoch: other writes wait, while reads continue.
+/// so the scan is a single epoch: other writes wait, while reads continue. An
+/// operation that must not wait for a scan can skip its writes with
+/// [DbState::try_exclude_scans].
 /// Dropping the session commits the current phase. With Shared storage, the
 /// view publishes each change immediately, so a commit has nothing to publish.
 pub(crate) struct ScanSession<'a, Phase> {
@@ -425,6 +429,7 @@ enum ScanStorage<'a> {
     Owned {
         owner: &'a OwnedDb,
         setter_guard: MutexGuard<'a, ()>,
+        _scan_guard: RwLockWriteGuard<'a, ()>,
     },
 }
 
@@ -461,6 +466,7 @@ impl ScanWriter<'_> {
         let ScanStorage::Owned {
             owner,
             setter_guard,
+            ..
         } = &self.storage
         else {
             return;
@@ -609,6 +615,13 @@ impl Deref for DbReadGuard {
     }
 }
 
+/// Keeps project scans from starting while it's alive. See
+/// [DbState::try_exclude_scans].
+#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+pub(crate) struct ScanExclusion<'a> {
+    _scan_guard: Option<RwLockReadGuard<'a, ()>>,
+}
+
 /// Owns the canonical LSP database and coordinates writes with read forks.
 struct OwnedDb {
     /// The database instance itself. The lock is held only briefly to create
@@ -617,6 +630,9 @@ struct OwnedDb {
     /// Serializes the setters, and keeps them from running during a scan.
     /// Queued setters do not announce pending writes while waiting here.
     setter_lock: Mutex<()>,
+    /// Held for writing by a scan, from before it takes [Self::setter_lock]
+    /// until it ends, and for reading by each [ScanExclusion].
+    scan_gate: RwLock<()>,
     /// The collections shared between the database and all its clones. See
     /// [WorkspaceDbData].
     data: WorkspaceDbData,
@@ -643,6 +659,7 @@ impl OwnedDb {
         Self {
             db: Mutex::new(db),
             setter_lock: Mutex::new(()),
+            scan_gate: RwLock::new(()),
             data,
             pending_setters: AtomicUsize::new(0),
             #[cfg(test)]
@@ -729,15 +746,23 @@ impl DbState {
 
     /// Starts a project scan. See [ScanSession].
     ///
-    /// With Owned storage, this waits for the setter gate. It doesn't announce
-    /// a pending Salsa write, so reads continue meanwhile.
+    /// With Owned storage, this waits until every [ScanExclusion] is dropped,
+    /// then for the setter gate. It doesn't announce a pending Salsa write, so
+    /// reads continue meanwhile.
     pub(crate) fn scan_session(&self) -> ScanSession<'_, ScanIgnoreFiles> {
         let storage = match &self.storage {
             DbStorage::Shared(shared_db) => ScanStorage::Shared(shared_db.clone()),
-            DbStorage::Owned(owner) => ScanStorage::Owned {
-                owner,
-                setter_guard: owner.setter_lock.lock(),
-            },
+            DbStorage::Owned(owner) => {
+                // Taking the scan gate first means that the holder of a
+                // `ScanExclusion` waits for the setter gate only while another
+                // setter, not a scan, holds it.
+                let scan_guard = owner.scan_gate.write();
+                ScanStorage::Owned {
+                    owner,
+                    setter_guard: owner.setter_lock.lock(),
+                    _scan_guard: scan_guard,
+                }
+            }
         };
         let writer = ScanWriter {
             storage,
@@ -748,6 +773,22 @@ impl DbState {
             view: writer.view(false),
             writer,
             phase: PhantomData,
+        }
+    }
+
+    /// Keeps project scans from starting until the returned guard is dropped,
+    /// so that the writes meanwhile wait for other writes, never for a scan.
+    /// Returns `None` while a scan runs, without waiting for it to end.
+    ///
+    /// With Shared storage, a scan doesn't hold up writes, so this always
+    /// returns a guard.
+    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    pub(crate) fn try_exclude_scans(&self) -> Option<ScanExclusion<'_>> {
+        match &self.storage {
+            DbStorage::Shared(_) => Some(ScanExclusion { _scan_guard: None }),
+            DbStorage::Owned(owner) => owner.scan_gate.try_read().map(|scan_guard| ScanExclusion {
+                _scan_guard: Some(scan_guard),
+            }),
         }
     }
 
@@ -1079,17 +1120,31 @@ impl DbState {
     /// left.
     #[cfg(feature = "module_graph")]
     pub(crate) fn remove_file_view(&self, path: &Utf8Path, view: ViewId) {
+        self.remove_file_views([path], view);
+    }
+
+    /// Removes `view` of each of `paths` in a single write, and removes the
+    /// files that have no view left.
+    #[cfg(feature = "module_graph")]
+    pub(crate) fn remove_file_views<'a>(
+        &self,
+        paths: impl IntoIterator<Item = &'a Utf8Path>,
+        view: ViewId,
+    ) {
         match &self.storage {
             DbStorage::Shared(shared_db) => {
-                shared_db
-                    .fork()
-                    .remove_view(path, view, ParsedSourceUpdateMode::Replace);
-                // The replacement publishes another `Source` input for `path`.
-                #[cfg(feature = "module_graph")]
-                self.record_resolver_changes(shared_db.data().resolver_source_change(path));
+                let mut db = shared_db.fork();
+                for path in paths {
+                    db.remove_view(path, view, ParsedSourceUpdateMode::Replace);
+                    // The replacement publishes another `Source` input for
+                    // `path`.
+                    self.record_resolver_changes(shared_db.data().resolver_source_change(path));
+                }
             }
             DbStorage::Owned(db) => db.with_setter(|db| {
-                db.remove_view(path, view, ParsedSourceUpdateMode::Setters);
+                for path in paths {
+                    db.remove_view(path, view, ParsedSourceUpdateMode::Setters);
+                }
             }),
         }
     }

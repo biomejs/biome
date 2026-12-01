@@ -1356,6 +1356,16 @@ pub struct TypeDefinitionParams {
     pub offset: TextSize,
 }
 
+/// Asks to read a file of an installed dependency.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct InspectDependencyParams {
+    pub project_key: ProjectKey,
+    /// The path of the file, such as a file in a `node_modules` folder.
+    pub path: BiomePath,
+}
+
 /// The definition kind of definition
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1403,6 +1413,19 @@ pub enum ImportedSymbol {
     /// The whole module, as in `import * as ui from './ui'` or
     /// `const ui = await import('./ui')`.
     Namespace,
+}
+
+impl ImportedSymbol {
+    /// Returns the name of the export that the import binds, such as
+    /// `default` for a default import, or `None` for the whole module.
+    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    pub(crate) fn export_name(&self) -> Option<&str> {
+        match self {
+            Self::Named(name) => Some(name),
+            Self::Default => Some("default"),
+            Self::Namespace => None,
+        }
+    }
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1894,6 +1917,8 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 
     /// Returns the content of a file as this client sees it: the content that
     /// the client sent, if it opened the file, otherwise the content on disk.
+    ///
+    /// Fails when the workspace doesn't hold the file.
     fn get_file_content(&self, params: GetFileContentParams) -> Result<String, WorkspaceError>;
 
     /// Returns the size of a given file, as well as the allowed maximum file
@@ -2016,6 +2041,17 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
         &self,
         params: TypeDefinitionParams,
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
+
+    /// Reads a file of an installed dependency, so that the workspace can
+    /// answer requests about its content.
+    ///
+    /// The file is parsed with the settings of the project, but it isn't
+    /// indexed. Biome keeps a limited number of these files and discards them to make room.
+    ///
+    /// Does nothing for a file outside an installed dependency, a file the
+    /// project already indexes, or while a project scan runs. Fails when the
+    /// project isn't open or the file can't be read.
+    fn inspect_dependency(&self, params: InspectDependencyParams) -> Result<(), WorkspaceError>;
 
     /// Closes a file that this client opened.
     ///
@@ -2183,6 +2219,7 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
         fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
         fn hover(params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
         fn type_definition(params: TypeDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
+        fn inspect_dependency(params: InspectDependencyParams) -> Result<(), WorkspaceError>;
         fn close_file(params: CloseFileParams) -> Result<(), WorkspaceError>;
         fn update_module_graph(params: UpdateModuleGraphParams) -> Result<(), WorkspaceError>;
         fn parse_pattern(params: ParsePatternParams) -> Result<ParsePatternResult, WorkspaceError>;

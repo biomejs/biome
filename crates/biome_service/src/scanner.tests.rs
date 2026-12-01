@@ -499,15 +499,17 @@ fn scanner_only_loads_used_type_definitions_from_node_modules() {
         "package.json should be indexed"
     );
 
-    let d_mts_file_content_result = workspace.get_file_content(GetFileContentParams {
-        project_key,
-        path: BiomePath::new(format!(
-            "{fixtures_path}/node_modules/shared/dist/index.d.mts"
-        )),
-    });
+    let d_mts_is_stored = workspace
+        .file_exists(
+            BiomePath::new(format!(
+                "{fixtures_path}/node_modules/shared/dist/index.d.mts"
+            ))
+            .into(),
+        )
+        .unwrap();
 
     assert!(
-        d_mts_file_content_result.is_err(),
+        !d_mts_is_stored,
         "index.d.mts should not be stored (it should *only* be indexed)"
     );
 

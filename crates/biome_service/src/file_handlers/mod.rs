@@ -1431,69 +1431,59 @@ pub(crate) struct EditorCapabilities {
 
 impl EditorCapabilities {
     /// Returns the range of the type name written for the name at `offset`
-    /// in `parsed_source`, the document at `path`, with the destinations of
-    /// type-definition from there. Returns `None` when the language doesn't
+    /// in `parsed_source`, the document at `path`, with the reference to the
+    /// declaration of that type. Returns `None` when the language doesn't
     /// provide type-definition or the name at `offset` has no written type to
     /// follow.
-    pub(crate) fn type_definition(
+    pub(crate) fn type_reference(
         &self,
         path: &BiomePath,
         parsed_source: Source,
         offset: TextSize,
         workspace_db: WorkspaceDb,
-    ) -> Option<(TextRange, GoToDefinitionResult)> {
-        self.locate(
-            self.resolve_type_binding?,
-            path,
-            parsed_source,
-            offset,
+    ) -> Option<(TextRange, DefinitionReference)> {
+        (self.resolve_type_binding?)(ResolveBindingParams {
+            parsed_source: parsed_source.into(),
+            cursor_offset: offset,
             workspace_db,
-        )
+            path: path.to_path_buf(),
+        })
     }
 
     /// Returns the range of the name at `offset` in `parsed_source`, the
-    /// document at `path`, with the declarations that the import it stands for
-    /// names. Returns `None` when the language doesn't resolve imports or the
-    /// name at `offset` doesn't stand for an import.
-    pub(crate) fn imported_declaration(
+    /// document at `path`, with the reference to the declaration that the
+    /// import it stands for names. Returns `None` when the language doesn't
+    /// resolve imports or the name at `offset` doesn't stand for an import.
+    pub(crate) fn import_reference(
         &self,
         path: &BiomePath,
         parsed_source: Source,
         offset: TextSize,
         workspace_db: WorkspaceDb,
-    ) -> Option<(TextRange, GoToDefinitionResult)> {
-        self.locate(
-            self.resolve_import?,
-            path,
-            parsed_source,
-            offset,
-            workspace_db,
-        )
-    }
-
-    /// Returns the range of the name that `resolve` finds at `offset`, with
-    /// the destinations of the declaration it identifies.
-    fn locate(
-        &self,
-        resolve: ResolveNamedBinding,
-        path: &BiomePath,
-        parsed_source: Source,
-        offset: TextSize,
-        workspace_db: WorkspaceDb,
-    ) -> Option<(TextRange, GoToDefinitionResult)> {
-        let (name, definition_ref) = resolve(ResolveBindingParams {
+    ) -> Option<(TextRange, DefinitionReference)> {
+        (self.resolve_import?)(ResolveBindingParams {
             parsed_source: parsed_source.into(),
             cursor_offset: offset,
-            workspace_db: workspace_db.clone(),
+            workspace_db,
             path: path.to_path_buf(),
-        })?;
-        let destinations = (self.resolve_definition?)(ResolveDefinitionParams {
+        })
+    }
+
+    /// Returns the destinations of `definition_ref`, a reference found in
+    /// `parsed_source`, the document at `path`.
+    pub(crate) fn destinations(
+        &self,
+        path: &BiomePath,
+        parsed_source: Source,
+        definition_ref: &DefinitionReference,
+        workspace_db: WorkspaceDb,
+    ) -> Option<GoToDefinitionResult> {
+        (self.resolve_definition?)(ResolveDefinitionParams {
             path,
-            definition_ref: &definition_ref,
+            definition_ref,
             workspace_db,
             parsed_source: parsed_source.into(),
-        })?;
-        Some((name, destinations))
+        })
     }
 }
 

@@ -20,7 +20,7 @@ use biome_css_syntax::AnyCssRoot;
 use biome_fs::BiomePath;
 use biome_js_syntax::AnyJsRoot;
 use biome_resolver::ResolverDb;
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashSet;
 use std::ops::Deref;
 
@@ -68,6 +68,26 @@ pub fn resolve_js_module_with_inference_mode(
     let dependencies = js_dependencies(db, path.as_path(), &module_info);
     let diagnostics = module_info.diagnostics().to_vec();
     (module_info, dependencies, diagnostics)
+}
+
+/// Collects the module info of the JS/TS file at `path`, such as its exports,
+/// without resolving its imports or inferring types.
+///
+/// Use this to read the exports of a file that the module graph doesn't
+/// index. The module info isn't stored, and its imports have no resolved
+/// paths.
+pub fn collect_js_module_info(
+    root: AnyJsRoot,
+    path: &Utf8Path,
+    semantic_model: std::sync::Arc<biome_js_semantic::SemanticModel>,
+) -> JsModuleInfo {
+    JsModuleVisitor::new(
+        root,
+        path.to_path_buf(),
+        semantic_model,
+        TypeInferenceMode::Disabled,
+    )
+    .collect_info()
 }
 
 pub fn resolve_css_module(

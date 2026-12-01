@@ -1093,6 +1093,7 @@ impl ServerFactory {
         workspace_method!(builder, completions);
         workspace_method!(builder, hover);
         workspace_method!(builder, type_definition);
+        workspace_method!(builder, inspect_dependency);
         workspace_method!(builder, parse_pattern);
         workspace_method!(builder, search_pattern);
         workspace_method!(builder, drop_pattern);
