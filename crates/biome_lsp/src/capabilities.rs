@@ -2,11 +2,13 @@ use biome_analyze::{SUPPRESSION_INLINE_ACTION_CATEGORY, SUPPRESSION_TOP_LEVEL_AC
 use biome_line_index::WideEncoding;
 use biome_lsp_converters::{PositionEncoding, negotiated_encoding};
 use biome_service::file_handlers::ON_TYPE_CHARS;
+#[cfg(feature = "lsp_language_features")]
+use tower_lsp_server::ls_types::CompletionOptions;
 use tower_lsp_server::ls_types::{
     ClientCapabilities, CodeActionKind, CodeActionOptions, CodeActionProviderCapability,
-    CompletionOptions, DocumentOnTypeFormattingOptions, OneOf, PositionEncodingKind,
-    ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind,
-    WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
+    DocumentOnTypeFormattingOptions, OneOf, PositionEncodingKind, ServerCapabilities,
+    TextDocumentSyncCapability, TextDocumentSyncKind, WorkspaceFoldersServerCapabilities,
+    WorkspaceServerCapabilities,
 };
 
 pub(crate) const DEFAULT_CODE_ACTION_CAPABILITIES: &[&str] = &[
@@ -114,6 +116,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
             }
         });
 
+    #[cfg(feature = "lsp_language_features")]
     let completion_provider = capabilities
         .text_document
         .as_ref()
@@ -142,6 +145,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         document_on_type_formatting_provider: supports_on_type_formatter_dynamic_registration,
         code_action_provider,
         definition_provider,
+        #[cfg(feature = "lsp_language_features")]
         completion_provider,
         rename_provider: None,
         workspace: Some(WorkspaceServerCapabilities {
@@ -152,5 +156,34 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
             ..Default::default()
         }),
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::server_capabilities;
+    use tower_lsp_server::ls_types::{
+        ClientCapabilities, CompletionClientCapabilities, TextDocumentClientCapabilities,
+    };
+
+    #[test]
+    fn completion_capability_follows_language_features_gate() {
+        let capabilities = ClientCapabilities {
+            text_document: Some(TextDocumentClientCapabilities {
+                completion: Some(CompletionClientCapabilities {
+                    dynamic_registration: Some(false),
+                    ..CompletionClientCapabilities::default()
+                }),
+                ..TextDocumentClientCapabilities::default()
+            }),
+            ..ClientCapabilities::default()
+        };
+
+        assert_eq!(
+            server_capabilities(&capabilities)
+                .completion_provider
+                .is_some(),
+            cfg!(feature = "lsp_language_features")
+        );
     }
 }

@@ -1528,6 +1528,7 @@ dependencies = [
  "biome_fs",
  "biome_languages",
  "biome_line_index",
+ "biome_lsp",
  "biome_lsp_converters",
  "biome_resolver",
  "biome_rowan",
