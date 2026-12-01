@@ -1,0 +1,761 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+const arrowReturningPromise = () => Promise.resolve(1);
+
+const arrowWithParameter = (p: Promise<void>) => p;
+
+const arrowWithTypeParameters = <T,>(value: T) => Promise.resolve(value);
+
+const arrowWithInnerArrow = (value: number) =>
+	[value].map(x => Promise.resolve(x));
+
+const functionExpression = function (p: Promise<void>) {
+	return p;
+};
+
+function functionDeclaration() {
+	return new Promise<void>((resolve) => resolve());
+}
+
+function annotatedDeclaration(): Promise<number> {
+	return Promise.resolve(1);
+}
+
+export function exportedDeclaration() {
+	return Promise.resolve(1);
+}
+
+function returnsUnionOfPromises(flag: boolean) {
+	return flag ? Promise.resolve(1) : Promise.resolve("one");
+}
+
+function sometimesPromise(flag: boolean) {
+	return flag ? Promise.resolve(5) : 5;
+}
+
+class Test {
+	method() {
+		return Promise.resolve(1);
+	}
+
+	public static staticMethod() {
+		return Promise.resolve(1);
+	}
+
+	public override overrideMethod() {
+		return Promise.resolve(1);
+	}
+
+	public "quoted"() {
+		return Promise.resolve(1);
+	}
+
+	catch() {
+		return Promise.resolve(1);
+	}
+
+	property = () => Promise.resolve(1);
+}
+
+const object = {
+	method() {
+		return Promise.resolve(1);
+	},
+	property: function () {
+		return Promise.resolve(1);
+	},
+};
+
+function withComment() {
+	// leading comment
+	return Promise.resolve(1);
+}
+
+/** doc comment */
+function withDocComment() {
+	return Promise.resolve(1);
+}
+
+[1].map(
+	(x) => Promise.resolve(x),
+);
+
+class Base {
+	async foo() {
+		return Promise.resolve(42);
+	}
+}
+
+class Derived extends Base {
+	override foo() {
+		return Promise.resolve(2000);
+	}
+}
+
+const arrowOnNewLine = (flag: boolean) =>
+	flag
+		? () => Promise.resolve(1)
+		: () => Promise.resolve(2);
+
+class PrivateMethods {
+	#load() {
+		return Promise.resolve(1);
+	}
+}
+
+class ComputedLiteralName {
+	["load"]() {
+		return Promise.resolve(1);
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:31 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ const arrowReturningPromise = () => Promise.resolve(1);
+      │                               ^^^^^
+    4 │ 
+    5 │ const arrowWithParameter = (p: Promise<void>) => p;
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    3 │ const·arrowReturningPromise·=·async·()·=>·Promise.resolve(1);
+      │                               ++++++                         
+
+```
+
+```
+invalid.ts:5:28 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    3 │ const arrowReturningPromise = () => Promise.resolve(1);
+    4 │ 
+  > 5 │ const arrowWithParameter = (p: Promise<void>) => p;
+      │                            ^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+    7 │ const arrowWithTypeParameters = <T,>(value: T) => Promise.resolve(value);
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    5 │ const·arrowWithParameter·=·async·(p:·Promise<void>)·=>·p;
+      │                            ++++++                        
+
+```
+
+```
+invalid.ts:7:33 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    5 │ const arrowWithParameter = (p: Promise<void>) => p;
+    6 │ 
+  > 7 │ const arrowWithTypeParameters = <T,>(value: T) => Promise.resolve(value);
+      │                                 ^^^^^^^^^^^^^^^^^
+    8 │ 
+    9 │ const arrowWithInnerArrow = (value: number) =>
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    7 │ const·arrowWithTypeParameters·=·async·<T,>(value:·T)·=>·Promise.resolve(value);
+      │                                 ++++++                                         
+
+```
+
+```
+invalid.ts:10:14 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+     9 │ const arrowWithInnerArrow = (value: number) =>
+  > 10 │ 	[value].map(x => Promise.resolve(x));
+       │ 	            ^^^^
+    11 │ 
+    12 │ const functionExpression = function (p: Promise<void>) {
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    10 │ → [value].map(async·x·=>·Promise.resolve(x));
+       │               ++++++                         
+
+```
+
+```
+invalid.ts:12:28 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    10 │ 	[value].map(x => Promise.resolve(x));
+    11 │ 
+  > 12 │ const functionExpression = function (p: Promise<void>) {
+       │                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ 	return p;
+    14 │ };
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    12 │ const·functionExpression·=·async·function·(p:·Promise<void>)·{
+       │                            ++++++                             
+
+```
+
+```
+invalid.ts:16:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    14 │ };
+    15 │ 
+  > 16 │ function functionDeclaration() {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ 	return new Promise<void>((resolve) => resolve());
+    18 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    16 │ async·function·functionDeclaration()·{
+       │ ++++++                                
+
+```
+
+```
+invalid.ts:20:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    18 │ }
+    19 │ 
+  > 20 │ function annotatedDeclaration(): Promise<number> {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ 	return Promise.resolve(1);
+    22 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    20 │ async·function·annotatedDeclaration():·Promise<number>·{
+       │ ++++++                                                  
+
+```
+
+```
+invalid.ts:24:8 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    22 │ }
+    23 │ 
+  > 24 │ export function exportedDeclaration() {
+       │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    25 │ 	return Promise.resolve(1);
+    26 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    24 │ export·async·function·exportedDeclaration()·{
+       │        ++++++                                
+
+```
+
+```
+invalid.ts:28:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    26 │ }
+    27 │ 
+  > 28 │ function returnsUnionOfPromises(flag: boolean) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    29 │ 	return flag ? Promise.resolve(1) : Promise.resolve("one");
+    30 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    28 │ async·function·returnsUnionOfPromises(flag:·boolean)·{
+       │ ++++++                                                
+
+```
+
+```
+invalid.ts:32:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    30 │ }
+    31 │ 
+  > 32 │ function sometimesPromise(flag: boolean) {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    33 │ 	return flag ? Promise.resolve(5) : 5;
+    34 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function. If the function is meant to return a Promise only some of the time, add a return type annotation that says so.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    32 │ async·function·sometimesPromise(flag:·boolean)·{
+       │ ++++++                                          
+
+```
+
+```
+invalid.ts:37:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    36 │ class Test {
+  > 37 │ 	method() {
+       │ 	^^^^^^^^
+    38 │ 		return Promise.resolve(1);
+    39 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    37 │ → async·method()·{
+       │   ++++++          
+
+```
+
+```
+invalid.ts:41:16 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    39 │ 	}
+    40 │ 
+  > 41 │ 	public static staticMethod() {
+       │ 	              ^^^^^^^^^^^^^^
+    42 │ 		return Promise.resolve(1);
+    43 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    41 │ → public·static·async·staticMethod()·{
+       │                 ++++++                
+
+```
+
+```
+invalid.ts:45:18 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    43 │ 	}
+    44 │ 
+  > 45 │ 	public override overrideMethod() {
+       │ 	                ^^^^^^^^^^^^^^^^
+    46 │ 		return Promise.resolve(1);
+    47 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    45 │ → public·override·async·overrideMethod()·{
+       │                   ++++++                  
+
+```
+
+```
+invalid.ts:49:9 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    47 │ 	}
+    48 │ 
+  > 49 │ 	public "quoted"() {
+       │ 	       ^^^^^^^^^^
+    50 │ 		return Promise.resolve(1);
+    51 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    49 │ → public·async·"quoted"()·{
+       │          ++++++            
+
+```
+
+```
+invalid.ts:53:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    51 │ 	}
+    52 │ 
+  > 53 │ 	catch() {
+       │ 	^^^^^^^
+    54 │ 		return Promise.resolve(1);
+    55 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    53 │ → async·catch()·{
+       │   ++++++         
+
+```
+
+```
+invalid.ts:57:13 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    55 │ 	}
+    56 │ 
+  > 57 │ 	property = () => Promise.resolve(1);
+       │ 	           ^^^^^
+    58 │ }
+    59 │ 
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    57 │ → property·=·async·()·=>·Promise.resolve(1);
+       │              ++++++                         
+
+```
+
+```
+invalid.ts:61:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    60 │ const object = {
+  > 61 │ 	method() {
+       │ 	^^^^^^^^
+    62 │ 		return Promise.resolve(1);
+    63 │ 	},
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    61 │ → async·method()·{
+       │   ++++++          
+
+```
+
+```
+invalid.ts:64:12 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    62 │ 		return Promise.resolve(1);
+    63 │ 	},
+  > 64 │ 	property: function () {
+       │ 	          ^^^^^^^^^^^
+    65 │ 		return Promise.resolve(1);
+    66 │ 	},
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    64 │ → property:·async·function·()·{
+       │             ++++++             
+
+```
+
+```
+invalid.ts:69:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    67 │ };
+    68 │ 
+  > 69 │ function withComment() {
+       │ ^^^^^^^^^^^^^^^^^^^^^^
+    70 │ 	// leading comment
+    71 │ 	return Promise.resolve(1);
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    69 │ async·function·withComment()·{
+       │ ++++++                        
+
+```
+
+```
+invalid.ts:75:1 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    74 │ /** doc comment */
+  > 75 │ function withDocComment() {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+    76 │ 	return Promise.resolve(1);
+    77 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    75 │ async·function·withDocComment()·{
+       │ ++++++                           
+
+```
+
+```
+invalid.ts:80:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    79 │ [1].map(
+  > 80 │ 	(x) => Promise.resolve(x),
+       │ 	^^^^^^
+    81 │ );
+    82 │ 
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    80 │ → async·(x)·=>·Promise.resolve(x),
+       │   ++++++                          
+
+```
+
+```
+invalid.ts:90:11 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    89 │ class Derived extends Base {
+  > 90 │ 	override foo() {
+       │ 	         ^^^^^
+    91 │ 		return Promise.resolve(2000);
+    92 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    90 │ → override·async·foo()·{
+       │            ++++++       
+
+```
+
+```
+invalid.ts:97:5 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    95 │ const arrowOnNewLine = (flag: boolean) =>
+    96 │ 	flag
+  > 97 │ 		? () => Promise.resolve(1)
+       │ 		  ^^^^^
+    98 │ 		: () => Promise.resolve(2);
+    99 │ 
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    97 │ → → ?·async·()·=>·Promise.resolve(1)
+       │       ++++++                        
+
+```
+
+```
+invalid.ts:98:5 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+     96 │ 	flag
+     97 │ 		? () => Promise.resolve(1)
+   > 98 │ 		: () => Promise.resolve(2);
+        │ 		  ^^^^^
+     99 │ 
+    100 │ class PrivateMethods {
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    98 │ → → :·async·()·=>·Promise.resolve(2);
+       │       ++++++                         
+
+```
+
+```
+invalid.ts:101:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    100 │ class PrivateMethods {
+  > 101 │ 	#load() {
+        │ 	^^^^^^^
+    102 │ 		return Promise.resolve(1);
+    103 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    101 │ → async·#load()·{
+        │   ++++++         
+
+```
+
+```
+invalid.ts:107:2 lint/nursery/useAsyncPromiseFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but isn't async.
+  
+    106 │ class ComputedLiteralName {
+  > 107 │ 	["load"]() {
+        │ 	^^^^^^^^^^
+    108 │ 		return Promise.resolve(1);
+    109 │ 	}
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i Add the async keyword to the function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the async keyword.
+  
+    107 │ → async·["load"]()·{
+        │   ++++++            
+
+```

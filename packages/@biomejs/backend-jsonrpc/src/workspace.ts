@@ -4144,6 +4144,11 @@ export interface Nursery {
 	 */
 	useAstroClientOnlyDirectiveValue?: UseAstroClientOnlyDirectiveValueConfiguration;
 	/**
+	 * Require functions that return a Promise to be async.
+	 * See https://biomejs.dev/linter/rules/use-async-promise-function
+	 */
+	useAsyncPromiseFunction?: UseAsyncPromiseFunctionConfiguration;
+	/**
 	 * Disallow assignments that can be based on outdated values because of await or yield.
 	 * See https://biomejs.dev/linter/rules/use-atomic-updates
 	 */
@@ -7728,6 +7733,9 @@ export type UseAccessorPairsConfiguration =
 export type UseAstroClientOnlyDirectiveValueConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseAstroClientOnlyDirectiveValueOptions;
+export type UseAsyncPromiseFunctionConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseAsyncPromiseFunctionOptions;
 export type UseAtomicUpdatesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseAtomicUpdatesOptions;
@@ -11454,6 +11462,14 @@ export interface RuleWithUseAstroClientOnlyDirectiveValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseAstroClientOnlyDirectiveValueOptions;
 }
+export interface RuleWithUseAsyncPromiseFunctionOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseAsyncPromiseFunctionOptions;
+}
 export interface RuleWithUseAtomicUpdatesOptions {
 	level: RulePlainConfiguration;
 	options?: UseAtomicUpdatesOptions;
@@ -14847,6 +14863,14 @@ export type NoZeroFractionsOptions = {};
 export type NoZeroLengthUnitOptions = {};
 export type UseAccessorPairsOptions = {};
 export type UseAstroClientOnlyDirectiveValueOptions = {};
+export interface UseAsyncPromiseFunctionOptions {
+	/**
+	 * Allows functions whose return type is `any` or `unknown` to not be
+	 * `async`. When set to `false`, these functions are reported, because
+	 * they might return a Promise. Enabled by default.
+	 */
+	allowAny?: boolean;
+}
 export type UseAtomicUpdatesOptions = {};
 export type UseAwaitThenableOptions = {};
 export type UseBetterDomTraversingOptions = {};
@@ -17085,10 +17109,10 @@ export type Category =
 	| "lint/nursery/noVueBooleanDefault"
 	| "lint/nursery/noVueChildContent"
 	| "lint/nursery/noVueComputedPropertiesInData"
+	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueContentOutsideBlock"
 	| "lint/nursery/noVueDefineModelDefault"
 	| "lint/nursery/noVueDeprecatedConfigKeyCodes"
-	| "lint/nursery/noVueComputedPropertyCall"
 	| "lint/nursery/noVueDeprecatedDeleteSet"
 	| "lint/nursery/noVueDeprecatedDestroyedLifecycle"
 	| "lint/nursery/noVueDeprecatedEventsApi"
@@ -17155,6 +17179,7 @@ export type Category =
 	| "lint/nursery/noZeroLengthUnit"
 	| "lint/nursery/useAccessorPairs"
 	| "lint/nursery/useAstroClientOnlyDirectiveValue"
+	| "lint/nursery/useAsyncPromiseFunction"
 	| "lint/nursery/useAtomicUpdates"
 	| "lint/nursery/useAwaitThenable"
 	| "lint/nursery/useBetterDomTraversing"

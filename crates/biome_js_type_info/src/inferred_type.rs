@@ -42,6 +42,23 @@ pub enum InferredSwitchCase {
     UnsupportedLiteral,
 }
 
+/// How many variants of a type are instances of the global `Promise` class.
+///
+/// Returned by [`InferredType::promise_variants`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PromiseVariants {
+    /// The type is a single Promise, as in `Promise<string>`.
+    Single,
+    /// The type is a union of Promises, as in
+    /// `Promise<string> | Promise<number>`.
+    All,
+    /// At least one variant is a Promise and at least one other variant is
+    /// not, or could not be classified, as in `Promise<string> | number`.
+    Some,
+    /// No variant is a Promise, as in `string | number`.
+    None,
+}
+
 /// Describes why traversing nested types could not produce a result.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TypeTraversalError {
@@ -1176,6 +1193,44 @@ impl<'db> InferredType<'db> {
         match self.data {
             TypeData::Union(_) => self.is_promise_instance(),
             _ => Some(false),
+        }
+    }
+
+    /// Classifies how many variants of this type are instances of the global
+    /// `Promise` class.
+    ///
+    /// A union contributes each of its members as a variant. Any other type
+    /// is its own only variant. Instances of `PromiseLike`, of a class that
+    /// extends `Promise`, and intersections that include a Promise don't
+    /// count as Promises.
+    ///
+    /// Returns `None` when no variant is a Promise and at least one variant
+    /// could not be resolved.
+    pub fn promise_variants(self) -> Option<PromiseVariants> {
+        let data = self.data.expand_canonical_global(self.db);
+        let variants = match data {
+            TypeData::Union(union) => union.types(self.db),
+            _ => std::slice::from_ref(&data),
+        };
+        let mut has_promise = false;
+        let mut has_other = false;
+        let mut indeterminate = false;
+        for variant in variants {
+            let variant = variant.expand_canonical_global(self.db);
+            if variant.is_promise_instance(self.db) {
+                has_promise = true;
+            } else if variant.is_indeterminate() {
+                indeterminate = true;
+            } else {
+                has_other = true;
+            }
+        }
+        match (has_promise, has_other || indeterminate) {
+            (true, false) if variants.len() == 1 => Some(PromiseVariants::Single),
+            (true, false) => Some(PromiseVariants::All),
+            (true, true) => Some(PromiseVariants::Some),
+            (false, _) if indeterminate => None,
+            (false, _) => Some(PromiseVariants::None),
         }
     }
 
