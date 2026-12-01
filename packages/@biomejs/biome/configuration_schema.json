@@ -2331,6 +2331,20 @@
 				}
 			]
 		},
+		"GenericConstructorStyle": {
+			"oneOf": [
+				{
+					"description": "Write type arguments on the constructor call: `const map = new Map<string, number>();`",
+					"type": "string",
+					"const": "constructor"
+				},
+				{
+					"description": "Write type arguments on the type annotation: `const map: Map<string, number> = new Map();`",
+					"type": "string",
+					"const": "typeAnnotation"
+				}
+			]
+		},
 		"Glob": {
 			"description": "Matches case-sensitive paths with `/` separators. Supports `*` within a path segment,\nsegment-only `**`, brace alternatives such as `{js,ts}`, backslash escaping, and leading `!` or\n`!!` negation. Does not support `?`, character classes, nested brace alternatives, partial\nglobstars, or consecutive globstars.",
 			"type": "string"
@@ -11443,6 +11457,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useConsistentGenericConstructors": {
+					"description": "Require the type arguments of a constructor call to be written in a consistent place.\nSee https://biomejs.dev/linter/rules/use-consistent-generic-constructors",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseConsistentGenericConstructorsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useConsistentHeadingLevel": {
 					"description": "Enforce that all heading levels are consistent and ordered.\nSee https://biomejs.dev/linter/rules/use-consistent-heading-level",
 					"anyOf": [
@@ -19345,6 +19366,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseConsistentGenericConstructorsOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseConsistentGenericConstructorsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseConsistentGraphqlDescriptionsOptions": {
 			"type": "object",
 			"properties": {
@@ -25343,6 +25377,25 @@
 				"style": {
 					"description": "The function style to enforce. Default: `\"expression\"`.",
 					"anyOf": [{ "$ref": "#/$defs/FunctionStyle" }, { "type": "null" }]
+				}
+			},
+			"additionalProperties": false
+		},
+		"UseConsistentGenericConstructorsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseConsistentGenericConstructorsOptions" }
+			]
+		},
+		"UseConsistentGenericConstructorsOptions": {
+			"type": "object",
+			"properties": {
+				"style": {
+					"description": "Where the type arguments of a constructor call must be written.",
+					"anyOf": [
+						{ "$ref": "#/$defs/GenericConstructorStyle" },
+						{ "type": "null" }
+					]
 				}
 			},
 			"additionalProperties": false

@@ -1,0 +1,789 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidTypeAnnotation.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+const a = new Foo<string>();
+const b = new Map<string, number>();
+const c = new Map <string, number> ();
+const d = new Map< string, number >();
+const e = new
+	Foo<string>
+	();
+const f = new Foo/* comment */ <string> /* another */();
+const g = new Foo</* comment */ string, /* another */ number>();
+const h = (new Foo<string>());
+const i = new Foo<string>;
+const { j } = new Foo<string>();
+const k /* after */ = new Foo<string>();
+
+class Bar {
+	a = new Foo<string>();
+	[b] = new Foo<string>();
+	[c + d] = new Foo<string>();
+	accessor e = new Foo<string>();
+	f? = new Foo<string>();
+	accessor g? = new Foo<string>();
+	constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+}
+
+function foo(a = new Foo<string>()) {}
+function foo({ a } = new Foo<string>()) {}
+function foo([a] = new Foo<string>()) {}
+const fn = function (a = new Foo<string>()) {};
+const arrow = (a = new Foo<string>()) => {};
+const typed = new Float32Array<ArrayBuffer>(buffer);
+
+```
+
+# Diagnostics
+```
+invalidTypeAnnotation.ts:2:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ const a = new Foo<string>();
+      │       ^^^^^^^^^^^^^^^^^^^^^
+    3 │ const b = new Map<string, number>();
+    4 │ const c = new Map <string, number> ();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     1  1 │   /* should generate diagnostics */
+     2    │ - const·a·=·new·Foo<string>();
+        2 │ + const·a:·Foo<string>·=·new·Foo();
+     3  3 │   const b = new Map<string, number>();
+     4  4 │   const c = new Map <string, number> ();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:3:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    1 │ /* should generate diagnostics */
+    2 │ const a = new Foo<string>();
+  > 3 │ const b = new Map<string, number>();
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ const c = new Map <string, number> ();
+    5 │ const d = new Map< string, number >();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   const a = new Foo<string>();
+     3    │ - const·b·=·new·Map<string,·number>();
+        3 │ + const·b:·Map<string,·number>·=·new·Map();
+     4  4 │   const c = new Map <string, number> ();
+     5  5 │   const d = new Map< string, number >();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:4:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    2 │ const a = new Foo<string>();
+    3 │ const b = new Map<string, number>();
+  > 4 │ const c = new Map <string, number> ();
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ const d = new Map< string, number >();
+    6 │ const e = new
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     2  2 │   const a = new Foo<string>();
+     3  3 │   const b = new Map<string, number>();
+     4    │ - const·c·=·new·Map·<string,·number>·();
+        4 │ + const·c:·Map<string,·number>·=·new·Map··();
+     5  5 │   const d = new Map< string, number >();
+     6  6 │   const e = new
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:5:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    3 │ const b = new Map<string, number>();
+    4 │ const c = new Map <string, number> ();
+  > 5 │ const d = new Map< string, number >();
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ const e = new
+    7 │ 	Foo<string>
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     3  3 │   const b = new Map<string, number>();
+     4  4 │   const c = new Map <string, number> ();
+     5    │ - const·d·=·new·Map<·string,·number·>();
+        5 │ + const·d:·Map<·string,·number·>·=·new·Map();
+     6  6 │   const e = new
+     7  7 │   	Foo<string>
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:6:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+     4 │ const c = new Map <string, number> ();
+     5 │ const d = new Map< string, number >();
+   > 6 │ const e = new
+       │       ^^^^^^^
+   > 7 │ 	Foo<string>
+   > 8 │ 	();
+       │ 	^^
+     9 │ const f = new Foo/* comment */ <string> /* another */();
+    10 │ const g = new Foo</* comment */ string, /* another */ number>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     4  4 │   const c = new Map <string, number> ();
+     5  5 │   const d = new Map< string, number >();
+     6    │ - const·e·=·new
+     7    │ - → Foo<string>
+        6 │ + const·e:·Foo<string>·=·new
+        7 │ + → Foo
+     8  8 │     ();
+     9  9 │   const f = new Foo/* comment */ <string> /* another */();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:9:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+     7 │ 	Foo<string>
+     8 │ 	();
+   > 9 │ const f = new Foo/* comment */ <string> /* another */();
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ const g = new Foo</* comment */ string, /* another */ number>();
+    11 │ const h = (new Foo<string>());
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     7  7 │   	Foo<string>
+     8  8 │   	();
+     9    │ - const·f·=·new·Foo/*·comment·*/·<string>·/*·another·*/();
+        9 │ + const·f:·Foo<string>·=·new·Foo/*·comment·*/··/*·another·*/();
+    10 10 │   const g = new Foo</* comment */ string, /* another */ number>();
+    11 11 │   const h = (new Foo<string>());
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:10:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+     8 │ 	();
+     9 │ const f = new Foo/* comment */ <string> /* another */();
+  > 10 │ const g = new Foo</* comment */ string, /* another */ number>();
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ const h = (new Foo<string>());
+    12 │ const i = new Foo<string>;
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     8  8 │   	();
+     9  9 │   const f = new Foo/* comment */ <string> /* another */();
+    10    │ - const·g·=·new·Foo</*·comment·*/·string,·/*·another·*/·number>();
+       10 │ + const·g:·Foo</*·comment·*/·string,·/*·another·*/·number>·=·new·Foo();
+    11 11 │   const h = (new Foo<string>());
+    12 12 │   const i = new Foo<string>;
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:11:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+     9 │ const f = new Foo/* comment */ <string> /* another */();
+    10 │ const g = new Foo</* comment */ string, /* another */ number>();
+  > 11 │ const h = (new Foo<string>());
+       │       ^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ const i = new Foo<string>;
+    13 │ const { j } = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+     9  9 │   const f = new Foo/* comment */ <string> /* another */();
+    10 10 │   const g = new Foo</* comment */ string, /* another */ number>();
+    11    │ - const·h·=·(new·Foo<string>());
+       11 │ + const·h:·Foo<string>·=·(new·Foo());
+    12 12 │   const i = new Foo<string>;
+    13 13 │   const { j } = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:12:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    10 │ const g = new Foo</* comment */ string, /* another */ number>();
+    11 │ const h = (new Foo<string>());
+  > 12 │ const i = new Foo<string>;
+       │       ^^^^^^^^^^^^^^^^^^^
+    13 │ const { j } = new Foo<string>();
+    14 │ const k /* after */ = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    10 10 │   const g = new Foo</* comment */ string, /* another */ number>();
+    11 11 │   const h = (new Foo<string>());
+    12    │ - const·i·=·new·Foo<string>;
+       12 │ + const·i:·Foo<string>·=·new·Foo;
+    13 13 │   const { j } = new Foo<string>();
+    14 14 │   const k /* after */ = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:13:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    11 │ const h = (new Foo<string>());
+    12 │ const i = new Foo<string>;
+  > 13 │ const { j } = new Foo<string>();
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ const k /* after */ = new Foo<string>();
+    15 │ 
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    11 11 │   const h = (new Foo<string>());
+    12 12 │   const i = new Foo<string>;
+    13    │ - const·{·j·}·=·new·Foo<string>();
+       13 │ + const·{·j·}:·Foo<string>·=·new·Foo();
+    14 14 │   const k /* after */ = new Foo<string>();
+    15 15 │   
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:14:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    12 │ const i = new Foo<string>;
+    13 │ const { j } = new Foo<string>();
+  > 14 │ const k /* after */ = new Foo<string>();
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ 
+    16 │ class Bar {
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    12 12 │   const i = new Foo<string>;
+    13 13 │   const { j } = new Foo<string>();
+    14    │ - const·k·/*·after·*/·=·new·Foo<string>();
+       14 │ + const·k:·Foo<string>·/*·after·*/·=·new·Foo();
+    15 15 │   
+    16 16 │   class Bar {
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:17:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    16 │ class Bar {
+  > 17 │ 	a = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^
+    18 │ 	[b] = new Foo<string>();
+    19 │ 	[c + d] = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    15 15 │   
+    16 16 │   class Bar {
+    17    │ - → a·=·new·Foo<string>();
+       17 │ + → a:·Foo<string>·=·new·Foo();
+    18 18 │     [b] = new Foo<string>();
+    19 19 │     [c + d] = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:18:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    16 │ class Bar {
+    17 │ 	a = new Foo<string>();
+  > 18 │ 	[b] = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │ 	[c + d] = new Foo<string>();
+    20 │ 	accessor e = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    16 16 │   class Bar {
+    17 17 │     a = new Foo<string>();
+    18    │ - → [b]·=·new·Foo<string>();
+       18 │ + → [b]:·Foo<string>·=·new·Foo();
+    19 19 │     [c + d] = new Foo<string>();
+    20 20 │     accessor e = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:19:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    17 │ 	a = new Foo<string>();
+    18 │ 	[b] = new Foo<string>();
+  > 19 │ 	[c + d] = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ 	accessor e = new Foo<string>();
+    21 │ 	f? = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    17 17 │     a = new Foo<string>();
+    18 18 │     [b] = new Foo<string>();
+    19    │ - → [c·+·d]·=·new·Foo<string>();
+       19 │ + → [c·+·d]:·Foo<string>·=·new·Foo();
+    20 20 │     accessor e = new Foo<string>();
+    21 21 │     f? = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:20:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    18 │ 	[b] = new Foo<string>();
+    19 │ 	[c + d] = new Foo<string>();
+  > 20 │ 	accessor e = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ 	f? = new Foo<string>();
+    22 │ 	accessor g? = new Foo<string>();
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    18 18 │     [b] = new Foo<string>();
+    19 19 │     [c + d] = new Foo<string>();
+    20    │ - → accessor·e·=·new·Foo<string>();
+       20 │ + → accessor·e:·Foo<string>·=·new·Foo();
+    21 21 │     f? = new Foo<string>();
+    22 22 │     accessor g? = new Foo<string>();
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:21:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    19 │ 	[c + d] = new Foo<string>();
+    20 │ 	accessor e = new Foo<string>();
+  > 21 │ 	f? = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^
+    22 │ 	accessor g? = new Foo<string>();
+    23 │ 	constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    19 19 │     [c + d] = new Foo<string>();
+    20 20 │     accessor e = new Foo<string>();
+    21    │ - → f?·=·new·Foo<string>();
+       21 │ + → f?:·Foo<string>·=·new·Foo();
+    22 22 │     accessor g? = new Foo<string>();
+    23 23 │     constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:22:2 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    20 │ 	accessor e = new Foo<string>();
+    21 │ 	f? = new Foo<string>();
+  > 22 │ 	accessor g? = new Foo<string>();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ 	constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+    24 │ }
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    20 20 │     accessor e = new Foo<string>();
+    21 21 │     f? = new Foo<string>();
+    22    │ - → accessor·g?·=·new·Foo<string>();
+       22 │ + → accessor·g?:·Foo<string>·=·new·Foo();
+    23 23 │     constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+    24 24 │   }
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:23:14 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    21 │ 	f? = new Foo<string>();
+    22 │ 	accessor g? = new Foo<string>();
+  > 23 │ 	constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+       │ 	            ^^^^^^^^^^^^^^^^^^^^^
+    24 │ }
+    25 │ 
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    21 21 │     f? = new Foo<string>();
+    22 22 │     accessor g? = new Foo<string>();
+    23    │ - → constructor(a·=·new·Foo<string>(),·private·b·=·new·Foo<string>())·{}
+       23 │ + → constructor(a:·Foo<string>·=·new·Foo(),·private·b·=·new·Foo<string>())·{}
+    24 24 │   }
+    25 25 │   
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:23:45 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    21 │ 	f? = new Foo<string>();
+    22 │ 	accessor g? = new Foo<string>();
+  > 23 │ 	constructor(a = new Foo<string>(), private b = new Foo<string>()) {}
+       │ 	                                           ^^^^^^^^^^^^^^^^^^^^^
+    24 │ }
+    25 │ 
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    21 21 │     f? = new Foo<string>();
+    22 22 │     accessor g? = new Foo<string>();
+    23    │ - → constructor(a·=·new·Foo<string>(),·private·b·=·new·Foo<string>())·{}
+       23 │ + → constructor(a·=·new·Foo<string>(),·private·b:·Foo<string>·=·new·Foo())·{}
+    24 24 │   }
+    25 25 │   
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:26:14 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    24 │ }
+    25 │ 
+  > 26 │ function foo(a = new Foo<string>()) {}
+       │              ^^^^^^^^^^^^^^^^^^^^^
+    27 │ function foo({ a } = new Foo<string>()) {}
+    28 │ function foo([a] = new Foo<string>()) {}
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    24 24 │   }
+    25 25 │   
+    26    │ - function·foo(a·=·new·Foo<string>())·{}
+       26 │ + function·foo(a:·Foo<string>·=·new·Foo())·{}
+    27 27 │   function foo({ a } = new Foo<string>()) {}
+    28 28 │   function foo([a] = new Foo<string>()) {}
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:27:14 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    26 │ function foo(a = new Foo<string>()) {}
+  > 27 │ function foo({ a } = new Foo<string>()) {}
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^
+    28 │ function foo([a] = new Foo<string>()) {}
+    29 │ const fn = function (a = new Foo<string>()) {};
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    25 25 │   
+    26 26 │   function foo(a = new Foo<string>()) {}
+    27    │ - function·foo({·a·}·=·new·Foo<string>())·{}
+       27 │ + function·foo({·a·}:·Foo<string>·=·new·Foo())·{}
+    28 28 │   function foo([a] = new Foo<string>()) {}
+    29 29 │   const fn = function (a = new Foo<string>()) {};
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:28:14 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    26 │ function foo(a = new Foo<string>()) {}
+    27 │ function foo({ a } = new Foo<string>()) {}
+  > 28 │ function foo([a] = new Foo<string>()) {}
+       │              ^^^^^^^^^^^^^^^^^^^^^^^
+    29 │ const fn = function (a = new Foo<string>()) {};
+    30 │ const arrow = (a = new Foo<string>()) => {};
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    26 26 │   function foo(a = new Foo<string>()) {}
+    27 27 │   function foo({ a } = new Foo<string>()) {}
+    28    │ - function·foo([a]·=·new·Foo<string>())·{}
+       28 │ + function·foo([a]:·Foo<string>·=·new·Foo())·{}
+    29 29 │   const fn = function (a = new Foo<string>()) {};
+    30 30 │   const arrow = (a = new Foo<string>()) => {};
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:29:22 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    27 │ function foo({ a } = new Foo<string>()) {}
+    28 │ function foo([a] = new Foo<string>()) {}
+  > 29 │ const fn = function (a = new Foo<string>()) {};
+       │                      ^^^^^^^^^^^^^^^^^^^^^
+    30 │ const arrow = (a = new Foo<string>()) => {};
+    31 │ const typed = new Float32Array<ArrayBuffer>(buffer);
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    27 27 │   function foo({ a } = new Foo<string>()) {}
+    28 28 │   function foo([a] = new Foo<string>()) {}
+    29    │ - const·fn·=·function·(a·=·new·Foo<string>())·{};
+       29 │ + const·fn·=·function·(a:·Foo<string>·=·new·Foo())·{};
+    30 30 │   const arrow = (a = new Foo<string>()) => {};
+    31 31 │   const typed = new Float32Array<ArrayBuffer>(buffer);
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:30:16 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    28 │ function foo([a] = new Foo<string>()) {}
+    29 │ const fn = function (a = new Foo<string>()) {};
+  > 30 │ const arrow = (a = new Foo<string>()) => {};
+       │                ^^^^^^^^^^^^^^^^^^^^^
+    31 │ const typed = new Float32Array<ArrayBuffer>(buffer);
+    32 │ 
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    28 28 │   function foo([a] = new Foo<string>()) {}
+    29 29 │   const fn = function (a = new Foo<string>()) {};
+    30    │ - const·arrow·=·(a·=·new·Foo<string>())·=>·{};
+       30 │ + const·arrow·=·(a:·Foo<string>·=·new·Foo())·=>·{};
+    31 31 │   const typed = new Float32Array<ArrayBuffer>(buffer);
+    32 32 │   
+  
+
+```
+
+```
+invalidTypeAnnotation.ts:31:7 lint/nursery/useConsistentGenericConstructors  FIXABLE  ━━━━━━━━━━━━━━
+
+  i The type arguments are written on the constructor call instead of the type annotation.
+  
+    29 │ const fn = function (a = new Foo<string>()) {};
+    30 │ const arrow = (a = new Foo<string>()) => {};
+  > 31 │ const typed = new Float32Array<ArrayBuffer>(buffer);
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    32 │ 
+  
+  i Writing type arguments in the same place every time makes the code easier to read.
+  
+  i Move the type arguments to a type annotation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the type arguments to a type annotation.
+  
+    29 29 │   const fn = function (a = new Foo<string>()) {};
+    30 30 │   const arrow = (a = new Foo<string>()) => {};
+    31    │ - const·typed·=·new·Float32Array<ArrayBuffer>(buffer);
+       31 │ + const·typed:·Float32Array<ArrayBuffer>·=·new·Float32Array(buffer);
+    32 32 │   
+  
+
+```

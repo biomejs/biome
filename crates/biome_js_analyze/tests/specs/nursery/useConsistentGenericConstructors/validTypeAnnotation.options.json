@@ -1,0 +1,15 @@
+{
+	"$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+	"linter": {
+		"rules": {
+			"nursery": {
+				"useConsistentGenericConstructors": {
+					"level": "error",
+					"options": {
+						"style": "typeAnnotation"
+					}
+				}
+			}
+		}
+	}
+}
