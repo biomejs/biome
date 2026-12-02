@@ -1,0 +1,37 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue11439Invalid.ts
+---
+# Input
+```ts
+declare function q(fn: () => 0): string | undefined;
+declare function q(fn: () => 1): string;
+
+export const a1 = q(() => 1)?.length;
+
+```
+
+# Diagnostics
+```
+issue11439Invalid.ts:4:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    2 │ declare function q(fn: () => 1): string;
+    3 │ 
+  > 4 │ export const a1 = q(() => 1)?.length;
+      │                   ^^^^^^^^^^
+    5 │ 
+  
+  i Replace ?. with ..
+  
+    2 │ declare function q(fn: () => 1): string;
+    3 │ 
+  > 4 │ export const a1 = q(() => 1)?.length;
+      │                             ^^
+    5 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```

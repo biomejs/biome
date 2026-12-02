@@ -970,8 +970,9 @@ impl<'db> ArgumentTypeCompatibility<'db> {
     /// overload selection.
     ///
     /// Unsupported relations and work-budget exhaustion remain viable.
-    /// Callable types must also agree on whether they return a Promise, unless
-    /// the parameter discards its return value by declaring `void`.
+    /// Callable types must also agree on whether they return a Promise, and
+    /// their return types must remain viable, unless the parameter discards
+    /// its return value by declaring `void`.
     fn is_satisfied(self, db: &'db dyn ModuleDb) -> bool {
         if !self.may_match(db) {
             return false;
@@ -982,9 +983,21 @@ impl<'db> ArgumentTypeCompatibility<'db> {
             resolve_callable_function(db, CallableFunctionInput::new(db, self.argument_ty)),
         ) {
             (Some(parameter_function), Some(argument_function)) => {
-                returns_void(db, parameter_function)
-                    || parameter_function.returns_promise(db)
-                        == argument_function.returns_promise(db)
+                if returns_void(db, parameter_function) {
+                    return true;
+                }
+                if parameter_function.returns_promise(db) != argument_function.returns_promise(db) {
+                    return false;
+                }
+                match (
+                    parameter_function.return_type(db),
+                    argument_function.return_type(db),
+                ) {
+                    (ReturnType::Type(parameter_ty), ReturnType::Type(argument_ty)) => {
+                        Self::new(*parameter_ty, *argument_ty).may_match(db)
+                    }
+                    _ => true,
+                }
             }
             _ => true,
         }
