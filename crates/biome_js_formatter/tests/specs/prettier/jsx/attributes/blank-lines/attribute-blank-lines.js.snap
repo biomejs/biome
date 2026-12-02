@@ -1,0 +1,103 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/attributes/blank-lines/attribute-blank-lines.js
+---
+
+# Input
+
+```js
+const basic = (
+  <Component
+    first={1}
+
+    second={2}
+    third={3}
+  />
+);
+
+const multipleBlankLines = (
+  <Component
+    first={1}
+
+
+
+    second={2}
+  />
+);
+
+const spreadAttributes = (
+  <Component
+    first={1}
+
+    {...props}
+
+    second={2}
+  />
+);
+
+const noBlankLines = (
+  <Component
+    first={1}
+    second={2}
+    third={3}
+  />
+);
+
+const inlineAttributes = <Component first={1} second={2} />;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,29 +1,8 @@
+-const basic = (
+-  <Component
+-    first={1}
+-
+-    second={2}
+-    third={3}
+-  />
+-);
+-
+-const multipleBlankLines = (
+-  <Component
+-    first={1}
+-
+-    second={2}
+-  />
+-);
+-
+-const spreadAttributes = (
+-  <Component
+-    first={1}
++const basic = <Component first={1} second={2} third={3} />;
+ 
+-    {...props}
++const multipleBlankLines = <Component first={1} second={2} />;
+ 
+-    second={2}
+-  />
+-);
++const spreadAttributes = <Component first={1} {...props} second={2} />;
+ 
+ const noBlankLines = <Component first={1} second={2} third={3} />;
+ 
+```
+
+# Output
+
+```js
+const basic = <Component first={1} second={2} third={3} />;
+
+const multipleBlankLines = <Component first={1} second={2} />;
+
+const spreadAttributes = <Component first={1} {...props} second={2} />;
+
+const noBlankLines = <Component first={1} second={2} third={3} />;
+
+const inlineAttributes = <Component first={1} second={2} />;
+```

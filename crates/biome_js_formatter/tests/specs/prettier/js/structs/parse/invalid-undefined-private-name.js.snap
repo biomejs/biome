@@ -1,0 +1,89 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/invalid-undefined-private-name.js
+---
+
+# Input
+
+```js
+struct S {
+  property = S.#undefinedPrivateName;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,3 +1,5 @@
+-struct S {
++struct;
++S;
++{
+   property = S.#undefinedPrivateName;
+ }
+```
+
+# Output
+
+```js
+struct;
+S;
+{
+  property = S.#undefinedPrivateName;
+}
+```
+
+# Errors
+```
+invalid-undefined-private-name.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │ ^^^^^^^^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+invalid-undefined-private-name.js:1:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │        ^^^
+    2 │   property = S.#undefinedPrivateName;
+    3 │ }
+  
+
+```

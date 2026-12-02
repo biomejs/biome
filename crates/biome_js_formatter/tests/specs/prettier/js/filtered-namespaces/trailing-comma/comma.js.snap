@@ -1,0 +1,141 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/trailing-comma/comma.js
+---
+
+# Input
+
+```js
+import {
+  // Comment force Break
+  foo
+} as ns from 'foo'
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,8 @@
+ import {
+   // Comment force Break
+-  foo,
+-} as ns from "foo";
++  foo
++}
++as;
++ns;
++from;
++("foo");
+```
+
+# Output
+
+```js
+import {
+  // Comment force Break
+  foo
+}
+as;
+ns;
+from;
+("foo");
+```
+
+# Errors
+```
+comma.js:4:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │   ^^
+    5 │ 
+  
+  i Remove as
+  
+comma.js:4:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │      ^^
+    5 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │      ^^
+    5 │ 
+  
+  i ...Which is required to end this statement
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │   ^^^^^
+    5 │ 
+  
+comma.js:4:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │         ^^^^
+    5 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │         ^^^^
+    5 │ 
+  
+  i ...Which is required to end this statement
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │      ^^^^^^^
+    5 │ 
+  
+comma.js:4:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │              ^^^^^
+    5 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │              ^^^^^
+    5 │ 
+  
+  i ...Which is required to end this statement
+  
+    2 │   // Comment force Break
+    3 │   foo
+  > 4 │ } as ns from 'foo'
+      │         ^^^^^^^^^^
+    5 │ 
+  
+
+```

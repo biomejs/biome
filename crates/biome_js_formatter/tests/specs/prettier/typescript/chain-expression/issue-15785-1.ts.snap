@@ -1,0 +1,61 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/chain-expression/issue-15785-1.ts
+---
+
+# Input
+
+```ts
+function someFunctionName(
+) {
+  return isEqual(a?.map(([t, _]) => t?.id), b?.map(([t, _]) => t?.id));
+  return isEqual(a?.map(([t, _]) => t?.id)!, b?.map(([t, _]) => t?.id)!);
+  return isEqual(a.map(([t, _]) => t?.id), b.map(([t, _]) => t?.id));
+  return isEqual(a.map(([t, _]) => t?.id)!, b.map(([t, _]) => t?.id)!);
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -3,16 +3,10 @@
+     a?.map(([t, _]) => t?.id),
+     b?.map(([t, _]) => t?.id),
+   );
++  return isEqual(a?.map(([t, _]) => t?.id)!, b?.map(([t, _]) => t?.id)!);
+   return isEqual(
+-    a?.map(([t, _]) => t?.id)!,
+-    b?.map(([t, _]) => t?.id)!,
+-  );
+-  return isEqual(
+     a.map(([t, _]) => t?.id),
+     b.map(([t, _]) => t?.id),
+   );
+-  return isEqual(
+-    a.map(([t, _]) => t?.id)!,
+-    b.map(([t, _]) => t?.id)!,
+-  );
++  return isEqual(a.map(([t, _]) => t?.id)!, b.map(([t, _]) => t?.id)!);
+ }
+```
+
+# Output
+
+```ts
+function someFunctionName() {
+  return isEqual(
+    a?.map(([t, _]) => t?.id),
+    b?.map(([t, _]) => t?.id),
+  );
+  return isEqual(a?.map(([t, _]) => t?.id)!, b?.map(([t, _]) => t?.id)!);
+  return isEqual(
+    a.map(([t, _]) => t?.id),
+    b.map(([t, _]) => t?.id),
+  );
+  return isEqual(a.map(([t, _]) => t?.id)!, b.map(([t, _]) => t?.id)!);
+}
+```

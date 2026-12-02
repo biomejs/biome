@@ -1,0 +1,227 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/object-wrap/object-wrap.js
+---
+
+# Input
+
+```js
+import {foo} as ns from 'foo'
+import {
+foo} as ns from 'foo'
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,11 @@
+-import { foo } as ns from "foo";
++import {foo}
++as;
++ns;
++from;
++("foo");
+ import {
+-  foo,
+-} as ns from "foo";
++foo}
++as;
++ns;
++from;
++("foo");
+```
+
+# Output
+
+```js
+import {foo}
+as;
+ns;
+from;
+("foo");
+import {
+foo}
+as;
+ns;
+from;
+("foo");
+```
+
+# Errors
+```
+object-wrap.js:1:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │              ^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i Remove as
+  
+object-wrap.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │              ^^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+object-wrap.js:1:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^^^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+object-wrap.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                         ^^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                         ^^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^^^^^^^
+    2 │ import {
+    3 │ foo} as ns from 'foo'
+  
+object-wrap.js:3:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │      ^^
+    4 │ 
+  
+  i Remove as
+  
+object-wrap.js:3:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │         ^^
+    4 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │         ^^
+    4 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │      ^^^^^
+    4 │ 
+  
+object-wrap.js:3:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │            ^^^^
+    4 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │            ^^^^
+    4 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │         ^^^^^^^
+    4 │ 
+  
+object-wrap.js:3:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │                 ^^^^^
+    4 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │                 ^^^^^
+    4 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import {foo} as ns from 'foo'
+    2 │ import {
+  > 3 │ foo} as ns from 'foo'
+      │            ^^^^^^^^^^
+    4 │ 
+  
+
+```

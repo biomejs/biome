@@ -1,0 +1,204 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/deferred-reexports/export-defer.js
+---
+
+# Input
+
+```js
+export defer { x } from "x";
+export defer * as y from "y";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,12 @@
+-export defer { x } from "x";
+-export defer * as y from "y";
++export
++defer;
++{
++  x;
++}
++from;
++("x");
++export
++defer * as;
++y;
++from;
++("y");
+```
+
+# Output
+
+```js
+export
+defer;
+{
+  x;
+}
+from;
+("x");
+export
+defer * as;
+y;
+from;
+("y");
+```
+
+# Errors
+```
+export-defer.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'defer'.
+  
+  > 1 │ export defer { x } from "x";
+      │        ^^^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+  > 1 │ export defer { x } from "x";
+      │        ^^^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+export-defer.js:1:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { x } from "x";
+      │              ^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { x } from "x";
+      │              ^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { x } from "x";
+      │        ^^^^^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+export-defer.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { x } from "x";
+      │                         ^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { x } from "x";
+      │                         ^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { x } from "x";
+      │                    ^^^^^^^^
+    2 │ export defer * as y from "y";
+    3 │ 
+  
+export-defer.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'defer'.
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │        ^^^^^
+    3 │ 
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │        ^^^^^
+    3 │ 
+  
+export-defer.js:2:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                   ^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                   ^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │        ^^^^^^^^^^^^
+    3 │ 
+  
+export-defer.js:2:21 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                     ^^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                     ^^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                   ^^^^^^
+    3 │ 
+  
+export-defer.js:2:26 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                          ^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                          ^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ export defer { x } from "x";
+  > 2 │ export defer * as y from "y";
+      │                     ^^^^^^^^
+    3 │ 
+  
+
+```

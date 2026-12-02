@@ -1,0 +1,90 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/assignment/variable-declarator.js
+---
+
+# Input
+
+```js
+let a1 // comment
+ = 1;
+let a12
+// comment
+ = 1;
+let a2 /* comment */
+ = 1;
+let a22
+/* comment */
+ = 1;
+let a3 /*
+comment */
+ = 1;
+let a32
+/*
+comment */
+ = 1;
+let a4 = // comment
+1;
+let a42 =
+// comment
+1;
+let a5 = /* comment */
+1;
+let a52 =
+/* comment */
+1;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -2,14 +2,12 @@
+ let a12 =
+   // comment
+   1;
+-let a2 = /* comment */ 1;
++let a2 /* comment */ = 1;
+ let a22 =
+   /* comment */
+-  1;
+-let a3 =
+-  /*
+-comment */
+   1;
++let a3 /*
++comment */ = 1;
+ let a32 =
+   /*
+ comment */
+```
+
+# Output
+
+```js
+let a1 = 1; // comment
+let a12 =
+  // comment
+  1;
+let a2 /* comment */ = 1;
+let a22 =
+  /* comment */
+  1;
+let a3 /*
+comment */ = 1;
+let a32 =
+  /*
+comment */
+  1;
+let a4 = 1; // comment
+let a42 =
+  // comment
+  1;
+let a5 = /* comment */ 1;
+let a52 =
+  /* comment */
+  1;
+```

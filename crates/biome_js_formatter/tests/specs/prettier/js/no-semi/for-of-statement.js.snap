@@ -1,0 +1,223 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/no-semi/for-of-statement.js
+---
+
+# Input
+
+```js
+for (a of b) foo
+
+// 11
+;[]
+
+for (a of b) foo
+
+// 21
+;foo
+
+// prettier-ignore
+for (   a of   b)   foo (   )
+
+;[]
+
+for (a of b) foo /* comment */ ;
+
+// prettier-ignore
+for (   a of   b) while   (   1)   foo (   )
+
+;[]
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,11 +1,13 @@
+-for (a of b) foo;
++for (a of b)
++  foo;
+ 
+-// 11
++  // 11
+ [];
+ 
+-for (a of b) foo;
++for (a of b)
++  foo;
+ 
+-// 21
++  // 21
+ foo;
+ 
+ // biome-ignore format: prettier ignore
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,5 +1,5 @@
+ [
+-  group([
++  group(expand: propagated, [
+     source_position(0),
+     "for ",
+     source_position(4),
+@@ -14,111 +14,101 @@
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(15),
++      source_position(13),
+       "foo",
+-      source_position(18),
++      line_suffix([empty_line, source_position(18), "// 11"]),
++      expand_parent,
++      source_position(24),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(23),
+-  "// 11",
+   hard_line_break,
+-  source_position(29),
++  source_position(25),
+   "[",
+-  source_position(30),
+-  "]",
+-  source_position(31),
+-  ";",
++  source_position(26),
++  "];",
+   empty_line,
+-  group([
+-    source_position(34),
++  group(expand: propagated, [
++    source_position(29),
+     "for ",
+-    source_position(38),
++    source_position(33),
+     "(",
+-    source_position(39),
++    source_position(34),
+     "a ",
+-    source_position(41),
++    source_position(36),
+     "of ",
+-    source_position(44),
++    source_position(39),
+     "b",
+-    source_position(45),
++    source_position(40),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(49),
++      source_position(42),
+       "foo",
+-      source_position(52),
++      line_suffix([empty_line, source_position(47), "// 21"]),
++      expand_parent,
++      source_position(53),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(57),
+-  "// 21",
+   hard_line_break,
+-  source_position(63),
+-  "foo",
+-  source_position(66),
+-  ";",
++  source_position(54),
++  "foo;",
+   empty_line,
+   verbatim([
+-    source_position(69),
++    source_position(59),
+     "// biome-ignore format: prettier ignore",
+     hard_line_break,
+-    source_position(109),
++    source_position(99),
+     "for (   a of   b)   foo (   )
+ 
+ ;"
+   ]),
++  hard_line_break,
+   empty_line,
+-  empty_line,
+-  source_position(143),
++  source_position(131),
+   "[",
+-  source_position(144),
+-  "]",
+-  source_position(145),
+-  ";",
++  source_position(132),
++  "];",
+   empty_line,
+   group([
+-    source_position(148),
++    source_position(135),
+     "for ",
+-    source_position(152),
++    source_position(139),
+     "(",
+-    source_position(153),
++    source_position(140),
+     "a ",
+-    source_position(155),
++    source_position(142),
+     "of ",
+-    source_position(158),
++    source_position(145),
+     "b",
+-    source_position(159),
++    source_position(146),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(161),
++      source_position(148),
+       "foo ",
+-      source_position(165),
++      source_position(152),
+       "/* comment */",
+-      source_position(178),
++      source_position(166),
+       ";"
+     ])
+   ]),
+   empty_line,
+   verbatim([
+-    source_position(181),
++    source_position(169),
+     "// biome-ignore format: prettier ignore",
+     hard_line_break,
+-    source_position(221),
++    source_position(209),
+     "for (   a of   b) while   (   1)   foo (   )
+ 
+ ;"
+   ]),
++  hard_line_break,
+   empty_line,
+-  empty_line,
+-  source_position(270),
++  source_position(256),
+   "[",
+-  source_position(271),
+-  "]",
+-  source_position(272),
+-  ";",
++  source_position(257),
++  "];",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

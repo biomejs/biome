@@ -3,7 +3,7 @@
 # Ignored files produce no snapshot and are excluded from compatibility reports.
 
 # v8-specific syntaxes
-js/v8_intrinsic
+js/v8-intrinsic/
 
 # Babel plugins (mostly experimental syntaxes)
 js/babel-plugins/
@@ -13,47 +13,32 @@ js/chain-expression/new-expression.js
 js/chain-expression/tagged-template-literals.js
 js/optional-chaining-assignment/valid-parenthesized.js
 typescript/conformance/classes/constructorDeclarations/constructorParameters/readonlyReadonly.ts
-typescript/conformance/parser/ecmascript5/Statements/parserES5ForOfStatement21.ts
 typescript/chain-expression/new-expression.ts
 typescript/chain-expression/tagged-template-literals.ts
 
 # Experimental syntax: do expressions
-js/async-do-expressions/
-js/do/
-jsx/do/
+js/do-expression/
+jsx/do-expression/
 
 # Experimental syntax: export default from
 js/export-default/export-default-from/
-js/export-default/escaped/default-escaped.js
+js/export-default/escaped/export-1.js
+js/export-default/escaped/export-2.js
+js/export-default/escaped/export-3.js
 
 # Experimental syntax: module blocks
-js/module-blocks
+js/module-block/
 js/explicit-resource-management/valid-module-block-top-level-await-using-binding.js
 js/explicit-resource-management/valid-module-block-top-level-using-binding.js
 
-# Experimental syntax: records and tuples
-js/tuple
-js/record
-js/arrays/tuple-and-record.js
-js/arrows/tuple-and-record.js
-js/binary-expressions/tuple-and-record.js
-js/class-extends/tuple-and-record.js
-js/comments-closure-typecast/tuple-and-record.js
-js/comments/tuple-and-record.js
-js/function-single-destructuring/tuple-and-record.js
-js/method-chain/tuple-and-record.js
-jsx/tuple/
-
 # Experimental syntax: pipeline operator
-js/comments-pipeline-own-line
 js/partial-application
 js/pipeline-operator
 
 # Experimental syntax: bind operator
-js/arrows-bind/
-js/bind-expressions/
+js/arrow-function/arrows-bind/
+js/bind-expression/
 js/objects/expression.js
-js/no-semi-babylon-extensions/no-semi.js
 
 # Experimental syntax: destructuring private fields
 js/destructuring-private-fields
@@ -63,14 +48,9 @@ js/deferred-import-evaluation/
 
 # Experimental syntax: source phase imports
 js/source-phase-imports/
-js/dynamic-import/import-phase.js
-js/dynamic-import/template-literal.js
-
-# Experimental syntax: import reflection
-js/import-reflection/
 
 # Experimental syntax: throw expressions
-js/throw_expressions/
+js/throw-expression/
 
 # Embedded languages in template literals
 js/comments-closure-typecast/styled-components.js

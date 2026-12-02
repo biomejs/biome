@@ -1,0 +1,104 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/struct-sloppy-production-after.js
+---
+
+# Input
+
+```js
+struct S {
+  x;
+}
+// 01 should be parsed in sloppy mode
+01
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,6 @@
+-struct S {
++struct;
++S;
++{
+   x;
+ }
+ // 01 should be parsed in sloppy mode
+```
+
+# Output
+
+```js
+struct;
+S;
+{
+  x;
+}
+// 01 should be parsed in sloppy mode
+01;
+```
+
+# Errors
+```
+struct-sloppy-production-after.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   x;
+    3 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   x;
+    3 │ }
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │ ^^^^^^^^
+    2 │   x;
+    3 │ }
+  
+struct-sloppy-production-after.js:1:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   x;
+    3 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   x;
+    3 │ }
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │        ^^^
+    2 │   x;
+    3 │ }
+  
+struct-sloppy-production-after.js:5:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × "0"-prefixed octal literals are deprecated; use the "0o" prefix instead.
+  
+    3 │ }
+    4 │ // 01 should be parsed in sloppy mode
+  > 5 │ 01
+      │ ^^
+    6 │ 
+  
+
+```
