@@ -235,8 +235,7 @@ fn build_coordinated_extractions(
         let pattern = regex
             .decompose()
             .ok()
-            .map(|(pattern, _)| pattern.text().to_string())
-            .unwrap_or_default();
+            .map_or_default(|(pattern, _)| pattern.text().to_string());
         let candidate_name = module_constant_regex_name(regex.syntax(), &pattern);
         let (name, reused_name) = if let Some(names) = names_by_value.get(&value_key) {
             let reusable_name = names.iter().find(|name| {
