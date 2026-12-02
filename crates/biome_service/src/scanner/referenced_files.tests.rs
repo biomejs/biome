@@ -15,7 +15,7 @@ use biome_configuration::vcs::{VcsClientKind, VcsConfiguration};
 use biome_configuration::{Configuration, FilesConfiguration, TailwindConfiguration};
 use biome_diagnostics::serde::Diagnostic;
 use biome_diagnostics::{PrintDescription, Severity};
-use biome_fs::{BiomePath, MemoryFileSystem};
+use biome_fs::{BiomePath, MemoryFileSystem, normalize_path};
 use biome_glob::NormalizedGlob;
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::{Receiver, unbounded};
@@ -461,11 +461,12 @@ fn referenced_file_outside_the_project_is_reported_and_not_indexed() {
         .iter()
         .map(|diagnostic| PrintDescription(diagnostic).to_string())
         .collect();
+    let outside = normalize_path(Utf8Path::new(OUTSIDE));
     assert_eq!(
         descriptions,
-        [
-            "The Tailwind CSS stylesheet /shared/app.css set in `tailwind.stylesheet` is outside the project folder /project, so Biome doesn't read it."
-        ]
+        [format!(
+            "The Tailwind CSS stylesheet {outside} set in `tailwind.stylesheet` is outside the project folder /project, so Biome doesn't read it."
+        )]
     );
     assert!(!project.is_indexed(OUTSIDE));
     assert!(project.take_watched_folders().is_empty());
