@@ -3497,6 +3497,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         ),
     ));
     result.push((
+        "nursery",
+        "useRegexIgnoreCase",
+        TypeId::of::<biome_rule_options::use_regex_ignore_case::UseRegexIgnoreCaseOptions>(),
+    ));
+    result.push((
         "complexity",
         "useRegexLiterals",
         TypeId::of::<biome_rule_options::use_regex_literals::UseRegexLiteralsOptions>(),

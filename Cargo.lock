@@ -1145,6 +1145,7 @@ dependencies = [
  "mimalloc",
  "phf 0.14.0",
  "regex",
+ "regex-syntax",
  "roaring",
  "rustc-hash 2.1.3",
  "ryu-js",
