@@ -63,17 +63,21 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
         fs: &dyn FileSystem,
         scan_kind: ScanKind,
     ) -> ScanKind {
+        let target_paths = || {
+            target_known_paths
+                .iter()
+                .map(|path| fs.biome_path(Utf8Path::new(path)))
+                .collect()
+        };
         match scan_kind {
-            ScanKind::KnownFiles => {
-                let target_paths = target_known_paths
-                    .iter()
-                    .map(|path| fs.biome_path(Utf8Path::new(path)))
-                    .collect();
-                ScanKind::TargetedKnownFiles {
-                    target_paths,
-                    descend_from_targets: true,
-                }
-            }
+            ScanKind::KnownFiles => ScanKind::TargetedKnownFiles {
+                target_paths: target_paths(),
+                descend_from_targets: true,
+            },
+            ScanKind::ReferencedFiles => ScanKind::TargetedReferencedFiles {
+                target_paths: target_paths(),
+                descend_from_targets: true,
+            },
             _ => scan_kind,
         }
     }

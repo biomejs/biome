@@ -524,6 +524,19 @@ fn test_module_graph_resolution_kind_from_scan_kind() {
     );
 
     assert_eq!(
+        ModuleGraphResolutionKind::from(&ScanKind::ReferencedFiles),
+        ModuleGraphResolutionKind::None
+    );
+
+    assert_eq!(
+        ModuleGraphResolutionKind::from(&ScanKind::TargetedReferencedFiles {
+            target_paths: vec![],
+            descend_from_targets: false,
+        }),
+        ModuleGraphResolutionKind::None
+    );
+
+    assert_eq!(
         ModuleGraphResolutionKind::from(&ScanKind::Project),
         ModuleGraphResolutionKind::Modules
     );

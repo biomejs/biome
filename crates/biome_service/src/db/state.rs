@@ -1287,6 +1287,13 @@ impl DbState {
         self.data().is_resolver_manifest(path)
     }
 
+    /// Returns whether the resolver looked `path` up to resolve an import,
+    /// whether or not it found a file there.
+    #[cfg(feature = "module_graph")]
+    pub(crate) fn is_resolver_path(&self, path: &Utf8Path) -> bool {
+        self.data().is_resolver_path(path)
+    }
+
     /// Returns handles to the collections shared by every database fork.
     #[cfg(feature = "module_graph")]
     fn data(&self) -> WorkspaceDbData {

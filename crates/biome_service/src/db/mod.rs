@@ -382,6 +382,13 @@ impl WorkspaceDbData {
         self.resolver_paths.is_manifest(path)
     }
 
+    /// Returns whether the resolver looked `path` up to resolve an import,
+    /// whether it found a file there.
+    #[cfg(feature = "module_graph")]
+    pub fn is_resolver_path(&self, path: &Utf8Path) -> bool {
+        self.resolver_paths.get(path).is_some()
+    }
+
     /// Returns the change to report when the filesystem reports that `path`
     /// was created or modified.
     #[cfg(feature = "module_graph")]

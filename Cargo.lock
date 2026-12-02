@@ -7816,7 +7816,6 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "biome_analyze",
- "biome_cli",
  "biome_configuration",
  "biome_css_analyze",
  "biome_css_syntax",

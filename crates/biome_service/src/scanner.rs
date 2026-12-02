@@ -98,6 +98,14 @@ pub(crate) struct ScanOptions {
     pub watch: bool,
 }
 
+impl ScanOptions {
+    /// Returns whether the scan watches the folders that it traverses, with
+    /// the VCS ignore files of the project.
+    fn watches_traversed_folders(&self) -> bool {
+        self.watch && self.scan_kind.watches_traversed_folders()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ScanFolderKind {
     Project,
@@ -192,6 +200,14 @@ struct ScannedProject {
     watched: bool,
 }
 
+impl ScannedProject {
+    /// Returns whether the watcher covers every folder that the scan of the
+    /// project traversed, so that it keeps the whole index up to date.
+    fn watches_traversed_folders(&self) -> bool {
+        self.watched && self.scan_kind.watches_traversed_folders()
+    }
+}
+
 impl Scanner {
     /// Creates an instance of the scanner.
     pub fn new(watcher_tx: Sender<WatcherInstruction>) -> Self {
@@ -266,7 +282,7 @@ impl Scanner {
         project_path: &Utf8Path,
         scan_kind: &ScanKind,
     ) -> Vec<Utf8PathBuf> {
-        let ScanKind::TargetedKnownFiles { target_paths, .. } = scan_kind else {
+        let Some((target_paths, _)) = scan_kind.targets() else {
             return Vec::new();
         };
         let Some(vcs_root) = workspace.get_vcs_root(project_key) else {
@@ -403,7 +419,7 @@ impl Scanner {
             return Ok((Vec::new(), start.elapsed()));
         }
 
-        if scan_options.watch {
+        if scan_options.watches_traversed_folders() {
             self.watch_project_vcs_paths(workspace, project_key);
         }
 
@@ -598,7 +614,7 @@ impl Scanner {
             scan_kind: scan_options.scan_kind.clone(),
             trigger,
             request_kind,
-            watch: scan_options.watch,
+            watch_traversed_folders: scan_options.watches_traversed_folders(),
             dependencies: Default::default(),
         };
 
@@ -651,15 +667,17 @@ impl Scanner {
         })
     }
 
-    /// Returns whether the project was scanned with a watcher that still watches its folder.
+    /// Returns whether the project was scanned with a watcher that still watches its folder,
+    /// and every folder that the scan traversed.
     ///
-    /// A folder can also be watched for the ignore files of another project, so a watched folder
-    /// alone doesn't mean that the watcher keeps the index of the project up to date.
+    /// A folder can also be watched for the ignore files of another project, or for a dependency
+    /// that it holds, so a watched folder alone doesn't mean that the watcher keeps the index of
+    /// the project up to date.
     fn is_project_watched(&self, project_key: ProjectKey, project_path: &Utf8Path) -> bool {
         self.projects
             .pin()
             .get(&project_key)
-            .is_some_and(|project| project.watched)
+            .is_some_and(ScannedProject::watches_traversed_folders)
             && self.is_watched(project_path)
     }
 
@@ -848,7 +866,7 @@ impl Scanner {
         trigger: IndexTrigger,
         scan_options: &ScanOptions,
     ) -> ScanResult {
-        if scan_options.watch {
+        if scan_options.watches_traversed_folders() {
             self.watch_project_vcs_paths(workspace, project_key);
         }
         let setup = self.set_up_scan(workspace, project_key, folder, trigger, scan_options, &[]);
@@ -912,10 +930,18 @@ impl Scanner {
             deferred_paths,
             handleable_paths,
             configuration_files,
-            dependencies,
+            mut dependencies,
             mut diagnostics,
             duration: setup_duration,
         } = setup;
+        // The setup phase read the configuration files, so the files that
+        // they reference are known. No traversal indexes them: they aren't
+        // known files, and they can be in an ignored folder or outside the
+        // targets of the scan. As dependencies, they are indexed with the
+        // files that they import.
+        if scan_options.scan_kind.indexes_referenced_files() {
+            dependencies.extend(workspace.get_referenced_files(project_key));
+        }
         let (duration, files_diagnostics) = self.run_scan_phase(
             workspace,
             project_key,
@@ -1006,7 +1032,9 @@ impl Scanner {
         for path in evaluated_paths {
             if path.is_ignore() {
                 ignore_paths.push(path);
-            } else if ctx.watch && fs.path_kind(path.as_path()).is_ok_and(PathKind::is_dir) {
+            } else if ctx.watch_traversed_folders
+                && fs.path_kind(path.as_path()).is_ok_and(PathKind::is_dir)
+            {
                 folders_to_watch.insert(path.into());
             } else if kind == ScanFolderKind::Project {
                 if path.is_config() {
@@ -1096,9 +1124,9 @@ impl Scanner {
                 && !vcs_watch_folders
                     .values()
                     .any(|other_folders| other_folders.contains(folder))
-                && !projects
-                    .values()
-                    .any(|project| project.watched && folder.starts_with(&project.path))
+                && !projects.values().any(|project| {
+                    project.watches_traversed_folders() && folder.starts_with(&project.path)
+                })
         });
         folders
     }
@@ -1258,24 +1286,29 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
         .filter(|dependency_path| dependency_path.starts_with(project_path))
         .collect();
 
-    // First collect all the folders of the given dependencies.
-    let mut folders: FxHashSet<_> = {
-        let mut folders = FxHashSet::default();
-        for dependency_path in &dependencies {
-            for ancestor in dependency_path.ancestors().skip(1) {
-                if ancestor == project_path {
-                    break;
-                }
-
-                if !folders.insert(ancestor) {
-                    // If an ancestor was already in the set, its parents must
-                    // be too.
-                    break;
-                }
-            }
+    // A scan that watches the folders that it traverses already watches
+    // `project_path`. The other scans watch it for the dependencies that it
+    // holds.
+    let includes_project_path = !ctx.scan_kind.watches_traversed_folders();
+    let collect_folders = |folders: &mut FxHashSet<Utf8PathBuf>, dependency_path: &Utf8Path| {
+        if includes_project_path && dependency_path.parent() == Some(project_path) {
+            folders.insert(project_path.to_path_buf());
         }
-        folders.into_iter().map(Utf8Path::to_path_buf).collect()
+        for ancestor in dependency_path.ancestors().skip(1) {
+            // If an ancestor was already in the set, its parents must be too.
+            if ancestor == project_path || folders.contains(ancestor) {
+                break;
+            }
+
+            folders.insert(ancestor.to_path_buf());
+        }
     };
+
+    // First collect all the folders of the given dependencies.
+    let mut folders = FxHashSet::default();
+    for dependency_path in &dependencies {
+        collect_folders(&mut folders, dependency_path);
+    }
 
     let scheduled = HashSet::new();
 
@@ -1333,17 +1366,7 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
     let dependencies_mutex = mem::take(&mut ctx.dependencies);
     let dependencies = dependencies_mutex.into_inner().unwrap();
     for dependency_path in dependencies {
-        for ancestor in dependency_path.ancestors().skip(1) {
-            if ancestor == project_path {
-                break;
-            }
-
-            if !folders.insert(ancestor.to_path_buf()) {
-                // If an ancestor was already in the set, its parents must
-                // be too.
-                break;
-            }
-        }
+        collect_folders(&mut folders, &dependency_path);
     }
 
     (start.elapsed(), folders)
@@ -1409,14 +1432,20 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
     /// The policy used to select paths during traversal.
     request_kind: IndexRequestKind,
 
-    /// Whether the scanned folders need to be watched.
-    watch: bool,
+    /// Whether the folders that the scan traverses need to be watched.
+    watch_traversed_folders: bool,
 
     /// Dependencies discovered during scanning.
     dependencies: Mutex<Vec<Utf8PathBuf>>,
 }
 
-#[derive(Debug, Clone, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+// The kinds compare in the order of their declaration, from the kind that
+// indexes the least to the kind that indexes the most. A targeted kind comes
+// right after the kind that it narrows, so that a comparison such as
+// `kind >= ScanKind::ReferencedFiles` also holds for the targeted kind.
+#[derive(
+    Debug, Clone, Default, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ScanKind {
@@ -1429,6 +1458,33 @@ pub enum ScanKind {
     /// paths.
     #[serde(rename_all = "camelCase")]
     TargetedKnownFiles {
+        /// The paths to target by the scanner.
+        ///
+        /// If a target path indicates a folder, all files within are scanned as well.
+        ///
+        /// Target paths must be absolute.
+        target_paths: Vec<BiomePath>,
+
+        /// Determines whether the file scanner should descend into
+        /// subdirectories of the target paths.
+        descend_from_targets: bool,
+    },
+    /// Scans for the same files as `knownFiles`. It also indexes the files
+    /// that the configuration refers to by path, and the files that those
+    /// files import.
+    ///
+    /// A file outside the project folder isn't indexed. WebAssembly builds
+    /// don't index these files: there, this kind scans like `knownFiles`.
+    ReferencedFiles,
+    /// Scans for the same files as `targetedKnownFiles`. It also indexes the
+    /// files that the configuration refers to by path, and the files that
+    /// those files import, even outside the target paths.
+    ///
+    /// A file outside the project folder isn't indexed. WebAssembly builds
+    /// don't index these files: there, this kind scans like
+    /// `targetedKnownFiles`.
+    #[serde(rename_all = "camelCase")]
+    TargetedReferencedFiles {
         /// The paths to target by the scanner.
         ///
         /// If a target path indicates a folder, all files within are scanned as well.
@@ -1458,6 +1514,7 @@ impl ScanKind {
             Self::KnownFiles => Self::KnownFiles,
             Self::Project => Self::Project,
             Self::TargetedKnownFiles { .. } => Self::KnownFiles,
+            Self::ReferencedFiles | Self::TargetedReferencedFiles { .. } => Self::ReferencedFiles,
             Self::TypeAware => Self::TypeAware,
         }
     }
@@ -1476,6 +1533,65 @@ impl ScanKind {
 
     pub const fn is_none(&self) -> bool {
         matches!(self, Self::NoScanner)
+    }
+
+    /// Returns whether a scan of this kind indexes the files that the
+    /// configuration references, and the files that those import.
+    pub fn indexes_referenced_files(&self) -> bool {
+        *self >= Self::ReferencedFiles
+    }
+
+    /// Returns whether a client that outlives the scan, such as an editor,
+    /// must ask for the scan to be watched.
+    pub fn needs_watching(&self) -> bool {
+        self.indexes_referenced_files()
+    }
+
+    /// Returns the target paths of a targeted kind, and whether its scan
+    /// descends into the folders among them.
+    fn targets(&self) -> Option<(&[BiomePath], bool)> {
+        match self {
+            Self::TargetedKnownFiles {
+                target_paths,
+                descend_from_targets,
+            }
+            | Self::TargetedReferencedFiles {
+                target_paths,
+                descend_from_targets,
+            } => Some((target_paths, *descend_from_targets)),
+            Self::NoScanner
+            | Self::KnownFiles
+            | Self::ReferencedFiles
+            | Self::Project
+            | Self::TypeAware => None,
+        }
+    }
+
+    /// Returns whether a scan of this kind traverses `folder`. A targeted
+    /// kind only traverses the folders that lead to a target path or, when it
+    /// descends from its targets, the folders inside one.
+    pub(crate) fn targets_folder(&self, folder: &Utf8Path) -> bool {
+        self.targets()
+            .is_none_or(|(target_paths, descend_from_targets)| {
+                target_paths.iter().any(|target_path| {
+                    target_path.starts_with(folder)
+                        || (descend_from_targets && folder.starts_with(target_path.as_path()))
+                })
+            })
+    }
+
+    /// Returns whether a watched scan of this kind watches every folder that
+    /// it traverses, with the VCS ignore files of the project.
+    ///
+    /// Editors ask for [`Self::ReferencedFiles`] scans to be watched in every
+    /// project. Those scans watch only the folders of the dependencies that
+    /// they index, so that a project whose configuration references no file
+    /// is not watched at all.
+    const fn watches_traversed_folders(&self) -> bool {
+        !matches!(
+            self,
+            Self::ReferencedFiles | Self::TargetedReferencedFiles { .. }
+        )
     }
 }
 
@@ -1553,7 +1669,7 @@ impl<W: WorkspaceScannerBridge> TraversalContext for ScanContext<'_, W> {
     }
 
     fn should_store_dirs(&self) -> bool {
-        self.watch
+        self.watch_traversed_folders
     }
 }
 
@@ -1607,3 +1723,7 @@ fn open_file<W: WorkspaceScannerBridge>(
 #[cfg(test)]
 #[path = "scanner.tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "scanner/referenced_files.tests.rs"]
+mod referenced_files_tests;

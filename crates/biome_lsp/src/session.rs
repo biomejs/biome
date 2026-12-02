@@ -1409,7 +1409,7 @@ impl Session {
         spawn_blocking(move || {
             let result = session.workspace().scan_project(ScanProjectParams {
                 project_key,
-                watch: scan_kind.is_project() || scan_kind.is_type_aware(),
+                watch: scan_kind.needs_watching(),
                 force,
                 scan_kind,
                 verbose: false,
@@ -1679,17 +1679,11 @@ impl Session {
             }
         };
 
-        let scan_kind = ProjectScanComputer::new(&configuration).compute();
-        // We give priority to the scan kind requested by the user.
-        let scan_kind = if scan_kind.is_project() || scan_kind.is_type_aware() {
-            scan_kind
-        } else if !self.scan_kind_from_editor_features().is_none() {
-            self.scan_kind_from_editor_features()
-        } else if scan_kind.is_none() {
-            ScanKind::KnownFiles
-        } else {
-            scan_kind
-        };
+        // The editor features need a minimum scan kind, and the configuration
+        // can ask for a kind that indexes more.
+        let scan_kind = ProjectScanComputer::new(&configuration)
+            .compute()
+            .max(self.scan_kind_from_editor_features());
 
         let result = self.workspace().update_settings(UpdateSettingsParams {
             project_key,

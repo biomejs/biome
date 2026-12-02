@@ -433,3 +433,142 @@ export const b = <div className="enter-legacy" />;
         result,
     ));
 }
+
+#[test]
+fn tailwind_stylesheet_outside_the_project_errors() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("tailwind_stylesheet_outside_the_project_errors");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "../shared/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"flex p-4\" />;\n",
+    );
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "tailwind_stylesheet_outside_the_project_errors",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+/// Creates a project whose stylesheet makes `bg-brand` a known class, in a
+/// folder that holds no source file. A class list such as `bg-brand flex` is
+/// only reported as unsorted when Biome read the stylesheet.
+fn project_with_stylesheet_in_its_own_folder(test_name: &str) -> TemporaryFs {
+    let mut fs = TemporaryFs::new(test_name);
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "./styles/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file("styles/app.css", "@import \"./theme.css\";\n");
+    fs.create_file("styles/theme.css", "@theme { --color-brand: #00f; }\n");
+    fs
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_another_folder() {
+    let mut console = BufferConsole::default();
+    let mut fs =
+        project_with_stylesheet_in_its_own_folder("tailwind_stylesheet_linting_another_folder");
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let source_path = fs.working_directory.join("src/App.jsx");
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                source_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "tailwind_stylesheet_is_read_when_linting_another_folder",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+/// Lints `bg-brand flex` from stdin as the file at `stdin_file_path`, and
+/// applies the fix that sorts the classes.
+fn lint_stdin_with_tailwind_stylesheet(test_name: &str, stdin_file_path: &str) {
+    let mut console = BufferConsole::default();
+    let fs = project_with_stylesheet_in_its_own_folder(test_name);
+    console
+        .in_buffer
+        .push("export const a = <div className=\"bg-brand flex\" />;\n".to_string());
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--write",
+                "--unsafe",
+                "--only=nursery/useTailwindSortedClasses",
+                "--stdin-file-path",
+                stdin_file_path,
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        test_name,
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_stdin_in_the_configuration_folder() {
+    lint_stdin_with_tailwind_stylesheet(
+        "tailwind_stylesheet_is_read_when_linting_stdin_in_the_configuration_folder",
+        "App.jsx",
+    );
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_stdin_in_another_folder() {
+    lint_stdin_with_tailwind_stylesheet(
+        "tailwind_stylesheet_is_read_when_linting_stdin_in_another_folder",
+        "src/App.jsx",
+    );
+}
