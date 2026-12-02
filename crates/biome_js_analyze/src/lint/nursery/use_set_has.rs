@@ -1,23 +1,28 @@
-use crate::{JsRuleAction, services::semantic::Semantic};
+use crate::{
+    JsRuleAction,
+    services::{embedded::EmbeddedService, semantic::Semantic},
+    utils::static_number_value,
+};
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_js_factory::make;
-use biome_js_semantic::SemanticModel;
+use biome_js_semantic::{Binding, SemanticModel};
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsArrowFunctionParameters, AnyJsBinding, AnyJsBindingPattern,
-    AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, AnyJsObjectMember, AnyJsParameter,
-    AnyTsName, AnyTsType, AnyTsVariableAnnotation, JsArrayElementList, JsArrayExpression, JsArrowFunctionExpression,
-    JsCallArgumentList, JsCallArguments, JsCallExpression, JsDoWhileStatement, JsForInStatement, JsForOfStatement,
-    JsFormalParameter, JsForStatement, JsFunctionBody, JsIdentifierExpression, JsLanguage, JsParenthesizedExpression,
-    JsReferenceIdentifier, JsSpread, JsStaticMemberExpression, JsSyntaxToken,
+    AnyJsCallArgument, AnyJsExpression, AnyJsObjectMember, AnyJsParameter, AnyTsName, AnyTsType,
+    AnyTsVariableAnnotation, JsArrayElementList, JsArrayExpression, JsArrowFunctionExpression,
+    JsCallArgumentList, JsCallArguments, JsCallExpression, JsDoWhileStatement, JsForInStatement,
+    JsForOfStatement, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierBinding,
+    JsIdentifierExpression, JsLanguage, JsParenthesizedExpression, JsReferenceIdentifier,
+    JsRestParameter, JsSpread, JsStaticMemberExpression, JsSyntaxKind, JsSyntaxToken,
     JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator, JsWhileStatement, T,
-    binding_ext::AnyJsBindingDeclaration, numbers::{canonicalize_js_bigint_literal, parse_js_number},
-    static_value::StaticValue,
+    binding_ext::AnyJsBindingDeclaration, global_identifier, inner_string_text,
+    numbers::canonicalize_js_bigint_literal, static_value::StaticValue, unescape_js_string,
 };
 use biome_rowan::{
-    AstNode, AstSeparatedList, BatchMutationExt, Direction, SyntaxKindSet, TextRange,
+    AstNode, AstSeparatedList, BatchMutationExt, Direction, SyntaxKindSet, Text, TextRange,
     TriviaPieceKind,
 };
 use biome_rule_options::use_set_has::UseSetHasOptions;
@@ -27,20 +32,10 @@ use std::borrow::Cow;
 declare_lint_rule! {
     /// Prefer a `Set` and its `has()` method over an array and its `includes()` method when checking whether a value is present.
     ///
-    /// The `includes()` method of an array compares the value with every item, one after the other, until it finds a match.
-    /// The `has()` method of a `Set` finds a value directly, so it stays fast no matter how many values the `Set` holds.
-    /// When an array is only created to look up values, and the lookup runs more than once, a `Set` does the same job faster.
+    /// `includes()` searches an array one item at a time, while `has()` on a `Set` finds a value directly.
+    /// The rule reports arrays that can become a `Set` when `includes()` is called more than once, or is called inside a loop or a function.
     ///
-    /// The rule reports a variable that is created as an array and then only used to call `includes()`, when `includes()` is called more than once, or is called inside a loop or a function.
-    /// An array counts as created when the variable is initialized with an array literal like `[1, 2, 3]`, with `Array()`, `Array.from()`, or `Array.of()`, or with a method that returns a new array, such as `map()`, `filter()`, or `split()`.
-    ///
-    /// The variable can also be used in a few other ways that work the same with a `Set`: in a `for...of` loop, in a spread like `[...array]` or `call(...array)`, by reading its `length`, or by calling `forEach()` with an arrow function that has a single parameter.
-    /// In these cases, the array must be written as a list of different plain values, such as numbers and strings, because a `Set` drops repeated values.
-    ///
-    /// :::caution
-    /// The fix is unsafe because the rule recognizes arrays by the shape of the code.
-    /// For example, a `map()` method on an object that isn't an array can return a value that isn't an array, and `new Set()` throws an error when the value can't be iterated over.
-    /// :::
+    /// The fix is unsafe because the rule can't always tell whether a value is really an array.
     ///
     /// ## Examples
     ///
@@ -147,10 +142,14 @@ impl Rule for UseSetHas {
         else {
             return None;
         };
-        let initializer = declarator.initializer()?.expression().ok()?.omit_parentheses();
-        if !is_array_creation(&initializer, model) {
-            return None;
-        }
+        let initializer = declarator
+            .initializer()?
+            .expression()
+            .ok()?
+            .omit_parentheses();
+        // Only rejects other kinds of expression. Finding out whether the receiver of `slice()` or
+        // `concat()` is an array can follow many variables, so that waits for the other checks.
+        array_creation(&initializer, model)?;
 
         let minimum_items = ctx.options().minimum_items();
         if minimum_items > 0
@@ -163,18 +162,6 @@ impl Rule for UseSetHas {
         if binding.is_exported() {
             return None;
         }
-        // With `var`, the same variable can be declared again and given another value.
-        let name = id.name_token().ok()?;
-        if binding.scope().bindings().any(|other| {
-            other != binding
-                && other
-                    .tree()
-                    .name_token()
-                    .is_ok_and(|other_name| other_name.text_trimmed() == name.text_trimmed())
-        }) {
-            return None;
-        }
-
         let mut renamed_members = Vec::new();
         let mut first_includes_call = None;
         let mut includes_call_count = 0usize;
@@ -206,6 +193,26 @@ impl Rule for UseSetHas {
             return None;
         }
 
+        let is_var = declarator.declaration()?.is_var();
+        // Templates and other scripts of the same file aren't part of the semantic model, and can
+        // only use variables declared outside of functions. The lookup is by name, so a variable
+        // inside a function would be confused with another one of the same name.
+        let name = id.name_token().ok()?;
+        let is_read_elsewhere = binding
+            .scope()
+            .ancestors()
+            .all(|scope| scope.syntax_kind() != JsSyntaxKind::JS_FUNCTION_BODY)
+            && ctx
+                .get_service::<EmbeddedService>()
+                .is_some_and(|embedded| embedded.is_binding_read(&name));
+        if is_read_elsewhere || !is_array_creation(&initializer, model) {
+            return None;
+        }
+        // Looking for another declaration visits every variable of the scope, so it comes last.
+        if is_var && is_redeclared(&binding, &id) {
+            return None;
+        }
+
         Some(renamed_members.into_boxed_slice())
     }
 
@@ -232,12 +239,23 @@ impl Rule for UseSetHas {
         let declarator = ctx.query();
         let model = ctx.model();
 
-        // The fix calls `new Set()`, so it must not refer to a local variable named `Set`.
-        if model
-            .scope(declarator.syntax())
-            .ancestors()
-            .any(|scope| scope.get_binding("Set").is_some())
-        {
+        // The fix adds references to these names, so they must not refer to local declarations.
+        if model.scope(declarator.syntax()).ancestors().any(|scope| {
+            ["Set", "ReadonlySet"]
+                .into_iter()
+                .any(|name| scope.get_binding(name).is_some())
+        }) {
+            return None;
+        }
+
+        // Wrapping the initializer would discard changes made inside it, such as in
+        // `const array = [() => array.includes(1)]`.
+        let initializer = declarator.initializer()?.expression().ok()?;
+        if renamed_members.iter().any(|member| {
+            initializer
+                .range()
+                .contains_range(member.text_trimmed_range())
+        }) {
             return None;
         }
 
@@ -252,7 +270,6 @@ impl Rule for UseSetHas {
             mutation.replace_node(ty, set_type);
         }
 
-        let initializer = declarator.initializer()?.expression().ok()?;
         mutation.wrap_node(initializer, |initializer| {
             AnyJsExpression::from(
                 make::js_new_expression(
@@ -299,6 +316,38 @@ impl Rule for UseSetHas {
     }
 }
 
+/// Returns `true` if the `var` variable `binding`, declared by `id`, has another declaration, such
+/// as a second `var` or a parameter of the function.
+///
+/// A `var` belongs to the whole function even when it's written inside a block, and the parameters
+/// are in the parent of the scope of the function body.
+fn is_redeclared(binding: &Binding, id: &JsIdentifierBinding) -> bool {
+    let Ok(name) = id.name_token() else {
+        return false;
+    };
+    let mut scope = Some(binding.scope());
+    let mut is_parameter_scope = false;
+    while let Some(current) = scope {
+        if current.bindings().any(|other| {
+            other != *binding
+                // Comparing lengths first avoids looking up most of the nodes.
+                && other.range().len() == name.text_trimmed_range().len()
+                && other
+                    .tree_near(id.syntax())
+                    .name_token()
+                    .is_ok_and(|other_name| other_name.text_trimmed() == name.text_trimmed())
+        }) {
+            return true;
+        }
+        if is_parameter_scope {
+            return false;
+        }
+        is_parameter_scope = current.syntax_kind() == JsSyntaxKind::JS_FUNCTION_BODY;
+        scope = current.parent();
+    }
+    false
+}
+
 /// Describes how a reference to the array variable uses the array.
 enum ArrayUse {
     /// `array.includes(value)`, with the `includes` member name.
@@ -317,11 +366,8 @@ impl ArrayUse {
     /// Returns `None` if the reference uses the array in a way that doesn't work the same on a
     /// `Set`.
     fn from_reference(reference: &JsReferenceIdentifier) -> Option<Self> {
-        let mut expression =
-            AnyJsExpression::from(reference.parent::<JsIdentifierExpression>()?);
-        while let Some(parenthesized) = expression.parent::<JsParenthesizedExpression>() {
-            expression = parenthesized.into();
-        }
+        let expression =
+            omit_outer_parentheses(reference.parent::<JsIdentifierExpression>()?.into());
         let parent = expression.syntax().parent()?;
 
         if let Some(member) = JsStaticMemberExpression::cast_ref(&parent) {
@@ -329,15 +375,15 @@ impl ArrayUse {
                 return None;
             }
             let name = member.member().ok()?.as_js_name()?.value_token().ok()?;
-            // A member expression whose parent is a call expression is its callee.
-            let call = member.parent::<JsCallExpression>();
+            // An expression whose parent is a call expression is its callee.
+            let call = omit_outer_parentheses(member.clone().into()).parent::<JsCallExpression>();
             return match name.text_trimmed() {
                 "includes" => {
                     let call = call?;
                     (!call.is_optional() && single_argument(&call.arguments().ok()?).is_some())
                         .then_some(Self::Includes { call, member: name })
                 }
-                "length" => (call.is_none() && !is_deleted(&member)).then_some(Self::Length(name)),
+                "length" => (!is_called_or_deleted(&member)).then_some(Self::Length(name)),
                 "forEach" => {
                     let call = call?;
                     let callback = single_argument(&call.arguments().ok()?)?.omit_parentheses();
@@ -366,6 +412,17 @@ impl ArrayUse {
     }
 }
 
+/// Returns the outermost expression that only wraps `expression` in parentheses.
+fn omit_outer_parentheses(expression: AnyJsExpression) -> AnyJsExpression {
+    expression
+        .syntax()
+        .ancestors()
+        .skip(1)
+        .map_while(JsParenthesizedExpression::cast)
+        .last()
+        .map_or(expression, AnyJsExpression::from)
+}
+
 /// Returns `true` if `expression` creates a new array.
 ///
 /// `slice()` and `concat()` also exist on strings, so they only count when the value they're
@@ -373,7 +430,7 @@ impl ArrayUse {
 fn is_array_creation(expression: &AnyJsExpression, model: &SemanticModel) -> bool {
     let mut expression = expression.clone();
     // The initializers visited through `const` variables, to stop on circular references.
-    let mut visited = Vec::new();
+    let mut visited = FxHashSet::default();
     loop {
         let receiver = match array_creation(&expression, model) {
             Some(ArrayCreation::Array) => return true,
@@ -389,10 +446,9 @@ fn is_array_creation(expression: &AnyJsExpression, model: &SemanticModel) -> boo
                     return false;
                 };
                 let range = initializer.range();
-                if visited.contains(&range) {
+                if !visited.insert(range) {
                     return false;
                 }
-                visited.push(range);
                 initializer.omit_parentheses()
             }
             receiver => receiver,
@@ -408,20 +464,17 @@ enum ArrayCreation {
 }
 
 fn array_creation(expression: &AnyJsExpression, model: &SemanticModel) -> Option<ArrayCreation> {
-    if expression.as_js_array_expression().is_some() || array_factory(expression, model).is_some()
-    {
+    if expression.as_js_array_expression().is_some() || array_factory(expression, model).is_some() {
         return Some(ArrayCreation::Array);
     }
 
     let call = expression.as_js_call_expression()?;
-    if call.is_optional() {
+    // `array?.map()` can be `undefined`.
+    if call.is_optional_chain() {
         return None;
     }
     let callee = call.callee().ok()?.omit_parentheses();
     let callee = callee.as_js_static_member_expression()?;
-    if callee.is_optional() {
-        return None;
-    }
     let name = callee.member().ok()?.as_js_name()?.value_token().ok()?;
     let name = name.text_trimmed();
     if ARRAY_RETURNING_METHODS.binary_search(&name).is_ok() {
@@ -454,9 +507,10 @@ fn array_factory(
             let callee = new.callee().ok()?.omit_parentheses();
             return is_global_array(&callee, model).then(|| (ArrayFactory::Array, new.arguments()));
         }
-        AnyJsExpression::JsCallExpression(call) if !call.is_optional() => {
-            (call.callee().ok()?.omit_parentheses(), call.arguments().ok()?)
-        }
+        AnyJsExpression::JsCallExpression(call) if !call.is_optional() => (
+            call.callee().ok()?.omit_parentheses(),
+            call.arguments().ok()?,
+        ),
         _ => return None,
     };
 
@@ -468,7 +522,14 @@ fn array_factory(
     if callee.is_optional() || !is_global_array(&callee.object().ok()?.omit_parentheses(), model) {
         return None;
     }
-    let factory = match callee.member().ok()?.as_js_name()?.value_token().ok()?.text_trimmed() {
+    let factory = match callee
+        .member()
+        .ok()?
+        .as_js_name()?
+        .value_token()
+        .ok()?
+        .text_trimmed()
+    {
         "from" => ArrayFactory::From,
         "of" => ArrayFactory::Of,
         _ => return None,
@@ -479,12 +540,10 @@ fn array_factory(
 /// Returns `true` if `expression` is the global `Array` identifier.
 fn is_global_array(expression: &AnyJsExpression, model: &SemanticModel) -> bool {
     expression
-        .as_js_identifier_expression()
-        .and_then(|identifier| identifier.name().ok())
-        .is_some_and(|name| {
-            name.value_token()
-                .is_ok_and(|token| token.text_trimmed() == "Array")
-                && model.binding(&name).is_none()
+        .as_any_global_identifier_expression()
+        .and_then(|expression| global_identifier(&expression))
+        .is_some_and(|(reference, name)| {
+            name.text() == "Array" && model.binding(&reference).is_none()
         })
 }
 
@@ -495,7 +554,8 @@ fn const_initializer(
     model: &SemanticModel,
 ) -> Option<AnyJsExpression> {
     let binding = model.binding(&identifier.name().ok()?)?;
-    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) = binding.tree().declaration()?
+    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) =
+        binding.tree_near(identifier.syntax()).declaration()?
     else {
         return None;
     };
@@ -535,14 +595,10 @@ fn known_array_length(expression: &AnyJsExpression, model: &SemanticModel) -> Op
             };
             // `Array(3)` creates an array with 3 empty slots, while `Array("a")` creates an array
             // with the single item `"a"`.
-            let argument = argument.omit_parentheses();
-            if let AnyJsExpression::AnyJsLiteralExpression(
-                AnyJsLiteralExpression::JsNumberLiteralExpression(number),
-            ) = &argument
-            {
-                return array_length(number.as_number()?);
+            if let Some(length) = static_number_value(&argument) {
+                return array_length(length);
             }
-            argument.as_static_value().map(|_| 1)
+            static_value(&argument.omit_parentheses()).map(|_| 1)
         }
         ArrayFactory::From => {
             let Ok(AnyJsCallArgument::AnyJsExpression(source)) = arguments.first()? else {
@@ -558,28 +614,15 @@ fn known_array_length(expression: &AnyJsExpression, model: &SemanticModel) -> Op
                     else {
                         return None;
                     };
-                    if members.next().is_some()
-                        || member.name().ok()?.name()?.text() != "length"
-                    {
+                    if members.next().is_some() || member.name().ok()?.name()?.text() != "length" {
                         return None;
                     }
-                    let value = member.value().ok()?.omit_parentheses();
-                    let AnyJsExpression::AnyJsLiteralExpression(
-                        AnyJsLiteralExpression::JsNumberLiteralExpression(number),
-                    ) = value
-                    else {
-                        return None;
-                    };
-                    array_length(number.as_number()?)
+                    array_length(static_number_value(&member.value().ok()?)?)
                 }
                 source => {
                     // `Array.from("abc")` creates an array with one item per character.
-                    let value = source.as_static_value()?;
-                    let text = value.as_string_constant()?;
-                    if text.contains('\\') {
-                        return None;
-                    }
-                    u32::try_from(text.chars().count()).ok()
+                    let text = unescaped_string(&static_value(&source)?)?;
+                    u32::try_from(text.text().chars().count()).ok()
                 }
             }
         }
@@ -621,23 +664,25 @@ fn has_unique_static_items(array: &JsArrayExpression, model: &SemanticModel) -> 
     }
 
     let mut seen = FxHashSet::default();
-    items.iter().all(|item| {
-        item.key()
-            .is_some_and(|key| seen.insert(key))
-    })
+    items
+        .iter()
+        .all(|item| item.key().is_some_and(|key| seen.insert(key)))
 }
 
 /// A plain value written as an array item.
 enum StaticItem {
     Number(f64),
+    /// The text of a string, after processing its escape sequences.
+    String(Text),
     Value(StaticValue),
 }
 
 impl StaticItem {
     fn from_expression(expression: &AnyJsExpression, model: &SemanticModel) -> Option<Self> {
-        let expression = expression.clone().omit_parentheses();
-        if let AnyJsExpression::JsUnaryExpression(unary) = &expression {
-            return negative_number(unary).map(Self::Number);
+        let expression = expression.clone().omit_type_wrappers()?;
+        if let Some(number) = static_number_value(&expression) {
+            // A `Set` stores `-0` as `0`.
+            return (number != 0.0 || number.is_sign_positive()).then_some(Self::Number(number));
         }
         if let AnyJsExpression::JsIdentifierExpression(identifier) = &expression
             && model.binding(&identifier.name().ok()?).is_some()
@@ -646,14 +691,12 @@ impl StaticItem {
             return None;
         }
 
-        let value = expression.as_static_value()?;
-        match &value {
-            StaticValue::Number(token) => {
-                parse_js_number(token.text_trimmed()).map(Self::Number)
+        let value = static_value(&expression)?;
+        match value {
+            StaticValue::String(_) | StaticValue::EmptyString(_) => {
+                unescaped_string(&value).map(Self::String)
             }
-            // Escape sequences can spell the same string in different ways.
-            StaticValue::String(_) if value.text().contains('\\') => None,
-            _ => Some(Self::Value(value)),
+            value => Some(Self::Value(value)),
         }
     }
 
@@ -661,17 +704,17 @@ impl StaticItem {
     fn key(&self) -> Option<StaticItemKey<'_>> {
         Some(match self {
             Self::Number(number) => StaticItemKey::Number(number.to_bits()),
+            Self::String(text) => StaticItemKey::String(text.text()),
             Self::Value(value) => match value {
-                StaticValue::String(_) | StaticValue::EmptyString(_) => {
-                    StaticItemKey::String(value.text())
-                }
                 StaticValue::BigInt(token) => {
                     StaticItemKey::BigInt(canonicalize_js_bigint_literal(token.text_trimmed())?)
                 }
                 StaticValue::Boolean(token) => StaticItemKey::Boolean(token.kind() == T![true]),
                 StaticValue::Null(_) => StaticItemKey::Null,
                 StaticValue::Undefined(_) => StaticItemKey::Undefined,
-                StaticValue::Number(_) => return None,
+                StaticValue::Number(_) | StaticValue::String(_) | StaticValue::EmptyString(_) => {
+                    return None;
+                }
             },
         })
     }
@@ -687,19 +730,43 @@ enum StaticItemKey<'a> {
     Undefined,
 }
 
-/// Returns the value of `-number`, or `None` for `-0`, which a `Set` treats as `0`.
-fn negative_number(unary: &JsUnaryExpression) -> Option<f64> {
-    if unary.operator().ok()? != JsUnaryOperator::Minus {
+/// Returns the static value of `expression`.
+///
+/// A tagged template has no static value, because it evaluates to what its tag function returns.
+fn static_value(expression: &AnyJsExpression) -> Option<StaticValue> {
+    if let AnyJsExpression::JsTemplateExpression(template) = expression
+        && template.tag().is_some()
+    {
         return None;
     }
-    let AnyJsExpression::AnyJsLiteralExpression(
-        AnyJsLiteralExpression::JsNumberLiteralExpression(number),
-    ) = unary.argument().ok()?.omit_parentheses()
-    else {
-        return None;
+    expression.as_static_value()
+}
+
+/// Returns the text of the string `value` with its escape sequences processed.
+///
+/// Returns `None` if the text can't be determined reliably: line continuations and line breaks are
+/// normalized by the language, and escaped surrogates can't be represented on their own.
+fn unescaped_string(value: &StaticValue) -> Option<Text> {
+    let token = match value {
+        StaticValue::String(token) => token,
+        StaticValue::EmptyString(_) => return Some(Text::new_static("")),
+        _ => return None,
     };
-    let value = number.as_number()?;
-    (value != 0.0).then_some(-value)
+    let text = if token.kind() == JsSyntaxKind::JS_STRING_LITERAL {
+        inner_string_text(token)
+    } else {
+        token.token_text_trimmed()
+    };
+    if text.contains('\r')
+        || text.contains("\\\n")
+        || text.contains("\\\u{2028}")
+        || text.contains("\\\u{2029}")
+    {
+        return None;
+    }
+    let is_escaped = text.contains('\\');
+    let unescaped = unescape_js_string(text);
+    (!is_escaped || !unescaped.text().contains('\u{fffd}')).then_some(unescaped)
 }
 
 /// Returns the only argument of a call, or `None` if there are more or if it is a spread.
@@ -733,12 +800,17 @@ fn has_single_parameter(arrow: &JsArrowFunctionExpression) -> bool {
     }
 }
 
-/// Returns `true` if `member` is the operand of `delete`, as in `delete array.length`.
-fn is_deleted(member: &JsStaticMemberExpression) -> bool {
+/// Returns `true` if `member` is called or is the operand of `delete`, as in `array.length()` or
+/// `delete array.length`.
+fn is_called_or_deleted(member: &JsStaticMemberExpression) -> bool {
     AnyJsExpression::from(member.clone())
         .outer_expression()
-        .and_then(|outer| outer.parent::<JsUnaryExpression>())
-        .is_some_and(|unary| unary.operator() == Ok(JsUnaryOperator::Delete))
+        .is_some_and(|outer| {
+            outer.parent::<JsCallExpression>().is_some()
+                || outer
+                    .parent::<JsUnaryExpression>()
+                    .is_some_and(|unary| unary.operator() == Ok(JsUnaryOperator::Delete))
+        })
 }
 
 /// Returns `true` if `call` is inside a loop or a function that is itself inside the scope
@@ -749,7 +821,10 @@ fn runs_repeatedly(call: &JsCallExpression, declarator: &JsVariableDeclarator) -
     };
     let declaration_range = declaration.range();
     for ancestor in call.syntax().ancestors().skip(1) {
-        if ancestor.text_trimmed_range().contains_range(declaration_range) {
+        if ancestor
+            .text_trimmed_range()
+            .contains_range(declaration_range)
+        {
             return false;
         }
         if REPEATING_KINDS.matches(ancestor.kind()) {
@@ -762,7 +837,7 @@ fn runs_repeatedly(call: &JsCallExpression, declarator: &JsVariableDeclarator) -
 /// Returns the `Set` type that replaces an array type annotation, or `None` if the annotation
 /// isn't a plain array type, or if replacing it would remove comments.
 fn set_type_from_array_type(ty: &AnyTsType, model: &SemanticModel) -> Option<AnyTsType> {
-    let (name, item_type) = match ty {
+    let (name, item_type) = match ty.clone().omit_parentheses() {
         // `T[]`
         AnyTsType::TsArrayType(array) => ("Set", array.element_type().ok()?),
         // `readonly T[]`
@@ -803,9 +878,9 @@ fn set_type_from_array_type(ty: &AnyTsType, model: &SemanticModel) -> Option<Any
     }
 
     Some(
-        make::ts_reference_type(AnyTsName::JsReferenceIdentifier(make::js_reference_identifier(
-            make::ident(name),
-        )))
+        make::ts_reference_type(AnyTsName::JsReferenceIdentifier(
+            make::js_reference_identifier(make::ident(name)),
+        ))
         .with_type_arguments(make::ts_type_arguments(
             make::token(T![<]),
             make::ts_type_argument_list([item_type.trim_trivia()?], []),
@@ -870,6 +945,7 @@ const REPEATING_KINDS: SyntaxKindSet<JsLanguage> = JsForStatement::KIND_SET
     .union(JsDoWhileStatement::KIND_SET)
     .union(JsFunctionBody::KIND_SET)
     .union(JsFormalParameter::KIND_SET)
+    .union(JsRestParameter::KIND_SET)
     .union(JsArrowFunctionExpression::KIND_SET);
 
 #[cfg(test)]
@@ -879,7 +955,12 @@ mod tests {
     #[test]
     fn array_returning_methods_are_sorted() {
         for pair in ARRAY_RETURNING_METHODS.windows(2) {
-            assert!(pair[0] < pair[1], "{} must come before {}", pair[1], pair[0]);
+            assert!(
+                pair[0] < pair[1],
+                "{} must come before {}",
+                pair[1],
+                pair[0]
+            );
         }
     }
 }

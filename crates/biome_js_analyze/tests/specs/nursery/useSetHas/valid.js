@@ -423,3 +423,63 @@ const parenthesizedAssignment = [1, 2, 3];
 function checkParenthesizedAssignment(value) {
 	return parenthesizedAssignment.includes(value);
 }
+
+const parenthesizedCalledLength = [1, 2, 3];
+(parenthesizedCalledLength.length)();
+function checkParenthesizedCalledLength(value) {
+	return parenthesizedCalledLength.includes(value);
+}
+
+const separators = [1_000, 1000];
+for (const element of separators) {}
+function checkSeparators(value) {
+	return separators.includes(value);
+}
+
+const negativeDuplicates = [-1, -1];
+for (const element of negativeDuplicates) {}
+function checkNegativeDuplicates(value) {
+	return negativeDuplicates.includes(value);
+}
+
+function redeclaredParameter(list, useDefault) {
+	if (useDefault) {
+		var list = ["a"];
+	}
+	return (value) => list.includes(value);
+}
+
+function redeclaredDefaultParameter(list = "abc") {
+	var list = ["a"];
+	return (value) => list.includes(value);
+}
+
+const redeclaredDestructuredParameter = ({ list }) => {
+	var list = ["a"];
+	return (value) => list.includes(value);
+};
+
+const escapedSurrogates = ["\uD83D\uDE00", "😀"];
+for (const element of escapedSurrogates) {}
+function checkEscapedSurrogates(value) {
+	return escapedSurrogates.includes(value);
+}
+
+const taggedTemplates = [tag`a`, tag`b`];
+for (const element of taggedTemplates) {}
+function checkTaggedTemplates(value) {
+	return taggedTemplates.includes(value);
+}
+
+const optionalChain = bar?.list.map((value) => value);
+const optionalChainCall = bar?.map((value) => value).filter((value) => value);
+const optionalChainParenthesized = (bar?.().map((value) => value));
+const optionalChainComputed = bar?.[0].map((value) => value);
+function checkOptionalChains(value) {
+	return (
+		optionalChain.includes(value) ||
+		optionalChainCall.includes(value) ||
+		optionalChainParenthesized.includes(value) ||
+		optionalChainComputed.includes(value)
+	);
+}
