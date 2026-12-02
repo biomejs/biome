@@ -1,7 +1,7 @@
 use crate::TestArgs as Args;
 use crate::snap_test::SnapshotPayload;
-use crate::{FORMATTED, assert_cli_snapshot, run_cli, run_cli_with_server_workspace};
 use crate::snap_test::assert_file_contents;
+use crate::{FORMATTED, assert_cli_snapshot, run_cli, run_cli_with_server_workspace};
 use biome_console::BufferConsole;
 use biome_fs::{FileSystemExt, MemoryFileSystem};
 use camino::Utf8Path;

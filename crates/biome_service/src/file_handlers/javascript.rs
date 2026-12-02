@@ -1737,7 +1737,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     if matches!(params.fix_file_mode, FixFileMode::SafeAndUnsafeFixes) {
         // Unused-suppression diagnostics are produced after rule visitors run,
         // so they are not included in the fixable-rule pass above.
-        let services = js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source);
+        let services = js_analyzer_services_for_fix(
+            &tree,
+            parsed_source,
+            &params,
+            file_source,
+            tree_is_edited,
+        );
         let mut pending_actions = Vec::new();
 
         let (_, _) = analyze(
