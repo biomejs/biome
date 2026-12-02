@@ -139,6 +139,24 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
     })
 }
 
+/// Parses an expression nested in a binding pattern, such as a default value or a computed key.
+///
+/// The bindings that the expression declares, such as function parameters or declarations in a
+/// function body, belong to their own scope. They are excluded from the duplicate-binding check
+/// of the enclosing `let`, `const` or `using` declaration, and the names that declaration has
+/// recorded so far are restored afterwards.
+pub(crate) fn parse_in_binding_pattern_expression<T>(
+    p: &mut JsParser,
+    parse: impl FnOnce(&mut JsParser) -> T,
+) -> T {
+    let name_map = std::mem::take(&mut p.state_mut().name_map);
+    let duplicate_binding_parent = p.state_mut().duplicate_binding_parent.take();
+    let result = parse(p);
+    p.state_mut().name_map = name_map;
+    p.state_mut().duplicate_binding_parent = duplicate_binding_parent;
+    result
+}
+
 struct ArrayBindingPatternWithDefault;
 
 impl ParseWithDefaultPattern for ArrayBindingPatternWithDefault {
@@ -283,7 +301,14 @@ impl ParseObjectPattern for ObjectBindingPattern {
             parse_binding(p).or_add_diagnostic(p, expected_identifier);
             JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY
         } else {
-            parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name);
+            // test js object_binding_computed_member_nested_bindings
+            // const { [function (a) {}]: b, a } = c;
+            // let { [(d)]: e } = c;
+            // const { [(f = 1)]: g } = c;
+            // const { h, [(i = () => { let j; })]: k } = c;
+            parse_in_binding_pattern_expression(p, |p| {
+                parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name)
+            });
             if p.expect(T![:]) {
                 parse_binding_pattern(p, ExpressionContext::default())
                     .or_add_diagnostic(p, expected_binding);
@@ -293,9 +318,13 @@ impl ParseObjectPattern for ObjectBindingPattern {
 
         // test js destructuring_initializer_binding
         // const { value, f = (value) => value } = item
-        let parent = p.state_mut().duplicate_binding_parent.take();
-        parse_initializer_clause(p, ExpressionContext::default()).ok();
-        p.state_mut().duplicate_binding_parent = parent;
+        //
+        // test js object_binding_default_nested_declarations
+        // const { a, b = (c = () => { let d; }) } = e;
+        // const { f = () => { let f; } } = e;
+        parse_in_binding_pattern_expression(p, |p| {
+            parse_initializer_clause(p, ExpressionContext::default()).ok()
+        });
 
         Present(m.complete(p, kind))
     }

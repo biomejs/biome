@@ -7,6 +7,7 @@ use biome_js_syntax::JsSyntaxKind::{EOF, JS_ARRAY_HOLE};
 use biome_js_syntax::{JsSyntaxKind, T, TextRange};
 use biome_parser::ParserProgress;
 
+use super::binding::parse_in_binding_pattern_expression;
 use super::class::parse_initializer_clause;
 
 /// Trait for parsing a pattern with an optional default of the form `pattern = default`
@@ -30,7 +31,22 @@ pub(crate) trait ParseWithDefaultPattern {
 
             // test js pattern_with_default_in_keyword
             // for ([a = "a" in {}] in []) {}
-            parse_initializer_clause(p, ExpressionContext::default()).ok();
+            //
+            // test js array_binding_default_nested_bindings
+            // const [a = (b) => b, b] = c;
+            // let [d = function (e) {}, e] = c;
+            // const [f = (g)] = c;
+            // for (const [h = (i = 1)] of c);
+            // const [j = (k = () => { let l; })] = c;
+            // const [m = () => { let m; }] = c;
+            //
+            // test_err js binding_pattern_duplicates_next_to_nested_bindings
+            // const [a = (b) => b, a] = c;
+            // const { [function (d) {}]: e, e } = c;
+            // const [f = () => { let g; }, f] = c;
+            parse_in_binding_pattern_expression(p, |p| {
+                parse_initializer_clause(p, ExpressionContext::default()).ok()
+            });
             Present(m.complete(p, Self::pattern_with_default_kind()))
         })
     }
