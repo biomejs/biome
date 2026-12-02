@@ -140,8 +140,12 @@ impl NeedsParentheses for JsAssignmentExpression {
             match &parent {
                 JsAssignmentExpression(_) => false,
                 JsExpressionTemplateRoot(_) => false,
-                // `[a = b]`
-                JsComputedMemberName(_) => false,
+                // `{ [(a = b)]: c }`, except a property signature in an interface or type
+                // literal: `interface I { [a = b]: c }`. This matches Prettier.
+                JsComputedMemberName(name) => !name
+                    .syntax()
+                    .parent()
+                    .is_some_and(|member| member.kind() == JsSyntaxKind::TS_PROPERTY_SIGNATURE_TYPE_MEMBER),
 
                 JsArrowFunctionExpression(arrow) => {
                     arrow.body().is_ok_and(|body| body.syntax() == self.syntax())
