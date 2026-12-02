@@ -1,0 +1,165 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/comments/before-body/before-body.ts
+---
+
+# Input
+
+```ts
+enum E // c
+{ A }
+
+namespace N // c
+{ ;a; }
+
+declare module "M" // c
+{ ;a; }
+
+class C // c
+{ A }
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -2,13 +2,11 @@
+   A,
+ }
+ 
+-namespace N {
+-  // c
++namespace N { // c
+   a;
+ }
+ 
+-declare module "M" {
+-  // c
++declare module "M" { // c
+   a;
+ }
+ 
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -3,81 +3,81 @@
+   "enum ",
+   source_position(5),
+   "E",
+-  line_suffix([" ", source_position(9), "// c"]),
++  line_suffix([" ", source_position(7), "// c"]),
+   expand_parent,
+   " ",
+-  source_position(7),
++  source_position(12),
+   "{",
+   indent([
+     hard_line_break,
+-    group([source_position(16), "A"]),
+-    if_group_breaks([source_position(17), ","])
++    group([source_position(14), "A"]),
++    if_group_breaks([","])
+   ]),
+   hard_line_break,
+-  source_position(19),
++  source_position(16),
+   "}",
+   empty_line,
+-  source_position(22),
++  source_position(19),
+   "namespace ",
+-  source_position(32),
+-  "N ",
+-  source_position(34),
++  source_position(29),
++  "N",
++  line_suffix([" ", source_position(31), "// c"]),
++  expand_parent,
++  " ",
++  source_position(36),
+   "{",
+   indent([
+     hard_line_break,
+-    source_position(36),
+-    "// c",
+     hard_line_break,
+-    source_position(43),
++    source_position(39),
+     "a",
+-    source_position(44),
++    source_position(40),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(46),
++  source_position(42),
+   "}",
+   empty_line,
+-  source_position(49),
++  source_position(45),
+   "declare ",
+-  source_position(57),
++  source_position(53),
+   "module ",
+-  source_position(64),
+-  "\"M\" ",
+-  source_position(68),
++  source_position(60),
++  "\"M\"",
++  line_suffix([" ", source_position(64), "// c"]),
++  expand_parent,
++  " ",
++  source_position(69),
+   "{",
+   indent([
+     hard_line_break,
+-    source_position(70),
+-    "// c",
+     hard_line_break,
+-    source_position(77),
++    source_position(72),
+     "a",
+-    source_position(78),
++    source_position(73),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(80),
++  source_position(75),
+   "}",
+   empty_line,
+-  source_position(83),
++  source_position(78),
+   "class ",
+-  source_position(89),
++  source_position(84),
+   "C ",
+   source_position(91),
+   "{",
+   indent([
+     hard_line_break,
+-    source_position(95),
++    source_position(86),
+     "// c",
+     hard_line_break,
+     " ",
+-    source_position(102),
+-    "A",
+-    source_position(103),
+-    ";"
++    source_position(93),
++    "A;"
+   ]),
+   hard_line_break,
+-  source_position(105),
++  source_position(95),
+   "}",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

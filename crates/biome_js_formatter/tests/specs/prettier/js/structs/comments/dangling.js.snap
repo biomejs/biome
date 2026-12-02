@@ -1,0 +1,438 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/comments/dangling.js
+---
+
+# Input
+
+```js
+struct S11 {/* comment */}
+struct S12 {
+/* comment */}
+struct S13 {/* comment */
+}
+struct S14 {
+/* comment */
+}
+struct S21 {// comment
+}
+struct S22 {
+// comment
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,18 +1,30 @@
+-struct S11 {
++struct;
++S11;
++{
+   /* comment */
+ }
+-struct S12 {
++struct;
++S12;
++{
+   /* comment */
+ }
+-struct S13 {
++struct;
++S13;
++{
+   /* comment */
+ }
+-struct S14 {
++struct;
++S14;
++{
+   /* comment */
+ }
+-struct S21 {
++struct;
++S21;
++{
+   // comment
+ }
+-struct S22 {
++struct;
++S22;
++{
+   // comment
+ }
+```
+
+# Output
+
+```js
+struct;
+S11;
+{
+  /* comment */
+}
+struct;
+S12;
+{
+  /* comment */
+}
+struct;
+S13;
+{
+  /* comment */
+}
+struct;
+S14;
+{
+  /* comment */
+}
+struct;
+S21;
+{
+  // comment
+}
+struct;
+S22;
+{
+  // comment
+}
+```
+
+# Errors
+```
+dangling.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S11 {/* comment */}
+      │        ^^^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S11 {/* comment */}
+      │        ^^^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S11 {/* comment */}
+      │ ^^^^^^^^^^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+dangling.js:1:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S11 {/* comment */}
+      │            ^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S11 {/* comment */}
+      │            ^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S11 {/* comment */}
+      │        ^^^^^
+    2 │ struct S12 {
+    3 │ /* comment */}
+  
+dangling.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │        ^^^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │        ^^^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │ ^^^^^^^^^^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+dangling.js:2:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │            ^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │            ^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S11 {/* comment */}
+  > 2 │ struct S12 {
+      │        ^^^^^
+    3 │ /* comment */}
+    4 │ struct S13 {/* comment */
+  
+dangling.js:4:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │        ^^^
+    5 │ }
+    6 │ struct S14 {
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │        ^^^
+    5 │ }
+    6 │ struct S14 {
+  
+  i ...Which is required to end this statement
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │ ^^^^^^^^^^
+    5 │ }
+    6 │ struct S14 {
+  
+dangling.js:4:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │            ^
+    5 │ }
+    6 │ struct S14 {
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │            ^
+    5 │ }
+    6 │ struct S14 {
+  
+  i ...Which is required to end this statement
+  
+    2 │ struct S12 {
+    3 │ /* comment */}
+  > 4 │ struct S13 {/* comment */
+      │        ^^^^^
+    5 │ }
+    6 │ struct S14 {
+  
+dangling.js:6:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │        ^^^
+    7 │ /* comment */
+    8 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │        ^^^
+    7 │ /* comment */
+    8 │ }
+  
+  i ...Which is required to end this statement
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │ ^^^^^^^^^^
+    7 │ /* comment */
+    8 │ }
+  
+dangling.js:6:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │            ^
+    7 │ /* comment */
+    8 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │            ^
+    7 │ /* comment */
+    8 │ }
+  
+  i ...Which is required to end this statement
+  
+    4 │ struct S13 {/* comment */
+    5 │ }
+  > 6 │ struct S14 {
+      │        ^^^^^
+    7 │ /* comment */
+    8 │ }
+  
+dangling.js:9:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │        ^^^
+    10 │ }
+    11 │ struct S22 {
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │        ^^^
+    10 │ }
+    11 │ struct S22 {
+  
+  i ...Which is required to end this statement
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │ ^^^^^^^^^^
+    10 │ }
+    11 │ struct S22 {
+  
+dangling.js:9:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │            ^
+    10 │ }
+    11 │ struct S22 {
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │            ^
+    10 │ }
+    11 │ struct S22 {
+  
+  i ...Which is required to end this statement
+  
+     7 │ /* comment */
+     8 │ }
+   > 9 │ struct S21 {// comment
+       │        ^^^^^
+    10 │ }
+    11 │ struct S22 {
+  
+dangling.js:11:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │        ^^^
+    12 │ // comment
+    13 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │        ^^^
+    12 │ // comment
+    13 │ }
+  
+  i ...Which is required to end this statement
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │ ^^^^^^^^^^
+    12 │ // comment
+    13 │ }
+  
+dangling.js:11:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │            ^
+    12 │ // comment
+    13 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │            ^
+    12 │ // comment
+    13 │ }
+  
+  i ...Which is required to end this statement
+  
+     9 │ struct S21 {// comment
+    10 │ }
+  > 11 │ struct S22 {
+       │        ^^^^^
+    12 │ // comment
+    13 │ }
+  
+
+```

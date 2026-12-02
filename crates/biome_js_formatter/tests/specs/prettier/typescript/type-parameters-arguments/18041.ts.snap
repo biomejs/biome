@@ -1,0 +1,85 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/type-parameters-arguments/18041.ts
+---
+
+# Input
+
+```ts
+type BufferStreamOrVoid<
+  C extends undefined | Buffer | Stream | boolean,
+  P extends undefined | Buffer,
+  R extends Buffer | Stream | void = // Inline comment about void.
+  // Above line comment about exclue.
+  Exclude<C, false> extends never
+    ? void
+    : C & P extends Buffer
+    ? Buffer
+    : Stream
+> = R;
+
+type A<
+  B  = // Inline comment about void.
+  // Above line comment about exclue.
+  C
+> = R;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,18 +1,17 @@
+ type BufferStreamOrVoid<
+   C extends undefined | Buffer | Stream | boolean,
+   P extends undefined | Buffer,
+-  R extends
+-    Buffer | Stream | void = // Inline comment about void.
+-    // Above line comment about exclue.
+-    Exclude<C, false> extends never
+-      ? void
+-      : C & P extends Buffer
+-        ? Buffer
+-        : Stream,
++  R extends Buffer | Stream | void = // Inline comment about void.
++  // Above line comment about exclue.
++  Exclude<C, false> extends never
++    ? void
++    : C & P extends Buffer
++      ? Buffer
++      : Stream,
+ > = R;
+ 
+ type A<
+   B = // Inline comment about void.
+-    // Above line comment about exclue.
+-    C,
++  // Above line comment about exclue.
++  C,
+ > = R;
+```
+
+# Output
+
+```ts
+type BufferStreamOrVoid<
+  C extends undefined | Buffer | Stream | boolean,
+  P extends undefined | Buffer,
+  R extends Buffer | Stream | void = // Inline comment about void.
+  // Above line comment about exclue.
+  Exclude<C, false> extends never
+    ? void
+    : C & P extends Buffer
+      ? Buffer
+      : Stream,
+> = R;
+
+type A<
+  B = // Inline comment about void.
+  // Above line comment about exclue.
+  C,
+> = R;
+```

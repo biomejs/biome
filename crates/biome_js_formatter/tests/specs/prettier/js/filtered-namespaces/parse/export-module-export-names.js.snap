@@ -1,0 +1,145 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/parse/export-module-export-names.js
+---
+
+# Input
+
+```js
+export { default, if, "string name" } as "string ns" from "x";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1 +1,5 @@
+-export { default, if, "string name" } as "string ns" from "x";
++export { default, if, "string name" }
++as;
++("string ns");
++from;
++("x");
+```
+
+# Output
+
+```js
+export { default, if, "string name" }
+as;
+("string ns");
+from;
+("x");
+```
+
+# Errors
+```
+export-module-export-names.js:1:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × "default" can only be used with "export ... from ..."
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │          ^^^^^^^
+    2 │ 
+  
+export-module-export-names.js:1:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × "if" can only be used with "export ... from ..."
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                   ^^
+    2 │ 
+  
+export-module-export-names.js:1:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A string literal cannot be used as an export binding without `from`.
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                       ^^^^^^^^^^^^^
+    2 │ 
+  
+export-module-export-names.js:1:39 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                       ^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                       ^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    2 │ 
+  
+export-module-export-names.js:1:42 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                          ^^^^^^^^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                          ^^^^^^^^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                       ^^^^^^^^^^^^^^
+    2 │ 
+  
+export-module-export-names.js:1:54 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                                      ^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                                      ^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                          ^^^^^^^^^^^^^^^^
+    2 │ 
+  
+export-module-export-names.js:1:59 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                                           ^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                                           ^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export { default, if, "string name" } as "string ns" from "x";
+      │                                                      ^^^^^^^^
+    2 │ 
+  
+
+```

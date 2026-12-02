@@ -1,0 +1,383 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/no-semi/if-statement.js
+---
+
+# Input
+
+```js
+if (1) foo
+
+// 11
+;[]
+
+if (1) foo
+
+// 21
+;foo
+
+// prettier-ignore
+if (   1)    foo
+
+;[]
+
+if (1) foo /* comment */ ;
+
+if (1) ; else foo
+
+// 11
+;[]
+
+if (1) ; else foo
+
+// 21
+;foo
+
+// prettier-ignore
+if (   1) ; else    foo
+
+;[]
+
+if (1) ; else foo /* comment */ ;
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,11 +1,13 @@
+-if (1) foo;
++if (1)
++  foo;
+ 
+-// 11
++  // 11
+ [];
+ 
+-if (1) foo;
++if (1)
++  foo;
+ 
+-// 21
++  // 21
+ foo;
+ 
+ // biome-ignore format: prettier ignore
+@@ -18,15 +20,17 @@
+ if (1) foo /* comment */;
+ 
+ if (1);
+-else foo;
++else
++  foo;
+ 
+-// 11
++  // 11
+ [];
+ 
+ if (1);
+-else foo;
++else
++  foo;
+ 
+-// 21
++  // 21
+ foo;
+ 
+ // biome-ignore format: prettier ignore
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,5 +1,5 @@
+ [
+-  group([
++  group(expand: propagated, [
+     source_position(0),
+     "if ",
+     source_position(3),
+@@ -12,206 +12,190 @@
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(9),
++      source_position(7),
+       "foo",
+-      source_position(12),
++      line_suffix([empty_line, source_position(12), "// 11"]),
++      expand_parent,
++      source_position(18),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(17),
+-  "// 11",
+   hard_line_break,
+-  source_position(23),
++  source_position(19),
+   "[",
+-  source_position(24),
+-  "]",
+-  source_position(25),
+-  ";",
++  source_position(20),
++  "];",
+   empty_line,
+-  group([
+-    source_position(28),
++  group(expand: propagated, [
++    source_position(23),
+     "if ",
+-    source_position(31),
++    source_position(26),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(32), "1"]),
++      indent([soft_line_break, source_position(27), "1"]),
+       soft_line_break
+     ]),
+-    source_position(33),
++    source_position(28),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(37),
++      source_position(30),
+       "foo",
+-      source_position(40),
++      line_suffix([empty_line, source_position(35), "// 21"]),
++      expand_parent,
++      source_position(41),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(45),
+-  "// 21",
+   hard_line_break,
+-  source_position(51),
+-  "foo",
+-  source_position(54),
+-  ";",
++  source_position(42),
++  "foo;",
+   empty_line,
+   verbatim([
+-    source_position(57),
++    source_position(47),
+     "// biome-ignore format: prettier ignore",
+     hard_line_break,
+-    source_position(97),
++    source_position(87),
+     "if (   1)    foo
+ 
+ ;"
+   ]),
+-  empty_line,
++  hard_line_break,
+   empty_line,
+-  source_position(118),
++  source_position(106),
+   "[",
+-  source_position(119),
+-  "]",
+-  source_position(120),
+-  ";",
++  source_position(107),
++  "];",
+   empty_line,
+   group([
+-    source_position(123),
++    source_position(110),
+     "if ",
+-    source_position(126),
++    source_position(113),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(127), "1"]),
++      indent([soft_line_break, source_position(114), "1"]),
+       soft_line_break
+     ]),
+-    source_position(128),
++    source_position(115),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(130),
++      source_position(117),
+       "foo ",
+-      source_position(134),
++      source_position(121),
+       "/* comment */",
+-      source_position(147),
++      source_position(135),
+       ";"
+     ])
+   ]),
+   empty_line,
+   group([
+-    source_position(150),
++    source_position(138),
+     "if ",
+-    source_position(153),
++    source_position(141),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(154), "1"]),
++      indent([soft_line_break, source_position(142), "1"]),
+       soft_line_break
+     ]),
+-    source_position(155),
++    source_position(143),
+     ")",
+-    source_position(156),
++    source_position(145),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(158),
++  source_position(147),
+   "else",
+-  group([
++  group(expand: propagated, [
+     indent([
+       soft_line_break_or_space,
+-      source_position(165),
++      source_position(152),
+       "foo",
+-      source_position(168),
++      line_suffix([empty_line, source_position(157), "// 11"]),
++      expand_parent,
++      source_position(163),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(173),
+-  "// 11",
+   hard_line_break,
+-  source_position(179),
++  source_position(164),
+   "[",
+-  source_position(180),
+-  "]",
+-  source_position(181),
+-  ";",
++  source_position(165),
++  "];",
+   empty_line,
+   group([
+-    source_position(184),
++    source_position(168),
+     "if ",
+-    source_position(187),
++    source_position(171),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(188), "1"]),
++      indent([soft_line_break, source_position(172), "1"]),
+       soft_line_break
+     ]),
+-    source_position(189),
++    source_position(173),
+     ")",
+-    source_position(190),
++    source_position(175),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(192),
++  source_position(177),
+   "else",
+-  group([
++  group(expand: propagated, [
+     indent([
+       soft_line_break_or_space,
+-      source_position(199),
++      source_position(182),
+       "foo",
+-      source_position(202),
++      line_suffix([empty_line, source_position(187), "// 21"]),
++      expand_parent,
++      source_position(193),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(207),
+-  "// 21",
+   hard_line_break,
+-  source_position(213),
+-  "foo",
+-  source_position(216),
+-  ";",
++  source_position(194),
++  "foo;",
+   empty_line,
+   verbatim([
+-    source_position(219),
++    source_position(199),
+     "// biome-ignore format: prettier ignore",
+     hard_line_break,
+-    source_position(259),
++    source_position(239),
+     "if (   1) ; else    foo
+ 
+ ;"
+   ]),
+-  empty_line,
++  hard_line_break,
+   empty_line,
+-  source_position(287),
++  source_position(265),
+   "[",
+-  source_position(288),
+-  "]",
+-  source_position(289),
+-  ";",
++  source_position(266),
++  "];",
+   empty_line,
+   group([
+-    source_position(292),
++    source_position(269),
+     "if ",
+-    source_position(295),
++    source_position(272),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(296), "1"]),
++      indent([soft_line_break, source_position(273), "1"]),
+       soft_line_break
+     ]),
+-    source_position(297),
++    source_position(274),
+     ")",
+-    source_position(298),
++    source_position(276),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(300),
++  source_position(278),
+   "else",
+   group([
+     indent([
+       soft_line_break_or_space,
+-      source_position(305),
++      source_position(283),
+       "foo ",
+-      source_position(309),
++      source_position(287),
+       "/* comment */",
+-      source_position(322),
++      source_position(301),
+       ";"
+     ])
+   ]),
+
+```

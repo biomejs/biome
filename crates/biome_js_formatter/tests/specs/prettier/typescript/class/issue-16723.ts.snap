@@ -1,0 +1,117 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/class/issue-16723.ts
+---
+
+# Input
+
+```ts
+export class JiraCreatePixFraudDetectionGateway
+  implements Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
+{
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+export class JiraCreatePixFraudDetectionGateway
+  extends Pick<IssuePixFraudDetectionGateway___, "createPixFraudDetectionIssue">
+{
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+export interface JiraCreatePiFraudDetectionGate
+  extends Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
+{
+  method(logger: Logger): string
+}
+
+export class JiraCreatePixFraudDetectionGateway
+  implements
+    Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">,
+    Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
+{
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,7 +1,6 @@
+-export class JiraCreatePixFraudDetectionGateway implements Pick<
+-  IssuePixFraudDetectionGateway,
+-  "createPixFraudDetectionIssue"
+-> {
++export class JiraCreatePixFraudDetectionGateway
++  implements Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
++{
+   constructor(private readonly logger: Logger) {
+     this.logger = logger.child({
+       context: JiraCreatePixFraudDetectionGateway.name,
+@@ -18,10 +17,8 @@
+     });
+   }
+ }
+-export interface JiraCreatePiFraudDetectionGate extends Pick<
+-  IssuePixFraudDetectionGateway,
+-  "createPixFraudDetectionIssue"
+-> {
++export interface JiraCreatePiFraudDetectionGate
++  extends Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue"> {
+   method(logger: Logger): string;
+ }
+ 
+```
+
+# Output
+
+```ts
+export class JiraCreatePixFraudDetectionGateway
+  implements Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
+{
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+export class JiraCreatePixFraudDetectionGateway extends Pick<
+  IssuePixFraudDetectionGateway___,
+  "createPixFraudDetectionIssue"
+> {
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+export interface JiraCreatePiFraudDetectionGate
+  extends Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue"> {
+  method(logger: Logger): string;
+}
+
+export class JiraCreatePixFraudDetectionGateway
+  implements
+    Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">,
+    Pick<IssuePixFraudDetectionGateway, "createPixFraudDetectionIssue">
+{
+  constructor(private readonly logger: Logger) {
+    this.logger = logger.child({
+      context: JiraCreatePixFraudDetectionGateway.name,
+    });
+  }
+}
+```

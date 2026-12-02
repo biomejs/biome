@@ -1,0 +1,701 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/export-named-struct-declaration.js
+---
+
+# Input
+
+```js
+export struct S {
+  property = 0;
+  method() {}
+  #private = "";
+  #PrivateMethod() {}
+
+  static staticProperty;
+  static staticMethod() {}
+  static #staticPrivate;
+  static #staticPrivateMethod() {}
+
+  [computedMethod]() {};
+  [computedProperty];
+
+  get accessor() {}
+  set accessor(value) {}
+
+  static {}
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,19 +1,42 @@
+-export struct S {
++export
++struct;
++S;
++{
+   property = 0;
+-  method() {}
++  method();
++  {
++  }
+   #private = "";
+-  #PrivateMethod() {}
++  #PrivateMethod
++  () {}
+ 
+-  static staticProperty;
+-  static staticMethod() {}
+-  static #staticPrivate;
+-  static #staticPrivateMethod() {}
++  static
++  staticProperty;
++  static
++  staticMethod();
++  {
++  }
++  static
++  #staticPrivate;
++  static
++  #staticPrivateMethod
++  () {}
+ 
+-  [computedMethod]() {}
++  [computedMethod]();
++  {
++  }
+   [computedProperty];
+ 
+-  get accessor() {}
+-  set accessor(value) {}
++  get;
++  accessor();
++  {
++  }
++  set;
++  accessor(value);
++  {
++  }
+ 
+-  static {}
++  static
++  {
++  }
+ }
+```
+
+# Output
+
+```js
+export
+struct;
+S;
+{
+  property = 0;
+  method();
+  {
+  }
+  #private = "";
+  #PrivateMethod
+  () {}
+
+  static
+  staticProperty;
+  static
+  staticMethod();
+  {
+  }
+  static
+  #staticPrivate;
+  static
+  #staticPrivateMethod
+  () {}
+
+  [computedMethod]();
+  {
+  }
+  [computedProperty];
+
+  get;
+  accessor();
+  {
+  }
+  set;
+  accessor(value);
+  {
+  }
+
+  static
+  {
+  }
+}
+```
+
+# Errors
+```
+export-named-struct-declaration.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'struct'.
+  
+  > 1 │ export struct S {
+      │        ^^^^^^
+    2 │   property = 0;
+    3 │   method() {}
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+  > 1 │ export struct S {
+      │        ^^^^^^
+    2 │   property = 0;
+    3 │   method() {}
+  
+export-named-struct-declaration.js:1:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export struct S {
+      │               ^
+    2 │   property = 0;
+    3 │   method() {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export struct S {
+      │               ^
+    2 │   property = 0;
+    3 │   method() {}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export struct S {
+      │        ^^^^^^^^
+    2 │   property = 0;
+    3 │   method() {}
+  
+export-named-struct-declaration.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export struct S {
+      │                 ^
+    2 │   property = 0;
+    3 │   method() {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export struct S {
+      │                 ^
+    2 │   property = 0;
+    3 │   method() {}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export struct S {
+      │               ^^^
+    2 │   property = 0;
+    3 │   method() {}
+  
+export-named-struct-declaration.js:3:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export struct S {
+    2 │   property = 0;
+  > 3 │   method() {}
+      │            ^
+    4 │   #private = "";
+    5 │   #PrivateMethod() {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export struct S {
+    2 │   property = 0;
+  > 3 │   method() {}
+      │            ^
+    4 │   #private = "";
+    5 │   #PrivateMethod() {}
+  
+  i ...Which is required to end this statement
+  
+    1 │ export struct S {
+    2 │   property = 0;
+  > 3 │   method() {}
+      │   ^^^^^^^^^^
+    4 │   #private = "";
+    5 │   #PrivateMethod() {}
+  
+export-named-struct-declaration.js:4:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Private names are only allowed on the left side of a 'in' expression
+  
+    2 │   property = 0;
+    3 │   method() {}
+  > 4 │   #private = "";
+      │   ^^^^^^^^
+    5 │   #PrivateMethod() {}
+    6 │ 
+  
+export-named-struct-declaration.js:5:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Private names are only allowed on the left side of a 'in' expression
+  
+    3 │   method() {}
+    4 │   #private = "";
+  > 5 │   #PrivateMethod() {}
+      │   ^^^^^^^^^^^^^^
+    6 │ 
+    7 │   static staticProperty;
+  
+export-named-struct-declaration.js:5:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │   method() {}
+    4 │   #private = "";
+  > 5 │   #PrivateMethod() {}
+      │                 ^
+    6 │ 
+    7 │   static staticProperty;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │   method() {}
+    4 │   #private = "";
+  > 5 │   #PrivateMethod() {}
+      │                 ^
+    6 │ 
+    7 │   static staticProperty;
+  
+  i ...Which is required to end this statement
+  
+    3 │   method() {}
+    4 │   #private = "";
+  > 5 │   #PrivateMethod() {}
+      │   ^^^^^^^^^^^^^^^
+    6 │ 
+    7 │   static staticProperty;
+  
+export-named-struct-declaration.js:5:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `=>` but instead found `{`
+  
+    3 │   method() {}
+    4 │   #private = "";
+  > 5 │   #PrivateMethod() {}
+      │                    ^
+    6 │ 
+    7 │   static staticProperty;
+  
+  i Remove {
+  
+export-named-struct-declaration.js:7:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+    5 │   #PrivateMethod() {}
+    6 │ 
+  > 7 │   static staticProperty;
+      │   ^^^^^^
+    8 │   static staticMethod() {}
+    9 │   static #staticPrivate;
+  
+export-named-struct-declaration.js:7:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    5 │   #PrivateMethod() {}
+    6 │ 
+  > 7 │   static staticProperty;
+      │          ^^^^^^^^^^^^^^
+    8 │   static staticMethod() {}
+    9 │   static #staticPrivate;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    5 │   #PrivateMethod() {}
+    6 │ 
+  > 7 │   static staticProperty;
+      │          ^^^^^^^^^^^^^^
+    8 │   static staticMethod() {}
+    9 │   static #staticPrivate;
+  
+  i ...Which is required to end this statement
+  
+    5 │   #PrivateMethod() {}
+    6 │ 
+  > 7 │   static staticProperty;
+      │   ^^^^^^^^^^^^^^^^^^^^^
+    8 │   static staticMethod() {}
+    9 │   static #staticPrivate;
+  
+export-named-struct-declaration.js:8:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │   ^^^^^^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+export-named-struct-declaration.js:8:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │          ^^^^^^^^^^^^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │          ^^^^^^^^^^^^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+  i ...Which is required to end this statement
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │   ^^^^^^^^^^^^^^^^^^^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+export-named-struct-declaration.js:8:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │                         ^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │                         ^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+  i ...Which is required to end this statement
+  
+     7 │   static staticProperty;
+   > 8 │   static staticMethod() {}
+       │          ^^^^^^^^^^^^^^^^
+     9 │   static #staticPrivate;
+    10 │   static #staticPrivateMethod() {}
+  
+export-named-struct-declaration.js:9:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+     7 │   static staticProperty;
+     8 │   static staticMethod() {}
+   > 9 │   static #staticPrivate;
+       │   ^^^^^^
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  
+export-named-struct-declaration.js:9:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │   static staticProperty;
+     8 │   static staticMethod() {}
+   > 9 │   static #staticPrivate;
+       │          ^
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │   static staticProperty;
+     8 │   static staticMethod() {}
+   > 9 │   static #staticPrivate;
+       │          ^
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  
+  i ...Which is required to end this statement
+  
+     7 │   static staticProperty;
+     8 │   static staticMethod() {}
+   > 9 │   static #staticPrivate;
+       │   ^^^^^^^^
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  
+export-named-struct-declaration.js:10:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │   ^^^^^^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+export-named-struct-declaration.js:10:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │          ^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │          ^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+  i ...Which is required to end this statement
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │   ^^^^^^^^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+export-named-struct-declaration.js:10:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │                              ^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │                              ^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+  i ...Which is required to end this statement
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │          ^^^^^^^^^^^^^^^^^^^^^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+export-named-struct-declaration.js:10:33 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `=>` but instead found `{`
+  
+     8 │   static staticMethod() {}
+     9 │   static #staticPrivate;
+  > 10 │   static #staticPrivateMethod() {}
+       │                                 ^
+    11 │ 
+    12 │   [computedMethod]() {};
+  
+  i Remove {
+  
+export-named-struct-declaration.js:12:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  > 12 │   [computedMethod]() {};
+       │                      ^
+    13 │   [computedProperty];
+    14 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  > 12 │   [computedMethod]() {};
+       │                      ^
+    13 │   [computedProperty];
+    14 │ 
+  
+  i ...Which is required to end this statement
+  
+    10 │   static #staticPrivateMethod() {}
+    11 │ 
+  > 12 │   [computedMethod]() {};
+       │   ^^^^^^^^^^^^^^^^^^^^
+    13 │   [computedProperty];
+    14 │ 
+  
+export-named-struct-declaration.js:15:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │       ^^^^^^^^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │       ^^^^^^^^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+  i ...Which is required to end this statement
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │   ^^^^^^^^^^^^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+export-named-struct-declaration.js:15:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │                  ^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │                  ^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+  i ...Which is required to end this statement
+  
+    13 │   [computedProperty];
+    14 │ 
+  > 15 │   get accessor() {}
+       │       ^^^^^^^^^^^^
+    16 │   set accessor(value) {}
+    17 │ 
+  
+export-named-struct-declaration.js:16:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │       ^^^^^^^^
+    17 │ 
+    18 │   static {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │       ^^^^^^^^
+    17 │ 
+    18 │   static {}
+  
+  i ...Which is required to end this statement
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │   ^^^^^^^^^^^^
+    17 │ 
+    18 │   static {}
+  
+export-named-struct-declaration.js:16:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │                       ^
+    17 │ 
+    18 │   static {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │                       ^
+    17 │ 
+    18 │   static {}
+  
+  i ...Which is required to end this statement
+  
+    15 │   get accessor() {}
+  > 16 │   set accessor(value) {}
+       │       ^^^^^^^^^^^^^^^^^
+    17 │ 
+    18 │   static {}
+  
+export-named-struct-declaration.js:18:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+    16 │   set accessor(value) {}
+    17 │ 
+  > 18 │   static {}
+       │   ^^^^^^
+    19 │ }
+    20 │ 
+  
+export-named-struct-declaration.js:18:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    16 │   set accessor(value) {}
+    17 │ 
+  > 18 │   static {}
+       │          ^
+    19 │ }
+    20 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    16 │   set accessor(value) {}
+    17 │ 
+  > 18 │   static {}
+       │          ^
+    19 │ }
+    20 │ 
+  
+  i ...Which is required to end this statement
+  
+    16 │   set accessor(value) {}
+    17 │ 
+  > 18 │   static {}
+       │   ^^^^^^^^
+    19 │ }
+    20 │ 
+  
+
+```

@@ -1,0 +1,60 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/prettier-ignore/no-semi/class-property.ts
+---
+
+# Input
+
+```ts
+abstract class NeedsSemicolon {
+  // prettier-ignore
+  accessor   a   =   1  +2   ;
+  [b] = 2;
+  // prettier-ignore
+  abstract   c  :   number   ;
+  [d]: number;
+  // prettier-ignore
+  abstract   accessor   e  :   number   ;
+  [f]: number;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,11 +1,11 @@
+ abstract class NeedsSemicolon {
+   // prettier-ignore
+-  accessor   a   =   1  +2;
++  accessor   a   =   1  +2   ;
+   [b] = 2;
+   // prettier-ignore
+-  abstract   c  :   number;
++  abstract   c  :   number   ;
+   [d]: number;
+   // prettier-ignore
+-  abstract   accessor   e  :   number;
++  abstract   accessor   e  :   number   ;
+   [f]: number;
+ }
+```
+
+# Output
+
+```ts
+abstract class NeedsSemicolon {
+  // prettier-ignore
+  accessor   a   =   1  +2   ;
+  [b] = 2;
+  // prettier-ignore
+  abstract   c  :   number   ;
+  [d]: number;
+  // prettier-ignore
+  abstract   accessor   e  :   number   ;
+  [f]: number;
+}
+```

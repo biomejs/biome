@@ -1,0 +1,88 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/mapped-type/comments.ts
+---
+
+# Input
+
+```ts
+type Type<T> = { [K in keyof T]: /** Comment */ B };
+
+type Type<T> = {
+  [K in keyof T]: /** Comment */
+    B;
+};
+
+type Type<T> = { [K in keyof T]: /** Comment */ | B };
+
+type Type<T> = { [K in keyof T] /** Comment */: B | C };
+
+type Type<T> = { [K in keyof T as `get${K}`]: /** Comment */ B };
+
+type Type<T> = { [K in keyof T as `get${K}`]: /** Comment */ | B };
+
+type Type<T> = { [K in keyof T as K extends string ? K : never]: /** Comment */ B };
+
+type Type<T> = {
+  [K in keyof T as K extends string ? K : never] /** Comment */: B | C;
+};
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,12 +1,13 @@
+ type Type<T> = { [K in keyof T]: /** Comment */ B };
+ 
+ type Type<T> = {
+-  [K in keyof T]: /** Comment */ B;
++  [K in keyof T]: /** Comment */
++  B;
+ };
+ 
+ type Type<T> = { [K in keyof T]: /** Comment */ B };
+ 
+-type Type<T> = { [K in keyof T /** Comment */]: B | C };
++type Type<T> = { [K in keyof T] /** Comment */ : B | C };
+ 
+ type Type<T> = { [K in keyof T as `get${K}`]: /** Comment */ B };
+ 
+@@ -17,5 +18,5 @@
+ };
+ 
+ type Type<T> = {
+-  [K in keyof T as K extends string ? K : never /** Comment */]: B | C;
++  [K in keyof T as K extends string ? K : never] /** Comment */ : B | C;
+ };
+```
+
+# Output
+
+```ts
+type Type<T> = { [K in keyof T]: /** Comment */ B };
+
+type Type<T> = {
+  [K in keyof T]: /** Comment */
+  B;
+};
+
+type Type<T> = { [K in keyof T]: /** Comment */ B };
+
+type Type<T> = { [K in keyof T] /** Comment */ : B | C };
+
+type Type<T> = { [K in keyof T as `get${K}`]: /** Comment */ B };
+
+type Type<T> = { [K in keyof T as `get${K}`]: /** Comment */ B };
+
+type Type<T> = {
+  [K in keyof T as K extends string ? K : never]: /** Comment */ B;
+};
+
+type Type<T> = {
+  [K in keyof T as K extends string ? K : never] /** Comment */ : B | C;
+};
+```

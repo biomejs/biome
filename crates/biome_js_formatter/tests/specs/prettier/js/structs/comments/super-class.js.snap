@@ -1,0 +1,1022 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/comments/super-class.js
+---
+
+# Input
+
+```js
+struct S11 // comment
+extends S
+{}
+struct S11
+extends 
+ // comment
+S
+{}
+struct S12 extends S
+// comment
+{}
+struct S13
+// comment
+extends S
+{}
+struct S14 extends S /* comment */ {}
+struct S15 /* comment */ extends S {}
+struct S16 extends  /* comment */ S{}
+
+struct S21 // comment
+extends S
+{property}
+struct S21
+extends 
+ // comment
+S
+{property}
+struct S22 extends S
+// comment
+{property}
+struct S23
+// comment
+extends S
+{property}
+struct S24 extends S /* comment */ {property}
+struct S25 /* comment */ extends S {property}
+struct S26 extends  /* comment */ S{property}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,45 +1,86 @@
+-struct S11 // comment
+-  extends S {}
+-struct S11
+-  // comment
+-  extends S {}
+-struct S12 extends S {
+-  // comment
++struct;
++S11; // comment
++extends S
++{
++}
++struct;
++S11;
++extends 
++ // comment
++S
++{
+ }
+-struct S13
+-  // comment
+-  extends S {}
+-struct S14 extends S /* comment */ {}
+-struct S15 /* comment */ extends S {}
+-struct S16 extends /* comment */ S {}
++struct;
++S12;
++extends S
++// comment
++{
++}
++struct;
++S13;
++// comment
++extends S
++{
++}
++struct;
++S14;
++extends S /* comment */
++{
++}
++struct;
++S15; /* comment */
++extends S
++{
++}
++struct;
++S16;
++extends  /* comment */ S
++{
++}
+ 
+-struct S21 // comment
+-  extends S
++struct;
++S21; // comment
++extends S
+ {
+   property;
+ }
+-struct S21
+-  // comment
+-  extends S
++struct;
++S21;
++extends 
++ // comment
++S
+ {
+   property;
+ }
+-struct S22 extends S {
+-  // comment
++struct;
++S22;
++extends S
++// comment
++{
+   property;
+ }
+-struct S23
+-  // comment
+-  extends S
++struct;
++S23;
++// comment
++extends S
+ {
+   property;
+ }
+-struct S24 extends S /* comment */ {
++struct;
++S24;
++extends S /* comment */
++{
+   property;
+ }
+-struct S25 /* comment */ extends S {
++struct;
++S25; /* comment */
++extends S
++{
+   property;
+ }
+-struct S26 extends /* comment */ S {
++struct;
++S26;
++extends  /* comment */ S
++{
+   property;
+ }
+```
+
+# Output
+
+```js
+struct;
+S11; // comment
+extends S
+{
+}
+struct;
+S11;
+extends 
+ // comment
+S
+{
+}
+struct;
+S12;
+extends S
+// comment
+{
+}
+struct;
+S13;
+// comment
+extends S
+{
+}
+struct;
+S14;
+extends S /* comment */
+{
+}
+struct;
+S15; /* comment */
+extends S
+{
+}
+struct;
+S16;
+extends  /* comment */ S
+{
+}
+
+struct;
+S21; // comment
+extends S
+{
+  property;
+}
+struct;
+S21;
+extends 
+ // comment
+S
+{
+  property;
+}
+struct;
+S22;
+extends S
+// comment
+{
+  property;
+}
+struct;
+S23;
+// comment
+extends S
+{
+  property;
+}
+struct;
+S24;
+extends S /* comment */
+{
+  property;
+}
+struct;
+S25; /* comment */
+extends S
+{
+  property;
+}
+struct;
+S26;
+extends  /* comment */ S
+{
+  property;
+}
+```
+
+# Errors
+```
+super-class.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S11 // comment
+      │        ^^^
+    2 │ extends S
+    3 │ {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S11 // comment
+      │        ^^^
+    2 │ extends S
+    3 │ {}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S11 // comment
+      │ ^^^^^^^^^^
+    2 │ extends S
+    3 │ {}
+  
+super-class.js:2:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends S'.
+  
+    1 │ struct S11 // comment
+  > 2 │ extends S
+      │ ^^^^^^^^^
+    3 │ {}
+    4 │ struct S11
+  
+  i Expected a statement here.
+  
+    1 │ struct S11 // comment
+  > 2 │ extends S
+      │ ^^^^^^^^^
+    3 │ {}
+    4 │ struct S11
+  
+super-class.js:4:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ extends S
+    3 │ {}
+  > 4 │ struct S11
+      │        ^^^
+    5 │ extends·
+    6 │  // comment
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ extends S
+    3 │ {}
+  > 4 │ struct S11
+      │        ^^^
+    5 │ extends·
+    6 │  // comment
+  
+  i ...Which is required to end this statement
+  
+    2 │ extends S
+    3 │ {}
+  > 4 │ struct S11
+      │ ^^^^^^^^^^
+    5 │ extends·
+    6 │  // comment
+  
+super-class.js:5:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends 
+     // comment
+    S'.
+  
+    3 │ {}
+    4 │ struct S11
+  > 5 │ extends·
+      │ ^^^^^^^^
+  > 6 │  // comment
+  > 7 │ S
+      │ ^
+    8 │ {}
+    9 │ struct S12 extends S
+  
+  i Expected a statement here.
+  
+    3 │ {}
+    4 │ struct S11
+  > 5 │ extends·
+      │ ^^^^^^^^
+  > 6 │  // comment
+  > 7 │ S
+      │ ^
+    8 │ {}
+    9 │ struct S12 extends S
+  
+super-class.js:9:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │        ^^^
+    10 │ // comment
+    11 │ {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │        ^^^
+    10 │ // comment
+    11 │ {}
+  
+  i ...Which is required to end this statement
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │ ^^^^^^^^^^
+    10 │ // comment
+    11 │ {}
+  
+super-class.js:9:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │            ^^^^^^^
+    10 │ // comment
+    11 │ {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │            ^^^^^^^
+    10 │ // comment
+    11 │ {}
+  
+  i ...Which is required to end this statement
+  
+     7 │ S
+     8 │ {}
+   > 9 │ struct S12 extends S
+       │        ^^^^^^^^^^^
+    10 │ // comment
+    11 │ {}
+  
+super-class.js:12:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    10 │ // comment
+    11 │ {}
+  > 12 │ struct S13
+       │        ^^^
+    13 │ // comment
+    14 │ extends S
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    10 │ // comment
+    11 │ {}
+  > 12 │ struct S13
+       │        ^^^
+    13 │ // comment
+    14 │ extends S
+  
+  i ...Which is required to end this statement
+  
+    10 │ // comment
+    11 │ {}
+  > 12 │ struct S13
+       │ ^^^^^^^^^^
+    13 │ // comment
+    14 │ extends S
+  
+super-class.js:14:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends S'.
+  
+    12 │ struct S13
+    13 │ // comment
+  > 14 │ extends S
+       │ ^^^^^^^^^
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  
+  i Expected a statement here.
+  
+    12 │ struct S13
+    13 │ // comment
+  > 14 │ extends S
+       │ ^^^^^^^^^
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  
+super-class.js:16:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │        ^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │        ^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+  i ...Which is required to end this statement
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │ ^^^^^^^^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+super-class.js:16:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │            ^^^^^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │            ^^^^^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+  i ...Which is required to end this statement
+  
+    14 │ extends S
+    15 │ {}
+  > 16 │ struct S14 extends S /* comment */ {}
+       │        ^^^^^^^^^^^
+    17 │ struct S15 /* comment */ extends S {}
+    18 │ struct S16 extends  /* comment */ S{}
+  
+super-class.js:17:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │        ^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │        ^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+  i ...Which is required to end this statement
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │ ^^^^^^^^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+super-class.js:17:26 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │                          ^^^^^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │                          ^^^^^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+  i ...Which is required to end this statement
+  
+    15 │ {}
+    16 │ struct S14 extends S /* comment */ {}
+  > 17 │ struct S15 /* comment */ extends S {}
+       │        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  
+super-class.js:18:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │        ^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │        ^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+  i ...Which is required to end this statement
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │ ^^^^^^^^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+super-class.js:18:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │            ^^^^^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │            ^^^^^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+  i ...Which is required to end this statement
+  
+    16 │ struct S14 extends S /* comment */ {}
+    17 │ struct S15 /* comment */ extends S {}
+  > 18 │ struct S16 extends  /* comment */ S{}
+       │        ^^^^^^^^^^^
+    19 │ 
+    20 │ struct S21 // comment
+  
+super-class.js:20:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  > 20 │ struct S21 // comment
+       │        ^^^
+    21 │ extends S
+    22 │ {property}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  > 20 │ struct S21 // comment
+       │        ^^^
+    21 │ extends S
+    22 │ {property}
+  
+  i ...Which is required to end this statement
+  
+    18 │ struct S16 extends  /* comment */ S{}
+    19 │ 
+  > 20 │ struct S21 // comment
+       │ ^^^^^^^^^^
+    21 │ extends S
+    22 │ {property}
+  
+super-class.js:21:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends S'.
+  
+    20 │ struct S21 // comment
+  > 21 │ extends S
+       │ ^^^^^^^^^
+    22 │ {property}
+    23 │ struct S21
+  
+  i Expected a statement here.
+  
+    20 │ struct S21 // comment
+  > 21 │ extends S
+       │ ^^^^^^^^^
+    22 │ {property}
+    23 │ struct S21
+  
+super-class.js:23:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    21 │ extends S
+    22 │ {property}
+  > 23 │ struct S21
+       │        ^^^
+    24 │ extends·
+    25 │  // comment
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    21 │ extends S
+    22 │ {property}
+  > 23 │ struct S21
+       │        ^^^
+    24 │ extends·
+    25 │  // comment
+  
+  i ...Which is required to end this statement
+  
+    21 │ extends S
+    22 │ {property}
+  > 23 │ struct S21
+       │ ^^^^^^^^^^
+    24 │ extends·
+    25 │  // comment
+  
+super-class.js:24:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends 
+     // comment
+    S'.
+  
+    22 │ {property}
+    23 │ struct S21
+  > 24 │ extends·
+       │ ^^^^^^^^
+  > 25 │  // comment
+  > 26 │ S
+       │ ^
+    27 │ {property}
+    28 │ struct S22 extends S
+  
+  i Expected a statement here.
+  
+    22 │ {property}
+    23 │ struct S21
+  > 24 │ extends·
+       │ ^^^^^^^^
+  > 25 │  // comment
+  > 26 │ S
+       │ ^
+    27 │ {property}
+    28 │ struct S22 extends S
+  
+super-class.js:28:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │        ^^^
+    29 │ // comment
+    30 │ {property}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │        ^^^
+    29 │ // comment
+    30 │ {property}
+  
+  i ...Which is required to end this statement
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │ ^^^^^^^^^^
+    29 │ // comment
+    30 │ {property}
+  
+super-class.js:28:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │            ^^^^^^^
+    29 │ // comment
+    30 │ {property}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │            ^^^^^^^
+    29 │ // comment
+    30 │ {property}
+  
+  i ...Which is required to end this statement
+  
+    26 │ S
+    27 │ {property}
+  > 28 │ struct S22 extends S
+       │        ^^^^^^^^^^^
+    29 │ // comment
+    30 │ {property}
+  
+super-class.js:31:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    29 │ // comment
+    30 │ {property}
+  > 31 │ struct S23
+       │        ^^^
+    32 │ // comment
+    33 │ extends S
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    29 │ // comment
+    30 │ {property}
+  > 31 │ struct S23
+       │        ^^^
+    32 │ // comment
+    33 │ extends S
+  
+  i ...Which is required to end this statement
+  
+    29 │ // comment
+    30 │ {property}
+  > 31 │ struct S23
+       │ ^^^^^^^^^^
+    32 │ // comment
+    33 │ extends S
+  
+super-class.js:33:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found 'extends S'.
+  
+    31 │ struct S23
+    32 │ // comment
+  > 33 │ extends S
+       │ ^^^^^^^^^
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  
+  i Expected a statement here.
+  
+    31 │ struct S23
+    32 │ // comment
+  > 33 │ extends S
+       │ ^^^^^^^^^
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  
+super-class.js:35:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │        ^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │        ^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+  i ...Which is required to end this statement
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │ ^^^^^^^^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+super-class.js:35:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │            ^^^^^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │            ^^^^^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+  i ...Which is required to end this statement
+  
+    33 │ extends S
+    34 │ {property}
+  > 35 │ struct S24 extends S /* comment */ {property}
+       │        ^^^^^^^^^^^
+    36 │ struct S25 /* comment */ extends S {property}
+    37 │ struct S26 extends  /* comment */ S{property}
+  
+super-class.js:36:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │        ^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │        ^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+  i ...Which is required to end this statement
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │ ^^^^^^^^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+super-class.js:36:26 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │                          ^^^^^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │                          ^^^^^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+  i ...Which is required to end this statement
+  
+    34 │ {property}
+    35 │ struct S24 extends S /* comment */ {property}
+  > 36 │ struct S25 /* comment */ extends S {property}
+       │        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    37 │ struct S26 extends  /* comment */ S{property}
+    38 │ 
+  
+super-class.js:37:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │        ^^^
+    38 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │        ^^^
+    38 │ 
+  
+  i ...Which is required to end this statement
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │ ^^^^^^^^^^
+    38 │ 
+  
+super-class.js:37:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │            ^^^^^^^
+    38 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │            ^^^^^^^
+    38 │ 
+  
+  i ...Which is required to end this statement
+  
+    35 │ struct S24 extends S /* comment */ {property}
+    36 │ struct S25 /* comment */ extends S {property}
+  > 37 │ struct S26 extends  /* comment */ S{property}
+       │        ^^^^^^^^^^^
+    38 │ 
+  
+
+```

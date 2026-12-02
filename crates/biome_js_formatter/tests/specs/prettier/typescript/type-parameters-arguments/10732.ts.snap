@@ -1,0 +1,64 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/type-parameters-arguments/10732.ts
+---
+
+# Input
+
+```ts
+const isNodeOrTokenOfTypeWithConditions = <
+  NodeOrTokenType extends (NodeOrToken extends TSESTree.Node ? AST_NODE_TYPES : AST_TOKEN_TYPES),
+>() => true;
+
+type A = {
+  [
+    NodeOrTokenType in 
+      NodeOrToken extends TSESTree.Node
+      ? AST_NODE_TYPES : AST_TOKEN_TYPES
+  ]: NodeOrTokenType
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,13 +1,11 @@
+ const isNodeOrTokenOfTypeWithConditions = <
+-  NodeOrTokenType extends (NodeOrToken extends TSESTree.Node
++  NodeOrTokenType extends NodeOrToken extends TSESTree.Node
+     ? AST_NODE_TYPES
+-    : AST_TOKEN_TYPES),
++    : AST_TOKEN_TYPES,
+ >() => true;
+ 
+ type A = {
+-  [
+-    NodeOrTokenType in NodeOrToken extends TSESTree.Node
+-      ? AST_NODE_TYPES
+-      : AST_TOKEN_TYPES
+-  ]: NodeOrTokenType;
++  [NodeOrTokenType in NodeOrToken extends TSESTree.Node
++    ? AST_NODE_TYPES
++    : AST_TOKEN_TYPES]: NodeOrTokenType;
+ };
+```
+
+# Output
+
+```ts
+const isNodeOrTokenOfTypeWithConditions = <
+  NodeOrTokenType extends NodeOrToken extends TSESTree.Node
+    ? AST_NODE_TYPES
+    : AST_TOKEN_TYPES,
+>() => true;
+
+type A = {
+  [NodeOrTokenType in NodeOrToken extends TSESTree.Node
+    ? AST_NODE_TYPES
+    : AST_TOKEN_TYPES]: NodeOrTokenType;
+};
+```

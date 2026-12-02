@@ -1,0 +1,61 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/require/comments.js
+---
+
+# Input
+
+```js
+require(
+// 1
+"foo"
+);
+require.resolve(// 2
+"foo");
+require.resolve.paths(// 3
+"foo");
+
+call(
+// 4
+"foo"
+);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,7 +1,5 @@
+-require(
+-  // 1
+-  "foo",
+-);
++require(// 1
++"foo");
+ require.resolve(
+   // 2
+   "foo",
+```
+
+# Output
+
+```js
+require(// 1
+"foo");
+require.resolve(
+  // 2
+  "foo",
+);
+require.resolve.paths(
+  // 3
+  "foo",
+);
+
+call(
+  // 4
+  "foo",
+);
+```

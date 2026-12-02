@@ -1,0 +1,7 @@
+const before = ugly(
+   code);
+class Box<T = string> {
+  will = re(format);
+}
+const after = ugly(
+code   );

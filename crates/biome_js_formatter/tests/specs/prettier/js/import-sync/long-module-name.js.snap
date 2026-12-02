@@ -1,0 +1,68 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/import-sync/long-module-name.js
+---
+
+# Input
+
+```js
+import.sync("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module")
+import.sync(
+  // Comment
+  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+)
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,5 +1,7 @@
+-import.sync("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+ import.sync(
++  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
++);
++import.sync(
+   // Comment
+   "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
+ );
+```
+
+# Output
+
+```js
+import.sync(
+  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
+);
+import.sync(
+  // Comment
+  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
+);
+```
+
+# Errors
+```
+long-module-name.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected `meta`, `source()`, or `defer()` following an import keyword, but found `sync`
+  
+  > 1 │ import.sync("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module")
+      │        ^^^^
+    2 │ import.sync(
+    3 │   // Comment
+  
+long-module-name.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected `meta`, `source()`, or `defer()` following an import keyword, but found `sync`
+  
+    1 │ import.sync("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module")
+  > 2 │ import.sync(
+      │        ^^^^
+    3 │   // Comment
+    4 │   "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+  
+
+```
