@@ -37,11 +37,14 @@ claude -p --safe-mode --model "${EVAL_JUDGE_MODEL:-sonnet}" --tools "" \
 	--max-budget-usd 0.50 --no-session-persistence --output-format json \
 	--json-schema '{"type":"object","properties":{"pass":{"type":"boolean"},"evidence":{"type":"string"}},"required":["pass","evidence"]}' \
 	>"$output" || exit $?
-# The CLI prints a list of events. The verdict is in the event of type "result".
+# Read the structured verdict from the CLI's JSON result.
 node -e '
-const events = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-const result = events.find((event) => event.type === "result") ?? {};
-process.stdout.write(JSON.stringify(result.structured_output ?? result.result));
+const raw = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const result = Array.isArray(raw)
+  ? raw.find((event) => event.type === "result") ?? {}
+  : raw;
+const verdict = result.structured_output ?? result.result ?? "";
+process.stdout.write(typeof verdict === "string" ? verdict : JSON.stringify(verdict));
 ' "$output"
 ```
 
@@ -77,7 +80,7 @@ Each invocation writes a standard Vitest JSON report to `.agents/evals/results/<
 | --------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EVAL_ARMS`           | `current=.agents/skills`              | Skill versions to compare, as `name=folder` pairs separated by commas. Each folder holds skills in the layout of `.agents/skills`.            |
 | `EVAL_RUNS`           | `3`                                   | Runs per case and skill version.                                                                                                              |
-| `EVAL_JUDGE_VOTES`    | `1`                                   | Verdicts requested per judged criterion. The majority decides.                                                                                |
+| `EVAL_JUDGE_VOTES`    | `1`                                   | Positive odd number of verdicts requested per judged criterion. The majority decides.                                                         |
 | `EVAL_CASES`          | all                                   | Comma-separated text. A case runs when its id contains one of the entries.                                                                    |
 | `EVAL_CONCURRENCY`    | `2`                                   | Runs in progress at the same time.                                                                                                            |
 | `EVAL_WORKSPACE_ROOT` | a folder in the system temp directory | Where workspaces are created. It must be outside this repository, because an agent started inside it would read the repository's `AGENTS.md`. |

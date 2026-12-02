@@ -9,6 +9,7 @@ import {
 	describeEval,
 } from "vitest-evals";
 import { type EvalCase, type JudgeSpec, loadCases } from "./lib/cases";
+import { parseArms, parseRuns, parseVotes } from "./lib/config";
 import { applyEdits } from "./lib/edits";
 import {
 	extractVerdict,
@@ -24,8 +25,8 @@ const resultsDir = process.env.EVAL_RESULTS_DIR as string;
 
 const agentCommand = process.env.EVAL_AGENT_CMD;
 const judgeCommand = process.env.EVAL_JUDGE_CMD;
-const runs = Number(process.env.EVAL_RUNS ?? 3);
-const votes = Number(process.env.EVAL_JUDGE_VOTES ?? 1);
+const runs = parseRuns(process.env.EVAL_RUNS);
+const votes = parseVotes(process.env.EVAL_JUDGE_VOTES);
 const calibrate = process.env.EVAL_CALIBRATE === "1";
 const regradeDir = process.env.EVAL_REGRADE;
 
@@ -39,24 +40,6 @@ if (`${workspaceRoot}${path.sep}`.startsWith(`${repoRoot}${path.sep}`)) {
 	throw new Error(
 		`EVAL_WORKSPACE_ROOT must be outside the repository: ${workspaceRoot}`,
 	);
-}
-
-interface Arm {
-	name: string;
-	skillsDir: string;
-}
-
-/** Parses `name=path,name=path`. Each path is a folder of skills to test. */
-function parseArms(value: string | undefined): Arm[] {
-	if (!value) {
-		return [
-			{ name: "current", skillsDir: path.join(repoRoot, ".agents/skills") },
-		];
-	}
-	return value.split(",").map((entry) => {
-		const [name, dir] = entry.split("=");
-		return { name, skillsDir: path.resolve(repoRoot, dir) };
-	});
 }
 
 const filter = process.env.EVAL_CASES?.split(",");
@@ -73,6 +56,9 @@ async function git(dir: string, command: string): Promise<string> {
 		cwd: dir,
 		timeoutMs: 60_000,
 	});
+	if (result.timedOut) {
+		throw new Error(`git ${command} timed out`);
+	}
 	if (result.code !== 0) {
 		throw new Error(`git ${command} failed: ${result.stderr}`);
 	}
@@ -215,6 +201,9 @@ async function runPlan(input: EvalInput): Promise<ExecutionResult> {
 				path.join(input.runDir, "agent.stderr.txt"),
 				agent.stderr,
 			);
+			if (agent.timedOut) {
+				throw new Error("the agent command timed out after 25 minutes");
+			}
 			if (agent.code !== 0) {
 				throw new Error(
 					`the agent command exited with ${agent.code}: ${agent.stderr.slice(-800)}`,
@@ -364,6 +353,9 @@ function commandJudgeHarness(
 				path.join(runDir, `judge-${criterion}-${vote}.out.txt`),
 				result.stdout,
 			);
+			if (result.timedOut) {
+				throw new Error("the judge command timed out after 10 minutes");
+			}
 			if (result.code !== 0) {
 				throw new Error(
 					`the judge command exited with ${result.code}: ${result.stderr.slice(-600)}`,
@@ -481,7 +473,7 @@ if (calibrate) {
 			"EVAL_JUDGE_CMD is not set. Only the scripted checks will run.",
 		);
 	}
-	const rows = parseArms(process.env.EVAL_ARMS).flatMap((arm) =>
+	const rows = parseArms(process.env.EVAL_ARMS, repoRoot).flatMap((arm) =>
 		cases.flatMap((evalCase) =>
 			Array.from({ length: runs }, (_, index) => {
 				const runNumber = index + 1;

@@ -91,21 +91,35 @@ const modules = import.meta.glob<{ default: CaseDefinition[] }>(
 	{ eager: true },
 );
 
+export function normalizeCase(
+	definition: CaseDefinition,
+	skill: string,
+	evalsDir: string,
+): EvalCase {
+	const id = `${skill}/${definition.id}`;
+	if (definition.checks.commentLinesGoDown && !definition.hasBody) {
+		throw new Error(`${id}: commentLinesGoDown requires hasBody`);
+	}
+	return {
+		hasBody: false,
+		context: [],
+		setup: [],
+		change: [],
+		judges: [],
+		baselineFails: [],
+		...definition,
+		id,
+		evalsDir,
+	};
+}
+
 /** Loads the cases of every skill. A case id is `<skill>/<id>`. */
 export function loadCases(): EvalCase[] {
 	return Object.entries(modules).flatMap(([file, module]) => {
 		const evalsDir = path.resolve(import.meta.dirname, path.dirname(file));
 		const skill = path.basename(path.dirname(evalsDir));
-		return module.default.map((definition) => ({
-			hasBody: false,
-			context: [],
-			setup: [],
-			change: [],
-			judges: [],
-			baselineFails: [],
-			...definition,
-			id: `${skill}/${definition.id}`,
-			evalsDir,
-		}));
+		return module.default.map((definition) =>
+			normalizeCase(definition, skill, evalsDir),
+		);
 	});
 }

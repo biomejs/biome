@@ -151,27 +151,34 @@ export async function judgePrompt(
 		path.join(evalCase.evalsDir, spec.rubric),
 		"utf8",
 	);
-	return rubric.replace(
-		/\{\{(\w+)\}\}/g,
-		(match, name) => values[name] ?? match,
-	);
+	return rubric.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
+		if (!Object.hasOwn(values, name)) {
+			throw new Error(`${spec.rubric}: unknown placeholder {{${name}}}`);
+		}
+		return values[name];
+	});
 }
 
 /** Extracts the JSON verdict from a judge command's output. */
 export function extractVerdict(stdout: string): Outcome {
-	const last = stdout.lastIndexOf("}");
 	for (
 		let start = stdout.indexOf("{");
-		start >= 0 && start < last;
+		start >= 0;
 		start = stdout.indexOf("{", start + 1)
 	) {
-		try {
-			const value = JSON.parse(stdout.slice(start, last + 1));
-			if (typeof value?.pass === "boolean") {
-				return { pass: value.pass, detail: String(value.evidence ?? "") };
+		for (
+			let end = stdout.lastIndexOf("}");
+			end > start;
+			end = stdout.lastIndexOf("}", end - 1)
+		) {
+			try {
+				const value = JSON.parse(stdout.slice(start, end + 1));
+				if (typeof value?.pass === "boolean") {
+					return { pass: value.pass, detail: String(value.evidence ?? "") };
+				}
+			} catch {
+				// This brace pair does not contain the verdict.
 			}
-		} catch {
-			// Not the start of the verdict object. Try the next brace.
 		}
 	}
 	throw new Error(`the judge printed no verdict: ${stdout.slice(0, 400)}`);

@@ -16,7 +16,7 @@ export default defineConfig({
 		// The root is `.agents`, so that the suite can import the cases that
 		// each skill keeps in its own folder.
 		root: path.join(import.meta.dirname, ".."),
-		include: ["evals/*.eval.ts"],
+		include: ["evals/*.eval.ts", "evals/lib/*.test.ts"],
 		testTimeout: 40 * 60_000,
 		maxConcurrency: Number(process.env.EVAL_CONCURRENCY ?? 2),
 		reporters: ["vitest-evals/reporter", "json"],
