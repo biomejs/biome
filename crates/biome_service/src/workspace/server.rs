@@ -7,8 +7,8 @@ use crate::Watcher;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
 use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
 use crate::diagnostics::{
-    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetNotFound, TailwindStylesheetOutsideProject,
-    VcsDiagnostic,
+    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetIgnored, TailwindStylesheetNotFound,
+    TailwindStylesheetOutsideProject, VcsDiagnostic,
 };
 use crate::embed::EmbedContent;
 #[cfg(feature = "lang_js")]
@@ -3621,6 +3621,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             } else if !self.fs.path_is_file(stylesheet) {
                 diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
                     TailwindStylesheetNotFound {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            } else if settings.files.includes.is_force_ignored(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetIgnored {
                         path: stylesheet.to_string(),
                     },
                 ));

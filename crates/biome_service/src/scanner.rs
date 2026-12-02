@@ -94,7 +94,7 @@ pub(crate) struct ScanOptions {
     /// reported.
     pub verbose: bool,
 
-    /// Whether scanned directories should be watched for filesystem changes.
+    /// Whether to install the filesystem watchers selected by the scan kind.
     pub watch: bool,
 }
 
@@ -315,8 +315,8 @@ impl Scanner {
     /// phase deferred, at `deferred_paths`, then the other files of the
     /// project and their dependencies.
     ///
-    /// If [`ScanOptions::watch`] is `true`, this will install a watcher on the
-    /// project folder.
+    /// If [`ScanOptions::watch`] is `true`, this installs the filesystem
+    /// watchers selected by the scan kind.
     pub(crate) fn finish_project_scan<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
@@ -1473,16 +1473,17 @@ pub enum ScanKind {
     /// that the configuration refers to by path, and the files that those
     /// files import.
     ///
-    /// A file outside the project folder isn't indexed. WebAssembly builds
-    /// don't index these files: there, this kind scans like `knownFiles`.
+    /// A file that the configuration references isn't indexed when it is
+    /// outside the project folder. WebAssembly builds don't index referenced
+    /// files or their imports: there, this kind scans like `knownFiles`.
     ReferencedFiles,
     /// Scans for the same files as `targetedKnownFiles`. It also indexes the
     /// files that the configuration refers to by path, and the files that
     /// those files import, even outside the target paths.
     ///
-    /// A file outside the project folder isn't indexed. WebAssembly builds
-    /// don't index these files: there, this kind scans like
-    /// `targetedKnownFiles`.
+    /// A file that the configuration references isn't indexed when it is
+    /// outside the project folder. WebAssembly builds don't index referenced
+    /// files or their imports: there, this kind scans like `targetedKnownFiles`.
     #[serde(rename_all = "camelCase")]
     TargetedReferencedFiles {
         /// The paths to target by the scanner.

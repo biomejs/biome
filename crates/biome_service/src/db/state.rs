@@ -1287,8 +1287,8 @@ impl DbState {
         self.data().is_resolver_manifest(path)
     }
 
-    /// Returns whether the resolver looked `path` up to resolve an import,
-    /// whether or not it found a file there.
+    /// Returns whether the resolver looked up `path` while resolving an import,
+    /// regardless of the lookup result.
     #[cfg(feature = "module_graph")]
     pub(crate) fn is_resolver_path(&self, path: &Utf8Path) -> bool {
         self.data().is_resolver_path(path)

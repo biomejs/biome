@@ -1749,7 +1749,7 @@ impl<'a> ProjectScanComputer<'a> {
             ScanKind::TypeAware
         } else if self.requires_project_scan {
             ScanKind::Project
-        } else if self.requires_referenced_files && !self.is_linter_disabled() {
+        } else if self.requires_referenced_files {
             ScanKind::ReferencedFiles
         } else {
             // There's no need to scan further known files if the VCS isn't enabled
@@ -1759,31 +1759,6 @@ impl<'a> ProjectScanComputer<'a> {
                 ScanKind::KnownFiles
             }
         }
-    }
-
-    /// Returns whether the configuration turns the linter off for every file.
-    ///
-    /// A configuration without a `linter` section keeps the linter on.
-    fn is_linter_disabled(&self) -> bool {
-        let is_disabled = self
-            .configuration
-            .linter
-            .as_ref()
-            .is_some_and(|linter| !linter.is_enabled());
-        let is_enabled_by_override =
-            self.configuration
-                .overrides
-                .as_ref()
-                .is_some_and(|overrides| {
-                    overrides.0.iter().any(|pattern| {
-                        pattern
-                            .linter
-                            .as_ref()
-                            .and_then(|linter| linter.enabled)
-                            .is_some_and(|enabled| enabled.value())
-                    })
-                });
-        is_disabled && !is_enabled_by_override
     }
 
     #[inline]
@@ -1914,7 +1889,7 @@ mod tests {
     use rustc_hash::FxHashMap;
 
     #[test]
-    fn should_return_none_if_the_linter_is_disabled() {
+    fn should_scan_referenced_files_if_the_root_linter_is_disabled() {
         let configuration = Configuration {
             linter: Some(LinterConfiguration {
                 enabled: Some(false.into()),
@@ -1925,7 +1900,7 @@ mod tests {
 
         assert_eq!(
             ProjectScanComputer::new(&configuration).compute(),
-            ScanKind::NoScanner
+            ScanKind::ReferencedFiles
         );
     }
 

@@ -473,6 +473,90 @@ fn tailwind_stylesheet_outside_the_project_errors() {
     ));
 }
 
+#[test]
+fn force_ignored_tailwind_stylesheet_errors() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("force_ignored_tailwind_stylesheet_errors");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "files": { "includes": ["**", "!!**/generated"] },
+    "tailwind": { "stylesheet": "./generated/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file("generated/app.css", "@theme { --color-brand: #00f; }\n");
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "force_ignored_tailwind_stylesheet_errors",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled() {
+    let mut console = BufferConsole::default();
+    let mut fs =
+        TemporaryFs::new("nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled");
+
+    fs.create_file("biome.json", r#"{ "linter": { "enabled": false } }"#);
+    fs.create_file(
+        "packages/app/biome.json",
+        r#"{
+    "root": false,
+    "tailwind": { "stylesheet": "./app.css" },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "recommended": false,
+            "nursery": { "useTailwindSortedClasses": "error" }
+        }
+    }
+}"#,
+    );
+    fs.create_file("packages/app/app.css", "@theme { --color-brand: #00f; }\n");
+    fs.create_file(
+        "packages/app/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let app_path = fs.working_directory.join("packages/app");
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["check", app_path.as_str()].as_slice()),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
 /// Creates a project whose stylesheet makes `bg-brand` a known class, in a
 /// folder that holds no source file. A class list such as `bg-brand flex` is
 /// only reported as unsorted when Biome read the stylesheet.

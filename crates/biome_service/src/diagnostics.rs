@@ -771,6 +771,21 @@ pub struct TailwindStylesheetNotFound {
     category = "configuration",
     severity = Error,
     message(
+        description = "Biome doesn't read the Tailwind CSS stylesheet {path} set in `tailwind.stylesheet` because `files.includes` force-ignores it.",
+        message("Biome doesn't read the Tailwind CSS stylesheet "<Emphasis>{self.path}</Emphasis>" set in "<Emphasis>"tailwind.stylesheet"</Emphasis>" because "<Emphasis>"files.includes"</Emphasis>" force-ignores it."),
+    ),
+    advice = "Remove the forced-ignore (`!!`) pattern from `files.includes`, or move the stylesheet to a path that isn't force-ignored."
+)]
+pub struct TailwindStylesheetIgnored {
+    #[location(resource)]
+    pub path: String,
+}
+
+#[derive(Debug, Diagnostic, Serialize, Deserialize)]
+#[diagnostic(
+    category = "configuration",
+    severity = Error,
+    message(
         description = "The Tailwind CSS stylesheet {path} set in `tailwind.stylesheet` is outside the project folder {project_path}, so Biome doesn't read it.",
         message("The Tailwind CSS stylesheet "<Emphasis>{self.path}</Emphasis>" set in "<Emphasis>"tailwind.stylesheet"</Emphasis>" is outside the project folder "<Emphasis>{self.project_path}</Emphasis>", so Biome doesn't read it."),
     )
