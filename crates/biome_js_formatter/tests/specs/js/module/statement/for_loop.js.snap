@@ -23,6 +23,12 @@ for(a;b;c) {
 }
 for(let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnforceLineBreaks; aVeryLongVariableNameToEnforceLineBreaks) {
 }
+for (let i = 0; i < 10;) {}
+for (let i = 0; i < 10; ) {}
+for (let i = 0;;) {}
+for (let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnforceLineBreaks;) {}
+for (a; b; /* after second semicolon */) {}
+for (a; b /* before second semicolon */;) {}
 
 ```
 
@@ -33,10 +39,10 @@ for(let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnf
 for (;;) {
 	let x = 10;
 }
-for (x; ; ) {
+for (x; ;) {
 	let y = 20;
 }
-for (; y; ) {
+for (; y;) {
 	let z = 8;
 }
 for (; ; z) {
@@ -50,5 +56,14 @@ for (
 	aVeryLongVariableNameToEnforceLineBreaks;
 	aVeryLongVariableNameToEnforceLineBreaks
 ) {}
+for (let i = 0; i < 10;) {}
+for (let i = 0; i < 10;) {}
+for (let i = 0; ;) {}
+for (
+	let aVeryLongVariableNameToEnforceLineBreaks = 0;
+	aVeryLongVariableNameToEnforceLineBreaks;
+) {}
+for (a; b;) /* after second semicolon */ {}
+for (a; b /* before second semicolon */;) {}
 
 ```

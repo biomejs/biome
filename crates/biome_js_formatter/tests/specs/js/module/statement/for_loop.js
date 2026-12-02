@@ -15,3 +15,9 @@ for(a;b;c) {
 }
 for(let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnforceLineBreaks; aVeryLongVariableNameToEnforceLineBreaks) {
 }
+for (let i = 0; i < 10;) {}
+for (let i = 0; i < 10; ) {}
+for (let i = 0;;) {}
+for (let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnforceLineBreaks;) {}
+for (a; b; /* after second semicolon */) {}
+for (a; b /* before second semicolon */;) {}
