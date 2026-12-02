@@ -140,7 +140,7 @@ impl NeedsParentheses for JsAssignmentExpression {
             match &parent {
                 JsAssignmentExpression(_) => false,
                 JsExpressionTemplateRoot(_) => false,
-                // `[a = b]`
+                // `[a = b]`. Biome intentionally doesn't add parentheses here, unlike Prettier.
                 JsComputedMemberName(_) => false,
 
                 JsArrowFunctionExpression(arrow) => {
