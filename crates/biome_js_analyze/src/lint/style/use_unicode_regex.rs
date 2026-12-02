@@ -388,7 +388,7 @@ fn has_legacy_octal_escape(text: &str) -> bool {
 /// lone quantifier brackets (`/{/`, `/]/`), identity escapes (`/\a/`), or
 /// character class escapes used as range endpoints (`/[\d-z]/`).
 /// When in doubt, this function returns `false`.
-fn is_valid_unicode_pattern(pattern: &str) -> bool {
+pub fn is_valid_unicode_pattern(pattern: &str) -> bool {
     let bytes = pattern.as_bytes();
     let at = |index: usize| bytes.get(index).copied();
     let skip_digits = |mut index: usize| {

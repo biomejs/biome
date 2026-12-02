@@ -146,6 +146,10 @@ impl Rule for NoMisleadingCharacterClass {
             return None;
         }
         let node = ctx.query();
+        let (pattern, _) = node.decompose().ok()?;
+        if !crate::lint::style::use_unicode_regex::is_valid_unicode_pattern(pattern.text()) {
+            return None;
+        }
         let prev_token = node.value_token().ok()?;
         let text = prev_token.text_trimmed();
         let next_token = JsSyntaxToken::new_detached(
