@@ -199,6 +199,49 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
 }
 
 #[test]
+fn scanner_does_not_watch_dependency_folders_without_watching() {
+    let mut fs =
+        biome_fs::TemporaryFs::new("scanner_does_not_watch_dependency_folders_without_watching");
+    fs.create_file("project/index.ts", r#"import { a } from "a";"#);
+    fs.create_file(
+        "project/node_modules/a/package.json",
+        r#"{ "name": "a", "version": "1.0.0", "types": "index.d.ts" }"#,
+    );
+    fs.create_file(
+        "project/node_modules/a/index.d.ts",
+        "export declare const a: string;",
+    );
+    let project_path = fs.working_directory.join("project");
+
+    let (workspace, project_key, watcher_rx) =
+        setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
+            fs.create_os(),
+            project_path.as_str(),
+        );
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+        })
+        .unwrap();
+
+    assert!(
+        workspace.is_indexed(&project_path.join("node_modules/a/index.d.ts")),
+        "the scan should index the dependency"
+    );
+    let instructions = watcher_rx.try_iter().collect::<Vec<_>>();
+    assert!(
+        instructions.is_empty(),
+        "a scan that doesn't watch shouldn't send watcher instructions: {instructions:?}"
+    );
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
 #[cfg(unix)]
 fn watcher_projects_events_to_every_symlink_alias() {
     use std::os::unix::fs::symlink;
