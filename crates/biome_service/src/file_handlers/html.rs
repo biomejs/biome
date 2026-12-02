@@ -1449,6 +1449,7 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
 #[tracing::instrument(level = "debug", skip(params))]
 pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+    let mut tree_is_edited = false;
 
     let analyzer_options = resolve_analyzer_options(
         params.biome_path,
@@ -1602,9 +1603,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         if result.is_none() {
             break;
         }
+        tree_is_edited = true;
     }
 
-    if matches!(params.fix_file_mode, FixFileMode::SafeAndUnsafeFixes) {
+    // Vue semantic queries need the stored tree and final diagnostics must see the same tree.
+    if matches!(params.fix_file_mode, FixFileMode::SafeAndUnsafeFixes)
+        && !(source_type.is_vue() && (tree_is_edited || params.collect_final_diagnostics))
+    {
         let html_services = HtmlAnalyzerServices {
             module_db: {
                 #[cfg(feature = "module_graph")]
@@ -1617,6 +1622,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 }
             },
             project_layout: Some(params.project_layout.clone()),
+            document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
         .with_language_db(params.workspace_db.rc_language_db());
