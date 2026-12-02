@@ -1132,18 +1132,20 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                     ArgumentMatchAction::Mismatch
                 }
             }
-            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
-                union
-                    .types(db)
-                    .iter()
-                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
-                    .collect(),
-            ),
+            // Split the argument union first. Each member of the argument must
+            // match some member of the parameter.
             (parameter_ty, InferredTypeData::Union(union)) => ArgumentMatchAction::All(
                 union
                     .types(db)
                     .iter()
                     .map(|arg_ty| self.with_types(parameter_ty, *arg_ty))
+                    .collect(),
+            ),
+            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
+                union
+                    .types(db)
+                    .iter()
+                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
                     .collect(),
             ),
             (InferredTypeData::Intersection(intersection), arg_ty) => ArgumentMatchAction::All(

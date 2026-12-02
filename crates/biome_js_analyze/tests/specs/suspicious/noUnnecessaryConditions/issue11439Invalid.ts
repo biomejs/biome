@@ -7,3 +7,10 @@ declare function choose(fn: () => {}): string | undefined;
 declare function choose(fn: () => null): string;
 
 export const a2 = choose(() => null)?.length;
+
+declare function pick(fn: () => number): string | undefined;
+declare function pick(fn: () => number | string): string;
+
+declare const callback: () => number | string;
+
+export const a3 = pick(callback)?.length;

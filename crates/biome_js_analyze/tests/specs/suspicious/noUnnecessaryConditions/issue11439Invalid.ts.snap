@@ -14,6 +14,13 @@ declare function choose(fn: () => null): string;
 
 export const a2 = choose(() => null)?.length;
 
+declare function pick(fn: () => number): string | undefined;
+declare function pick(fn: () => number | string): string;
+
+declare const callback: () => number | string;
+
+export const a3 = pick(callback)?.length;
+
 ```
 
 # Diagnostics
@@ -53,6 +60,7 @@ issue11439Invalid.ts:9:19 lint/suspicious/noUnnecessaryConditions ━━━━�
    > 9 │ export const a2 = choose(() => null)?.length;
        │                   ^^^^^^^^^^^^^^^^^^
     10 │ 
+    11 │ declare function pick(fn: () => number): string | undefined;
   
   i Replace ?. with ..
   
@@ -61,6 +69,31 @@ issue11439Invalid.ts:9:19 lint/suspicious/noUnnecessaryConditions ━━━━�
    > 9 │ export const a2 = choose(() => null)?.length;
        │                                     ^^
     10 │ 
+    11 │ declare function pick(fn: () => number): string | undefined;
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:16:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    14 │ declare const callback: () => number | string;
+    15 │ 
+  > 16 │ export const a3 = pick(callback)?.length;
+       │                   ^^^^^^^^^^^^^^
+    17 │ 
+  
+  i Replace ?. with ..
+  
+    14 │ declare const callback: () => number | string;
+    15 │ 
+  > 16 │ export const a3 = pick(callback)?.length;
+       │                                 ^^
+    17 │ 
   
   i The receiver is guaranteed to be non-nullish.
   
