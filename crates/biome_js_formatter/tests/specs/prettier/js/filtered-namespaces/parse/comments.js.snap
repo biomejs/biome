@@ -1,0 +1,225 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/parse/comments.js
+---
+
+# Input
+
+```js
+import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+export { /* e */ e } as ns2 from "x";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,10 @@
+-import { /* a */ a, /* b */ b /* c */ /* d */ } as ns from "x";
+-export { /* e */ e } as ns2 from "x";
++import { /* a */ a, /* b */ b /* c */ } /* d */
++as;
++ns;
++from;
++("x");
++export { /* e */ e };
++as;
++ns2;
++from;
++("x");
+```
+
+# Output
+
+```js
+import { /* a */ a, /* b */ b /* c */ } /* d */
+as;
+ns;
+from;
+("x");
+export { /* e */ e };
+as;
+ns2;
+from;
+("x");
+```
+
+# Errors
+```
+comments.js:1:49 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                 ^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i Remove as
+  
+comments.js:1:52 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                    ^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                    ^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                 ^^^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+comments.js:1:55 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                       ^^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                       ^^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                    ^^^^^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+comments.js:1:60 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                            ^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                            ^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+      │                                                       ^^^^^^^^
+    2 │ export { /* e */ e } as ns2 from "x";
+    3 │ 
+  
+comments.js:2:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                      ^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                      ^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │        ^^^^^^^^^^^^^^
+    3 │ 
+  
+comments.js:2:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                         ^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                         ^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                      ^^^^^^
+    3 │ 
+  
+comments.js:2:29 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                             ^^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                             ^^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                         ^^^^^^^^
+    3 │ 
+  
+comments.js:2:34 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                                  ^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                                  ^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a */ a, /* b */ b /* c */ } /* d */ as ns from "x";
+  > 2 │ export { /* e */ e } as ns2 from "x";
+      │                             ^^^^^^^^
+    3 │ 
+  
+
+```

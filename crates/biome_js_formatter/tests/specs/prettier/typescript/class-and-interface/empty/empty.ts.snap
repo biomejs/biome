@@ -1,0 +1,111 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/class-and-interface/empty/empty.ts
+---
+
+# Input
+
+```ts
+interface I1 {}
+interface I2 {//comment
+}
+interface I3 {
+//comment
+}
+interface I4 {/*comment*/}
+interface I5 {/*comment*/
+}
+interface I6 {
+/*comment*/}
+interface I7 {
+/*comment*/
+}
+
+type T1 = {}
+type T2 = {//comment
+}
+type T3 = {
+//comment
+}
+type T4 = {/*comment*/}
+type T5 = {/*comment*/
+}
+type T6 = {
+/*comment*/}
+type T7 = {
+/*comment*/
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -25,7 +25,15 @@
+ type T3 = {
+   //comment
+ };
+-type T4 = {/*comment*/};
+-type T5 = {/*comment*/};
+-type T6 = {/*comment*/};
+-type T7 = {/*comment*/};
++type T4 = {
++  /*comment*/
++};
++type T5 = {
++  /*comment*/
++};
++type T6 = {
++  /*comment*/
++};
++type T7 = {
++  /*comment*/
++};
+```
+
+# Output
+
+```ts
+interface I1 {}
+interface I2 {
+  //comment
+}
+interface I3 {
+  //comment
+}
+interface I4 {
+  /*comment*/
+}
+interface I5 {
+  /*comment*/
+}
+interface I6 {
+  /*comment*/
+}
+interface I7 {
+  /*comment*/
+}
+
+type T1 = {};
+type T2 = {
+  //comment
+};
+type T3 = {
+  //comment
+};
+type T4 = {
+  /*comment*/
+};
+type T5 = {
+  /*comment*/
+};
+type T6 = {
+  /*comment*/
+};
+type T7 = {
+  /*comment*/
+};
+```

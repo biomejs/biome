@@ -26,4 +26,4 @@ the snapshots:
 4. Install prettier ``pnpm install``
 5. Go to `crates/biome_json_formatter/tests/specs/prettier` directory
 6. Run
-	 `node crates/biome_json_formatter/tests/specs/prettier/prepare_tests.js <prettier root directory>`
+	 `node crates/biome_json_formatter/tests/specs/prettier/prepare_tests.cjs <prettier root directory>`

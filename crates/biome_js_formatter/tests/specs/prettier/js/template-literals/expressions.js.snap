@@ -63,7 +63,15 @@ a = `${[[1, 2, 3], [4, 5, 6]]}`
 ```diff
 --- Prettier
 +++ Biome
-@@ -57,7 +57,4 @@
+@@ -1,6 +1,5 @@
+ const long1 = `long ${
+-  a //comment
+-  .b
++  a.b //comment
+ } long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+ const long2 = `long ${a.b.c.d.e} long longlong ${loooooooooooooooooong} long longlong ${loooooooooooooooooong} long longlong ${loooooooooooooooooong} long long`;
+ 
+@@ -58,7 +57,4 @@
    `pretty-format: Option "theme" has a key "${key}" whose value "${value}" is undefined in ansi-styles.`,
  );
  

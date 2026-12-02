@@ -1,0 +1,331 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/in-list/dangling-comment-in-list.js
+---
+
+# Input
+
+```js
+array = [/* array */]
+object = {/* object */}
+call = call(/* call argument */)
+fn = function(/* function parameter */) {}
+arrow = (/* function parameter */) => {}
+newFoo = new Foo(/* new argument */)
+c = class {
+constructor(/* class constructor parameter */){}
+method(/* class method parameter */){}
+get getter(/* class getter parameter */){}
+}
+object = {
+method(/* object method parameter */){},
+get getter(/* object getter parameter */){}
+}
+
+array = [
+/* array */]
+object = {
+/* object */}
+call = call(
+/* call argument */)
+fn = function(
+/* function parameter */) {}
+arrow = (
+/* arrow parameter */) => {}
+newFoo = new Foo
+(
+/* new argument */)
+c = class {
+constructor(
+/* class constructor parameter */){}
+method(
+/* class method parameter */){}
+get getter(
+/* class getter parameter */){}
+}
+object = {
+method(
+/* object method parameter */){},
+get getter(
+/* object getter parameter */){}
+}
+
+array = [/* array */
+]
+object = {/* object */
+}
+call = call(/* call argument */
+)
+fn = function(/* function parameter */
+) {}
+arrow = (/* function parameter */
+) => {}
+newFoo = new Foo(/* new argument */
+)
+c = class {
+constructor(/* class constructor parameter */
+){}
+method(/* class method parameter */
+){}
+get getter(/* class getter parameter */
+){}
+}
+object = {
+method(/* object method parameter */
+){},
+get getter(/* object getter parameter */
+){}
+}
+
+array = [/* array long long long long long long long long long long long long long long long long */]
+object = {/* object long long long long long long long long long long long long long long long long */}
+call = call(/* call argument long long long long long long long long long long long long long long */)
+fn = function (/* function long parameter long long long long long long long long long long long long long */) {}
+arrow = (/* function long parameter long long long long long long long long long long long long long */) => {}
+newFoo = new Foo(/* new argument long long long long long long long long long long long long long long */)
+c = class {
+constructor(/* class constructor parameter long long long long long long long long long long long long long long */){}
+method(/* class method parameter long long long long long long long long long long long long long long */){}
+get getter(/* class getter parameter long long long long long long long long long long long long long long */){}
+}
+object = {
+method(
+/* object method parameter long long long long long long long long long long long long long long */){},
+get getter(
+/* object getter parameter long long long long long long long long long long long long long long */){}
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,5 +1,9 @@
+-array = [/* array */];
+-object = {/* object */};
++array = [
++  /* array */
++];
++object = {
++  /* object */
++};
+ call = call(/* call argument */);
+ fn = function (/* function parameter */) {};
+ arrow = (/* function parameter */) => {};
+@@ -7,15 +11,19 @@
+ c = class {
+   constructor(/* class constructor parameter */) {}
+   method(/* class method parameter */) {}
+-  get getter(/* class getter parameter */) {}
++  get getter() /* class getter parameter */ {}
+ };
+ object = {
+   method(/* object method parameter */) {},
+-  get getter(/* object getter parameter */) {},
++  get getter() /* object getter parameter */ {},
+ };
+ 
+-array = [/* array */];
+-object = {/* object */};
++array = [
++  /* array */
++];
++object = {
++  /* object */
++};
+ call = call(/* call argument */);
+ fn = function (/* function parameter */) {};
+ arrow = (/* arrow parameter */) => {};
+@@ -23,15 +31,23 @@
+ c = class {
+   constructor(/* class constructor parameter */) {}
+   method(/* class method parameter */) {}
+-  get getter(/* class getter parameter */) {}
++  get getter() {
++    /* class getter parameter */
++  }
+ };
+ object = {
+   method(/* object method parameter */) {},
+-  get getter(/* object getter parameter */) {},
++  get getter() {
++    /* object getter parameter */
++  },
+ };
+ 
+-array = [/* array */];
+-object = {/* object */};
++array = [
++  /* array */
++];
++object = {
++  /* object */
++};
+ call = call(/* call argument */);
+ fn = function (/* function parameter */) {};
+ arrow = (/* function parameter */) => {};
+@@ -39,11 +55,15 @@
+ c = class {
+   constructor(/* class constructor parameter */) {}
+   method(/* class method parameter */) {}
+-  get getter(/* class getter parameter */) {}
++  get getter() {
++    /* class getter parameter */
++  }
+ };
+ object = {
+   method(/* object method parameter */) {},
+-  get getter(/* object getter parameter */) {},
++  get getter() {
++    /* object getter parameter */
++  },
+ };
+ 
+ array = [
+@@ -72,15 +92,13 @@
+   method(
+     /* class method parameter long long long long long long long long long long long long long long */
+   ) {}
+-  get getter(
+-    /* class getter parameter long long long long long long long long long long long long long long */
+-  ) {}
++  get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
+ };
+ object = {
+   method(
+     /* object method parameter long long long long long long long long long long long long long long */
+   ) {},
+-  get getter(
++  get getter() {
+     /* object getter parameter long long long long long long long long long long long long long long */
+-  ) {},
++  },
+ };
+```
+
+# Output
+
+```js
+array = [
+  /* array */
+];
+object = {
+  /* object */
+};
+call = call(/* call argument */);
+fn = function (/* function parameter */) {};
+arrow = (/* function parameter */) => {};
+newFoo = new Foo(/* new argument */);
+c = class {
+  constructor(/* class constructor parameter */) {}
+  method(/* class method parameter */) {}
+  get getter() /* class getter parameter */ {}
+};
+object = {
+  method(/* object method parameter */) {},
+  get getter() /* object getter parameter */ {},
+};
+
+array = [
+  /* array */
+];
+object = {
+  /* object */
+};
+call = call(/* call argument */);
+fn = function (/* function parameter */) {};
+arrow = (/* arrow parameter */) => {};
+newFoo = new Foo(/* new argument */);
+c = class {
+  constructor(/* class constructor parameter */) {}
+  method(/* class method parameter */) {}
+  get getter() {
+    /* class getter parameter */
+  }
+};
+object = {
+  method(/* object method parameter */) {},
+  get getter() {
+    /* object getter parameter */
+  },
+};
+
+array = [
+  /* array */
+];
+object = {
+  /* object */
+};
+call = call(/* call argument */);
+fn = function (/* function parameter */) {};
+arrow = (/* function parameter */) => {};
+newFoo = new Foo(/* new argument */);
+c = class {
+  constructor(/* class constructor parameter */) {}
+  method(/* class method parameter */) {}
+  get getter() {
+    /* class getter parameter */
+  }
+};
+object = {
+  method(/* object method parameter */) {},
+  get getter() {
+    /* object getter parameter */
+  },
+};
+
+array = [
+  /* array long long long long long long long long long long long long long long long long */
+];
+object = {
+  /* object long long long long long long long long long long long long long long long long */
+};
+call =
+  call(
+    /* call argument long long long long long long long long long long long long long long */
+  );
+fn = function (
+  /* function long parameter long long long long long long long long long long long long long */
+) {};
+arrow = (
+  /* function long parameter long long long long long long long long long long long long long */
+) => {};
+newFoo = new Foo(
+  /* new argument long long long long long long long long long long long long long long */
+);
+c = class {
+  constructor(
+    /* class constructor parameter long long long long long long long long long long long long long long */
+  ) {}
+  method(
+    /* class method parameter long long long long long long long long long long long long long long */
+  ) {}
+  get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
+};
+object = {
+  method(
+    /* object method parameter long long long long long long long long long long long long long long */
+  ) {},
+  get getter() {
+    /* object getter parameter long long long long long long long long long long long long long long */
+  },
+};
+```
+
+# Lines exceeding max width of 80 characters
+```
+   70:   /* array long long long long long long long long long long long long long long long long */
+   73:   /* object long long long long long long long long long long long long long long long long */
+   77:     /* call argument long long long long long long long long long long long long long long */
+   80:   /* function long parameter long long long long long long long long long long long long long */
+   83:   /* function long parameter long long long long long long long long long long long long long */
+   86:   /* new argument long long long long long long long long long long long long long long */
+   90:     /* class constructor parameter long long long long long long long long long long long long long long */
+   93:     /* class method parameter long long long long long long long long long long long long long long */
+   95:   get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
+   99:     /* object method parameter long long long long long long long long long long long long long long */
+  102:     /* object getter parameter long long long long long long long long long long long long long long */
+```

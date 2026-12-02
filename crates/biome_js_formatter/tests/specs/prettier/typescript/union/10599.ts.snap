@@ -1,0 +1,62 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/union/10599.ts
+---
+
+# Input
+
+```ts
+export interface ProductStatus {
+  type:
+    // eslint-disable-next-line sonar/max-union-size
+    | 'NotDeployed'
+    | 'InDeployment'
+    | 'Running'
+    | 'DeploymentFailure'
+    | 'RunningAbnormal'
+    | 'Deleting'
+    | 'DeleteFailure'
+    | 'DeploymentSucceed'
+    | 'SystemError'
+    | 'Upgrading';
+  icon: string;
+  text: string;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,5 @@
+ export interface ProductStatus {
+-  type:
+-    // eslint-disable-next-line sonar/max-union-size
++  type: // eslint-disable-next-line sonar/max-union-size
+     | "NotDeployed"
+     | "InDeployment"
+     | "Running"
+```
+
+# Output
+
+```ts
+export interface ProductStatus {
+  type: // eslint-disable-next-line sonar/max-union-size
+    | "NotDeployed"
+    | "InDeployment"
+    | "Running"
+    | "DeploymentFailure"
+    | "RunningAbnormal"
+    | "Deleting"
+    | "DeleteFailure"
+    | "DeploymentSucceed"
+    | "SystemError"
+    | "Upgrading";
+  icon: string;
+  text: string;
+}
+```

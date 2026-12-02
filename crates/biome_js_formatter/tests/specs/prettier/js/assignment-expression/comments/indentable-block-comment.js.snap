@@ -1,0 +1,53 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/assignment-expression/comments/indentable-block-comment.js
+---
+
+# Input
+
+```js
+fnString = /**
+ * multi-line
+ */ value;
+
+var fnString = /**
+ * multi-line
+ */ value;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,9 +1,7 @@
+-fnString =
+-  /**
+-   * multi-line
+-   */ value;
++fnString = /**
++ * multi-line
++ */ value;
+ 
+-var fnString =
+-  /**
+-   * multi-line
+-   */ value;
++var fnString = /**
++ * multi-line
++ */ value;
+```
+
+# Output
+
+```js
+fnString = /**
+ * multi-line
+ */ value;
+
+var fnString = /**
+ * multi-line
+ */ value;
+```

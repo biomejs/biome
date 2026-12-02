@@ -1,0 +1,87 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/arrow-function/comments/issue-11100.ts
+---
+
+# Input
+
+```ts
+const fn3 = (): any => /*
+Multiple line
+*/
+null;
+
+const fn4 = (): any => /* single line */
+null;
+
+const fn5 = (): any /* single line */ =>
+null;
+
+const fn6 = (): any => // line comment
+null;
+
+const fn7 = (a) => /*
+Multiple line
+*/
+null;
+
+const fn8 = () => /*
+Multiple line
+*/
+null;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -12,11 +12,11 @@
+   // line comment
+   null;
+ 
+-const fn7 = (a) =>
+-  /*
++const fn7 = (
++  a /*
+ Multiple line
+-*/
+-  null;
++*/,
++) => null;
+ 
+ const fn8 = () =>
+   /*
+```
+
+# Output
+
+```ts
+const fn3 = (): any =>
+  /*
+Multiple line
+*/
+  null;
+
+const fn4 = (): any => /* single line */ null;
+
+const fn5 = (): any /* single line */ => null;
+
+const fn6 = (): any =>
+  // line comment
+  null;
+
+const fn7 = (
+  a /*
+Multiple line
+*/,
+) => null;
+
+const fn8 = () =>
+  /*
+Multiple line
+*/
+  null;
+```

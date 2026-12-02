@@ -19,3 +19,7 @@ a(b?.c)();
 
 // Not `.callee`
 foo(a?.b);
+
+// In optional chaining
+a?.b()?.();
+(a?.b()).c?.();

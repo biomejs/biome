@@ -1,0 +1,214 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/union/single-type/single-type-2.ts
+---
+
+# Input
+
+```ts
+// https://github.com/oxc-project/oxc/pull/21915
+export type myType = | // Comment
+  "A";
+
+// Block comment same-line after pipe
+type BlockComment = | /* block */
+  "B";
+
+// Same-line comment then own-line comment
+type Mixed = | // first
+  // second
+  "C";
+
+// Long line comment that exceeds printWidth on the `=` line
+type LongType = | // This is a really long comment that might exceed the print width limit
+  "A";
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,14 +1,14 @@
+ // https://github.com/oxc-project/oxc/pull/21915
+ export type myType = // Comment
+-  "A";
++"A";
+ 
+ // Block comment same-line after pipe
+ type BlockComment = /* block */ "B";
+ 
+ // Same-line comment then own-line comment
+ type Mixed = // first
+-  // second
+-  "C";
++// second
++"C";
+ 
+ // Long line comment that exceeds printWidth on the `=` line
+ type LongType =
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -8,12 +8,7 @@
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(61),
+-        "myType",
+-        line_suffix([" ", source_position(70), "// Comment"]),
+-        expand_parent
+-      ]),
++      group([source_position(61), "myType"]),
+       " ",
+       source_position(68),
+       "=",
+@@ -21,96 +16,96 @@
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-1", [
+         " ",
+-        source_position(81),
++        source_position(72),
++        "// Comment",
++        hard_line_break,
++        source_position(85),
+         "\"A\""
+       ])
+     ])
+   ]),
+-  source_position(84),
++  source_position(88),
+   ";",
+   empty_line,
+-  source_position(87),
++  source_position(91),
+   "// Block comment same-line after pipe",
+   hard_line_break,
+-  source_position(125),
++  source_position(129),
+   "type ",
+   group([
+     group([
+-      group([source_position(130), "BlockComment"]),
++      group([source_position(134), "BlockComment"]),
+       " ",
+-      source_position(143),
++      source_position(147),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+-        source_position(145),
+-        "/* block */ ",
+-        source_position(157),
++        source_position(151),
++        "/* block */",
++        soft_line_break_or_space,
++        source_position(165),
+         "\"B\""
+       ])
+     ])
+   ]),
+-  source_position(160),
++  source_position(168),
+   ";",
+   empty_line,
+-  source_position(163),
++  source_position(171),
+   "// Same-line comment then own-line comment",
+   hard_line_break,
+-  source_position(206),
++  source_position(214),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(211),
+-        "Mixed",
+-        line_suffix([" ", source_position(219), "// first"]),
+-        expand_parent
+-      ]),
++      group([source_position(219), "Mixed"]),
+       " ",
+-      source_position(217),
++      source_position(225),
+       "=",
+-      group(expand: propagated, [
+-        indent([
+-          soft_line_break_or_space,
+-          " ",
+-          source_position(228),
+-          "// second",
+-          hard_line_break,
+-          source_position(238),
+-          "\"C\""
+-        ])
++      group("#assignment_like-3", [indent([soft_line_break_or_space])]),
++      line_suffix_boundary,
++      indent_if_group_breaks("#assignment_like-3", [
++        " ",
++        source_position(229),
++        "// first",
++        hard_line_break,
++        source_position(240),
++        "// second",
++        hard_line_break,
++        source_position(252),
++        "\"C\""
+       ])
+     ])
+   ]),
+-  source_position(241),
++  source_position(255),
+   ";",
+   empty_line,
+-  source_position(244),
++  source_position(258),
+   "// Long line comment that exceeds printWidth on the `=` line",
+   hard_line_break,
+-  source_position(305),
++  source_position(319),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(310), "LongType"]),
++      group([source_position(324), "LongType"]),
+       " ",
+-      source_position(319),
++      source_position(333),
+       "=",
+-      group(expand: propagated, [
+-        indent([
+-          soft_line_break_or_space,
+-          " ",
+-          source_position(323),
+-          "// This is a really long comment that might exceed the print width limit",
+-          hard_line_break,
+-          source_position(398),
+-          "\"A\""
+-        ])
++      group("#assignment_like-4", [indent([soft_line_break_or_space])]),
++      line_suffix_boundary,
++      indent_if_group_breaks("#assignment_like-4", [
++        " ",
++        source_position(337),
++        "// This is a really long comment that might exceed the print width limit",
++        hard_line_break,
++        source_position(412),
++        "\"A\""
+       ])
+     ])
+   ]),
+-  source_position(401),
++  source_position(415),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

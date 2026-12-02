@@ -1,0 +1,361 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/for-of-statement/comments-before-keyword.js
+---
+
+# Input
+
+```js
+for (const foo //comment
+  of bar) {
+  console.log(foo)
+}
+
+for (const foo //comment
+  in bar) {
+  console.log(foo)
+}
+
+for (const foo //comment
+  of bar) {}
+
+for (const foo //comment
+  of bar) console.log(foo);
+
+for (const foo //comment
+  of [
+// bar
+  ]) {
+  console.log(foo)
+}
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,22 +1,18 @@
+-for (const foo of bar) {
+-  //comment
++for (const foo of bar) { //comment
+   console.log(foo);
+ }
+ 
+-for (const foo in bar) {
+-  //comment
++for (const foo in bar) { //comment
+   console.log(foo);
+ }
+ 
+-for (const foo of bar) {
+-  //comment
++for (const foo of bar) { //comment
+ }
+ 
+ for (const foo of bar) //comment
+   console.log(foo);
+ 
+-for (const foo of [
+-  //comment
++for (const foo of [ //comment
+   // bar
+ ]) {
+   console.log(foo);
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -5,216 +5,207 @@
+     source_position(4),
+     "(",
+     group([source_position(5), "const ", source_position(11), "foo"]),
++    line_suffix([" ", source_position(15), "//comment"]),
++    expand_parent,
+     " ",
+-    source_position(15),
++    source_position(27),
+     "of ",
+-    source_position(18),
++    source_position(30),
+     "bar",
+-    source_position(21),
++    source_position(33),
+     ") ",
+-    source_position(23),
++    source_position(35),
+     "{",
+     indent([
+-      hard_line_break,
+-      source_position(25),
+-      "//comment",
+       hard_line_break,
+       group([
+-        source_position(37),
++        source_position(39),
+         "console",
+-        source_position(44),
++        source_position(46),
+         ".",
+-        source_position(45),
++        source_position(47),
+         "log",
+         group([
+-          source_position(48),
++          source_position(50),
+           "(",
+           indent([
+             soft_line_break,
+-            source_position(49),
++            source_position(51),
+             "foo",
+             if_group_breaks([","])
+           ]),
+           soft_line_break,
+-          source_position(52),
++          source_position(54),
+           ")"
+         ])
+       ]),
+-      source_position(53),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(55),
++    source_position(56),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(58),
++    source_position(59),
+     "for ",
+-    source_position(62),
++    source_position(63),
+     "(",
+-    group([source_position(63), "const ", source_position(69), "foo"]),
++    group([source_position(64), "const ", source_position(70), "foo"]),
++    line_suffix([" ", source_position(74), "//comment"]),
++    expand_parent,
+     " ",
+-    source_position(73),
++    source_position(86),
+     "in ",
+-    source_position(76),
++    source_position(89),
+     "bar",
+-    source_position(79),
++    source_position(92),
+     ") ",
+-    source_position(81),
++    source_position(94),
+     "{",
+     indent([
+-      hard_line_break,
+-      source_position(83),
+-      "//comment",
+       hard_line_break,
+       group([
+-        source_position(95),
++        source_position(98),
+         "console",
+-        source_position(102),
++        source_position(105),
+         ".",
+-        source_position(103),
++        source_position(106),
+         "log",
+         group([
+-          source_position(106),
++          source_position(109),
+           "(",
+           indent([
+             soft_line_break,
+-            source_position(107),
++            source_position(110),
+             "foo",
+             if_group_breaks([","])
+           ]),
+           soft_line_break,
+-          source_position(110),
++          source_position(113),
+           ")"
+         ])
+       ]),
+-      source_position(111),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(113),
++    source_position(115),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(116),
++    source_position(118),
+     "for ",
+-    source_position(120),
++    source_position(122),
+     "(",
+-    group([source_position(121), "const ", source_position(127), "foo"]),
++    group([source_position(123), "const ", source_position(129), "foo"]),
++    line_suffix([" ", source_position(133), "//comment"]),
++    expand_parent,
+     " ",
+-    source_position(131),
++    source_position(145),
+     "of ",
+-    source_position(134),
++    source_position(148),
+     "bar",
+-    source_position(137),
++    source_position(151),
+     ") ",
+-    source_position(139),
++    source_position(153),
+     "{",
+-    indent([hard_line_break, source_position(141), "//comment"]),
+     hard_line_break,
+-    source_position(151),
++    source_position(154),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(154),
++    source_position(157),
+     "for ",
+-    source_position(158),
++    source_position(161),
+     "(",
+-    group([source_position(159), "const ", source_position(165), "foo"]),
++    group([source_position(162), "const ", source_position(168), "foo"]),
++    line_suffix([" ", source_position(172), "//comment"]),
++    expand_parent,
+     " ",
+-    source_position(169),
++    source_position(184),
+     "of ",
+-    source_position(172),
++    source_position(187),
+     "bar",
+-    line_suffix([" ", source_position(177), "//comment"]),
+-    expand_parent,
+-    source_position(175),
++    source_position(190),
+     ")",
+     indent([
+       soft_line_break_or_space,
+       group([
+-        source_position(189),
++        source_position(192),
+         "console",
+-        source_position(196),
++        source_position(199),
+         ".",
+-        source_position(197),
++        source_position(200),
+         "log",
+         group([
+-          source_position(200),
++          source_position(203),
+           "(",
+           indent([
+             soft_line_break,
+-            source_position(201),
++            source_position(204),
+             "foo",
+             if_group_breaks([","])
+           ]),
+           soft_line_break,
+-          source_position(204),
++          source_position(207),
+           ")"
+         ])
+       ]),
+-      source_position(205),
++      source_position(208),
+       ";"
+     ])
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(208),
++    source_position(211),
+     "for ",
+-    source_position(212),
++    source_position(215),
+     "(",
+-    group([source_position(213), "const ", source_position(219), "foo"]),
++    group([source_position(216), "const ", source_position(222), "foo"]),
++    line_suffix([" ", source_position(226), "//comment"]),
++    expand_parent,
+     " ",
+-    source_position(223),
++    source_position(238),
+     "of ",
+-    source_position(226),
++    source_position(241),
+     "[",
+-    indent([
+-      hard_line_break,
+-      source_position(228),
+-      "//comment",
+-      hard_line_break,
+-      source_position(240),
+-      "// bar"
+-    ]),
++    indent([hard_line_break, source_position(243), "// bar"]),
+     hard_line_break,
+-    source_position(247),
++    source_position(252),
+     "]",
+-    source_position(248),
++    source_position(253),
+     ") ",
+-    source_position(250),
++    source_position(255),
+     "{",
+     indent([
+       hard_line_break,
+       group([
+-        source_position(254),
++        source_position(259),
+         "console",
+-        source_position(261),
++        source_position(266),
+         ".",
+-        source_position(262),
++        source_position(267),
+         "log",
+         group([
+-          source_position(265),
++          source_position(270),
+           "(",
+           indent([
+             soft_line_break,
+-            source_position(266),
++            source_position(271),
+             "foo",
+             if_group_breaks([","])
+           ]),
+           soft_line_break,
+-          source_position(269),
++          source_position(274),
+           ")"
+         ])
+       ]),
+-      source_position(270),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(272),
++    source_position(276),
+     "}"
+   ]),
+   hard_line_break
+
+```

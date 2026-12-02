@@ -1,0 +1,109 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/break-continue-statements-3.js
+---
+
+# Input
+
+```js
+// https://github.com/prettier/prettier/issues/7126
+for (;;) {
+  if (condition){ continue
+
+  // breaking comment
+  ;(possibleArray || []).sort()
+  }
+}
+
+lbl: for (;;) {
+  if (condition){ continue lbl
+
+  // breaking comment
+  ;(possibleArray || []).sort()
+  }
+}
+
+lbl: for (;;) {
+  if (condition){
+    // prettier-ignore
+    continue                   lbl
+
+    // breaking comment
+    ;(possibleArray || []).sort()
+  }
+  if (condition){
+    // prettier-ignore
+    break                   lbl;
+
+    // breaking comment
+    ;(possibleArray || []).sort()
+  }
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -20,15 +20,15 @@
+ lbl: for (;;) {
+   if (condition) {
+     // prettier-ignore
+-    continue                   lbl;
++    continue                   lbl
+ 
+     // breaking comment
++    ;
+     (possibleArray || []).sort();
+   }
+   if (condition) {
+     // prettier-ignore
+     break                   lbl;
+-
+     // breaking comment
+     (possibleArray || []).sort();
+   }
+```
+
+# Output
+
+```js
+// https://github.com/prettier/prettier/issues/7126
+for (;;) {
+  if (condition) {
+    continue;
+
+    // breaking comment
+    (possibleArray || []).sort();
+  }
+}
+
+lbl: for (;;) {
+  if (condition) {
+    continue lbl;
+
+    // breaking comment
+    (possibleArray || []).sort();
+  }
+}
+
+lbl: for (;;) {
+  if (condition) {
+    // prettier-ignore
+    continue                   lbl
+
+    // breaking comment
+    ;
+    (possibleArray || []).sort();
+  }
+  if (condition) {
+    // prettier-ignore
+    break                   lbl;
+    // breaking comment
+    (possibleArray || []).sort();
+  }
+}
+```
