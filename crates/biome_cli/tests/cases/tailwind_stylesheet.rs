@@ -481,7 +481,7 @@ fn force_ignored_tailwind_stylesheet_errors() {
     fs.create_file(
         "biome.json",
         r#"{
-    "files": { "includes": ["**", "!!**/generated"] },
+    "files": { "includes": ["**", "!!**/generated/**"] },
     "tailwind": { "stylesheet": "./generated/app.css" },
     "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
 }"#,
@@ -520,22 +520,32 @@ fn nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled() {
     let mut fs =
         TemporaryFs::new("nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled");
 
-    fs.create_file("biome.json", r#"{ "linter": { "enabled": false } }"#);
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "formatter": { "enabled": false },
+    "linter": { "enabled": false }
+}"#,
+    );
     fs.create_file(
         "packages/app/biome.json",
         r#"{
     "root": false,
+    "extends": "//",
     "tailwind": { "stylesheet": "./app.css" },
     "linter": {
         "enabled": true,
         "rules": {
-            "recommended": false,
+            "preset": "none",
             "nursery": { "useTailwindSortedClasses": "error" }
         }
     }
 }"#,
     );
-    fs.create_file("packages/app/app.css", "@theme { --color-brand: #00f; }\n");
+    fs.create_file(
+        "packages/app/app.css",
+        "@theme {\n\t--color-brand: #00f;\n}\n",
+    );
     fs.create_file(
         "packages/app/App.jsx",
         "export const a = <div className=\"bg-brand flex\" />;\n",

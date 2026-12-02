@@ -94,7 +94,10 @@ pub(crate) struct ScanOptions {
     /// reported.
     pub verbose: bool,
 
-    /// Whether to install the filesystem watchers selected by the scan kind.
+    /// Whether the scan should watch every folder it traverses.
+    ///
+    /// Referenced-files scans watch only folders containing indexed
+    /// dependencies.
     pub watch: bool,
 }
 
@@ -315,8 +318,9 @@ impl Scanner {
     /// phase deferred, at `deferred_paths`, then the other files of the
     /// project and their dependencies.
     ///
-    /// If [`ScanOptions::watch`] is `true`, this installs the filesystem
-    /// watchers selected by the scan kind.
+    /// If [`ScanOptions::watch`] is `true`, the scan watches every folder it
+    /// traverses. Referenced-files scans instead watch only folders containing
+    /// indexed dependencies.
     pub(crate) fn finish_project_scan<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,

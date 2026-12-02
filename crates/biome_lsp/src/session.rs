@@ -2041,7 +2041,7 @@ mod tests {
     async fn root_update_settings_diagnostics_are_logged() {
         let fs = Arc::new(MemoryFileSystem::default());
         fs.insert(
-            Utf8PathBuf::from("workspace/biome.json"),
+            Utf8PathBuf::from("/workspace/biome.json"),
             r#"{ "tailwind": { "stylesheet": "../shared/app.css" } }"#,
         );
         let (session, _service, client) = create_test_session_with_transport_and_fs(fs);
@@ -2049,7 +2049,7 @@ mod tests {
 
         let status = session
             .load_biome_configuration_file(
-                ConfigurationPathHint::FromLsp(Utf8PathBuf::from("workspace")),
+                ConfigurationPathHint::FromLsp(Utf8PathBuf::from("/workspace")),
                 true,
             )
             .await;
@@ -2074,8 +2074,16 @@ mod tests {
         .expect("log message parameters should be valid");
 
         assert_eq!(params.typ, MessageType::ERROR);
-        assert!(params.message.contains("tailwind.stylesheet"));
-        assert!(params.message.contains("outside the project folder"));
+        assert!(
+            params.message.contains("tailwind.stylesheet"),
+            "{}",
+            params.message
+        );
+        assert!(
+            params.message.contains("outside the project folder"),
+            "{}",
+            params.message
+        );
     }
 
     #[tokio::test]

@@ -17992,9 +17992,10 @@ export interface ScanProjectParams {
 	scanKind: ScanKind;
 	verbose?: boolean;
 	/**
-	 * Whether the watcher should watch this path.
+	 * Whether the scan should watch every folder it traverses.
 	 *
-	 * Does nothing if the watcher is already watching this path.
+	 * Referenced-files scans watch only folders containing indexed
+	 * dependencies.
 	 */
 	watch: boolean;
 }
