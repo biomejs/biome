@@ -1067,7 +1067,28 @@ impl<'db> ResolutionCtx<'db, '_> {
         infer_call_expression_return_type_from_args(self.db, callee, &args)
     }
 
-    fn resolve_call_callee(&mut self, mut callee: InferredTypeData<'db>) -> InferredTypeData<'db> {
+    /// Resolves a callee to the type that holds its call signatures.
+    ///
+    /// Each variant of a union callee is resolved too. A variant can be a
+    /// reference, such as `Hook` in `Hook | undefined` for `hook?.()`, and an
+    /// unresolved variant contributes no return type to the call.
+    fn resolve_call_callee(&mut self, callee: InferredTypeData<'db>) -> InferredTypeData<'db> {
+        let callee = self.resolve_call_callee_variant(callee);
+        let InferredTypeData::Union(union) = callee else {
+            return callee;
+        };
+        let types = union
+            .types(self.db)
+            .iter()
+            .map(|ty| self.resolve_call_callee_variant(*ty))
+            .collect();
+        InferredTypeData::union_from_types(self.db, types)
+    }
+
+    fn resolve_call_callee_variant(
+        &mut self,
+        mut callee: InferredTypeData<'db>,
+    ) -> InferredTypeData<'db> {
         let mut instances = Vec::new();
         let mut resolved = InferredTypeData::Unknown;
         for _ in 0..MAX_CALL_CALLEE_STEPS {
