@@ -1,0 +1,87 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid_interleaved_imports.js
+---
+# Input
+```js
+const a = process.env;
+import b from "b";
+const c = process.env;
+import d from "d";
+const e = process.env;
+
+```
+
+# Diagnostics
+```
+invalid_interleaved_imports.js:1:11 lint/correctness/noProcessGlobal  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+  > 1 │ const a = process.env;
+      │           ^^^^^^^
+    2 │ import b from "b";
+    3 │ const c = process.env;
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+  i Safe fix: Add `import process from "node:process";` to this file's imports.
+  
+    3 3 │   const c = process.env;
+    4 4 │   import d from "d";
+      5 │ + import·process·from·"node:process";
+    5 6 │   const e = process.env;
+    6 7 │   
+  
+
+```
+
+```
+invalid_interleaved_imports.js:3:11 lint/correctness/noProcessGlobal  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    1 │ const a = process.env;
+    2 │ import b from "b";
+  > 3 │ const c = process.env;
+      │           ^^^^^^^
+    4 │ import d from "d";
+    5 │ const e = process.env;
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+  i Safe fix: Add `import process from "node:process";` to this file's imports.
+  
+    3 3 │   const c = process.env;
+    4 4 │   import d from "d";
+      5 │ + import·process·from·"node:process";
+    5 6 │   const e = process.env;
+    6 7 │   
+  
+
+```
+
+```
+invalid_interleaved_imports.js:5:11 lint/correctness/noProcessGlobal  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    3 │ const c = process.env;
+    4 │ import d from "d";
+  > 5 │ const e = process.env;
+      │           ^^^^^^^
+    6 │ 
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+  i Safe fix: Add `import process from "node:process";` to this file's imports.
+  
+    3 3 │   const c = process.env;
+    4 4 │   import d from "d";
+      5 │ + import·process·from·"node:process";
+    5 6 │   const e = process.env;
+    6 7 │   
+  
+
+```

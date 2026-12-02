@@ -1,0 +1,1 @@
+w-[--spacing(80)] text-[--alpha(red/50%)] bg-[--alpha(var(--color-lime-300)/50%)] py-[calc(--spacing(4)-1px)] grid-cols-[repeat(auto-fill,minmax(--spacing(80),1fr))]

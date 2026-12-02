@@ -1,0 +1,35 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid_namespace.ts
+---
+# Input
+```ts
+namespace A {
+	export const a = process;
+}
+
+```
+
+# Diagnostics
+```
+invalid_namespace.ts:2:19 lint/correctness/noProcessGlobal  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Usage of the `process` global is discouraged.
+  
+    1 │ namespace A {
+  > 2 │ 	export const a = process;
+      │ 	                 ^^^^^^^
+    3 │ }
+    4 │ 
+  
+  i `process` global is hard for tools to statically analyze, so code should not assume they are available.
+  
+  i Safe fix: Add `import process from "node:process";` to this file's imports.
+  
+      1 │ + import·process·from·"node:process";
+    1 2 │   namespace A {
+    2 3 │   	export const a = process;
+  
+
+```

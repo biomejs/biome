@@ -1350,7 +1350,8 @@ The documentation needs to adhere to the following rules:
 - The **first** paragraph of the documentation is used as a brief description of the rule,
   and it **must** be written in one single line. Breaking the paragraph into multiple lines
   will break the table contents of the rules overview page.
-- The next paragraphs can be used to further document the rule with as many details as you see fit.
+- The next paragraphs state what the rule covers and skips, and what its fix changes.
+  Prefer plain lists, and leave out how the rule is implemented.
 - The documentation must have a `## Examples` header, followed by two headers: `### Invalid` and `### Valid`.
   `### Invalid` must go first because we need to show when the rule is triggered.
 - Rule options if any, must be documented in the `## Options` section, after the `## Examples` header.

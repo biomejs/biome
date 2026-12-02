@@ -1,7 +1,7 @@
 use crate::react::components::{
     AnyPotentialReactComponentDeclaration, ReactComponentInfo, is_react_component_name,
 };
-use crate::react::hooks::is_react_hook_name;
+use crate::react::hooks::{is_react_hook_call, is_react_hook_name};
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -11,7 +11,7 @@ use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsExpression, AnyJsFunction, AnyJsParameter,
     JsAssignmentExpression,
     JsCallExpression, JsFunctionExpression, JsInitializerClause, JsPropertyClassMember,
-    JsPropertyObjectMember, JsSyntaxNode, JsSyntaxToken,
+    JsPropertyObjectMember, JsSyntaxNode, JsSyntaxToken, JsxTagExpression,
 };
 use biome_rowan::{AstNode, SyntaxResult, declare_node_union};
 use biome_rule_options::no_component_hook_factories::NoComponentHookFactoriesOptions;
@@ -115,6 +115,21 @@ impl Rule for NoComponentHookFactories {
                     AnyPotentialReactComponentDeclaration::JsMethodObjectMember(_)
                         | AnyPotentialReactComponentDeclaration::JsMethodClassMember(_)
                 ) {
+                    return None;
+                }
+
+                // Capitalised object keys are often fixed API names, so require the function to render JSX or call a hook.
+                if let AnyPotentialReactComponentDeclaration::JsPropertyObjectMember(member) = decl
+                    && !matches!(member.value(), Ok(AnyJsExpression::JsClassExpression(_)))
+                    && !syntax
+                        .descendants()
+                        .skip(1)
+                        .any(|node| {
+                            JsxTagExpression::can_cast(node.kind())
+                                || JsCallExpression::cast(node)
+                                    .is_some_and(|call| is_react_hook_call(&call))
+                        })
+                {
                     return None;
                 }
 

@@ -265,6 +265,12 @@ impl Settings {
         self.source.as_ref().map(|source| source.resolve())
     }
 
+    /// Returns the files that these settings reference by path, and that Biome
+    /// reads to analyze other files.
+    pub(crate) fn referenced_files(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.tailwind.stylesheet().into_iter()
+    }
+
     pub fn source_path(&self) -> Option<Utf8PathBuf> {
         self.source.as_ref()?.source_path()
     }
@@ -719,9 +725,11 @@ impl ModuleGraphResolutionKind {
 impl From<&ScanKind> for ModuleGraphResolutionKind {
     fn from(value: &ScanKind) -> Self {
         match value {
-            ScanKind::NoScanner | ScanKind::KnownFiles | ScanKind::TargetedKnownFiles { .. } => {
-                Self::None
-            }
+            ScanKind::NoScanner
+            | ScanKind::KnownFiles
+            | ScanKind::TargetedKnownFiles { .. }
+            | ScanKind::ReferencedFiles
+            | ScanKind::TargetedReferencedFiles { .. } => Self::None,
             ScanKind::Project => Self::Modules,
             ScanKind::TypeAware => Self::ModulesAndTypes,
         }

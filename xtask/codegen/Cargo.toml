@@ -42,7 +42,6 @@ required-features = ["global_types"]
 [dependencies]
 anyhow                   = { workspace = true }
 biome_analyze            = { workspace = true, features = ["schema"], optional = true }
-biome_cli                = { workspace = true, optional = true }
 biome_configuration      = { workspace = true, features = ["schema"], optional = true }
 biome_css_analyze        = { workspace = true, optional = true }
 biome_css_syntax         = { workspace = true, optional = true }

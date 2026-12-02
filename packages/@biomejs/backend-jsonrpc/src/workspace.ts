@@ -541,8 +541,7 @@ export interface TailwindConfiguration {
 	 * this file and in the files it imports with `@import`, so that the
 	 * Tailwind rules know your theme values, utilities, and variants.
 	 *
-	 * To read the file, Biome scans your project when a Tailwind rule is
-	 * enabled. Setting this option also turns on `css.parser.tailwindDirectives`,
+	 * Setting this option also turns on `css.parser.tailwindDirectives`,
 	 * unless you set that option yourself.
 	 */
 	stylesheet?: string;
@@ -3059,6 +3058,11 @@ export interface Nursery {
 	 */
 	noChainedComparison?: NoChainedComparisonConfiguration;
 	/**
+	 * Disallow using square brackets to read, write, or delete the entries of a Map, Set, WeakMap, or WeakSet.
+	 * See https://biomejs.dev/linter/rules/no-collection-bracket-access
+	 */
+	noCollectionBracketAccess?: NoCollectionBracketAccessConfiguration;
+	/**
 	 * Disallow splice() and toSpliced() calls that are harder to read than the operation they perform.
 	 * See https://biomejs.dev/linter/rules/no-confusing-array-splice
 	 */
@@ -3314,6 +3318,11 @@ export interface Nursery {
 	 */
 	noMisusedSpread?: NoMisusedSpreadConfiguration;
 	/**
+	 * Require return statements in a function to either always or never return a value.
+	 * See https://biomejs.dev/linter/rules/no-mixed-returns
+	 */
+	noMixedReturns?: NoMixedReturnsConfiguration;
+	/**
 	 * Disallow exporting variables declared with let or var.
 	 * See https://biomejs.dev/linter/rules/no-mutable-exports
 	 */
@@ -3323,6 +3332,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-negated-array-predicate
 	 */
 	noNegatedArrayPredicate?: NoNegatedArrayPredicateConfiguration;
+	/**
+	 * Disallow negating a whole equality comparison.
+	 * See https://biomejs.dev/linter/rules/no-negated-comparison
+	 */
+	noNegatedComparison?: NoNegatedComparisonConfiguration;
 	/**
 	 * Disallow negated expressions on the left side of an equality check.
 	 * See https://biomejs.dev/linter/rules/no-negation-in-equality-check
@@ -4308,6 +4322,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/use-convex-explicit-table-ids
 	 */
 	useConvexExplicitTableIds?: UseConvexExplicitTableIdsConfiguration;
+	/**
+	 * Enforce a consistent way of defining custom error classes.
+	 * See https://biomejs.dev/linter/rules/use-custom-error-definition
+	 */
+	useCustomErrorDefinition?: UseCustomErrorDefinitionConfiguration;
 	/**
 	 * Require passing an imported function as a test suite title instead of a string with its name.
 	 * See https://biomejs.dev/linter/rules/use-describe-function-title
@@ -7112,6 +7131,9 @@ export type NoCanvasToImageConfiguration =
 export type NoChainedComparisonConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoChainedComparisonOptions;
+export type NoCollectionBracketAccessConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoCollectionBracketAccessOptions;
 export type NoConfusingArraySpliceConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoConfusingArraySpliceOptions;
@@ -7265,12 +7287,18 @@ export type NoMisusedPromisesConfiguration =
 export type NoMisusedSpreadConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoMisusedSpreadOptions;
+export type NoMixedReturnsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoMixedReturnsOptions;
 export type NoMutableExportsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoMutableExportsOptions;
 export type NoNegatedArrayPredicateConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoNegatedArrayPredicateOptions;
+export type NoNegatedComparisonConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoNegatedComparisonOptions;
 export type NoNegationInEqualityCheckConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoNegationInEqualityCheckOptions;
@@ -7862,6 +7890,9 @@ export type UseConvexArgsValidatorConfiguration =
 export type UseConvexExplicitTableIdsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseConvexExplicitTableIdsOptions;
+export type UseCustomErrorDefinitionConfiguration =
+	| RulePlainConfiguration
+	| RuleWithUseCustomErrorDefinitionOptions;
 export type UseDescribeFunctionTitleConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseDescribeFunctionTitleOptions;
@@ -10394,6 +10425,14 @@ export interface RuleWithNoChainedComparisonOptions {
 	level: RulePlainConfiguration;
 	options?: NoChainedComparisonOptions;
 }
+export interface RuleWithNoCollectionBracketAccessOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoCollectionBracketAccessOptions;
+}
 export interface RuleWithNoConfusingArraySpliceOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -10666,6 +10705,10 @@ export interface RuleWithNoMisusedSpreadOptions {
 	level: RulePlainConfiguration;
 	options?: NoMisusedSpreadOptions;
 }
+export interface RuleWithNoMixedReturnsOptions {
+	level: RulePlainConfiguration;
+	options?: NoMixedReturnsOptions;
+}
 export interface RuleWithNoMutableExportsOptions {
 	level: RulePlainConfiguration;
 	options?: NoMutableExportsOptions;
@@ -10677,6 +10720,14 @@ export interface RuleWithNoNegatedArrayPredicateOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoNegatedArrayPredicateOptions;
+}
+export interface RuleWithNoNegatedComparisonOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoNegatedComparisonOptions;
 }
 export interface RuleWithNoNegationInEqualityCheckOptions {
 	/**
@@ -11705,6 +11756,10 @@ export interface RuleWithUseConvexArgsValidatorOptions {
 export interface RuleWithUseConvexExplicitTableIdsOptions {
 	level: RulePlainConfiguration;
 	options?: UseConvexExplicitTableIdsOptions;
+}
+export interface RuleWithUseCustomErrorDefinitionOptions {
+	level: RulePlainConfiguration;
+	options?: UseCustomErrorDefinitionOptions;
 }
 export interface RuleWithUseDescribeFunctionTitleOptions {
 	/**
@@ -14385,6 +14440,7 @@ export type NoBufferConstructorOptions = {};
 export type NoBunModulesOptions = {};
 export type NoCanvasToImageOptions = {};
 export type NoChainedComparisonOptions = {};
+export type NoCollectionBracketAccessOptions = {};
 export type NoConfusingArraySpliceOptions = {};
 export type NoConsoleSpacesOptions = {};
 export type NoConstantComparisonsOptions = {};
@@ -14593,8 +14649,10 @@ export type NoMissingScssInterpolationOptions = {};
 export type NoMissingThrowOptions = {};
 export type NoMisusedPromisesOptions = {};
 export type NoMisusedSpreadOptions = {};
+export type NoMixedReturnsOptions = {};
 export type NoMutableExportsOptions = {};
 export type NoNegatedArrayPredicateOptions = {};
+export type NoNegatedComparisonOptions = {};
 export type NoNegationInEqualityCheckOptions = {};
 export type NoNestedSwitchOptions = {};
 export type NoNestedTemplateLiteralsOptions = {};
@@ -15107,6 +15165,7 @@ export interface UseConvexArgsValidatorOptions {
 	ignoreUnusedArguments?: boolean;
 }
 export type UseConvexExplicitTableIdsOptions = {};
+export type UseCustomErrorDefinitionOptions = {};
 export type UseDescribeFunctionTitleOptions = {};
 export type UseDisposablesOptions = {};
 export interface UseEarlyContinueOptions {
@@ -17040,6 +17099,7 @@ export type Category =
 	| "lint/nursery/noBunModules"
 	| "lint/nursery/noCanvasToImage"
 	| "lint/nursery/noChainedComparison"
+	| "lint/nursery/noCollectionBracketAccess"
 	| "lint/nursery/noColorInvalidHex"
 	| "lint/nursery/noComponentHookFactories"
 	| "lint/nursery/noConditionalExpect"
@@ -17104,8 +17164,10 @@ export type Category =
 	| "lint/nursery/noMissingThrow"
 	| "lint/nursery/noMisusedPromises"
 	| "lint/nursery/noMisusedSpread"
+	| "lint/nursery/noMixedReturns"
 	| "lint/nursery/noMutableExports"
 	| "lint/nursery/noNegatedArrayPredicate"
+	| "lint/nursery/noNegatedComparison"
 	| "lint/nursery/noNegationInEqualityCheck"
 	| "lint/nursery/noNestedSwitch"
 	| "lint/nursery/noNestedTemplateLiterals"
@@ -17323,6 +17385,7 @@ export type Category =
 	| "lint/nursery/useConvexAccessControl"
 	| "lint/nursery/useConvexArgsValidator"
 	| "lint/nursery/useConvexExplicitTableIds"
+	| "lint/nursery/useCustomErrorDefinition"
 	| "lint/nursery/useDescribeFunctionTitle"
 	| "lint/nursery/useDisposables"
 	| "lint/nursery/useEarlyContinue"
@@ -17929,9 +17992,10 @@ export interface ScanProjectParams {
 	scanKind: ScanKind;
 	verbose?: boolean;
 	/**
-	 * Whether the watcher should watch this path.
+	 * Whether the scan should watch every folder it traverses.
 	 *
-	 * Does nothing if the watcher is already watching this path.
+	 * Referenced-files scans watch only folders containing indexed
+	 * dependencies.
 	 */
 	watch: boolean;
 }
@@ -17940,6 +18004,24 @@ export type ScanKind =
 	| "knownFiles"
 	| {
 			targetedKnownFiles: {
+				/**
+				 * Determines whether the file scanner should descend into
+				 * subdirectories of the target paths.
+				 */
+				descendFromTargets: boolean;
+				/**
+				 * The paths to target by the scanner.
+				 *
+				 * If a target path indicates a folder, all files within are scanned as well.
+				 *
+				 * Target paths must be absolute.
+				 */
+				targetPaths: BiomePath[];
+			};
+	  }
+	| "referencedFiles"
+	| {
+			targetedReferencedFiles: {
 				/**
 				 * Determines whether the file scanner should descend into
 				 * subdirectories of the target paths.
