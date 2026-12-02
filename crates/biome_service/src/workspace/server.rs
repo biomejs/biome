@@ -2183,10 +2183,18 @@ impl WorkspaceServerWithDb<'_> {
             self.fs.symlink_path_kind(path.as_path())?
         };
         let is_ignored = match path_kind {
-            PathKind::Directory { .. } => {
+            PathKind::Directory { is_symlink } => {
                 if path.is_dependency() {
-                    // Every mode ignores dependencies, except project mode.
-                    return Ok(!scan_kind.is_project() && !scan_kind.is_type_aware());
+                    // Only the project and type-aware modes scan dependencies.
+                    //
+                    // They skip the folders reached through a symbolic link,
+                    // because the scanner never indexes the files inside them.
+                    // Package managers such as pnpm link every package into
+                    // the folders of the packages that depend on it, so
+                    // following the links would read each package many times.
+                    return Ok(
+                        is_symlink || (!scan_kind.is_project() && !scan_kind.is_type_aware())
+                    );
                 }
 
                 if self.project_is_ignored_by_top_level_config(

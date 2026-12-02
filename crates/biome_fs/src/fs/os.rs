@@ -612,6 +612,10 @@ fn handle_any_file<'scope>(
     };
 
     let mut logical_path_is_interned = false;
+    // Whether `physical_path` already names the file at `path`. Finding the physical path of the
+    // target of a symbolic link reads every component of that path, so it waits until the context
+    // accepts the link.
+    let mut is_physical_path_resolved = true;
     if file_type.is_symlink() {
         followed_symlink |= !is_root;
         is_alias = true;
@@ -630,7 +634,6 @@ fn handle_any_file<'scope>(
                     return;
                 }
             };
-        physical_path = canonicalize_physical_path(&target_path);
 
         if target_file_type.is_dir() {
             let biome_path = BiomePath::new(&unresolved_path);
@@ -643,6 +646,7 @@ fn handle_any_file<'scope>(
             if ctx.should_store_dirs() {
                 ctx.store_path(biome_path);
             }
+            let physical_path = canonicalize_physical_path(&target_path);
             if route.physical_ancestors.contains(&physical_path)
                 || !state.directory_aliases.try_enumerate(&physical_path)
             {
@@ -668,6 +672,7 @@ fn handle_any_file<'scope>(
         logical_path = Some(unresolved_path);
         path = target_path;
         file_type = target_file_type;
+        is_physical_path_resolved = false;
     }
 
     let path_kind = if file_type.is_dir() {
@@ -717,6 +722,9 @@ fn handle_any_file<'scope>(
     }
 
     if file_type.is_file() {
+        if !is_physical_path_resolved {
+            physical_path = canonicalize_physical_path(&path);
+        }
         state.owners.accept(
             scope,
             ctx,
