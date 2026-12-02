@@ -415,7 +415,26 @@ fn is_cause_reference_correct_error(
 
     let catch_binding = model.as_binding(catch_error_binding);
 
-    if cause_binding == catch_binding {
+    let is_enclosing_catch = cause_reference
+        .syntax()
+        .ancestors()
+        .take_while(|ancestor| {
+            !biome_js_syntax::AnyJsFunction::can_cast(ancestor.kind())
+                && !biome_js_syntax::JsClassDeclaration::can_cast(ancestor.kind())
+                && !biome_js_syntax::JsClassExpression::can_cast(ancestor.kind())
+                && !biome_js_syntax::JsMethodObjectMember::can_cast(ancestor.kind())
+        })
+        .filter_map(JsCatchClause::cast)
+        .filter_map(|clause| clause.declaration()?.binding().ok())
+        .filter_map(|binding| match binding {
+            AnyJsBindingPattern::AnyJsBinding(binding) => {
+                binding.as_js_identifier_binding().cloned()
+            }
+            _ => None,
+        })
+        .any(|binding| model.as_binding(&binding) == cause_binding);
+
+    if cause_binding == catch_binding || is_enclosing_catch {
         CauseValueCheckResult::Correct
     } else {
         if cause_name.as_ref().map(|t| t.text_trimmed())

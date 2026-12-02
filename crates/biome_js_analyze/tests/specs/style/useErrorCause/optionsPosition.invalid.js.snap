@@ -1,6 +1,5 @@
 ---
 source: crates/biome_js_analyze/tests/spec_tests.rs
-assertion_line: 196
 expression: optionsPosition.invalid.js
 ---
 # Input
@@ -9,6 +8,17 @@ class ErrorWithCode extends Error {
 	constructor(message, code, options) {
 		super(message, options);
 		this.code = code;
+	}
+}
+
+try {
+	doSomething();
+} catch (error) {
+	try {
+		cleanup();
+	} catch (cleanupError) {
+		const other = error;
+		throw new AggregateError([error, cleanupError], "failed", { cause: other });
 	}
 }
 
@@ -50,16 +60,16 @@ try {
 
 # Diagnostics
 ```
-optionsPosition.invalid.js:11:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:15:3 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
-     9 │ 	doSomething();
-    10 │ } catch (err) {
-  > 11 │ 	throw new ErrorWithCode("Something went wrong", "E_CODE", { code: err.code });
-       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    12 │ }
-    13 │ 
+    13 │ 	} catch (cleanupError) {
+    14 │ 		const other = error;
+  > 15 │ 		throw new AggregateError([error, cleanupError], "failed", { cause: other });
+       │ 		^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ 	}
+    17 │ }
   
   i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
   
@@ -69,16 +79,35 @@ optionsPosition.invalid.js:11:2 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:17:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:22:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
-    15 │ 	doSomething();
-    16 │ } catch (err) {
-  > 17 │ 	throw new Error("Something went wrong", "ignored", { cause: err });
+    20 │ 	doSomething();
+    21 │ } catch (err) {
+  > 22 │ 	throw new ErrorWithCode("Something went wrong", "E_CODE", { code: err.code });
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ }
+    24 │ 
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+
+```
+
+```
+optionsPosition.invalid.js:28:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    26 │ 	doSomething();
+    27 │ } catch (err) {
+  > 28 │ 	throw new Error("Something went wrong", "ignored", { cause: err });
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    18 │ }
-    19 │ 
+    29 │ }
+    30 │ 
   
   i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
   
@@ -88,16 +117,16 @@ optionsPosition.invalid.js:17:2 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:23:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:34:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
-    21 │ 	doSomething();
-    22 │ } catch (err) {
-  > 23 │ 	throw new AggregateError([err], { cause: err });
+    32 │ 	doSomething();
+    33 │ } catch (err) {
+  > 34 │ 	throw new AggregateError([err], { cause: err });
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    24 │ }
-    25 │ 
+    35 │ }
+    36 │ 
   
   i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
   
@@ -107,16 +136,16 @@ optionsPosition.invalid.js:23:2 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:29:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:40:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
-    27 │ 	doSomething();
-    28 │ } catch (err) {
-  > 29 │ 	throw new globalThis.Error("Something went wrong", "ignored", { cause: err });
+    38 │ 	doSomething();
+    39 │ } catch (err) {
+  > 40 │ 	throw new globalThis.Error("Something went wrong", "ignored", { cause: err });
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    30 │ }
-    31 │ 
+    41 │ }
+    42 │ 
   
   i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
   
@@ -126,25 +155,25 @@ optionsPosition.invalid.js:29:2 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:38:70 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:49:70 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The `cause` property is shadowing the original error from the `catch` clause.
   
-    36 │ 	if (other) {
-    37 │ 		const err = new Error("Unrelated");
-  > 38 │ 		throw new ErrorWithCode("Something went wrong", "E_CODE", { cause: err });
+    47 │ 	if (other) {
+    48 │ 		const err = new Error("Unrelated");
+  > 49 │ 		throw new ErrorWithCode("Something went wrong", "E_CODE", { cause: err });
        │ 		                                                                   ^^^
-    39 │ 	}
-    40 │ }
+    50 │ 	}
+    51 │ }
   
   i The original error is declared here.
   
-    32 │ try {
-    33 │ 	doSomething();
-  > 34 │ } catch (err) {
+    43 │ try {
+    44 │ 	doSomething();
+  > 45 │ } catch (err) {
        │          ^^^
-    35 │ 	const other = err;
-    36 │ 	if (other) {
+    46 │ 	const other = err;
+    47 │ 	if (other) {
   
   i The `cause` refers to a different value than the caught error, so the original error is still lost.
   

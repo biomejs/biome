@@ -9,6 +9,23 @@ expression: optionsPosition.valid.js
 try {
 	doSomething();
 } catch (error) {
+	try {
+		cleanup();
+	} catch (cleanupError) {
+		throw new AggregateError([error, cleanupError], "failed.", { cause: error });
+	}
+	throw error;
+}
+
+try {
+	doSomething();
+} catch (error) {
+	throw new AggregateError([error, cleanupError], "something failed.", { cause: error });
+}
+
+try {
+	doSomething();
+} catch (error) {
 	throw new CustomError("code1", "extra description", { cause: error });
 }
 
