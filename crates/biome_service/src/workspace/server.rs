@@ -7,7 +7,8 @@ use crate::Watcher;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
 use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
 use crate::diagnostics::{
-    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetNotFound, VcsDiagnostic,
+    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetIgnored, TailwindStylesheetNotFound,
+    TailwindStylesheetOutsideProject, VcsDiagnostic,
 };
 use crate::embed::EmbedContent;
 #[cfg(feature = "lang_js")]
@@ -712,6 +713,14 @@ impl LocalWorkspace {
 
     fn as_workspace(&self) -> WorkspaceServerWithDb<'_> {
         self.server.with_db_state(&self.db_state)
+    }
+
+    /// Replaces the database with an empty one in the mode of the language
+    /// server, whose updates outside a scan invalidate the queries that read
+    /// them. Call this before opening a project.
+    #[cfg(test)]
+    pub(crate) fn use_lsp_database(&mut self) {
+        self.db_state = DbState::lsp(self.server.fs.clone());
     }
 
     /// Starts the watcher.
@@ -2111,17 +2120,7 @@ impl WorkspaceServerWithDb<'_> {
                                 true,
                                 IgnoreKind::Ancestors,
                             )
-                            || matches!(
-                                scan_kind,
-                                ScanKind::TargetedKnownFiles {
-                                    target_paths,
-                                    descend_from_targets,
-                                } if !target_paths.iter().any(|target_path| {
-                                    target_path.starts_with(path.as_path())
-                                        || (*descend_from_targets
-                                            && path.starts_with(target_path.as_path()))
-                                })
-                            )
+                            || !scan_kind.targets_folder(path.as_path())
                     }
                     PathKind::File { is_symlink } => is_symlink || !path.is_ignore(),
                 };
@@ -2206,15 +2205,7 @@ impl WorkspaceServerWithDb<'_> {
                     return Ok(true); // Nobody cares about ignored paths.
                 }
 
-                if let ScanKind::TargetedKnownFiles {
-                    target_paths,
-                    descend_from_targets,
-                } = &scan_kind
-                    && !target_paths.iter().any(|target_path| {
-                        target_path.starts_with(path.as_path())
-                            || (*descend_from_targets && path.starts_with(target_path.as_path()))
-                    })
-                {
+                if !scan_kind.targets_folder(path.as_path()) {
                     return Ok(true); // Path is not being targeted.
                 }
 
@@ -2226,10 +2217,13 @@ impl WorkspaceServerWithDb<'_> {
                 }
 
                 match scan_kind {
-                    ScanKind::KnownFiles | ScanKind::TargetedKnownFiles { .. } => {
+                    ScanKind::KnownFiles
+                    | ScanKind::TargetedKnownFiles { .. }
+                    | ScanKind::ReferencedFiles
+                    | ScanKind::TargetedReferencedFiles { .. } => {
                         if request_kind.trigger() == IndexTrigger::InitialScan {
                             !path.is_required_during_scan()
-                        } else {
+                        } else if path.is_required_during_scan() {
                             path.parent().is_none_or(|folder_path| {
                                 self.project_is_ignored_by_top_level_config(
                                     project_key,
@@ -2238,6 +2232,13 @@ impl WorkspaceServerWithDb<'_> {
                                     ignore_kind,
                                 )
                             })
+                        } else {
+                            // Updates only reach this branch for paths that
+                            // aren't indexed. A watched folder also holds
+                            // files that these scans never index, so an
+                            // update is accepted only for a dependency.
+                            !(scan_kind.indexes_referenced_files()
+                                && self.is_dependency_candidate(project_key, path.as_path()))
                         }
                     }
                     ScanKind::Project | ScanKind::TypeAware => {
@@ -2277,6 +2278,31 @@ impl WorkspaceServerWithDb<'_> {
         };
 
         Ok(is_ignored)
+    }
+
+    /// Returns whether a scan that indexes referenced files indexes `path`
+    /// as a dependency once the file exists: the configuration references it,
+    /// or the resolver looked the path up to resolve an import of an indexed
+    /// file.
+    ///
+    /// A removed dependency is unloaded, so its path is the only trace that
+    /// it leaves when the file is created again.
+    fn is_dependency_candidate(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {
+        if self
+            .project_get_referenced_files(project_key)
+            .iter()
+            .any(|file| file == path)
+        {
+            return true;
+        }
+        #[cfg(feature = "module_graph")]
+        {
+            self.db_state.is_resolver_path(path)
+        }
+        #[cfg(not(feature = "module_graph"))]
+        {
+            false
+        }
     }
 
     /// Attempts to load pnpm workspace catalogs by searching for a
@@ -2916,6 +2942,12 @@ impl WorkspaceServerWithDb<'_> {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
         project_db.get_root_settings(project_key)
+    }
+
+    fn project_get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let db = self.db_state.fork();
+        let project_db: &dyn ProjectDb = db.deref();
+        project_db.get_referenced_files(project_key)
     }
 
     fn project_get_nested_settings(
@@ -3573,14 +3605,32 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 .collect(),
         )?;
 
-        if let Some(stylesheet) = settings.tailwind.stylesheet()
-            && !self.fs.path_is_file(stylesheet)
-        {
-            diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                TailwindStylesheetNotFound {
-                    path: stylesheet.to_string(),
-                },
-            ));
+        if let Some(stylesheet) = settings.tailwind.stylesheet() {
+            // Scans index the files inside the project folder only.
+            let project_path = self
+                .project_get_path(project_key)
+                .filter(|project_path| !stylesheet.starts_with(project_path));
+            if let Some(project_path) = project_path {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetOutsideProject {
+                        path: stylesheet.to_string(),
+                        project_path: project_path.to_string(),
+                        advice: Default::default(),
+                    },
+                ));
+            } else if !self.fs.path_is_file(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetNotFound {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            } else if settings.files.includes.is_force_ignored(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetIgnored {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            }
         }
 
         #[cfg(feature = "plugins")]
@@ -5175,6 +5225,11 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
     }
 
     #[inline]
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.project_get_referenced_files(project_key)
+    }
+
+    #[inline]
     fn is_indexed(&self, path: &Utf8Path) -> bool {
         match path.file_name() {
             Some("package.json" | "tsconfig.json" | "turbo.json" | "turbo.jsonc") => {
@@ -5533,6 +5588,12 @@ impl WorkspaceScannerBridge for LocalWorkspace {
             path_kind,
             ancestors_checked,
         )
+    }
+
+    #[inline]
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.as_workspace()
+            .project_get_referenced_files(project_key)
     }
 
     #[inline]
