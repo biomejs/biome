@@ -185,7 +185,7 @@ use biome_resolver::FsWithResolverProxy;
 #[cfg(feature = "module_graph")]
 use biome_resolver::ResolverPathChanges;
 use camino::{Utf8Path, Utf8PathBuf};
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use parking_lot::RwLockReadGuard;
 use parking_lot::{Mutex, MutexGuard, RwLock, RwLockWriteGuard};
 #[cfg(feature = "module_graph")]
@@ -617,7 +617,7 @@ impl Deref for DbReadGuard {
 
 /// Keeps project scans from starting while it's alive. See
 /// [DbState::try_exclude_scans].
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 pub(crate) struct ScanExclusion<'a> {
     _scan_guard: Option<RwLockReadGuard<'a, ()>>,
 }
@@ -782,7 +782,7 @@ impl DbState {
     ///
     /// With Shared storage, a scan doesn't hold up writes, so this always
     /// returns a guard.
-    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    #[cfg(feature = "module_graph")]
     pub(crate) fn try_exclude_scans(&self) -> Option<ScanExclusion<'_>> {
         match &self.storage {
             DbStorage::Shared(_) => Some(ScanExclusion { _scan_guard: None }),

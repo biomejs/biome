@@ -26,9 +26,9 @@ use crate::module_graph::resolve_css_module;
 #[cfg(all(feature = "module_graph", feature = "lang_html"))]
 use crate::module_graph::resolve_html_module;
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
-use crate::module_graph::{
-    ExportedDeclaration, find_exported_declaration, resolve_import_path, resolve_js_module,
-};
+use crate::module_graph::resolve_js_module;
+#[cfg(feature = "module_graph")]
+use crate::module_graph::{ExportedDeclaration, find_exported_declaration, resolve_import_path};
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
@@ -170,7 +170,7 @@ pub struct WorkspaceServer {
     /// [Workspace::inspect_dependency] stored. Once they number
     /// [INSPECTED_DEPENDENCY_LIMIT] or more, the next inspection discards
     /// them all.
-    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    #[cfg(feature = "module_graph")]
     inspected_dependencies: Mutex<FxHashSet<Utf8PathBuf>>,
 
     #[cfg(test)]
@@ -657,7 +657,7 @@ impl WorkspaceServer {
             notification_tx,
             closed_clients: Default::default(),
             project_clients: Default::default(),
-            #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+            #[cfg(feature = "module_graph")]
             inspected_dependencies: Default::default(),
             #[cfg(test)]
             cancel_change_file_after_document_update: AtomicBool::new(false),
@@ -2825,7 +2825,7 @@ impl WorkspaceServerWithDb<'_> {
         path: &BiomePath,
         reference: &DefinitionReference,
     ) {
-        #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+        #[cfg(feature = "module_graph")]
         {
             let DefinitionReference::Import {
                 specifier,
@@ -2865,14 +2865,14 @@ impl WorkspaceServerWithDb<'_> {
                 }
             }
         }
-        #[cfg(not(all(feature = "module_graph", feature = "lang_js")))]
+        #[cfg(not(feature = "module_graph"))]
         let _ = (project_key, path, reference);
     }
 
     /// Stores the view of the file of an installed package at `path`, unless
     /// the project indexes it, another operation stored it, or a scan runs.
     /// Writes to the database, so the caller must not hold a read of it.
-    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    #[cfg(feature = "module_graph")]
     fn store_dependency_view(
         &self,
         project_key: ProjectKey,
@@ -2918,7 +2918,7 @@ impl WorkspaceServerWithDb<'_> {
     /// The views are shared by the clients of the workspace. A lookup of
     /// another client that runs meanwhile loses the files it inspected, so it
     /// finds no declaration that time.
-    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    #[cfg(feature = "module_graph")]
     fn discard_inspected_dependencies_when_full(&self) {
         let Some(_scans_excluded) = self.db_state.try_exclude_scans() else {
             return;
@@ -5375,12 +5375,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         &self,
         InspectDependencyParams { project_key, path }: InspectDependencyParams,
     ) -> Result<(), WorkspaceError> {
-        #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+        #[cfg(feature = "module_graph")]
         {
             self.discard_inspected_dependencies_when_full();
             self.store_dependency_view(project_key, &path)
         }
-        #[cfg(not(all(feature = "module_graph", feature = "lang_js")))]
+        #[cfg(not(feature = "module_graph"))]
         {
             let _ = (project_key, path);
             Ok(())
@@ -6017,7 +6017,7 @@ impl WorkspaceScannerBridge for LocalWorkspace {
 ///
 /// It bounds the views, not the memory: like any file that loses its last
 /// view, a discarded file keeps its inputs, text included, for its next view.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 const INSPECTED_DEPENDENCY_LIMIT: usize = 64;
 
 /// A view of a file that [WorkspaceServerWithDb::store_file_view] published.
