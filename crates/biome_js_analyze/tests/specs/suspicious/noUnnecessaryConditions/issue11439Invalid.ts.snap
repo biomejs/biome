@@ -9,6 +9,11 @@ declare function q(fn: () => 1): string;
 
 export const a1 = q(() => 1)?.length;
 
+declare function choose(fn: () => {}): string | undefined;
+declare function choose(fn: () => null): string;
+
+export const a2 = choose(() => null)?.length;
+
 ```
 
 # Diagnostics
@@ -22,6 +27,7 @@ issue11439Invalid.ts:4:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 4 │ export const a1 = q(() => 1)?.length;
       │                   ^^^^^^^^^^
     5 │ 
+    6 │ declare function choose(fn: () => {}): string | undefined;
   
   i Replace ?. with ..
   
@@ -30,6 +36,31 @@ issue11439Invalid.ts:4:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 4 │ export const a1 = q(() => 1)?.length;
       │                             ^^
     5 │ 
+    6 │ declare function choose(fn: () => {}): string | undefined;
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:9:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+     7 │ declare function choose(fn: () => null): string;
+     8 │ 
+   > 9 │ export const a2 = choose(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^^^
+    10 │ 
+  
+  i Replace ?. with ..
+  
+     7 │ declare function choose(fn: () => null): string;
+     8 │ 
+   > 9 │ export const a2 = choose(() => null)?.length;
+       │                                     ^^
+    10 │ 
   
   i The receiver is guaranteed to be non-nullish.
   

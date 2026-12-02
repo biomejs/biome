@@ -1306,6 +1306,16 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::Object(_)
                 | InferredTypeData::Tuple(_),
             ) => ArgumentMatchAction::Match,
+            // An empty object type such as `{}` accepts every value except
+            // `null` and `undefined`.
+            (
+                InferredTypeData::Object(object),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
