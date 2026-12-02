@@ -126,7 +126,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoVueRestrictedComponentOptions {
-        version: "next",
+        version: "2.6.10",
         name: "noVueRestrictedComponentOptions",
         language: "js",
         recommended: false,
