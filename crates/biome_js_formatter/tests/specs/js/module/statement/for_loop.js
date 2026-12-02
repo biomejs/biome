@@ -21,3 +21,15 @@ for (let i = 0;;) {}
 for (let aVeryLongVariableNameToEnforceLineBreaks = 0; aVeryLongVariableNameToEnforceLineBreaks;) {}
 for (a; b; /* after second semicolon */) {}
 for (a; b /* before second semicolon */;) {}
+for (a; ; /* after first semicolon */) {}
+for (a; /* before second semicolon */ ;) {}
+for (; ; /* without clauses */) {}
+for (a; b;
+	// own line before closing paren
+) {}
+for (a; b; // end of line before closing paren
+) {}
+for (a; b; c /* after update */) {}
+for (a; b; c
+	// own line after update
+) {}
