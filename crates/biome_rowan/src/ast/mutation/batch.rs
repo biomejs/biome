@@ -3,11 +3,7 @@ use crate::syntax::SyntaxKind;
 use crate::{AstNode, Language, SyntaxElement, SyntaxNode, SyntaxSlot, SyntaxToken};
 use biome_text_edit::{TextEdit, TextEditBuilder};
 use biome_text_size::{TextRange, TextSize};
-use std::{
-    cmp,
-    collections::BinaryHeap,
-    iter::{empty, once},
-};
+use std::{cmp, collections::BinaryHeap, iter::once};
 
 pub trait BatchMutationExt<L>: AstNode<Language = L>
 where
@@ -678,10 +674,6 @@ where
             // overwrite each other, so the total number of the finalized
             // text mutations will only be less.
             Vec::with_capacity(changes.len());
-        // Until a text mutation overwrites another one, every range in
-        // `text_mutation_list` ends before the next one starts
-        let mut has_overwritten_text_mutation = false;
-
         // Collect all commit changes
         while let Some(CommitChange {
             new_node: curr_new_node,
@@ -837,13 +829,36 @@ where
                 // and push a pending change to its parent
                 let mut current_parent = curr_parent.detach();
                 let is_list = current_parent.kind().is_list();
-                for (new_node_slot, new_node, _, is_insertion, _) in modifications.clone() {
-                    current_parent = if is_insertion {
-                        current_parent.splice_slots(new_node_slot..new_node_slot, once(new_node))
-                    } else if is_list && new_node.is_none() {
-                        current_parent.splice_slots(new_node_slot..=new_node_slot, empty())
-                    } else {
-                        current_parent.splice_slots(new_node_slot..=new_node_slot, once(new_node))
+                let removed_slots: Vec<_> = modifications
+                    .iter()
+                    .rev()
+                    .filter(|(_, new_node, _, is_insertion, _)| {
+                        is_list && !is_insertion && new_node.is_none()
+                    })
+                    .map(|(slot, _, _, _, _)| *slot)
+                    .collect();
+                current_parent = current_parent.splice_many_slots(
+                    modifications
+                        .iter()
+                        .rev()
+                        .filter(|(_, _, _, is_insertion, _)| !is_insertion)
+                        .map(|(slot, new_node, _, _, _)| {
+                            let replacement = if is_list && new_node.is_none() {
+                                Vec::new()
+                            } else {
+                                vec![new_node.clone()]
+                            };
+                            (*slot, replacement)
+                        }),
+                );
+
+                for (slot, new_node, _, is_insertion, _) in modifications {
+                    if is_insertion {
+                        let removed_before =
+                            removed_slots.partition_point(|removed_slot| *removed_slot < slot);
+                        let adjusted_slot = slot - removed_before;
+                        current_parent = current_parent
+                            .splice_slots(adjusted_slot..adjusted_slot, once(new_node));
                     }
                 }
 
