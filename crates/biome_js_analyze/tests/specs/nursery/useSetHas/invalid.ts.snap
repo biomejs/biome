@@ -47,6 +47,19 @@ function checkCast() {
 	}
 }
 
+const parenthesizedType: (string[]) = ["a"];
+const assertedItems = ["a" as const, "b" as const];
+for (const item of assertedItems) {
+	parenthesizedType.includes(item);
+	assertedItems.includes(item);
+}
+
+// The fix isn't offered because `ReadonlySet` refers to a local type.
+function localReadonlySet<ReadonlySet>(value: ReadonlySet) {
+	const list: readonly unknown[] = [1];
+	return () => list.includes(value);
+}
+
 ```
 
 # Diagnostics
@@ -440,6 +453,94 @@ invalid.ts:38:8 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━�
        40 │ + → → if·(sliced.has(c))·console.log(c);
     41 41 │     }
     42 42 │   }
+  
+
+```
+
+```
+invalid.ts:44:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    42 │ }
+    43 │ 
+  > 44 │ const parenthesizedType: (string[]) = ["a"];
+       │       ^^^^^^^^^^^^^^^^^
+    45 │ const assertedItems = ["a" as const, "b" as const];
+    46 │ for (const item of assertedItems) {
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert parenthesizedType to a Set.
+  
+    42 42 │   }
+    43 43 │   
+    44    │ - const·parenthesizedType:·(string[])·=·["a"];
+       44 │ + const·parenthesizedType:·Set<string>·=·new·Set(["a"]);
+    45 45 │   const assertedItems = ["a" as const, "b" as const];
+    46 46 │   for (const item of assertedItems) {
+    47    │ - → parenthesizedType.includes(item);
+       47 │ + → parenthesizedType.has(item);
+    48 48 │     assertedItems.includes(item);
+    49 49 │   }
+  
+
+```
+
+```
+invalid.ts:45:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    44 │ const parenthesizedType: (string[]) = ["a"];
+  > 45 │ const assertedItems = ["a" as const, "b" as const];
+       │       ^^^^^^^^^^^^^
+    46 │ for (const item of assertedItems) {
+    47 │ 	parenthesizedType.includes(item);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert assertedItems to a Set.
+  
+    43 43 │   
+    44 44 │   const parenthesizedType: (string[]) = ["a"];
+    45    │ - const·assertedItems·=·["a"·as·const,·"b"·as·const];
+       45 │ + const·assertedItems·=·new·Set(["a"·as·const,·"b"·as·const]);
+    46 46 │   for (const item of assertedItems) {
+    47 47 │     parenthesizedType.includes(item);
+    48    │ - → assertedItems.includes(item);
+       48 │ + → assertedItems.has(item);
+    49 49 │   }
+    50 50 │   
+  
+
+```
+
+```
+invalid.ts:53:8 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    51 │ // The fix isn't offered because `ReadonlySet` refers to a local type.
+    52 │ function localReadonlySet<ReadonlySet>(value: ReadonlySet) {
+  > 53 │ 	const list: readonly unknown[] = [1];
+       │ 	      ^^^^
+    54 │ 	return () => list.includes(value);
+    55 │ }
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
 
 ```

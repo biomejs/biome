@@ -4489,7 +4489,7 @@ export interface Nursery {
 	 */
 	useRegexpExec?: UseRegexpExecConfiguration;
 	/**
-	 * Succinct description of the rule.
+	 * Prefer a Set and its has() method over an array and its includes() method when checking whether a value is present.
 	 * See https://biomejs.dev/linter/rules/use-set-has
 	 */
 	useSetHas?: UseSetHasConfiguration;
@@ -11883,6 +11883,10 @@ export interface RuleWithUseRegexpExecOptions {
 	options?: UseRegexpExecOptions;
 }
 export interface RuleWithUseSetHasOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: UseSetHasOptions;
 }
@@ -15156,7 +15160,15 @@ export interface UseReactFunctionComponentDefinitionOptions {
 export type UseReactNamingConventionOptions = {};
 export type UseReactNativeValidPlatformColorsOptions = {};
 export type UseRegexpExecOptions = {};
-export type UseSetHasOptions = {};
+export interface UseSetHasOptions {
+	/**
+	 * The smallest number of items an array must have before the rule reports it (default: 0).
+	 *
+	 * When this is greater than `0`, the rule only reports arrays whose number of items is
+	 * written directly in the code, such as `[1, 2, 3]`, `Array.of(1, 2, 3)`, or `new Array(3)`.
+	 */
+	minimumItems?: number;
+}
 export type UseSetMethodsOptions = {};
 export type UseSetSizeOptions = {};
 export type UseSimplifiedBooleanReturnOptions = {};

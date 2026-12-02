@@ -261,6 +261,34 @@ function localSet(Set) {
 	return () => withLocalSet.includes(1);
 }
 
+function varArray(other) {
+	var list = [1, 2, 3];
+	return () => list.includes(other);
+}
+
+// The fix isn't offered because the array is used inside its own value.
+const selfReference = items.map((item) => ({
+	onClick: () => selfReference.includes(item),
+}));
+
+const inRestParameter = [1, 2];
+function restParameter(...[value = inRestParameter.includes(1)]) {}
+
+const parenthesizedCallee = [1, 2];
+const checkParenthesizedCallee = () => (parenthesizedCallee.includes)(1);
+
+const globalThisArray = globalThis.Array.of(1, 2);
+const checkGlobalThisArray = () => globalThisArray.includes(1);
+
+const escapedItems = ["a\n", "it\x27s", "\\"];
+for (const item of escapedItems) {
+	escapedItems.includes(item);
+}
+
+// Parentheses end the optional chain.
+const endedChain = (bar?.list).map((value) => value);
+const checkEndedChain = (value) => endedChain.includes(value);
+
 ```
 
 # Diagnostics
@@ -2166,6 +2194,216 @@ invalid.js:254:8 lint/nursery/useSetHas ━━━━━━━━━━━━━�
   i Store the values in a Set and use its has() method instead.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:259:6 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    258 │ function varArray(other) {
+  > 259 │ 	var list = [1, 2, 3];
+        │ 	    ^^^^
+    260 │ 	return () => list.includes(other);
+    261 │ }
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert list to a Set.
+  
+    257 257 │   
+    258 258 │   function varArray(other) {
+    259     │ - → var·list·=·[1,·2,·3];
+    260     │ - → return·()·=>·list.includes(other);
+        259 │ + → var·list·=·new·Set([1,·2,·3]);
+        260 │ + → return·()·=>·list.has(other);
+    261 261 │   }
+    262 262 │   
+  
+
+```
+
+```
+invalid.js:264:7 lint/nursery/useSetHas ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    263 │ // The fix isn't offered because the array is used inside its own value.
+  > 264 │ const selfReference = items.map((item) => ({
+        │       ^^^^^^^^^^^^^
+    265 │ 	onClick: () => selfReference.includes(item),
+    266 │ }));
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:268:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    266 │ }));
+    267 │ 
+  > 268 │ const inRestParameter = [1, 2];
+        │       ^^^^^^^^^^^^^^^
+    269 │ function restParameter(...[value = inRestParameter.includes(1)]) {}
+    270 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert inRestParameter to a Set.
+  
+    266 266 │   }));
+    267 267 │   
+    268     │ - const·inRestParameter·=·[1,·2];
+    269     │ - function·restParameter(...[value·=·inRestParameter.includes(1)])·{}
+        268 │ + const·inRestParameter·=·new·Set([1,·2]);
+        269 │ + function·restParameter(...[value·=·inRestParameter.has(1)])·{}
+    270 270 │   
+    271 271 │   const parenthesizedCallee = [1, 2];
+  
+
+```
+
+```
+invalid.js:271:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    269 │ function restParameter(...[value = inRestParameter.includes(1)]) {}
+    270 │ 
+  > 271 │ const parenthesizedCallee = [1, 2];
+        │       ^^^^^^^^^^^^^^^^^^^
+    272 │ const checkParenthesizedCallee = () => (parenthesizedCallee.includes)(1);
+    273 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert parenthesizedCallee to a Set.
+  
+    269 269 │   function restParameter(...[value = inRestParameter.includes(1)]) {}
+    270 270 │   
+    271     │ - const·parenthesizedCallee·=·[1,·2];
+    272     │ - const·checkParenthesizedCallee·=·()·=>·(parenthesizedCallee.includes)(1);
+        271 │ + const·parenthesizedCallee·=·new·Set([1,·2]);
+        272 │ + const·checkParenthesizedCallee·=·()·=>·(parenthesizedCallee.has)(1);
+    273 273 │   
+    274 274 │   const globalThisArray = globalThis.Array.of(1, 2);
+  
+
+```
+
+```
+invalid.js:274:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    272 │ const checkParenthesizedCallee = () => (parenthesizedCallee.includes)(1);
+    273 │ 
+  > 274 │ const globalThisArray = globalThis.Array.of(1, 2);
+        │       ^^^^^^^^^^^^^^^
+    275 │ const checkGlobalThisArray = () => globalThisArray.includes(1);
+    276 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert globalThisArray to a Set.
+  
+    272 272 │   const checkParenthesizedCallee = () => (parenthesizedCallee.includes)(1);
+    273 273 │   
+    274     │ - const·globalThisArray·=·globalThis.Array.of(1,·2);
+    275     │ - const·checkGlobalThisArray·=·()·=>·globalThisArray.includes(1);
+        274 │ + const·globalThisArray·=·new·Set(globalThis.Array.of(1,·2));
+        275 │ + const·checkGlobalThisArray·=·()·=>·globalThisArray.has(1);
+    276 276 │   
+    277 277 │   const escapedItems = ["a\n", "it\x27s", "\\"];
+  
+
+```
+
+```
+invalid.js:277:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    275 │ const checkGlobalThisArray = () => globalThisArray.includes(1);
+    276 │ 
+  > 277 │ const escapedItems = ["a\n", "it\x27s", "\\"];
+        │       ^^^^^^^^^^^^
+    278 │ for (const item of escapedItems) {
+    279 │ 	escapedItems.includes(item);
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert escapedItems to a Set.
+  
+    275 275 │   const checkGlobalThisArray = () => globalThisArray.includes(1);
+    276 276 │   
+    277     │ - const·escapedItems·=·["a\n",·"it\x27s",·"\\"];
+        277 │ + const·escapedItems·=·new·Set(["a\n",·"it\x27s",·"\\"]);
+    278 278 │   for (const item of escapedItems) {
+    279     │ - → escapedItems.includes(item);
+        279 │ + → escapedItems.has(item);
+    280 280 │   }
+    281 281 │   
+  
+
+```
+
+```
+invalid.js:283:7 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    282 │ // Parentheses end the optional chain.
+  > 283 │ const endedChain = (bar?.list).map((value) => value);
+        │       ^^^^^^^^^^
+    284 │ const checkEndedChain = (value) => endedChain.includes(value);
+    285 │ 
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert endedChain to a Set.
+  
+    281 281 │   
+    282 282 │   // Parentheses end the optional chain.
+    283     │ - const·endedChain·=·(bar?.list).map((value)·=>·value);
+    284     │ - const·checkEndedChain·=·(value)·=>·endedChain.includes(value);
+        283 │ + const·endedChain·=·new·Set((bar?.list).map((value)·=>·value));
+        284 │ + const·checkEndedChain·=·(value)·=>·endedChain.has(value);
+    285 285 │   
   
 
 ```

@@ -40,3 +40,16 @@ function checkCast() {
 		if (sliced.includes(c)) console.log(c);
 	}
 }
+
+const parenthesizedType: (string[]) = ["a"];
+const assertedItems = ["a" as const, "b" as const];
+for (const item of assertedItems) {
+	parenthesizedType.includes(item);
+	assertedItems.includes(item);
+}
+
+// The fix isn't offered because `ReadonlySet` refers to a local type.
+function localReadonlySet<ReadonlySet>(value: ReadonlySet) {
+	const list: readonly unknown[] = [1];
+	return () => list.includes(value);
+}

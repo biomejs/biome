@@ -35,6 +35,10 @@ const fromComputedLength = Array.from({ [length]: 5 }, (_, index) => index);
 const fromSize = Array.from({ size: 5 }, (_, index) => index);
 const unknownLength = Array(object.length);
 
+// Calculated numbers are not evaluated.
+const calculated = Array(2 + 3);
+const calculatedLength = Array.from({ length: 2 + 3 });
+
 function check() {
 	return (
 		literal.includes(1) ||
@@ -59,7 +63,9 @@ function check() {
 		fromObjectSpread.includes(1) ||
 		fromComputedLength.includes(1) ||
 		fromSize.includes(1) ||
-		unknownLength.includes(1)
+		unknownLength.includes(1) ||
+		calculated.includes(1) ||
+		calculatedLength.includes(1)
 	);
 }
 

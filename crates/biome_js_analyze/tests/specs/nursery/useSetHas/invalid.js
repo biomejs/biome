@@ -254,3 +254,31 @@ function localSet(Set) {
 	const withLocalSet = [1, 2, 3];
 	return () => withLocalSet.includes(1);
 }
+
+function varArray(other) {
+	var list = [1, 2, 3];
+	return () => list.includes(other);
+}
+
+// The fix isn't offered because the array is used inside its own value.
+const selfReference = items.map((item) => ({
+	onClick: () => selfReference.includes(item),
+}));
+
+const inRestParameter = [1, 2];
+function restParameter(...[value = inRestParameter.includes(1)]) {}
+
+const parenthesizedCallee = [1, 2];
+const checkParenthesizedCallee = () => (parenthesizedCallee.includes)(1);
+
+const globalThisArray = globalThis.Array.of(1, 2);
+const checkGlobalThisArray = () => globalThisArray.includes(1);
+
+const escapedItems = ["a\n", "it\x27s", "\\"];
+for (const item of escapedItems) {
+	escapedItems.includes(item);
+}
+
+// Parentheses end the optional chain.
+const endedChain = (bar?.list).map((value) => value);
+const checkEndedChain = (value) => endedChain.includes(value);
