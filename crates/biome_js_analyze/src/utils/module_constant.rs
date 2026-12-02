@@ -876,8 +876,7 @@ fn split_header_trivia(list: &JsSyntaxNode) -> Option<HeaderTrivia> {
     let first_item = list.first_child()?;
     let pieces = first_item
         .first_leading_trivia()
-        .map(|trivia| trivia.pieces().collect::<Vec<_>>())
-        .unwrap_or_default();
+        .map_or_default(|trivia| trivia.pieces().collect::<Vec<_>>());
     let split_index = if pieces.iter().any(|piece| piece.kind().is_comment()) {
         find_first_blank_line_index(&pieces)?
     } else {
