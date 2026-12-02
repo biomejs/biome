@@ -1318,6 +1318,18 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::String
                 | InferredTypeData::Symbol,
             ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
+            // An empty interface without `extends` accepts the same values as
+            // `{}`.
+            (
+                InferredTypeData::Interface(interface),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if interface.members(db).is_empty() && interface.extends(db).is_empty() => {
+                ArgumentMatchAction::Match
+            }
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)

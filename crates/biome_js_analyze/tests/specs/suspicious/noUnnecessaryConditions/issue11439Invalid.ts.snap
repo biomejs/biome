@@ -21,6 +21,13 @@ declare const callback: () => number | string;
 
 export const a3 = pick(callback)?.length;
 
+interface Empty {}
+
+declare function wrap(fn: () => Empty): string | undefined;
+declare function wrap(fn: () => null): string;
+
+export const a4 = wrap(() => null)?.length;
+
 ```
 
 # Diagnostics
@@ -86,6 +93,7 @@ issue11439Invalid.ts:16:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 16 │ export const a3 = pick(callback)?.length;
        │                   ^^^^^^^^^^^^^^
     17 │ 
+    18 │ interface Empty {}
   
   i Replace ?. with ..
   
@@ -94,6 +102,31 @@ issue11439Invalid.ts:16:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 16 │ export const a3 = pick(callback)?.length;
        │                                 ^^
     17 │ 
+    18 │ interface Empty {}
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:23:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    21 │ declare function wrap(fn: () => null): string;
+    22 │ 
+  > 23 │ export const a4 = wrap(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^
+    24 │ 
+  
+  i Replace ?. with ..
+  
+    21 │ declare function wrap(fn: () => null): string;
+    22 │ 
+  > 23 │ export const a4 = wrap(() => null)?.length;
+       │                                   ^^
+    24 │ 
   
   i The receiver is guaranteed to be non-nullish.
   

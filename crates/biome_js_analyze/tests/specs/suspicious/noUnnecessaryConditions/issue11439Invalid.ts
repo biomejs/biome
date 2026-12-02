@@ -14,3 +14,10 @@ declare function pick(fn: () => number | string): string;
 declare const callback: () => number | string;
 
 export const a3 = pick(callback)?.length;
+
+interface Empty {}
+
+declare function wrap(fn: () => Empty): string | undefined;
+declare function wrap(fn: () => null): string;
+
+export const a4 = wrap(() => null)?.length;
