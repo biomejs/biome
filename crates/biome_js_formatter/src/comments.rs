@@ -14,8 +14,8 @@ use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
     JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause,
-    JsFormalParameter, JsFunctionBody, JsIdentifierBinding, JsIdentifierExpression, JsIfStatement,
-    JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSyntaxKind, JsSyntaxNode,
+    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierBinding, JsIdentifierExpression,
+    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSyntaxKind, JsSyntaxNode,
     JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText, TsFunctionType,
     TsInterfaceDeclaration, TsMappedType,
 };
@@ -1161,6 +1161,25 @@ fn handle_for_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement
         } else {
             CommentPlacement::dangling(comment.enclosing_node().clone(), comment)
         }
+    }
+    // Keep comments that come after the last clause but before `)` inside the parentheses, as
+    // trailing comments of that clause. Attaching them to the body moves them after `)`, and an
+    // own-line comment there doesn't format the same way twice.
+    // ```javascript
+    // for (a; b; /* comment */) {}
+    // for (a; b;
+    //   // comment
+    // ) {}
+    // ```
+    else if let Some(for_statement) = JsForStatement::cast_ref(enclosing)
+        && let Some(preceding) = comment.preceding_node()
+        && let (Some(following), Ok(body)) = (comment.following_node(), for_statement.body())
+        && following == body.syntax()
+        && for_statement.r_paren_token().is_ok_and(|r_paren| {
+            comment.piece().text_range().end() <= r_paren.text_trimmed_range().start()
+        })
+    {
+        CommentPlacement::trailing(preceding.clone(), comment)
     } else {
         CommentPlacement::Default(comment)
     }
