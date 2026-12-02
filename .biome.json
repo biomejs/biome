@@ -24,6 +24,8 @@
       "**/.github/**",
       "plugins/*.js",
       "scripts/**",
+      "**/.agents/evals/**",
+      "**/.agents/skills/*/evals/*.ts",
       "!**/crates",
       "!!**/dist",
       "!**/packages/@biomejs/backend-jsonrpc/src/workspace.ts",

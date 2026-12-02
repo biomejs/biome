@@ -70,7 +70,7 @@
     "@biomejs/wasm-web": "workspace:*",
     "typescript": "5.9.3",
     "vite": "7.3.8",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@biomejs/wasm-bundler": "^2.6.9",
