@@ -12,6 +12,8 @@ Load `doc-comments` for `//`, `///`, and `//!` changes. Review only:
 
 Require prose only for an explicit requirement or a caller/implementor contract needed for correct behavior. Name the contract and resulting misuse; public visibility alone is insufficient.
 
+Report a contributor `///` that restates, case by case, what the body or the tests of its item already show.
+
 ## Rule and Assist Documentation
 
 For end-user rustdoc in `declare_lint_rule!` or `declare_assist_rule!`, load `lint-rule-development` and `doc-comments` for contracts, not style or process checks.
