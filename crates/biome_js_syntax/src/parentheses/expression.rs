@@ -173,8 +173,24 @@ impl NeedsParentheses for JsAssignmentExpression {
                     let mut child = Cow::Borrowed(&parent);
                     for ancestor in parent.ancestors().skip(1) {
                         match ancestor.kind() {
-                            JsSyntaxKind::JS_SEQUENCE_EXPRESSION
-                            | JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION => child = Cow::Owned(ancestor),
+                            JsSyntaxKind::JS_SEQUENCE_EXPRESSION => {
+                                // The assignment is in a nested sequence, as in
+                                // `for (a, (b = 1, c);;)`, not directly in the `for` head.
+                                let is_nested = child.kind()
+                                    == JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION
+                                    || JsSequenceExpression::cast_ref(&ancestor).is_some_and(
+                                        |sequence| {
+                                            sequence
+                                                .right()
+                                                .is_ok_and(|right| right.syntax() == child.as_ref())
+                                        },
+                                    );
+                                if is_nested {
+                                    return true;
+                                }
+                                child = Cow::Owned(ancestor);
+                            }
+                            JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION => child = Cow::Owned(ancestor),
                             _ => {
                                 let Some(for_statement) = JsForStatement::cast(ancestor) else {
                                     break;
@@ -566,19 +582,26 @@ impl NeedsParentheses for JsSequenceExpression {
         let Some(parent) = self.syntax().parent() else {
             return false;
         };
-        !matches!(
-            parent.kind(),
+        match parent.kind() {
             // The return and throw argument formatters add the parentheses themselves,
             // wrapping the sequence in an indented block.
-            JsSyntaxKind::JS_RETURN_STATEMENT |
-            JsSyntaxKind::JS_THROW_STATEMENT |
+            JsSyntaxKind::JS_RETURN_STATEMENT
+            | JsSyntaxKind::JS_THROW_STATEMENT
             // There's a precedence for writing `x++, y++`
-            JsSyntaxKind::JS_FOR_STATEMENT |
-            JsSyntaxKind::JS_EXPRESSION_STATEMENT |
-            JsSyntaxKind::JS_SEQUENCE_EXPRESSION  |
+            | JsSyntaxKind::JS_FOR_STATEMENT
             // Handled as part of the arrow function formatting
-            JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
-        )
+            | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+            | JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION => false,
+            // `a, b, c` parses as `(a, b), c`, so only a sequence on the right, as in
+            // `a, (b, c)`, keeps its parentheses.
+            JsSyntaxKind::JS_SEQUENCE_EXPRESSION => Self::cast(parent)
+                .is_some_and(|parent| {
+                    parent
+                        .right()
+                        .is_ok_and(|right| right.syntax() == self.syntax())
+                }),
+            _ => true,
+        }
     }
 }
 
