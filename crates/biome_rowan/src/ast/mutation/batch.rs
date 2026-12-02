@@ -3,7 +3,11 @@ use crate::syntax::SyntaxKind;
 use crate::{AstNode, Language, SyntaxElement, SyntaxNode, SyntaxSlot, SyntaxToken};
 use biome_text_edit::{TextEdit, TextEditBuilder};
 use biome_text_size::{TextRange, TextSize};
-use std::{cmp, collections::BinaryHeap};
+use std::{
+    cmp,
+    collections::BinaryHeap,
+    iter::{empty, once},
+};
 
 pub trait BatchMutationExt<L>: AstNode<Language = L>
 where
