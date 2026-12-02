@@ -2,7 +2,7 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsBindingPattern, AnyJsExpression, AnyJsObjectMember, JsCallArgumentList, JsCatchClause,
+    AnyJsBindingPattern, AnyJsExpression, AnyJsObjectMember, JsCatchClause,
     JsIdentifierBinding, JsReferenceIdentifier, JsThrowStatement, global_identifier,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange};
@@ -187,24 +187,21 @@ impl Rule for UseErrorCause {
                     };
                     let args = arguments.args();
 
-                    let Some(options_position) = new_expression
+                    let options_position = new_expression
                         .callee()
                         .ok()
-                        .and_then(|callee| builtin_error_options_position(callee, model))
-                        .or_else(|| custom_error_options_position(&args))
-                    else {
-                        return Some(State::WithoutCause(throw_statement.range()));
-                    };
-
-                    let Some(Ok(options_arg)) = args.iter().nth(options_position) else {
-                        return Some(State::WithoutCause(throw_statement.range()));
-                    };
-                    let Some(expr) = options_arg.as_any_js_expression() else {
-                        return Some(State::WithoutCause(throw_statement.range()));
-                    };
-                    let Some(obj_expr) = expr.as_js_object_expression() else {
-                        return Some(State::WithoutCause(throw_statement.range()));
-                    };
+                        .and_then(|callee| builtin_error_options_position(callee, model));
+                    let mut shadowed_cause = None;
+                    for (position, arg) in args.iter().enumerate() {
+                        if options_position.is_some_and(|expected| position != expected) {
+                            continue;
+                        }
+                        let Some(obj_expr) = arg.ok().and_then(|arg| {
+                            arg.as_any_js_expression()
+                                .and_then(|expr| expr.clone().omit_parentheses().as_js_object_expression().cloned())
+                        }) else {
+                            continue;
+                        };
 
                     for member in obj_expr.members().iter().flatten() {
                         match member {
@@ -223,7 +220,7 @@ impl Rule for UseErrorCause {
                                     ) {
                                         CauseValueCheckResult::Correct => return None,
                                         CauseValueCheckResult::Shadowed => {
-                                            return Some(State::ShadowedCause {
+                                            shadowed_cause = Some(State::ShadowedCause {
                                                 cause_range: value.range(),
                                                 catch_binding_range: identifier_binding.range(),
                                             });
@@ -248,7 +245,7 @@ impl Rule for UseErrorCause {
                                     ) {
                                         CauseValueCheckResult::Correct => return None,
                                         CauseValueCheckResult::Shadowed => {
-                                            return Some(State::ShadowedCause {
+                                            shadowed_cause = Some(State::ShadowedCause {
                                                 cause_range: cause_reference.range(),
                                                 catch_binding_range: identifier_binding.range(),
                                             });
@@ -262,9 +259,10 @@ impl Rule for UseErrorCause {
                             _ => {}
                         }
                     }
+                    }
 
                     // If no valid cause was found after checking all members, it's a violation.
-                    Some(State::WithoutCause(throw_statement.range()))
+                    shadowed_cause.or(Some(State::WithoutCause(throw_statement.range())))
                 }
                 AnyJsBindingPattern::JsArrayBindingPattern(_)
                 | AnyJsBindingPattern::JsObjectBindingPattern(_) => {
@@ -379,22 +377,6 @@ fn builtin_error_options_position(
         "AggregateError" => Some(2),
         _ => None,
     }
-}
-
-/// Returns the index of the options argument of a constructor with an unknown signature: the
-/// second argument when it is an object literal, otherwise the last argument. Returns `None`
-/// when there are fewer than two arguments.
-fn custom_error_options_position(args: &JsCallArgumentList) -> Option<usize> {
-    if args.len() < 2 {
-        return None;
-    }
-    let second_is_object = args.iter().nth(1).is_some_and(|arg| {
-        arg.is_ok_and(|arg| {
-            arg.as_any_js_expression()
-                .is_some_and(|expr| expr.as_js_object_expression().is_some())
-        })
-    });
-    Some(if second_is_object { 1 } else { args.len() - 1 })
 }
 
 fn is_cause_value_correct_error(

@@ -1,5 +1,23 @@
 // should not generate diagnostics
 
+try {
+	doSomething();
+} catch (error) {
+	throw new CustomError("code1", "extra description", { cause: error });
+}
+
+try {
+	doSomething();
+} catch (err) {
+	throw new CustomError({ cause: err });
+}
+
+try {
+	doSomething();
+} catch (err) {
+	throw new CustomError("message", { unrelated: true }, { cause: err }, "code");
+}
+
 class ErrorWithCode extends Error {
 	constructor(message, code, options) {
 		super(message, options);
