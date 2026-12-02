@@ -65,8 +65,6 @@ impl ParseSeparatedList for LayerReferenceList {
     }
 
     fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        // `LayerNameList` stops at `)` (it also parses `layer(...)` in `@import`),
-        // so a stray `)` here must end this list too.
         p.at_ts(LAYER_REFERENCE_LIST_END_SET) || p.at(T![')'])
     }
 
