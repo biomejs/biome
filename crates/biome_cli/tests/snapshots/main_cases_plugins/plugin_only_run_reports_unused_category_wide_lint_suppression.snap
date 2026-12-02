@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome lint '<TEMP_DIR>/plugin_only_run_reports_unused_category_wide_lint_suppression/test.js'
+```
+
 ## `biome.json`
 
 ```json

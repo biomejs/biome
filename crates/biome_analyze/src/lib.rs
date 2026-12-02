@@ -77,7 +77,6 @@ use biome_rowan::{
     SyntaxToken, TextRange, TextSize, TokenAtOffset, TriviaPieceKind, WalkEvent,
 };
 use biome_suppression::{Suppression as ParsedSuppression, SuppressionKind};
-use rustc_hash::FxHashSet;
 pub use suppression::{Suppression, SuppressionComment};
 pub use suppression_action::{ApplySuppression, SuppressionAction};
 

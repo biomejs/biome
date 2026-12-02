@@ -56,9 +56,8 @@ use biome_analyze::options::JsxRuntime;
 use biome_analyze::{
     ActionCategory, ActionFilter, AnalyzerAction, AnalyzerDiagnostic, AnalyzerOptions,
     AnalyzerPluginVec, AnalyzerSignal, ControlFlow, EmbeddedSignalInspector, FixKind,
-    GroupCategory, Never, PLUGIN_GROUP,
-    Queryable, RegistryVisitor, Rule, RuleCategories, RuleCategory, RuleError, RuleFilter,
-    RuleExecutionContext, RuleGroup, SnippetAnalyzer,
+    GroupCategory, Never, PLUGIN_GROUP, Queryable, RegistryVisitor, Rule, RuleCategories,
+    RuleCategory, RuleError, RuleExecutionContext, RuleFilter, RuleGroup, SnippetAnalyzer,
 };
 use biome_configuration::Rules;
 use biome_configuration::analyzer::assist::Actions;
