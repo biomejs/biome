@@ -13,7 +13,9 @@ use biome_parser::{TokenSet, token_set};
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, Direction, SyntaxKindSet};
 use biome_rule_options::no_object_constructor::NoObjectConstructorOptions;
 
-use crate::{JsRuleAction, services::semantic::Semantic};
+use crate::{
+    JsRuleAction, ast_utils::replace_with_preceding_semicolon, services::semantic::Semantic,
+};
 
 declare_lint_rule! {
     /// Disallow calling `Object` without arguments to create an empty object.
@@ -141,28 +143,13 @@ impl Rule for NoObjectConstructor {
 
         let mut mutation = ctx.root().begin();
         if let Some(statement) = statement.filter(needs_preceding_semicolon) {
-            // `foo\n({})` is parsed as `foo({})`, so we insert an empty statement
-            // between the previous statement and the replaced one.
-            let leading_trivia = first_token.leading_trivia().pieces();
-            let trailing_trivia = node.syntax().last_trailing_trivia()?.pieces();
-            let replacement = replacement.append_trivia_pieces(trailing_trivia)?;
-            let new_statement = statement.syntax().clone().replace_child(
-                node.syntax().clone().into(),
-                replacement.into_syntax().into(),
+            // `foo\n({})` is parsed as `foo({})`.
+            replace_with_preceding_semicolon(
+                &mut mutation,
+                &statement,
+                &AnyJsExpression::from(node.clone()),
+                replacement,
             )?;
-            let semicolon = make::js_empty_statement(
-                make::token(T![;]).with_leading_trivia_pieces(leading_trivia),
-            );
-            let list = statement.syntax().parent()?;
-            let index = statement.syntax().index();
-            let new_list = list.clone().splice_slots(
-                index..=index,
-                [
-                    Some(semicolon.into_syntax().into()),
-                    Some(new_statement.into()),
-                ],
-            );
-            mutation.replace_element_discard_trivia(list.into(), new_list.into());
         } else {
             mutation.replace_node(AnyJsExpression::from(node.clone()), replacement);
         }
