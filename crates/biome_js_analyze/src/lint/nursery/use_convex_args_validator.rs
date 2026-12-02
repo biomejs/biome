@@ -114,7 +114,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseConvexArgsValidator {
-        version: "next",
+        version: "2.6.10",
         name: "useConvexArgsValidator",
         language: "js",
         sources: &[RuleSource::EslintConvex("require-args-validator").same()],

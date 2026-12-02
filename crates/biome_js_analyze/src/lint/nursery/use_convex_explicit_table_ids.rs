@@ -53,7 +53,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseConvexExplicitTableIds {
-        version: "next",
+        version: "2.6.10",
         name: "useConvexExplicitTableIds",
         language: "js",
         sources: &[RuleSource::EslintConvex("explicit-table-ids").inspired()],

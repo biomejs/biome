@@ -56,7 +56,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoNegatedComparison {
-        version: "next",
+        version: "2.6.10",
         name: "noNegatedComparison",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("no-negated-comparison").same()],
