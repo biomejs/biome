@@ -230,7 +230,10 @@ where
         .filter(|p| p.language() == PluginTargetLanguage::Css)
         .cloned()
         .collect();
-    let has_plugin_visitor = filter.match_plugins() && !css_plugins.is_empty();
+    let has_plugin_visitor = filter.match_plugins()
+        && css_plugins
+            .iter()
+            .any(|plugin| plugin.applies_to_file(&options.file_path));
     if has_plugin_visitor {
         registry.enable_category(RuleCategory::Lint);
     }

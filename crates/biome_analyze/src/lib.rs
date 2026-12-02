@@ -73,8 +73,8 @@ pub use crate::visitor::{
 };
 use biome_diagnostics::{Applicability, Diagnostic, DiagnosticExt, category};
 use biome_rowan::{
-    AstNode, BatchMutation, BorrowedToken, Language, SyntaxKind as _, SyntaxKindSet, SyntaxNode,
-    SyntaxToken, TextRange, TextSize, TokenAtOffset, TriviaPieceKind, WalkEvent,
+    AstNode, BatchMutation, BorrowedToken, Direction, Language, SyntaxKind as _, SyntaxKindSet,
+    SyntaxNode, SyntaxToken, TextRange, TextSize, TokenAtOffset, TriviaPieceKind, WalkEvent,
 };
 use biome_suppression::{Suppression as ParsedSuppression, SuppressionKind};
 pub use suppression::{Suppression, SuppressionComment};
@@ -310,6 +310,26 @@ where
                 })
         };
 
+        let comment_is_protected = |comment_span| {
+            suppressions
+                .invalid_suppression_comments
+                .contains(&comment_span)
+                || suppressions.line_suppressions.iter().any(|other| {
+                    other.comment_span == comment_span
+                        && (other.did_suppress_signal
+                            || other.already_suppressed.is_some()
+                            || other.suppress_all_plugins
+                            || !other.suppressed_plugins.is_empty()
+                            || is_inactive_suppression(other))
+                })
+        };
+        let removable_comment_spans: FxHashSet<_> = suppressions
+            .line_suppressions
+            .iter()
+            .map(|suppression| suppression.comment_span)
+            .filter(|comment_span| !comment_is_protected(*comment_span))
+            .collect();
+
         for suppression in &suppressions.line_suppressions {
             if is_inactive_suppression(suppression) {
                 continue;
@@ -321,20 +341,26 @@ where
 
             let comment_span = suppression.comment_span;
             let already_suppressed = suppression.already_suppressed;
-            let has_protected_suppression = suppressions
-                .invalid_suppression_comments
-                .contains(&comment_span)
-                || suppressions.line_suppressions.iter().any(|other| {
-                    if other.comment_span != comment_span {
-                        return false;
-                    }
-
-                    other.did_suppress_signal
-                        || other.already_suppressed.is_some()
-                        || other.suppress_all_plugins
-                        || !other.suppressed_plugins.is_empty()
-                        || is_inactive_suppression(other)
-                });
+            let has_protected_suppression = comment_is_protected(comment_span);
+            let comment_spans = if has_protected_suppression {
+                Vec::new()
+            } else {
+                root.preorder_tokens(Direction::Next)
+                    .find_map(|token| {
+                        let comment_spans = token
+                            .leading_trivia()
+                            .pieces()
+                            .chain(token.trailing_trivia().pieces())
+                            .filter(|piece| piece.kind() != TriviaPieceKind::MultiLineComment)
+                            .map(|piece| piece.text_range())
+                            .filter(|span| removable_comment_spans.contains(span))
+                            .collect::<Vec<_>>();
+                        comment_spans
+                            .contains(&comment_span)
+                            .then_some(comment_spans)
+                    })
+                    .unwrap_or_else(|| vec![comment_span])
+            };
             let signal = DiagnosticSignal::new(move || {
                 if let Some(range) = already_suppressed {
                     AnalyzerSuppressionDiagnostic::new(
@@ -356,13 +382,20 @@ where
             .with_action({
                 let root = root.clone();
                 let suppression_action = suppression_action.as_ref();
+                let comment_spans = comment_spans.clone();
                 move || {
                     if already_suppressed.is_some() || has_protected_suppression {
                         return None;
                     }
 
                     let mut mutation = BatchMutation::new(root.clone());
-                    if !suppression_action.remove_unused_suppression(&mut mutation, comment_span) {
+                    let removed = if comment_spans.len() == 1 {
+                        suppression_action.remove_unused_suppression(&mut mutation, comment_span)
+                    } else {
+                        suppression_action
+                            .remove_unused_suppressions(&mut mutation, &comment_spans)
+                    };
+                    if !removed {
                         return None;
                     }
 

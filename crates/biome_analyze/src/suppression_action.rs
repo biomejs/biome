@@ -119,39 +119,58 @@ pub trait SuppressionAction {
         mutation: &mut BatchMutation<Self::Language>,
         comment_span: TextRange,
     ) -> bool {
+        self.remove_unused_suppressions(mutation, &[comment_span])
+    }
+
+    /// Removes single-line comment trivia pieces associated with unused suppressions from one token.
+    ///
+    /// Returns `false` when the comments are not all in one token or any comment
+    /// contains multiple lines.
+    fn remove_unused_suppressions(
+        &self,
+        mutation: &mut BatchMutation<Self::Language>,
+        comment_spans: &[TextRange],
+    ) -> bool {
+        if comment_spans.is_empty() {
+            return false;
+        }
+
         let Some(token) = mutation
             .root()
             .preorder_tokens(Direction::Next)
             .find(|token| {
-                token
-                    .leading_trivia()
-                    .pieces()
-                    .chain(token.trailing_trivia().pieces())
-                    .any(|piece| piece.text_range() == comment_span)
+                comment_spans.iter().all(|comment_span| {
+                    token
+                        .leading_trivia()
+                        .pieces()
+                        .chain(token.trailing_trivia().pieces())
+                        .any(|piece| piece.text_range() == *comment_span)
+                })
             })
         else {
             return false;
         };
 
-        let is_multiline_comment = token
-            .leading_trivia()
-            .pieces()
-            .chain(token.trailing_trivia().pieces())
-            .find(|piece| piece.text_range() == comment_span)
-            .is_some_and(|piece| piece.kind() == TriviaPieceKind::MultiLineComment);
-        if is_multiline_comment {
+        if comment_spans.iter().any(|comment_span| {
+            token
+                .leading_trivia()
+                .pieces()
+                .chain(token.trailing_trivia().pieces())
+                .find(|piece| piece.text_range() == *comment_span)
+                .is_some_and(|piece| piece.kind() == TriviaPieceKind::MultiLineComment)
+        }) {
             return false;
         }
 
         let leading_trivia = token
             .leading_trivia()
             .pieces()
-            .filter(|piece| piece.text_range() != comment_span)
+            .filter(|piece| !comment_spans.contains(&piece.text_range()))
             .collect::<Vec<_>>();
         let trailing_trivia = token
             .trailing_trivia()
             .pieces()
-            .filter(|piece| piece.text_range() != comment_span)
+            .filter(|piece| !comment_spans.contains(&piece.text_range()))
             .collect::<Vec<_>>();
 
         let new_token = token

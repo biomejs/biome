@@ -2,4 +2,4 @@
 "@biomejs/biome": patch
 ---
 
-Unused suppression fixes now remove only comments reported by `suppressions/unused`, preserve recognized suppressions for rules that are not enabled by default, and remove suppressions for rules explicitly disabled in the configuration.
+Unused suppression fixes remove only comments reported by `suppressions/unused`. They preserve recognized suppressions for non-default rules only when the rule is neither enabled for the current analysis nor explicitly disabled in configuration; suppressions for rules in either state are removed when reported unused.
