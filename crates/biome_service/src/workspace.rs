@@ -1418,7 +1418,7 @@ pub enum ImportedSymbol {
 impl ImportedSymbol {
     /// Returns the name of the export that the import binds, such as
     /// `default` for a default import, or `None` for the whole module.
-    #[cfg(all(feature = "module_graph", feature = "lang_js"))]
+    #[cfg(feature = "module_graph")]
     pub(crate) fn export_name(&self) -> Option<&str> {
         match self {
             Self::Named(name) => Some(name),

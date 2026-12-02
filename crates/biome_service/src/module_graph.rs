@@ -11,22 +11,21 @@ pub(crate) use biome_module_graph::{
     ModuleDb, ModuleDependencies, ModuleInfo, ModuleInfoKind, module_dependencies,
 };
 
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use crate::db::WorkspaceDb;
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use biome_languages::DocumentFileSource;
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use biome_module_graph::{
     ImportSymbol, JsExport, JsExportedSymbolLookup, JsOwnExport, ResolutionMode,
     SymbolFromModuleInfo, find_js_exported_symbol, resolve_specifier,
 };
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use biome_rowan::TextRange;
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use camino::Utf8Path;
-#[cfg(any(not(feature = "module_graph"), feature = "lang_js"))]
 use camino::Utf8PathBuf;
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 use rustc_hash::FxHashSet;
 
 #[cfg(not(feature = "module_graph"))]
@@ -46,7 +45,7 @@ pub struct SerializedModuleInfo {}
 /// none resolves to the JavaScript that runs, such as the `main` file of a
 /// package without type declarations, which the module graph doesn't
 /// resolve.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 pub(crate) fn resolve_import_path<'db>(
     db: &'db WorkspaceDb,
     importer: &Utf8Path,
@@ -73,7 +72,7 @@ pub(crate) fn resolve_import_path<'db>(
 /// Returns the path of the file that `specifier` resolves to from
 /// `directory` with [ResolutionMode::JavaScriptRuntime], which finds the
 /// JavaScript of a package without type declarations.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 fn resolve_runtime_path<'db>(
     db: &'db WorkspaceDb,
     directory: &Utf8Path,
@@ -85,7 +84,7 @@ fn resolve_runtime_path<'db>(
 }
 
 /// Where [find_exported_declaration] finds the declaration of an export.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 #[derive(Debug)]
 pub(crate) enum ExportedDeclaration {
     /// The export is declared at this range of this file.
@@ -111,7 +110,7 @@ pub(crate) enum ExportedDeclaration {
 /// name, a declaration that one of them leads to wins over a file that
 /// another one needs, and the lookup needs that file only when none of them
 /// leads to a declaration.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 pub(crate) fn find_exported_declaration(
     db: &WorkspaceDb,
     path: &Utf8Path,
@@ -211,7 +210,7 @@ pub(crate) fn find_exported_declaration(
 ///
 /// The cache keeps the info of the 64 files read most recently. Reading an
 /// evicted one collects it again from the parse.
-#[cfg(all(feature = "module_graph", feature = "lang_js"))]
+#[cfg(feature = "module_graph")]
 #[salsa::tracked(returns(ref), no_eq, lru = 64)]
 fn inspected_module_info(
     db: &dyn biome_languages::LanguageDb,
