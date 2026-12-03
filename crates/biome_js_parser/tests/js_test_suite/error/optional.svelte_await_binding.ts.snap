@@ -1,0 +1,59 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```ts
+value?: Response
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsBogusBinding {
+        items: [
+            IDENT@0..5 "value" [] [],
+            QUESTION@5..6 "?" [] [],
+            COLON@6..8 ":" [] [Whitespace(" ")],
+            IDENT@8..16 "Response" [] [],
+        ],
+    },
+    type_annotation: missing (optional),
+    eof_token: EOF@16..17 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..17
+  0: JS_BOGUS_BINDING@0..16
+    0: IDENT@0..5 "value" [] []
+    1: QUESTION@5..6 "?" [] []
+    2: COLON@6..8 ":" [] [Whitespace(" ")]
+    3: IDENT@8..16 "Response" [] []
+  1: (empty)
+  2: EOF@16..17 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+optional.svelte_await_binding.ts:1:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Template expressions can only contain a single expression
+  
+  > 1 │ value?: Response
+      │      ^
+    2 │ 
+  
+  i Remove the extra code or split into multiple template expressions.
+  
+```

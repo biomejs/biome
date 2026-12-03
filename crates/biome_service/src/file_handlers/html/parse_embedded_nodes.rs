@@ -8,8 +8,8 @@ use crate::file_handlers::{DocumentFileSource, ParseEmbedResult, ParseEmbeddedPa
 use biome_css_parser::{CssModulesKind, parse_css_with_offset_and_cache};
 use biome_css_syntax::{AnyCssRoot, CssFunction, CssLanguage, CssString};
 use biome_html_syntax::{
-    AnyAstroDirective, AnySvelteBlock, AnySvelteBlockItem, AnySvelteDirective,
-    AnySvelteDirectiveInitializerClause, AstroEmbeddedContent, HtmlAttribute,
+    AnyAstroDirective, AnySvelteAwaitClauses, AnySvelteBlock, AnySvelteBlockItem,
+    AnySvelteDirective, AnySvelteDirectiveInitializerClause, AstroEmbeddedContent, HtmlAttribute,
     HtmlAttributeInitializerClause, HtmlAttributeSingleTextExpression, HtmlDoubleTextExpression,
     HtmlElement, HtmlRoot, HtmlSingleTextExpression, HtmlSpreadAttribute, HtmlTextExpression,
     SvelteAttachAttribute, SvelteName, VueDirective, VueVBindShorthandDirective,
@@ -515,13 +515,43 @@ fn parse_svelte_blocks(
 
         match &svelte_block {
             AnySvelteBlock::SvelteAwaitBlock(await_block) => {
-                if let Ok(opening_block) = await_block.opening_block()
-                    && let Ok(expression) = opening_block.expression()
-                    && let Some(candidate) =
-                        build_svelte_text_expression_candidate(&expression, &svelte_block)
-                {
+                let mut candidates = Vec::new();
+                if let Ok(opening_block) = await_block.opening_block() {
+                    if let Ok(expression) = opening_block.expression() {
+                        candidates.extend(build_svelte_text_expression_candidate(
+                            &expression,
+                            &svelte_block,
+                        ));
+                    }
+                    let opening_name = opening_block
+                        .then_clause()
+                        .and_then(|clause| clause.name())
+                        .or_else(|| {
+                            opening_block
+                                .catch_clause()
+                                .and_then(|clause| clause.name())
+                        });
+                    candidates.extend(opening_name.as_ref().and_then(|name| {
+                        build_svelte_binding_candidate(name, SvelteBlockKind::AwaitBinding)
+                    }));
+                }
+                for clause in await_block.clauses() {
+                    let name = match clause {
+                        AnySvelteAwaitClauses::SvelteAwaitThenBlock(then_block) => {
+                            then_block.name()
+                        }
+                        AnySvelteAwaitClauses::SvelteAwaitCatchBlock(catch_block) => {
+                            catch_block.name()
+                        }
+                        AnySvelteAwaitClauses::SvelteBogusBlock(_) => None,
+                    };
+                    candidates.extend(name.as_ref().and_then(|name| {
+                        build_svelte_binding_candidate(name, SvelteBlockKind::AwaitBinding)
+                    }));
+                }
+                for candidate in &candidates {
                     ctx.parse_and_push(
-                        &candidate,
+                        candidate,
                         &doc_file_source,
                         Some(embedded_file_source),
                         nodes,
@@ -585,7 +615,8 @@ fn parse_svelte_blocks(
                     if let Some(AnySvelteBlockItem::SvelteEachBindingClause(binding)) =
                         opening_block.item()
                         && let Ok(clause) = binding.clause()
-                        && let Some(candidate) = build_svelte_each_binding_candidate(&clause)
+                        && let Some(candidate) =
+                            build_svelte_binding_candidate(&clause, SvelteBlockKind::EachBinding)
                     {
                         ctx.parse_and_push(
                             &candidate,
@@ -798,7 +829,13 @@ fn build_svelte_name_candidate(svelte_name: &SvelteName) -> Option<EmbedCandidat
     })
 }
 
-fn build_svelte_each_binding_candidate(expression: &HtmlTextExpression) -> Option<EmbedCandidate> {
+/// Builds the candidate for a binding that a Svelte block declares, such as
+/// the clause after `as` in an each block or the name after `then` in an await
+/// block.
+fn build_svelte_binding_candidate(
+    expression: &HtmlTextExpression,
+    kind: SvelteBlockKind,
+) -> Option<EmbedCandidate> {
     let content_token = expression.html_literal_token().ok()?;
     Some(EmbedCandidate::TextExpression {
         content: EmbedContent {
@@ -807,7 +844,7 @@ fn build_svelte_each_binding_candidate(expression: &HtmlTextExpression) -> Optio
             content_offset: content_token.text_range().start(),
             text: content_token.token_text(),
         },
-        block_kind: EmbedBlockKind::Svelte(SvelteBlockKind::EachBinding),
+        block_kind: EmbedBlockKind::Svelte(kind),
     })
 }
 
@@ -1280,6 +1317,9 @@ fn parse_matched_embed(
                             }
                             EmbedBlockKind::Svelte(SvelteBlockKind::EachBinding) => {
                                 SvelteEmbeddingKind::EachBinding
+                            }
+                            EmbedBlockKind::Svelte(SvelteBlockKind::AwaitBinding) => {
+                                SvelteEmbeddingKind::AwaitBinding
                             }
                             EmbedBlockKind::Svelte(SvelteBlockKind::Const) => {
                                 SvelteEmbeddingKind::LegacyConst

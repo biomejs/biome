@@ -156,6 +156,8 @@ fn declares_names(host: SnippetHost) -> bool {
         SnippetHost::Script(_)
             | SnippetHost::Generics(_)
             | SnippetHost::EachBinding
+            | SnippetHost::AwaitValue
+            | SnippetHost::AwaitError
             | SnippetHost::SnippetSignature
             | SnippetHost::Declaration
     )

@@ -209,6 +209,15 @@ fn svelte_each_binding_diagnostic_uses_host_range() {
 }
 
 #[test]
+fn svelte_await_binding_diagnostics_use_host_ranges() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_diagnostic_text(FILE_PATH, "{#await p then value = a}{/await}", "=");
+    assert_diagnostic_text(FILE_PATH, "{#await p}{:then value, index}{/await}", ",");
+    assert_diagnostic_text(FILE_PATH, "{#await p}{:catch error?}{/await}", "?");
+}
+
+#[test]
 fn vue_v_on_accepts_inline_statements_and_expression_handlers() {
     // Mirrors Vue's v-on handler cases:
     // https://github.com/vuejs/core/blob/86ad0764fd9f7b01cef75b4fc941b03419306bf8/packages/compiler-core/__tests__/transforms/vOn.spec.ts#L148-L161

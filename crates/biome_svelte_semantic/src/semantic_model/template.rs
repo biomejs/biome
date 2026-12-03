@@ -16,7 +16,7 @@ use biome_html_syntax::{
     HtmlSingleTextExpression, HtmlSyntaxNode, HtmlSyntaxToken, HtmlTextExpression,
     SvelteDirectiveValue,
 };
-use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TextSize, TokenText};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TokenText};
 use rustc_hash::FxHashMap;
 
 /// The scopes that exist in every component.
@@ -350,26 +350,26 @@ impl TemplateVisitor<'_> {
                     // the promise resolves, `{#await promise catch error}`
                     // once it rejects, and `{#await promise}` while it is
                     // pending.
-                    let (name, kind) = if let Some(clause) = opening.then_clause() {
-                        (clause.name(), SymbolKind::AwaitValue)
+                    let (name, host) = if let Some(clause) = opening.then_clause() {
+                        (clause.name(), SnippetHost::AwaitValue)
                     } else if let Some(clause) = opening.catch_clause() {
-                        (clause.name(), SymbolKind::AwaitError)
+                        (clause.name(), SnippetHost::AwaitError)
                     } else {
-                        (None, SymbolKind::AwaitValue)
+                        (None, SnippetHost::AwaitValue)
                     };
                     let branch = self.builder.add_scope(ScopeKind::Branch, Some(scope));
                     if let Some(name) = name {
-                        self.declare_await_name(&name, kind, branch);
+                        self.expect(&name, host, branch);
                     }
                     self.visit_children(opening.children().syntax(), branch, false);
                 }
                 for clause in await_block.clauses() {
-                    let (name, kind, children) = match clause {
+                    let (name, host, children) = match clause {
                         AnySvelteAwaitClauses::SvelteAwaitThenBlock(then) => {
-                            (then.name(), SymbolKind::AwaitValue, then.children())
+                            (then.name(), SnippetHost::AwaitValue, then.children())
                         }
                         AnySvelteAwaitClauses::SvelteAwaitCatchBlock(catch) => {
-                            (catch.name(), SymbolKind::AwaitError, catch.children())
+                            (catch.name(), SnippetHost::AwaitError, catch.children())
                         }
                         AnySvelteAwaitClauses::SvelteBogusBlock(bogus) => {
                             self.expect_all(bogus.syntax(), scope);
@@ -378,7 +378,7 @@ impl TemplateVisitor<'_> {
                     };
                     let branch = self.builder.add_scope(ScopeKind::Branch, Some(scope));
                     if let Some(name) = name {
-                        self.declare_await_name(&name, kind, branch);
+                        self.expect(&name, host, branch);
                     }
                     self.visit_children(children.syntax(), branch, false);
                 }
@@ -465,43 +465,6 @@ impl TemplateVisitor<'_> {
             declares_type: false,
             declares_namespace: false,
         });
-    }
-
-    /// Declares the name after `then` or `catch`, which the host keeps as text.
-    ///
-    /// A single identifier is declared directly. Any other pattern opens the
-    /// branch, because its names cannot be enumerated without parsing it, and
-    /// every identifier-like word in it becomes an unknowable reference, so
-    /// that a default value such as `fallback` in `{ data = fallback }` keeps
-    /// the declaration it refers to from being reported as unused.
-    fn declare_await_name(&mut self, name: &HtmlTextExpression, kind: SymbolKind, branch: ScopeId) {
-        let Ok(token) = name.html_literal_token() else {
-            return;
-        };
-        let text = token.text_trimmed();
-        if text.is_empty() {
-            return;
-        }
-        if is_identifier(text) {
-            self.declare_markup_name(&token, kind, branch);
-            return;
-        }
-        self.builder
-            .open(branch, Namespace::Value, OpenReason::Unparsed);
-        let start = token.text_trimmed_range().start();
-        for (offset, word) in identifier_words(text) {
-            let range = TextRange::at(
-                start + TextSize::from(offset),
-                TextSize::from(word.len() as u32),
-            );
-            self.template.markup_refs.push(MarkupRef {
-                name: super::builder::synthetic_name(word),
-                range,
-                site: RefSite::Pattern,
-                access: Access::Read,
-                scope: branch,
-            });
-        }
     }
 }
 
@@ -612,38 +575,4 @@ pub(crate) fn is_identifier(text: &str) -> bool {
         .next()
         .is_some_and(|first| first == '_' || first == '$' || first.is_alphabetic())
         && chars.all(|char| char == '_' || char == '$' || char.is_alphanumeric())
-}
-
-/// Returns each identifier-like word in `text` with its byte offset, skipping
-/// words that follow a `.` and are therefore property names.
-fn identifier_words(text: &str) -> impl Iterator<Item = (u32, &str)> {
-    let mut words = Vec::new();
-    let mut start = None;
-    let mut previous = None;
-    let mut before_word = None;
-    for (index, char) in text.char_indices() {
-        let continues = char == '_' || char == '$' || char.is_alphanumeric();
-        match start {
-            Some(_) if continues => {}
-            Some(word_start) => {
-                words.push((word_start, index, before_word));
-                start = None;
-            }
-            None if continues && !char.is_ascii_digit() => {
-                start = Some(index);
-                before_word = previous;
-            }
-            None => {}
-        }
-        if !char.is_whitespace() {
-            previous = Some(char);
-        }
-    }
-    if let Some(word_start) = start {
-        words.push((word_start, text.len(), before_word));
-    }
-    words
-        .into_iter()
-        .filter(|(_, _, before)| *before != Some('.'))
-        .map(move |(start, end, _)| (start as u32, &text[start..end]))
 }
