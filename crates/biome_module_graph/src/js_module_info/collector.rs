@@ -5,10 +5,11 @@ use std::{borrow::Cow, sync::Arc};
 use biome_js_semantic::{Reference, ScopeId, SemanticModel, TsBindingReference};
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsCombinedSpecifier, AnyJsDeclaration,
-    AnyJsExportClause, AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsImportClause,
-    JsArrowFunctionExpression, JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter,
-    JsLanguage, JsRestParameter, JsSyntaxKind, JsSyntaxNode, JsVariableDeclaration, TsInferType,
-    TsMappedType, TsModuleBlock, TsModuleDeclaration, TsTypeParameter, inner_string_text,
+    AnyJsExportClause, AnyJsExportDefaultDeclaration, AnyJsExportNamedSpecifier, AnyJsExpression,
+    AnyJsImportClause, AnyTsModuleName, JsArrowFunctionExpression, JsAssignmentExpression,
+    JsForVariableDeclaration, JsFormalParameter, JsLanguage, JsRestParameter, JsSyntaxKind,
+    JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType, TsModuleBlock,
+    TsModuleDeclaration, TsTypeParameter, inner_string_text,
 };
 use biome_js_type_info::{
     FunctionParameter, FunctionParameterBinding, GenericTypeParameter, RawTypeCollector,
@@ -675,41 +676,70 @@ impl JsModuleInfoCollector {
         else {
             return;
         };
-        let Ok(body) = declaration.body() else {
-            return;
-        };
 
-        // Members of an ambient namespace (`declare namespace`, or any
-        // namespace in a declaration file) are exported implicitly, unless the
-        // body has an export declaration such as `export {}`. Otherwise, only
-        // members with an `export` modifier are exported.
-        let exports_all_members = (self.is_definition_file
-            || is_in_ambient_context(declaration.syntax()))
-            && !has_export_declaration(&body);
+        // A namespace may be declared in several blocks, which TypeScript
+        // merges. For each block, members of an ambient namespace
+        // (`declare namespace`, or any namespace in a declaration file) are
+        // exported implicitly, unless the block has an export declaration such
+        // as `export {}`. Otherwise, only members with an `export` modifier
+        // are exported.
+        let bodies: Vec<(TsModuleBlock, bool)> = merged_namespace_declarations(&declaration)
+            .into_iter()
+            .filter_map(|declaration| {
+                let body = declaration.body().ok()?;
+                let exports_all_members = (self.is_definition_file
+                    || is_in_ambient_context(declaration.syntax()))
+                    && !has_export_declaration(&body);
+                Some((body, exports_all_members))
+            })
+            .collect();
 
         // We look at the syntax rather than at scopes, because members such as
         // `const` declarations live in the namespace's own scope while
         // functions, interfaces and type aliases each create a child scope.
         // This also keeps nested bindings, such as type parameters, out of the
         // exports.
+        let mut members = Vec::new();
         for child_binding in &self.bindings {
             if child_binding.name.is_empty() {
                 continue;
             }
 
-            let membership = self
+            let Some((block, membership)) = self
                 .semantic_model
                 .as_binding_by_range(child_binding.range)
-                .and_then(|binding| namespace_membership(binding.tree().syntax(), body.syntax()));
+                .and_then(|binding| namespace_membership(binding.tree().syntax()))
+            else {
+                continue;
+            };
+            let Some(body_index) = bodies.iter().position(|(body, _)| body.syntax() == &block)
+            else {
+                continue;
+            };
+
             let is_exported = match membership {
-                Some(NamespaceMembership::Exported) => true,
-                Some(NamespaceMembership::NotExported) => exports_all_members,
-                None => false,
+                NamespaceMembership::Exported => true,
+                NamespaceMembership::NotExported => bodies[body_index].1,
             };
             if is_exported {
                 exports
                     .entry(child_binding.name.clone())
                     .or_insert_with(|| JsExport::Own(JsOwnExport::Binding(child_binding.range)));
+            }
+            members.push((body_index, child_binding));
+        }
+
+        // Members listed in an export clause, such as `export { run }`.
+        for (body_index, (body, _)) in bodies.iter().enumerate() {
+            for (local_name, exported_name) in namespace_export_specifiers(body) {
+                let member = members.iter().find(|(index, member)| {
+                    *index == body_index && member.name.text() == local_name.text()
+                });
+                if let Some((_, member)) = member {
+                    exports
+                        .entry(exported_name)
+                        .or_insert_with(|| JsExport::Own(JsOwnExport::Binding(member.range)));
+                }
             }
         }
     }
@@ -1097,13 +1127,11 @@ enum NamespaceMembership {
     NotExported,
 }
 
-/// Returns how the binding with the identifier `binding` is a member of the
-/// namespace body `body`, or `None` if it isn't declared directly in it, such
-/// as a parameter, a type parameter, or a member of a nested namespace.
-fn namespace_membership(
-    binding: &JsSyntaxNode,
-    body: &JsSyntaxNode,
-) -> Option<NamespaceMembership> {
+/// Returns the namespace body in which the binding with the identifier
+/// `binding` is declared directly, and whether it's exported from it. Returns
+/// `None` if it isn't declared directly in a namespace body, such as a
+/// parameter, a type parameter, or a member of a nested namespace.
+fn namespace_membership(binding: &JsSyntaxNode) -> Option<(JsSyntaxNode, NamespaceMembership)> {
     let mut declaration = binding.parent()?;
 
     // In `namespace B.C {}`, only `B` is a member of the enclosing namespace.
@@ -1140,6 +1168,7 @@ fn namespace_membership(
             | JsSyntaxKind::TS_INTERFACE_DECLARATION
             | JsSyntaxKind::TS_MODULE_DECLARATION
             | JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION
+            | JsSyntaxKind::TS_IMPORT_EQUALS_DECLARATION
     ) {
         return None;
     }
@@ -1148,14 +1177,16 @@ fn namespace_membership(
     for ancestor in declaration.ancestors().skip(1) {
         match ancestor.kind() {
             JsSyntaxKind::TS_MODULE_BLOCK => {
-                if &ancestor != body {
-                    return None;
-                }
-                return Some(if is_exported {
+                let membership = if is_exported {
                     NamespaceMembership::Exported
+                } else if declaration.kind() == JsSyntaxKind::TS_IMPORT_EQUALS_DECLARATION {
+                    // An `import X = ...` alias is only a member when exported
+                    // explicitly, even in an ambient namespace.
+                    return None;
                 } else {
                     NamespaceMembership::NotExported
-                });
+                };
+                return Some((ancestor, membership));
             }
             JsSyntaxKind::JS_EXPORT => is_exported = true,
             JsSyntaxKind::JS_VARIABLE_DECLARATOR_LIST
@@ -1170,6 +1201,76 @@ fn namespace_membership(
     }
 
     None
+}
+
+/// Returns `declaration` together with the other declarations of the same
+/// namespace in the same scope, which TypeScript merges into one namespace.
+fn merged_namespace_declarations(declaration: &TsModuleDeclaration) -> Vec<TsModuleDeclaration> {
+    let name = |declaration: &TsModuleDeclaration| {
+        declaration.name().ok().and_then(|name| match name {
+            AnyTsModuleName::AnyTsIdentifierBinding(binding) => {
+                Some(binding.syntax().text_trimmed().to_string())
+            }
+            AnyTsModuleName::TsQualifiedModuleName(_) => None,
+        })
+    };
+    let is_list = |node: &JsSyntaxNode| {
+        matches!(
+            node.kind(),
+            JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST
+        )
+    };
+
+    let container = declaration.syntax().ancestors().skip(1).find(is_list);
+    let (Some(container), Some(target_name)) = (container, name(declaration)) else {
+        return vec![declaration.clone()];
+    };
+
+    container
+        .descendants()
+        .filter_map(TsModuleDeclaration::cast)
+        .filter(|candidate| {
+            candidate
+                .syntax()
+                .ancestors()
+                .skip(1)
+                .find(is_list)
+                .as_ref()
+                == Some(&container)
+                && name(candidate).as_ref() == Some(&target_name)
+        })
+        .collect()
+}
+
+/// Returns the local and exported names of the specifiers in the export
+/// clauses of a namespace body, such as `export { run, load as fetch }`.
+fn namespace_export_specifiers(body: &TsModuleBlock) -> Vec<(TokenText, Text)> {
+    let mut specifiers = Vec::new();
+    for item in body.items() {
+        let Some(clause) = biome_js_syntax::JsExport::cast(item.into_syntax())
+            .and_then(|export| export.export_clause().ok())
+        else {
+            continue;
+        };
+        let AnyJsExportClause::JsExportNamedClause(clause) = clause else {
+            continue;
+        };
+        for specifier in clause.specifiers().into_iter().flatten() {
+            let local_name = match &specifier {
+                AnyJsExportNamedSpecifier::JsExportNamedShorthandSpecifier(specifier) => {
+                    specifier.name()
+                }
+                AnyJsExportNamedSpecifier::JsExportNamedSpecifier(specifier) => {
+                    specifier.local_name()
+                }
+            }
+            .and_then(|name| name.value_token());
+            if let (Ok(local_name), Ok(exported_name)) = (local_name, specifier.exported_name()) {
+                specifiers.push((local_name.token_text_trimmed(), exported_name));
+            }
+        }
+    }
+    specifiers
 }
 
 /// Returns whether the namespace `declaration` is in an ambient context, that
