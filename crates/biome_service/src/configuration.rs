@@ -1652,6 +1652,9 @@ impl Advices for ExtendsDepthSpecifier {
 pub struct ProjectScanComputer<'a> {
     requires_project_scan: bool,
     requires_types: bool,
+    /// Whether a rule that reads the files that the configuration references
+    /// can run.
+    requires_referenced_files: bool,
     enabled_rules: FxHashSet<RuleFilter<'a>>,
     configuration: &'a Configuration,
     skip: &'a [AnalyzerSelector],
@@ -1676,6 +1679,7 @@ impl<'a> ProjectScanComputer<'a> {
             enabled_rules,
             requires_project_scan: false,
             requires_types: false,
+            requires_referenced_files: false,
             configuration,
             skip: &[],
             only: &[],
@@ -1745,6 +1749,8 @@ impl<'a> ProjectScanComputer<'a> {
             ScanKind::TypeAware
         } else if self.requires_project_scan {
             ScanKind::Project
+        } else if self.requires_referenced_files {
+            ScanKind::ReferencedFiles
         } else {
             // There's no need to scan further known files if the VCS isn't enabled
             if !self.configuration.use_ignore_file() {
@@ -1773,6 +1779,7 @@ impl<'a> ProjectScanComputer<'a> {
                     let domains = metadata.domains;
                     self.requires_project_scan |= domains.contains(&RuleDomain::Project);
                     self.requires_types |= domains.contains(&RuleDomain::Types);
+                    self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
                     break;
                 }
             }
@@ -1780,11 +1787,16 @@ impl<'a> ProjectScanComputer<'a> {
             .skip
             .iter()
             .any(|s| s.match_rule_name(group_name, metadata.name))
-            && self.enabled_rules.contains(&filter)
         {
             let domains = metadata.domains;
-            self.requires_project_scan |= domains.contains(&RuleDomain::Project);
-            self.requires_types |= domains.contains(&RuleDomain::Types);
+            // A manifest can enable the `tailwind` domain, and the scan is
+            // what reads the manifests. A rule of the domain can therefore
+            // run even when the configuration doesn't enable it.
+            self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
+            if self.enabled_rules.contains(&filter) {
+                self.requires_project_scan |= domains.contains(&RuleDomain::Project);
+                self.requires_types |= domains.contains(&RuleDomain::Types);
+            }
         }
     }
 }
@@ -1869,6 +1881,7 @@ mod tests {
     use biome_configuration::analyzer::{
         Correctness, DomainSelector, RuleDomainValue, RuleDomains, RuleSelector, SeverityOrGroup,
     };
+    use biome_configuration::vcs::VcsConfiguration;
     use biome_configuration::{
         LinterConfiguration, OverrideLinterConfiguration, OverridePattern, Overrides,
         RuleConfiguration, RulePlainConfiguration, Rules,
@@ -1876,7 +1889,7 @@ mod tests {
     use rustc_hash::FxHashMap;
 
     #[test]
-    fn should_return_none_if_the_linter_is_disabled() {
+    fn should_scan_referenced_files_if_the_root_linter_is_disabled() {
         let configuration = Configuration {
             linter: Some(LinterConfiguration {
                 enabled: Some(false.into()),
@@ -1887,7 +1900,7 @@ mod tests {
 
         assert_eq!(
             ProjectScanComputer::new(&configuration).compute(),
-            ScanKind::NoScanner
+            ScanKind::ReferencedFiles
         );
     }
 
@@ -1959,7 +1972,104 @@ mod tests {
                     &[]
                 )
                 .compute(),
+            ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn should_scan_referenced_files_if_a_tailwind_rule_can_run() {
+        // A manifest can enable the `tailwind` domain, so the configuration
+        // doesn't have to.
+        let configuration = Configuration::default();
+
+        assert_eq!(
+            ProjectScanComputer::new(&configuration).compute(),
+            ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn should_scan_referenced_files_if_a_tailwind_rule_is_only() {
+        let configuration = Configuration::default();
+
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(
+                    &[],
+                    &[RuleSelector::Rule("nursery", "useTailwindSortedClasses").into()]
+                )
+                .compute(),
+            ScanKind::ReferencedFiles
+        );
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(&[], &[DomainSelector("tailwind").into()])
+                .compute(),
+            ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn should_not_scan_referenced_files_if_the_tailwind_domain_is_skipped() {
+        let configuration = Configuration::default();
+
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(&[DomainSelector("tailwind").into()], &[])
+                .compute(),
             ScanKind::NoScanner
+        );
+        // The other rules of the domain can still run.
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(
+                    &[RuleSelector::Rule("nursery", "useTailwindSortedClasses").into()],
+                    &[]
+                )
+                .compute(),
+            ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn should_scan_known_files_if_the_tailwind_domain_is_skipped_and_vcs_is_used() {
+        let configuration = Configuration {
+            vcs: Some(VcsConfiguration {
+                enabled: Some(true.into()),
+                use_ignore_file: Some(true.into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(&[DomainSelector("tailwind").into()], &[])
+                .compute(),
+            ScanKind::KnownFiles
+        );
+    }
+
+    #[test]
+    fn should_scan_referenced_files_if_an_override_enables_the_linter() {
+        let configuration = Configuration {
+            linter: Some(LinterConfiguration {
+                enabled: Some(false.into()),
+                ..Default::default()
+            }),
+            overrides: Some(Overrides(vec![OverridePattern {
+                linter: Some(OverrideLinterConfiguration {
+                    enabled: Some(true.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }])),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            ProjectScanComputer::new(&configuration).compute(),
+            ScanKind::ReferencedFiles
         );
     }
 

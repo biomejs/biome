@@ -59,7 +59,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoConvexOldRegisteredFunctionSyntax {
-        version: "next",
+        version: "2.6.10",
         name: "noConvexOldRegisteredFunctionSyntax",
         language: "js",
         sources: &[RuleSource::EslintConvex("no-old-registered-function-syntax").same()],

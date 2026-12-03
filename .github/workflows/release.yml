@@ -91,12 +91,16 @@ jobs:
 
       - name: Check CLI version changes
         id: cli-version-changed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(node --experimental-strip-types scripts/version-check.ts packages/@biomejs/biome/package.json)
           echo "version=$version" >> $GITHUB_OUTPUT
 
       - name: Check JS API version changes
         id: js-api-version-changed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(node --experimental-strip-types scripts/version-check.ts packages/@biomejs/js-api/package.json)
           echo "version=$version" >> $GITHUB_OUTPUT

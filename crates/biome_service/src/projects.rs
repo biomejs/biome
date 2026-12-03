@@ -153,6 +153,23 @@ pub trait ProjectDb: biome_db::Db {
             .map(|data| data.root_settings(self).clone_arc())
     }
 
+    /// Returns the files that the root and nested settings of the project
+    /// reference, without duplicates.
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let Some(project) = self.get_project(&project_key) else {
+            return Vec::new();
+        };
+        let root_settings = project.root_settings(self);
+        let mut files: Vec<_> = std::iter::once(&root_settings)
+            .chain(project.nested_settings(self).values())
+            .flat_map(|settings| settings.as_ref().referenced_files())
+            .map(Utf8Path::to_path_buf)
+            .collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
     /// Returns whether a path is force-ignored using a forced negation (`!!`)
     /// as part of `files.includes`.
     fn is_force_ignored(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {

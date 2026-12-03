@@ -249,11 +249,25 @@ fn parse_url_value(p: &mut TailwindParser) -> ParsedSyntax {
 
 fn parse_function(p: &mut TailwindParser) -> ParsedSyntax {
     let m = p.start();
-    parse_css_identifier(p).ok();
+    parse_function_name(p).ok();
     p.expect_css(T!['(']);
     ParameterList.parse_list(p);
     p.expect_css(T![')']);
     Present(m.complete(p, CSS_FUNCTION))
+}
+
+/// Parses the name of a function.
+///
+/// The name is a `CssIdentifier` even when it starts with `--`, as in `--spacing(4)`, because
+/// that is the only node a function name can be.
+fn parse_function_name(p: &mut TailwindParser) -> ParsedSyntax {
+    let (kind, atoms) = css(p);
+    if !is_identifier(kind) {
+        return Absent;
+    }
+    let m = p.start();
+    p.bump_css_atoms(T![ident], atoms);
+    Present(m.complete(p, CSS_IDENTIFIER))
 }
 
 struct ParameterList;
