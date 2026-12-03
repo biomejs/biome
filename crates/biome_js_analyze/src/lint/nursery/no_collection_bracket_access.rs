@@ -83,7 +83,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoCollectionBracketAccess {
-        version: "next",
+        version: "2.6.10",
         name: "noCollectionBracketAccess",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("no-collection-bracket-access").same()],

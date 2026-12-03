@@ -136,7 +136,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseCustomErrorDefinition {
-        version: "next",
+        version: "2.6.10",
         name: "useCustomErrorDefinition",
         language: "js",
         recommended: false,

@@ -39,7 +39,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoConvexCollectInQuery {
-        version: "next",
+        version: "2.6.10",
         name: "noConvexCollectInQuery",
         language: "js",
         sources: &[RuleSource::EslintConvex("no-collect-in-query").same()],
