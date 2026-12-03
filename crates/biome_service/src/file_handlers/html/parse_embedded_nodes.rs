@@ -1177,11 +1177,29 @@ fn svelte_component_file_source(elements: &[HtmlElement]) -> JsFileSource {
 /// whose content Svelte compiles in the language of the component.
 ///
 /// Scripts nested in other elements, such as `<svelte:head>`, are left to the
-/// browser.
+/// browser, and scripts in a language other than JavaScript or TypeScript keep
+/// their own `lang`.
 fn is_svelte_component_script(element: &HtmlElement) -> bool {
+    let has_js_or_ts_lang = element
+        .find_attribute_by_name("lang")
+        .and_then(|attribute| attribute.as_html_attribute()?.initializer())
+        .and_then(|initializer| {
+            initializer
+                .value()
+                .ok()?
+                .as_html_string()?
+                .inner_string_text()
+                .ok()
+        })
+        .is_none_or(|lang| {
+            let lang = lang.trim();
+            lang.is_empty()
+                || ["js", "javascript", "ts", "typescript"]
+                    .iter()
+                    .any(|expected| lang.eq_ignore_ascii_case(expected))
+        });
     element.is_javascript_tag()
-        && !element.has_attribute_with_value("lang", "jsx")
-        && !element.has_attribute_with_value("lang", "tsx")
+        && has_js_or_ts_lang
         && element.syntax().parent().is_some_and(|parent| {
             parent.kind() == biome_html_syntax::HtmlSyntaxKind::HTML_ROOT_ITEM_LIST
         })
