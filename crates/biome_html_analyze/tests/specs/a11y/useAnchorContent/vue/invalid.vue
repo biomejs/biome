@@ -26,4 +26,8 @@
   <a aria-labelledby="dashboard-label"></a>
   <a :aria-label="label" />
   <a :title="label">    </a>
+
+  <!-- A hidden slot is still hidden -->
+  <a><slot aria-hidden="true" /></a>
+  <a><slot aria-hidden="true"></slot></a>
 </template>

@@ -12,6 +12,10 @@ expression: invalid.vue
   <h1><span aria-hidden="true">hidden</span></h1>
   <h3></h3>
   <h1 v-bind:id="id"></h1>
+
+  <!-- A hidden slot is still hidden -->
+  <h1><slot aria-hidden="true" /></h1>
+  <h2><slot aria-hidden="true"></slot></h2>
 </template>
 
 ```
@@ -95,7 +99,7 @@ invalid.vue:7:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━
   > 7 │   <h3></h3>
       │   ^^^^^^^^^
     8 │   <h1 v-bind:id="id"></h1>
-    9 │ </template>
+    9 │ 
   
   i All headings on a page should have content that is accessible to screen readers.
   
@@ -111,8 +115,41 @@ invalid.vue:8:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━
      7 │   <h3></h3>
    > 8 │   <h1 v-bind:id="id"></h1>
        │   ^^^^^^^^^^^^^^^^^^^^^^^^
-     9 │ </template>
-    10 │ 
+     9 │ 
+    10 │   <!-- A hidden slot is still hidden -->
+  
+  i All headings on a page should have content that is accessible to screen readers.
+  
+
+```
+
+```
+invalid.vue:11:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using heading elements.
+  
+    10 │   <!-- A hidden slot is still hidden -->
+  > 11 │   <h1><slot aria-hidden="true" /></h1>
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │   <h2><slot aria-hidden="true"></slot></h2>
+    13 │ </template>
+  
+  i All headings on a page should have content that is accessible to screen readers.
+  
+
+```
+
+```
+invalid.vue:12:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using heading elements.
+  
+    10 │   <!-- A hidden slot is still hidden -->
+    11 │   <h1><slot aria-hidden="true" /></h1>
+  > 12 │   <h2><slot aria-hidden="true"></slot></h2>
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ </template>
+    14 │ 
   
   i All headings on a page should have content that is accessible to screen readers.
   
