@@ -208,6 +208,67 @@ fn svelte_each_binding_diagnostic_uses_host_range() {
     assert_diagnostic_text(FILE_PATH, FILE_CONTENT, "=");
 }
 
+fn assert_no_syntax_errors(file: &str, content: &str) {
+    let (workspace, project_key) = prepare_workspace(file, content);
+    let diagnostics = workspace
+        .pull_diagnostics(PullDiagnosticsParams {
+            project_key,
+            path: BiomePath::new(file),
+            categories: RuleCategoriesBuilder::default().with_syntax().build(),
+            only: vec![],
+            skip: vec![],
+            enabled_rules: vec![],
+            include_code_fix: false,
+            inline_config: None,
+            max_diagnostics: None,
+            diagnostic_level: Severity::Error,
+            enforce_assist: false,
+        })
+        .unwrap()
+        .diagnostics;
+
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+}
+
+#[test]
+fn svelte_component_is_typescript_when_its_first_lang_is_ts() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script module lang="ts">
+export type Id = number;
+</script>
+<script>
+import type { Item } from "./item";
+let id: Id = 1;
+</script>
+{id satisfies Id}"#,
+    );
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script lang="ts"></script>
+{#snippet row(id: number)}{id}{/snippet}"#,
+    );
+}
+
+#[test]
+fn svelte_component_without_ts_lang_rejects_typescript() {
+    assert_diagnostic_text(
+        "/project/file.svelte",
+        "<script>\nlet id: number = 1;\n</script>{id}",
+        ": number",
+    );
+}
+
+#[test]
+fn svelte_each_expression_without_item_reports_guest_errors() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_diagnostic_text(FILE_PATH, "{#each items item}{/each}", "item");
+    assert_diagnostic_text(FILE_PATH, "{#each somethi{}}{/each}", "{");
+}
+
 #[test]
 fn svelte_await_binding_diagnostics_use_host_ranges() {
     const FILE_PATH: &str = "/project/file.svelte";
