@@ -363,9 +363,8 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
             let mut embedded_file_source = component_file_source;
             let mut generic_candidates = vec![];
             for element in elements {
-                // A script without `lang` takes the language of the component.
-                let script_file_source = (element.is_javascript_tag()
-                    && element.find_attribute_by_name("lang").is_none())
+                let script_file_source = (component_file_source.is_typescript()
+                    && is_svelte_component_script(&element))
                 .then_some(component_file_source);
                 if let Some(candidate) = build_html_candidate(&element)
                     && let Some(parsed) =
@@ -1153,19 +1152,12 @@ fn build_vue_css_v_bind_candidate(
     })
 }
 
-/// Merge two `JsFileSource` values by picking the most permissive one.
-///
-/// Vue and Svelte files can have multiple `<script>` tags with different
-/// `lang` attributes. The merged result is used as the base file source
-/// for text expressions and directives, so it must be able to parse any
-/// syntax that might appear in the template.
-///
-/// Hierarchy: Tsx > Ts > Jsx > JsModule > JsScript.
 /// Returns the language of the scripts and the template of a Svelte
 /// component.
 ///
-/// Svelte compiles the whole component as TypeScript when the first `<script>`
-/// with a `lang` attribute has `lang="ts"`, even if that script is empty.
+/// Svelte compiles every top-level script and the template as TypeScript when
+/// the first `<script>` with a `lang` attribute has `lang="ts"`, even if that
+/// script is empty or another script declares a different `lang`.
 fn svelte_component_file_source(elements: &[HtmlElement]) -> JsFileSource {
     let is_typescript = elements
         .iter()
@@ -1181,6 +1173,28 @@ fn svelte_component_file_source(elements: &[HtmlElement]) -> JsFileSource {
     }
 }
 
+/// Returns whether `element` is a top-level `<script>` of a Svelte component,
+/// whose content Svelte compiles in the language of the component.
+///
+/// Scripts nested in other elements, such as `<svelte:head>`, are left to the
+/// browser.
+fn is_svelte_component_script(element: &HtmlElement) -> bool {
+    element.is_javascript_tag()
+        && !element.has_attribute_with_value("lang", "jsx")
+        && !element.has_attribute_with_value("lang", "tsx")
+        && element.syntax().parent().is_some_and(|parent| {
+            parent.kind() == biome_html_syntax::HtmlSyntaxKind::HTML_ROOT_ITEM_LIST
+        })
+}
+
+/// Merge two `JsFileSource` values by picking the most permissive one.
+///
+/// Vue and Svelte files can have multiple `<script>` tags with different
+/// `lang` attributes. The merged result is used as the base file source
+/// for text expressions and directives, so it must be able to parse any
+/// syntax that might appear in the template.
+///
+/// Hierarchy: Tsx > Ts > Jsx > JsModule > JsScript.
 fn merge_js_file_source(a: JsFileSource, b: JsFileSource) -> JsFileSource {
     let ts = a.is_typescript() || b.is_typescript();
     let jsx = a.is_jsx() || b.is_jsx();
