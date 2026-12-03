@@ -5,7 +5,7 @@ use crate::workspace::{FileContent, OpenFileParams, PullDiagnosticsParams, Updat
 use crate::{LocalWorkspace, Workspace};
 use biome_analyze::RuleCategoriesBuilder;
 use biome_configuration::{Configuration, HtmlConfiguration};
-use biome_diagnostics::{Diagnostic, Severity};
+use biome_diagnostics::{Diagnostic, PrintDescription, Severity};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_parser::prelude::ParseDiagnostic;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -126,9 +126,9 @@ fn snippet_svelte_incorrect() {
     assert_diagnostics(FILE_PATH, FILE_CONTENT);
 }
 
-fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
+fn pull_all_diagnostics(file: &str, content: &str) -> Vec<biome_diagnostics::serde::Diagnostic> {
     let (workspace, project_key) = prepare_workspace(file, content);
-    let diagnostics = workspace
+    workspace
         .pull_diagnostics(PullDiagnosticsParams {
             project_key,
             path: BiomePath::new(file),
@@ -143,8 +143,11 @@ fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
             enforce_assist: false,
         })
         .unwrap()
-        .diagnostics;
+        .diagnostics
+}
 
+fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
+    let diagnostics = pull_all_diagnostics(file, content);
     assert!(
         diagnostics.iter().any(|diagnostic| {
             diagnostic
@@ -250,6 +253,21 @@ let id: Id = 1;
         r#"<script lang="ts"></script>
 {#snippet row(id: number)}{id}{/snippet}"#,
     );
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script lang="ts">export type Id = number;</script>
+<script module lang="js">export const id: Id = 1;</script>"#,
+    );
+}
+
+#[test]
+fn svelte_nested_script_keeps_its_own_language() {
+    assert_diagnostic_text(
+        "/project/file.svelte",
+        r#"<script lang="ts"></script>
+<svelte:head><script>const id: number = 1;</script></svelte:head>"#,
+        ": number",
+    );
 }
 
 #[test]
@@ -267,6 +285,15 @@ fn svelte_each_expression_without_item_reports_guest_errors() {
 
     assert_diagnostic_text(FILE_PATH, "{#each items item}{/each}", "item");
     assert_diagnostic_text(FILE_PATH, "{#each somethi{}}{/each}", "{");
+
+    let diagnostics =
+        pull_all_diagnostics(FILE_PATH, "{#each items.filter((item) => item.ok}{/each}");
+    assert!(
+        diagnostics.iter().any(|diagnostic| {
+            PrintDescription(diagnostic).to_string() == "expected `)` but instead the file ends"
+        }),
+        "{diagnostics:#?}"
+    );
 }
 
 #[test]
