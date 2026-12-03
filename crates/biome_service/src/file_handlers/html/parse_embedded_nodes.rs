@@ -360,11 +360,17 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
             }
 
             // Pass 1: elements via registry, collecting JS file sources
-            let mut embedded_file_source = JsFileSource::js_module();
+            let component_file_source = svelte_component_file_source(&elements);
+            let mut embedded_file_source = component_file_source;
             let mut generic_candidates = vec![];
             for element in elements {
+                // A script without `lang` takes the language of the component.
+                let script_file_source = (element.is_javascript_tag()
+                    && element.find_attribute_by_name("lang").is_none())
+                .then_some(component_file_source);
                 if let Some(candidate) = build_html_candidate(&element)
-                    && let Some(parsed) = ctx.detect_and_parse(&candidate, &doc_file_source, None)
+                    && let Some(parsed) =
+                        ctx.detect_and_parse(&candidate, &doc_file_source, script_file_source)
                 {
                     if let Some(js_fs) = parsed.js_file_source {
                         embedded_file_source = merge_js_file_source(embedded_file_source, js_fs);
@@ -1156,6 +1162,26 @@ fn build_vue_css_v_bind_candidate(
 /// syntax that might appear in the template.
 ///
 /// Hierarchy: Tsx > Ts > Jsx > JsModule > JsScript.
+/// Returns the language of the scripts and the template of a Svelte
+/// component.
+///
+/// Svelte compiles the whole component as TypeScript when the first `<script>`
+/// with a `lang` attribute has `lang="ts"`, even if that script is empty.
+fn svelte_component_file_source(elements: &[HtmlElement]) -> JsFileSource {
+    let is_typescript = elements
+        .iter()
+        .find(|element| element.is_script_tag() && element.find_attribute_by_name("lang").is_some())
+        .is_some_and(|element| {
+            element.has_attribute_with_value("lang", "ts")
+                || element.has_attribute_with_value("lang", "typescript")
+        });
+    if is_typescript {
+        JsFileSource::ts()
+    } else {
+        JsFileSource::js_module()
+    }
+}
+
 fn merge_js_file_source(a: JsFileSource, b: JsFileSource) -> JsFileSource {
     let ts = a.is_typescript() || b.is_typescript();
     let jsx = a.is_jsx() || b.is_jsx();

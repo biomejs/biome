@@ -709,3 +709,20 @@ fn await_patterns_declare_their_names_in_their_own_branch() {
     assert_eq!(resolution_of(&model, "data", 1), Resolution::Unresolved);
     assert_eq!(resolution_of(&model, "first", 1), Resolution::Unresolved);
 }
+
+#[test]
+fn store_subscription_in_a_directive_name_reads_the_store() {
+    let model = model(
+        "<script>import { writable } from 'svelte/store'; const actions = writable({});</script><div use:$actions.tooltip></div>",
+    );
+    let reference = model
+        .references()
+        .find(|reference| reference.name() == "$actions")
+        .unwrap();
+    assert_eq!(reference.site(), RefSite::Directive);
+    assert_eq!(reference.base(), RefBase::Store);
+    assert_eq!(
+        resolved_kind(&model, "$actions", 0),
+        Some(SymbolKind::Local)
+    );
+}
