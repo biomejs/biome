@@ -100,7 +100,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoConvexTimeOrRandomInQueries {
-        version: "next",
+        version: "2.6.10",
         name: "noConvexTimeOrRandomInQueries",
         language: "js",
         sources: &[RuleSource::EslintConvex("no-time-or-random-in-queries").same()],
