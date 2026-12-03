@@ -1,0 +1,185 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<script lang="ts">
+</script>
+
+{#snippet generic<T extends () => void>(val: T)}
+	{val}
+{/snippet}
+
+{#snippet generic<T extends Array<() => void>>(val: T)}
+	{val}
+{/snippet}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@8..12 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@12..13 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@13..17 "\"ts\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@17..18 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@18..19 "\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@19..20 "<" [] [],
+                slash_token: SLASH@20..21 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@21..27 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@27..28 ">" [] [],
+            },
+        },
+        SvelteSnippetBlock {
+            opening_block: SvelteSnippetOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@28..32 "{#" [Newline("\n"), Newline("\n")] [],
+                snippet_token: SNIPPET_KW@32..40 "snippet" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@40..77 "generic<T extends () => void>(val: T)" [] [],
+                },
+                r_curly_token: R_CURLY@77..78 "}" [] [],
+                children: HtmlElementList [
+                    HtmlSingleTextExpression {
+                        l_curly_token: L_CURLY@78..81 "{" [Newline("\n"), Whitespace("\t")] [],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@81..84 "val" [] [],
+                        },
+                        r_curly_token: R_CURLY@84..85 "}" [] [],
+                    },
+                ],
+            },
+            closing_block: SvelteSnippetClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@85..88 "{/" [Newline("\n")] [],
+                snippet_token: SNIPPET_KW@88..95 "snippet" [] [],
+                r_curly_token: R_CURLY@95..96 "}" [] [],
+            },
+        },
+        SvelteSnippetBlock {
+            opening_block: SvelteSnippetOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@96..100 "{#" [Newline("\n"), Newline("\n")] [],
+                snippet_token: SNIPPET_KW@100..108 "snippet" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@108..152 "generic<T extends Array<() => void>>(val: T)" [] [],
+                },
+                r_curly_token: R_CURLY@152..153 "}" [] [],
+                children: HtmlElementList [
+                    HtmlSingleTextExpression {
+                        l_curly_token: L_CURLY@153..156 "{" [Newline("\n"), Whitespace("\t")] [],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@156..159 "val" [] [],
+                        },
+                        r_curly_token: R_CURLY@159..160 "}" [] [],
+                    },
+                ],
+            },
+            closing_block: SvelteSnippetClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@160..163 "{/" [Newline("\n")] [],
+                snippet_token: SNIPPET_KW@163..170 "snippet" [] [],
+                r_curly_token: R_CURLY@170..171 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@171..172 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..172
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..171
+    0: HTML_ELEMENT@0..28
+      0: HTML_OPENING_ELEMENT@0..18
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..8
+          0: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@8..17
+          0: HTML_ATTRIBUTE@8..17
+            0: HTML_ATTRIBUTE_NAME@8..12
+              0: HTML_LITERAL@8..12 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@12..17
+              0: EQ@12..13 "=" [] []
+              1: HTML_STRING@13..17
+                0: HTML_STRING_LITERAL@13..17 "\"ts\"" [] []
+        3: R_ANGLE@17..18 ">" [] []
+      1: HTML_ELEMENT_LIST@18..19
+        0: HTML_EMBEDDED_CONTENT@18..19
+          0: HTML_LITERAL@18..19 "\n" [] []
+      2: HTML_CLOSING_ELEMENT@19..28
+        0: L_ANGLE@19..20 "<" [] []
+        1: SLASH@20..21 "/" [] []
+        2: HTML_TAG_NAME@21..27
+          0: SCRIPT_KW@21..27 "script" [] []
+        3: R_ANGLE@27..28 ">" [] []
+    1: SVELTE_SNIPPET_BLOCK@28..96
+      0: SVELTE_SNIPPET_OPENING_BLOCK@28..85
+        0: SV_CURLY_HASH@28..32 "{#" [Newline("\n"), Newline("\n")] []
+        1: SNIPPET_KW@32..40 "snippet" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@40..77
+          0: HTML_LITERAL@40..77 "generic<T extends () => void>(val: T)" [] []
+        3: R_CURLY@77..78 "}" [] []
+        4: HTML_ELEMENT_LIST@78..85
+          0: HTML_SINGLE_TEXT_EXPRESSION@78..85
+            0: L_CURLY@78..81 "{" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TEXT_EXPRESSION@81..84
+              0: HTML_LITERAL@81..84 "val" [] []
+            2: R_CURLY@84..85 "}" [] []
+      1: SVELTE_SNIPPET_CLOSING_BLOCK@85..96
+        0: SV_CURLY_SLASH@85..88 "{/" [Newline("\n")] []
+        1: SNIPPET_KW@88..95 "snippet" [] []
+        2: R_CURLY@95..96 "}" [] []
+    2: SVELTE_SNIPPET_BLOCK@96..171
+      0: SVELTE_SNIPPET_OPENING_BLOCK@96..160
+        0: SV_CURLY_HASH@96..100 "{#" [Newline("\n"), Newline("\n")] []
+        1: SNIPPET_KW@100..108 "snippet" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@108..152
+          0: HTML_LITERAL@108..152 "generic<T extends Array<() => void>>(val: T)" [] []
+        3: R_CURLY@152..153 "}" [] []
+        4: HTML_ELEMENT_LIST@153..160
+          0: HTML_SINGLE_TEXT_EXPRESSION@153..160
+            0: L_CURLY@153..156 "{" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TEXT_EXPRESSION@156..159
+              0: HTML_LITERAL@156..159 "val" [] []
+            2: R_CURLY@159..160 "}" [] []
+      1: SVELTE_SNIPPET_CLOSING_BLOCK@160..171
+        0: SV_CURLY_SLASH@160..163 "{/" [Newline("\n")] []
+        1: SNIPPET_KW@163..170 "snippet" [] []
+        2: R_CURLY@170..171 "}" [] []
+  3: EOF@171..172 "" [Newline("\n")] []
+
+```
