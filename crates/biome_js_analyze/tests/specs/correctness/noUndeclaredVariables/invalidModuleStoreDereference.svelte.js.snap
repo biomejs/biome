@@ -1,0 +1,35 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalidModuleStoreDereference.svelte.js
+---
+# Input
+```js
+/* should generate diagnostics */
+/* Svelte rejects store subscriptions outside components. */
+const store = 1;
+$store;
+
+```
+
+# Diagnostics
+```
+invalidModuleStoreDereference.svelte.js:4:1 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━
+
+  × The $store variable is undeclared.
+  
+    2 │ /* Svelte rejects store subscriptions outside components. */
+    3 │ const store = 1;
+  > 4 │ $store;
+      │ ^^^^^^
+    5 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
