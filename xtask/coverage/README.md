@@ -29,8 +29,8 @@ OPTIONS
                             jsx/babel: will run https://github.com/babel/babel/tree/main/packages/babel-parser/test/fixtures/jsx/basic
                             scss/sass-spec: will run Sass spec SCSS parser acceptance tests (https://github.com/sass/sass-spec)
                             yaml/yaml-test-suite: will run YAML Test Suite parser acceptance tests (https://github.com/yaml/yaml-test-suite)
-                            svelte/modern: will run the parser-modern and runtime-runes components of https://github.com/sveltejs/svelte through a workspace and require no syntax error, embedded snippets included
-                            svelte/legacy: will run the parser-legacy and runtime-legacy components of https://github.com/sveltejs/svelte and require that formatting them doesn't fail or produce syntax errors
+                            svelte/modern: will run the parser-modern and runtime-runes components of https://github.com/sveltejs/svelte, except the loose-* samples, through a workspace and require no syntax error, embedded snippets included
+                            svelte/legacy: will run the parser-legacy and runtime-legacy components and the loose-* samples of https://github.com/sveltejs/svelte and require that formatting them doesn't fail or produce syntax errors
                         Default is "*".
     --filter=<file>     Filters out tests that don't match the query.
     --help              Prints this help.
