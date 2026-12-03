@@ -219,7 +219,7 @@ fn parse_svelte_block_binding(
         } else {
             binding_recovery
         };
-        p.error(js_parse_error::template_expression_trailing_code(
+        p.error(js_parse_error::svelte_block_binding_trailing_code(
             p,
             p.cur_range(),
         ));

@@ -48,12 +48,12 @@ JsSvelteAwaitBindingRoot {
 ```
 optional.svelte_await_binding.ts:1:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × Template expressions can only contain a single expression
+  × Unexpected code after the binding of this block
   
   > 1 │ value?: Response
       │      ^
     2 │ 
   
-  i Remove the extra code or split into multiple template expressions.
+  i Remove the extra code.
   
 ```
