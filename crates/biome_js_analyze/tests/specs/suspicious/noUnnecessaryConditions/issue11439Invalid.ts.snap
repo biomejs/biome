@@ -46,6 +46,14 @@ declare function keep(fn: () => null): string;
 
 export const a6 = keep(() => null)?.length;
 
+type NamedAlias = { name: string };
+interface FromAlias extends NamedAlias {}
+
+declare function tag(fn: () => FromAlias): string | undefined;
+declare function tag(fn: () => number): string;
+
+export const a7 = tag(() => 1)?.length;
+
 ```
 
 # Diagnostics
@@ -189,6 +197,7 @@ issue11439Invalid.ts:41:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 41 │ export const a6 = keep(() => null)?.length;
        │                   ^^^^^^^^^^^^^^^^
     42 │ 
+    43 │ type NamedAlias = { name: string };
   
   i Replace ?. with ..
   
@@ -197,6 +206,31 @@ issue11439Invalid.ts:41:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 41 │ export const a6 = keep(() => null)?.length;
        │                                   ^^
     42 │ 
+    43 │ type NamedAlias = { name: string };
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:49:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    47 │ declare function tag(fn: () => number): string;
+    48 │ 
+  > 49 │ export const a7 = tag(() => 1)?.length;
+       │                   ^^^^^^^^^^^^
+    50 │ 
+  
+  i Replace ?. with ..
+  
+    47 │ declare function tag(fn: () => number): string;
+    48 │ 
+  > 49 │ export const a7 = tag(() => 1)?.length;
+       │                               ^^
+    50 │ 
   
   i The receiver is guaranteed to be non-nullish.
   

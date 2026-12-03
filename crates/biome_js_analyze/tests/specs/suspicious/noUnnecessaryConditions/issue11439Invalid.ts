@@ -39,3 +39,11 @@ declare function keep(fn: () => EmptyChild): string | undefined;
 declare function keep(fn: () => null): string;
 
 export const a6 = keep(() => null)?.length;
+
+type NamedAlias = { name: string };
+interface FromAlias extends NamedAlias {}
+
+declare function tag(fn: () => FromAlias): string | undefined;
+declare function tag(fn: () => number): string;
+
+export const a7 = tag(() => 1)?.length;

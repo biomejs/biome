@@ -1544,10 +1544,12 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 }
 
 /// Returns whether `ty` is an interface without members whose `extends`
-/// clauses name only interfaces without members, at every level.
+/// clauses name only interfaces or object types without members, at every
+/// level.
 ///
-/// The result is `false` when a base is not an interface, or when the
-/// traversal exceeds its work limit.
+/// The result is `false` when a base is of another kind, when an object base
+/// may hold members that inference could not list, or when the traversal
+/// exceeds its work limit.
 fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
     let mut seen_types = FxHashSet::default();
     let mut pending = Vec::from([ty]);
@@ -1569,6 +1571,12 @@ fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> 
                 pending.extend(interface.extends(db).iter().copied());
             }
             InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
+            // An object type alias such as `type Base = {}` lowers to an object.
+            InferredTypeData::Object(object) => {
+                if object.has_unknown_members(db) || !object.members(db).is_empty() {
+                    return false;
+                }
+            }
             _ => return false,
         }
     }
