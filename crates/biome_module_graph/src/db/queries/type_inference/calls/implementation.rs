@@ -1318,7 +1318,9 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::String
                 | InferredTypeData::Symbol,
             ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
-            // An empty interface accepts the same values as `{}`.
+            // An empty interface accepts the same values as `{}`. An interface
+            // whose bases the traversal could not visit in full also stays
+            // viable.
             (
                 InferredTypeData::Interface(_),
                 InferredTypeData::BigInt
@@ -1326,7 +1328,9 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::Number
                 | InferredTypeData::String
                 | InferredTypeData::Symbol,
-            ) if is_empty_interface(db, self.parameter_ty) => ArgumentMatchAction::Match,
+            ) if is_empty_interface(db, self.parameter_ty) != Some(false) => {
+                ArgumentMatchAction::Match
+            }
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
@@ -1547,16 +1551,17 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 /// clauses name only interfaces or object types without members, at every
 /// level.
 ///
-/// The result is `false` when a base is of another kind, when an object base
-/// may hold members that inference could not list, or when the traversal
-/// exceeds its work limit.
-fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
+/// The result is `Some(false)` when a base is of another kind, or when an
+/// object base may hold members that inference could not list. The result is
+/// `None` when the traversal exceeds its work limit, because the unvisited
+/// part may hold either.
+fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Option<bool> {
     let mut seen_types = FxHashSet::default();
     let mut pending = Vec::from([ty]);
 
     for _ in 0..MAX_STRUCTURAL_MEMBER_STEPS {
         let Some(ty) = pending.pop() else {
-            return true;
+            return Some(true);
         };
         let ty = resolve_local_type_on_demand(db, ty);
         if !seen_types.insert(ty) {
@@ -1566,7 +1571,7 @@ fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> 
         match ty {
             InferredTypeData::Interface(interface) => {
                 if !interface.members(db).is_empty() {
-                    return false;
+                    return Some(false);
                 }
                 pending.extend(interface.extends(db).iter().copied());
             }
@@ -1574,14 +1579,14 @@ fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> 
             // An object type alias such as `type Base = {}` lowers to an object.
             InferredTypeData::Object(object) => {
                 if object.has_unknown_members(db) || !object.members(db).is_empty() {
-                    return false;
+                    return Some(false);
                 }
             }
-            _ => return false,
+            _ => return Some(false),
         }
     }
 
-    false
+    None
 }
 
 /// Lists the names a value must carry to be usable as `ty`, in declaration
