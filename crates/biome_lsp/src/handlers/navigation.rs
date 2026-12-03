@@ -120,12 +120,21 @@ fn to_location(
     let target_range = if definition_path == original_path {
         to_proto::range(&doc.line_index, *definition_range, position_encoding)?
     } else {
-        let content = session.workspace_for_request().get_file_content(
-            biome_service::workspace::GetFileContentParams {
+        let workspace = session.workspace_for_request();
+        let content =
+            match workspace.get_file_content(biome_service::workspace::GetFileContentParams {
                 project_key: doc.project_key,
                 path: definition_path.clone(),
-            },
-        )?;
+            }) {
+                Ok(content) => content,
+                // The workspace only holds the content of documents it opened or indexed. A
+                // definition can be in another file, such as a type declaration file in
+                // `node_modules`, so read that file from the file system.
+                Err(_) => workspace
+                    .fs()
+                    .read_file_from_path(definition_path.as_path())
+                    .map_err(biome_diagnostics::Error::from)?,
+            };
         let target_line_index = LineIndex::new(&content);
         to_proto::range(&target_line_index, *definition_range, position_encoding)?
     };

@@ -777,4 +777,38 @@ async fn goto_definition_node_modules_import_does_not_error() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn goto_definition_default_import_from_node_modules() -> Result<()> {
+    // Cursor on `open` in `import open from "open"` at line 0, character 7
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_default_import_from_node_modules",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            (
+                "node_modules/open/package.json",
+                r#"{ "name": "open", "type": "module", "exports": { "types": "./index.d.ts", "default": "./index.js" } }"#,
+            ),
+            (
+                "node_modules/open/index.d.ts",
+                "export default function open(target: string): Promise<void>;\n",
+            ),
+            ("node_modules/open/index.js", "export default function open(target) {}\n"),
+            ("index.ts", "import open from \"open\";\nopen(\"x\");\n"),
+        ],
+        open_file: "index.ts",
+        language_id: "typescript",
+        source: "import open from \"open\";\nopen(\"x\");\n",
+        cursor: pos(0, 7),
+    })
+    .await?;
+
+    assert_definition(
+        res,
+        file_uri(&fs, "node_modules/open/index.d.ts"),
+        range(0, 24, 0, 28),
+    );
+
+    Ok(())
+}
+
 // #endregion
