@@ -335,10 +335,6 @@ impl Rule for NoUnusedVariables {
                     )
                 });
         let is_used_as_reference = embedded.is_binding_read(&binding_name_token)
-            || matches!(
-                file_source.as_embedding_kind(),
-                JsEmbeddingKind::Svelte { .. }
-            ) && embedded.is_svelte_store_used(binding_token_text.clone())
             || matches!(file_source.as_embedding_kind(), JsEmbeddingKind::Vue { .. })
                 && embedded.is_vue_directive_used(binding_token_text);
 
