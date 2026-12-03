@@ -320,6 +320,7 @@ impl ProcessFileState {
                     Some(EmbeddedSnippet::new(
                         parse,
                         content.content_range,
+                        content.content_offset,
                         *file_source,
                     ))
                 })
