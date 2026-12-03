@@ -10,7 +10,7 @@ use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_semantic::{ReferencesExtensions, Scope, SemanticModel, SemanticScopeExtensions};
 use biome_js_syntax::*;
-use biome_languages::{JsFileSource, javascript::JsEmbeddingKind};
+use biome_languages::JsFileSource;
 use biome_rowan::{AstNode, BatchMutationExt, declare_node_union};
 use biome_rule_options::use_const::UseConstOptions;
 
@@ -112,31 +112,18 @@ impl Rule for UseConst {
         let declaration = ctx.query();
         let model = ctx.model();
 
-        // Other framework source snippets may have writes the local JavaScript model cannot see.
-        // Astro frontmatter uses the resolved host model below.
-        let file_source = ctx.source_type::<JsFileSource>();
-        let is_astro_frontmatter = matches!(
-            file_source.as_embedding_kind(),
-            JsEmbeddingKind::Astro {
-                frontmatter: true,
-                ..
-            }
-        );
-        if file_source.is_embedded_source() && !is_astro_frontmatter && declaration.is_let() {
-            return None;
-        }
-
         // Not a let declaration or inside a for-loop init
         if !declaration.is_let() || declaration.parent::<JsForStatement>().is_some() {
             return None;
         }
 
-        let embedded = if is_astro_frontmatter {
-            Some(ctx.get_service::<EmbeddedService>()?)
-        } else {
-            None
-        };
-        ConstBindings::new(declaration, model, embedded)
+        let embedded = ctx.get_service::<EmbeddedService>()?;
+        ConstBindings::new(
+            declaration,
+            model,
+            embedded,
+            *ctx.source_type::<JsFileSource>(),
+        )
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
@@ -213,7 +200,8 @@ impl ConstBindings {
     pub fn new(
         declaration: &AnyJsVariableDeclaration,
         model: &SemanticModel,
-        embedded: Option<&EmbeddedService>,
+        embedded: &EmbeddedService,
+        source_type: JsFileSource,
     ) -> Option<Self> {
         let mut state = Self {
             can_be_const: Vec::new(),
@@ -234,6 +222,7 @@ impl ConstBindings {
                 has_initializer,
                 model,
                 embedded,
+                source_type,
             );
             match fix {
                 Some(ConstCheckResult::Fix) => state.can_be_const.push(binding),
@@ -256,14 +245,13 @@ fn check_binding_can_be_const(
     in_for_in_or_of_loop: bool,
     has_initializer: bool,
     model: &SemanticModel,
-    embedded: Option<&EmbeddedService>,
+    embedded: &EmbeddedService,
+    source_type: JsFileSource,
 ) -> Option<ConstCheckResult> {
-    if let Some(embedded) = embedded {
-        let token = binding.name_token().ok()?;
-        let usage = embedded.binding_usage(&token)?;
-        if !usage.writes_are_known() || usage.is_written() {
-            return None;
-        }
+    let token = binding.name_token().ok()?;
+    let usage = embedded.binding_usage_for_const(&token, source_type)?;
+    if !usage.writes_are_known() || usage.is_written() {
+        return None;
     }
 
     let mut writes = binding.all_writes(model);

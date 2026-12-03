@@ -48,10 +48,10 @@ impl Display for AstroSemanticModel {
                 write!(f, " external")?;
             }
             if let Some(scope) = block.scope() {
-                write!(f, " scope#{}", scope.id().0)?;
+                write!(f, " scope#{}", scope.id().index())?;
             }
             if let Some(snippet) = block.snippet() {
-                write!(f, " snippet#{}", snippet.id().0)?;
+                write!(f, " snippet#{}", snippet.id().index())?;
             }
             let define_vars_open = block.define_vars_open_reasons();
             if !define_vars_open.is_empty() {
@@ -76,22 +76,22 @@ impl Display for AstroSemanticModel {
             write!(
                 f,
                 "snippet#{} {} {:?} offset={} source={}",
-                snippet.id().0,
+                snippet.id().index(),
                 range(snippet.host_range()),
                 snippet.host(),
                 u32::from(snippet.content_offset()),
                 source_name(snippet.source())
             )?;
             if let Some(scope) = snippet.scope() {
-                write!(f, " scope#{}", scope.id().0)?;
+                write!(f, " scope#{}", scope.id().index())?;
             }
             writeln!(f)?;
         }
 
         for scope in self.scopes() {
-            write!(f, "scope#{} {:?}", scope.id().0, scope.kind())?;
+            write!(f, "scope#{} {:?}", scope.id().index(), scope.kind())?;
             if let Some(parent) = scope.parent() {
-                write!(f, " parent=scope#{}", parent.id().0)?;
+                write!(f, " parent=scope#{}", parent.id().index())?;
             }
             for namespace in [Namespace::Value, Namespace::Type, Namespace::Namespace] {
                 let reasons = scope.open_reasons(namespace);

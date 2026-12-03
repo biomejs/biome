@@ -123,7 +123,7 @@ fn visit_children(
             .attrs
             .clone()
             .find_map(|index| {
-                let attr = AttrId(index);
+                let attr = builder.data.attrs.id(index as usize);
                 let kind = match &builder.data.attrs[attr.index()].name {
                     AttrName::Directive {
                         kind: DirectiveKind::If,
@@ -169,7 +169,7 @@ fn flush_chain(
     if chain.is_empty() {
         return;
     }
-    let id = ChainId::new(builder.data.chains.len());
+    let id = builder.data.chains.next_id();
     let mut branches = Vec::with_capacity(chain.len());
     for (index, (element, kind, condition)) in chain.drain(..).enumerate() {
         builder.data.elements[element.index()].chain = Some((id, index as u8));
@@ -182,10 +182,11 @@ fn flush_chain(
             condition: None,
         });
     }
-    builder.data.chains.push(ChainData {
+    let pushed = builder.data.chains.push(ChainData {
         parent,
         branches: branches.into_boxed_slice(),
     });
+    debug_assert_eq!(pushed, id);
 }
 
 fn visit_tag(
@@ -194,7 +195,7 @@ fn visit_tag(
     tag: &Tag,
     parent: Option<ElementId>,
 ) -> ElementId {
-    let id = ElementId::new(builder.data.elements.len());
+    let id = builder.data.elements.next_id();
     let tag_text = tag.name.syntax().text_trimmed().to_string();
     let tag_name = match &tag.name {
         AnyHtmlTagName::HtmlTagName(name) => name.token_text_trimmed(),
@@ -213,7 +214,7 @@ fn visit_tag(
     let scope = builder.add_scope(ScopeKind::Element(id), parent_scope);
     let node = builder.add_html_node(&tag.node, HtmlRow::Element(id));
 
-    builder.data.elements.push(ElementData {
+    let pushed = builder.data.elements.push(ElementData {
         range: tag.range,
         start_tag: tag.start_tag,
         parent,
@@ -228,6 +229,7 @@ fn visit_tag(
         class_open: false,
         node,
     });
+    debug_assert_eq!(pushed, id);
 
     let first_attr = builder.data.attrs.len() as u32;
     for attribute in tag.attributes.iter() {
@@ -341,9 +343,9 @@ fn visit_attribute(
                     _ => {}
                 }
             }
-            let row = HtmlRow::Attr(AttrId::new(builder.data.attrs.len()));
-            let node = builder.add_html_node(attribute.syntax(), row);
-            builder.data.attrs.push(AttrData {
+            let id = builder.data.attrs.next_id();
+            let node = builder.add_html_node(attribute.syntax(), HtmlRow::Attr(id));
+            let pushed = builder.data.attrs.push(AttrData {
                 element,
                 range,
                 name: AttrName::Plain(name),
@@ -351,6 +353,7 @@ fn visit_attribute(
                 value_range,
                 node,
             });
+            debug_assert_eq!(pushed, id);
         }
         AnyHtmlAttribute::AnyVueDirective(directive) => {
             let Some(parts) = DirectiveParts::from_directive(directive) else {
@@ -381,9 +384,9 @@ fn visit_attribute(
                 }
                 Some(_) => (AttrValueData::Unparsed, None),
             };
-            let row = HtmlRow::Attr(AttrId::new(builder.data.attrs.len()));
-            let node = builder.add_html_node(attribute.syntax(), row);
-            builder.data.attrs.push(AttrData {
+            let id = builder.data.attrs.next_id();
+            let node = builder.add_html_node(attribute.syntax(), HtmlRow::Attr(id));
+            let pushed = builder.data.attrs.push(AttrData {
                 element,
                 range,
                 name: AttrName::Directive {
@@ -398,6 +401,7 @@ fn visit_attribute(
                 value_range,
                 node,
             });
+            debug_assert_eq!(pushed, id);
         }
         _ => {}
     }

@@ -1449,6 +1449,7 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
 #[tracing::instrument(level = "debug", skip(params))]
 pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+    let mut tree_is_edited = false;
 
     let analyzer_options = resolve_analyzer_options(
         params.biome_path,
@@ -1504,7 +1505,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 document: params.parsed_source.document(),
                 ..HtmlAnalyzerServices::default()
             }
-            .with_language_db(params.workspace_db.rc_language_db());
+            .with_language_db(params.workspace_db.rc_language_db())
+            .with_tree_edited(tree_is_edited);
             #[cfg(feature = "html_embeds")]
             let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1543,6 +1545,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                     process_fix_all.finish(tree.syntax().as_send().unwrap()),
                 ));
             }
+            tree_is_edited = true;
         }
     }
 
@@ -1571,7 +1574,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1602,6 +1606,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         if result.is_none() {
             break;
         }
+        tree_is_edited = true;
     }
 
     // Phase 2: all rules for final diagnostics
@@ -1621,7 +1626,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
         let suppression = HtmlSuppressionService::new(

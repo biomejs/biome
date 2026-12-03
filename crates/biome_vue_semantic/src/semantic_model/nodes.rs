@@ -14,7 +14,7 @@
 
 use super::model::{
     Attr, Component, Computed, Element, Emit, HtmlRow, Method, Prop, PropDefault, Reference,
-    SnippetId, Symbol, VueSemanticModel,
+    Snippet, SnippetId, Symbol, VueSemanticModel,
 };
 use biome_analyze::AnalyzedTree;
 use biome_html_syntax::{
@@ -24,7 +24,8 @@ use biome_js_syntax::{
     AnyJsRoot, JsLanguage, JsPropertyObjectMember, JsShorthandPropertyObjectMember,
     JsStringLiteralExpression, TsMethodSignatureTypeMember, TsPropertySignatureTypeMember,
 };
-use biome_rowan::{AstNode, Language, SyntaxNode, declare_node_union};
+use biome_rowan::{AstNode, Language, SyntaxNode, TextSize, declare_node_union};
+use biome_semantic::PrepareAnalyzedModel;
 use rustc_hash::FxHashMap;
 use std::marker::PhantomData;
 use std::ops::Deref;
@@ -118,9 +119,10 @@ impl<L: Language> Nodes<L> {
 ///
 /// ```compile_fail
 /// # use biome_js_syntax::AnyJsRoot;
-/// # use biome_vue_semantic::VueSemanticModel;
-/// fn leak(model: &VueSemanticModel, root: &AnyJsRoot) {
-///     let _ = model.resolve_js_nodes(root, None);
+/// # use biome_semantic::PrepareAnalyzedModel;
+/// # use biome_vue_semantic::VueModelForTree;
+/// fn leak(model: &VueModelForTree, root: &AnyJsRoot) {
+///     let _ = model.prepare_analyzed_model(root);
 /// }
 /// ```
 ///
@@ -138,15 +140,74 @@ impl<L: Language> Nodes<L> {
 /// # use biome_analyze::AnalyzedTree;
 /// # use biome_html_syntax::HtmlLanguage;
 /// # use biome_js_syntax::JsLanguage;
-/// # use biome_vue_semantic::{AnalyzedVueModel, VueSemanticModel};
-/// fn cross(model: VueSemanticModel, tree: AnalyzedTree<'_, HtmlLanguage>) {
-///     let _ = AnalyzedVueModel::<JsLanguage>::new(model, tree, None);
+/// # use biome_semantic::PrepareAnalyzedModel;
+/// # use biome_vue_semantic::{AnalyzedVueModel, VueModelForTree};
+/// fn cross(model: &VueModelForTree, tree: AnalyzedTree<'_, HtmlLanguage>) {
+///     let _: Option<AnalyzedVueModel<JsLanguage>> = model.prepare_analyzed_model(tree);
 /// }
 /// ```
 #[derive(Clone, Debug)]
 pub struct AnalyzedVueModel<L: Language> {
     model: VueSemanticModel,
     nodes: Rc<Nodes<L>>,
+    snippet: Option<SnippetId>,
+}
+
+/// A Vue model selected for one JavaScript tree.
+///
+/// A model of a single-file component selects the snippet whose host origin is
+/// `offset`. Use [`Self::standalone`] for a standalone JavaScript tree.
+#[derive(Clone, Debug)]
+pub struct VueModelForTree {
+    model: VueSemanticModel,
+    selection: SnippetSelection,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum SnippetSelection {
+    Standalone,
+    Snippet(SnippetId),
+    Missing,
+}
+
+impl VueModelForTree {
+    /// Selects the JavaScript tree at `offset` from `model`.
+    pub fn new(model: VueSemanticModel, offset: TextSize) -> Self {
+        let selection = model
+            .snippet_at_offset(offset)
+            .map_or(SnippetSelection::Missing, |snippet| {
+                SnippetSelection::Snippet(snippet.id())
+            });
+        Self { model, selection }
+    }
+
+    /// Selects the standalone JavaScript tree described by `model`.
+    pub fn standalone(model: VueSemanticModel) -> Self {
+        Self {
+            model,
+            selection: SnippetSelection::Standalone,
+        }
+    }
+
+    /// Returns whether the selected tree exists in the model.
+    pub fn describes_tree(&self) -> bool {
+        !matches!(self.selection, SnippetSelection::Missing)
+    }
+
+    pub(crate) fn model(&self) -> &VueSemanticModel {
+        &self.model
+    }
+
+    pub(crate) fn snippet_id(&self) -> Option<SnippetId> {
+        match self.selection {
+            SnippetSelection::Snippet(id) => Some(id),
+            SnippetSelection::Standalone | SnippetSelection::Missing => None,
+        }
+    }
+
+    pub(crate) fn snippet(&self) -> Option<Snippet> {
+        self.snippet_id().map(|id| self.model.snippet(id))
+    }
 }
 
 impl<L: Language> AnalyzedVueModel<L> {
@@ -158,17 +219,14 @@ impl<L: Language> AnalyzedVueModel<L> {
 }
 
 impl AnalyzedVueModel<JsLanguage> {
-    /// Resolves the JavaScript nodes rows of `model` stand for in `tree`.
-    ///
-    /// `snippet` is the snippet of a single-file component that `tree` is,
-    /// or `None` when `tree` is a whole JavaScript file.
-    pub fn new(
-        model: VueSemanticModel,
-        tree: AnalyzedTree<'_, JsLanguage>,
-        snippet: Option<SnippetId>,
-    ) -> Self {
-        let nodes = Rc::new(model.resolve_js_nodes(tree.root(), snippet));
-        Self { model, nodes }
+    /// Returns the selected snippet, or `None` for a standalone JavaScript tree.
+    pub fn snippet(&self) -> Option<Snippet> {
+        self.snippet.map(|id| self.model.snippet(id))
+    }
+
+    /// Returns the identifier of the selected snippet.
+    pub fn snippet_id(&self) -> Option<SnippetId> {
+        self.snippet
     }
 
     /// Returns the reference of the model that is written at `node`.
@@ -192,13 +250,6 @@ impl AnalyzedVueModel<JsLanguage> {
 }
 
 impl AnalyzedVueModel<HtmlLanguage> {
-    /// Resolves the nodes rows of `model` stand for in `tree`, the tree of
-    /// the host document.
-    pub fn new(model: VueSemanticModel, tree: AnalyzedTree<'_, HtmlLanguage>) -> Self {
-        let nodes = Rc::new(model.resolve_html_nodes(tree.root()));
-        Self { model, nodes }
-    }
-
     /// Returns the element of the model that `node` is.
     ///
     /// `node` must be the whole element, an [`HtmlElement`] or an
@@ -230,6 +281,40 @@ impl AnalyzedVueModel<HtmlLanguage> {
     fn row_of(&self, node: &impl AstNode<Language = HtmlLanguage>) -> Option<HtmlRow> {
         let id = self.nodes.id(node.syntax())?;
         Some(self.model.data.html_nodes[id.index()].row)
+    }
+}
+
+impl PrepareAnalyzedModel<AnalyzedTree<'_, JsLanguage>> for VueModelForTree {
+    type AnalyzedModel = AnalyzedVueModel<JsLanguage>;
+
+    fn prepare_analyzed_model(
+        &self,
+        tree: AnalyzedTree<'_, JsLanguage>,
+    ) -> Option<Self::AnalyzedModel> {
+        self.describes_tree().then(|| {
+            let snippet = self.snippet_id();
+            let nodes = Rc::new(self.model.resolve_js_nodes(tree.root(), snippet));
+            AnalyzedVueModel {
+                model: self.model.clone(),
+                nodes,
+                snippet,
+            }
+        })
+    }
+}
+
+impl PrepareAnalyzedModel<AnalyzedTree<'_, HtmlLanguage>> for VueSemanticModel {
+    type AnalyzedModel = AnalyzedVueModel<HtmlLanguage>;
+
+    fn prepare_analyzed_model(
+        &self,
+        tree: AnalyzedTree<'_, HtmlLanguage>,
+    ) -> Option<Self::AnalyzedModel> {
+        Some(AnalyzedVueModel {
+            model: self.clone(),
+            nodes: Rc::new(self.resolve_html_nodes(tree.root())),
+            snippet: None,
+        })
     }
 }
 
@@ -358,7 +443,7 @@ impl VueSemanticModel {
     /// `root`.
     ///
     /// Only the analyzer of `root` may see its nodes, so callers outside this
-    /// crate go through [`AnalyzedVueModel::new`].
+    /// crate go through [`PrepareAnalyzedModel::prepare_analyzed_model`].
     pub(crate) fn resolve_js_nodes(
         &self,
         root: &AnyJsRoot,
@@ -380,7 +465,7 @@ impl VueSemanticModel {
     /// Resolves the nodes of the host document rooted at `root`.
     ///
     /// Only the analyzer of `root` may see its nodes, so callers outside this
-    /// crate go through [`AnalyzedVueModel::new`].
+    /// crate go through [`PrepareAnalyzedModel::prepare_analyzed_model`].
     pub(crate) fn resolve_html_nodes(&self, root: &HtmlRoot) -> Nodes<HtmlLanguage> {
         let nodes = self
             .data
