@@ -261,6 +261,15 @@ let id: Id = 1;
 }
 
 #[test]
+fn svelte_script_in_another_language_is_not_parsed_as_typescript() {
+    assert_no_syntax_errors(
+        "/project/file.svelte",
+        r#"<script module lang="ts">export type Id = number;</script>
+<script lang="coffee">let = ;</script>"#,
+    );
+}
+
+#[test]
 fn svelte_nested_script_keeps_its_own_language() {
     assert_diagnostic_text(
         "/project/file.svelte",
