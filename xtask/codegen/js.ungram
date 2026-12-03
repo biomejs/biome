@@ -57,6 +57,7 @@ AnyJsRoot =
 	| JsExpressionTemplateRoot
 	| JsSvelteSnippetRoot
 	| JsSvelteEachBindingRoot
+	| JsSvelteAwaitBindingRoot
 	| JsSvelteDeclarationRoot
 	| JsSvelteLegacyConstRoot
 	| JsVueSlotPropsRoot
@@ -123,6 +124,14 @@ JsSvelteEachKey =
 		'('
 		expression: AnyJsExpression
 		')'
+
+// The binding after `then` or `catch` in a Svelte await block.
+// {#await promise then { data }: Response}
+//                      ^^^^^^^^^^^^^^^^^^
+JsSvelteAwaitBindingRoot =
+		binding: AnyJsBindingPattern
+		type_annotation: TsTypeAnnotation?
+		eof: 'EOF'
 
 // Special root created for the props of Vue slot directives: `v-slot="{ item }: Props"`
 // Vue compiles the value as the parameters of an arrow function, without parentheses.

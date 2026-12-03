@@ -1,0 +1,36 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```js
+value
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsIdentifierBinding {
+        name_token: IDENT@0..5 "value" [] [],
+    },
+    type_annotation: missing (optional),
+    eof_token: EOF@5..6 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..6
+  0: JS_IDENTIFIER_BINDING@0..5
+    0: IDENT@0..5 "value" [] []
+  1: (empty)
+  2: EOF@5..6 "" [Newline("\n")] []
+
+```
