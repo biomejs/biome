@@ -28,6 +28,24 @@ declare function wrap(fn: () => null): string;
 
 export const a4 = wrap(() => null)?.length;
 
+interface Named {
+    name: string;
+}
+interface Extended extends Named {}
+
+declare function label(fn: () => Extended): string | undefined;
+declare function label(fn: () => number): string;
+
+export const a5 = label(() => 1)?.length;
+
+interface EmptyBase {}
+interface EmptyChild extends EmptyBase {}
+
+declare function keep(fn: () => EmptyChild): string | undefined;
+declare function keep(fn: () => null): string;
+
+export const a6 = keep(() => null)?.length;
+
 ```
 
 # Diagnostics
@@ -119,6 +137,7 @@ issue11439Invalid.ts:23:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 23 │ export const a4 = wrap(() => null)?.length;
        │                   ^^^^^^^^^^^^^^^^
     24 │ 
+    25 │ interface Named {
   
   i Replace ?. with ..
   
@@ -127,6 +146,57 @@ issue11439Invalid.ts:23:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 23 │ export const a4 = wrap(() => null)?.length;
        │                                   ^^
     24 │ 
+    25 │ interface Named {
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:33:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    31 │ declare function label(fn: () => number): string;
+    32 │ 
+  > 33 │ export const a5 = label(() => 1)?.length;
+       │                   ^^^^^^^^^^^^^^
+    34 │ 
+    35 │ interface EmptyBase {}
+  
+  i Replace ?. with ..
+  
+    31 │ declare function label(fn: () => number): string;
+    32 │ 
+  > 33 │ export const a5 = label(() => 1)?.length;
+       │                                 ^^
+    34 │ 
+    35 │ interface EmptyBase {}
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:41:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    39 │ declare function keep(fn: () => null): string;
+    40 │ 
+  > 41 │ export const a6 = keep(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^
+    42 │ 
+  
+  i Replace ?. with ..
+  
+    39 │ declare function keep(fn: () => null): string;
+    40 │ 
+  > 41 │ export const a6 = keep(() => null)?.length;
+       │                                   ^^
+    42 │ 
   
   i The receiver is guaranteed to be non-nullish.
   

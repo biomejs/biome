@@ -21,3 +21,21 @@ declare function wrap(fn: () => Empty): string | undefined;
 declare function wrap(fn: () => null): string;
 
 export const a4 = wrap(() => null)?.length;
+
+interface Named {
+    name: string;
+}
+interface Extended extends Named {}
+
+declare function label(fn: () => Extended): string | undefined;
+declare function label(fn: () => number): string;
+
+export const a5 = label(() => 1)?.length;
+
+interface EmptyBase {}
+interface EmptyChild extends EmptyBase {}
+
+declare function keep(fn: () => EmptyChild): string | undefined;
+declare function keep(fn: () => null): string;
+
+export const a6 = keep(() => null)?.length;

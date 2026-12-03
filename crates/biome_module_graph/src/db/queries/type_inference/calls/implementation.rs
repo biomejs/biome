@@ -1318,18 +1318,15 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::String
                 | InferredTypeData::Symbol,
             ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
-            // An empty interface without `extends` accepts the same values as
-            // `{}`.
+            // An empty interface accepts the same values as `{}`.
             (
-                InferredTypeData::Interface(interface),
+                InferredTypeData::Interface(_),
                 InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Number
                 | InferredTypeData::String
                 | InferredTypeData::Symbol,
-            ) if interface.members(db).is_empty() && interface.extends(db).is_empty() => {
-                ArgumentMatchAction::Match
-            }
+            ) if is_empty_interface(db, self.parameter_ty) => ArgumentMatchAction::Match,
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
@@ -1544,6 +1541,39 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 
         false
     }
+}
+
+/// Returns whether `ty` is an interface without members whose `extends`
+/// clauses name only interfaces without members, at every level.
+///
+/// The result is `false` when a base is not an interface, or when the
+/// traversal exceeds its work limit.
+fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
+    let mut seen_types = FxHashSet::default();
+    let mut pending = Vec::from([ty]);
+
+    for _ in 0..MAX_STRUCTURAL_MEMBER_STEPS {
+        let Some(ty) = pending.pop() else {
+            return true;
+        };
+        let ty = resolve_local_type_on_demand(db, ty);
+        if !seen_types.insert(ty) {
+            continue;
+        }
+
+        match ty {
+            InferredTypeData::Interface(interface) => {
+                if !interface.members(db).is_empty() {
+                    return false;
+                }
+                pending.extend(interface.extends(db).iter().copied());
+            }
+            InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
+            _ => return false,
+        }
+    }
+
+    false
 }
 
 /// Lists the names a value must carry to be usable as `ty`, in declaration
