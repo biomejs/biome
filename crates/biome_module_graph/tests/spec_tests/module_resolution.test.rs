@@ -1111,3 +1111,39 @@ fn test_export_equals_namespace_member_declaration_forms() {
         &[("B", true), ("C", false), ("f", false)],
     );
 }
+
+#[test]
+fn test_export_equals_merged_namespaces() {
+    // Members of every block of a merged namespace are members.
+    assert_export_equals_members(
+        "/src/index.ts",
+        "declare namespace N { const first: number; } declare namespace N { const second: number; } export = N;",
+        &[("first", true), ("second", true)],
+    );
+    assert_export_equals_members(
+        "/src/index.ts",
+        "namespace N { export const a = 1; } namespace N { export const b = 2; const c = 3; } export = N;",
+        &[("a", true), ("b", true), ("c", false)],
+    );
+}
+
+#[test]
+fn test_export_equals_namespace_export_clause_and_import_alias() {
+    // An export clause exports the members it lists, under their exported name.
+    assert_export_equals_members(
+        "/src/index.ts",
+        "declare namespace N { function run(): void; function hidden(): void; export { run }; } export = N;",
+        &[("run", true), ("hidden", false)],
+    );
+    assert_export_equals_members(
+        "/src/index.ts",
+        "declare namespace N { function run(): void; export { run as go }; } export = N;",
+        &[("go", true), ("run", false)],
+    );
+    // An `import X = ...` alias is a member only when exported.
+    assert_export_equals_members(
+        "/src/index.ts",
+        "declare namespace Source { class Model {} } declare namespace N { export import Public = Source.Model; import Private = Source.Model; } export = N;",
+        &[("Public", true), ("Private", false)],
+    );
+}
