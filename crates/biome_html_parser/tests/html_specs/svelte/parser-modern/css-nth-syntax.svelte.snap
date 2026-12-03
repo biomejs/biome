@@ -1,0 +1,159 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<style>
+    /* test that all these are parsed correctly */
+	h1:nth-of-type(2n+1){
+        background: red;
+    }
+    h1:nth-child(-n + 3 of li.important) {
+        background: red;
+    }
+    h1:nth-child(1) {
+        background: red;
+    }
+    h1:nth-child(p) {
+        background: red;
+    }
+    h1:nth-child(n+7) {
+        background: red;
+    }
+    h1:nth-child(even) {
+        background: red;
+    }
+    h1:nth-child(odd) {
+        background: red;
+    }
+    h1:nth-child(
+        n
+    ) {
+        background: red;
+    }
+    h1:global(nav) {
+        background: red;
+    }
+		h1:nth-of-type(10n+1){
+        background: red;
+    }
+		h1:nth-of-type(-2n+3){
+        background: red;
+    }
+		h1:nth-of-type(+12){
+        background: red;
+    }
+		h1:nth-of-type(+3n){
+        background: red;
+    }
+</style>
+
+<h1>Foo</h1>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@1..6 "style" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@6..7 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@7..798 "\n    /* test that all these are parsed correctly */\n\th1:nth-of-type(2n+1){\n        background: red;\n    }\n    h1:nth-child(-n + 3 of li.important) {\n        background: red;\n    }\n    h1:nth-child(1) {\n        background: red;\n    }\n    h1:nth-child(p) {\n        background: red;\n    }\n    h1:nth-child(n+7) {\n        background: red;\n    }\n    h1:nth-child(even) {\n        background: red;\n    }\n    h1:nth-child(odd) {\n        background: red;\n    }\n    h1:nth-child(\n        n\n    ) {\n        background: red;\n    }\n    h1:global(nav) {\n        background: red;\n    }\n\t\th1:nth-of-type(10n+1){\n        background: red;\n    }\n\t\th1:nth-of-type(-2n+3){\n        background: red;\n    }\n\t\th1:nth-of-type(+12){\n        background: red;\n    }\n\t\th1:nth-of-type(+3n){\n        background: red;\n    }\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@798..799 "<" [] [],
+                slash_token: SLASH@799..800 "/" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@800..805 "style" [] [],
+                },
+                r_angle_token: R_ANGLE@805..806 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@806..809 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: H1_KW@809..811 "h1" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@811..812 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlContent {
+                    value_token: HTML_LITERAL@812..815 "Foo" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@815..816 "<" [] [],
+                slash_token: SLASH@816..817 "/" [] [],
+                name: HtmlTagName {
+                    value_token: H1_KW@817..819 "h1" [] [],
+                },
+                r_angle_token: R_ANGLE@819..820 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@820..821 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..821
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..820
+    0: HTML_ELEMENT@0..806
+      0: HTML_OPENING_ELEMENT@0..7
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..6
+          0: STYLE_KW@1..6 "style" [] []
+        2: HTML_ATTRIBUTE_LIST@6..6
+        3: R_ANGLE@6..7 ">" [] []
+      1: HTML_ELEMENT_LIST@7..798
+        0: HTML_EMBEDDED_CONTENT@7..798
+          0: HTML_LITERAL@7..798 "\n    /* test that all these are parsed correctly */\n\th1:nth-of-type(2n+1){\n        background: red;\n    }\n    h1:nth-child(-n + 3 of li.important) {\n        background: red;\n    }\n    h1:nth-child(1) {\n        background: red;\n    }\n    h1:nth-child(p) {\n        background: red;\n    }\n    h1:nth-child(n+7) {\n        background: red;\n    }\n    h1:nth-child(even) {\n        background: red;\n    }\n    h1:nth-child(odd) {\n        background: red;\n    }\n    h1:nth-child(\n        n\n    ) {\n        background: red;\n    }\n    h1:global(nav) {\n        background: red;\n    }\n\t\th1:nth-of-type(10n+1){\n        background: red;\n    }\n\t\th1:nth-of-type(-2n+3){\n        background: red;\n    }\n\t\th1:nth-of-type(+12){\n        background: red;\n    }\n\t\th1:nth-of-type(+3n){\n        background: red;\n    }\n" [] []
+      2: HTML_CLOSING_ELEMENT@798..806
+        0: L_ANGLE@798..799 "<" [] []
+        1: SLASH@799..800 "/" [] []
+        2: HTML_TAG_NAME@800..805
+          0: STYLE_KW@800..805 "style" [] []
+        3: R_ANGLE@805..806 ">" [] []
+    1: HTML_ELEMENT@806..820
+      0: HTML_OPENING_ELEMENT@806..812
+        0: L_ANGLE@806..809 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@809..811
+          0: H1_KW@809..811 "h1" [] []
+        2: HTML_ATTRIBUTE_LIST@811..811
+        3: R_ANGLE@811..812 ">" [] []
+      1: HTML_ELEMENT_LIST@812..815
+        0: HTML_CONTENT@812..815
+          0: HTML_LITERAL@812..815 "Foo" [] []
+      2: HTML_CLOSING_ELEMENT@815..820
+        0: L_ANGLE@815..816 "<" [] []
+        1: SLASH@816..817 "/" [] []
+        2: HTML_TAG_NAME@817..819
+          0: H1_KW@817..819 "h1" [] []
+        3: R_ANGLE@819..820 ">" [] []
+  3: EOF@820..821 "" [Newline("\n")] []
+
+```
