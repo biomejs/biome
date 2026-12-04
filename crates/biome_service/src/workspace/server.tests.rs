@@ -8995,6 +8995,37 @@ fn fix_file_withholds_a_rename_that_the_template_also_needs() {
         "<script>\nconst localName = \"x\";\nconsole.log(localName);\n</script>\n\n<p>text</p>\n"
     );
     assert_eq!(result.actions.len(), 1);
+
+    // The parameter of a Svelte snippet is used by the body of the snippet.
+    const SNIPPET: &str = "{#snippet row(row_arg)}<td>{row_arg}</td>{/snippet}\n{@render row(1)}\n";
+    let result = fix_component("/project/Snippet.svelte", SNIPPET, RULES, false);
+    assert_eq!(result.code, SNIPPET);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable of a template expression is only visible in that expression.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"(click_event) => log(click_event)\">x</button>\n</template>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"(clickEvent) => log(clickEvent)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // A document without a template has no other code that reads the script.
+    let result = fix_component(
+        "/project/page.html",
+        "<script>\nconst user_name = \"x\";\nconsole.log(user_name);\n</script>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst userName = \"x\";\nconsole.log(userName);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
 }
 
 #[test]

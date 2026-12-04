@@ -972,10 +972,14 @@ impl Rule for UseNamingConvention {
             debug_assert!(name_token.kind() != JsSyntaxKind::JS_STRING_LITERAL);
             // A rename only reaches the references of the analyzed code. A
             // reference in the rest of its document, such as the template of
-            // a component, would keep the old name.
-            if ctx
-                .get_service::<EmbeddedService>()
-                .is_some_and(|embedded| embedded.is_binding_used(name_token))
+            // a component, would keep the old name. Only a script block
+            // declares variables that the rest of its document sees, except
+            // in Svelte, where a template expression can declare them too.
+            let source_type = ctx.source_type::<JsFileSource>();
+            if (source_type.is_embedded_source() || source_type.as_embedding_kind().is_svelte())
+                && ctx
+                    .get_service::<EmbeddedService>()
+                    .is_some_and(|embedded| embedded.is_binding_used(name_token))
             {
                 return None;
             }
