@@ -739,9 +739,9 @@ impl ExtensionHandler for HtmlFileHandler {
                 fix_all: Some(fix_all),
                 update_snippets: Some(update_snippets),
                 #[cfg(feature = "html_embeds")]
-                fix_snippets: Some(fix_snippets),
+                fix_all_snippets: Some(fix_all_snippets),
                 #[cfg(not(feature = "html_embeds"))]
-                fix_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -1723,7 +1723,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 /// Fixes the snippets of an HTML document. The ignore comments of the
 /// document apply to the findings of the snippets.
 #[cfg(feature = "html_embeds")]
-pub(crate) fn fix_snippets(
+pub(crate) fn fix_all_snippets(
     params: FixAllParams,
     snippets: Vec<SnippetFixAllParams>,
 ) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
