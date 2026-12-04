@@ -16,6 +16,7 @@ expression: invalid.vue
 <!-- static Vue bindings with invalid type values should also be flagged -->
 <button :type="'incorrectType'">Do something</button>
 <button v-bind:type="'invalid'">Do something</button>
+<button v-bind="attrs" type="incorrectType">Do something</button>
 </template>
 
 ```
@@ -144,7 +145,7 @@ invalid.vue:11:1 lint/a11y/useButtonType ━━━━━━━━━━━━━
   > 11 │ <button :type="'incorrectType'">Do something</button>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     12 │ <button v-bind:type="'invalid'">Do something</button>
-    13 │ </template>
+    13 │ <button v-bind="attrs" type="incorrectType">Do something</button>
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   
@@ -162,8 +163,27 @@ invalid.vue:12:1 lint/a11y/useButtonType ━━━━━━━━━━━━━
     11 │ <button :type="'incorrectType'">Do something</button>
   > 12 │ <button v-bind:type="'invalid'">Do something</button>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    13 │ </template>
-    14 │ 
+    13 │ <button v-bind="attrs" type="incorrectType">Do something</button>
+    14 │ </template>
+  
+  i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
+  
+  i Allowed button types are: submit, button or reset
+  
+
+```
+
+```
+invalid.vue:13:1 lint/a11y/useButtonType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a valid type attribute for the button element.
+  
+    11 │ <button :type="'incorrectType'">Do something</button>
+    12 │ <button v-bind:type="'invalid'">Do something</button>
+  > 13 │ <button v-bind="attrs" type="incorrectType">Do something</button>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ </template>
+    15 │ 
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   
