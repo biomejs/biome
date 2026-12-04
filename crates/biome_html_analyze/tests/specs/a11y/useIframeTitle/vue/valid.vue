@@ -7,4 +7,5 @@
 
 <!-- `v-bind` with an object can provide the attribute -->
 <iframe v-bind="attrs"></iframe>
+<iframe title="" v-bind="attrs"></iframe>
 </template>

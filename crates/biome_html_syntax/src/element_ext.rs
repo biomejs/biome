@@ -541,6 +541,15 @@ impl AnyHtmlTagElement {
             .any(|attribute| attribute.is_dynamic_spread())
     }
 
+    /// Returns whether an attribute written after `attribute`
+    /// [can set any attribute](AnyHtmlAttribute::is_dynamic_spread) of this
+    /// element, which can replace the value of `attribute`.
+    pub fn has_trailing_dynamic_spread(&self, attribute: &AnyHtmlAttribute) -> bool {
+        self.attributes().into_iter().any(|other| {
+            other.range().start() >= attribute.range().end() && other.is_dynamic_spread()
+        })
+    }
+
     pub fn tag_name(&self) -> Option<TokenText> {
         match self {
             Self::HtmlOpeningElement(element) => element.tag_name(),
