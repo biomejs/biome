@@ -1828,6 +1828,20 @@ fn snippet_replacement(
 ) -> Option<(HtmlSyntaxToken, HtmlSyntaxToken)> {
     if let Some(element) = AnyEmbeddedContent::cast_ref(node) {
         let value_token = element.value_token()?;
+        // The expressions of a `v-for` sit between the quotes of the
+        // directive value, so code that contains the quote would end the
+        // value early. The code isn't formatted, because formatting it on
+        // its own can turn its quotes into the quote of the value.
+        if let Some(quote) = node
+            .ancestors()
+            .find_map(VueVForValue::cast)
+            .and_then(|value| value.l_quote().ok())
+        {
+            if snippet.fixed_code.contains(quote.text_trimmed()) {
+                return None;
+            }
+            return Some((value_token, ident(&snippet.fixed_code)));
+        }
         let new_token_text = if snippet.needs_reindent {
             // The formatted code doesn't carry the host's nesting
             // indentation. Re-apply it to every line so the embed
@@ -1849,17 +1863,6 @@ fn snippet_replacement(
         } else {
             snippet.new_code.clone()
         };
-        // The expressions of a `v-for` sit between the quotes of the
-        // directive value, so code that contains the quote would end the
-        // value early.
-        if let Some(quote) = node
-            .ancestors()
-            .find_map(VueVForValue::cast)
-            .and_then(|value| value.l_quote().ok())
-            && new_token_text.contains(quote.text_trimmed())
-        {
-            return None;
-        }
         return Some((value_token, ident(&new_token_text)));
     }
 

@@ -8776,6 +8776,20 @@ fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
     let result = fix_vue_component(DEFAULTS, RULES, false);
     assert_eq!(result.code, DEFAULTS);
     assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // Formatting doesn't decide whether a fix is written: the quotes of the
+    // code are kept as written.
+    const FORMATTED: &str = "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && parseInt(x))\">{{ i }}</li>\n</template>\n";
+    let result = fix_vue_component(
+        FORMATTED,
+        r#"{ "style": { "useNumberNamespace": "error" } }"#,
+        true,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && Number.parseInt(x))\">\n\t\t{{ i }}\n\t</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
 }
 
 #[test]
