@@ -8820,9 +8820,20 @@ mod scan_progress {
 /// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
 /// `content`, a Vue component read with full HTML support.
 fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFileResult {
-    const FILE_PATH: &str = "/project/App.vue";
+    fix_component("/project/App.vue", content, rules, should_format)
+}
+
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a component stored at `file_path` and read with full HTML
+/// support.
+fn fix_component(
+    file_path: &str,
+    content: &str,
+    rules: &str,
+    should_format: bool,
+) -> FixFileResult {
     let fs = MemoryFileSystem::default();
-    fs.insert(Utf8PathBuf::from(FILE_PATH), content);
+    fs.insert(Utf8PathBuf::from(file_path), content);
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     let configuration =
@@ -8847,7 +8858,7 @@ fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFile
     workspace
         .open_file(OpenFileParams {
             project_key,
-            path: BiomePath::new(FILE_PATH),
+            path: BiomePath::new(file_path),
             content: FileContent::FromServer,
             document_file_source: None,
             persist_node_cache: false,
@@ -8859,7 +8870,7 @@ fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFile
     workspace
         .fix_file(FixFileParams {
             project_key,
-            path: BiomePath::new(FILE_PATH),
+            path: BiomePath::new(file_path),
             fix_file_mode: FixFileMode::SafeFixes,
             should_format,
             only: vec![],
@@ -8925,4 +8936,122 @@ fn fix_file_withholds_fixes_in_vue_style_bindings() {
     let result = fix_vue_component(CONTENT, RULES, false);
     assert_eq!(result.code, CONTENT);
     assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_comment_in_a_svelte_script_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_svelte_template_comment_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{`b`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_counts_each_remaining_error_of_a_snippet_once() {
+    // The fix of `useConst` makes the snippets run again, and `noDebugger`
+    // has no safe fix.
+    const CONTENT: &str = "<script>\nlet a = 1;\ndebugger;\nconsole.log(a);\n</script>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error" }, "suspicious": { "noDebugger": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\ndebugger;\nconsole.log(a);\n</script>\n"
+    );
+    assert_eq!(result.errors, 1);
+    assert_eq!(result.skipped_suggested_fixes, 1);
+}
+
+#[test]
+fn fix_file_applies_other_rules_to_code_under_a_svelte_template_comment() {
+    // The comment covers the whole handler, whose other two fixes come from
+    // different rules.
+    const CONTENT: &str = "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { let a = `x`; alert(a + (\"b\" + \"c\")); }}>x</button>\n";
+    const RULES: &str = r#"{
+        "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" },
+        "complexity": { "noUselessStringConcat": "error" }
+    }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { const a = `x`; alert(a + (\"bc\")); }}>x</button>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_svelte_file_and_range_comments_ignore() {
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    const FILE_COMMENT: &str = "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nlet a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n";
+    let result = fix_component("/project/App.svelte", FILE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nconst a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+
+    const RANGE_COMMENT: &str = "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`b`}</p>\n";
+    let result = fix_component("/project/App.svelte", RANGE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_vue_template_comment_ignores() {
+    const CONTENT: &str = "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"let b = 1; alert(b)\">y</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"const b = 1; alert(b)\">y</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_astro_template_comments_ignore() {
+    const CONTENT: &str = "---\nlet title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{`c`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/Page.astro", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "---\nconst title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{\"c\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
 }
