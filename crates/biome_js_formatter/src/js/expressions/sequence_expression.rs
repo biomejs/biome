@@ -5,9 +5,10 @@ use biome_formatter::{
 };
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsExpression, JsSequenceExpression, JsSequenceExpressionFields, JsSyntaxKind,
+    AnyJsExpression, AnyJsForInitializer, JsForStatement, JsSequenceExpression,
+    JsSequenceExpressionFields, JsSyntaxKind,
 };
-use biome_rowan::{AstNode, TextRange};
+use biome_rowan::{AstNode, SyntaxResult, TextRange};
 use std::iter;
 
 #[derive(Debug, Clone, Default)]
@@ -21,6 +22,9 @@ pub(crate) struct FormatJsSequenceExpression {
 pub(crate) struct ContinuedSequence {
     /// Whether the operands after the first are indented.
     indent: bool,
+
+    /// Whether assignment operands need parentheses. Only `for` initializers and updates omit them.
+    parenthesize_assignments: bool,
 }
 
 impl FormatRuleWithOptions<JsSequenceExpression> for FormatJsSequenceExpression {
@@ -47,6 +51,7 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
                     JsSyntaxKind::JS_EXPRESSION_STATEMENT | JsSyntaxKind::JS_FOR_STATEMENT
                 )
             }),
+            parenthesize_assignments: !is_for_initializer_or_update(node),
         });
 
         let continued_left = match &left {
@@ -62,7 +67,7 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
         };
         let format_left = format_with(|f| match continued_left {
             Some(sequence) => write!(f, [sequence.format().with_options(chain)]),
-            None => write!(f, [left.format()]),
+            None => write!(f, [FormatSequenceOperand::new(&left, chain)]),
         });
 
         let format_inner = format_with(|f| {
@@ -73,7 +78,10 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
                         format_left,
                         comma_token.format(),
                         line_suffix_boundary(),
-                        indent(&format_args![soft_line_break_or_space(), right.format()])
+                        indent(&format_args![
+                            soft_line_break_or_space(),
+                            FormatSequenceOperand::new(&right, chain)
+                        ])
                     ]
                 )
             } else {
@@ -84,7 +92,7 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
                         comma_token.format(),
                         line_suffix_boundary(),
                         soft_line_break_or_space(),
-                        right.format()
+                        FormatSequenceOperand::new(&right, chain)
                     ]
                 )
             }
@@ -113,6 +121,51 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
         };
         is_left_operand(item, &parent) && is_left_operand_parenthesized(&parent, source_map)
     }
+}
+
+/// Formats an operand of a sequence, passing assignments the parentheses decision of the chain.
+struct FormatSequenceOperand<'a> {
+    operand: &'a SyntaxResult<AnyJsExpression>,
+    parenthesize_assignments: bool,
+}
+
+impl<'a> FormatSequenceOperand<'a> {
+    fn new(operand: &'a SyntaxResult<AnyJsExpression>, chain: ContinuedSequence) -> Self {
+        Self {
+            operand,
+            parenthesize_assignments: chain.parenthesize_assignments,
+        }
+    }
+}
+
+impl Format<JsFormatContext> for FormatSequenceOperand<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        match self.operand {
+            Ok(AnyJsExpression::JsAssignmentExpression(assignment)) => write!(
+                f,
+                [assignment
+                    .format()
+                    .with_options(self.parenthesize_assignments)]
+            ),
+            operand => write!(f, [operand.format()]),
+        }
+    }
+}
+
+fn is_for_initializer_or_update(sequence: &JsSequenceExpression) -> bool {
+    sequence
+        .parent::<JsForStatement>()
+        .is_some_and(|for_statement| {
+            let is_initializer = matches!(
+                for_statement.initializer(),
+                Some(AnyJsForInitializer::AnyJsExpression(initializer))
+                    if initializer.syntax() == sequence.syntax()
+            );
+            is_initializer
+                || for_statement
+                    .update()
+                    .is_some_and(|update| update.syntax() == sequence.syntax())
+        })
 }
 
 pub(crate) fn is_left_operand(
