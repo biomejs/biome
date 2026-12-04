@@ -861,10 +861,16 @@ fn format_embedded(
         let document = match snippet_file_source {
             DocumentFileSource::Js(_) => {
                 let root = parse.tree::<AnyJsRoot>();
+                let is_comment_only = matches!(
+                    &root,
+                    AnyJsRoot::JsExpressionTemplateRoot(template) if template.expression().is_none()
+                );
                 match &root {
                     // The JavaScript formatter adds a space after a comment that is
-                    // the only content of an expression, such as `{/* note */}`.
-                    AnyJsRoot::JsExpressionTemplateRoot(root) if root.expression().is_none() => {
+                    // the only content of an expression, such as `{/* note */}`. A
+                    // line comment, as in Astro's `{// note⏎}`, still needs the line
+                    // break that ends it.
+                    _ if is_comment_only && !ends_with_line_comment(root.syntax()) => {
                         return None;
                     }
                     // A script in an attribute value holds the statements of a Vue
@@ -934,8 +940,10 @@ fn format_embedded(
                     // out the delimiter that the host writes after the snippet,
                     // such as the `}` of a Svelte or Astro expression. A hard line
                     // ends it first; unlike a line suffix boundary, it doesn't
-                    // make the groups before it break.
-                    _ if has_line_comment(root.syntax()) => {
+                    // make the groups before it break. The formatter already ends
+                    // a comment that is the only content of an expression with
+                    // one.
+                    _ if ends_with_line_comment(root.syntax()) && !is_comment_only => {
                         let mut elements = formatted.into_document().into_elements();
                         elements.push(FormatElement::Line(LineMode::Hard));
                         Document::from(elements)
@@ -991,19 +999,20 @@ fn format_embedded(
     }
 }
 
-/// Returns whether `node` contains a `//` comment.
+/// Returns whether a `//` comment follows the last token of the snippet
+/// `root`, which the formatter then prints last.
 #[cfg(feature = "html_embeds")]
-fn has_line_comment(node: &biome_js_syntax::JsSyntaxNode) -> bool {
-    node.descendants_tokens(biome_rowan::Direction::Next)
-        .any(|token| {
-            token
-                .leading_trivia()
-                .pieces()
-                .chain(token.trailing_trivia().pieces())
-                .any(|piece| {
-                    piece.kind().is_single_line_comment() && piece.text().starts_with("//")
-                })
-        })
+fn ends_with_line_comment(root: &biome_js_syntax::JsSyntaxNode) -> bool {
+    let Some(eof) = root.last_token() else {
+        return false;
+    };
+    let is_line_comment = |piece: biome_rowan::SyntaxTriviaPiece<JsLanguage>| {
+        piece.kind().is_single_line_comment() && piece.text().starts_with("//")
+    };
+    eof.leading_trivia().pieces().any(is_line_comment)
+        || eof
+            .prev_token()
+            .is_some_and(|token| token.trailing_trivia().pieces().any(is_line_comment))
 }
 
 /// An embedded snippet written inside the quotes of an attribute value. The
