@@ -1701,6 +1701,7 @@ impl WorkspaceServerWithDb<'_> {
             // passes, because its fixes undo each other.
             let mut seen_hosts = FxHashSet::default();
             let mut host_growth: Option<GrowthGuard> = None;
+            let mut withhold_fixes = false;
             loop {
                 let embedded_snippets: Vec<_> = state
                     .iter_snippets()
@@ -1746,6 +1747,7 @@ impl WorkspaceServerWithDb<'_> {
                             plugins: plugins.clone(),
                             working_directory: Some(working_directory.as_path()),
                             collect_final_diagnostics,
+                            withhold_fixes,
                         },
                         fix_all,
                         content_offset: embedded_snippet.content_offset(),
@@ -1775,6 +1777,7 @@ impl WorkspaceServerWithDb<'_> {
                             plugins: plugins.clone(),
                             working_directory: Some(working_directory.as_path()),
                             collect_final_diagnostics,
+                            withhold_fixes,
                         },
                         snippet_params,
                     ),
@@ -1878,10 +1881,13 @@ impl WorkspaceServerWithDb<'_> {
                         written,
                     } = update_snippets(state.parsed.clone(), state.db.clone(), new_snippets)?;
                     let mut applied_fixes = false;
+                    let mut discarded_fixes = false;
                     for (snippet_actions, written) in new_snippet_actions.into_iter().zip(written) {
                         if written {
                             applied_fixes |= !snippet_actions.is_empty();
                             actions.extend(snippet_actions);
+                        } else {
+                            discarded_fixes |= !snippet_actions.is_empty();
                         }
                     }
                     let host_text = new_root.clone().into_source_text();
@@ -1923,6 +1929,13 @@ impl WorkspaceServerWithDb<'_> {
                     if applied_fixes && seen_hosts.insert(host_text) {
                         continue;
                     }
+                    // A snippet counted its errors and skipped fixes on fixed
+                    // code that the host didn't keep. One more pass counts
+                    // them on the code as it stays.
+                    if discarded_fixes && !withhold_fixes {
+                        withhold_fixes = true;
+                        continue;
+                    }
                 }
                 break;
             }
@@ -1948,6 +1961,7 @@ impl WorkspaceServerWithDb<'_> {
             plugins,
             working_directory: Some(working_directory.as_path()),
             collect_final_diagnostics,
+            withhold_fixes: false,
         })?
         else {
             return Ok(None);
