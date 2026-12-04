@@ -1,0 +1,37 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
+info: astro/trailing_line_comment.astro
+---
+
+# Input
+
+```astro
+---
+const title = "a";
+---
+<p>{a + b // trailing
+}</p>
+<Card title={title // title
+} />
+
+```
+
+
+# Formatted
+
+```astro
+---
+const title = "a";
+---
+
+<p>
+	{a + b // trailing
+	}
+</p>
+<Card
+	title={title // title
+	}
+/>
+
+```

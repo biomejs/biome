@@ -50,14 +50,14 @@ use biome_configuration::html::{
 use biome_css_parser::{CssParserOptions, parse_css};
 #[cfg(feature = "html_embeds")]
 use biome_css_syntax::CssLanguage;
-#[cfg(feature = "html_embeds")]
-use biome_formatter::rowan::FormatElement;
 use biome_formatter::rowan::Printed;
 #[cfg(feature = "html_embeds")]
 use biome_formatter::rowan::prelude::{
     Document, Interned, RowanSource, SimpleFormatContext, format_args, format_with, group, indent,
     line_suffix_boundary, soft_line_break, text, token,
 };
+#[cfg(feature = "html_embeds")]
+use biome_formatter::rowan::{FormatElement, LineMode};
 use biome_formatter::{
     AttributePosition, BracketSameLine, IndentStyle, IndentWidth, LineEnding, LineWidth,
     TrailingNewline,
@@ -930,6 +930,16 @@ fn format_embedded(
                     Some(AttributeSnippet::Value) => {
                         format_attribute_value(&root, formatted.into_document())?
                     }
+                    // A line comment that the formatter prints last would comment
+                    // out the delimiter that the host writes after the snippet,
+                    // such as the `}` of a Svelte or Astro expression. A hard line
+                    // ends it first; unlike a line suffix boundary, it doesn't
+                    // make the groups before it break.
+                    _ if has_line_comment(root.syntax()) => {
+                        let mut elements = formatted.into_document().into_elements();
+                        elements.push(FormatElement::Line(LineMode::Hard));
+                        Document::from(elements)
+                    }
                     _ => formatted.into_document(),
                 }
             }
@@ -979,6 +989,21 @@ fn format_embedded(
         Ok(printed) => Ok(printed),
         Err(error) => Err(WorkspaceError::FormatError(error.into())),
     }
+}
+
+/// Returns whether `node` contains a `//` comment.
+#[cfg(feature = "html_embeds")]
+fn has_line_comment(node: &biome_js_syntax::JsSyntaxNode) -> bool {
+    node.descendants_tokens(biome_rowan::Direction::Next)
+        .any(|token| {
+            token
+                .leading_trivia()
+                .pieces()
+                .chain(token.trailing_trivia().pieces())
+                .any(|piece| {
+                    piece.kind().is_single_line_comment() && piece.text().starts_with("//")
+                })
+        })
 }
 
 /// An embedded snippet written inside the quotes of an attribute value. The
