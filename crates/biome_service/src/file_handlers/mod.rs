@@ -815,6 +815,71 @@ type FixAllWithInspector =
         Option<EmbeddedSignalInspector<'guest, 'registry>>,
     ) -> Result<Option<FixedFileResult>, WorkspaceError>;
 
+/// A fixer of the snippets of one language that applies the ignore comments
+/// of the containing file to its findings.
+pub(crate) struct SnippetFixer {
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAllWithInspector,
+}
+
+impl SnippetFixer {
+    /// `metadata` is the registry of the rules that `fix_all` runs.
+    pub(crate) fn new(
+        metadata: &'static biome_analyze::MetadataRegistry,
+        fix_all: FixAllWithInspector,
+    ) -> Self {
+        Self { metadata, fix_all }
+    }
+}
+
+/// The analyzers that [fix_snippets_in_host] hands to the analyzer of the
+/// containing file.
+pub(crate) type SnippetFixAnalyzers<'a> = [Box<
+    dyn SnippetAnalyzer<Never, Output = Result<Option<FixedFileResult>, WorkspaceError>> + 'a,
+>];
+
+/// Fixes `snippets`, the snippets of a file, and returns the result of each
+/// one in the order given.
+///
+/// `fixer_of` returns the fixer of a language. A snippet whose language has
+/// none is fixed on its own, without the ignore comments of the file.
+/// `analyze` runs the analyzer of the file with the analyzers it receives,
+/// which is what applies the ignore comments of the file to them. It isn't
+/// called when no snippet has a fixer.
+pub(crate) fn fix_snippets_in_host<'a>(
+    snippets: Vec<SnippetFixAllParams<'a>>,
+    fixer_of: impl Fn(&DocumentFileSource) -> Option<SnippetFixer>,
+    analyze: impl FnOnce(&mut SnippetFixAnalyzers<'a>),
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    // Each snippet has a slot, in the order given. A slot stays empty until
+    // its fixer has run.
+    let mut results = Vec::with_capacity(snippets.len());
+    let mut fixers: Vec<Box<dyn SnippetAnalyzer<Never, Output = _> + 'a>> = Vec::new();
+    for snippet in snippets {
+        match fixer_of(&snippet.params.document_file_source) {
+            Some(fixer) => {
+                results.push(None);
+                fixers.push(Box::new(FixAllSnippetAnalyzer::new(
+                    snippet,
+                    fixer.metadata,
+                    fixer.fix_all,
+                )));
+            }
+            None => results.push(Some((snippet.fix_all)(snippet.params))),
+        }
+    }
+
+    if !fixers.is_empty() {
+        analyze(&mut fixers);
+    }
+
+    let mut fixed = fixers.into_iter().map(|fixer| fixer.into_output());
+    results
+        .into_iter()
+        .map(|result| result.or_else(|| fixed.next()).unwrap_or(Ok(None)))
+        .collect()
+}
+
 /// Runs a guest-language fixer and retains its result for the containing file.
 pub(crate) struct FixAllSnippetAnalyzer<'a> {
     /// `None` once the snippet has been fixed.

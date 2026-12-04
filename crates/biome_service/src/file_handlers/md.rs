@@ -1,4 +1,6 @@
 #[cfg(feature = "md_embeds")]
+mod fix_embedded_nodes;
+#[cfg(feature = "md_embeds")]
 mod format_embedded_nodes;
 #[cfg(feature = "md_embeds")]
 mod lint_embedded_nodes;
@@ -19,6 +21,8 @@ use super::{
 };
 #[cfg(not(feature = "md_embeds"))]
 use super::{ParseEmbedResult, ParseEmbeddedParams};
+#[cfg(feature = "md_embeds")]
+use super::{SnippetFixAllParams, fix_snippets_in_host};
 use crate::WorkspaceError;
 use crate::configuration::to_analyzer_rules_by_indices;
 use crate::db::WorkspaceDb;
@@ -404,6 +408,9 @@ impl ExtensionHandler for MarkdownFileHandler {
                 fix_all: Some(fix_all),
                 rename: None,
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "md_embeds")]
+                fix_all_snippets: Some(fix_all_snippets),
+                #[cfg(not(feature = "md_embeds"))]
                 fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
@@ -884,6 +891,46 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Fixes the snippets of a Markdown file. The ignore comments of the file
+/// apply to the findings of the snippets.
+#[cfg(feature = "md_embeds")]
+fn fix_all_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    fix_snippets_in_host(snippets, fix_embedded_nodes::snippet_fixer, |fixers| {
+        let root: MdRoot = params.parsed_source.tree(&params.workspace_db);
+        let analyzer_options = resolve_analyzer_options(
+            params.biome_path,
+            params.working_directory,
+            &params.document_file_source,
+            params.suppression_reason.as_deref(),
+            params.settings,
+            &params.workspace_db,
+        );
+        let file_source = params
+            .document_file_source
+            .to_markdown_file_source()
+            .unwrap_or_default();
+        // No rule of the file is enabled: the analyzer reads the ignore
+        // comments of the file and runs the fixers.
+        let filter = AnalysisFilter {
+            categories: params.rule_categories,
+            enabled_rules: Some(&[]),
+            disabled_rules: &[],
+            range: None,
+        };
+        let (_, _) = analyze_with_snippets(
+            &root,
+            filter,
+            &analyzer_options,
+            file_source,
+            fixers,
+            |_| ControlFlow::<Never>::Continue(()),
+        );
+    })
 }
 
 /// Returns whether `snippet` is the JavaScript of an MDX construct that spans

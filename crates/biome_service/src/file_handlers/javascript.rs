@@ -9,7 +9,9 @@ use super::{
     UpdateSnippetsNodes, UpdatedSnippets, format_on_type_noop, matches_on_type_char,
 };
 #[cfg(feature = "js_embeds")]
-use super::{LintSnippetAnalyzer, css, graphql};
+use super::{
+    LintSnippetAnalyzer, SnippetFixAllParams, SnippetFixer, css, fix_snippets_in_host, graphql,
+};
 use crate::configuration::to_analyzer_rules_by_indices;
 use crate::db::WorkspaceDb;
 #[cfg(feature = "js_embeds")]
@@ -682,6 +684,9 @@ impl ExtensionHandler for JsFileHandler {
                 fix_all: Some(fix_all),
                 rename: Some(rename),
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "js_embeds")]
+                fix_all_snippets: Some(fix_all_snippets),
+                #[cfg(not(feature = "js_embeds"))]
                 fix_all_snippets: None,
                 pull_diagnostics_and_actions: Some(pull_diagnostics_and_actions),
             },
@@ -2209,6 +2214,71 @@ fn rename(
             RenameError::CannotFindDeclaration(new_name),
         ))
     }
+}
+
+/// Fixes the snippets of a JavaScript file. The ignore comments of the file
+/// apply to the findings of the snippets.
+#[cfg(feature = "js_embeds")]
+fn fix_all_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    fix_snippets_in_host(
+        snippets,
+        |language| {
+            if language.to_css_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_css_analyze::METADATA,
+                    css::fix_all_with_inspector,
+                ))
+            } else if language.to_graphql_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_graphql_analyze::METADATA,
+                    graphql::fix_all_with_inspector,
+                ))
+            } else {
+                None
+            }
+        },
+        |fixers| {
+            let tree: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
+            let analyzer_options = resolve_analyzer_options(
+                params.biome_path,
+                params.working_directory,
+                &params.document_file_source,
+                params.suppression_reason.as_deref(),
+                params.settings,
+                &params.workspace_db,
+            );
+            let file_source = params
+                .document_file_source
+                .to_js_file_source()
+                .unwrap_or_default();
+            let parsed_source = match &params.parsed_source {
+                super::ParsedOrigin::Workspace(source) => Some(source),
+                super::ParsedOrigin::Interned { .. } => None,
+            };
+            let services =
+                js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source, false);
+            // No rule of the file is enabled: the analyzer reads the ignore
+            // comments of the file and runs the fixers.
+            let filter = AnalysisFilter {
+                categories: params.rule_categories,
+                enabled_rules: Some(&[]),
+                disabled_rules: &[],
+                range: None,
+            };
+            let (_, _) = analyze_with_snippets(
+                &tree,
+                filter,
+                &analyzer_options,
+                &[],
+                services,
+                fixers,
+                |_| ControlFlow::<Never>::Continue(()),
+            );
+        },
+    )
 }
 
 #[instrument(level = "debug", skip_all)]

@@ -19,7 +19,8 @@ use crate::settings::{
 use crate::workspace::FixFileMode;
 use crate::workspace::{CodeAction, GetSyntaxTreeResult, PullActionsResult};
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, Never,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerSignal,
+    ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::graphql::{
     GraphqlAssistConfiguration, GraphqlAssistEnabled, GraphqlFormatterConfiguration,
@@ -709,6 +710,19 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
 
 /// If applies all the safe fixes to the given syntax tree.
 pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+    fix_all_with_inspector(params, None)
+}
+
+/// Fixes GraphQL. When `inspector` is set, the GraphQL is embedded in another
+/// file, whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+pub(super) fn fix_all_with_inspector(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: GraphqlRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(
@@ -744,15 +758,28 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(&tree, filter, &analyzer_options, |signal| {
-                if params.collect_final_diagnostics {
-                    process_fix_all.collect_signal(signal, &mut pending_actions)
-                } else {
-                    process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
-                }
-            });
+            let (_, _) = analyze_for_fix(
+                &tree,
+                filter,
+                &analyzer_options,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
+                |signal| {
+                    if params.collect_final_diagnostics {
+                        process_fix_all.collect_signal(signal, &mut pending_actions)
+                    } else {
+                        process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
+                    }
+                },
+            );
 
             let result = process_fix_all.process_batch_actions(pending_actions, |root| {
                 tree = match GraphqlRoot::cast(root) {
@@ -779,11 +806,22 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(&tree, fixable_filter, &analyzer_options, |signal| {
-            process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
-        });
+        let (_, _) = analyze_for_fix(
+            &tree,
+            fixable_filter,
+            &analyzer_options,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
+            |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
+        );
 
         let result = process_fix_all.process_batch_actions(pending_actions, |root| {
             tree = match GraphqlRoot::cast(root) {
@@ -800,7 +838,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     // Phase 2: all rules for final diagnostics
     if params.collect_final_diagnostics {
-        let (_, _) = analyze(&tree, filter, &analyzer_options, |signal| {
+        let (_, _) = analyze_for_fix(&tree, filter, &analyzer_options, inspector, |signal| {
             process_fix_all.collect_diagnostic_only(signal)
         });
     }
@@ -808,4 +846,23 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &GraphqlRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<GraphqlLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(root, filter, options, inspector, emit_signal),
+        None => analyze(root, filter, options, emit_signal),
+    }
 }

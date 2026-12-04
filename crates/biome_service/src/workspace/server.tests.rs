@@ -8648,15 +8648,31 @@ fn fix_component(
     rules: &str,
     should_format: bool,
 ) -> FixFileResult {
+    fix_document(
+        file_path,
+        content,
+        &format!(
+            r#"{{ "html": {{ "experimentalFullSupportEnabled": true }}, "linter": {{ "rules": {rules} }} }}"#
+        ),
+        should_format,
+    )
+}
+
+/// Applies the safe fixes that `configuration`, a Biome configuration,
+/// enables to `content`, a document stored at `file_path`.
+fn fix_document(
+    file_path: &str,
+    content: &str,
+    configuration: &str,
+    should_format: bool,
+) -> FixFileResult {
     let fs = MemoryFileSystem::default();
     fs.insert(Utf8PathBuf::from(file_path), content);
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     let configuration =
         biome_deserialize::json::deserialize_from_json_str::<biome_configuration::Configuration>(
-            &format!(
-                r#"{{ "html": {{ "experimentalFullSupportEnabled": true }}, "linter": {{ "rules": {rules} }} }}"#
-            ),
+            configuration,
             biome_json_parser::JsonParserOptions::default(),
             "",
         )
@@ -9005,6 +9021,83 @@ fn fix_file_keeps_code_that_svelte_file_and_range_comments_ignore() {
         "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{\"b\"}</p>\n"
     );
     assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_css_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "linter": { "rules": { "nursery": { "useConsistentFontWeightNotation": "error" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: bold;`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: 700;`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_code_that_a_markdown_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": { "rules": { "style": { "noUnusedTemplateLiteral": "error" } } }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = `fixed`;\nconsole.log(b);\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = \"fixed\";\nconsole.log(b);\n```\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_graphql_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "assist": { "actions": { "source": { "useSortedEnumMembers": "on" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { USER ADMIN }`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { ADMIN USER }`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_keeps_embedded_languages_that_markdown_comments_ignore() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": {
+            "rules": {
+                "nursery": {
+                    "noTailwindLegacyImportant": "error",
+                    "useConsistentFontWeightNotation": "error"
+                }
+            }
+        },
+        "assist": {
+            "actions": { "source": { "useSortedEnumMembers": "on", "useSortedKeys": "on" } }
+        }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { USER ADMIN }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: bold; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"d\": 1, \"c\": 2 }\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { ADMIN USER }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"flex!\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: 700; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"c\": 2,\"d\": 1 }\n```\n"
+    );
+    assert_eq!(result.actions.len(), 4);
     assert_eq!(result.errors, 0);
 }
 
