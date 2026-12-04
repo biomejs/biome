@@ -404,6 +404,7 @@ impl ExtensionHandler for MarkdownFileHandler {
                 fix_all: Some(fix_all),
                 rename: None,
                 update_snippets: Some(update_snippets),
+                fix_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {

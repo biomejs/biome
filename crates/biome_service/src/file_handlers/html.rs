@@ -2,8 +2,6 @@ mod go_to;
 #[cfg(feature = "html_embeds")]
 mod parse_embedded_nodes;
 
-#[cfg(feature = "html_embeds")]
-use super::LintSnippetAnalyzer;
 use super::{
     AnalyzerCapabilities, AnalyzerVisitorBuilder, AnalyzerVisitorResult, Capabilities,
     CodeActionsParams, DebugCapabilities, DocumentFileSource, EditorCapabilities, EnabledForPath,
@@ -11,6 +9,8 @@ use super::{
     LintResults, ParseResult, ParsedOrigin, ParserCapabilities, ProcessFixAll, ProcessLint,
     SearchCapabilities, UpdateSnippetsNodes, UpdatedSnippets,
 };
+#[cfg(feature = "html_embeds")]
+use super::{FixAllSnippetAnalyzer, LintSnippetAnalyzer, SnippetFixAllParams};
 #[cfg(not(feature = "html_embeds"))]
 use super::{ParseEmbedResult, ParseEmbeddedParams};
 use crate::configuration::to_analyzer_rules_by_indices;
@@ -695,6 +695,10 @@ impl ExtensionHandler for HtmlFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "html_embeds")]
+                fix_snippets: Some(fix_snippets),
+                #[cfg(not(feature = "html_embeds"))]
+                fix_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -1687,6 +1691,91 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Fixes the snippets of an HTML document. The ignore comments of the
+/// document apply to the findings of the snippets.
+#[cfg(feature = "html_embeds")]
+pub(crate) fn fix_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    let tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+    let analyzer_options = resolve_analyzer_options(
+        params.biome_path,
+        params.working_directory,
+        &params.document_file_source,
+        params.suppression_reason.as_deref(),
+        params.settings,
+        &params.workspace_db,
+    );
+    let source_type = params
+        .document_file_source
+        .to_html_file_source()
+        .unwrap_or_default();
+
+    // Each snippet has a slot, in the order given. A slot stays empty until
+    // its fixer has run.
+    let mut results = Vec::with_capacity(snippets.len());
+    let mut fixers: Vec<Box<dyn SnippetAnalyzer<Never, Output = _> + '_>> = Vec::new();
+    for snippet in snippets {
+        let language = snippet.params.document_file_source;
+        let fixer = if language.to_js_file_source().is_some() {
+            FixAllSnippetAnalyzer::new(
+                snippet,
+                &biome_js_analyze::METADATA,
+                javascript::fix_all_with_inspector,
+            )
+        } else if language.to_css_file_source().is_some() {
+            FixAllSnippetAnalyzer::new(
+                snippet,
+                &biome_css_analyze::METADATA,
+                css::fix_all_with_inspector,
+            )
+        } else if language.to_json_file_source().is_some() {
+            FixAllSnippetAnalyzer::new(
+                snippet,
+                &biome_json_analyze::METADATA,
+                json::fix_all_with_inspector,
+            )
+        } else {
+            results.push(Some((snippet.fix_all)(snippet.params)));
+            continue;
+        };
+        results.push(None);
+        fixers.push(Box::new(fixer));
+    }
+
+    let suppression = HtmlSuppressionService::new(
+        &tree,
+        source_type,
+        &params.parsed_source,
+        &params.workspace_db,
+    );
+    // No rule of the document is enabled: the analyzer reads the ignore
+    // comments of the document and runs the fixers.
+    let filter = AnalysisFilter {
+        categories: params.rule_categories,
+        enabled_rules: Some(&[]),
+        disabled_rules: &[],
+        range: None,
+    };
+    let (_, _) = analyze_with_snippets(
+        &tree,
+        filter,
+        &analyzer_options,
+        source_type,
+        HtmlAnalyzerServices::default(),
+        Some(Box::new(suppression)),
+        &mut fixers,
+        |_| ControlFlow::<Never>::Continue(()),
+    );
+
+    let mut fixed = fixers.into_iter().map(|fixer| fixer.into_output());
+    results
+        .into_iter()
+        .map(|result| result.or_else(|| fixed.next()).unwrap_or(Ok(None)))
+        .collect()
 }
 
 /// Writes the fixed code of snippets back into the HTML document.

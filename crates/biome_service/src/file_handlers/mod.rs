@@ -797,6 +797,83 @@ impl SnippetAnalyzer<Never> for LintSnippetAnalyzer<'_> {
     }
 }
 
+/// A snippet that [FixSnippets] fixes, and where its code is in the file that
+/// contains it.
+pub(crate) struct SnippetFixAllParams<'a> {
+    pub(crate) params: FixAllParams<'a>,
+    /// Fixes the snippet on its own, without the ignore comments of the file.
+    pub(crate) fix_all: FixAll,
+    pub(crate) content_offset: TextSize,
+    pub(crate) content_len: TextSize,
+}
+
+type FixAllWithInspector =
+    for<'guest, 'registry> fn(
+        FixAllParams<'_>,
+        Option<EmbeddedSignalInspector<'guest, 'registry>>,
+    ) -> Result<Option<FixedFileResult>, WorkspaceError>;
+
+/// Runs a guest-language fixer and retains its result for the containing file.
+pub(crate) struct FixAllSnippetAnalyzer<'a> {
+    /// `None` once the snippet has been fixed.
+    params: Option<FixAllParams<'a>>,
+    offset: TextSize,
+    len: TextSize,
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAllWithInspector,
+    result: Result<Option<FixedFileResult>, WorkspaceError>,
+}
+
+impl<'a> FixAllSnippetAnalyzer<'a> {
+    pub(crate) fn new(
+        snippet: SnippetFixAllParams<'a>,
+        metadata: &'static biome_analyze::MetadataRegistry,
+        fix_all: FixAllWithInspector,
+    ) -> Self {
+        Self {
+            params: Some(snippet.params),
+            offset: snippet.content_offset,
+            len: snippet.content_len,
+            metadata,
+            fix_all,
+            result: Ok(None),
+        }
+    }
+}
+
+impl SnippetAnalyzer<Never> for FixAllSnippetAnalyzer<'_> {
+    type Output = Result<Option<FixedFileResult>, WorkspaceError>;
+
+    fn diagnostics_offset(&self) -> TextSize {
+        self.offset
+    }
+
+    fn metadata(&self) -> &'static biome_analyze::MetadataRegistry {
+        self.metadata
+    }
+
+    fn run(&mut self, inspector: EmbeddedSignalInspector<'_, '_>) -> ControlFlow<Never> {
+        if let Some(params) = self.params.take() {
+            // A fixer that gets an inspector applies the fixes of one rule at
+            // a time, which is only needed when a comment of the file can
+            // ignore a finding of the snippet.
+            let inspector = inspector
+                .covers(TextRange::up_to(self.len))
+                .then_some(inspector);
+            self.result = (self.fix_all)(params, inspector);
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn into_output(mut self: Box<Self>) -> Self::Output {
+        // The analysis of the file can stop before it runs its snippets.
+        if let Some(params) = self.params.take() {
+            return (self.fix_all)(params, None);
+        }
+        self.result
+    }
+}
+
 pub(crate) struct ProcessLint<'a> {
     diagnostic_count: u32,
     errors: usize,
@@ -978,6 +1055,11 @@ impl<'a> ProcessFixAll<'a> {
             actions: Vec::new(),
             growth_guard: GrowthGuard::new(syntax_len),
         }
+    }
+
+    /// Returns whether a fix has been applied.
+    pub(crate) fn has_fixes(&self) -> bool {
+        !self.actions.is_empty()
     }
 
     /// Collects all applicable actions from the signal instead of
@@ -1332,6 +1414,13 @@ type UpdateSnippets = fn(
     WorkspaceDb,
     Vec<UpdateSnippetsNodes>,
 ) -> Result<UpdatedSnippets, WorkspaceError>;
+/// Fixes the snippets of a file, given the parameters of the file and of each
+/// snippet. The ignore comments of the file apply to the findings of the
+/// snippets. Returns the result of each snippet, in the order given.
+type FixSnippets = fn(
+    FixAllParams,
+    Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>>;
 type PullDiagnosticsAndActions = fn(DiagnosticsAndActionsParams) -> PullDiagnosticsAndActionsResult;
 
 #[derive(Default)]
@@ -1346,6 +1435,9 @@ pub struct AnalyzerCapabilities {
     pub(crate) rename: Option<Rename>,
     /// It updates the snippets contained in the original root
     pub(crate) update_snippets: Option<UpdateSnippets>,
+    /// Fixes the snippets of a file. Without it, each snippet is fixed on its
+    /// own and the ignore comments of the file don't apply.
+    pub(crate) fix_snippets: Option<FixSnippets>,
     /// Pulls diagnostics with relative code actions
     pub(crate) pull_diagnostics_and_actions: Option<PullDiagnosticsAndActions>,
 }

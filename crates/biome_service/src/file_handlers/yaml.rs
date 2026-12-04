@@ -360,6 +360,7 @@ impl ExtensionHandler for YamlFileHandler {
                 fix_all: Some(fix_all),
                 rename: None,
                 update_snippets: None,
+                fix_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
