@@ -23,6 +23,9 @@ declare_lint_rule! {
     /// See [Links vs. Buttons in Modern Web Applications](https://marcysutton.com/links-vs-buttons-in-modern-web-applications)
     /// for a detailed explanation.
     ///
+    /// The rule ignores an `<a>` without an `href` that has a spread attribute, such as
+    /// `{...props}` or `v-bind="props"`, because the spread attribute can provide the `href`.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -97,6 +100,8 @@ impl Rule for UseValidAnchor {
                         return Some(UseValidAnchorState::IncorrectHref(anchor_attribute.range()));
                     }
                 }
+                // A spread attribute can provide the `href`.
+                (None, _) if node.has_dynamic_spread() => {}
                 (None, Some(on_click_attribute)) => {
                     return Some(UseValidAnchorState::CantBeAnchor(
                         on_click_attribute.range(),

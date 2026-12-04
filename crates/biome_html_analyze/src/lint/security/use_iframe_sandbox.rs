@@ -15,6 +15,9 @@ declare_lint_rule! {
     ///
     /// See [MDN's iframe sandbox reference](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox).
     ///
+    /// The rule ignores an `iframe` with a spread attribute, such as `{...props}` or
+    /// `v-bind="props"`, because the spread attribute can provide `sandbox`.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -51,7 +54,7 @@ impl Rule for UseIframeSandbox {
             return None;
         }
 
-        if element.find_attribute_by_name("sandbox").is_none() {
+        if element.find_attribute_by_name("sandbox").is_none() && !element.has_dynamic_spread() {
             return Some(());
         }
 

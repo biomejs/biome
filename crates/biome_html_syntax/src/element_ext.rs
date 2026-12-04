@@ -533,6 +533,14 @@ declare_node_union! {
 }
 
 impl AnyHtmlTagElement {
+    /// Returns whether an attribute of this element
+    /// [can set any attribute](AnyHtmlAttribute::is_dynamic_spread) of it.
+    pub fn has_dynamic_spread(&self) -> bool {
+        self.attributes()
+            .into_iter()
+            .any(|attribute| attribute.is_dynamic_spread())
+    }
+
     pub fn tag_name(&self) -> Option<TokenText> {
         match self {
             Self::HtmlOpeningElement(element) => element.tag_name(),
