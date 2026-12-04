@@ -96,7 +96,8 @@ impl Rule for UseMediaCaption {
             return None;
         }
 
-        // A spread attribute can provide `muted`.
+        // A spread attribute can provide the `muted` of a `video`. An `audio`
+        // with a spread attribute is ignored too, which matches the JSX rule.
         if tag_element.has_dynamic_spread() {
             return None;
         }
