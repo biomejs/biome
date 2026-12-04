@@ -78,6 +78,7 @@ pub mod no_dangerously_set_inner_html;
 pub mod no_dangerously_set_inner_html_with_children;
 pub mod no_dangling_underscore;
 pub mod no_debugger;
+pub mod no_declarations_before_early_exit;
 pub mod no_default_export;
 pub mod no_delete;
 pub mod no_deprecated_imports;

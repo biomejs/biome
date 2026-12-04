@@ -3123,6 +3123,11 @@ export interface Nursery {
 	 */
 	noDanglingUnderscore?: NoDanglingUnderscoreConfiguration;
 	/**
+	 * Disallow declaring a variable before an early exit when the variable is only used after it.
+	 * See https://biomejs.dev/linter/rules/no-declarations-before-early-exit
+	 */
+	noDeclarationsBeforeEarlyExit?: NoDeclarationsBeforeEarlyExitConfiguration;
+	/**
 	 * Discourages the disabled attribute on form controls and on elements that act as buttons.
 	 * See https://biomejs.dev/linter/rules/no-disabled-attribute
 	 */
@@ -7170,6 +7175,9 @@ export type NoConvexWrongRuntimeImportsConfiguration =
 export type NoDanglingUnderscoreConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoDanglingUnderscoreOptions;
+export type NoDeclarationsBeforeEarlyExitConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoDeclarationsBeforeEarlyExitOptions;
 export type NoDisabledAttributeConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoDisabledAttributeOptions;
@@ -10496,6 +10504,14 @@ export interface RuleWithNoConvexWrongRuntimeImportsOptions {
 export interface RuleWithNoDanglingUnderscoreOptions {
 	level: RulePlainConfiguration;
 	options?: NoDanglingUnderscoreOptions;
+}
+export interface RuleWithNoDeclarationsBeforeEarlyExitOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoDeclarationsBeforeEarlyExitOptions;
 }
 export interface RuleWithNoDisabledAttributeOptions {
 	/**
@@ -14453,6 +14469,7 @@ export type NoConvexTimeOrRandomInQueriesOptions = {};
 export type NoConvexTopOfHourCronsOptions = {};
 export type NoConvexWrongRuntimeImportsOptions = {};
 export type NoDanglingUnderscoreOptions = {};
+export type NoDeclarationsBeforeEarlyExitOptions = {};
 export type NoDisabledAttributeOptions = {};
 export type NoDoubleComparisonOptions = {};
 export interface NoDrizzleDbObjectInsideTransactionOptions {
@@ -17115,6 +17132,7 @@ export type Category =
 	| "lint/nursery/noConvexTopOfHourCrons"
 	| "lint/nursery/noConvexWrongRuntimeImports"
 	| "lint/nursery/noDanglingUnderscore"
+	| "lint/nursery/noDeclarationsBeforeEarlyExit"
 	| "lint/nursery/noDisabledAttribute"
 	| "lint/nursery/noDoubleComparison"
 	| "lint/nursery/noDrizzleDbObjectInsideTransaction"
