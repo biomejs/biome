@@ -17,7 +17,7 @@ use crate::file_handlers::{
     Capabilities, CodeActionsParams, DiagnosticsAndActionsParams, Features, FixAllParams,
     FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult, ParsedOrigin,
     ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetsIterator,
-    UpdateSnippetsNodes,
+    UpdateSnippetsNodes, UpdatedSnippets,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -1697,6 +1697,9 @@ impl WorkspaceServerWithDb<'_> {
                 )
                 .collect();
             let mut new_snippets = Vec::new();
+            // The actions of each snippet in `new_snippets`, counted only once
+            // the host writes the snippet back.
+            let mut new_snippet_actions = Vec::new();
             for embedded_snippet in embedded_snippets {
                 let Some(document_file_source) = embedded_snippet.file_source(&state.db) else {
                     continue;
@@ -1739,6 +1742,11 @@ impl WorkspaceServerWithDb<'_> {
                     errors: snippet_errors,
                 } = results;
                 let reconstruct_snippet = should_format || !snippet_actions.is_empty();
+                let fixed_code = if reconstruct_snippet {
+                    root.clone().into_source_text()
+                } else {
+                    String::new()
+                };
                 let new_code = if reconstruct_snippet {
                     if should_format {
                         let fixed_snippet = ParsedOrigin::interned(
@@ -1758,12 +1766,11 @@ impl WorkspaceServerWithDb<'_> {
                         )?
                         .into_code()
                     } else {
-                        root.into_source_text()
+                        fixed_code.clone()
                     }
                 } else {
                     String::new()
                 };
-                actions.extend(snippet_actions);
                 errors += snippet_errors;
                 skipped_suggested_fixes += snippet_skipped_suggested_fixes;
                 if reconstruct_snippet {
@@ -1793,15 +1800,24 @@ impl WorkspaceServerWithDb<'_> {
                     new_snippets.push(UpdateSnippetsNodes {
                         range: embedded_snippet.element_range(),
                         new_code,
+                        fixed_code,
                         needs_reindent: should_format,
                         verbatim_ranges,
                     });
+                    new_snippet_actions.push(snippet_actions);
                 }
             }
 
             if !new_snippets.is_empty() {
-                let new_root =
-                    update_snippets(state.parsed.clone(), state.db.clone(), new_snippets)?;
+                let UpdatedSnippets {
+                    root: new_root,
+                    written,
+                } = update_snippets(state.parsed.clone(), state.db.clone(), new_snippets)?;
+                for (snippet_actions, written) in new_snippet_actions.into_iter().zip(written) {
+                    if written {
+                        actions.extend(snippet_actions);
+                    }
+                }
                 let parse = AnyParse::from(new_root);
                 let snippets = self.parse_embedded_language_snippets(
                     &path,

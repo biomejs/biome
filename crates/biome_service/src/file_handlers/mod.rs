@@ -1293,6 +1293,10 @@ pub(crate) struct CodeActionsParams<'a> {
 pub(crate) struct UpdateSnippetsNodes {
     pub(crate) range: TextRange,
     pub(crate) new_code: String,
+    /// The fixed code before formatting. A host that formats this kind of
+    /// snippet together with the rest of the document, such as an HTML
+    /// attribute value, writes this back instead of `new_code`.
+    pub(crate) fixed_code: String,
     /// When `true`, `new_code` needs to be re-indented to match the
     /// host's nesting level. When `false`, `new_code` already has the
     /// right shape and can be spliced back as-is.
@@ -1314,8 +1318,20 @@ type Rename = fn(
     String,
     WorkspaceDb,
 ) -> Result<RenameResult, WorkspaceError>;
-type UpdateSnippets =
-    fn(ParsedOrigin, WorkspaceDb, Vec<UpdateSnippetsNodes>) -> Result<SendNode, WorkspaceError>;
+/// The host tree after [UpdateSnippets] wrote the snippets back into it.
+pub(crate) struct UpdatedSnippets {
+    pub(crate) root: SendNode,
+    /// Whether each snippet, in the order given, was written back. A host
+    /// leaves out a snippet that it can't write back without changing the
+    /// meaning of the document, and the caller doesn't count its fixes.
+    pub(crate) written: Vec<bool>,
+}
+
+type UpdateSnippets = fn(
+    ParsedOrigin,
+    WorkspaceDb,
+    Vec<UpdateSnippetsNodes>,
+) -> Result<UpdatedSnippets, WorkspaceError>;
 type PullDiagnosticsAndActions = fn(DiagnosticsAndActionsParams) -> PullDiagnosticsAndActionsResult;
 
 #[derive(Default)]

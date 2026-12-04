@@ -8632,3 +8632,113 @@ export const reportArguments = defineRule({
         assert_eq!(diagnostic.location().span, Some(range));
     }
 }
+
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a Vue component read with full HTML support.
+fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFileResult {
+    const FILE_PATH: &str = "/project/App.vue";
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from(FILE_PATH), content);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    let configuration =
+        biome_deserialize::json::deserialize_from_json_str::<biome_configuration::Configuration>(
+            &format!(
+                r#"{{ "html": {{ "experimentalFullSupportEnabled": true }}, "linter": {{ "rules": {rules} }} }}"#
+            ),
+            biome_json_parser::JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            configuration,
+            workspace_directory: Some(BiomePath::new("/project")),
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+        })
+        .unwrap();
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: BiomePath::new(FILE_PATH),
+            content: FileContent::FromServer,
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+
+    workspace
+        .fix_file(FixFileParams {
+            project_key,
+            path: BiomePath::new(FILE_PATH),
+            fix_file_mode: FixFileMode::SafeFixes,
+            should_format,
+            only: vec![],
+            skip: vec![],
+            enabled_rules: vec![],
+            rule_categories: RuleCategories::default(),
+            suppression_reason: None,
+            inline_config: None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn fix_file_writes_back_fixes_in_vue_directive_values() {
+    const CONTENT: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(a)\">x</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"const a = 1; alert(a)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    let result = fix_vue_component(CONTENT, RULES, true);
+    assert_eq!(
+        result.code,
+        "<template>\n\t<button\n\t\t@click=\"\n\t\t\tconst a = 1;\n\t\t\talert(a);\n\t\t\"\n\t>\n\t\tx\n\t</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"a"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str =
+        "<template>\n  <button @click=\"alert(`a`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const SINGLE_QUOTED: &str =
+        "<template>\n  <button @click='alert(`a`)'>x</button>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click='alert(\"a\")'>x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_in_vue_style_bindings() {
+    // A `v-bind()` expression sits inside the code of the `<style>` snippet,
+    // which has no token of its own to write it into.
+    const CONTENT: &str =
+        "<template><p>x</p></template>\n<style>\np { color: v-bind('r' + 'ed'); }\n</style>\n";
+    const RULES: &str = r#"{ "complexity": { "noUselessStringConcat": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}

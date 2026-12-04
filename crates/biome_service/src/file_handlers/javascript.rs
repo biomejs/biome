@@ -6,7 +6,7 @@ use super::{
     ExtensionHandler, FixedFileResult, FormatterCapabilities, LintParams, LintResults,
     ParseEmbedResult, ParseEmbeddedParams, ParseResult, ParserCapabilities,
     ProcessDiagnosticsAndActions, ProcessFixAll, ProcessLint, SearchCapabilities,
-    UpdateSnippetsNodes, format_on_type_noop, matches_on_type_char,
+    UpdateSnippetsNodes, UpdatedSnippets, format_on_type_noop, matches_on_type_char,
 };
 #[cfg(feature = "js_embeds")]
 use super::{LintSnippetAnalyzer, css, graphql};
@@ -109,7 +109,7 @@ use biome_rowan::AstNodeList;
 use biome_rowan::SyntaxKind;
 #[cfg(feature = "js_embeds")]
 use biome_rowan::TokenText;
-use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Direction, NodeCache, SendNode};
+use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Direction, NodeCache};
 #[cfg(feature = "type_inference")]
 use biome_rowan::{SyntaxKindSet, WalkEvent};
 use camino::Utf8Path;
@@ -2156,31 +2156,36 @@ fn update_snippets(
     root: super::ParsedOrigin,
     workspace_db: WorkspaceDb,
     new_snippets: Vec<UpdateSnippetsNodes>,
-) -> Result<SendNode, WorkspaceError> {
+) -> Result<UpdatedSnippets, WorkspaceError> {
     let tree: AnyJsRoot = root.tree(&workspace_db);
     let mut mutation = BatchMutation::new(tree.syntax().clone());
+    let mut written = vec![false; new_snippets.len()];
     let iterator = tree
         .syntax()
         .descendants()
         .filter_map(JsTemplateChunkElement::cast);
 
     for element in iterator {
-        let Some(snippet) = new_snippets
+        let Some(index) = new_snippets
             .iter()
-            .find(|snippet| snippet.range == element.range())
+            .position(|snippet| snippet.range == element.range())
         else {
             continue;
         };
 
         if let Ok(value_token) = element.template_chunk_token() {
-            let new_token = ident(snippet.new_code.as_str());
+            let new_token = ident(new_snippets[index].new_code.as_str());
             mutation.replace_token(value_token, new_token);
+            written[index] = true;
         }
     }
 
     let root = mutation.commit();
 
-    Ok(root.as_send().unwrap())
+    Ok(UpdatedSnippets {
+        root: root.as_send().unwrap(),
+        written,
+    })
 }
 
 fn search(
