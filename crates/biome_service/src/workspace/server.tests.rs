@@ -8742,6 +8742,31 @@ fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
 }
 
 #[test]
+fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"ab"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str = "<template>\n  <li v-for=\"c in `ab`\">{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const SINGLE_QUOTED: &str = "<template>\n  <li v-for='c in `ab`'>{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <li v-for='c in \"ab\"'>{{ c }}</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // The default of a variable sits in the same value.
+    const DEFAULTS: &str = "<template>\n  <li v-for=\"({ a = `x` }, i) in items\">{{ a }}</li>\n  <li v-for=\"[b = `y`] of pairs\">{{ b }}</li>\n</template>\n";
+    let result = fix_vue_component(DEFAULTS, RULES, false);
+    assert_eq!(result.code, DEFAULTS);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
 fn fix_file_withholds_a_rename_that_the_template_also_needs() {
     const RULES: &str = r#"{ "style": { "useNamingConvention": "error" } }"#;
 
