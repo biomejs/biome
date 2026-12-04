@@ -79,7 +79,7 @@ use biome_html_parser::{HtmlParserOptions, parse_html_with_cache};
 use biome_html_syntax::element_ext::{AnyEmbeddedContent, AnyHtmlTagElement};
 use biome_html_syntax::{
     HtmlAttribute, HtmlAttributeInitializerClause, HtmlLanguage, HtmlRoot, HtmlSyntaxNode,
-    HtmlSyntaxToken,
+    HtmlSyntaxToken, VueVForValue,
 };
 #[cfg(feature = "html_embeds")]
 use biome_html_syntax::{HtmlSingleTextExpression, HtmlSyntaxKind, HtmlTextExpression};
@@ -1876,6 +1876,17 @@ fn snippet_replacement(
         } else {
             snippet.new_code.clone()
         };
+        // The expressions of a `v-for` sit between the quotes of the
+        // directive value, so code that contains the quote would end the
+        // value early.
+        if let Some(quote) = node
+            .ancestors()
+            .find_map(VueVForValue::cast)
+            .and_then(|value| value.l_quote().ok())
+            && new_token_text.contains(quote.text_trimmed())
+        {
+            return None;
+        }
         return Some((value_token, ident(&new_token_text)));
     }
 
