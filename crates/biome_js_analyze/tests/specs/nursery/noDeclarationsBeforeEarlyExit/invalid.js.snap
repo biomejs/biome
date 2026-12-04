@@ -1,0 +1,2724 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+function processExit(bar) {
+	const result = 1;
+	if (!bar) {
+		process.exit(1);
+	}
+	console.log(result);
+}
+
+function callInitializer(bar) {
+	const result = getResult();
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function templateInitializer(bar) {
+	const result = `result`;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function statementBetween(bar) {
+	const result = 1;
+	console.log(bar);
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function returnGuard(bar) {
+	const result = 1;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function returnWithoutBlock(bar) {
+	const result = 1;
+	if (!bar) return;
+	console.log(result);
+}
+
+function throwGuard(bar) {
+	const result = 1;
+	if (!bar) {
+		throw new Error();
+	}
+	console.log(result);
+}
+
+function letWithoutValue(bar) {
+	let result;
+	if (!bar) {
+		return;
+	}
+	result = getResult();
+	console.log(result);
+}
+
+function breakGuard(items) {
+	for (const item of items) {
+		const result = 1;
+		if (!item) {
+			break;
+		}
+		console.log(result);
+	}
+}
+
+function continueGuard(items) {
+	for (const item of items) {
+		const result = 1;
+		if (!item) {
+			continue;
+		}
+		console.log(result);
+	}
+}
+
+function switchCaseBlock(value, bar) {
+	switch (value) {
+		case 1: {
+			const result = 1;
+			if (!bar) {
+				break;
+			}
+			console.log(result);
+		}
+	}
+}
+
+function statementsBeforeExit(bar) {
+	const result = 1;
+	if (!bar) {
+		cleanup();
+		return;
+	}
+	console.log(result);
+}
+
+function exitInElse(bar) {
+	const result = 1;
+	if (bar) {
+		console.log(bar);
+	} else {
+		return;
+	}
+	console.log(result);
+}
+
+function multipleDeclarators(bar) {
+	const result = 1, other = 2;
+	if (!bar) {
+		return;
+	}
+	console.log(result, other);
+}
+
+function memberInitializer(bar) {
+	const result = object.result;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function newInitializer(bar) {
+	const result = new Result();
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function arraySpread(bar, items) {
+	const result = [...items];
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function objectSpread(bar, object) {
+	const result = { ...object };
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function assignmentInitializer(bar) {
+	let source;
+	const result = (source = 1);
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function updateInitializer(bar) {
+	let index = 0;
+	const result = index++;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function commentBefore(bar) {
+	// Keep this comment.
+	const result = 1;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function commentAfterDeclaration(bar) {
+	const result = 1; // Keep this comment.
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function commentAfterGuard(bar) {
+	const result = 1;
+	if (!bar) return; // Keep this comment.
+	console.log(result);
+}
+
+function commentBetween(bar) {
+	const result = 1;
+	// Keep this comment.
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function elseDoesNotExit(bar) {
+	const result = 1;
+	if (!bar) {
+		return;
+	} else {
+		console.log(bar);
+	}
+	console.log(result);
+}
+
+// The initial value changes a variable that the condition doesn't use.
+function unrelatedSideEffect(bar, parts) {
+	const last = parts.pop();
+	if (!bar) {
+		return;
+	}
+	console.log(last);
+}
+
+// Both use the same variable, but neither changes anything.
+function sharedWithoutSideEffect(config) {
+	const name = config.name;
+	if (config.enabled) {
+		return;
+	}
+	console.log(name);
+}
+
+// The condition changes a variable that the initial value doesn't use.
+function conditionSideEffect(items) {
+	const result = 1;
+	if (items.pop()) {
+		return;
+	}
+	console.log(result);
+}
+
+// Only `b` is reported, because `a` changes the array the condition reads.
+function onlyIndependentDeclarator(array) {
+	const a = array.pop(), b = 1;
+	if (array.length > 0) {
+		return;
+	}
+	console.log(a, b);
+}
+
+// Creating a function doesn't run it.
+function closureInitializer(array) {
+	const pop = () => array.pop();
+	if (array.length > 0) {
+		return;
+	}
+	pop();
+}
+
+// `useless` isn't a hook name.
+function notAHook(bar) {
+	const value = useless();
+	if (!bar) {
+		return;
+	}
+	console.log(value);
+}
+
+// `compute` isn't a hook name.
+function notANamespacedHook(bar) {
+	const value = React.compute();
+	if (!bar) {
+		return;
+	}
+	console.log(value);
+}
+
+function exhaustiveSwitch(bar, type) {
+	const result = 1;
+	if (!bar) {
+		switch (type) {
+			case "a":
+				throw new Error("a");
+			default:
+				throw new Error("unknown");
+		}
+	}
+	console.log(result);
+}
+
+function exhaustiveSwitchOfProcessExit(bar, type) {
+	const result = 1;
+	if (!bar) {
+		switch (type) {
+			case "a":
+				process.exit(1);
+			default:
+				process.exit(2);
+		}
+	}
+	console.log(result);
+}
+
+function tryFinally(bar) {
+	const result = 1;
+	if (!bar) {
+		try {
+			return getValue();
+		} finally {
+			cleanup();
+		}
+	}
+	console.log(result);
+}
+
+function endlessWhile(bar) {
+	const result = 1;
+	if (!bar) {
+		while (true) {
+			poll();
+		}
+	}
+	console.log(result);
+}
+
+function switchInElse(bar, type) {
+	const result = 1;
+	if (bar) {
+		doSomething();
+	} else {
+		switch (type) {
+			case "a":
+				return;
+			default:
+				throw new Error();
+		}
+	}
+	console.log(result);
+}
+
+function nestedIfElse(bar, baz) {
+	const result = 1;
+	if (!bar) {
+		if (baz) {
+			return;
+		} else {
+			throw new Error();
+		}
+	}
+	console.log(result);
+}
+
+function tryCatchBothThrow(bar) {
+	const result = 1;
+	if (!bar) {
+		try {
+			throw new Error("try");
+		} catch {
+			throw new Error("catch");
+		}
+	}
+	console.log(result);
+}
+
+function endlessDoWhile(bar) {
+	const result = 1;
+	if (!bar) {
+		do {
+			poll();
+		} while (true);
+	}
+	console.log(result);
+}
+
+function endlessFor(bar) {
+	const result = 1;
+	if (!bar) {
+		for (;;) {
+			for (const item of items) {
+				break;
+			}
+		}
+	}
+	console.log(result);
+}
+
+function breakToOuterLabel(bar, items) {
+	outer: for (const item of items) {
+		const result = 1;
+		if (!bar) {
+			switch (item) {
+				default:
+					break outer;
+			}
+		}
+		console.log(result);
+	}
+}
+
+// The `await` belongs to another function.
+async function awaitInNestedFunction(bar) {
+	const result = async () => await getResult();
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+// The `yield` belongs to another function.
+function* yieldInNestedFunction(bar) {
+	const result = function* () {
+		yield getResult();
+	};
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+// Only `b` is reported, because `a` uses `await`.
+async function onlyDeclaratorWithoutAwait(bar) {
+	const a = await getResult(), b = 1;
+	if (!bar) {
+		return;
+	}
+	console.log(a, b);
+}
+
+// A function reads the variable, but nothing before the early exit calls it.
+function uncalledFunction(isReady) {
+	const value = 1;
+	if (isReady) {
+		return "returned";
+	}
+	return value;
+	function log() {
+		console.log(value);
+	}
+}
+
+// A call before the early exit, but no function reads the variable.
+function callWithoutReader(isReady) {
+	const value = 1;
+	log();
+	if (isReady) {
+		return "returned";
+	}
+	return value;
+}
+
+// A function created after the early exit can't run before it.
+function closureAfterGuard(items, input) {
+	const value = 1;
+	if (!isValid(input)) {
+		return;
+	}
+	items.forEach((item) => use(item, value));
+}
+
+// The function that reads the variable is only called after the early exit.
+function calledAfterGuard(isReady) {
+	const value = 1;
+	if (isReady) {
+		return "returned";
+	}
+	log();
+	function log() {
+		console.log(value);
+	}
+}
+
+function blankLines(bar) {
+
+	const result = 1;
+
+	if (!bar) {
+		return;
+	}
+
+	console.log(result);
+}
+
+function withoutSemicolons(bar) {
+	const result = 1
+	if (!bar) return
+	console.log(result)
+}
+
+class StaticBlock {
+	static {
+		const result = 1;
+		if (!ready) {
+			throw new Error();
+		}
+		console.log(result);
+	}
+}
+
+// Without a semicolon, the moved declaration would join `(console.log)(result)`.
+function withoutSemicolonBeforeParenthesis(bar) {
+	const result = 1
+	if (!bar) return
+	(console.log)(result)
+}
+
+function tryCatchFinally(bar) {
+	const result = 1;
+	if (!bar) {
+		try {
+			return getValue();
+		} catch {
+			throw new Error();
+		} finally {
+			cleanup();
+		}
+	}
+	console.log(result);
+}
+
+function endlessForWithTest(bar) {
+	const result = 1;
+	if (!bar) {
+		for (; true; ) {
+			poll();
+		}
+	}
+	console.log(result);
+}
+
+// A template literal without a tag doesn't call anything.
+function untaggedTemplateInCondition(name) {
+	const value = 1;
+	if (`${name}` === "") {
+		return;
+	}
+	return value;
+	function read() {
+		return value;
+	}
+}
+
+// Only `b` is reported. Another initializer in the same statement calls a function that reads `a`.
+function sameStatementCallsReader(bar) {
+	const a = 1, b = read();
+	if (!bar) {
+		return;
+	}
+	console.log(a, b);
+	function read() {
+		return a + 1;
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalid.js:3:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function processExit(bar) {
+  > 3 │ 	const result = 1;
+      │ 	      ^^^^^^
+    4 │ 	if (!bar) {
+    5 │ 		process.exit(1);
+  
+  i This if statement can exit early.
+  
+    2 │ function processExit(bar) {
+    3 │ 	const result = 1;
+  > 4 │ 	if (!bar) {
+      │ 	^^
+    5 │ 		process.exit(1);
+    6 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+      1   1 │   /* should generate diagnostics */
+      2   2 │   function processExit(bar) {
+      3     │ - → const·result·=·1;
+      4     │ - → if·(!bar)·{
+      5     │ - → → process.exit(1);
+      6     │ - → }
+          3 │ + → if·(!bar)·{
+          4 │ + → → process.exit(1);
+          5 │ + → }
+          6 │ + → const·result·=·1;
+      7   7 │     console.log(result);
+      8   8 │   }
+  
+
+```
+
+```
+invalid.js:11:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    10 │ function callInitializer(bar) {
+  > 11 │ 	const result = getResult();
+       │ 	      ^^^^^^
+    12 │ 	if (!bar) {
+    13 │ 		return;
+  
+  i This if statement can exit early.
+  
+    10 │ function callInitializer(bar) {
+    11 │ 	const result = getResult();
+  > 12 │ 	if (!bar) {
+       │ 	^^
+    13 │ 		return;
+    14 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:19:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    18 │ function templateInitializer(bar) {
+  > 19 │ 	const result = `result`;
+       │ 	      ^^^^^^
+    20 │ 	if (!bar) {
+    21 │ 		return;
+  
+  i This if statement can exit early.
+  
+    18 │ function templateInitializer(bar) {
+    19 │ 	const result = `result`;
+  > 20 │ 	if (!bar) {
+       │ 	^^
+    21 │ 		return;
+    22 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     17  17 │   
+     18  18 │   function templateInitializer(bar) {
+     19     │ - → const·result·=·`result`;
+     20     │ - → if·(!bar)·{
+     21     │ - → → return;
+     22     │ - → }
+         19 │ + → if·(!bar)·{
+         20 │ + → → return;
+         21 │ + → }
+         22 │ + → const·result·=·`result`;
+     23  23 │     console.log(result);
+     24  24 │   }
+  
+
+```
+
+```
+invalid.js:27:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    26 │ function statementBetween(bar) {
+  > 27 │ 	const result = 1;
+       │ 	      ^^^^^^
+    28 │ 	console.log(bar);
+    29 │ 	if (!bar) {
+  
+  i This if statement can exit early.
+  
+    27 │ 	const result = 1;
+    28 │ 	console.log(bar);
+  > 29 │ 	if (!bar) {
+       │ 	^^
+    30 │ 		return;
+    31 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:36:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    35 │ function returnGuard(bar) {
+  > 36 │ 	const result = 1;
+       │ 	      ^^^^^^
+    37 │ 	if (!bar) {
+    38 │ 		return;
+  
+  i This if statement can exit early.
+  
+    35 │ function returnGuard(bar) {
+    36 │ 	const result = 1;
+  > 37 │ 	if (!bar) {
+       │ 	^^
+    38 │ 		return;
+    39 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     34  34 │   
+     35  35 │   function returnGuard(bar) {
+     36     │ - → const·result·=·1;
+     37     │ - → if·(!bar)·{
+     38     │ - → → return;
+     39     │ - → }
+         36 │ + → if·(!bar)·{
+         37 │ + → → return;
+         38 │ + → }
+         39 │ + → const·result·=·1;
+     40  40 │     console.log(result);
+     41  41 │   }
+  
+
+```
+
+```
+invalid.js:44:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    43 │ function returnWithoutBlock(bar) {
+  > 44 │ 	const result = 1;
+       │ 	      ^^^^^^
+    45 │ 	if (!bar) return;
+    46 │ 	console.log(result);
+  
+  i This if statement can exit early.
+  
+    43 │ function returnWithoutBlock(bar) {
+    44 │ 	const result = 1;
+  > 45 │ 	if (!bar) return;
+       │ 	^^
+    46 │ 	console.log(result);
+    47 │ }
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     42  42 │   
+     43  43 │   function returnWithoutBlock(bar) {
+     44     │ - → const·result·=·1;
+     45     │ - → if·(!bar)·return;
+         44 │ + → if·(!bar)·return;
+         45 │ + → const·result·=·1;
+     46  46 │     console.log(result);
+     47  47 │   }
+  
+
+```
+
+```
+invalid.js:50:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    49 │ function throwGuard(bar) {
+  > 50 │ 	const result = 1;
+       │ 	      ^^^^^^
+    51 │ 	if (!bar) {
+    52 │ 		throw new Error();
+  
+  i This if statement can exit early.
+  
+    49 │ function throwGuard(bar) {
+    50 │ 	const result = 1;
+  > 51 │ 	if (!bar) {
+       │ 	^^
+    52 │ 		throw new Error();
+    53 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     48  48 │   
+     49  49 │   function throwGuard(bar) {
+     50     │ - → const·result·=·1;
+     51     │ - → if·(!bar)·{
+     52     │ - → → throw·new·Error();
+     53     │ - → }
+         50 │ + → if·(!bar)·{
+         51 │ + → → throw·new·Error();
+         52 │ + → }
+         53 │ + → const·result·=·1;
+     54  54 │     console.log(result);
+     55  55 │   }
+  
+
+```
+
+```
+invalid.js:58:6 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    57 │ function letWithoutValue(bar) {
+  > 58 │ 	let result;
+       │ 	    ^^^^^^
+    59 │ 	if (!bar) {
+    60 │ 		return;
+  
+  i This if statement can exit early.
+  
+    57 │ function letWithoutValue(bar) {
+    58 │ 	let result;
+  > 59 │ 	if (!bar) {
+       │ 	^^
+    60 │ 		return;
+    61 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     56  56 │   
+     57  57 │   function letWithoutValue(bar) {
+     58     │ - → let·result;
+     59     │ - → if·(!bar)·{
+     60     │ - → → return;
+     61     │ - → }
+         58 │ + → if·(!bar)·{
+         59 │ + → → return;
+         60 │ + → }
+         61 │ + → let·result;
+     62  62 │     result = getResult();
+     63  63 │     console.log(result);
+  
+
+```
+
+```
+invalid.js:68:9 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    66 │ function breakGuard(items) {
+    67 │ 	for (const item of items) {
+  > 68 │ 		const result = 1;
+       │ 		      ^^^^^^
+    69 │ 		if (!item) {
+    70 │ 			break;
+  
+  i This if statement can exit early.
+  
+    67 │ 	for (const item of items) {
+    68 │ 		const result = 1;
+  > 69 │ 		if (!item) {
+       │ 		^^
+    70 │ 			break;
+    71 │ 		}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     66  66 │   function breakGuard(items) {
+     67  67 │     for (const item of items) {
+     68     │ - → → const·result·=·1;
+     69     │ - → → if·(!item)·{
+     70     │ - → → → break;
+     71     │ - → → }
+         68 │ + → → if·(!item)·{
+         69 │ + → → → break;
+         70 │ + → → }
+         71 │ + → → const·result·=·1;
+     72  72 │       console.log(result);
+     73  73 │     }
+  
+
+```
+
+```
+invalid.js:78:9 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    76 │ function continueGuard(items) {
+    77 │ 	for (const item of items) {
+  > 78 │ 		const result = 1;
+       │ 		      ^^^^^^
+    79 │ 		if (!item) {
+    80 │ 			continue;
+  
+  i This if statement can exit early.
+  
+    77 │ 	for (const item of items) {
+    78 │ 		const result = 1;
+  > 79 │ 		if (!item) {
+       │ 		^^
+    80 │ 			continue;
+    81 │ 		}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     76  76 │   function continueGuard(items) {
+     77  77 │     for (const item of items) {
+     78     │ - → → const·result·=·1;
+     79     │ - → → if·(!item)·{
+     80     │ - → → → continue;
+     81     │ - → → }
+         78 │ + → → if·(!item)·{
+         79 │ + → → → continue;
+         80 │ + → → }
+         81 │ + → → const·result·=·1;
+     82  82 │       console.log(result);
+     83  83 │     }
+  
+
+```
+
+```
+invalid.js:89:10 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    87 │ 	switch (value) {
+    88 │ 		case 1: {
+  > 89 │ 			const result = 1;
+       │ 			      ^^^^^^
+    90 │ 			if (!bar) {
+    91 │ 				break;
+  
+  i This if statement can exit early.
+  
+    88 │ 		case 1: {
+    89 │ 			const result = 1;
+  > 90 │ 			if (!bar) {
+       │ 			^^
+    91 │ 				break;
+    92 │ 			}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     87  87 │     switch (value) {
+     88  88 │       case 1: {
+     89     │ - → → → const·result·=·1;
+     90     │ - → → → if·(!bar)·{
+     91     │ - → → → → break;
+     92     │ - → → → }
+         89 │ + → → → if·(!bar)·{
+         90 │ + → → → → break;
+         91 │ + → → → }
+         92 │ + → → → const·result·=·1;
+     93  93 │         console.log(result);
+     94  94 │       }
+  
+
+```
+
+```
+invalid.js:99:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+     98 │ function statementsBeforeExit(bar) {
+   > 99 │ 	const result = 1;
+        │ 	      ^^^^^^
+    100 │ 	if (!bar) {
+    101 │ 		cleanup();
+  
+  i This if statement can exit early.
+  
+     98 │ function statementsBeforeExit(bar) {
+     99 │ 	const result = 1;
+  > 100 │ 	if (!bar) {
+        │ 	^^
+    101 │ 		cleanup();
+    102 │ 		return;
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     97  97 │   
+     98  98 │   function statementsBeforeExit(bar) {
+     99     │ - → const·result·=·1;
+    100     │ - → if·(!bar)·{
+    101     │ - → → cleanup();
+    102     │ - → → return;
+    103     │ - → }
+         99 │ + → if·(!bar)·{
+        100 │ + → → cleanup();
+        101 │ + → → return;
+        102 │ + → }
+        103 │ + → const·result·=·1;
+    104 104 │     console.log(result);
+    105 105 │   }
+  
+
+```
+
+```
+invalid.js:108:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    107 │ function exitInElse(bar) {
+  > 108 │ 	const result = 1;
+        │ 	      ^^^^^^
+    109 │ 	if (bar) {
+    110 │ 		console.log(bar);
+  
+  i This if statement can exit early.
+  
+    107 │ function exitInElse(bar) {
+    108 │ 	const result = 1;
+  > 109 │ 	if (bar) {
+        │ 	^^
+    110 │ 		console.log(bar);
+    111 │ 	} else {
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    106 106 │   
+    107 107 │   function exitInElse(bar) {
+    108     │ - → const·result·=·1;
+    109     │ - → if·(bar)·{
+    110     │ - → → console.log(bar);
+    111     │ - → }·else·{
+    112     │ - → → return;
+    113     │ - → }
+        108 │ + → if·(bar)·{
+        109 │ + → → console.log(bar);
+        110 │ + → }·else·{
+        111 │ + → → return;
+        112 │ + → }
+        113 │ + → const·result·=·1;
+    114 114 │     console.log(result);
+    115 115 │   }
+  
+
+```
+
+```
+invalid.js:118:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    117 │ function multipleDeclarators(bar) {
+  > 118 │ 	const result = 1, other = 2;
+        │ 	      ^^^^^^
+    119 │ 	if (!bar) {
+    120 │ 		return;
+  
+  i This if statement can exit early.
+  
+    117 │ function multipleDeclarators(bar) {
+    118 │ 	const result = 1, other = 2;
+  > 119 │ 	if (!bar) {
+        │ 	^^
+    120 │ 		return;
+    121 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:118:20 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable other is declared before an early exit, but it's only used after it.
+  
+    117 │ function multipleDeclarators(bar) {
+  > 118 │ 	const result = 1, other = 2;
+        │ 	                  ^^^^^
+    119 │ 	if (!bar) {
+    120 │ 		return;
+  
+  i This if statement can exit early.
+  
+    117 │ function multipleDeclarators(bar) {
+    118 │ 	const result = 1, other = 2;
+  > 119 │ 	if (!bar) {
+        │ 	^^
+    120 │ 		return;
+    121 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:126:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    125 │ function memberInitializer(bar) {
+  > 126 │ 	const result = object.result;
+        │ 	      ^^^^^^
+    127 │ 	if (!bar) {
+    128 │ 		return;
+  
+  i This if statement can exit early.
+  
+    125 │ function memberInitializer(bar) {
+    126 │ 	const result = object.result;
+  > 127 │ 	if (!bar) {
+        │ 	^^
+    128 │ 		return;
+    129 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:134:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    133 │ function newInitializer(bar) {
+  > 134 │ 	const result = new Result();
+        │ 	      ^^^^^^
+    135 │ 	if (!bar) {
+    136 │ 		return;
+  
+  i This if statement can exit early.
+  
+    133 │ function newInitializer(bar) {
+    134 │ 	const result = new Result();
+  > 135 │ 	if (!bar) {
+        │ 	^^
+    136 │ 		return;
+    137 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:142:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    141 │ function arraySpread(bar, items) {
+  > 142 │ 	const result = [...items];
+        │ 	      ^^^^^^
+    143 │ 	if (!bar) {
+    144 │ 		return;
+  
+  i This if statement can exit early.
+  
+    141 │ function arraySpread(bar, items) {
+    142 │ 	const result = [...items];
+  > 143 │ 	if (!bar) {
+        │ 	^^
+    144 │ 		return;
+    145 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:150:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    149 │ function objectSpread(bar, object) {
+  > 150 │ 	const result = { ...object };
+        │ 	      ^^^^^^
+    151 │ 	if (!bar) {
+    152 │ 		return;
+  
+  i This if statement can exit early.
+  
+    149 │ function objectSpread(bar, object) {
+    150 │ 	const result = { ...object };
+  > 151 │ 	if (!bar) {
+        │ 	^^
+    152 │ 		return;
+    153 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:159:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    157 │ function assignmentInitializer(bar) {
+    158 │ 	let source;
+  > 159 │ 	const result = (source = 1);
+        │ 	      ^^^^^^
+    160 │ 	if (!bar) {
+    161 │ 		return;
+  
+  i This if statement can exit early.
+  
+    158 │ 	let source;
+    159 │ 	const result = (source = 1);
+  > 160 │ 	if (!bar) {
+        │ 	^^
+    161 │ 		return;
+    162 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:168:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    166 │ function updateInitializer(bar) {
+    167 │ 	let index = 0;
+  > 168 │ 	const result = index++;
+        │ 	      ^^^^^^
+    169 │ 	if (!bar) {
+    170 │ 		return;
+  
+  i This if statement can exit early.
+  
+    167 │ 	let index = 0;
+    168 │ 	const result = index++;
+  > 169 │ 	if (!bar) {
+        │ 	^^
+    170 │ 		return;
+    171 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:177:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    175 │ function commentBefore(bar) {
+    176 │ 	// Keep this comment.
+  > 177 │ 	const result = 1;
+        │ 	      ^^^^^^
+    178 │ 	if (!bar) {
+    179 │ 		return;
+  
+  i This if statement can exit early.
+  
+    176 │ 	// Keep this comment.
+    177 │ 	const result = 1;
+  > 178 │ 	if (!bar) {
+        │ 	^^
+    179 │ 		return;
+    180 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:185:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    184 │ function commentAfterDeclaration(bar) {
+  > 185 │ 	const result = 1; // Keep this comment.
+        │ 	      ^^^^^^
+    186 │ 	if (!bar) {
+    187 │ 		return;
+  
+  i This if statement can exit early.
+  
+    184 │ function commentAfterDeclaration(bar) {
+    185 │ 	const result = 1; // Keep this comment.
+  > 186 │ 	if (!bar) {
+        │ 	^^
+    187 │ 		return;
+    188 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:193:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    192 │ function commentAfterGuard(bar) {
+  > 193 │ 	const result = 1;
+        │ 	      ^^^^^^
+    194 │ 	if (!bar) return; // Keep this comment.
+    195 │ 	console.log(result);
+  
+  i This if statement can exit early.
+  
+    192 │ function commentAfterGuard(bar) {
+    193 │ 	const result = 1;
+  > 194 │ 	if (!bar) return; // Keep this comment.
+        │ 	^^
+    195 │ 	console.log(result);
+    196 │ }
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:199:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    198 │ function commentBetween(bar) {
+  > 199 │ 	const result = 1;
+        │ 	      ^^^^^^
+    200 │ 	// Keep this comment.
+    201 │ 	if (!bar) {
+  
+  i This if statement can exit early.
+  
+    199 │ 	const result = 1;
+    200 │ 	// Keep this comment.
+  > 201 │ 	if (!bar) {
+        │ 	^^
+    202 │ 		return;
+    203 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:208:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    207 │ function elseDoesNotExit(bar) {
+  > 208 │ 	const result = 1;
+        │ 	      ^^^^^^
+    209 │ 	if (!bar) {
+    210 │ 		return;
+  
+  i This if statement can exit early.
+  
+    207 │ function elseDoesNotExit(bar) {
+    208 │ 	const result = 1;
+  > 209 │ 	if (!bar) {
+        │ 	^^
+    210 │ 		return;
+    211 │ 	} else {
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    206 206 │   
+    207 207 │   function elseDoesNotExit(bar) {
+    208     │ - → const·result·=·1;
+    209     │ - → if·(!bar)·{
+    210     │ - → → return;
+    211     │ - → }·else·{
+    212     │ - → → console.log(bar);
+    213     │ - → }
+        208 │ + → if·(!bar)·{
+        209 │ + → → return;
+        210 │ + → }·else·{
+        211 │ + → → console.log(bar);
+        212 │ + → }
+        213 │ + → const·result·=·1;
+    214 214 │     console.log(result);
+    215 215 │   }
+  
+
+```
+
+```
+invalid.js:219:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable last is declared before an early exit, but it's only used after it.
+  
+    217 │ // The initial value changes a variable that the condition doesn't use.
+    218 │ function unrelatedSideEffect(bar, parts) {
+  > 219 │ 	const last = parts.pop();
+        │ 	      ^^^^
+    220 │ 	if (!bar) {
+    221 │ 		return;
+  
+  i This if statement can exit early.
+  
+    218 │ function unrelatedSideEffect(bar, parts) {
+    219 │ 	const last = parts.pop();
+  > 220 │ 	if (!bar) {
+        │ 	^^
+    221 │ 		return;
+    222 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:228:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable name is declared before an early exit, but it's only used after it.
+  
+    226 │ // Both use the same variable, but neither changes anything.
+    227 │ function sharedWithoutSideEffect(config) {
+  > 228 │ 	const name = config.name;
+        │ 	      ^^^^
+    229 │ 	if (config.enabled) {
+    230 │ 		return;
+  
+  i This if statement can exit early.
+  
+    227 │ function sharedWithoutSideEffect(config) {
+    228 │ 	const name = config.name;
+  > 229 │ 	if (config.enabled) {
+        │ 	^^
+    230 │ 		return;
+    231 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:237:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    235 │ // The condition changes a variable that the initial value doesn't use.
+    236 │ function conditionSideEffect(items) {
+  > 237 │ 	const result = 1;
+        │ 	      ^^^^^^
+    238 │ 	if (items.pop()) {
+    239 │ 		return;
+  
+  i This if statement can exit early.
+  
+    236 │ function conditionSideEffect(items) {
+    237 │ 	const result = 1;
+  > 238 │ 	if (items.pop()) {
+        │ 	^^
+    239 │ 		return;
+    240 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    235 235 │   // The condition changes a variable that the initial value doesn't use.
+    236 236 │   function conditionSideEffect(items) {
+    237     │ - → const·result·=·1;
+    238     │ - → if·(items.pop())·{
+    239     │ - → → return;
+    240     │ - → }
+        237 │ + → if·(items.pop())·{
+        238 │ + → → return;
+        239 │ + → }
+        240 │ + → const·result·=·1;
+    241 241 │     console.log(result);
+    242 242 │   }
+  
+
+```
+
+```
+invalid.js:246:25 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable b is declared before an early exit, but it's only used after it.
+  
+    244 │ // Only `b` is reported, because `a` changes the array the condition reads.
+    245 │ function onlyIndependentDeclarator(array) {
+  > 246 │ 	const a = array.pop(), b = 1;
+        │ 	                       ^
+    247 │ 	if (array.length > 0) {
+    248 │ 		return;
+  
+  i This if statement can exit early.
+  
+    245 │ function onlyIndependentDeclarator(array) {
+    246 │ 	const a = array.pop(), b = 1;
+  > 247 │ 	if (array.length > 0) {
+        │ 	^^
+    248 │ 		return;
+    249 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:255:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable pop is declared before an early exit, but it's only used after it.
+  
+    253 │ // Creating a function doesn't run it.
+    254 │ function closureInitializer(array) {
+  > 255 │ 	const pop = () => array.pop();
+        │ 	      ^^^
+    256 │ 	if (array.length > 0) {
+    257 │ 		return;
+  
+  i This if statement can exit early.
+  
+    254 │ function closureInitializer(array) {
+    255 │ 	const pop = () => array.pop();
+  > 256 │ 	if (array.length > 0) {
+        │ 	^^
+    257 │ 		return;
+    258 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:264:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    262 │ // `useless` isn't a hook name.
+    263 │ function notAHook(bar) {
+  > 264 │ 	const value = useless();
+        │ 	      ^^^^^
+    265 │ 	if (!bar) {
+    266 │ 		return;
+  
+  i This if statement can exit early.
+  
+    263 │ function notAHook(bar) {
+    264 │ 	const value = useless();
+  > 265 │ 	if (!bar) {
+        │ 	^^
+    266 │ 		return;
+    267 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:273:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    271 │ // `compute` isn't a hook name.
+    272 │ function notANamespacedHook(bar) {
+  > 273 │ 	const value = React.compute();
+        │ 	      ^^^^^
+    274 │ 	if (!bar) {
+    275 │ 		return;
+  
+  i This if statement can exit early.
+  
+    272 │ function notANamespacedHook(bar) {
+    273 │ 	const value = React.compute();
+  > 274 │ 	if (!bar) {
+        │ 	^^
+    275 │ 		return;
+    276 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:281:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    280 │ function exhaustiveSwitch(bar, type) {
+  > 281 │ 	const result = 1;
+        │ 	      ^^^^^^
+    282 │ 	if (!bar) {
+    283 │ 		switch (type) {
+  
+  i This if statement can exit early.
+  
+    280 │ function exhaustiveSwitch(bar, type) {
+    281 │ 	const result = 1;
+  > 282 │ 	if (!bar) {
+        │ 	^^
+    283 │ 		switch (type) {
+    284 │ 			case "a":
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    279 279 │   
+    280 280 │   function exhaustiveSwitch(bar, type) {
+    281     │ - → const·result·=·1;
+    282     │ - → if·(!bar)·{
+    283     │ - → → switch·(type)·{
+    284     │ - → → → case·"a":
+    285     │ - → → → → throw·new·Error("a");
+    286     │ - → → → default:
+    287     │ - → → → → throw·new·Error("unknown");
+    288     │ - → → }
+    289     │ - → }
+        281 │ + → if·(!bar)·{
+        282 │ + → → switch·(type)·{
+        283 │ + → → → case·"a":
+        284 │ + → → → → throw·new·Error("a");
+        285 │ + → → → default:
+        286 │ + → → → → throw·new·Error("unknown");
+        287 │ + → → }
+        288 │ + → }
+        289 │ + → const·result·=·1;
+    290 290 │     console.log(result);
+    291 291 │   }
+  
+
+```
+
+```
+invalid.js:294:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    293 │ function exhaustiveSwitchOfProcessExit(bar, type) {
+  > 294 │ 	const result = 1;
+        │ 	      ^^^^^^
+    295 │ 	if (!bar) {
+    296 │ 		switch (type) {
+  
+  i This if statement can exit early.
+  
+    293 │ function exhaustiveSwitchOfProcessExit(bar, type) {
+    294 │ 	const result = 1;
+  > 295 │ 	if (!bar) {
+        │ 	^^
+    296 │ 		switch (type) {
+    297 │ 			case "a":
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    292 292 │   
+    293 293 │   function exhaustiveSwitchOfProcessExit(bar, type) {
+    294     │ - → const·result·=·1;
+    295     │ - → if·(!bar)·{
+    296     │ - → → switch·(type)·{
+    297     │ - → → → case·"a":
+    298     │ - → → → → process.exit(1);
+    299     │ - → → → default:
+    300     │ - → → → → process.exit(2);
+    301     │ - → → }
+    302     │ - → }
+        294 │ + → if·(!bar)·{
+        295 │ + → → switch·(type)·{
+        296 │ + → → → case·"a":
+        297 │ + → → → → process.exit(1);
+        298 │ + → → → default:
+        299 │ + → → → → process.exit(2);
+        300 │ + → → }
+        301 │ + → }
+        302 │ + → const·result·=·1;
+    303 303 │     console.log(result);
+    304 304 │   }
+  
+
+```
+
+```
+invalid.js:307:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    306 │ function tryFinally(bar) {
+  > 307 │ 	const result = 1;
+        │ 	      ^^^^^^
+    308 │ 	if (!bar) {
+    309 │ 		try {
+  
+  i This if statement can exit early.
+  
+    306 │ function tryFinally(bar) {
+    307 │ 	const result = 1;
+  > 308 │ 	if (!bar) {
+        │ 	^^
+    309 │ 		try {
+    310 │ 			return getValue();
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    305 305 │   
+    306 306 │   function tryFinally(bar) {
+    307     │ - → const·result·=·1;
+    308     │ - → if·(!bar)·{
+    309     │ - → → try·{
+    310     │ - → → → return·getValue();
+    311     │ - → → }·finally·{
+    312     │ - → → → cleanup();
+    313     │ - → → }
+    314     │ - → }
+        307 │ + → if·(!bar)·{
+        308 │ + → → try·{
+        309 │ + → → → return·getValue();
+        310 │ + → → }·finally·{
+        311 │ + → → → cleanup();
+        312 │ + → → }
+        313 │ + → }
+        314 │ + → const·result·=·1;
+    315 315 │     console.log(result);
+    316 316 │   }
+  
+
+```
+
+```
+invalid.js:319:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    318 │ function endlessWhile(bar) {
+  > 319 │ 	const result = 1;
+        │ 	      ^^^^^^
+    320 │ 	if (!bar) {
+    321 │ 		while (true) {
+  
+  i This if statement can exit early.
+  
+    318 │ function endlessWhile(bar) {
+    319 │ 	const result = 1;
+  > 320 │ 	if (!bar) {
+        │ 	^^
+    321 │ 		while (true) {
+    322 │ 			poll();
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    317 317 │   
+    318 318 │   function endlessWhile(bar) {
+    319     │ - → const·result·=·1;
+    320     │ - → if·(!bar)·{
+    321     │ - → → while·(true)·{
+    322     │ - → → → poll();
+    323     │ - → → }
+    324     │ - → }
+        319 │ + → if·(!bar)·{
+        320 │ + → → while·(true)·{
+        321 │ + → → → poll();
+        322 │ + → → }
+        323 │ + → }
+        324 │ + → const·result·=·1;
+    325 325 │     console.log(result);
+    326 326 │   }
+  
+
+```
+
+```
+invalid.js:329:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    328 │ function switchInElse(bar, type) {
+  > 329 │ 	const result = 1;
+        │ 	      ^^^^^^
+    330 │ 	if (bar) {
+    331 │ 		doSomething();
+  
+  i This if statement can exit early.
+  
+    328 │ function switchInElse(bar, type) {
+    329 │ 	const result = 1;
+  > 330 │ 	if (bar) {
+        │ 	^^
+    331 │ 		doSomething();
+    332 │ 	} else {
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    327 327 │   
+    328 328 │   function switchInElse(bar, type) {
+    329     │ - → const·result·=·1;
+    330     │ - → if·(bar)·{
+    331     │ - → → doSomething();
+    332     │ - → }·else·{
+    333     │ - → → switch·(type)·{
+    334     │ - → → → case·"a":
+    335     │ - → → → → return;
+    336     │ - → → → default:
+    337     │ - → → → → throw·new·Error();
+    338     │ - → → }
+    339     │ - → }
+        329 │ + → if·(bar)·{
+        330 │ + → → doSomething();
+        331 │ + → }·else·{
+        332 │ + → → switch·(type)·{
+        333 │ + → → → case·"a":
+        334 │ + → → → → return;
+        335 │ + → → → default:
+        336 │ + → → → → throw·new·Error();
+        337 │ + → → }
+        338 │ + → }
+        339 │ + → const·result·=·1;
+    340 340 │     console.log(result);
+    341 341 │   }
+  
+
+```
+
+```
+invalid.js:344:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    343 │ function nestedIfElse(bar, baz) {
+  > 344 │ 	const result = 1;
+        │ 	      ^^^^^^
+    345 │ 	if (!bar) {
+    346 │ 		if (baz) {
+  
+  i This if statement can exit early.
+  
+    343 │ function nestedIfElse(bar, baz) {
+    344 │ 	const result = 1;
+  > 345 │ 	if (!bar) {
+        │ 	^^
+    346 │ 		if (baz) {
+    347 │ 			return;
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    342 342 │   
+    343 343 │   function nestedIfElse(bar, baz) {
+    344     │ - → const·result·=·1;
+    345     │ - → if·(!bar)·{
+    346     │ - → → if·(baz)·{
+    347     │ - → → → return;
+    348     │ - → → }·else·{
+    349     │ - → → → throw·new·Error();
+    350     │ - → → }
+    351     │ - → }
+        344 │ + → if·(!bar)·{
+        345 │ + → → if·(baz)·{
+        346 │ + → → → return;
+        347 │ + → → }·else·{
+        348 │ + → → → throw·new·Error();
+        349 │ + → → }
+        350 │ + → }
+        351 │ + → const·result·=·1;
+    352 352 │     console.log(result);
+    353 353 │   }
+  
+
+```
+
+```
+invalid.js:356:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    355 │ function tryCatchBothThrow(bar) {
+  > 356 │ 	const result = 1;
+        │ 	      ^^^^^^
+    357 │ 	if (!bar) {
+    358 │ 		try {
+  
+  i This if statement can exit early.
+  
+    355 │ function tryCatchBothThrow(bar) {
+    356 │ 	const result = 1;
+  > 357 │ 	if (!bar) {
+        │ 	^^
+    358 │ 		try {
+    359 │ 			throw new Error("try");
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    354 354 │   
+    355 355 │   function tryCatchBothThrow(bar) {
+    356     │ - → const·result·=·1;
+    357     │ - → if·(!bar)·{
+    358     │ - → → try·{
+    359     │ - → → → throw·new·Error("try");
+    360     │ - → → }·catch·{
+    361     │ - → → → throw·new·Error("catch");
+    362     │ - → → }
+    363     │ - → }
+        356 │ + → if·(!bar)·{
+        357 │ + → → try·{
+        358 │ + → → → throw·new·Error("try");
+        359 │ + → → }·catch·{
+        360 │ + → → → throw·new·Error("catch");
+        361 │ + → → }
+        362 │ + → }
+        363 │ + → const·result·=·1;
+    364 364 │     console.log(result);
+    365 365 │   }
+  
+
+```
+
+```
+invalid.js:368:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    367 │ function endlessDoWhile(bar) {
+  > 368 │ 	const result = 1;
+        │ 	      ^^^^^^
+    369 │ 	if (!bar) {
+    370 │ 		do {
+  
+  i This if statement can exit early.
+  
+    367 │ function endlessDoWhile(bar) {
+    368 │ 	const result = 1;
+  > 369 │ 	if (!bar) {
+        │ 	^^
+    370 │ 		do {
+    371 │ 			poll();
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    366 366 │   
+    367 367 │   function endlessDoWhile(bar) {
+    368     │ - → const·result·=·1;
+    369     │ - → if·(!bar)·{
+    370     │ - → → do·{
+    371     │ - → → → poll();
+    372     │ - → → }·while·(true);
+    373     │ - → }
+        368 │ + → if·(!bar)·{
+        369 │ + → → do·{
+        370 │ + → → → poll();
+        371 │ + → → }·while·(true);
+        372 │ + → }
+        373 │ + → const·result·=·1;
+    374 374 │     console.log(result);
+    375 375 │   }
+  
+
+```
+
+```
+invalid.js:378:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    377 │ function endlessFor(bar) {
+  > 378 │ 	const result = 1;
+        │ 	      ^^^^^^
+    379 │ 	if (!bar) {
+    380 │ 		for (;;) {
+  
+  i This if statement can exit early.
+  
+    377 │ function endlessFor(bar) {
+    378 │ 	const result = 1;
+  > 379 │ 	if (!bar) {
+        │ 	^^
+    380 │ 		for (;;) {
+    381 │ 			for (const item of items) {
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    376 376 │   
+    377 377 │   function endlessFor(bar) {
+    378     │ - → const·result·=·1;
+    379     │ - → if·(!bar)·{
+    380     │ - → → for·(;;)·{
+    381     │ - → → → for·(const·item·of·items)·{
+    382     │ - → → → → break;
+    383     │ - → → → }
+    384     │ - → → }
+    385     │ - → }
+        378 │ + → if·(!bar)·{
+        379 │ + → → for·(;;)·{
+        380 │ + → → → for·(const·item·of·items)·{
+        381 │ + → → → → break;
+        382 │ + → → → }
+        383 │ + → → }
+        384 │ + → }
+        385 │ + → const·result·=·1;
+    386 386 │     console.log(result);
+    387 387 │   }
+  
+
+```
+
+```
+invalid.js:391:9 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    389 │ function breakToOuterLabel(bar, items) {
+    390 │ 	outer: for (const item of items) {
+  > 391 │ 		const result = 1;
+        │ 		      ^^^^^^
+    392 │ 		if (!bar) {
+    393 │ 			switch (item) {
+  
+  i This if statement can exit early.
+  
+    390 │ 	outer: for (const item of items) {
+    391 │ 		const result = 1;
+  > 392 │ 		if (!bar) {
+        │ 		^^
+    393 │ 			switch (item) {
+    394 │ 				default:
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    389 389 │   function breakToOuterLabel(bar, items) {
+    390 390 │     outer: for (const item of items) {
+    391     │ - → → const·result·=·1;
+    392     │ - → → if·(!bar)·{
+    393     │ - → → → switch·(item)·{
+    394     │ - → → → → default:
+    395     │ - → → → → → break·outer;
+    396     │ - → → → }
+    397     │ - → → }
+        391 │ + → → if·(!bar)·{
+        392 │ + → → → switch·(item)·{
+        393 │ + → → → → default:
+        394 │ + → → → → → break·outer;
+        395 │ + → → → }
+        396 │ + → → }
+        397 │ + → → const·result·=·1;
+    398 398 │       console.log(result);
+    399 399 │     }
+  
+
+```
+
+```
+invalid.js:404:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    402 │ // The `await` belongs to another function.
+    403 │ async function awaitInNestedFunction(bar) {
+  > 404 │ 	const result = async () => await getResult();
+        │ 	      ^^^^^^
+    405 │ 	if (!bar) {
+    406 │ 		return;
+  
+  i This if statement can exit early.
+  
+    403 │ async function awaitInNestedFunction(bar) {
+    404 │ 	const result = async () => await getResult();
+  > 405 │ 	if (!bar) {
+        │ 	^^
+    406 │ 		return;
+    407 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:413:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    411 │ // The `yield` belongs to another function.
+    412 │ function* yieldInNestedFunction(bar) {
+  > 413 │ 	const result = function* () {
+        │ 	      ^^^^^^
+    414 │ 		yield getResult();
+    415 │ 	};
+  
+  i This if statement can exit early.
+  
+    414 │ 		yield getResult();
+    415 │ 	};
+  > 416 │ 	if (!bar) {
+        │ 	^^
+    417 │ 		return;
+    418 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:424:31 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable b is declared before an early exit, but it's only used after it.
+  
+    422 │ // Only `b` is reported, because `a` uses `await`.
+    423 │ async function onlyDeclaratorWithoutAwait(bar) {
+  > 424 │ 	const a = await getResult(), b = 1;
+        │ 	                             ^
+    425 │ 	if (!bar) {
+    426 │ 		return;
+  
+  i This if statement can exit early.
+  
+    423 │ async function onlyDeclaratorWithoutAwait(bar) {
+    424 │ 	const a = await getResult(), b = 1;
+  > 425 │ 	if (!bar) {
+        │ 	^^
+    426 │ 		return;
+    427 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:433:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    431 │ // A function reads the variable, but nothing before the early exit calls it.
+    432 │ function uncalledFunction(isReady) {
+  > 433 │ 	const value = 1;
+        │ 	      ^^^^^
+    434 │ 	if (isReady) {
+    435 │ 		return "returned";
+  
+  i This if statement can exit early.
+  
+    432 │ function uncalledFunction(isReady) {
+    433 │ 	const value = 1;
+  > 434 │ 	if (isReady) {
+        │ 	^^
+    435 │ 		return "returned";
+    436 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    431 431 │   // A function reads the variable, but nothing before the early exit calls it.
+    432 432 │   function uncalledFunction(isReady) {
+    433     │ - → const·value·=·1;
+    434     │ - → if·(isReady)·{
+    435     │ - → → return·"returned";
+    436     │ - → }
+        433 │ + → if·(isReady)·{
+        434 │ + → → return·"returned";
+        435 │ + → }
+        436 │ + → const·value·=·1;
+    437 437 │     return value;
+    438 438 │     function log() {
+  
+
+```
+
+```
+invalid.js:445:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    443 │ // A call before the early exit, but no function reads the variable.
+    444 │ function callWithoutReader(isReady) {
+  > 445 │ 	const value = 1;
+        │ 	      ^^^^^
+    446 │ 	log();
+    447 │ 	if (isReady) {
+  
+  i This if statement can exit early.
+  
+    445 │ 	const value = 1;
+    446 │ 	log();
+  > 447 │ 	if (isReady) {
+        │ 	^^
+    448 │ 		return "returned";
+    449 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:455:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    453 │ // A function created after the early exit can't run before it.
+    454 │ function closureAfterGuard(items, input) {
+  > 455 │ 	const value = 1;
+        │ 	      ^^^^^
+    456 │ 	if (!isValid(input)) {
+    457 │ 		return;
+  
+  i This if statement can exit early.
+  
+    454 │ function closureAfterGuard(items, input) {
+    455 │ 	const value = 1;
+  > 456 │ 	if (!isValid(input)) {
+        │ 	^^
+    457 │ 		return;
+    458 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    453 453 │   // A function created after the early exit can't run before it.
+    454 454 │   function closureAfterGuard(items, input) {
+    455     │ - → const·value·=·1;
+    456     │ - → if·(!isValid(input))·{
+    457     │ - → → return;
+    458     │ - → }
+        455 │ + → if·(!isValid(input))·{
+        456 │ + → → return;
+        457 │ + → }
+        458 │ + → const·value·=·1;
+    459 459 │     items.forEach((item) => use(item, value));
+    460 460 │   }
+  
+
+```
+
+```
+invalid.js:464:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    462 │ // The function that reads the variable is only called after the early exit.
+    463 │ function calledAfterGuard(isReady) {
+  > 464 │ 	const value = 1;
+        │ 	      ^^^^^
+    465 │ 	if (isReady) {
+    466 │ 		return "returned";
+  
+  i This if statement can exit early.
+  
+    463 │ function calledAfterGuard(isReady) {
+    464 │ 	const value = 1;
+  > 465 │ 	if (isReady) {
+        │ 	^^
+    466 │ 		return "returned";
+    467 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    462 462 │   // The function that reads the variable is only called after the early exit.
+    463 463 │   function calledAfterGuard(isReady) {
+    464     │ - → const·value·=·1;
+    465     │ - → if·(isReady)·{
+    466     │ - → → return·"returned";
+    467     │ - → }
+        464 │ + → if·(isReady)·{
+        465 │ + → → return·"returned";
+        466 │ + → }
+        467 │ + → const·value·=·1;
+    468 468 │     log();
+    469 469 │     function log() {
+  
+
+```
+
+```
+invalid.js:476:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    474 │ function blankLines(bar) {
+    475 │ 
+  > 476 │ 	const result = 1;
+        │ 	      ^^^^^^
+    477 │ 
+    478 │ 	if (!bar) {
+  
+  i This if statement can exit early.
+  
+    476 │ 	const result = 1;
+    477 │ 
+  > 478 │ 	if (!bar) {
+        │ 	^^
+    479 │ 		return;
+    480 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    474 474 │   function blankLines(bar) {
+    475 475 │   
+    476     │ - → const·result·=·1;
+        476 │ + → if·(!bar)·{
+        477 │ + → → return;
+        478 │ + → }
+    477 479 │   
+    478     │ - → if·(!bar)·{
+    479     │ - → → return;
+    480     │ - → }
+        480 │ + → const·result·=·1;
+    481 481 │   
+    482 482 │     console.log(result);
+  
+
+```
+
+```
+invalid.js:486:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    485 │ function withoutSemicolons(bar) {
+  > 486 │ 	const result = 1
+        │ 	      ^^^^^^
+    487 │ 	if (!bar) return
+    488 │ 	console.log(result)
+  
+  i This if statement can exit early.
+  
+    485 │ function withoutSemicolons(bar) {
+    486 │ 	const result = 1
+  > 487 │ 	if (!bar) return
+        │ 	^^
+    488 │ 	console.log(result)
+    489 │ }
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:493:9 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    491 │ class StaticBlock {
+    492 │ 	static {
+  > 493 │ 		const result = 1;
+        │ 		      ^^^^^^
+    494 │ 		if (!ready) {
+    495 │ 			throw new Error();
+  
+  i This if statement can exit early.
+  
+    492 │ 	static {
+    493 │ 		const result = 1;
+  > 494 │ 		if (!ready) {
+        │ 		^^
+    495 │ 			throw new Error();
+    496 │ 		}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    491 491 │   class StaticBlock {
+    492 492 │     static {
+    493     │ - → → const·result·=·1;
+    494     │ - → → if·(!ready)·{
+    495     │ - → → → throw·new·Error();
+    496     │ - → → }
+        493 │ + → → if·(!ready)·{
+        494 │ + → → → throw·new·Error();
+        495 │ + → → }
+        496 │ + → → const·result·=·1;
+    497 497 │       console.log(result);
+    498 498 │     }
+  
+
+```
+
+```
+invalid.js:503:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    501 │ // Without a semicolon, the moved declaration would join `(console.log)(result)`.
+    502 │ function withoutSemicolonBeforeParenthesis(bar) {
+  > 503 │ 	const result = 1
+        │ 	      ^^^^^^
+    504 │ 	if (!bar) return
+    505 │ 	(console.log)(result)
+  
+  i This if statement can exit early.
+  
+    502 │ function withoutSemicolonBeforeParenthesis(bar) {
+    503 │ 	const result = 1
+  > 504 │ 	if (!bar) return
+        │ 	^^
+    505 │ 	(console.log)(result)
+    506 │ }
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:509:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    508 │ function tryCatchFinally(bar) {
+  > 509 │ 	const result = 1;
+        │ 	      ^^^^^^
+    510 │ 	if (!bar) {
+    511 │ 		try {
+  
+  i This if statement can exit early.
+  
+    508 │ function tryCatchFinally(bar) {
+    509 │ 	const result = 1;
+  > 510 │ 	if (!bar) {
+        │ 	^^
+    511 │ 		try {
+    512 │ 			return getValue();
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    507 507 │   
+    508 508 │   function tryCatchFinally(bar) {
+    509     │ - → const·result·=·1;
+    510     │ - → if·(!bar)·{
+    511     │ - → → try·{
+    512     │ - → → → return·getValue();
+    513     │ - → → }·catch·{
+    514     │ - → → → throw·new·Error();
+    515     │ - → → }·finally·{
+    516     │ - → → → cleanup();
+    517     │ - → → }
+    518     │ - → }
+        509 │ + → if·(!bar)·{
+        510 │ + → → try·{
+        511 │ + → → → return·getValue();
+        512 │ + → → }·catch·{
+        513 │ + → → → throw·new·Error();
+        514 │ + → → }·finally·{
+        515 │ + → → → cleanup();
+        516 │ + → → }
+        517 │ + → }
+        518 │ + → const·result·=·1;
+    519 519 │     console.log(result);
+    520 520 │   }
+  
+
+```
+
+```
+invalid.js:523:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    522 │ function endlessForWithTest(bar) {
+  > 523 │ 	const result = 1;
+        │ 	      ^^^^^^
+    524 │ 	if (!bar) {
+    525 │ 		for (; true; ) {
+  
+  i This if statement can exit early.
+  
+    522 │ function endlessForWithTest(bar) {
+    523 │ 	const result = 1;
+  > 524 │ 	if (!bar) {
+        │ 	^^
+    525 │ 		for (; true; ) {
+    526 │ 			poll();
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    521 521 │   
+    522 522 │   function endlessForWithTest(bar) {
+    523     │ - → const·result·=·1;
+    524     │ - → if·(!bar)·{
+    525     │ - → → for·(;·true;·)·{
+    526     │ - → → → poll();
+    527     │ - → → }
+    528     │ - → }
+        523 │ + → if·(!bar)·{
+        524 │ + → → for·(;·true;·)·{
+        525 │ + → → → poll();
+        526 │ + → → }
+        527 │ + → }
+        528 │ + → const·result·=·1;
+    529 529 │     console.log(result);
+    530 530 │   }
+  
+
+```
+
+```
+invalid.js:534:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable value is declared before an early exit, but it's only used after it.
+  
+    532 │ // A template literal without a tag doesn't call anything.
+    533 │ function untaggedTemplateInCondition(name) {
+  > 534 │ 	const value = 1;
+        │ 	      ^^^^^
+    535 │ 	if (`${name}` === "") {
+    536 │ 		return;
+  
+  i This if statement can exit early.
+  
+    533 │ function untaggedTemplateInCondition(name) {
+    534 │ 	const value = 1;
+  > 535 │ 	if (`${name}` === "") {
+        │ 	^^
+    536 │ 		return;
+    537 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    532 532 │   // A template literal without a tag doesn't call anything.
+    533 533 │   function untaggedTemplateInCondition(name) {
+    534     │ - → const·value·=·1;
+    535     │ - → if·(`${name}`·===·"")·{
+    536     │ - → → return;
+    537     │ - → }
+        534 │ + → if·(`${name}`·===·"")·{
+        535 │ + → → return;
+        536 │ + → }
+        537 │ + → const·value·=·1;
+    538 538 │     return value;
+    539 539 │     function read() {
+  
+
+```
+
+```
+invalid.js:546:15 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable b is declared before an early exit, but it's only used after it.
+  
+    544 │ // Only `b` is reported. Another initializer in the same statement calls a function that reads `a`.
+    545 │ function sameStatementCallsReader(bar) {
+  > 546 │ 	const a = 1, b = read();
+        │ 	             ^
+    547 │ 	if (!bar) {
+    548 │ 		return;
+  
+  i This if statement can exit early.
+  
+    545 │ function sameStatementCallsReader(bar) {
+    546 │ 	const a = 1, b = read();
+  > 547 │ 	if (!bar) {
+        │ 	^^
+    548 │ 		return;
+    549 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

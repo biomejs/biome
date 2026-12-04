@@ -572,7 +572,7 @@ const NEW_CALLEE_OBJECT_PARENT_KINDS: SyntaxKindSet<JsLanguage> =
 
 /// The nodes that hold the parameters and the body of a function. This code runs when
 /// the function is called, not when the expression that creates the function is evaluated.
-const FUNCTION_KINDS: SyntaxKindSet<JsLanguage> = JsArrowFunctionExpression::KIND_SET
+pub(crate) const FUNCTION_KINDS: SyntaxKindSet<JsLanguage> = JsArrowFunctionExpression::KIND_SET
     .union(JsFunctionExpression::KIND_SET)
     .union(JsParameters::KIND_SET)
     .union(JsConstructorParameters::KIND_SET)
