@@ -394,8 +394,16 @@ fn expect_closing_element(
 ) -> CompletedMarker {
     let m = p.start();
 
-    p.expect(T![<]);
-    p.expect(T![/]);
+    let has_l_angle = p.expect(T![<]);
+    // Start at `/` because a missing opening `>` is reported at `<`.
+    let slash_start = p.cur_range().start();
+    let has_slash = p.expect(T![/]);
+    let has_closing_prefix = has_l_angle && has_slash;
+    let closing_start = if has_closing_prefix {
+        slash_start
+    } else {
+        m.start()
+    };
 
     let name_marker = parse_jsx_any_element_name(p);
 
@@ -404,6 +412,7 @@ fn expect_closing_element(
     // <test></text>;
     // <some><nested></some></nested>;
     // <><5></test></>;
+    // <a</b>;
     if let Some(opening_name_marker) = opening_name_marker {
         let opening_name = opening_name_marker.text(p);
 
@@ -415,25 +424,27 @@ fn expect_closing_element(
                     name.range(p).end()
                 };
 
-                let closing_range = TextRange::new(m.start(), closing_end);
+                let closing_range = TextRange::new(closing_start, closing_end);
 
                 Some(jsx_expected_closing_tag(
                     p,
                     opening_name,
                     opening_range,
                     closing_range,
+                    has_closing_prefix,
                 ))
             }
             Present(_) => None,
             Absent => {
                 if p.at(T![>]) {
-                    let closing_range = TextRange::new(m.start(), p.cur_range().end());
+                    let closing_range = TextRange::new(closing_start, p.cur_range().end());
 
                     Some(jsx_expected_closing_tag(
                         p,
                         opening_name,
                         opening_range,
                         closing_range,
+                        has_closing_prefix,
                     ))
                 } else {
                     Some(expected_identifier(p, p.cur_range()))

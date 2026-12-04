@@ -20,11 +20,15 @@ pub(crate) fn jsx_expected_closing_tag(
     opening_name: &str,
     opening_range: TextRange,
     closing_range: TextRange,
+    has_closing_prefix: bool,
 ) -> ParseDiagnostic {
-    p.err_builder(
-        format!("Expected corresponding JSX closing tag for '{opening_name}'."),
-        opening_range,
-    )
-    .with_detail(opening_range, "Opening tag")
-    .with_detail(closing_range, "closing tag")
+    let message = format!("Expected corresponding JSX closing tag for '{opening_name}'.");
+    if has_closing_prefix {
+        p.err_builder(message, closing_range)
+            .with_detail(opening_range, "Opening tag")
+    } else {
+        p.err_builder(message, opening_range)
+            .with_detail(opening_range, "Opening tag")
+            .with_detail(closing_range, "closing tag")
+    }
 }

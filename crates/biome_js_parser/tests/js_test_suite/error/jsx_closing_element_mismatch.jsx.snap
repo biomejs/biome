@@ -10,6 +10,7 @@ expression: snapshot
 <test></text>;
 <some><nested></some></nested>;
 <><5></test></>;
+<a</b>;
 
 ```
 
@@ -168,19 +169,44 @@ JsModule {
             },
             semicolon_token: SEMICOLON@73..74 ";" [] [],
         },
+        JsExpressionStatement {
+            expression: JsxTagExpression {
+                tag: JsxElement {
+                    opening_element: JsxOpeningElement {
+                        l_angle_token: L_ANGLE@74..76 "<" [Newline("\n")] [],
+                        name: JsxName {
+                            value_token: JSX_IDENT@76..77 "a" [] [],
+                        },
+                        type_arguments: missing (optional),
+                        attributes: JsxAttributeList [],
+                        r_angle_token: missing (required),
+                    },
+                    elements: JsxChildList [],
+                    closing_element: JsxClosingElement {
+                        l_angle_token: L_ANGLE@77..78 "<" [] [],
+                        slash_token: SLASH@78..79 "/" [] [],
+                        name: JsxName {
+                            value_token: JSX_IDENT@79..80 "b" [] [],
+                        },
+                        r_angle_token: R_ANGLE@80..81 ">" [] [],
+                    },
+                },
+            },
+            semicolon_token: SEMICOLON@81..82 ";" [] [],
+        },
     ],
-    eof_token: EOF@74..75 "" [Newline("\n")] [],
+    eof_token: EOF@82..83 "" [Newline("\n")] [],
 }
 ```
 
 ## CST
 
 ```
-0: JS_MODULE@0..75
+0: JS_MODULE@0..83
   0: (empty)
   1: (empty)
   2: JS_DIRECTIVE_LIST@0..0
-  3: JS_MODULE_ITEM_LIST@0..74
+  3: JS_MODULE_ITEM_LIST@0..82
     0: JS_EXPRESSION_STATEMENT@0..10
       0: JSX_TAG_EXPRESSION@0..9
         0: JSX_ELEMENT@0..9
@@ -275,19 +301,37 @@ JsModule {
             1: SLASH@71..72 "/" [] []
             2: R_ANGLE@72..73 ">" [] []
       1: SEMICOLON@73..74 ";" [] []
-  4: EOF@74..75 "" [Newline("\n")] []
+    4: JS_EXPRESSION_STATEMENT@74..82
+      0: JSX_TAG_EXPRESSION@74..81
+        0: JSX_ELEMENT@74..81
+          0: JSX_OPENING_ELEMENT@74..77
+            0: L_ANGLE@74..76 "<" [Newline("\n")] []
+            1: JSX_NAME@76..77
+              0: JSX_IDENT@76..77 "a" [] []
+            2: (empty)
+            3: JSX_ATTRIBUTE_LIST@77..77
+            4: (empty)
+          1: JSX_CHILD_LIST@77..77
+          2: JSX_CLOSING_ELEMENT@77..81
+            0: L_ANGLE@77..78 "<" [] []
+            1: SLASH@78..79 "/" [] []
+            2: JSX_NAME@79..80
+              0: JSX_IDENT@79..80 "b" [] []
+            3: R_ANGLE@80..81 ">" [] []
+      1: SEMICOLON@81..82 ";" [] []
+  4: EOF@82..83 "" [Newline("\n")] []
 
 ```
 
 ## Diagnostics
 
 ```
-jsx_closing_element_mismatch.jsx:1:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+jsx_closing_element_mismatch.jsx:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected corresponding JSX closing tag for 'test'.
   
   > 1 │ <test></>;
-      │ ^^^^^^
+      │        ^^
     2 │ <test></text>;
     3 │ <some><nested></some></nested>;
   
@@ -298,20 +342,13 @@ jsx_closing_element_mismatch.jsx:1:1 parse ━━━━━━━━━━━━�
     2 │ <test></text>;
     3 │ <some><nested></some></nested>;
   
-  i closing tag
-  
-  > 1 │ <test></>;
-      │       ^^^
-    2 │ <test></text>;
-    3 │ <some><nested></some></nested>;
-  
-jsx_closing_element_mismatch.jsx:2:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+jsx_closing_element_mismatch.jsx:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected corresponding JSX closing tag for 'test'.
   
     1 │ <test></>;
   > 2 │ <test></text>;
-      │ ^^^^^^
+      │        ^^^^^^
     3 │ <some><nested></some></nested>;
     4 │ <><5></test></>;
   
@@ -323,24 +360,16 @@ jsx_closing_element_mismatch.jsx:2:1 parse ━━━━━━━━━━━━�
     3 │ <some><nested></some></nested>;
     4 │ <><5></test></>;
   
-  i closing tag
-  
-    1 │ <test></>;
-  > 2 │ <test></text>;
-      │       ^^^^^^^
-    3 │ <some><nested></some></nested>;
-    4 │ <><5></test></>;
-  
-jsx_closing_element_mismatch.jsx:3:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+jsx_closing_element_mismatch.jsx:3:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected corresponding JSX closing tag for 'nested'.
   
     1 │ <test></>;
     2 │ <test></text>;
   > 3 │ <some><nested></some></nested>;
-      │       ^^^^^^^^
+      │                ^^^^^^
     4 │ <><5></test></>;
-    5 │ 
+    5 │ <a</b>;
   
   i Opening tag
   
@@ -349,27 +378,18 @@ jsx_closing_element_mismatch.jsx:3:7 parse ━━━━━━━━━━━━�
   > 3 │ <some><nested></some></nested>;
       │       ^^^^^^^^
     4 │ <><5></test></>;
-    5 │ 
+    5 │ <a</b>;
   
-  i closing tag
-  
-    1 │ <test></>;
-    2 │ <test></text>;
-  > 3 │ <some><nested></some></nested>;
-      │               ^^^^^^^
-    4 │ <><5></test></>;
-    5 │ 
-  
-jsx_closing_element_mismatch.jsx:3:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+jsx_closing_element_mismatch.jsx:3:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected corresponding JSX closing tag for 'some'.
   
     1 │ <test></>;
     2 │ <test></text>;
   > 3 │ <some><nested></some></nested>;
-      │ ^^^^^^
+      │                       ^^^^^^^^
     4 │ <><5></test></>;
-    5 │ 
+    5 │ <a</b>;
   
   i Opening tag
   
@@ -378,16 +398,7 @@ jsx_closing_element_mismatch.jsx:3:1 parse ━━━━━━━━━━━━�
   > 3 │ <some><nested></some></nested>;
       │ ^^^^^^
     4 │ <><5></test></>;
-    5 │ 
-  
-  i closing tag
-  
-    1 │ <test></>;
-    2 │ <test></text>;
-  > 3 │ <some><nested></some></nested>;
-      │                      ^^^^^^^^^
-    4 │ <><5></test></>;
-    5 │ 
+    5 │ <a</b>;
   
 jsx_closing_element_mismatch.jsx:4:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -397,7 +408,8 @@ jsx_closing_element_mismatch.jsx:4:4 parse ━━━━━━━━━━━━�
     3 │ <some><nested></some></nested>;
   > 4 │ <><5></test></>;
       │    ^
-    5 │ 
+    5 │ <a</b>;
+    6 │ 
   
   i Expected an identifier here.
   
@@ -405,6 +417,37 @@ jsx_closing_element_mismatch.jsx:4:4 parse ━━━━━━━━━━━━�
     3 │ <some><nested></some></nested>;
   > 4 │ <><5></test></>;
       │    ^
-    5 │ 
+    5 │ <a</b>;
+    6 │ 
+  
+jsx_closing_element_mismatch.jsx:5:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `>` but instead found `<`
+  
+    3 │ <some><nested></some></nested>;
+    4 │ <><5></test></>;
+  > 5 │ <a</b>;
+      │   ^
+    6 │ 
+  
+  i Remove <
+  
+jsx_closing_element_mismatch.jsx:5:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected corresponding JSX closing tag for 'a'.
+  
+    3 │ <some><nested></some></nested>;
+    4 │ <><5></test></>;
+  > 5 │ <a</b>;
+      │    ^^^
+    6 │ 
+  
+  i Opening tag
+  
+    3 │ <some><nested></some></nested>;
+    4 │ <><5></test></>;
+  > 5 │ <a</b>;
+      │ ^^
+    6 │ 
   
 ```
