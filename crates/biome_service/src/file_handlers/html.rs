@@ -106,7 +106,6 @@ use biome_rowan::{AstNode, BatchMutation, NodeCache, TextRange, TextSize};
 #[cfg(feature = "html_embeds")]
 use biome_rowan::{AstNodeList, TokenAtOffset};
 use camino::Utf8Path;
-#[cfg(feature = "html_embeds")]
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::fmt::Debug;
