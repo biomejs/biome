@@ -958,17 +958,17 @@ fn build_text_expression_candidate(expression: &HtmlTextExpression) -> Option<Em
 /// Build an `EmbedCandidate::TextExpression` from the default value of a Vue
 /// `v-for` binding, such as `fallback` in `{ item = fallback } in items`.
 ///
-/// The whitespace after the value is trivia of its token, which the candidate
-/// leaves out.
+/// The content keeps the whitespace around the value, which is trivia of its
+/// token, so that its range is the one the HTML formatter uses for every text
+/// expression.
 fn build_vue_v_for_default_candidate(expression: &HtmlTextExpression) -> Option<EmbedCandidate> {
     let content_token = expression.html_literal_token().ok()?;
-    let content_range = content_token.text_trimmed_range();
     Some(EmbedCandidate::TextExpression {
         content: EmbedContent {
             element_range: expression.range(),
-            content_range,
-            content_offset: content_range.start(),
-            text: content_token.token_text_trimmed(),
+            content_range: content_token.text_range(),
+            content_offset: content_token.text_range().start(),
+            text: content_token.token_text(),
         },
         block_kind: EmbedBlockKind::Neutral,
     })

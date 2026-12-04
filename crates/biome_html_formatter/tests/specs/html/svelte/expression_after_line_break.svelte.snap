@@ -1,0 +1,32 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
+info: svelte/expression_after_line_break.svelte
+---
+
+# Input
+
+```svelte
+<button on:click={
+	() => entries = [{selected: 'a'}]
+}>change</button>
+<p>{
+	foo( 1 )
+}</p>
+{#if
+	ready( 1 )
+}x{/if}
+
+```
+
+
+# Formatted
+
+```svelte
+<button on:click={() => (entries = [{ selected: "a" }])}>change</button>
+<p>{foo(1)}</p>
+{#if ready(1)}
+	x
+{/if}
+
+```
