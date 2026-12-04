@@ -4,6 +4,7 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::{AnyHtmlAttribute, AnyVueDirective, HtmlAttributeList};
+use biome_languages::HtmlFileSource;
 use biome_rowan::{AstNodeList, TextRange, TokenText};
 use biome_rule_options::no_duplicate_attributes::NoDuplicateAttributesOptions;
 use std::collections::HashSet;
@@ -27,6 +28,11 @@ declare_lint_rule! {
     /// attributes by this rule.
     ///
     /// Dynamic arguments such as `:[foo]` or `v-bind:[foo]` are ignored.
+    ///
+    /// ## Svelte components
+    ///
+    /// For Svelte components (`.svelte` files), `on:` directives are ignored. An element can have
+    /// several handlers for the same event, such as `on:click={save} on:click={close}`.
     ///
     /// ## Examples
     ///
@@ -76,6 +82,7 @@ impl Rule for NoDuplicateAttributes {
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
+        let is_svelte = ctx.source_type::<HtmlFileSource>().is_svelte();
         let mut seen = HashSet::<(TokenText, TextRange)>::new();
         let mut violations = Vec::new();
 
@@ -83,6 +90,11 @@ impl Rule for NoDuplicateAttributes {
             let Some(key) = attribute_key(&attribute) else {
                 continue;
             };
+            // Svelte attaches one handler per `on:` directive, so a repeated
+            // directive adds a handler instead of replacing one.
+            if is_svelte && key.0.text().starts_with("on:") {
+                continue;
+            }
 
             if let Some((_, original_range)) = seen.iter().find(|(tt, _)| tt == &key.0) {
                 violations.push(State {
