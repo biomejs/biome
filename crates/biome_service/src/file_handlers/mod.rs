@@ -813,7 +813,7 @@ impl SnippetAnalyzer<Never> for LintSnippetAnalyzer<'_> {
     }
 }
 
-/// A snippet that [FixSnippets] fixes, and where its code is in the file that
+/// A snippet that [FixAllSnippets] fixes, and where its code is in the file that
 /// contains it.
 pub(crate) struct SnippetFixAllParams<'a> {
     pub(crate) params: FixAllParams<'a>,
@@ -1433,7 +1433,7 @@ type UpdateSnippets = fn(
 /// Fixes the snippets of a file, given the parameters of the file and of each
 /// snippet. The ignore comments of the file apply to the findings of the
 /// snippets. Returns the result of each snippet, in the order given.
-type FixSnippets = fn(
+type FixAllSnippets = fn(
     FixAllParams,
     Vec<SnippetFixAllParams>,
 ) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>>;
@@ -1453,7 +1453,7 @@ pub struct AnalyzerCapabilities {
     pub(crate) update_snippets: Option<UpdateSnippets>,
     /// Fixes the snippets of a file. Without it, each snippet is fixed on its
     /// own and the ignore comments of the file don't apply.
-    pub(crate) fix_snippets: Option<FixSnippets>,
+    pub(crate) fix_all_snippets: Option<FixAllSnippets>,
     /// Pulls diagnostics with relative code actions
     pub(crate) pull_diagnostics_and_actions: Option<PullDiagnosticsAndActions>,
 }

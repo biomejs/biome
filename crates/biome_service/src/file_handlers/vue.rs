@@ -130,7 +130,7 @@ impl ExtensionHandler for VueFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
-                fix_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {

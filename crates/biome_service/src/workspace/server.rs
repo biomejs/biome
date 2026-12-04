@@ -1762,8 +1762,8 @@ impl WorkspaceServerWithDb<'_> {
                     });
                     fixable_snippets.push((embedded_snippet, document_file_source, capabilities));
                 }
-                let snippet_results = match capabilities.analyzer.fix_snippets {
-                    Some(fix_snippets) => fix_snippets(
+                let snippet_results = match capabilities.analyzer.fix_all_snippets {
+                    Some(fix_all_snippets) => fix_all_snippets(
                         FixAllParams {
                             parsed_source: state.parsed.clone(),
                             fix_file_mode,
