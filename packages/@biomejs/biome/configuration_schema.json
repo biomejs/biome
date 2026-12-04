@@ -5052,6 +5052,25 @@
 			},
 			"additionalProperties": false
 		},
+		"NoExcessiveNestedCallsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoExcessiveNestedCallsOptions" }
+			]
+		},
+		"NoExcessiveNestedCallsOptions": {
+			"type": "object",
+			"properties": {
+				"max": {
+					"description": "The maximum number of calls that can be nested inside each other's arguments (default: 3).",
+					"type": ["integer", "null"],
+					"format": "uint8",
+					"maximum": 255,
+					"minimum": 1
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoExcessiveNestedTestSuitesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10066,6 +10085,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noExcessiveNestedCalls": {
+					"description": "Enforce a maximum depth for calls nested inside the arguments of other calls.\nSee https://biomejs.dev/linter/rules/no-excessive-nested-calls",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoExcessiveNestedCallsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noExcessiveSelectorComplexity": {
 					"description": "Limit how complex selectors can be, and disallow chosen parts of selectors.\nSee https://biomejs.dev/linter/rules/no-excessive-selector-complexity",
 					"anyOf": [
@@ -14833,6 +14859,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoExcessiveNestedCallbacksOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoExcessiveNestedCallsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoExcessiveNestedCallsOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

@@ -1,0 +1,96 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+foo(bar(baz(qux() as Zed)));
+foo(bar(baz(qux()!)));
+foo(bar(baz(qux() satisfies Zed)));
+enum E { A = foo(bar(baz(qux()))) }
+
+```
+
+# Diagnostics
+```
+invalid.ts:2:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ foo(bar(baz(qux() as Zed)));
+      │             ^^^^^
+    3 │ foo(bar(baz(qux()!)));
+    4 │ foo(bar(baz(qux() satisfies Zed)));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:3:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    1 │ /* should generate diagnostics */
+    2 │ foo(bar(baz(qux() as Zed)));
+  > 3 │ foo(bar(baz(qux()!)));
+      │             ^^^^^
+    4 │ foo(bar(baz(qux() satisfies Zed)));
+    5 │ enum E { A = foo(bar(baz(qux()))) }
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:4:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    2 │ foo(bar(baz(qux() as Zed)));
+    3 │ foo(bar(baz(qux()!)));
+  > 4 │ foo(bar(baz(qux() satisfies Zed)));
+      │             ^^^^^
+    5 │ enum E { A = foo(bar(baz(qux()))) }
+    6 │ 
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:5:26 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    3 │ foo(bar(baz(qux()!)));
+    4 │ foo(bar(baz(qux() satisfies Zed)));
+  > 5 │ enum E { A = foo(bar(baz(qux()))) }
+      │                          ^^^^^
+    6 │ 
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
