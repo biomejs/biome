@@ -37,4 +37,7 @@ expression: valid.html
 <h1><IMG alt="Logo" /></h1>
 <h1><Img alt="Logo" /></h1>
 
+<!-- A slot renders the content that the page passes to the custom element -->
+<template><h1><slot name="title"></slot></h1></template>
+
 ```
