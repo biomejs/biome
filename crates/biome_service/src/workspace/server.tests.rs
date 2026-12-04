@@ -8914,6 +8914,18 @@ fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
     let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
     assert_eq!(result.code, DOUBLE_QUOTED);
     assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
+
+    // The counts describe the code that is kept: both findings remain, and
+    // the fix of `noDebugger` is skipped once.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"debugger; alert(`a`)\">x</button>\n</template>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" }, "suspicious": { "noDebugger": "error" } }"#,
+        false,
+    );
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+    assert_eq!(result.skipped_suggested_fixes, 1);
 
     const SINGLE_QUOTED: &str =
         "<template>\n  <button @click='alert(`a`)'>x</button>\n</template>\n";

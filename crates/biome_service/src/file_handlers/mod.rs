@@ -150,6 +150,8 @@ pub struct FixAllParams<'a> {
     pub(crate) plugins: AnalyzerPluginVec,
     pub(crate) working_directory: Option<&'a Utf8Path>,
     pub(crate) collect_final_diagnostics: bool,
+    /// Counts the errors and the skipped fixes of the code without fixing it.
+    pub(crate) withhold_fixes: bool,
 }
 
 /// A small wrapper for the parsed file.
@@ -1054,6 +1056,7 @@ impl<'a> ProcessLint<'a> {
 /// Use this type to process fix all actions
 pub(crate) struct ProcessFixAll<'a> {
     fix_file_mode: &'a FixFileMode,
+    withhold_fixes: bool,
     errors: usize,
     rules: Option<Cow<'a, Rules>>,
     skipped_suggested_fixes: u32,
@@ -1065,6 +1068,7 @@ impl<'a> ProcessFixAll<'a> {
     pub(crate) fn new(params: &'a FixAllParams, syntax_len: u32) -> Self {
         Self {
             fix_file_mode: &params.fix_file_mode,
+            withhold_fixes: params.withhold_fixes,
             errors: 0,
             rules: params.settings.linter_rules(),
             skipped_suggested_fixes: 0,
@@ -1101,7 +1105,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         // Take only the first suppression action per signal
                         // (inline), not the top-level one as well.
                         break;
@@ -1111,7 +1117,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -1120,7 +1126,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -1146,7 +1153,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         break;
                     }
                 }
@@ -1154,7 +1163,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         pending.push(action);
                     }
                 }
@@ -1162,7 +1171,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         pending.push(action);
                     }
                 }
