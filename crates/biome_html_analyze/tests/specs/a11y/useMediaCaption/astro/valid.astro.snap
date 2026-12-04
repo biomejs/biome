@@ -20,4 +20,8 @@ expression: valid.astro
 <VideoPlayer />
 <AudioPlayer />
 
+<!-- A spread attribute can provide the attribute -->
+<video {...Astro.props}></video>
+<audio {...Astro.props}></audio>
+
 ```
