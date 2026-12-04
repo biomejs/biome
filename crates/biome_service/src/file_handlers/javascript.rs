@@ -36,8 +36,8 @@ use biome_analyze::ActionFilter;
 use biome_analyze::SnippetAnalyzer;
 use biome_analyze::options::{PreferredIndentation, PreferredQuote};
 use biome_analyze::{
-    AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, EmbeddedSignalInspector,
-    Never,
+    AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerPluginSlice, AnalyzerSignal,
+    ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::javascript::{
     JsAssistConfiguration, JsAssistEnabled, JsFormatterConfiguration, JsFormatterEnabled,
@@ -723,6 +723,7 @@ impl ExtensionHandler for JsFileHandler {
                 fix_all: Some(fix_all),
                 rename: Some(rename),
                 update_snippets: Some(update_snippets),
+                fix_snippets: None,
                 pull_diagnostics_and_actions: Some(pull_diagnostics_and_actions),
             },
             formatter: FormatterCapabilities {
@@ -1610,6 +1611,19 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
 
 /// If applies all the safe fixes to the given syntax tree.
 pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+    fix_all_with_inspector(params, None)
+}
+
+/// Fixes JavaScript. When `inspector` is set, the JavaScript is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+pub(super) fn fix_all_with_inspector(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
     let mut parsed_source = match &params.parsed_source {
         super::ParsedOrigin::Workspace(source) => Some(source),
@@ -1660,6 +1674,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         // Suppressions apply to all rules -- keep original single-phase loop
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let services = js_analyzer_services_for_fix(
                 &tree,
                 parsed_source,
@@ -1670,12 +1691,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 &params.plugins,
                 services,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -1713,6 +1735,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         range: None,
     };
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let services = js_analyzer_services_for_fix(
             &tree,
             parsed_source,
@@ -1723,12 +1752,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             &params.plugins,
             services,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -1784,12 +1814,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             tree_is_edited,
         );
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             &params.plugins,
             services,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -1797,6 +1828,35 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &AnyJsRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    plugins: AnalyzerPluginSlice<'a>,
+    services: JsAnalyzerServices,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<JsLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            plugins,
+            services,
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(root, filter, options, plugins, services, emit_signal),
+    }
 }
 
 pub(crate) fn format(

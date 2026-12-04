@@ -16,8 +16,8 @@ use crate::file_handlers::AstroFileHandler;
 use crate::file_handlers::{
     Capabilities, CodeActionsParams, DiagnosticsAndActionsParams, Features, FixAllParams,
     FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult, ParsedOrigin,
-    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetsIterator,
-    UpdateSnippetsNodes, UpdatedSnippets,
+    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetFixAllParams,
+    SnippetsIterator, UpdateSnippetsNodes, UpdatedSnippets,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -1699,18 +1699,21 @@ impl WorkspaceServerWithDb<'_> {
             #[cfg(feature = "lang_md")]
             let should_format =
                 should_format && state.file_source.to_markdown_file_source().is_none();
-            // A fix in a snippet leaves the framework model of the host
-            // outdated for the rest of that snippet's fix loop, so rules that
-            // need the model, such as `noUnusedImports` in a component script,
-            // stop there. Writing the snippets back and parsing the host again
-            // makes the model current, so the snippets are fixed again until a
-            // pass applies nothing. A host that comes back to an earlier text
-            // ends the passes, because its fixes undo each other.
             let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
                 rule_categories,
                 path.as_path(),
                 &settings,
             );
+            // A fix in a snippet leaves the framework model of the host
+            // outdated for the rest of that snippet's fix loop, so rules that
+            // need the model, such as `noUnusedImports` in a component script,
+            // stop there. A snippet that an ignore comment of the host covers
+            // also stops after the fixes of one rule, because the comment no
+            // longer lines up with the fixed code. Writing the snippets back
+            // and parsing the host again makes the model and the comments
+            // current, so the snippets are fixed again until a pass applies
+            // nothing. A host that comes back to an earlier text ends the
+            // passes, because its fixes undo each other.
             let mut seen_hosts = FxHashSet::default();
             let mut host_growth: Option<GrowthGuard> = None;
             loop {
@@ -1718,10 +1721,9 @@ impl WorkspaceServerWithDb<'_> {
                     .iter_snippets()
                     .for_analysis(&state.parsed, state.file_source, analyze_embeds, &state.db)
                     .collect();
-                let mut new_snippets = Vec::new();
-                // The actions of each snippet in `new_snippets`, counted only once
-                // the host writes the snippet back.
-                let mut new_snippet_actions = Vec::new();
+                // The snippets that have a fixer, and the parameters to fix each one.
+                let mut fixable_snippets = Vec::new();
+                let mut snippet_params = Vec::new();
                 for embedded_snippet in embedded_snippets {
                     let Some(document_file_source) = embedded_snippet.file_source(&state.db) else {
                         continue;
@@ -1732,28 +1734,77 @@ impl WorkspaceServerWithDb<'_> {
                     let Some(fix_all) = capabilities.analyzer.fix_all else {
                         continue;
                     };
-                    let Some(results) = fix_all(FixAllParams {
-                        parsed_source: embedded_snippet.parsed_origin(),
-                        fix_file_mode,
-                        settings: &settings,
-                        biome_path: &path,
-                        workspace_db: state.db.clone(),
-                        #[cfg(feature = "html_embeds")]
-                        embedded_data: embedded_data.clone(),
-                        #[cfg(feature = "module_graph")]
-                        module_db: module_db.clone(),
-                        project_layout: self.project_layout.clone(),
-                        document_file_source,
-                        only: &only,
-                        skip: &skip,
-                        rule_categories,
-                        suppression_reason: suppression_reason.clone(),
-                        enabled_rules: &enabled_rules,
-                        plugins: plugins.clone(),
-                        working_directory: Some(working_directory.as_path()),
-                        collect_final_diagnostics,
-                    })?
-                    else {
+                    snippet_params.push(SnippetFixAllParams {
+                        params: FixAllParams {
+                            parsed_source: embedded_snippet.parsed_origin(),
+                            fix_file_mode,
+                            settings: &settings,
+                            biome_path: &path,
+                            workspace_db: state.db.clone(),
+                            #[cfg(feature = "html_embeds")]
+                            embedded_data: embedded_data.clone(),
+                            #[cfg(feature = "module_graph")]
+                            module_db: module_db.clone(),
+                            project_layout: self.project_layout.clone(),
+                            document_file_source,
+                            only: &only,
+                            skip: &skip,
+                            rule_categories,
+                            suppression_reason: suppression_reason.clone(),
+                            enabled_rules: &enabled_rules,
+                            plugins: plugins.clone(),
+                            working_directory: Some(working_directory.as_path()),
+                            collect_final_diagnostics,
+                        },
+                        fix_all,
+                        content_offset: embedded_snippet.content_offset(),
+                        content_len: embedded_snippet.content_range().len(),
+                    });
+                    fixable_snippets.push((embedded_snippet, document_file_source, capabilities));
+                }
+                let snippet_results = match capabilities.analyzer.fix_snippets {
+                    Some(fix_snippets) => fix_snippets(
+                        FixAllParams {
+                            parsed_source: state.parsed.clone(),
+                            fix_file_mode,
+                            settings: &settings,
+                            biome_path: &path,
+                            workspace_db: state.db.clone(),
+                            #[cfg(feature = "html_embeds")]
+                            embedded_data: embedded_data.clone(),
+                            #[cfg(feature = "module_graph")]
+                            module_db: module_db.clone(),
+                            project_layout: self.project_layout.clone(),
+                            document_file_source: state.file_source,
+                            only: &only,
+                            skip: &skip,
+                            rule_categories,
+                            suppression_reason: suppression_reason.clone(),
+                            enabled_rules: &enabled_rules,
+                            plugins: plugins.clone(),
+                            working_directory: Some(working_directory.as_path()),
+                            collect_final_diagnostics,
+                        },
+                        snippet_params,
+                    ),
+                    None => snippet_params
+                        .into_iter()
+                        .map(|snippet| (snippet.fix_all)(snippet.params))
+                        .collect(),
+                };
+
+                let mut new_snippets = Vec::new();
+                // The actions of each snippet in `new_snippets`, counted only once
+                // the host writes the snippet back.
+                let mut new_snippet_actions = Vec::new();
+                // The snippets were analyzed again, so their counts replace
+                // those of the previous pass.
+                errors = 0;
+                skipped_suggested_fixes = 0;
+                for ((embedded_snippet, document_file_source, capabilities), results) in
+                    fixable_snippets.into_iter().zip(snippet_results)
+                {
+                    let Some(results) = results? else {
                         continue;
                     };
 
