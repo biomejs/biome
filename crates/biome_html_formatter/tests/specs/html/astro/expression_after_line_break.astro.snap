@@ -1,0 +1,33 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
+info: astro/expression_after_line_break.astro
+---
+
+# Input
+
+```astro
+---
+const title = "a";
+---
+<Card title={
+	foo( 1 )
+} />
+<p>{
+	bar( 2 )
+}</p>
+
+```
+
+
+# Formatted
+
+```astro
+---
+const title = "a";
+---
+
+<Card title={foo(1)} />
+<p>{bar(2)}</p>
+
+```
