@@ -3,3 +3,6 @@
 <iframe title={titleValue}></iframe>
 <iframe {title}></iframe>
 <Iframe />
+
+<!-- A spread attribute can provide the attribute -->
+<iframe {...rest}></iframe>

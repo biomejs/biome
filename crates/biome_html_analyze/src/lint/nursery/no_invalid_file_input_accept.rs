@@ -10,7 +10,7 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::{
-    AnyHtmlAttribute, AnyVueDirective, HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
+    AnyHtmlAttribute, HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
     element_ext::AnyHtmlTagElement,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TextRange};
@@ -197,20 +197,8 @@ fn has_trailing_dynamic_spread(
     current_attribute: &AnyHtmlAttribute,
 ) -> bool {
     element.attributes().into_iter().any(|attribute| {
-        if attribute.range().start() < current_attribute.range().end() {
-            return false;
-        }
-        let has_static_name = attribute.name().is_some();
-        match attribute {
-            AnyHtmlAttribute::HtmlSpreadAttribute(_) => true,
-            AnyHtmlAttribute::AnyVueDirective(
-                AnyVueDirective::VueVBindShorthandDirective(_),
-            ) => !has_static_name,
-            AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
-                directive.is_binding() && !has_static_name
-            }
-            _ => false,
-        }
+        attribute.range().start() >= current_attribute.range().end()
+            && attribute.is_dynamic_spread()
     })
 }
 

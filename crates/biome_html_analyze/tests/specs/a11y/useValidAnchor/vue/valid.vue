@@ -10,4 +10,7 @@
 <!-- Static Vue bindings with valid href are valid -->
 <a :href="'https://example.com'">ok</a>
 <a v-bind:href="'#id'">ok</a>
+
+<!-- `v-bind` with an object can provide the attribute -->
+<a v-bind="attrs">Docs</a>
 </template>

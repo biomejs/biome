@@ -4,4 +4,7 @@
 <iframe v-bind:title="titleValue"></iframe>
 <iframe :title="titleValue"></iframe>
 <Iframe />
+
+<!-- `v-bind` with an object can provide the attribute -->
+<iframe v-bind="attrs"></iframe>
 </template>

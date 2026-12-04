@@ -536,11 +536,7 @@ impl ControlKind {
     ) -> Option<Self> {
         let Some(type_attribute) = element.find_attribute_or_vue_binding("type") else {
             // An `input` without a `type` is a text field, unless a spread attribute sets one.
-            let has_dynamic_spread = element
-                .attributes()
-                .into_iter()
-                .any(|attribute| is_dynamic_spread(&attribute));
-            return (!has_dynamic_spread).then_some(Self::EditableField);
+            return (!element.has_dynamic_spread()).then_some(Self::EditableField);
         };
         if has_trailing_dynamic_spread(element, &type_attribute) {
             return None;
@@ -618,22 +614,6 @@ fn has_trailing_dynamic_spread(
 ) -> bool {
     element.attributes().into_iter().any(|attribute| {
         attribute.range().start() >= current_attribute.range().end()
-            && is_dynamic_spread(&attribute)
+            && attribute.is_dynamic_spread()
     })
-}
-
-/// Returns `true` for an attribute that can set any attribute of its element: a spread
-/// attribute, or a Vue `v-bind` without a static argument.
-fn is_dynamic_spread(attribute: &AnyHtmlAttribute) -> bool {
-    let has_static_name = attribute.name().is_some();
-    match attribute {
-        AnyHtmlAttribute::HtmlSpreadAttribute(_) => true,
-        AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueVBindShorthandDirective(_)) => {
-            !has_static_name
-        }
-        AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
-            directive.is_binding() && !has_static_name
-        }
-        _ => false,
-    }
 }
