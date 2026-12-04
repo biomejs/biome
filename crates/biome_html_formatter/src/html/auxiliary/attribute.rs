@@ -9,6 +9,7 @@ use crate::{
 use biome_formatter::{FormatContext, FormatRuleWithOptions, write};
 use biome_html_syntax::{
     AnyHtmlAttributeInitializer, AnyHtmlTagName, HtmlAttribute, HtmlAttributeFields,
+    is_svelte_shorthand_name,
 };
 use std::fmt::Debug;
 
@@ -50,6 +51,8 @@ impl FormatRuleWithOptions<HtmlAttribute> for FormatHtmlAttribute {
 
 /// Whether the formatter can write `x={x}` in `{x}`
 /// The initializer must be a text expression, and the two values must match.
+/// The name must also be one that Svelte reads as a shorthand, so `0={0}`
+/// keeps its name.
 fn can_compact(node: &HtmlAttribute, f: &mut HtmlFormatter) -> bool {
     if f.context().options().file_source().is_svelte() {
         let name = node.name().ok().and_then(|name| name.token_text_trimmed());
@@ -68,7 +71,8 @@ fn can_compact(node: &HtmlAttribute, f: &mut HtmlFormatter) -> bool {
             .and_then(|expression| expression.string_value());
 
         if let (Some(name), Some(initializer_value)) = (name, initializer_value) {
-            return initializer_value.text() == name.text();
+            return initializer_value.text() == name.text()
+                && is_svelte_shorthand_name(name.text());
         }
     }
 
