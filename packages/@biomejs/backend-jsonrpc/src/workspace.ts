@@ -17370,6 +17370,7 @@ export type SvelteEmbeddingKind =
 	| "TextInterpolation"
 	| "SnippetSignature"
 	| "EachBinding"
+	| "AwaitBinding"
 	| "LegacyConst"
 	| "Declaration"
 	| "Generics";
