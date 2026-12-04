@@ -8742,6 +8742,41 @@ fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
 }
 
 #[test]
+fn fix_file_withholds_a_rename_that_the_template_also_needs() {
+    const RULES: &str = r#"{ "style": { "useNamingConvention": "error" } }"#;
+
+    // The rename can only edit the script, so the template would keep the
+    // old name.
+    const SVELTE: &str = "<script>\nconst user_name = \"x\";\n</script>\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.svelte", SVELTE, RULES, false);
+    assert_eq!(result.code, SVELTE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const VUE: &str = "<script setup>\nconst user_name = \"x\";\n</script>\n\n<template>\n  <p>{{ user_name }}</p>\n</template>\n";
+    let result = fix_vue_component(VUE, RULES, false);
+    assert_eq!(result.code, VUE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const ASTRO: &str = "---\nconst user_name = \"x\";\n---\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.astro", ASTRO, RULES, false);
+    assert_eq!(result.code, ASTRO);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable that only the script uses is renamed.
+    let result = fix_component(
+        "/project/Local.svelte",
+        "<script>\nconst local_name = \"x\";\nconsole.log(local_name);\n</script>\n\n<p>text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst localName = \"x\";\nconsole.log(localName);\n</script>\n\n<p>text</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
 fn fix_file_withholds_fixes_in_vue_style_bindings() {
     // A `v-bind()` expression sits inside the code of the `<style>` snippet,
     // which has no token of its own to write it into.
