@@ -682,7 +682,7 @@ impl ExtensionHandler for JsFileHandler {
                 fix_all: Some(fix_all),
                 rename: Some(rename),
                 update_snippets: Some(update_snippets),
-                fix_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: Some(pull_diagnostics_and_actions),
             },
             formatter: FormatterCapabilities {
