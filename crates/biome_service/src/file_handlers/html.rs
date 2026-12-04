@@ -9,7 +9,7 @@ use super::{
     CodeActionsParams, DebugCapabilities, DocumentFileSource, EditorCapabilities, EnabledForPath,
     ExtensionHandler, FixAllParams, FixedFileResult, FormatterCapabilities, LintParams,
     LintResults, ParseResult, ParsedOrigin, ParserCapabilities, ProcessFixAll, ProcessLint,
-    SearchCapabilities, UpdateSnippetsNodes,
+    SearchCapabilities, UpdateSnippetsNodes, UpdatedSnippets,
 };
 #[cfg(not(feature = "html_embeds"))]
 use super::{ParseEmbedResult, ParseEmbeddedParams};
@@ -68,7 +68,7 @@ use biome_fs::BiomePath;
 #[cfg(feature = "html_embeds")]
 use biome_html_analyze::analyze_with_snippets;
 use biome_html_analyze::{HtmlAnalyzerServices, HtmlSuppression, analyze, analyze_snippet};
-use biome_html_factory::make::ident;
+use biome_html_factory::make::{html_string_literal, html_string_literal_single_quotes, ident};
 use biome_html_formatter::context::SelfCloseVoidElements;
 use biome_html_formatter::{
     HtmlFormatOptions,
@@ -77,7 +77,10 @@ use biome_html_formatter::{
 };
 use biome_html_parser::{HtmlParserOptions, parse_html_with_cache};
 use biome_html_syntax::element_ext::{AnyEmbeddedContent, AnyHtmlTagElement};
-use biome_html_syntax::{HtmlAttribute, HtmlLanguage, HtmlRoot, HtmlSyntaxNode};
+use biome_html_syntax::{
+    HtmlAttribute, HtmlAttributeInitializerClause, HtmlLanguage, HtmlRoot, HtmlSyntaxNode,
+    HtmlSyntaxToken,
+};
 #[cfg(feature = "html_embeds")]
 use biome_html_syntax::{HtmlSingleTextExpression, HtmlSyntaxKind, HtmlTextExpression};
 #[cfg(feature = "html_embeds")]
@@ -99,7 +102,7 @@ use biome_languages::html::HtmlVariant;
 #[cfg(feature = "html_embeds")]
 use biome_parser::AnyParse;
 use biome_parser::db::AnalyzedSource;
-use biome_rowan::{AstNode, BatchMutation, NodeCache, SendNode, TextRange, TextSize};
+use biome_rowan::{AstNode, BatchMutation, NodeCache, TextRange, TextSize};
 #[cfg(feature = "html_embeds")]
 use biome_rowan::{AstNodeList, TokenAtOffset};
 use camino::Utf8Path;
@@ -1713,58 +1716,107 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     ))
 }
 
+/// Writes the fixed code of snippets back into the HTML document.
+///
+/// A snippet is written back into the token that holds its code: the content
+/// of an element, a text expression, or a quoted attribute value. Other
+/// snippets, such as the names of a Svelte `{@debug}` tag or a Vue `v-bind()`
+/// inside a `<style>`, keep their code.
 #[instrument(level = "debug", skip_all)]
 pub(crate) fn update_snippets(
     root: super::ParsedOrigin,
     workspace_db: WorkspaceDb,
-    mut new_snippets: Vec<UpdateSnippetsNodes>,
-) -> Result<SendNode, WorkspaceError> {
+    new_snippets: Vec<UpdateSnippetsNodes>,
+) -> Result<UpdatedSnippets, WorkspaceError> {
     let tree: HtmlRoot = root.tree(&workspace_db);
     let mut mutation = BatchMutation::new(tree.syntax().clone());
-    let iterator = tree
-        .syntax()
-        .descendants()
-        .filter_map(AnyEmbeddedContent::cast);
+    let mut written = vec![false; new_snippets.len()];
+    let mut snippet_at: FxHashMap<_, _> = new_snippets
+        .iter()
+        .enumerate()
+        .map(|(index, snippet)| (snippet.range, index))
+        .collect();
 
-    for element in iterator {
-        let Some(snippet_index) = new_snippets
-            .iter()
-            .position(|snippet| snippet.range == element.range())
-        else {
+    for node in tree.syntax().descendants() {
+        // Nodes that share a range, such as a list and its only item, are
+        // all tried until one of them holds the code.
+        let Some(&index) = snippet_at.get(&node.text_trimmed_range()) else {
             continue;
         };
-        let snippet = new_snippets.swap_remove(snippet_index);
-
-        if let Some(value_token) = element.value_token() {
-            let new_token_text = if snippet.needs_reindent {
-                // The formatted code doesn't carry the host's nesting
-                // indentation. Re-apply it to every line so the embed
-                // lines up with its surroundings.
-                let old_text = value_token.text_trimmed();
-                let leading_trivia = read_leading_trivia(old_text);
-                let trailing_trivia = read_trailing_trivia(old_text);
-                let indent_prefix = content_indent_prefix(&leading_trivia);
-                let mut reconstructed = String::new();
-                reconstructed.push_str(&leading_trivia);
-                push_reindented_code(
-                    &mut reconstructed,
-                    snippet.new_code.trim(),
-                    indent_prefix,
-                    &snippet.verbatim_ranges,
-                );
-                reconstructed.push_str(&trailing_trivia);
-                reconstructed
-            } else {
-                snippet.new_code
-            };
-
-            mutation.replace_token(value_token, ident(&new_token_text));
+        if let Some((token, new_token)) = snippet_replacement(&node, &new_snippets[index]) {
+            mutation.replace_token(token, new_token);
+            written[index] = true;
+            snippet_at.remove(&node.text_trimmed_range());
         }
     }
 
     let root = mutation.commit();
 
-    Ok(root.as_send().unwrap())
+    Ok(UpdatedSnippets {
+        root: root.as_send().unwrap(),
+        written,
+    })
+}
+
+/// Returns the token of `node` that holds the code of `snippet`, and the token
+/// that replaces it, or `None` when `node` holds no code that can be replaced.
+fn snippet_replacement(
+    node: &HtmlSyntaxNode,
+    snippet: &UpdateSnippetsNodes,
+) -> Option<(HtmlSyntaxToken, HtmlSyntaxToken)> {
+    if let Some(element) = AnyEmbeddedContent::cast_ref(node) {
+        let value_token = element.value_token()?;
+        let new_token_text = if snippet.needs_reindent {
+            // The formatted code doesn't carry the host's nesting
+            // indentation. Re-apply it to every line so the embed
+            // lines up with its surroundings.
+            let old_text = value_token.text_trimmed();
+            let leading_trivia = read_leading_trivia(old_text);
+            let trailing_trivia = read_trailing_trivia(old_text);
+            let indent_prefix = content_indent_prefix(&leading_trivia);
+            let mut reconstructed = String::new();
+            reconstructed.push_str(&leading_trivia);
+            push_reindented_code(
+                &mut reconstructed,
+                snippet.new_code.trim(),
+                indent_prefix,
+                &snippet.verbatim_ranges,
+            );
+            reconstructed.push_str(&trailing_trivia);
+            reconstructed
+        } else {
+            snippet.new_code.clone()
+        };
+        return Some((value_token, ident(&new_token_text)));
+    }
+
+    let value = if let Some(initializer) = HtmlAttributeInitializerClause::cast_ref(node) {
+        initializer.value().ok()?
+    } else {
+        HtmlAttribute::cast_ref(node)?.initializer()?.value().ok()?
+    };
+    let value_token = value.as_html_string()?.value_token().ok()?;
+    let new_token = quoted_attribute_value(&value_token, &snippet.fixed_code)?;
+    Some((value_token, new_token))
+}
+
+/// Returns a string token that holds `code` between the quotes of
+/// `value_token`, or `None` when the value is unquoted or `code` contains its
+/// quote, which would end the value early.
+///
+/// The code isn't formatted: the formatter formats attribute values together
+/// with the rest of the document.
+fn quoted_attribute_value(value_token: &HtmlSyntaxToken, code: &str) -> Option<HtmlSyntaxToken> {
+    let text = value_token.text_trimmed();
+    let quote = text.chars().next()?;
+    if text.len() < 2 || !text.ends_with(quote) || code.contains(quote) {
+        return None;
+    }
+    match quote {
+        '"' => Some(html_string_literal(code)),
+        '\'' => Some(html_string_literal_single_quotes(code)),
+        _ => None,
+    }
 }
 
 /// Extracts all leading whitespace (spaces, tabs, newlines, carriage returns) from a string.
