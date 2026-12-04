@@ -187,7 +187,10 @@ pub(crate) fn format_range(
             path: path.clone(),
             range: format_range,
             inline_config: session.inline_config(),
-        })?;
+        });
+    let Some(formatted) = without_partial_formatting_support(formatted)? else {
+        return Ok(None);
+    };
 
     let formatted_range = formatted.range().map_or_else(
         || TextRange::up_to(content.text_len()),
@@ -275,7 +278,10 @@ pub(crate) fn format_on_type(
             path: path.clone(),
             offset,
             inline_config: session.inline_config(),
-        })?;
+        });
+    let Some(formatted) = without_partial_formatting_support(formatted)? else {
+        return Ok(None);
+    };
 
     let content = session
         .workspace_for_request()
@@ -330,6 +336,24 @@ fn embedded_format_range(
     }
     let start = range.start().max(offset);
     Some((TextRange::new(start - offset, range.end() - offset), offset))
+}
+
+/// Turns the error that a file handler returns when it formats whole documents
+/// only, such as the HTML, Markdown, and YAML handlers, into an empty result.
+///
+/// The caller has already checked that the file supports formatting, so a
+/// `SourceFileNotSupported` error from a range or on-type request means the
+/// handler has no partial formatting. Editors send these requests for every
+/// language that the server advertises them for, and an empty result leaves
+/// the document unchanged instead of reporting an internal error.
+fn without_partial_formatting_support<T>(
+    result: Result<T, WorkspaceError>,
+) -> Result<Option<T>, WorkspaceError> {
+    match result {
+        Ok(printed) => Ok(Some(printed)),
+        Err(WorkspaceError::SourceFileNotSupported(_)) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn notify_user<T>(
