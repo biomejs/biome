@@ -4,7 +4,9 @@ use crate::references::{
     EmbeddedTypeReference, EmbeddedValueReference, is_potential_vue_directive_reference,
     svelte_store_reference_name, vue_directive_name_matches_reference_name,
 };
+use biome_astro_semantic::AstroSemanticModel;
 use biome_rowan::{TextRange, TokenText};
+use biome_vue_semantic::VueSemanticModel;
 
 /// The result of resolving a Vue custom directive in an embedded document.
 ///
@@ -114,14 +116,22 @@ impl VueDirectiveDeclarations {
     }
 }
 
-/// Bindings and references collected across a host document and its embedded
-/// language snippets.
+/// A framework's native semantic model for a host document and its snippets.
+#[derive(Clone, Debug)]
+pub enum FrameworkSemanticModel {
+    Astro(AstroSemanticModel),
+    Vue(VueSemanticModel),
+}
+
+/// Cross-language semantic data for a host document and its embedded snippets.
 ///
-/// Binding and ordinary reference queries compare identifier text exactly.
-/// Framework-specific queries apply Svelte store and Vue custom-directive
-/// naming rules.
+/// Astro documents retain their native semantic model. Vue documents retain
+/// both their native model and collected binding and reference names for
+/// syntax the model does not yet represent. Other documents retain only the
+/// collected names; framework-specific queries apply Svelte store naming rules.
 #[derive(Debug, Default)]
 pub struct EmbeddedData {
+    framework_model: Option<FrameworkSemanticModel>,
     /// Bindings created in embedded documents
     bindings: Vec<EmbeddedBinding>,
     /// Refernces that are used as values
@@ -136,6 +146,7 @@ pub struct EmbeddedData {
 
 impl EmbeddedData {
     pub(crate) fn new(
+        framework_model: Option<FrameworkSemanticModel>,
         bindings: Vec<EmbeddedBinding>,
         value_references: Vec<EmbeddedValueReference>,
         type_references: Vec<EmbeddedTypeReference>,
@@ -143,11 +154,33 @@ impl EmbeddedData {
         elements: Vec<EmbeddedElement>,
     ) -> Self {
         Self {
+            framework_model,
             bindings,
             value_references,
             type_references,
             vue_directive_declarations,
             elements,
+        }
+    }
+
+    /// Returns the native semantic model of the host document.
+    pub fn framework_model(&self) -> Option<&FrameworkSemanticModel> {
+        self.framework_model.as_ref()
+    }
+
+    /// Returns the native semantic model when the host document is Astro.
+    pub fn astro_model(&self) -> Option<&AstroSemanticModel> {
+        match self.framework_model() {
+            Some(FrameworkSemanticModel::Astro(model)) => Some(model),
+            _ => None,
+        }
+    }
+
+    /// Returns the native semantic model when the host document is Vue.
+    pub fn vue_model(&self) -> Option<&VueSemanticModel> {
+        match self.framework_model() {
+            Some(FrameworkSemanticModel::Vue(model)) => Some(model),
+            _ => None,
         }
     }
 
@@ -313,6 +346,7 @@ mod tests {
     #[test]
     fn is_vue_directive_used_finds_custom_directive() {
         let data = EmbeddedData::new(
+            None,
             Vec::new(),
             vec![EmbeddedValueReference {
                 range: TextRange::default(),

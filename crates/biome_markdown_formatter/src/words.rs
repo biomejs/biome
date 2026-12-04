@@ -240,6 +240,17 @@ impl DelimitedInline {
     }
 }
 
+impl ProseAtom {
+    const fn is_mdx_construct(&self) -> bool {
+        matches!(
+            self,
+            Self::InlineElement(
+                AnyMdInline::MdxInlineExpression(_) | AnyMdInline::MdxJsxInlineTag(_)
+            )
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
 enum WordGroupEscape {
     /// Print the word group normally.
@@ -424,6 +435,12 @@ impl WordGroup {
         self.atoms.push(atom);
     }
 
+    /// Returns whether the group holds only inline MDX expressions and tags,
+    /// as `{count}` or `<A />` do.
+    pub(crate) fn is_mdx_construct_only(&self) -> bool {
+        self.atoms.iter().all(ProseAtom::is_mdx_construct)
+    }
+
     fn is_empty(&self) -> bool {
         self.atoms.is_empty()
     }
@@ -432,18 +449,8 @@ impl WordGroup {
         let Some(ProseAtom::Word(word)) = self.atoms.first() else {
             return false;
         };
-        let text = word.text.text();
 
-        if text.starts_with('>')
-            || matches!(text, "*" | "+" | "-")
-            || matches!(text, "#" | "##" | "###" | "####" | "#####" | "######")
-        {
-            return true;
-        }
-
-        text.strip_suffix(['.', ')']).is_some_and(|number| {
-            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-        })
+        is_block_marker_word(word.text.text())
     }
 
     fn first_significant_character(&self) -> Option<char> {
@@ -502,6 +509,21 @@ impl WordGroup {
     }
 }
 
+/// Whether `word` would start a blockquote, a list item, or a heading at the
+/// start of a line.
+pub(crate) fn is_block_marker_word(word: &str) -> bool {
+    if word.starts_with('>')
+        || matches!(word, "*" | "+" | "-")
+        || matches!(word, "#" | "##" | "###" | "####" | "#####" | "######")
+    {
+        return true;
+    }
+
+    word.strip_suffix(['.', ')']).is_some_and(|number| {
+        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    })
+}
+
 /// An item in a flattened prose list.
 #[derive(Debug, Clone)]
 pub(crate) enum ProseItem {
@@ -558,7 +580,7 @@ impl ProseItemList {
 
         let mut items = Self(collector.items);
         items.mark_word_groups_for_escaping();
-        items.mark_outdented_setext_markers();
+        items.mark_continuation_setext_markers();
 
         Ok(items)
     }
@@ -643,7 +665,10 @@ impl ProseItemList {
         }
     }
 
-    fn mark_outdented_setext_markers(&mut self) {
+    /// Escapes continuation lines shaped like a setext underline, such as `===`
+    /// in `- foo\n===`. Printed with the paragraph's indentation, they would
+    /// turn the paragraph into a heading.
+    fn mark_continuation_setext_markers(&mut self) {
         let mut line_start = 0;
 
         for line_end in 0..=self.0.len() {
@@ -656,8 +681,9 @@ impl ProseItemList {
                 continue;
             }
 
-            if let Some(relative_index) =
-                Self::outdented_setext_word_group(&self.0[line_start..line_end])
+            if line_start > 0
+                && let Some(relative_index) =
+                    Self::setext_underline_word_group(&self.0[line_start..line_end])
             {
                 let ProseItem::WordGroup(group) = &mut self.0[line_start + relative_index] else {
                     unreachable!();
@@ -669,18 +695,15 @@ impl ProseItemList {
         }
     }
 
-    fn outdented_setext_word_group(line: &[ProseItem]) -> Option<usize> {
-        let mut has_removed_indent = false;
+    fn setext_underline_word_group(line: &[ProseItem]) -> Option<usize> {
         let mut first_word_group = None;
         let mut delimiter = None;
 
         for (index, item) in line.iter().enumerate() {
             match item {
-                ProseItem::OutdentedLineStart if first_word_group.is_none() => {
-                    has_removed_indent = true;
-                }
+                ProseItem::OutdentedLineStart if first_word_group.is_none() => {}
                 ProseItem::Space => {}
-                ProseItem::WordGroup(group) if has_removed_indent => {
+                ProseItem::WordGroup(group) => {
                     if first_word_group.is_some() && delimiter == Some(b'=') {
                         return None;
                     }

@@ -1,4 +1,7 @@
-use crate::{JsRuleAction, services::semantic::Semantic};
+use crate::{
+    JsRuleAction,
+    services::{embedded::EmbeddedService, semantic::Semantic},
+};
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -109,18 +112,18 @@ impl Rule for UseConst {
         let declaration = ctx.query();
         let model = ctx.model();
 
-        // `let` declarations inside snippets are allowed
-        let file_source = ctx.source_type::<JsFileSource>();
-        if file_source.is_embedded_source() && declaration.is_let() {
-            return None;
-        }
-
         // Not a let declaration or inside a for-loop init
         if !declaration.is_let() || declaration.parent::<JsForStatement>().is_some() {
             return None;
         }
 
-        ConstBindings::new(declaration, model)
+        let embedded = ctx.get_service::<EmbeddedService>()?;
+        ConstBindings::new(
+            declaration,
+            model,
+            embedded,
+            *ctx.source_type::<JsFileSource>(),
+        )
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
@@ -194,7 +197,12 @@ enum ConstCheckResult {
 }
 
 impl ConstBindings {
-    pub fn new(declaration: &AnyJsVariableDeclaration, model: &SemanticModel) -> Option<Self> {
+    pub fn new(
+        declaration: &AnyJsVariableDeclaration,
+        model: &SemanticModel,
+        embedded: &EmbeddedService,
+        source_type: JsFileSource,
+    ) -> Option<Self> {
         let mut state = Self {
             can_be_const: Vec::new(),
             can_fix: true,
@@ -208,8 +216,14 @@ impl ConstBindings {
             bindings += 1;
 
             let has_initializer = declarator.initializer().is_some();
-            let fix =
-                check_binding_can_be_const(&binding, in_for_in_or_of_loop, has_initializer, model);
+            let fix = check_binding_can_be_const(
+                &binding,
+                in_for_in_or_of_loop,
+                has_initializer,
+                model,
+                embedded,
+                source_type,
+            );
             match fix {
                 Some(ConstCheckResult::Fix) => state.can_be_const.push(binding),
                 Some(ConstCheckResult::Report) => {
@@ -231,7 +245,15 @@ fn check_binding_can_be_const(
     in_for_in_or_of_loop: bool,
     has_initializer: bool,
     model: &SemanticModel,
+    embedded: &EmbeddedService,
+    source_type: JsFileSource,
 ) -> Option<ConstCheckResult> {
+    let token = binding.name_token().ok()?;
+    let usage = embedded.binding_usage_for_const(&token, source_type)?;
+    if !usage.writes_are_known() || usage.is_written() {
+        return None;
+    }
+
     let mut writes = binding.all_writes(model);
 
     // In a for-in or for-of loop or if it has an initializer

@@ -12,10 +12,10 @@ use crate::{AsFormat, MarkdownFormatContext, MarkdownFormatter};
 use biome_formatter::{Format, FormatResult, format_args, write};
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownSyntaxNode, MdBlockList,
-    MdBullet, MdParagraph, MdQuote, MdQuoteFields,
+    MdBullet, MdParagraph, MdQuote, MdQuoteFields, MdTextual,
 };
 use biome_rowan::AstNode;
-use biome_rowan::TextSize;
+use biome_rowan::{TextRange, TextSize};
 use std::ops::Add;
 
 pub(crate) struct Quote {
@@ -28,6 +28,49 @@ impl Quote {
     }
 }
 
+/// Returns how much of a quote's leading and trailing quote-only lines the
+/// formatter removes.
+///
+/// A quote that ends its parent block list drops both, and any other quote
+/// drops only the leading ones. An empty quote followed by more content, like
+/// the inner quote in `> >\n> a` or `> > >\n> a`, keeps everything: its
+/// content is only the newline that ends its line, and removing it would join
+/// the next line's prefix to this marker and nest the following content one
+/// level deeper.
+pub(crate) fn quote_boundary_trim_for(node: &MdQuote) -> QuoteBoundaryTrim {
+    let trim = if node.syntax().next_sibling().is_none() {
+        QuoteBoundaryTrim::LeadingAndTrailing
+    } else {
+        QuoteBoundaryTrim::Leading
+    };
+    if quote_boundary_trim_range(&node.content(), trim).is_empty()
+        && is_followed_by_quote_content(node)
+    {
+        QuoteBoundaryTrim::None
+    } else {
+        trim
+    }
+}
+
+/// Returns whether more content follows `node` inside its enclosing quotes,
+/// looking through quotes that `node` ends.
+fn is_followed_by_quote_content(node: &MdQuote) -> bool {
+    let mut current = node.syntax().clone();
+    loop {
+        if current.next_sibling().is_some() {
+            return true;
+        }
+        let Some(enclosing) = current
+            .parent()
+            .and_then(|list| list.parent())
+            .filter(|parent| MdQuote::can_cast(parent.kind()))
+        else {
+            return false;
+        };
+        current = enclosing;
+    }
+}
+
 pub(crate) fn should_format_quote_structurally(node: &MdQuote) -> FormatResult<bool> {
     block_list_has_quote_continuation(&node.content())
 }
@@ -36,11 +79,7 @@ impl Format<MarkdownFormatContext> for Quote {
     fn fmt(&self, f: &mut MarkdownFormatter) -> FormatResult<()> {
         let MdQuoteFields { content, prefix } = self.node.as_fields();
         let prefix = prefix?;
-        let quote_boundary_trim = if self.node.syntax().next_sibling().is_none() {
-            QuoteBoundaryTrim::LeadingAndTrailing
-        } else {
-            QuoteBoundaryTrim::Leading
-        };
+        let quote_boundary_trim = quote_boundary_trim_for(&self.node);
         let trim_range = quote_boundary_trim_range(&content, quote_boundary_trim);
         let remove_prefix = trim_range.start > 0 && !trim_range.is_empty();
 
@@ -290,7 +329,17 @@ impl<'a> Format<MarkdownFormatContext> for QuoteParagraph<'a> {
         for (index, item) in self.paragraph.list().iter().enumerate() {
             match item {
                 AnyMdInline::MdTextual(textual) => {
-                    if after_removed_continuation_prefix
+                    if (after_quote_continuation_newline || after_removed_continuation_prefix)
+                        && is_setext_underline_line(self.paragraph, index)?
+                    {
+                        joiner.entry(&FormatEscapedLeadingMarker {
+                            textual: &textual,
+                            strip_leading_space: after_removed_continuation_prefix,
+                        });
+                        after_quote_continuation_newline = false;
+                        after_removed_continuation_prefix = false;
+                        after_indented_continuation_newline = false;
+                    } else if after_removed_continuation_prefix
                         && textual.value_token()?.text().starts_with(' ')
                     {
                         let token = textual.value_token()?;
@@ -408,6 +457,100 @@ impl<'a> Format<MarkdownFormatContext> for QuoteParagraph<'a> {
         }
 
         joiner.finish()
+    }
+}
+
+/// Returns whether the line that starts at item `start` of `paragraph` has the
+/// shape of a setext heading underline: only `=` characters, or only `-`
+/// characters, with optional spaces or tabs around them.
+///
+/// [QuoteParagraph] prints every line of the paragraph after the quote's
+/// prefix, so a line with this shape must be escaped to stay paragraph text:
+///
+/// ```md
+/// > foo
+/// ===
+/// ```
+///
+/// is formatted as
+///
+/// ```md
+/// > foo
+/// > \===
+/// ```
+fn is_setext_underline_line(paragraph: &MdParagraph, start: usize) -> FormatResult<bool> {
+    let mut marker = None;
+    for item in paragraph.list().iter().skip(start) {
+        let textual = match item {
+            AnyMdInline::MdTextual(textual) => textual,
+            // Trailing spaces before the line ending form a hard line break.
+            AnyMdInline::MdHardLine(_) => break,
+            _ => return Ok(false),
+        };
+        if textual.is_newline()? {
+            break;
+        }
+        let token = textual.value_token()?;
+        let text = token.text();
+        let trimmed = text.trim_matches([' ', '\t']);
+        if trimmed.is_empty() {
+            continue;
+        }
+        // Whitespace between markers, as in `= =`, ends the underline.
+        if marker.is_some() && (trimmed.len() != text.len() || text.starts_with([' ', '\t'])) {
+            return Ok(false);
+        }
+        for byte in trimmed.bytes() {
+            if !matches!(byte, b'=' | b'-') || marker.is_some_and(|marker| marker != byte) {
+                return Ok(false);
+            }
+            marker = Some(byte);
+        }
+    }
+
+    Ok(marker.is_some())
+}
+
+/// Prints a textual element with a backslash before its first non-whitespace
+/// character, so that a marker at the start of a line prints as literal text.
+struct FormatEscapedLeadingMarker<'a> {
+    textual: &'a MdTextual,
+    /// Drops one leading space, which the printed line prefix replaces.
+    strip_leading_space: bool,
+}
+
+impl Format<MarkdownFormatContext> for FormatEscapedLeadingMarker<'_> {
+    fn fmt(&self, f: &mut MarkdownFormatter) -> FormatResult<()> {
+        let value_token = self.textual.value_token()?;
+        let range = value_token.text_range();
+        let mut content = value_token.text();
+        if self.strip_leading_space
+            && let Some(rest) = content.strip_prefix(' ')
+        {
+            content = rest;
+        }
+        let marker_start = range.end() - TextSize::of(content.trim_start_matches([' ', '\t']));
+        let indent_start = range.end() - TextSize::of(content);
+        f.context()
+            .comments()
+            .mark_suppression_checked(self.textual.syntax());
+        write!(f, [format_removed(&value_token)])?;
+        if indent_start < marker_start {
+            write!(
+                f,
+                [located_token_text(
+                    &value_token,
+                    TextRange::new(indent_start, marker_start)
+                )]
+            )?;
+        }
+        write!(
+            f,
+            [
+                token("\\"),
+                located_token_text(&value_token, TextRange::new(marker_start, range.end()))
+            ]
+        )
     }
 }
 

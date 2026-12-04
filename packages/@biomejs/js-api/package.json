@@ -69,13 +69,13 @@
     "@biomejs/wasm-nodejs": "workspace:*",
     "@biomejs/wasm-web": "workspace:*",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vitest": "4.1.11"
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@biomejs/wasm-bundler": "^2.6.8",
-    "@biomejs/wasm-nodejs": "^2.6.8",
-    "@biomejs/wasm-web": "^2.6.8"
+    "@biomejs/wasm-bundler": "^2.6.10",
+    "@biomejs/wasm-nodejs": "^2.6.10",
+    "@biomejs/wasm-web": "^2.6.10"
   },
   "peerDependenciesMeta": {
     "@biomejs/wasm-bundler": {

@@ -38,9 +38,11 @@ jobs:
           - os: depot-ubuntu-24.04-16
             target: x86_64-unknown-linux-musl
             code-target: linux-x64-musl
+            rustflags: '-C link-arg=-Wl,-z,pack-relative-relocs'
           - os: depot-ubuntu-24.04-arm-16
             target: aarch64-unknown-linux-musl
             code-target: linux-arm64-musl
+            rustflags: '-C link-arg=-Wl,-z,pack-relative-relocs'
           - os: depot-macos-latest
             target: x86_64-apple-darwin
             code-target: darwin-x64
@@ -70,7 +72,7 @@ jobs:
           sudo apt-get install -y musl-tools
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         if: matrix.code-target == 'linux-x64-musl'
         with:
           tool: cargo-deny
@@ -84,7 +86,9 @@ jobs:
         run: cargo build -p biome_cli --release --target ${{ matrix.target }}
         env:
           # Strip all debug symbols from the resulting binaries
-          RUSTFLAGS: '-C strip=symbols -C codegen-units=1'
+          # The musl targets also pack their relative relocations. Their binaries are
+          # static, so they don't depend on the loader of the system supporting it.
+          RUSTFLAGS: '-C strip=symbols -C codegen-units=1 ${{ matrix.rustflags }}'
           # Inline the version of the npm package in the CLI binary
           BIOME_VERSION: ${{ env.version }}
 
@@ -200,7 +204,7 @@ jobs:
 
   publish:
     name: Publish
-    runs-on: ubuntu-24.04 # Must be a GitHub hosted runner for provenance
+    runs-on: ubuntu-26.04 # Must be a GitHub hosted runner for provenance
     needs:
       - build
       - build-gnu
@@ -227,11 +231,11 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.21.0
+          node-version: 26.13.1
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set beta version
         run: node packages/@biomejs/biome/scripts/update-beta-version.mjs
@@ -248,7 +252,7 @@ jobs:
           done
 
       - name: Create GitHub release and tag
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

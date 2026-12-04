@@ -1,5 +1,13 @@
 # @biomejs/cli-darwin-arm64
 
+## 2.6.10
+
+No changes in this release.
+
+## 2.6.9
+
+No changes in this release.
+
 ## 2.6.8
 
 No changes in this release.

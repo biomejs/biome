@@ -1,0 +1,48 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --only=nursery/useTailwindSortedClasses '<TEMP_DIR>/tailwind_stylesheet_outside_the_project_errors'
+```
+
+## `biome.json`
+
+```json
+{
+  "tailwind": { "stylesheet": "../shared/app.css" },
+  "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}
+```
+
+## `src/App.jsx`
+
+```jsx
+export const a = <div className="flex p-4" />;
+
+```
+
+# Termination Message
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+<TEMP_DIR>/shared/app.css configuration ━━━━━━━━━━━━━━━━━━━━
+
+  × The Tailwind CSS stylesheet <TEMP_DIR>/shared/app.css set in tailwind.stylesheet is outside the project folder <TEMP_DIR>/tailwind_stylesheet_outside_the_project_errors, so Biome doesn't read it.
+  
+  i Move the stylesheet into the project folder, or move the root configuration file of Biome to a folder that contains the stylesheet.
+  
+
+```

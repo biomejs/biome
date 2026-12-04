@@ -1,0 +1,97 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint '<TEMP_DIR>/enables_react_rules_via_dependencies_inside_scanner_ignored_ancestor/.cache/project'
+```
+
+## `.cache/project/biome.json`
+
+```json
+{
+  "linter": {
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}
+```
+
+## `.cache/project/package.json`
+
+```json
+{
+    "dependencies": {
+        "react": "19.2.0"
+    }
+}
+
+```
+
+## `.cache/project/src/state.jsx`
+
+```jsx
+import { useEffect, useState } from "react";
+
+export function Counter() {
+    const [count] = useState(0);
+    useEffect(() => {
+        document.title = "Counter";
+    }, [count]);
+    return <p>{count}</p>;
+}
+
+```
+
+# Termination Message
+
+```block
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+src/state.jsx:5:5 lint/correctness/useExhaustiveDependencies  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This hook specifies more dependencies than necessary: count.
+  
+    3 │ export function Counter() {
+    4 │     const [count] = useState(0);
+  > 5 │     useEffect(() => {
+      │     ^^^^^^^^^
+    6 │         document.title = "Counter";
+    7 │     }, [count]);
+  
+  i This dependency can be removed from the list.
+  
+    5 │     useEffect(() => {
+    6 │         document.title = "Counter";
+  > 7 │     }, [count]);
+      │         ^^^^^
+    8 │     return <p>{count}</p>;
+    9 │ }
+  
+  i React relies on hook dependencies to determine when to re-compute Effects.
+    Specifying more dependencies than required can lead to unnecessary re-rendering
+    and degraded performance.
+  
+  i Unsafe fix: Remove the extra dependencies from the list.
+  
+    7 │ ····},·[count]);
+      │         -----   
+
+```
+
+```block
+Checked 3 files in <TIME>. No fixes applied.
+Found 1 error.
+```
