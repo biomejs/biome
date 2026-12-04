@@ -142,7 +142,7 @@ impl Rule for NoDisabledAttribute {
 
         let attribute = element.find_attribute_or_vue_binding("disabled")?;
         if is_inactive_disabled_attribute(&attribute, ctx.model())?
-            || has_trailing_dynamic_spread(element, &attribute)
+            || element.has_trailing_dynamic_spread(&attribute)
         {
             return None;
         }
@@ -520,7 +520,7 @@ impl ControlKind {
             T![optgroup] | T![option] => None,
             _ => {
                 let role_attribute = element.find_attribute_or_vue_binding("role")?;
-                if has_trailing_dynamic_spread(element, &role_attribute) {
+                if element.has_trailing_dynamic_spread(&role_attribute) {
                     return None;
                 }
                 let role = AriaRole::from_roles(&static_attribute_text(&role_attribute, model)?)?;
@@ -538,7 +538,7 @@ impl ControlKind {
             // An `input` without a `type` is a text field, unless a spread attribute sets one.
             return (!element.has_dynamic_spread()).then_some(Self::EditableField);
         };
-        if has_trailing_dynamic_spread(element, &type_attribute) {
+        if element.has_trailing_dynamic_spread(&type_attribute) {
             return None;
         }
         let input_type = static_attribute_text(&type_attribute, model)?;
@@ -606,14 +606,4 @@ fn is_global_undefined(snippet: &Snippet) -> bool {
             && reference.base() == RefBase::Bare
             && reference.resolution() == Resolution::Global
     }) && references.next().is_none()
-}
-
-fn has_trailing_dynamic_spread(
-    element: &AnyHtmlTagElement,
-    current_attribute: &AnyHtmlAttribute,
-) -> bool {
-    element.attributes().into_iter().any(|attribute| {
-        attribute.range().start() >= current_attribute.range().end()
-            && attribute.is_dynamic_spread()
-    })
 }

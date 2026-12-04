@@ -6,3 +6,4 @@
 
 <!-- A spread attribute can provide the attribute -->
 <iframe {...rest}></iframe>
+<iframe title="" {...rest}></iframe>
