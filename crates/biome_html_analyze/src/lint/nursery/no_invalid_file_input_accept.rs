@@ -10,7 +10,7 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::{
-    AnyHtmlAttribute, HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
+    HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
     element_ext::AnyHtmlTagElement,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TextRange};
@@ -76,8 +76,8 @@ impl Rule for NoInvalidFileInputAccept {
 
         let type_attribute = element.find_attribute_by_name("type")?;
         let accept_attribute = element.find_attribute_by_name("accept")?;
-        if has_trailing_dynamic_spread(element, &type_attribute)
-            || has_trailing_dynamic_spread(element, &accept_attribute)
+        if element.has_trailing_dynamic_spread(&type_attribute)
+            || element.has_trailing_dynamic_spread(&accept_attribute)
         {
             return None;
         }
@@ -190,16 +190,6 @@ impl Rule for NoInvalidFileInputAccept {
             mutation,
         ))
     }
-}
-
-fn has_trailing_dynamic_spread(
-    element: &AnyHtmlTagElement,
-    current_attribute: &AnyHtmlAttribute,
-) -> bool {
-    element.attributes().into_iter().any(|attribute| {
-        attribute.range().start() >= current_attribute.range().end()
-            && attribute.is_dynamic_spread()
-    })
 }
 
 fn has_single_attribute(element: &AnyHtmlTagElement, name: &str) -> bool {
