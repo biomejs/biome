@@ -3,7 +3,9 @@ use std::ops::Range;
 use crate::{
     JsRuleAction,
     lint::correctness::no_unused_variables::is_unused,
-    services::{control_flow::AnyJsControlFlowRoot, semantic::Semantic},
+    services::{
+        control_flow::AnyJsControlFlowRoot, embedded::EmbeddedService, semantic::Semantic,
+    },
     utils::rename::{AnyJsRenamableDeclaration, RenameSymbolExtensions},
 };
 use biome_analyze::{
@@ -968,6 +970,15 @@ impl Rule for UseNamingConvention {
             let name_token = &node.name_token().ok()?;
             // This assertion hold because only identifiers are renamable.
             debug_assert!(name_token.kind() != JsSyntaxKind::JS_STRING_LITERAL);
+            // A rename only reaches the references of the analyzed code. A
+            // reference in the rest of its document, such as the template of
+            // a component, would keep the old name.
+            if ctx
+                .get_service::<EmbeddedService>()
+                .is_some_and(|embedded| embedded.is_binding_used(name_token))
+            {
+                return None;
+            }
             let name = name_token.text_trimmed();
             let is_name_capitalized = name.chars().next().is_some_and(|c| c.is_uppercase());
             let preferred_case = if is_name_capitalized {
