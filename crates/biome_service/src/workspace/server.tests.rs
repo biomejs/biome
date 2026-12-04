@@ -8927,6 +8927,19 @@ fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
     assert_eq!(result.errors, 2);
     assert_eq!(result.skipped_suggested_fixes, 1);
 
+    // The fixes of a value are written together, so a fix that can't be
+    // written keeps the other fixes of the value out as well.
+    const TWO_FIXES: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(`x`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        TWO_FIXES,
+        r#"{ "style": { "noUnusedTemplateLiteral": "error", "useConst": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, TWO_FIXES);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+
     const SINGLE_QUOTED: &str =
         "<template>\n  <button @click='alert(`a`)'>x</button>\n</template>\n";
     let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
@@ -8974,6 +8987,41 @@ fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
         "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && Number.parseInt(x))\">\n\t\t{{ i }}\n\t</li>\n</template>\n"
     );
     assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_svelte_expressions_in_quoted_values() {
+    // Svelte reads a `{...}` expression on its own, so a quote inside it
+    // doesn't end the value.
+    let result = fix_component(
+        "/project/App.svelte",
+        "<p title=\"a {`x`}\">text</p>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, "<p title=\"a {\"x\"}\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_style_attributes() {
+    const RULES: &str = r#"{ "nursery": { "useConsistentFontWeightNotation": "error" } }"#;
+
+    let result = fix_component(
+        "/project/page.html",
+        "<p style=\"font-weight: bold\">text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(result.code, "<p style=\"font-weight: 700\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+
+    // An unquoted value has no quotes to write the code between.
+    const UNQUOTED: &str = "<p style=font-weight:bold>text</p>\n";
+    let result = fix_component("/project/unquoted.html", UNQUOTED, RULES, false);
+    assert_eq!(result.code, UNQUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
 }
 
 #[test]
