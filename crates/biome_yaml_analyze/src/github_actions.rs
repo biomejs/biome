@@ -1,0 +1,530 @@
+use biome_deserialize::yaml::deserialize_from_yaml_ast;
+use biome_deserialize::{
+    Deserializable, DeserializableTypes, DeserializableValue, DeserializationContext,
+    DeserializationVisitor, MapMembers, Text, TextNumber, TextRange,
+};
+use biome_deserialize_macros::Deserializable;
+use biome_yaml_syntax::YamlRoot;
+use camino::Utf8Path;
+use rustc_hash::FxHashMap;
+
+/// Returns `true` if `path` is a YAML file directly inside a `.github/workflows` directory.
+pub fn is_github_workflow(path: &Utf8Path) -> bool {
+    if !matches!(path.extension(), Some("yml" | "yaml")) {
+        return false;
+    }
+    let mut ancestors = path.ancestors().skip(1).filter_map(Utf8Path::file_name);
+    ancestors.next() == Some("workflows") && ancestors.next() == Some(".github")
+}
+
+/// Returns `true` if `path` is a GitHub action metadata file, named `action.yml` or `action.yaml`.
+pub fn is_github_action(path: &Utf8Path) -> bool {
+    matches!(path.file_name(), Some("action.yml" | "action.yaml"))
+}
+
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub struct Workflow {
+    pub name: Option<String>,
+    #[deserializable(rename = "run-name")]
+    pub run_name: Option<String>,
+    pub on: Option<WorkflowTriggers>,
+    pub env: Option<FxHashMap<String, Scalar>>,
+    pub jobs: Option<FxHashMap<String, Job>>,
+}
+
+impl Workflow {
+    pub fn from_root(root: &YamlRoot) -> Option<Self> {
+        deserialize_from_yaml_ast(root, "").into_deserialized()
+    }
+}
+
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub struct Job {
+    pub name: Option<String>,
+    #[deserializable(rename = "runs-on")]
+    pub runs_on: Option<RunsOn>,
+    pub needs: Option<OneOrMany>,
+    pub r#if: Option<Scalar>,
+    pub env: Option<FxHashMap<String, Scalar>>,
+    pub uses: Option<String>,
+    pub with: Option<FxHashMap<String, Scalar>>,
+    pub steps: Option<Vec<Step>>,
+}
+
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub struct Step {
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub r#if: Option<Scalar>,
+    pub uses: Option<String>,
+    pub run: Option<String>,
+    pub shell: Option<String>,
+    #[deserializable(rename = "working-directory")]
+    pub working_directory: Option<String>,
+    pub with: Option<FxHashMap<String, Scalar>>,
+    pub env: Option<FxHashMap<String, Scalar>>,
+}
+
+/// A scalar value rendered as text. Booleans and numbers keep their source form,
+/// and `null` is an empty string.
+#[derive(Debug, Default, PartialEq)]
+pub struct Scalar(pub String);
+
+impl Deserializable for Scalar {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, ScalarVisitor, name)
+    }
+}
+
+struct ScalarVisitor;
+
+impl<S> DeserializationVisitor<S> for ScalarVisitor {
+    type Output = Scalar;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::NULL
+        .union(DeserializableTypes::BOOL)
+        .union(DeserializableTypes::NUMBER)
+        .union(DeserializableTypes::STR);
+
+    fn visit_null(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Scalar::default())
+    }
+
+    fn visit_bool(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: bool,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Scalar(value.to_string()))
+    }
+
+    fn visit_number(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: TextNumber,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Scalar(value.text().to_string()))
+    }
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Scalar(value.text().to_string()))
+    }
+}
+
+/// A string or a list of strings, such as `needs: build` or `needs: [build, lint]`.
+#[derive(Debug, PartialEq)]
+pub struct OneOrMany(pub Vec<String>);
+
+impl Deserializable for OneOrMany {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, OneOrManyVisitor, name)
+    }
+}
+
+struct OneOrManyVisitor;
+
+impl<S> DeserializationVisitor<S> for OneOrManyVisitor {
+    type Output = OneOrMany;
+    const EXPECTED_TYPE: DeserializableTypes =
+        DeserializableTypes::STR.union(DeserializableTypes::ARRAY);
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(OneOrMany(vec![value.text().to_string()]))
+    }
+
+    fn visit_array(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut result = Vec::with_capacity(items.len());
+        for (index, item) in items.enumerate() {
+            let Some(item) = item else {
+                continue;
+            };
+            ctx.enter_index(index, item.range());
+            let deserialized = String::deserialize(ctx, &item, "");
+            ctx.exit_index();
+            result.extend(deserialized);
+        }
+        Some(OneOrMany(result))
+    }
+}
+
+/// The `runs-on` key of a job: a label, a list of labels, or a runner group
+/// with optional labels.
+#[derive(Debug, Default, PartialEq)]
+pub struct RunsOn {
+    pub group: Option<String>,
+    pub labels: Vec<String>,
+}
+
+impl Deserializable for RunsOn {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, RunsOnVisitor, name)
+    }
+}
+
+struct RunsOnVisitor;
+
+impl<S> DeserializationVisitor<S> for RunsOnVisitor {
+    type Output = RunsOn;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::STR
+        .union(DeserializableTypes::ARRAY)
+        .union(DeserializableTypes::MAP);
+
+    fn visit_str(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        range: TextRange,
+        name: &str,
+    ) -> Option<Self::Output> {
+        let labels = OneOrManyVisitor.visit_str(ctx, value, range, name)?;
+        Some(RunsOn {
+            group: None,
+            labels: labels.0,
+        })
+    }
+
+    fn visit_array(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        range: TextRange,
+        name: &str,
+    ) -> Option<Self::Output> {
+        let labels = OneOrManyVisitor.visit_array(ctx, items, range, name)?;
+        Some(RunsOn {
+            group: None,
+            labels: labels.0,
+        })
+    }
+
+    fn visit_map(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut result = RunsOn::default();
+        for (key, value) in members.flatten() {
+            let Some(key_text) = Text::deserialize(ctx, &key, "") else {
+                continue;
+            };
+            match key_text.text() {
+                "group" => result.group = Deserializable::deserialize(ctx, &value, &key_text),
+                "labels" => {
+                    result.labels = OneOrMany::deserialize(ctx, &value, &key_text)
+                        .map_or_default(|labels| labels.0);
+                }
+                _ => {}
+            }
+        }
+        Some(result)
+    }
+}
+
+/// The names of the events listed in the `on` key of a workflow. The configuration
+/// of each event, such as its branch filters, is ignored.
+#[derive(Debug, PartialEq)]
+pub struct WorkflowTriggers(pub Vec<String>);
+
+impl Deserializable for WorkflowTriggers {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, WorkflowTriggersVisitor, name)
+    }
+}
+
+struct WorkflowTriggersVisitor;
+
+impl<S> DeserializationVisitor<S> for WorkflowTriggersVisitor {
+    type Output = WorkflowTriggers;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::STR
+        .union(DeserializableTypes::ARRAY)
+        .union(DeserializableTypes::MAP);
+
+    fn visit_str(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        range: TextRange,
+        name: &str,
+    ) -> Option<Self::Output> {
+        OneOrManyVisitor
+            .visit_str(ctx, value, range, name)
+            .map(|events| WorkflowTriggers(events.0))
+    }
+
+    fn visit_array(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        range: TextRange,
+        name: &str,
+    ) -> Option<Self::Output> {
+        OneOrManyVisitor
+            .visit_array(ctx, items, range, name)
+            .map(|events| WorkflowTriggers(events.0))
+    }
+
+    fn visit_map(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let events = members
+            .flatten()
+            .filter_map(|(key, _)| Text::deserialize(ctx, &key, ""))
+            .map(|key| key.text().to_string())
+            .collect();
+        Some(WorkflowTriggers(events))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use biome_deserialize::yaml::deserialize_from_yaml_str;
+    use biome_yaml_parser::parse_yaml;
+
+    #[test]
+    fn detects_workflow_paths() {
+        for path in [
+            ".github/workflows/ci.yml",
+            "repo/.github/workflows/ci.yaml",
+            "/abs/.github/workflows/release.yml",
+        ] {
+            assert!(is_github_workflow(Utf8Path::new(path)), "{path}");
+        }
+        for path in [
+            "ci.yml",
+            ".github/ci.yml",
+            ".github/workflows/ci.json",
+            ".github/workflows/nested/ci.yml",
+            "github/workflows/ci.yml",
+            ".github/actions/setup/action.yml",
+        ] {
+            assert!(!is_github_workflow(Utf8Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn detects_action_paths() {
+        for path in [
+            "action.yml",
+            "action.yaml",
+            ".github/actions/setup/action.yml",
+            "/abs/repo/action.yaml",
+        ] {
+            assert!(is_github_action(Utf8Path::new(path)), "{path}");
+        }
+        for path in [
+            "actions.yml",
+            "action.json",
+            "my-action.yml",
+            ".github/workflows/action",
+            ".github/workflows/ci.yml",
+        ] {
+            assert!(!is_github_action(Utf8Path::new(path)), "{path}");
+        }
+    }
+
+    fn parse(source: &str) -> Workflow {
+        let root = parse_yaml(source).tree();
+        Workflow::from_root(&root).expect("The workflow should be deserialized")
+    }
+
+    #[test]
+    fn deserializes_workflow() {
+        let workflow = parse(
+            r#"
+name: CI
+run-name: Run by ${{ github.actor }}
+on:
+  push:
+    branches: [main]
+  pull_request:
+env:
+  CI: true
+  RETRIES: 3
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        name: Setup
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm test
+        shell: bash
+        working-directory: ./app
+        env:
+          FOO: bar
+  deploy:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      dry-run: false
+    unknown-key: ignored
+"#,
+        );
+
+        assert_eq!(workflow.name.as_deref(), Some("CI"));
+        assert_eq!(
+            workflow.run_name.as_deref(),
+            Some("Run by ${{ github.actor }}")
+        );
+        assert_eq!(
+            workflow.on,
+            Some(WorkflowTriggers(vec![
+                "push".to_string(),
+                "pull_request".to_string()
+            ]))
+        );
+        let env = workflow.env.unwrap();
+        assert_eq!(env["CI"], Scalar("true".to_string()));
+        assert_eq!(env["RETRIES"], Scalar("3".to_string()));
+
+        let jobs = workflow.jobs.unwrap();
+        let build = &jobs["build"];
+        assert_eq!(build.name.as_deref(), Some("Build"));
+        assert_eq!(
+            build.runs_on,
+            Some(RunsOn {
+                group: None,
+                labels: vec!["ubuntu-latest".to_string()]
+            })
+        );
+        assert_eq!(
+            build.needs,
+            Some(OneOrMany(vec!["lint".to_string(), "test".to_string()]))
+        );
+        assert_eq!(
+            build.r#if,
+            Some(Scalar("github.ref == 'refs/heads/main'".to_string()))
+        );
+
+        let steps = build.steps.as_ref().unwrap();
+        assert_eq!(steps.len(), 3);
+        assert_eq!(steps[0].uses.as_deref(), Some("actions/checkout@v4"));
+        assert_eq!(steps[1].id.as_deref(), Some("setup"));
+        let with = steps[1].with.as_ref().unwrap();
+        assert_eq!(with["node-version"], Scalar("20".to_string()));
+        assert_eq!(with["cache"], Scalar("pnpm".to_string()));
+        assert_eq!(steps[2].run.as_deref(), Some("pnpm test"));
+        assert_eq!(steps[2].shell.as_deref(), Some("bash"));
+        assert_eq!(steps[2].working_directory.as_deref(), Some("./app"));
+        assert_eq!(steps[2].env.as_ref().unwrap()["FOO"].0, "bar");
+
+        let deploy = &jobs["deploy"];
+        assert_eq!(
+            deploy.uses.as_deref(),
+            Some("./.github/workflows/deploy.yml")
+        );
+        assert_eq!(deploy.with.as_ref().unwrap()["dry-run"].0, "false");
+    }
+
+    #[test]
+    fn deserializes_union_forms() {
+        let workflow = parse(
+            r#"
+on: push
+jobs:
+  a:
+    runs-on: [self-hosted, linux]
+    needs: build
+  b:
+    runs-on:
+      group: large
+      labels: ubuntu-22.04
+"#,
+        );
+        assert_eq!(
+            workflow.on,
+            Some(WorkflowTriggers(vec!["push".to_string()]))
+        );
+        let jobs = workflow.jobs.unwrap();
+        assert_eq!(
+            jobs["a"].runs_on.as_ref().unwrap().labels,
+            ["self-hosted", "linux"]
+        );
+        assert_eq!(jobs["a"].needs, Some(OneOrMany(vec!["build".to_string()])));
+        assert_eq!(
+            jobs["b"].runs_on,
+            Some(RunsOn {
+                group: Some("large".to_string()),
+                labels: vec!["ubuntu-22.04".to_string()]
+            })
+        );
+
+        let workflow = parse("on: [push, pull_request]");
+        assert_eq!(
+            workflow.on,
+            Some(WorkflowTriggers(vec![
+                "push".to_string(),
+                "pull_request".to_string()
+            ]))
+        );
+    }
+
+    #[test]
+    fn reports_incorrect_types() {
+        let diagnostics =
+            deserialize_from_yaml_str::<Workflow>("jobs:\n  a:\n    steps: build\n", "ci.yml")
+                .into_diagnostics();
+        assert!(!diagnostics.is_empty());
+
+        let workflow = parse("jobs:\n  a:\n    steps: build\n");
+        assert!(workflow.jobs.unwrap()["a"].steps.is_none());
+    }
+}
