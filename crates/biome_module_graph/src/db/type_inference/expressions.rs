@@ -38,11 +38,13 @@ use rustc_hash::FxHashSet;
 
 const MAX_CONDITIONAL_TYPE_STEPS: usize = 1024;
 const MAX_CONDITIONAL_FILTER_STEPS: usize = 1024;
-/// Maximum number of conditional types whose branch is followed to find the
-/// type of a unary operand.
+/// Maximum number of types, such as conditional types and union members,
+/// visited to find the type of a unary operand.
 const MAX_CONDITIONAL_BRANCH_STEPS: usize = 64;
 const MAX_PROMISE_UNWRAP_STEPS: usize = 64;
 const MAX_REST_MEMBER_STEPS: usize = 1024;
+/// Limits the members of a union whose rest objects are computed one by one.
+const MAX_REST_UNION_MEMBERS: usize = 64;
 const MAX_AWAIT_EXPRESSION_STEPS: usize = 1024;
 const MAX_CALL_CALLEE_STEPS: usize = 64;
 const MAX_ELEMENT_INDEX_STEPS: usize = 1024;
@@ -190,10 +192,9 @@ impl<'db> ResolutionCtx<'db, '_> {
                     })
             }
             RawTypeofExpression::Conditional(expression) => {
-                let test = self.resolve(&expression.test);
                 let consequent = self.resolve(&expression.consequent);
                 let alternate = self.resolve(&expression.alternate);
-                self.resolve_conditional_expression(test, consequent, alternate)
+                Some(self.resolve_conditional_expression(consequent, alternate))
             }
             RawTypeofExpression::DefaultedParameter(expression) => {
                 let ty = self.resolve(&expression.ty);
@@ -327,12 +328,9 @@ impl<'db> ResolutionCtx<'db, '_> {
                         result
                     }
                 }),
-            InferredTypeofExpression::Conditional(expression) => self
-                .resolve_conditional_expression(
-                    expression.test,
-                    expression.consequent,
-                    expression.alternate,
-                ),
+            InferredTypeofExpression::Conditional(expression) => Some(
+                self.resolve_conditional_expression(expression.consequent, expression.alternate),
+            ),
             InferredTypeofExpression::DefaultedParameter(expression) => {
                 Some(self.defaulted_parameter_type(expression.ty, expression.default))
             }
@@ -382,22 +380,18 @@ impl<'db> ResolutionCtx<'db, '_> {
         }
     }
 
+    /// Returns the union of `consequent` and `alternate`, the types of the
+    /// branches of a conditional expression, whatever the test, as TypeScript
+    /// does. Both branches count even when the test is always truthy or
+    /// always falsy, so `true ? 1 : "s"` is `1 | "s"`. A branch of type
+    /// `never`, such as a call to a function that never returns, adds
+    /// nothing, so `x ? 1 : fail()` is `1`.
     fn resolve_conditional_expression(
-        &mut self,
-        test: InferredTypeData<'db>,
+        &self,
         consequent: InferredTypeData<'db>,
         alternate: InferredTypeData<'db>,
-    ) -> Option<InferredTypeData<'db>> {
-        let conditional = self.conditional_type(test);
-        if conditional.is_truthy() {
-            Some(consequent)
-        } else if conditional.is_falsy() {
-            Some(alternate)
-        } else {
-            conditional.is_inferred().then(|| {
-                InferredTypeData::union_from_types(self.db, Vec::from([consequent, alternate]))
-            })
-        }
+    ) -> InferredTypeData<'db> {
+        InferredTypeData::union_from_types(self.db, Vec::from([consequent, alternate]))
     }
 
     fn resolve_logical_and_expression(
@@ -2631,7 +2625,54 @@ impl<'db> ResolutionCtx<'db, '_> {
         }
     }
 
+    /// Returns the type of the object that the rest element of an object
+    /// pattern takes from a value of type `subject`, without the properties
+    /// `excluded_names`.
+    ///
+    /// As in TypeScript, a union gives the union of the rest objects of its
+    /// members other than `null` and `undefined`, so
+    /// `const { ...rest } = flag ? { a: 1 } : { b: 2 }` gives
+    /// `{ a: 1 } | { b: 2 }`. A union with more than
+    /// [`MAX_REST_UNION_MEMBERS`] members gives Unknown.
     fn resolve_rest_except_expression(
+        &mut self,
+        subject: InferredTypeData<'db>,
+        excluded_names: &[Text],
+    ) -> InferredTypeData<'db> {
+        let mut resolved = self.resolve_inferred_type(subject);
+        // An annotation that names an alias of a union, as `s: S` with
+        // `type S = A | B`, is an instance of the alias.
+        if let InferredTypeData::InstanceOf(instance) = resolved
+            && instance.type_parameters(self.db).is_empty()
+            && let target @ InferredTypeData::Union(_) =
+                self.resolve_inferred_type(instance.ty(self.db))
+        {
+            resolved = target;
+        }
+        let InferredTypeData::Union(union) = resolved else {
+            return self.resolve_rest_except_member(subject, excluded_names);
+        };
+        let members = union.types(self.db).to_vec();
+        if members.len() > MAX_REST_UNION_MEMBERS {
+            return InferredTypeData::Unknown;
+        }
+        let rests: Vec<_> = members
+            .into_iter()
+            .filter(|member| {
+                !matches!(member, InferredTypeData::Null | InferredTypeData::Undefined)
+            })
+            .map(|member| self.resolve_rest_except_member(member, excluded_names))
+            .collect();
+        if rests.is_empty() {
+            return InferredTypeData::object_from_members(self.db, Vec::new());
+        }
+        InferredTypeData::union_from_types(self.db, rests)
+    }
+
+    /// Returns the rest object of [`Self::resolve_rest_except_expression`]
+    /// for `subject`, which is a member of a union or not a union. A union
+    /// that `subject` resolves to gives an object without members.
+    fn resolve_rest_except_member(
         &mut self,
         subject: InferredTypeData<'db>,
         excluded_names: &[Text],
@@ -2993,42 +3034,90 @@ impl<'db> ResolutionCtx<'db, '_> {
         }
     }
 
+    /// Returns the type of `-argument` and `~argument` as TypeScript gives
+    /// it: `bigint` when `argument` has a bigint type and no number type, as
+    /// `-(flag ? 1n : 2n)`, `number | bigint` when it has both, and `number`
+    /// when it has no bigint type. Each member of a union counts.
+    ///
+    /// Returns Unknown when a bigint type meets a type that Biome can't
+    /// classify, such as a generic, when a conditional type can't select a
+    /// branch, and when the types to visit exceed
+    /// [`MAX_CONDITIONAL_BRANCH_STEPS`].
     fn resolve_number_or_bigint_unary_expression(
         &mut self,
         argument: InferredTypeData<'db>,
     ) -> InferredTypeData<'db> {
-        let mut argument = argument;
+        let mut pending = vec![argument];
+        let mut has_bigint = false;
+        let mut has_number = false;
+        let mut has_unclassified = false;
         for _ in 0..MAX_CONDITIONAL_BRANCH_STEPS {
+            let Some(argument) = pending.pop() else {
+                return if !has_bigint {
+                    InferredTypeData::Number
+                } else if has_unclassified {
+                    InferredTypeData::Unknown
+                } else if has_number {
+                    InferredTypeData::union_from_types(
+                        self.db,
+                        Vec::from([InferredTypeData::Number, InferredTypeData::BigInt]),
+                    )
+                } else {
+                    InferredTypeData::BigInt
+                };
+            };
             match self.resolve_inferred_type(argument) {
                 // Annotations such as `bigint` are instances of the keyword.
                 InferredTypeData::InstanceOf(instance)
                     if instance.type_parameters(self.db).is_empty() =>
                 {
-                    argument = instance.ty(self.db);
+                    pending.push(instance.ty(self.db));
                 }
                 InferredTypeData::Extends(extends) => {
                     match self.select_conditional_branch(extends) {
-                        Some(branch) => argument = branch,
+                        Some(branch) => pending.push(branch),
                         None => return InferredTypeData::Unknown,
                     }
                 }
-                InferredTypeData::BigInt => return InferredTypeData::BigInt,
+                InferredTypeData::Union(union) => {
+                    pending.extend(union.types(self.db).iter().copied());
+                }
+                InferredTypeData::BigInt => has_bigint = true,
                 InferredTypeData::Literal(literal)
                     if matches!(literal.literal(self.db), InferredLiteral::BigInt(_)) =>
                 {
-                    return InferredTypeData::BigInt;
+                    has_bigint = true;
+                }
+                // `any` and `unknown` may be numbers.
+                InferredTypeData::Number
+                | InferredTypeData::AnyKeyword
+                | InferredTypeData::UnknownKeyword => has_number = true,
+                InferredTypeData::Literal(literal)
+                    if matches!(literal.literal(self.db), InferredLiteral::Number(_)) =>
+                {
+                    has_number = true;
                 }
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
                 | InferredTypeData::GlobalLocal(_)
-                | InferredTypeData::Boolean
+                | InferredTypeData::Conditional
+                | InferredTypeData::Generic(_)
+                | InferredTypeData::Local(_)
+                | InferredTypeData::Intersection(_)
+                | InferredTypeData::TypeOperator(_)
+                | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::MergedReference(_)
+                | InferredTypeData::TypeofExpression(_)
+                | InferredTypeData::TypeofType(_)
+                | InferredTypeData::TypeofValue(_)
+                | InferredTypeData::ThisKeyword => has_unclassified = true,
+                InferredTypeData::Boolean
                 | InferredTypeData::Null
-                | InferredTypeData::Number
                 | InferredTypeData::String
                 | InferredTypeData::Symbol
                 | InferredTypeData::Undefined
-                | InferredTypeData::Conditional
                 | InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
                 | InferredTypeData::Function(_)
@@ -3037,25 +3126,11 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Namespace(_)
                 | InferredTypeData::Object(_)
                 | InferredTypeData::Tuple(_)
-                | InferredTypeData::Generic(_)
-                | InferredTypeData::Local(_)
-                | InferredTypeData::Intersection(_)
-                | InferredTypeData::Union(_)
-                | InferredTypeData::TypeOperator(_)
-                | InferredTypeData::IndexedAccess(_)
-                | InferredTypeData::MappedType(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
-                | InferredTypeData::MergedReference(_)
-                | InferredTypeData::TypeofExpression(_)
-                | InferredTypeData::TypeofType(_)
-                | InferredTypeData::TypeofValue(_)
-                | InferredTypeData::AnyKeyword
                 | InferredTypeData::NeverKeyword
                 | InferredTypeData::ObjectKeyword
-                | InferredTypeData::ThisKeyword
-                | InferredTypeData::UnknownKeyword
-                | InferredTypeData::VoidKeyword => return InferredTypeData::Number,
+                | InferredTypeData::VoidKeyword => {}
             }
         }
         InferredTypeData::Unknown
