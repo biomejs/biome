@@ -1,0 +1,543 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+foo(bar(baz(qux())));
+new Foo(new Bar(new Baz(new Qux())));
+async function f() {
+	await foo(await bar(await baz(await qux())));
+}
+foo?.(bar?.(baz?.(qux?.())));
+foo(...bar(baz(qux())));
+foo(condition ? bar(baz(qux())) : zed());
+foo(class { field = bar(baz(qux(zed()))); });
+foo(bar(baz(qux(zed(quux())))));
+foo(bar(baz(qux()), zed(quux())));
+foo([bar(baz(qux()))]);
+foo({ value: bar(baz(qux())) });
+foo(`${bar(baz(qux()))}`);
+foo(bar(baz(x.qux())));
+foo(bar(baz(qux().zed())));
+foo(bar(baz(qux()().zed())));
+foo(bar(baz(new (qux())())));
+foo(bar(baz(qux()[zed()]())));
+foo(bar(baz(new Qux())));
+foo(bar(function () { return baz(qux(zed(quux()))); }));
+foo(bar({ [baz(qux(zed()))]() {} }));
+foo(bar({ get [baz(qux(zed()))]() { return 1; } }));
+foo(bar({ set [baz(qux(zed()))](v) {} }));
+async function g() {
+	mergeReports(await pMap(
+		await mergeWithFileConfigs(uniq(paths), inputOptions, configFiles),
+		async ({files, options, prettierOptions}) => runEslint(files, buildConfig(options, prettierOptions), {isQuiet: options.quiet}),
+	));
+}
+
+```
+
+# Diagnostics
+```
+invalid.js:2:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ foo(bar(baz(qux())));
+      │             ^^^^^
+    3 │ new Foo(new Bar(new Baz(new Qux())));
+    4 │ async function f() {
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:3:25 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    1 │ /* should generate diagnostics */
+    2 │ foo(bar(baz(qux())));
+  > 3 │ new Foo(new Bar(new Baz(new Qux())));
+      │                         ^^^^^^^^^
+    4 │ async function f() {
+    5 │ 	await foo(await bar(await baz(await qux())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:5:38 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    3 │ new Foo(new Bar(new Baz(new Qux())));
+    4 │ async function f() {
+  > 5 │ 	await foo(await bar(await baz(await qux())));
+      │ 	                                    ^^^^^
+    6 │ }
+    7 │ foo?.(bar?.(baz?.(qux?.())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:7:19 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    5 │ 	await foo(await bar(await baz(await qux())));
+    6 │ }
+  > 7 │ foo?.(bar?.(baz?.(qux?.())));
+      │                   ^^^^^^^
+    8 │ foo(...bar(baz(qux())));
+    9 │ foo(condition ? bar(baz(qux())) : zed());
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:8:16 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+     6 │ }
+     7 │ foo?.(bar?.(baz?.(qux?.())));
+   > 8 │ foo(...bar(baz(qux())));
+       │                ^^^^^
+     9 │ foo(condition ? bar(baz(qux())) : zed());
+    10 │ foo(class { field = bar(baz(qux(zed()))); });
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:9:25 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+     7 │ foo?.(bar?.(baz?.(qux?.())));
+     8 │ foo(...bar(baz(qux())));
+   > 9 │ foo(condition ? bar(baz(qux())) : zed());
+       │                         ^^^^^
+    10 │ foo(class { field = bar(baz(qux(zed()))); });
+    11 │ foo(bar(baz(qux(zed(quux())))));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:10:33 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+     8 │ foo(...bar(baz(qux())));
+     9 │ foo(condition ? bar(baz(qux())) : zed());
+  > 10 │ foo(class { field = bar(baz(qux(zed()))); });
+       │                                 ^^^^^
+    11 │ foo(bar(baz(qux(zed(quux())))));
+    12 │ foo(bar(baz(qux()), zed(quux())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:11:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+     9 │ foo(condition ? bar(baz(qux())) : zed());
+    10 │ foo(class { field = bar(baz(qux(zed()))); });
+  > 11 │ foo(bar(baz(qux(zed(quux())))));
+       │             ^^^^^^^^^^^^^^^^
+    12 │ foo(bar(baz(qux()), zed(quux())));
+    13 │ foo([bar(baz(qux()))]);
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    10 │ foo(class { field = bar(baz(qux(zed()))); });
+    11 │ foo(bar(baz(qux(zed(quux())))));
+  > 12 │ foo(bar(baz(qux()), zed(quux())));
+       │             ^^^^^
+    13 │ foo([bar(baz(qux()))]);
+    14 │ foo({ value: bar(baz(qux())) });
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:25 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    10 │ foo(class { field = bar(baz(qux(zed()))); });
+    11 │ foo(bar(baz(qux(zed(quux())))));
+  > 12 │ foo(bar(baz(qux()), zed(quux())));
+       │                         ^^^^^^
+    13 │ foo([bar(baz(qux()))]);
+    14 │ foo({ value: bar(baz(qux())) });
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:13:14 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    11 │ foo(bar(baz(qux(zed(quux())))));
+    12 │ foo(bar(baz(qux()), zed(quux())));
+  > 13 │ foo([bar(baz(qux()))]);
+       │              ^^^^^
+    14 │ foo({ value: bar(baz(qux())) });
+    15 │ foo(`${bar(baz(qux()))}`);
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:14:22 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    12 │ foo(bar(baz(qux()), zed(quux())));
+    13 │ foo([bar(baz(qux()))]);
+  > 14 │ foo({ value: bar(baz(qux())) });
+       │                      ^^^^^
+    15 │ foo(`${bar(baz(qux()))}`);
+    16 │ foo(bar(baz(x.qux())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:15:16 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    13 │ foo([bar(baz(qux()))]);
+    14 │ foo({ value: bar(baz(qux())) });
+  > 15 │ foo(`${bar(baz(qux()))}`);
+       │                ^^^^^
+    16 │ foo(bar(baz(x.qux())));
+    17 │ foo(bar(baz(qux().zed())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:16:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    14 │ foo({ value: bar(baz(qux())) });
+    15 │ foo(`${bar(baz(qux()))}`);
+  > 16 │ foo(bar(baz(x.qux())));
+       │             ^^^^^^^
+    17 │ foo(bar(baz(qux().zed())));
+    18 │ foo(bar(baz(qux()().zed())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:17:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    15 │ foo(`${bar(baz(qux()))}`);
+    16 │ foo(bar(baz(x.qux())));
+  > 17 │ foo(bar(baz(qux().zed())));
+       │             ^^^^^^^^^^^
+    18 │ foo(bar(baz(qux()().zed())));
+    19 │ foo(bar(baz(new (qux())())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:18:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    16 │ foo(bar(baz(x.qux())));
+    17 │ foo(bar(baz(qux().zed())));
+  > 18 │ foo(bar(baz(qux()().zed())));
+       │             ^^^^^^^^^^^^^
+    19 │ foo(bar(baz(new (qux())())));
+    20 │ foo(bar(baz(qux()[zed()]())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:19:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    17 │ foo(bar(baz(qux().zed())));
+    18 │ foo(bar(baz(qux()().zed())));
+  > 19 │ foo(bar(baz(new (qux())())));
+       │             ^^^^^^^^^^^^^
+    20 │ foo(bar(baz(qux()[zed()]())));
+    21 │ foo(bar(baz(new Qux())));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:20:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    18 │ foo(bar(baz(qux()().zed())));
+    19 │ foo(bar(baz(new (qux())())));
+  > 20 │ foo(bar(baz(qux()[zed()]())));
+       │             ^^^^^^^^^^^^^^
+    21 │ foo(bar(baz(new Qux())));
+    22 │ foo(bar(function () { return baz(qux(zed(quux()))); }));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:21:13 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    19 │ foo(bar(baz(new (qux())())));
+    20 │ foo(bar(baz(qux()[zed()]())));
+  > 21 │ foo(bar(baz(new Qux())));
+       │             ^^^^^^^^^
+    22 │ foo(bar(function () { return baz(qux(zed(quux()))); }));
+    23 │ foo(bar({ [baz(qux(zed()))]() {} }));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:22:42 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    20 │ foo(bar(baz(qux()[zed()]())));
+    21 │ foo(bar(baz(new Qux())));
+  > 22 │ foo(bar(function () { return baz(qux(zed(quux()))); }));
+       │                                          ^^^^^^
+    23 │ foo(bar({ [baz(qux(zed()))]() {} }));
+    24 │ foo(bar({ get [baz(qux(zed()))]() { return 1; } }));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:23:16 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    21 │ foo(bar(baz(new Qux())));
+    22 │ foo(bar(function () { return baz(qux(zed(quux()))); }));
+  > 23 │ foo(bar({ [baz(qux(zed()))]() {} }));
+       │                ^^^^^^^^^^
+    24 │ foo(bar({ get [baz(qux(zed()))]() { return 1; } }));
+    25 │ foo(bar({ set [baz(qux(zed()))](v) {} }));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:24:20 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    22 │ foo(bar(function () { return baz(qux(zed(quux()))); }));
+    23 │ foo(bar({ [baz(qux(zed()))]() {} }));
+  > 24 │ foo(bar({ get [baz(qux(zed()))]() { return 1; } }));
+       │                    ^^^^^^^^^^
+    25 │ foo(bar({ set [baz(qux(zed()))](v) {} }));
+    26 │ async function g() {
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:25:20 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    23 │ foo(bar({ [baz(qux(zed()))]() {} }));
+    24 │ foo(bar({ get [baz(qux(zed()))]() { return 1; } }));
+  > 25 │ foo(bar({ set [baz(qux(zed()))](v) {} }));
+       │                    ^^^^^^^^^^
+    26 │ async function g() {
+    27 │ 	mergeReports(await pMap(
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:28:30 lint/nursery/noExcessiveNestedCalls ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This call is nested too deeply inside the arguments of other calls.
+  
+    26 │ async function g() {
+    27 │ 	mergeReports(await pMap(
+  > 28 │ 		await mergeWithFileConfigs(uniq(paths), inputOptions, configFiles),
+       │ 		                           ^^^^^^^^^^^
+    29 │ 		async ({files, options, prettierOptions}) => runEslint(files, buildConfig(options, prettierOptions), {isQuiet: options.quiet}),
+    30 │ 	));
+  
+  i Deeply nested calls are hard to read, because they have to be read from the inside out. The configured maximum is 3.
+  
+  i Store the result of this call in a variable with a descriptive name, and pass the variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

@@ -3183,6 +3183,11 @@ export interface Nursery {
 	 */
 	noExcessiveNestedBlocks?: NoExcessiveNestedBlocksConfiguration;
 	/**
+	 * Enforce a maximum depth for calls nested inside the arguments of other calls.
+	 * See https://biomejs.dev/linter/rules/no-excessive-nested-calls
+	 */
+	noExcessiveNestedCalls?: NoExcessiveNestedCallsConfiguration;
+	/**
 	 * Limit how complex selectors can be, and disallow chosen parts of selectors.
 	 * See https://biomejs.dev/linter/rules/no-excessive-selector-complexity
 	 */
@@ -7206,6 +7211,9 @@ export type NoErasingOperationConfiguration =
 export type NoExcessiveNestedBlocksConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoExcessiveNestedBlocksOptions;
+export type NoExcessiveNestedCallsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoExcessiveNestedCallsOptions;
 export type NoExcessiveSelectorComplexityConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoExcessiveSelectorComplexityOptions;
@@ -10556,6 +10564,10 @@ export interface RuleWithNoErasingOperationOptions {
 export interface RuleWithNoExcessiveNestedBlocksOptions {
 	level: RulePlainConfiguration;
 	options?: NoExcessiveNestedBlocksOptions;
+}
+export interface RuleWithNoExcessiveNestedCallsOptions {
+	level: RulePlainConfiguration;
+	options?: NoExcessiveNestedCallsOptions;
 }
 export interface RuleWithNoExcessiveSelectorComplexityOptions {
 	level: RulePlainConfiguration;
@@ -14496,6 +14508,12 @@ export interface NoExcessiveNestedBlocksOptions {
 	 */
 	max?: number;
 }
+export interface NoExcessiveNestedCallsOptions {
+	/**
+	 * The maximum number of calls that can be nested inside each other's arguments (default: 3).
+	 */
+	max?: number;
+}
 export interface NoExcessiveSelectorComplexityOptions {
 	/**
 	 * Attribute selector operators that aren't allowed.
@@ -17133,6 +17151,7 @@ export type Category =
 	| "lint/nursery/noErasingOperation"
 	| "lint/nursery/noExcessiveNestedBlocks"
 	| "lint/nursery/noExcessiveNestedCallbacks"
+	| "lint/nursery/noExcessiveNestedCalls"
 	| "lint/nursery/noExcessiveSelectorClasses"
 	| "lint/nursery/noExcessiveSelectorComplexity"
 	| "lint/nursery/noExcessiveStatementsPerFunction"
