@@ -1,3 +1,4 @@
+use super::eslint_plugin_names::{ObjectPlugins, PluginScope};
 use super::{
     eslint_jest, eslint_jsxa11y, eslint_react, eslint_svelte, eslint_typescript, eslint_unicorn,
     eslint_vue, ignorefile,
@@ -42,11 +43,51 @@ impl From<LegacyConfigData> for AnyConfigData {
     }
 }
 
-#[derive(Debug, Default, Deserializable)]
+#[derive(Debug, Default)]
 pub(crate) struct FlatConfigData(pub(crate) Vec<FlatConfigObject>);
+impl Deserializable for FlatConfigData {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        struct Visitor;
+        impl<S> DeserializationVisitor<S> for Visitor {
+            type Output = FlatConfigData;
+            const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::ARRAY;
+            fn visit_array(
+                self,
+                ctx: &mut dyn DeserializationContext<State = S>,
+                items: &mut dyn ExactSizeIterator<
+                    Item = Option<Box<dyn DeserializableValue<State = S>>>,
+                >,
+                _range: TextRange,
+                name: &str,
+            ) -> Option<Self::Output> {
+                // The plugins of all objects are read first, because an object can configure the
+                // rules of a plugin that is defined by a later object.
+                let items: Vec<_> = items.flatten().collect();
+                let plugins: Vec<_> = items
+                    .iter()
+                    .map(|item| ObjectPlugins::deserialize(ctx, item, name).unwrap_or_default())
+                    .collect();
+                Some(FlatConfigData(
+                    items
+                        .iter()
+                        .zip(&plugins)
+                        .filter_map(|(item, object)| {
+                            let plugins = PluginScope::new(object, &plugins);
+                            item.deserialize(ctx, FlatConfigObjectVisitor { plugins }, name)
+                        })
+                        .collect(),
+                ))
+            }
+        }
+        value.deserialize(ctx, Visitor, name)
+    }
+}
 
-#[derive(Debug, Default, Deserializable)]
-#[deserializable(unknown_fields = "allow")]
+#[derive(Debug, Default)]
 pub(crate) struct FlatConfigObject {
     pub(crate) files: NestableVec<Box<str>>,
     /// The glob patterns that ignore to lint.
@@ -70,6 +111,49 @@ impl FlatConfigObject {
     /// Rteurns `true` if this config doesn't specify `files` or `ignores`.
     pub(crate) fn is_global_config(&self) -> bool {
         self.ignores.is_empty() && self.files.is_empty()
+    }
+}
+
+/// Deserializes a [FlatConfigObject], and gives the rules the conventional names of their plugins.
+struct FlatConfigObjectVisitor<'a> {
+    plugins: PluginScope<'a>,
+}
+impl<S> DeserializationVisitor<S> for FlatConfigObjectVisitor<'_> {
+    type Output = FlatConfigObject;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::MAP;
+    fn visit_map(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut result = FlatConfigObject::default();
+        for (key, value) in members.flatten() {
+            let Some(key) = biome_deserialize::Text::deserialize(ctx, &key, "") else {
+                continue;
+            };
+            match key.text() {
+                "files" => {
+                    result.files =
+                        Deserializable::deserialize(ctx, &value, &key).unwrap_or_default();
+                }
+                "ignores" => {
+                    result.ignores =
+                        Deserializable::deserialize(ctx, &value, &key).unwrap_or_default();
+                }
+                "languageOptions" => {
+                    result.language_options =
+                        Deserializable::deserialize(ctx, &value, &key).unwrap_or_default();
+                }
+                "rules" if value.visitable_type(ctx) != Some(DeserializableType::Null) => {
+                    result.rules =
+                        Rules::deserialize_with_plugins(ctx, &value, &key, Some(self.plugins));
+                }
+                _ => {}
+            }
+        }
+        Some(result)
     }
 }
 impl Merge for FlatConfigObject {
@@ -519,8 +603,21 @@ impl Deserializable for Rules {
         value: &V,
         name: &str,
     ) -> Option<Self> {
-        struct Visitor;
-        impl<S> DeserializationVisitor<S> for Visitor {
+        Self::deserialize_with_plugins(ctx, value, name, None)
+    }
+}
+impl Rules {
+    /// Deserializes rules, and gives them the conventional names of their plugins in `plugins`.
+    fn deserialize_with_plugins<V: biome_deserialize::DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+        plugins: Option<PluginScope>,
+    ) -> Option<Self> {
+        struct Visitor<'a> {
+            plugins: Option<PluginScope<'a>>,
+        }
+        impl<S> DeserializationVisitor<S> for Visitor<'_> {
             type Output = Rules;
             const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::MAP;
             fn visit_map(
@@ -536,7 +633,11 @@ impl Deserializable for Rules {
                     let Some(rule_name) = Text::deserialize(ctx, &key, "") else {
                         continue;
                     };
-                    match rule_name.text() {
+                    let rule_name = match self.plugins {
+                        Some(plugins) => plugins.conventional_rule_id(rule_name.text()),
+                        None => Cow::Borrowed(rule_name.text()),
+                    };
+                    match rule_name.as_ref() {
                         // Eslint rules with options that we handle
                         "array-callback-return" => {
                             if let Some(conf) = RuleConf::deserialize(ctx, &value, name) {
@@ -725,7 +826,7 @@ impl Deserializable for Rules {
                 Some(Rules(result))
             }
         }
-        value.deserialize(ctx, Visitor, name)
+        value.deserialize(ctx, Visitor { plugins }, name)
     }
 }
 
@@ -1308,7 +1409,7 @@ pub(crate) enum Rule {
     VueBlockLang(RuleConf<eslint_vue::BlockLangOptions>),
     VueNoRestrictedHtmlElements(RuleConf<eslint_vue::RestrictedHtmlElement>),
     VueNoUndefProperties(RuleConf<eslint_vue::NoUndefPropertiesOptions>),
-    // If you add new variants, don't forget to update [Rules::deserialize].
+    // If you add new variants, don't forget to update [Rules::deserialize_with_plugins].
 }
 impl Rule {
     pub(crate) fn name(&self) -> Cow<'static, str> {
