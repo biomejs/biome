@@ -71,9 +71,6 @@ pub enum OpenReason {
     /// The component is in legacy mode, where `$:` statements declare names
     /// implicitly and `export let` declares props.
     LegacyMode = 1 << 1,
-    /// Declarations come from syntax that the host keeps as unparsed text,
-    /// such as a destructuring pattern after `{:then}`.
-    Unparsed = 1 << 2,
 }
 
 /// The reasons declarations in a namespace may be incomplete.
@@ -111,6 +108,10 @@ pub enum SnippetHost {
     BindTarget,
     /// The binding clause of an each block.
     EachBinding,
+    /// The pattern after `then` in an await block.
+    AwaitValue,
+    /// The pattern after `catch` in an await block.
+    AwaitError,
     /// The name and parameters of a `{#snippet}` block.
     SnippetSignature,
     /// A `{@const}` tag or a `{let}` or `{const}` declaration tag.
@@ -223,9 +224,6 @@ pub enum RefSite {
     /// implicit value of a directive without one, such as `value` in
     /// `bind:value`.
     Directive,
-    /// A name in a pattern that the host keeps as text, such as a default
-    /// value in `{:then { data = fallback }}`.
-    Pattern,
     /// A use that Svelte makes without a source reference.
     Implicit,
 }

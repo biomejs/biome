@@ -1,0 +1,119 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<script>
+	// script and style but no markup
+</script>
+<style>
+	div { color: red; }
+</style>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@1..7 "script" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@7..8 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@8..44 "\n\t// script and style but no markup\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@44..45 "<" [] [],
+                slash_token: SLASH@45..46 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@46..52 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@52..53 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@53..55 "<" [Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@55..60 "style" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@60..61 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@61..83 "\n\tdiv { color: red; }\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@83..84 "<" [] [],
+                slash_token: SLASH@84..85 "/" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@85..90 "style" [] [],
+                },
+                r_angle_token: R_ANGLE@90..91 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@91..92 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..92
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..91
+    0: HTML_ELEMENT@0..53
+      0: HTML_OPENING_ELEMENT@0..8
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..7
+          0: SCRIPT_KW@1..7 "script" [] []
+        2: HTML_ATTRIBUTE_LIST@7..7
+        3: R_ANGLE@7..8 ">" [] []
+      1: HTML_ELEMENT_LIST@8..44
+        0: HTML_EMBEDDED_CONTENT@8..44
+          0: HTML_LITERAL@8..44 "\n\t// script and style but no markup\n" [] []
+      2: HTML_CLOSING_ELEMENT@44..53
+        0: L_ANGLE@44..45 "<" [] []
+        1: SLASH@45..46 "/" [] []
+        2: HTML_TAG_NAME@46..52
+          0: SCRIPT_KW@46..52 "script" [] []
+        3: R_ANGLE@52..53 ">" [] []
+    1: HTML_ELEMENT@53..91
+      0: HTML_OPENING_ELEMENT@53..61
+        0: L_ANGLE@53..55 "<" [Newline("\n")] []
+        1: HTML_TAG_NAME@55..60
+          0: STYLE_KW@55..60 "style" [] []
+        2: HTML_ATTRIBUTE_LIST@60..60
+        3: R_ANGLE@60..61 ">" [] []
+      1: HTML_ELEMENT_LIST@61..83
+        0: HTML_EMBEDDED_CONTENT@61..83
+          0: HTML_LITERAL@61..83 "\n\tdiv { color: red; }\n" [] []
+      2: HTML_CLOSING_ELEMENT@83..91
+        0: L_ANGLE@83..84 "<" [] []
+        1: SLASH@84..85 "/" [] []
+        2: HTML_TAG_NAME@85..90
+          0: STYLE_KW@85..90 "style" [] []
+        3: R_ANGLE@90..91 ">" [] []
+  3: EOF@91..92 "" [Newline("\n")] []
+
+```

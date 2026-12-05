@@ -1,0 +1,142 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<script>
+	let value = '';
+</script>
+
+<input bind:value={
+	/** ( */
+	() => value,
+	(v) => value = v.toLowerCase()
+}
+/>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@1..7 "script" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@7..8 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@8..26 "\n\tlet value = '';\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@26..27 "<" [] [],
+                slash_token: SLASH@27..28 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@28..34 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@34..35 ">" [] [],
+            },
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@35..38 "<" [Newline("\n"), Newline("\n")] [],
+            name: HtmlTagName {
+                value_token: INPUT_KW@38..44 "input" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                SvelteBindDirective {
+                    bind_token: BIND_KW@44..48 "bind" [] [],
+                    value: SvelteDirectiveValue {
+                        colon_token: COLON@48..49 ":" [] [],
+                        property: SvelteName {
+                            ident_token: IDENT@49..54 "value" [] [],
+                        },
+                        modifiers: SvelteDirectiveModifierList [],
+                        initializer: SvelteBindFunctionBindingInitializerClause {
+                            eq_token: EQ@54..55 "=" [] [],
+                            value: SvelteBindFunctionBindingExpression {
+                                l_curly_token: L_CURLY@55..56 "{" [] [],
+                                get: HtmlTextExpression {
+                                    html_literal_token: HTML_LITERAL@56..79 "\n\t/** ( */\n\t() => value" [] [],
+                                },
+                                comma_token: COMMA@79..80 "," [] [],
+                                set: HtmlTextExpression {
+                                    html_literal_token: HTML_LITERAL@80..113 "(v) => value = v.toLowerCase()\n" [Newline("\n"), Whitespace("\t")] [],
+                                },
+                                r_curly_token: R_CURLY@113..114 "}" [] [],
+                            },
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@114..116 "/" [Newline("\n")] [],
+            r_angle_token: R_ANGLE@116..117 ">" [] [],
+        },
+    ],
+    eof_token: EOF@117..118 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..118
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..117
+    0: HTML_ELEMENT@0..35
+      0: HTML_OPENING_ELEMENT@0..8
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..7
+          0: SCRIPT_KW@1..7 "script" [] []
+        2: HTML_ATTRIBUTE_LIST@7..7
+        3: R_ANGLE@7..8 ">" [] []
+      1: HTML_ELEMENT_LIST@8..26
+        0: HTML_EMBEDDED_CONTENT@8..26
+          0: HTML_LITERAL@8..26 "\n\tlet value = '';\n" [] []
+      2: HTML_CLOSING_ELEMENT@26..35
+        0: L_ANGLE@26..27 "<" [] []
+        1: SLASH@27..28 "/" [] []
+        2: HTML_TAG_NAME@28..34
+          0: SCRIPT_KW@28..34 "script" [] []
+        3: R_ANGLE@34..35 ">" [] []
+    1: HTML_SELF_CLOSING_ELEMENT@35..117
+      0: L_ANGLE@35..38 "<" [Newline("\n"), Newline("\n")] []
+      1: HTML_TAG_NAME@38..44
+        0: INPUT_KW@38..44 "input" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@44..114
+        0: SVELTE_BIND_DIRECTIVE@44..114
+          0: BIND_KW@44..48 "bind" [] []
+          1: SVELTE_DIRECTIVE_VALUE@48..114
+            0: COLON@48..49 ":" [] []
+            1: SVELTE_NAME@49..54
+              0: IDENT@49..54 "value" [] []
+            2: SVELTE_DIRECTIVE_MODIFIER_LIST@54..54
+            3: SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE@54..114
+              0: EQ@54..55 "=" [] []
+              1: SVELTE_BIND_FUNCTION_BINDING_EXPRESSION@55..114
+                0: L_CURLY@55..56 "{" [] []
+                1: HTML_TEXT_EXPRESSION@56..79
+                  0: HTML_LITERAL@56..79 "\n\t/** ( */\n\t() => value" [] []
+                2: COMMA@79..80 "," [] []
+                3: HTML_TEXT_EXPRESSION@80..113
+                  0: HTML_LITERAL@80..113 "(v) => value = v.toLowerCase()\n" [Newline("\n"), Whitespace("\t")] []
+                4: R_CURLY@113..114 "}" [] []
+      3: SLASH@114..116 "/" [Newline("\n")] []
+      4: R_ANGLE@116..117 ">" [] []
+  3: EOF@117..118 "" [Newline("\n")] []
+
+```

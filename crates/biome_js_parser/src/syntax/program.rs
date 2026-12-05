@@ -53,6 +53,10 @@ pub(crate) fn parse(p: &mut JsParser) -> CompletedMarker {
         return parse_svelte_each_binding(p, m);
     }
 
+    if p.source_type().is_svelte_await_binding() {
+        return parse_svelte_await_binding(p, m);
+    }
+
     if p.source_type().is_svelte_const_block() {
         return parse_svelte_legacy_const(p, m);
     }
@@ -174,6 +178,27 @@ fn parse_svelte_legacy_const(p: &mut JsParser, m: Marker) -> CompletedMarker {
 }
 
 fn parse_svelte_each_binding(p: &mut JsParser, m: Marker) -> CompletedMarker {
+    parse_svelte_block_binding(p, m, JS_SVELTE_EACH_BINDING_ROOT, |p| {
+        parse_svelte_each_index(p).ok();
+        parse_svelte_each_key(p).ok();
+    })
+}
+
+fn parse_svelte_await_binding(p: &mut JsParser, m: Marker) -> CompletedMarker {
+    parse_svelte_block_binding(p, m, JS_SVELTE_AWAIT_BINDING_ROOT, |_| {})
+}
+
+/// Parses a binding pattern with an optional type annotation, then whatever
+/// `parse_rest` accepts after it, and completes `m` as `kind`.
+///
+/// Any other trailing code makes the binding and everything after it bogus, so
+/// that an unreadable clause declares nothing.
+fn parse_svelte_block_binding(
+    p: &mut JsParser,
+    m: Marker,
+    kind: JsSyntaxKind,
+    parse_rest: impl FnOnce(&mut JsParser),
+) -> CompletedMarker {
     let binding_recovery = p.start();
     let binding = parse_binding_pattern(p, ExpressionContext::default())
         .or_add_diagnostic(p, js_parse_error::expected_binding);
@@ -187,8 +212,7 @@ fn parse_svelte_each_binding(p: &mut JsParser, m: Marker) -> CompletedMarker {
         ));
     }
 
-    parse_svelte_each_index(p).ok();
-    parse_svelte_each_key(p).ok();
+    parse_rest(p);
 
     if !p.at(EOF) {
         let recovery = if let Some(binding) = binding {
@@ -197,7 +221,7 @@ fn parse_svelte_each_binding(p: &mut JsParser, m: Marker) -> CompletedMarker {
         } else {
             binding_recovery
         };
-        p.error(js_parse_error::template_expression_trailing_code(
+        p.error(js_parse_error::svelte_block_binding_trailing_code(
             p,
             p.cur_range(),
         ));
@@ -209,7 +233,7 @@ fn parse_svelte_each_binding(p: &mut JsParser, m: Marker) -> CompletedMarker {
         binding_recovery.abandon(p);
     }
 
-    m.complete(p, JS_SVELTE_EACH_BINDING_ROOT)
+    m.complete(p, kind)
 }
 
 fn parse_svelte_each_index(p: &mut JsParser) -> ParsedSyntax {

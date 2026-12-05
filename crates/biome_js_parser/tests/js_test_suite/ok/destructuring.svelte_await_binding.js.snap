@@ -1,0 +1,137 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```js
+{ data = fallback, items: [first, ...rest], [key]: computed }
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsObjectBindingPattern {
+        l_curly_token: L_CURLY@0..2 "{" [] [Whitespace(" ")],
+        properties: JsObjectBindingPatternPropertyList [
+            JsObjectBindingPatternShorthandProperty {
+                identifier: JsIdentifierBinding {
+                    name_token: IDENT@2..7 "data" [] [Whitespace(" ")],
+                },
+                init: JsInitializerClause {
+                    eq_token: EQ@7..9 "=" [] [Whitespace(" ")],
+                    expression: JsIdentifierExpression {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@9..17 "fallback" [] [],
+                        },
+                    },
+                },
+            },
+            COMMA@17..19 "," [] [Whitespace(" ")],
+            JsObjectBindingPatternProperty {
+                member: JsLiteralMemberName {
+                    value: IDENT@19..24 "items" [] [],
+                },
+                colon_token: COLON@24..26 ":" [] [Whitespace(" ")],
+                pattern: JsArrayBindingPattern {
+                    l_brack_token: L_BRACK@26..27 "[" [] [],
+                    elements: JsArrayBindingPatternElementList [
+                        JsArrayBindingPatternElement {
+                            pattern: JsIdentifierBinding {
+                                name_token: IDENT@27..32 "first" [] [],
+                            },
+                            init: missing (optional),
+                        },
+                        COMMA@32..34 "," [] [Whitespace(" ")],
+                        JsArrayBindingPatternRestElement {
+                            dotdotdot_token: DOT3@34..37 "..." [] [],
+                            pattern: JsIdentifierBinding {
+                                name_token: IDENT@37..41 "rest" [] [],
+                            },
+                        },
+                    ],
+                    r_brack_token: R_BRACK@41..42 "]" [] [],
+                },
+                init: missing (optional),
+            },
+            COMMA@42..44 "," [] [Whitespace(" ")],
+            JsObjectBindingPatternProperty {
+                member: JsComputedMemberName {
+                    l_brack_token: L_BRACK@44..45 "[" [] [],
+                    expression: JsIdentifierExpression {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@45..48 "key" [] [],
+                        },
+                    },
+                    r_brack_token: R_BRACK@48..49 "]" [] [],
+                },
+                colon_token: COLON@49..51 ":" [] [Whitespace(" ")],
+                pattern: JsIdentifierBinding {
+                    name_token: IDENT@51..60 "computed" [] [Whitespace(" ")],
+                },
+                init: missing (optional),
+            },
+        ],
+        r_curly_token: R_CURLY@60..61 "}" [] [],
+    },
+    type_annotation: missing (optional),
+    eof_token: EOF@61..62 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..62
+  0: JS_OBJECT_BINDING_PATTERN@0..61
+    0: L_CURLY@0..2 "{" [] [Whitespace(" ")]
+    1: JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST@2..60
+      0: JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY@2..17
+        0: JS_IDENTIFIER_BINDING@2..7
+          0: IDENT@2..7 "data" [] [Whitespace(" ")]
+        1: JS_INITIALIZER_CLAUSE@7..17
+          0: EQ@7..9 "=" [] [Whitespace(" ")]
+          1: JS_IDENTIFIER_EXPRESSION@9..17
+            0: JS_REFERENCE_IDENTIFIER@9..17
+              0: IDENT@9..17 "fallback" [] []
+      1: COMMA@17..19 "," [] [Whitespace(" ")]
+      2: JS_OBJECT_BINDING_PATTERN_PROPERTY@19..42
+        0: JS_LITERAL_MEMBER_NAME@19..24
+          0: IDENT@19..24 "items" [] []
+        1: COLON@24..26 ":" [] [Whitespace(" ")]
+        2: JS_ARRAY_BINDING_PATTERN@26..42
+          0: L_BRACK@26..27 "[" [] []
+          1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@27..41
+            0: JS_ARRAY_BINDING_PATTERN_ELEMENT@27..32
+              0: JS_IDENTIFIER_BINDING@27..32
+                0: IDENT@27..32 "first" [] []
+              1: (empty)
+            1: COMMA@32..34 "," [] [Whitespace(" ")]
+            2: JS_ARRAY_BINDING_PATTERN_REST_ELEMENT@34..41
+              0: DOT3@34..37 "..." [] []
+              1: JS_IDENTIFIER_BINDING@37..41
+                0: IDENT@37..41 "rest" [] []
+          2: R_BRACK@41..42 "]" [] []
+        3: (empty)
+      3: COMMA@42..44 "," [] [Whitespace(" ")]
+      4: JS_OBJECT_BINDING_PATTERN_PROPERTY@44..60
+        0: JS_COMPUTED_MEMBER_NAME@44..49
+          0: L_BRACK@44..45 "[" [] []
+          1: JS_IDENTIFIER_EXPRESSION@45..48
+            0: JS_REFERENCE_IDENTIFIER@45..48
+              0: IDENT@45..48 "key" [] []
+          2: R_BRACK@48..49 "]" [] []
+        1: COLON@49..51 ":" [] [Whitespace(" ")]
+        2: JS_IDENTIFIER_BINDING@51..60
+          0: IDENT@51..60 "computed" [] [Whitespace(" ")]
+        3: (empty)
+    2: R_CURLY@60..61 "}" [] []
+  1: (empty)
+  2: EOF@61..62 "" [Newline("\n")] []
+
+```

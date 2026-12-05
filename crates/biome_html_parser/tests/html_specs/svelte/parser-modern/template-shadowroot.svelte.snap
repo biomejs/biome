@@ -1,0 +1,295 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<template shadowrootmode="open">
+	<p><slot></slot></p>
+</template>
+<template>
+	<p><slot></slot></p>
+</template>
+<slot></slot>
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: TEMPLATE_KW@1..10 "template" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@10..24 "shadowrootmode" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@24..25 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@25..31 "\"open\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@31..32 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@32..35 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@35..36 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@36..37 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlElement {
+                            opening_element: HtmlOpeningElement {
+                                l_angle_token: L_ANGLE@37..38 "<" [] [],
+                                name: HtmlTagName {
+                                    value_token: SLOT_KW@38..42 "slot" [] [],
+                                },
+                                attributes: HtmlAttributeList [],
+                                r_angle_token: R_ANGLE@42..43 ">" [] [],
+                            },
+                            children: HtmlElementList [],
+                            closing_element: HtmlClosingElement {
+                                l_angle_token: L_ANGLE@43..44 "<" [] [],
+                                slash_token: SLASH@44..45 "/" [] [],
+                                name: HtmlTagName {
+                                    value_token: SLOT_KW@45..49 "slot" [] [],
+                                },
+                                r_angle_token: R_ANGLE@49..50 ">" [] [],
+                            },
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@50..51 "<" [] [],
+                        slash_token: SLASH@51..52 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@52..53 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@53..54 ">" [] [],
+                    },
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@54..56 "<" [Newline("\n")] [],
+                slash_token: SLASH@56..57 "/" [] [],
+                name: HtmlTagName {
+                    value_token: TEMPLATE_KW@57..65 "template" [] [],
+                },
+                r_angle_token: R_ANGLE@65..66 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@66..68 "<" [Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: TEMPLATE_KW@68..76 "template" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@76..77 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@77..80 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@80..81 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@81..82 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlElement {
+                            opening_element: HtmlOpeningElement {
+                                l_angle_token: L_ANGLE@82..83 "<" [] [],
+                                name: HtmlTagName {
+                                    value_token: SLOT_KW@83..87 "slot" [] [],
+                                },
+                                attributes: HtmlAttributeList [],
+                                r_angle_token: R_ANGLE@87..88 ">" [] [],
+                            },
+                            children: HtmlElementList [],
+                            closing_element: HtmlClosingElement {
+                                l_angle_token: L_ANGLE@88..89 "<" [] [],
+                                slash_token: SLASH@89..90 "/" [] [],
+                                name: HtmlTagName {
+                                    value_token: SLOT_KW@90..94 "slot" [] [],
+                                },
+                                r_angle_token: R_ANGLE@94..95 ">" [] [],
+                            },
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@95..96 "<" [] [],
+                        slash_token: SLASH@96..97 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@97..98 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@98..99 ">" [] [],
+                    },
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@99..101 "<" [Newline("\n")] [],
+                slash_token: SLASH@101..102 "/" [] [],
+                name: HtmlTagName {
+                    value_token: TEMPLATE_KW@102..110 "template" [] [],
+                },
+                r_angle_token: R_ANGLE@110..111 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@111..113 "<" [Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: SLOT_KW@113..117 "slot" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@117..118 ">" [] [],
+            },
+            children: HtmlElementList [],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@118..119 "<" [] [],
+                slash_token: SLASH@119..120 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SLOT_KW@120..124 "slot" [] [],
+                },
+                r_angle_token: R_ANGLE@124..125 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@125..125 "" [] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..125
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..125
+    0: HTML_ELEMENT@0..66
+      0: HTML_OPENING_ELEMENT@0..32
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..10
+          0: TEMPLATE_KW@1..10 "template" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@10..31
+          0: HTML_ATTRIBUTE@10..31
+            0: HTML_ATTRIBUTE_NAME@10..24
+              0: HTML_LITERAL@10..24 "shadowrootmode" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@24..31
+              0: EQ@24..25 "=" [] []
+              1: HTML_STRING@25..31
+                0: HTML_STRING_LITERAL@25..31 "\"open\"" [] []
+        3: R_ANGLE@31..32 ">" [] []
+      1: HTML_ELEMENT_LIST@32..54
+        0: HTML_ELEMENT@32..54
+          0: HTML_OPENING_ELEMENT@32..37
+            0: L_ANGLE@32..35 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@35..36
+              0: P_KW@35..36 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@36..36
+            3: R_ANGLE@36..37 ">" [] []
+          1: HTML_ELEMENT_LIST@37..50
+            0: HTML_ELEMENT@37..50
+              0: HTML_OPENING_ELEMENT@37..43
+                0: L_ANGLE@37..38 "<" [] []
+                1: HTML_TAG_NAME@38..42
+                  0: SLOT_KW@38..42 "slot" [] []
+                2: HTML_ATTRIBUTE_LIST@42..42
+                3: R_ANGLE@42..43 ">" [] []
+              1: HTML_ELEMENT_LIST@43..43
+              2: HTML_CLOSING_ELEMENT@43..50
+                0: L_ANGLE@43..44 "<" [] []
+                1: SLASH@44..45 "/" [] []
+                2: HTML_TAG_NAME@45..49
+                  0: SLOT_KW@45..49 "slot" [] []
+                3: R_ANGLE@49..50 ">" [] []
+          2: HTML_CLOSING_ELEMENT@50..54
+            0: L_ANGLE@50..51 "<" [] []
+            1: SLASH@51..52 "/" [] []
+            2: HTML_TAG_NAME@52..53
+              0: P_KW@52..53 "p" [] []
+            3: R_ANGLE@53..54 ">" [] []
+      2: HTML_CLOSING_ELEMENT@54..66
+        0: L_ANGLE@54..56 "<" [Newline("\n")] []
+        1: SLASH@56..57 "/" [] []
+        2: HTML_TAG_NAME@57..65
+          0: TEMPLATE_KW@57..65 "template" [] []
+        3: R_ANGLE@65..66 ">" [] []
+    1: HTML_ELEMENT@66..111
+      0: HTML_OPENING_ELEMENT@66..77
+        0: L_ANGLE@66..68 "<" [Newline("\n")] []
+        1: HTML_TAG_NAME@68..76
+          0: TEMPLATE_KW@68..76 "template" [] []
+        2: HTML_ATTRIBUTE_LIST@76..76
+        3: R_ANGLE@76..77 ">" [] []
+      1: HTML_ELEMENT_LIST@77..99
+        0: HTML_ELEMENT@77..99
+          0: HTML_OPENING_ELEMENT@77..82
+            0: L_ANGLE@77..80 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@80..81
+              0: P_KW@80..81 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@81..81
+            3: R_ANGLE@81..82 ">" [] []
+          1: HTML_ELEMENT_LIST@82..95
+            0: HTML_ELEMENT@82..95
+              0: HTML_OPENING_ELEMENT@82..88
+                0: L_ANGLE@82..83 "<" [] []
+                1: HTML_TAG_NAME@83..87
+                  0: SLOT_KW@83..87 "slot" [] []
+                2: HTML_ATTRIBUTE_LIST@87..87
+                3: R_ANGLE@87..88 ">" [] []
+              1: HTML_ELEMENT_LIST@88..88
+              2: HTML_CLOSING_ELEMENT@88..95
+                0: L_ANGLE@88..89 "<" [] []
+                1: SLASH@89..90 "/" [] []
+                2: HTML_TAG_NAME@90..94
+                  0: SLOT_KW@90..94 "slot" [] []
+                3: R_ANGLE@94..95 ">" [] []
+          2: HTML_CLOSING_ELEMENT@95..99
+            0: L_ANGLE@95..96 "<" [] []
+            1: SLASH@96..97 "/" [] []
+            2: HTML_TAG_NAME@97..98
+              0: P_KW@97..98 "p" [] []
+            3: R_ANGLE@98..99 ">" [] []
+      2: HTML_CLOSING_ELEMENT@99..111
+        0: L_ANGLE@99..101 "<" [Newline("\n")] []
+        1: SLASH@101..102 "/" [] []
+        2: HTML_TAG_NAME@102..110
+          0: TEMPLATE_KW@102..110 "template" [] []
+        3: R_ANGLE@110..111 ">" [] []
+    2: HTML_ELEMENT@111..125
+      0: HTML_OPENING_ELEMENT@111..118
+        0: L_ANGLE@111..113 "<" [Newline("\n")] []
+        1: HTML_TAG_NAME@113..117
+          0: SLOT_KW@113..117 "slot" [] []
+        2: HTML_ATTRIBUTE_LIST@117..117
+        3: R_ANGLE@117..118 ">" [] []
+      1: HTML_ELEMENT_LIST@118..118
+      2: HTML_CLOSING_ELEMENT@118..125
+        0: L_ANGLE@118..119 "<" [] []
+        1: SLASH@119..120 "/" [] []
+        2: HTML_TAG_NAME@120..124
+          0: SLOT_KW@120..124 "slot" [] []
+        3: R_ANGLE@124..125 ">" [] []
+  3: EOF@125..125 "" [] []
+
+```

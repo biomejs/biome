@@ -1,0 +1,601 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<div>
+	<Comp foo={bar}
+</div>
+
+<div>
+	<span foo={bar}
+</div>
+
+{#if foo}
+	<Comp foo={bar}
+{/if}
+
+{#if foo}
+	<Comp foo={bar}
+	{#if bar}
+		{bar}
+	{/if}
+{/if}
+
+<div foo={bar}
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: DIV_KW@1..4 "div" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@4..5 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlBogusElement {
+                    items: [
+                        HtmlOpeningElement {
+                            l_angle_token: L_ANGLE@5..8 "<" [Newline("\n"), Whitespace("\t")] [],
+                            name: HtmlComponentName {
+                                value_token: HTML_COMPONENT_LITERAL@8..13 "Comp" [] [Whitespace(" ")],
+                            },
+                            attributes: HtmlAttributeList [
+                                HtmlAttribute {
+                                    name: HtmlAttributeName {
+                                        value_token: HTML_LITERAL@13..16 "foo" [] [],
+                                    },
+                                    initializer: HtmlAttributeInitializerClause {
+                                        eq_token: EQ@16..17 "=" [] [],
+                                        value: HtmlAttributeSingleTextExpression {
+                                            l_curly_token: L_CURLY@17..18 "{" [] [],
+                                            expression: HtmlTextExpression {
+                                                html_literal_token: HTML_LITERAL@18..21 "bar" [] [],
+                                            },
+                                            r_curly_token: R_CURLY@21..22 "}" [] [],
+                                        },
+                                    },
+                                },
+                            ],
+                            r_angle_token: missing (required),
+                        },
+                        HtmlElementList [],
+                        HtmlBogusElement {
+                            items: [
+                                L_ANGLE@22..24 "<" [Newline("\n")] [],
+                                SLASH@24..25 "/" [] [],
+                                HtmlTagName {
+                                    value_token: DIV_KW@25..28 "div" [] [],
+                                },
+                                R_ANGLE@28..29 ">" [] [],
+                            ],
+                        },
+                        HtmlElementList [
+                            HtmlElement {
+                                opening_element: HtmlOpeningElement {
+                                    l_angle_token: L_ANGLE@29..32 "<" [Newline("\n"), Newline("\n")] [],
+                                    name: HtmlTagName {
+                                        value_token: DIV_KW@32..35 "div" [] [],
+                                    },
+                                    attributes: HtmlAttributeList [],
+                                    r_angle_token: R_ANGLE@35..36 ">" [] [],
+                                },
+                                children: HtmlElementList [
+                                    HtmlBogusElement {
+                                        items: [
+                                            HtmlOpeningElement {
+                                                l_angle_token: L_ANGLE@36..39 "<" [Newline("\n"), Whitespace("\t")] [],
+                                                name: HtmlTagName {
+                                                    value_token: SPAN_KW@39..44 "span" [] [Whitespace(" ")],
+                                                },
+                                                attributes: HtmlAttributeList [
+                                                    HtmlAttribute {
+                                                        name: HtmlAttributeName {
+                                                            value_token: HTML_LITERAL@44..47 "foo" [] [],
+                                                        },
+                                                        initializer: HtmlAttributeInitializerClause {
+                                                            eq_token: EQ@47..48 "=" [] [],
+                                                            value: HtmlAttributeSingleTextExpression {
+                                                                l_curly_token: L_CURLY@48..49 "{" [] [],
+                                                                expression: HtmlTextExpression {
+                                                                    html_literal_token: HTML_LITERAL@49..52 "bar" [] [],
+                                                                },
+                                                                r_curly_token: R_CURLY@52..53 "}" [] [],
+                                                            },
+                                                        },
+                                                    },
+                                                ],
+                                                r_angle_token: missing (required),
+                                            },
+                                            HtmlElementList [],
+                                            HtmlBogusElement {
+                                                items: [
+                                                    L_ANGLE@53..55 "<" [Newline("\n")] [],
+                                                    SLASH@55..56 "/" [] [],
+                                                    HtmlTagName {
+                                                        value_token: DIV_KW@56..59 "div" [] [],
+                                                    },
+                                                    R_ANGLE@59..60 ">" [] [],
+                                                ],
+                                            },
+                                            HtmlElementList [
+                                                SvelteIfBlock {
+                                                    opening_block: SvelteIfOpeningBlock {
+                                                        sv_curly_hash_token: SV_CURLY_HASH@60..64 "{#" [Newline("\n"), Newline("\n")] [],
+                                                        if_token: IF_KW@64..67 "if" [] [Whitespace(" ")],
+                                                        expression: HtmlTextExpression {
+                                                            html_literal_token: HTML_LITERAL@67..70 "foo" [] [],
+                                                        },
+                                                        r_curly_token: R_CURLY@70..71 "}" [] [],
+                                                        children: HtmlElementList [
+                                                            HtmlBogusElement {
+                                                                items: [
+                                                                    HtmlBogus {
+                                                                        items: [
+                                                                            L_ANGLE@71..74 "<" [Newline("\n"), Whitespace("\t")] [],
+                                                                            HtmlComponentName {
+                                                                                value_token: HTML_COMPONENT_LITERAL@74..79 "Comp" [] [Whitespace(" ")],
+                                                                            },
+                                                                            HtmlBogus {
+                                                                                items: [
+                                                                                    HtmlAttribute {
+                                                                                        name: HtmlAttributeName {
+                                                                                            value_token: HTML_LITERAL@79..82 "foo" [] [],
+                                                                                        },
+                                                                                        initializer: HtmlAttributeInitializerClause {
+                                                                                            eq_token: EQ@82..83 "=" [] [],
+                                                                                            value: HtmlAttributeSingleTextExpression {
+                                                                                                l_curly_token: L_CURLY@83..84 "{" [] [],
+                                                                                                expression: HtmlTextExpression {
+                                                                                                    html_literal_token: HTML_LITERAL@84..87 "bar" [] [],
+                                                                                                },
+                                                                                                r_curly_token: R_CURLY@87..88 "}" [] [],
+                                                                                            },
+                                                                                        },
+                                                                                    },
+                                                                                    HtmlBogusElement {
+                                                                                        items: [
+                                                                                            SV_CURLY_SLASH@88..91 "{/" [Newline("\n")] [],
+                                                                                            IF_KW@91..93 "if" [] [],
+                                                                                            R_CURLY@93..94 "}" [] [],
+                                                                                            SV_CURLY_HASH@94..98 "{#" [Newline("\n"), Newline("\n")] [],
+                                                                                            IF_KW@98..101 "if" [] [Whitespace(" ")],
+                                                                                            HTML_LITERAL@101..105 "foo}" [] [],
+                                                                                        ],
+                                                                                    },
+                                                                                ],
+                                                                            },
+                                                                        ],
+                                                                    },
+                                                                    HtmlElementList [
+                                                                        HtmlBogusElement {
+                                                                            items: [
+                                                                                HtmlBogus {
+                                                                                    items: [
+                                                                                        L_ANGLE@105..108 "<" [Newline("\n"), Whitespace("\t")] [],
+                                                                                        HtmlComponentName {
+                                                                                            value_token: HTML_COMPONENT_LITERAL@108..113 "Comp" [] [Whitespace(" ")],
+                                                                                        },
+                                                                                        HtmlBogus {
+                                                                                            items: [
+                                                                                                HtmlAttribute {
+                                                                                                    name: HtmlAttributeName {
+                                                                                                        value_token: HTML_LITERAL@113..116 "foo" [] [],
+                                                                                                    },
+                                                                                                    initializer: HtmlAttributeInitializerClause {
+                                                                                                        eq_token: EQ@116..117 "=" [] [],
+                                                                                                        value: HtmlAttributeSingleTextExpression {
+                                                                                                            l_curly_token: L_CURLY@117..118 "{" [] [],
+                                                                                                            expression: HtmlTextExpression {
+                                                                                                                html_literal_token: HTML_LITERAL@118..121 "bar" [] [],
+                                                                                                            },
+                                                                                                            r_curly_token: R_CURLY@121..122 "}" [] [],
+                                                                                                        },
+                                                                                                    },
+                                                                                                },
+                                                                                                HtmlBogusElement {
+                                                                                                    items: [
+                                                                                                        SV_CURLY_HASH@122..126 "{#" [Newline("\n"), Whitespace("\t")] [],
+                                                                                                        IF_KW@126..129 "if" [] [Whitespace(" ")],
+                                                                                                        HTML_LITERAL@129..133 "bar}" [] [],
+                                                                                                        L_CURLY@133..137 "{" [Newline("\n"), Whitespace("\t\t")] [],
+                                                                                                        HTML_LITERAL@137..141 "bar}" [] [],
+                                                                                                        SV_CURLY_SLASH@141..145 "{/" [Newline("\n"), Whitespace("\t")] [],
+                                                                                                        IF_KW@145..147 "if" [] [],
+                                                                                                        R_CURLY@147..148 "}" [] [],
+                                                                                                        SV_CURLY_SLASH@148..151 "{/" [Newline("\n")] [],
+                                                                                                        IF_KW@151..153 "if" [] [],
+                                                                                                        R_CURLY@153..154 "}" [] [],
+                                                                                                    ],
+                                                                                                },
+                                                                                            ],
+                                                                                        },
+                                                                                    ],
+                                                                                },
+                                                                                HtmlElementList [
+                                                                                    HtmlElement {
+                                                                                        opening_element: HtmlOpeningElement {
+                                                                                            l_angle_token: L_ANGLE@154..157 "<" [Newline("\n"), Newline("\n")] [],
+                                                                                            name: HtmlTagName {
+                                                                                                value_token: DIV_KW@157..161 "div" [] [Whitespace(" ")],
+                                                                                            },
+                                                                                            attributes: HtmlAttributeList [
+                                                                                                HtmlAttribute {
+                                                                                                    name: HtmlAttributeName {
+                                                                                                        value_token: HTML_LITERAL@161..164 "foo" [] [],
+                                                                                                    },
+                                                                                                    initializer: HtmlAttributeInitializerClause {
+                                                                                                        eq_token: EQ@164..165 "=" [] [],
+                                                                                                        value: HtmlAttributeSingleTextExpression {
+                                                                                                            l_curly_token: L_CURLY@165..166 "{" [] [],
+                                                                                                            expression: HtmlTextExpression {
+                                                                                                                html_literal_token: HTML_LITERAL@166..169 "bar" [] [],
+                                                                                                            },
+                                                                                                            r_curly_token: R_CURLY@169..170 "}" [] [],
+                                                                                                        },
+                                                                                                    },
+                                                                                                },
+                                                                                            ],
+                                                                                            r_angle_token: missing (required),
+                                                                                        },
+                                                                                        children: HtmlElementList [],
+                                                                                        closing_element: missing (required),
+                                                                                    },
+                                                                                ],
+                                                                            ],
+                                                                        },
+                                                                    ],
+                                                                ],
+                                                            },
+                                                        ],
+                                                    },
+                                                    else_if_clauses: SvelteElseIfClauseList [],
+                                                    else_clause: missing (optional),
+                                                    closing_block: missing (required),
+                                                },
+                                            ],
+                                        ],
+                                    },
+                                ],
+                                closing_element: missing (required),
+                            },
+                        ],
+                    ],
+                },
+            ],
+            closing_element: missing (required),
+        },
+    ],
+    eof_token: EOF@170..170 "" [] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..170
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..170
+    0: HTML_ELEMENT@0..170
+      0: HTML_OPENING_ELEMENT@0..5
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..4
+          0: DIV_KW@1..4 "div" [] []
+        2: HTML_ATTRIBUTE_LIST@4..4
+        3: R_ANGLE@4..5 ">" [] []
+      1: HTML_ELEMENT_LIST@5..170
+        0: HTML_BOGUS_ELEMENT@5..170
+          0: HTML_OPENING_ELEMENT@5..22
+            0: L_ANGLE@5..8 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_COMPONENT_NAME@8..13
+              0: HTML_COMPONENT_LITERAL@8..13 "Comp" [] [Whitespace(" ")]
+            2: HTML_ATTRIBUTE_LIST@13..22
+              0: HTML_ATTRIBUTE@13..22
+                0: HTML_ATTRIBUTE_NAME@13..16
+                  0: HTML_LITERAL@13..16 "foo" [] []
+                1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@16..22
+                  0: EQ@16..17 "=" [] []
+                  1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@17..22
+                    0: L_CURLY@17..18 "{" [] []
+                    1: HTML_TEXT_EXPRESSION@18..21
+                      0: HTML_LITERAL@18..21 "bar" [] []
+                    2: R_CURLY@21..22 "}" [] []
+            3: (empty)
+          1: HTML_ELEMENT_LIST@22..22
+          2: HTML_BOGUS_ELEMENT@22..29
+            0: L_ANGLE@22..24 "<" [Newline("\n")] []
+            1: SLASH@24..25 "/" [] []
+            2: HTML_TAG_NAME@25..28
+              0: DIV_KW@25..28 "div" [] []
+            3: R_ANGLE@28..29 ">" [] []
+          3: HTML_ELEMENT_LIST@29..170
+            0: HTML_ELEMENT@29..170
+              0: HTML_OPENING_ELEMENT@29..36
+                0: L_ANGLE@29..32 "<" [Newline("\n"), Newline("\n")] []
+                1: HTML_TAG_NAME@32..35
+                  0: DIV_KW@32..35 "div" [] []
+                2: HTML_ATTRIBUTE_LIST@35..35
+                3: R_ANGLE@35..36 ">" [] []
+              1: HTML_ELEMENT_LIST@36..170
+                0: HTML_BOGUS_ELEMENT@36..170
+                  0: HTML_OPENING_ELEMENT@36..53
+                    0: L_ANGLE@36..39 "<" [Newline("\n"), Whitespace("\t")] []
+                    1: HTML_TAG_NAME@39..44
+                      0: SPAN_KW@39..44 "span" [] [Whitespace(" ")]
+                    2: HTML_ATTRIBUTE_LIST@44..53
+                      0: HTML_ATTRIBUTE@44..53
+                        0: HTML_ATTRIBUTE_NAME@44..47
+                          0: HTML_LITERAL@44..47 "foo" [] []
+                        1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@47..53
+                          0: EQ@47..48 "=" [] []
+                          1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@48..53
+                            0: L_CURLY@48..49 "{" [] []
+                            1: HTML_TEXT_EXPRESSION@49..52
+                              0: HTML_LITERAL@49..52 "bar" [] []
+                            2: R_CURLY@52..53 "}" [] []
+                    3: (empty)
+                  1: HTML_ELEMENT_LIST@53..53
+                  2: HTML_BOGUS_ELEMENT@53..60
+                    0: L_ANGLE@53..55 "<" [Newline("\n")] []
+                    1: SLASH@55..56 "/" [] []
+                    2: HTML_TAG_NAME@56..59
+                      0: DIV_KW@56..59 "div" [] []
+                    3: R_ANGLE@59..60 ">" [] []
+                  3: HTML_ELEMENT_LIST@60..170
+                    0: SVELTE_IF_BLOCK@60..170
+                      0: SVELTE_IF_OPENING_BLOCK@60..170
+                        0: SV_CURLY_HASH@60..64 "{#" [Newline("\n"), Newline("\n")] []
+                        1: IF_KW@64..67 "if" [] [Whitespace(" ")]
+                        2: HTML_TEXT_EXPRESSION@67..70
+                          0: HTML_LITERAL@67..70 "foo" [] []
+                        3: R_CURLY@70..71 "}" [] []
+                        4: HTML_ELEMENT_LIST@71..170
+                          0: HTML_BOGUS_ELEMENT@71..170
+                            0: HTML_BOGUS@71..105
+                              0: L_ANGLE@71..74 "<" [Newline("\n"), Whitespace("\t")] []
+                              1: HTML_COMPONENT_NAME@74..79
+                                0: HTML_COMPONENT_LITERAL@74..79 "Comp" [] [Whitespace(" ")]
+                              2: HTML_BOGUS@79..105
+                                0: HTML_ATTRIBUTE@79..88
+                                  0: HTML_ATTRIBUTE_NAME@79..82
+                                    0: HTML_LITERAL@79..82 "foo" [] []
+                                  1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@82..88
+                                    0: EQ@82..83 "=" [] []
+                                    1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@83..88
+                                      0: L_CURLY@83..84 "{" [] []
+                                      1: HTML_TEXT_EXPRESSION@84..87
+                                        0: HTML_LITERAL@84..87 "bar" [] []
+                                      2: R_CURLY@87..88 "}" [] []
+                                1: HTML_BOGUS_ELEMENT@88..105
+                                  0: SV_CURLY_SLASH@88..91 "{/" [Newline("\n")] []
+                                  1: IF_KW@91..93 "if" [] []
+                                  2: R_CURLY@93..94 "}" [] []
+                                  3: SV_CURLY_HASH@94..98 "{#" [Newline("\n"), Newline("\n")] []
+                                  4: IF_KW@98..101 "if" [] [Whitespace(" ")]
+                                  5: HTML_LITERAL@101..105 "foo}" [] []
+                            1: HTML_ELEMENT_LIST@105..170
+                              0: HTML_BOGUS_ELEMENT@105..170
+                                0: HTML_BOGUS@105..154
+                                  0: L_ANGLE@105..108 "<" [Newline("\n"), Whitespace("\t")] []
+                                  1: HTML_COMPONENT_NAME@108..113
+                                    0: HTML_COMPONENT_LITERAL@108..113 "Comp" [] [Whitespace(" ")]
+                                  2: HTML_BOGUS@113..154
+                                    0: HTML_ATTRIBUTE@113..122
+                                      0: HTML_ATTRIBUTE_NAME@113..116
+                                        0: HTML_LITERAL@113..116 "foo" [] []
+                                      1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@116..122
+                                        0: EQ@116..117 "=" [] []
+                                        1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@117..122
+                                          0: L_CURLY@117..118 "{" [] []
+                                          1: HTML_TEXT_EXPRESSION@118..121
+                                            0: HTML_LITERAL@118..121 "bar" [] []
+                                          2: R_CURLY@121..122 "}" [] []
+                                    1: HTML_BOGUS_ELEMENT@122..154
+                                      0: SV_CURLY_HASH@122..126 "{#" [Newline("\n"), Whitespace("\t")] []
+                                      1: IF_KW@126..129 "if" [] [Whitespace(" ")]
+                                      2: HTML_LITERAL@129..133 "bar}" [] []
+                                      3: L_CURLY@133..137 "{" [Newline("\n"), Whitespace("\t\t")] []
+                                      4: HTML_LITERAL@137..141 "bar}" [] []
+                                      5: SV_CURLY_SLASH@141..145 "{/" [Newline("\n"), Whitespace("\t")] []
+                                      6: IF_KW@145..147 "if" [] []
+                                      7: R_CURLY@147..148 "}" [] []
+                                      8: SV_CURLY_SLASH@148..151 "{/" [Newline("\n")] []
+                                      9: IF_KW@151..153 "if" [] []
+                                      10: R_CURLY@153..154 "}" [] []
+                                1: HTML_ELEMENT_LIST@154..170
+                                  0: HTML_ELEMENT@154..170
+                                    0: HTML_OPENING_ELEMENT@154..170
+                                      0: L_ANGLE@154..157 "<" [Newline("\n"), Newline("\n")] []
+                                      1: HTML_TAG_NAME@157..161
+                                        0: DIV_KW@157..161 "div" [] [Whitespace(" ")]
+                                      2: HTML_ATTRIBUTE_LIST@161..170
+                                        0: HTML_ATTRIBUTE@161..170
+                                          0: HTML_ATTRIBUTE_NAME@161..164
+                                            0: HTML_LITERAL@161..164 "foo" [] []
+                                          1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@164..170
+                                            0: EQ@164..165 "=" [] []
+                                            1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@165..170
+                                              0: L_CURLY@165..166 "{" [] []
+                                              1: HTML_TEXT_EXPRESSION@166..169
+                                                0: HTML_LITERAL@166..169 "bar" [] []
+                                              2: R_CURLY@169..170 "}" [] []
+                                      3: (empty)
+                                    1: HTML_ELEMENT_LIST@170..170
+                                    2: (empty)
+                      1: SVELTE_ELSE_IF_CLAUSE_LIST@170..170
+                      2: (empty)
+                      3: (empty)
+              2: (empty)
+      2: (empty)
+  3: EOF@170..170 "" [] []
+
+```
+
+## Diagnostics
+
+```
+loose-unclosed-open-tag.svelte:3:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '<'.
+  
+    1 │ <div>
+    2 │ 	<Comp foo={bar}
+  > 3 │ </div>
+      │ ^
+    4 │ 
+    5 │ <div>
+  
+  i Expected an attribute here.
+  
+    1 │ <div>
+    2 │ 	<Comp foo={bar}
+  > 3 │ </div>
+      │ ^
+    4 │ 
+    5 │ <div>
+  
+loose-unclosed-open-tag.svelte:7:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '<'.
+  
+    5 │ <div>
+    6 │ 	<span foo={bar}
+  > 7 │ </div>
+      │ ^
+    8 │ 
+    9 │ {#if foo}
+  
+  i Expected an attribute here.
+  
+    5 │ <div>
+    6 │ 	<span foo={bar}
+  > 7 │ </div>
+      │ ^
+    8 │ 
+    9 │ {#if foo}
+  
+loose-unclosed-open-tag.svelte:11:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '{/if}
+    
+    {#if foo}'.
+  
+     9 │ {#if foo}
+    10 │ 	<Comp foo={bar}
+  > 11 │ {/if}
+       │ ^^^^^
+  > 12 │ 
+  > 13 │ {#if foo}
+       │ ^^^^^^^^^
+    14 │ 	<Comp foo={bar}
+    15 │ 	{#if bar}
+  
+  i Expected an attribute here.
+  
+     9 │ {#if foo}
+    10 │ 	<Comp foo={bar}
+  > 11 │ {/if}
+       │ ^^^^^
+  > 12 │ 
+  > 13 │ {#if foo}
+       │ ^^^^^^^^^
+    14 │ 	<Comp foo={bar}
+    15 │ 	{#if bar}
+  
+loose-unclosed-open-tag.svelte:14:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '<'.
+  
+    13 │ {#if foo}
+  > 14 │ 	<Comp foo={bar}
+       │ 	^
+    15 │ 	{#if bar}
+    16 │ 		{bar}
+  
+  i Expected an attribute here.
+  
+    13 │ {#if foo}
+  > 14 │ 	<Comp foo={bar}
+       │ 	^
+    15 │ 	{#if bar}
+    16 │ 		{bar}
+  
+loose-unclosed-open-tag.svelte:15:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '{#if bar}
+    		{bar}
+    	{/if}
+    {/if}'.
+  
+    13 │ {#if foo}
+    14 │ 	<Comp foo={bar}
+  > 15 │ 	{#if bar}
+       │ 	^^^^^^^^^
+  > 16 │ 		{bar}
+  > 17 │ 	{/if}
+  > 18 │ {/if}
+       │ ^^^^^
+    19 │ 
+    20 │ <div foo={bar}
+  
+  i Expected an attribute here.
+  
+    13 │ {#if foo}
+    14 │ 	<Comp foo={bar}
+  > 15 │ 	{#if bar}
+       │ 	^^^^^^^^^
+  > 16 │ 		{bar}
+  > 17 │ 	{/if}
+  > 18 │ {/if}
+       │ ^^^^^
+    19 │ 
+    20 │ <div foo={bar}
+  
+loose-unclosed-open-tag.svelte:20:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an attribute but instead found '<'.
+  
+    18 │ {/if}
+    19 │ 
+  > 20 │ <div foo={bar}
+       │ ^
+  
+  i Expected an attribute here.
+  
+    18 │ {/if}
+    19 │ 
+  > 20 │ <div foo={bar}
+       │ ^
+  
+loose-unclosed-open-tag.svelte:20:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `>` but instead the file ends
+  
+    18 │ {/if}
+    19 │ 
+  > 20 │ <div foo={bar}
+       │               
+  
+  i the file ends here
+  
+    18 │ {/if}
+    19 │ 
+  > 20 │ <div foo={bar}
+       │               
+  
+```

@@ -1,0 +1,244 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#each x as { y = 'z' }}{/each}
+
+{#each x as { y = '{' }}{/each}
+
+{#each x as { y = ']' }}{/each}
+
+{#each x as { y = `${`"`}` }}{/each}
+
+{#each x as { y = `${`John`}` }}{/each}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                each_token: EACH_KW@2..6 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@6..9 " x " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@9..12 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@12..23 "{ y = 'z' }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@23..24 "}" [] [],
+            },
+            children: HtmlElementList [],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@24..26 "{/" [] [],
+                each_token: EACH_KW@26..30 "each" [] [],
+                r_curly_token: R_CURLY@30..31 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@31..35 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@35..39 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@39..42 " x " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@42..45 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@45..56 "{ y = '{' }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@56..57 "}" [] [],
+            },
+            children: HtmlElementList [],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@57..59 "{/" [] [],
+                each_token: EACH_KW@59..63 "each" [] [],
+                r_curly_token: R_CURLY@63..64 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@64..68 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@68..72 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@72..75 " x " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@75..78 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@78..89 "{ y = ']' }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@89..90 "}" [] [],
+            },
+            children: HtmlElementList [],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@90..92 "{/" [] [],
+                each_token: EACH_KW@92..96 "each" [] [],
+                r_curly_token: R_CURLY@96..97 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@97..101 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@101..105 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@105..108 " x " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@108..111 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@111..127 "{ y = `${`\"`}` }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@127..128 "}" [] [],
+            },
+            children: HtmlElementList [],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@128..130 "{/" [] [],
+                each_token: EACH_KW@130..134 "each" [] [],
+                r_curly_token: R_CURLY@134..135 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@135..139 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@139..143 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@143..146 " x " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@146..149 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@149..168 "{ y = `${`John`}` }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@168..169 "}" [] [],
+            },
+            children: HtmlElementList [],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@169..171 "{/" [] [],
+                each_token: EACH_KW@171..175 "each" [] [],
+                r_curly_token: R_CURLY@175..176 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@176..177 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..177
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..176
+    0: SVELTE_EACH_BLOCK@0..31
+      0: SVELTE_EACH_OPENING_BLOCK@0..24
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: EACH_KW@2..6 "each" [] []
+        2: HTML_TEXT_EXPRESSION@6..9
+          0: HTML_LITERAL@6..9 " x " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@9..23
+          0: AS_KW@9..12 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@12..23
+            0: HTML_LITERAL@12..23 "{ y = 'z' }" [] []
+        4: R_CURLY@23..24 "}" [] []
+      1: HTML_ELEMENT_LIST@24..24
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@24..31
+        0: SV_CURLY_SLASH@24..26 "{/" [] []
+        1: EACH_KW@26..30 "each" [] []
+        2: R_CURLY@30..31 "}" [] []
+    1: SVELTE_EACH_BLOCK@31..64
+      0: SVELTE_EACH_OPENING_BLOCK@31..57
+        0: SV_CURLY_HASH@31..35 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@35..39 "each" [] []
+        2: HTML_TEXT_EXPRESSION@39..42
+          0: HTML_LITERAL@39..42 " x " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@42..56
+          0: AS_KW@42..45 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@45..56
+            0: HTML_LITERAL@45..56 "{ y = '{' }" [] []
+        4: R_CURLY@56..57 "}" [] []
+      1: HTML_ELEMENT_LIST@57..57
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@57..64
+        0: SV_CURLY_SLASH@57..59 "{/" [] []
+        1: EACH_KW@59..63 "each" [] []
+        2: R_CURLY@63..64 "}" [] []
+    2: SVELTE_EACH_BLOCK@64..97
+      0: SVELTE_EACH_OPENING_BLOCK@64..90
+        0: SV_CURLY_HASH@64..68 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@68..72 "each" [] []
+        2: HTML_TEXT_EXPRESSION@72..75
+          0: HTML_LITERAL@72..75 " x " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@75..89
+          0: AS_KW@75..78 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@78..89
+            0: HTML_LITERAL@78..89 "{ y = ']' }" [] []
+        4: R_CURLY@89..90 "}" [] []
+      1: HTML_ELEMENT_LIST@90..90
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@90..97
+        0: SV_CURLY_SLASH@90..92 "{/" [] []
+        1: EACH_KW@92..96 "each" [] []
+        2: R_CURLY@96..97 "}" [] []
+    3: SVELTE_EACH_BLOCK@97..135
+      0: SVELTE_EACH_OPENING_BLOCK@97..128
+        0: SV_CURLY_HASH@97..101 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@101..105 "each" [] []
+        2: HTML_TEXT_EXPRESSION@105..108
+          0: HTML_LITERAL@105..108 " x " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@108..127
+          0: AS_KW@108..111 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@111..127
+            0: HTML_LITERAL@111..127 "{ y = `${`\"`}` }" [] []
+        4: R_CURLY@127..128 "}" [] []
+      1: HTML_ELEMENT_LIST@128..128
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@128..135
+        0: SV_CURLY_SLASH@128..130 "{/" [] []
+        1: EACH_KW@130..134 "each" [] []
+        2: R_CURLY@134..135 "}" [] []
+    4: SVELTE_EACH_BLOCK@135..176
+      0: SVELTE_EACH_OPENING_BLOCK@135..169
+        0: SV_CURLY_HASH@135..139 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@139..143 "each" [] []
+        2: HTML_TEXT_EXPRESSION@143..146
+          0: HTML_LITERAL@143..146 " x " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@146..168
+          0: AS_KW@146..149 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@149..168
+            0: HTML_LITERAL@149..168 "{ y = `${`John`}` }" [] []
+        4: R_CURLY@168..169 "}" [] []
+      1: HTML_ELEMENT_LIST@169..169
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@169..176
+        0: SV_CURLY_SLASH@169..171 "{/" [] []
+        1: EACH_KW@171..175 "each" [] []
+        2: R_CURLY@175..176 "}" [] []
+  3: EOF@176..177 "" [Newline("\n")] []
+
+```

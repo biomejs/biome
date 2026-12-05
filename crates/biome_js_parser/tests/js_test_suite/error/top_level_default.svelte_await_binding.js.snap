@@ -1,0 +1,57 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```js
+value = fallback
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsBogusBinding {
+        items: [
+            IDENT@0..6 "value" [] [Whitespace(" ")],
+            EQ@6..8 "=" [] [Whitespace(" ")],
+            IDENT@8..16 "fallback" [] [],
+        ],
+    },
+    type_annotation: missing (optional),
+    eof_token: EOF@16..17 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..17
+  0: JS_BOGUS_BINDING@0..16
+    0: IDENT@0..6 "value" [] [Whitespace(" ")]
+    1: EQ@6..8 "=" [] [Whitespace(" ")]
+    2: IDENT@8..16 "fallback" [] []
+  1: (empty)
+  2: EOF@16..17 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+top_level_default.svelte_await_binding.js:1:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected code after the binding of this block
+  
+  > 1 │ value = fallback
+      │       ^
+    2 │ 
+  
+  i Remove the extra code.
+  
+```
