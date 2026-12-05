@@ -496,6 +496,7 @@ define_categories! {
     "lint/nursery/noZeroLengthUnit": "https://biomejs.dev/linter/rules/no-zero-length-unit",
     "lint/nursery/useAccessorPairs": "https://biomejs.dev/linter/rules/use-accessor-pairs",
     "lint/nursery/useAstroClientOnlyDirectiveValue": "https://biomejs.dev/linter/rules/use-astro-client-only-directive-value",
+    "lint/nursery/useAsyncPromiseFunction": "https://biomejs.dev/linter/rules/use-async-promise-function",
     "lint/nursery/useAtomicUpdates": "https://biomejs.dev/linter/rules/use-atomic-updates",
     "lint/nursery/useAwaitThenable": "https://biomejs.dev/linter/rules/use-await-thenable",
     "lint/nursery/useBetterDomTraversing": "https://biomejs.dev/linter/rules/use-better-dom-traversing",
