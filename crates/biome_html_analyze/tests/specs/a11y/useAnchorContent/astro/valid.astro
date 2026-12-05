@@ -22,3 +22,8 @@
 <!-- Labels supplement accessible content -->
 <a aria-label="Navigate to dashboard">Dashboard</a>
 <a title="Go to settings page">Settings</a>
+
+<!-- A slot renders the content passed in by the parent component -->
+<a href="/"><slot /></a>
+<a href="/"><slot></slot></a>
+<a href="/"><slot name="label" /></a>

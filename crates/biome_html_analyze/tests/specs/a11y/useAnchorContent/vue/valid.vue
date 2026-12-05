@@ -22,4 +22,9 @@
   <!-- Custom components may render accessible content -->
   <a><Image alt="description" /></a>
   <a><CustomIcon /></a>
+
+  <!-- A slot renders the content passed in by the parent component -->
+  <a href="/"><slot /></a>
+  <a href="/"><slot></slot></a>
+  <a href="/"><slot name="label" /></a>
 </template>
