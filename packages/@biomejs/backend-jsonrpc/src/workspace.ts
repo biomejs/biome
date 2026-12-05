@@ -2972,6 +2972,11 @@ export interface Nursery {
 	 */
 	noArrayReduce?: NoArrayReduceConfiguration;
 	/**
+	 * Prefer toReversed() over reverse().
+	 * See https://biomejs.dev/linter/rules/no-array-reverse
+	 */
+	noArrayReverse?: NoArrayReverseConfiguration;
+	/**
 	 * Disallow sorting an array only to read its smallest or largest value.
 	 * See https://biomejs.dev/linter/rules/no-array-sort-for-min-max
 	 */
@@ -6964,6 +6969,8 @@ export type NoArrayMethodsOnArgumentsConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayReduceOptions;
+export type NoArrayReverseConfiguration =
+	RulePlainConfiguration | RuleWithNoArrayReverseOptions;
 export type NoArraySortForMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithNoArraySortForMinMaxOptions;
 export type NoAstroComponentDefaultExportConfiguration =
@@ -9610,6 +9617,14 @@ export interface RuleWithNoArrayMethodsOnArgumentsOptions {
 export interface RuleWithNoArrayReduceOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayReduceOptions;
+}
+export interface RuleWithNoArrayReverseOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoArrayReverseOptions;
 }
 export interface RuleWithNoArraySortForMinMaxOptions {
 	/**
@@ -13776,6 +13791,13 @@ export type NoArgumentsCallerOrCalleeOptions = {};
 export type NoArrayDeleteOptions = {};
 export type NoArrayMethodsOnArgumentsOptions = {};
 export type NoArrayReduceOptions = {};
+export interface NoArrayReverseOptions {
+	/**
+	 * Allow `reverse()` calls whose return value isn't used, such as `array.reverse();`.
+	 * Enabled by default.
+	 */
+	allowExpressionStatement?: boolean;
+}
 export type NoArraySortForMinMaxOptions = {};
 export type NoAstroComponentDefaultExportOptions = {};
 export type NoAstroConflictingSetDirectivesOptions = {};
@@ -16488,6 +16510,7 @@ export type Category =
 	| "lint/nursery/noArrayDelete"
 	| "lint/nursery/noArrayMethodsOnArguments"
 	| "lint/nursery/noArrayReduce"
+	| "lint/nursery/noArrayReverse"
 	| "lint/nursery/noArraySortForMinMax"
 	| "lint/nursery/noAstroComponentDefaultExport"
 	| "lint/nursery/noAstroConflictingSetDirectives"
