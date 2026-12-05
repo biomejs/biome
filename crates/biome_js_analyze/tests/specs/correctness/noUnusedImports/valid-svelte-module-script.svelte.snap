@@ -1,0 +1,20 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: valid-svelte-module-script.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script module>
+import { shared } from "./shared.js";
+import { counter } from "./stores.js";
+</script>
+
+<script>
+let local = shared;
+</script>
+
+{local}{$counter}
+
+```
