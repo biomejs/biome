@@ -430,6 +430,49 @@ async fn links_an_imported_type_when_only_hover_is_enabled() -> Result<()> {
 }
 
 #[tokio::test]
+async fn links_a_type_from_a_package_without_type_declarations() -> Result<()> {
+    let source =
+        "import { Canvas } from 'plain-pkg';\nconst canvas: Canvas = new Canvas();\ncanvas;\n";
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("node_modules/plain-pkg/package.json")),
+        r#"{ "name": "plain-pkg", "main": "index.js" }"#,
+    );
+    // The workspace doesn't index the runtime file of a package, so the
+    // destination of the link is read from disk.
+    fs.insert(
+        to_utf8_file_path_buf(uri!("node_modules/plain-pkg/index.js")),
+        "export class Canvas {}\n",
+    );
+    fs.insert(to_utf8_file_path_buf(uri!("document.ts")), source);
+    let mut client = TestClient::start(
+        ServerFactory::new_with_fs(Arc::new(fs)),
+        client_capabilities(true, vec![MarkupKind::Markdown]),
+        settings_with_hover(true),
+    )
+    .await?;
+    client.server.load_configuration().await?;
+
+    client
+        .server
+        .open_named_document(source, uri!("document.ts"), "typescript")
+        .await?;
+
+    assert_eq!(
+        content(client.hover(uri!("document.ts"), position(2, 2)).await?),
+        (
+            MarkupKind::Markdown,
+            format!(
+                "```ts\nconst canvas: Canvas\n```\n\nType: [Canvas]({}#L1,14)",
+                uri!("node_modules/plain-pkg/index.js").as_str()
+            )
+        )
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
 async fn escapes_the_markdown_of_the_type_link() -> Result<()> {
     let mut client = TestClient::start(
         ServerFactory::default(),
