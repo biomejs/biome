@@ -49,6 +49,8 @@ use biome_css_parser::parse_css_with_offset_and_cache;
 #[cfg(feature = "js_embeds")]
 use biome_css_syntax::CssLanguage;
 #[cfg(feature = "js_embeds")]
+use biome_formatter::CstFormatContext;
+#[cfg(feature = "js_embeds")]
 use biome_formatter::rowan::FormatElement;
 use biome_formatter::rowan::Printed;
 #[cfg(feature = "js_embeds")]
@@ -62,6 +64,12 @@ use biome_fs::BiomePath;
 use biome_graphql_parser::parse_graphql_with_offset_and_cache;
 #[cfg(all(feature = "js_embeds", feature = "lang_graphql"))]
 use biome_graphql_syntax::GraphqlLanguage;
+#[cfg(feature = "js_embeds")]
+use biome_html_formatter::HtmlFormatLanguage;
+#[cfg(feature = "js_embeds")]
+use biome_html_parser::parse_html_with_offset_and_cache;
+#[cfg(feature = "js_embeds")]
+use biome_html_syntax::HtmlLanguage;
 #[cfg(feature = "js_embeds")]
 use biome_js_analyze::analyze_with_snippets;
 use biome_js_analyze::utils::rename::{RenameError, RenameSymbolExtensions};
@@ -900,6 +908,14 @@ fn tag_expression_to_template_tag(tag: AnyJsExpression) -> Option<TemplateTagKin
                 name.value_token().ok()?.token_text_trimmed(),
             ))
         }
+        AnyJsExpression::JsParenthesizedExpression(parenthesized) => {
+            let expression = parenthesized.expression().ok()?.omit_parentheses();
+            let ident = expression.as_js_identifier_expression()?;
+            let name = ident.name().ok()?;
+            Some(TemplateTagKind::ParenthesizedIdentifier(
+                name.value_token().ok()?.token_text_trimmed(),
+            ))
+        }
         // styled.div``
         AnyJsExpression::JsStaticMemberExpression(member) => {
             let object = match member.object().ok()? {
@@ -928,7 +944,9 @@ fn tag_expression_to_template_tag(tag: AnyJsExpression) -> Option<TemplateTagKin
             .filter(|tag| match tag {
                 TemplateTagKind::MemberExpression { object: name, .. }
                 | TemplateTagKind::CallExpression { callee: name } => name.text() == "styled",
-                TemplateTagKind::Identifier(_) => false,
+                TemplateTagKind::Identifier(_) | TemplateTagKind::ParenthesizedIdentifier(_) => {
+                    false
+                }
             }),
             // styled(Component)``
             _ => call_expression_to_template_tag(&call),
@@ -962,12 +980,9 @@ fn parse_js_matched_embed(
     settings: &SettingsWithEditor,
 ) -> Option<(AnyParse, EmbedContent, DocumentFileSource)> {
     let content = candidate.content();
-    let metavariables: Vec<TextRange> = match candidate {
-        EmbedCandidate::TaggedTemplate { interpolations, .. } => interpolations
-            .iter()
-            .map(|range| *range - content.content_offset)
-            .collect(),
-        EmbedCandidate::JsxStyleAttribute { .. } => Vec::new(),
+    let interpolations = match candidate {
+        EmbedCandidate::TaggedTemplate { interpolations, .. } => interpolations.as_slice(),
+        EmbedCandidate::JsxStyleAttribute { .. } => &[],
     };
 
     match embed_match.guest {
@@ -980,6 +995,10 @@ fn parse_js_matched_embed(
             let file_source =
                 DocumentFileSource::Css(CssFileSource::css().with_embedding_kind(embedding_kind));
             let options = settings.parse_options::<CssLanguage>(biome_path, &file_source);
+            let metavariables: Vec<_> = interpolations
+                .iter()
+                .map(|range| *range - content.content_offset)
+                .collect();
             let parse = parse_css_with_offset_and_cache(
                 content.text.text(),
                 file_source.to_css_file_source().unwrap_or_default(),
@@ -995,7 +1014,7 @@ fn parse_js_matched_embed(
         #[cfg(feature = "lang_graphql")]
         GuestLanguage::GraphQL => {
             // The GraphQL parser doesn't lex interpolations as metavariables.
-            if !metavariables.is_empty() {
+            if !interpolations.is_empty() {
                 return None;
             }
 
@@ -1007,6 +1026,46 @@ fn parse_js_matched_embed(
             );
 
             Some((parse.into(), content, file_source))
+        }
+        GuestLanguage::Html => {
+            let text = content.text.text();
+            let markup = text.trim_ascii_start();
+            // JavaScript escapes and interpolations can change the markup seen by the HTML parser.
+            if !interpolations.is_empty() || text.contains('\\') || markup.is_empty() {
+                return None;
+            }
+
+            let file_source = embed_match.guest.into();
+            let options = settings.parse_options::<HtmlLanguage>(biome_path, &file_source);
+            let content_offset =
+                content.content_offset + (TextSize::of(text) - TextSize::of(markup));
+            let markup = markup.trim_ascii_end();
+            let content_range = TextRange::at(content_offset, TextSize::of(markup));
+            let parse = parse_html_with_offset_and_cache(markup, content_offset, cache, options);
+            if parse.has_errors() {
+                return None;
+            }
+
+            // The HTML formatter can defer root trailing comments past the closing backtick.
+            let eof = parse.syntax().inner().last_token()?;
+            if eof.has_leading_comments()
+                || eof
+                    .prev_token()
+                    .is_some_and(|token| token.has_trailing_comments())
+            {
+                return None;
+            }
+
+            Some((
+                parse.into(),
+                EmbedContent {
+                    text: content.text.slice(content_range - content.content_offset),
+                    content_range,
+                    content_offset,
+                    ..content
+                },
+                file_source,
+            ))
         }
     }
 }
@@ -1873,7 +1932,13 @@ fn format_embedded(
         // tags for chunks that were actually parsed as embedded languages.
         let snippets: FxHashMap<TextRange, super::ParsedSnippetOrigin> = embedded_nodes
             .into_iter()
-            .map(|snippet| (snippet.content_range(), snippet))
+            .map(|snippet| {
+                let range = match snippet.file_source(&workspace_db) {
+                    Some(DocumentFileSource::Html(_)) => snippet.element_range(),
+                    _ => snippet.content_range(),
+                };
+                (range, snippet)
+            })
             .collect();
         let mut formatted = format_node(options, &tree, snippets.keys().copied().collect())?;
 
@@ -1884,6 +1949,7 @@ fn format_embedded(
         let embedded_formatter = EmbeddedSnippetFormatter {
             biome_path,
             settings,
+            host: &tree,
             workspace_db: &workspace_db,
             host_contents,
             host_ranges,
@@ -1920,6 +1986,7 @@ fn format_embedded(
 struct EmbeddedSnippetFormatter<'a, 'settings> {
     biome_path: &'a BiomePath,
     settings: &'a SettingsWithEditor<'settings>,
+    host: &'a JsSyntaxNode,
     workspace_db: &'a WorkspaceDb,
     snippets: FxHashMap<TextRange, super::ParsedSnippetOrigin>,
     /// The content the JavaScript formatter wrote for each embedded element,
@@ -1975,6 +2042,9 @@ impl EmbeddedSnippetFormatter<'_, '_> {
                     .ok()?
                     .into_document()
             }
+            DocumentFileSource::Html(_) => {
+                return self.format_html_snippet(range, snippet, &snippet_file_source);
+            }
             _ => return None,
         };
 
@@ -1987,6 +2057,57 @@ impl EmbeddedSnippetFormatter<'_, '_> {
             FormatElement::Tag(Tag::EndIndent),
             FormatElement::Line(LineMode::Hard),
         ]))
+    }
+
+    fn format_html_snippet(
+        &self,
+        range: TextRange,
+        snippet: &super::ParsedSnippetOrigin,
+        file_source: &DocumentFileSource,
+    ) -> Option<Document> {
+        let options = super::html::resolve_format_options(
+            self.biome_path,
+            file_source,
+            self.settings,
+            self.workspace_db,
+        )
+        .with_trailing_newline(TrailingNewline::from(false));
+        let node = snippet
+            .parsed_origin()
+            .parse(self.workspace_db)
+            .embedded_syntax::<HtmlLanguage>();
+        let formatted = biome_formatter::format_node_with_offset(
+            &node,
+            HtmlFormatLanguage::new(options),
+            false,
+        )
+        .ok()?;
+        let root = node.inner();
+        let comments = formatted.context().comments();
+        if comments.is_suppressed(root) || comments.is_global_suppressed(root) {
+            return None;
+        }
+
+        // The host owns the fragment's edge whitespace, which can separate it from adjacent text.
+        let token = self.host.token_at_offset(range.start()).right_biased()?;
+        let text = token.text();
+        let leading = html_template_boundary(text.chars());
+        let trailing = html_template_boundary(text.chars().rev());
+
+        Some(Document::new(
+            [
+                Some(FormatElement::Tag(Tag::StartIndent)),
+                leading,
+                Some(FormatElement::Interned(Interned::new(
+                    formatted.into_document().into_elements(),
+                ))),
+                Some(FormatElement::Tag(Tag::EndIndent)),
+                trailing,
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        ))
     }
 
     /// Returns the ranges of the interpolations of the template at `range`,
@@ -2025,6 +2146,17 @@ impl EmbeddedSnippetFormatter<'_, '_> {
         let mut document = Document::new(content.to_vec());
         document.replace_embedded(&mut |range, _| self.format(range));
         Some(document)
+    }
+}
+
+#[cfg(feature = "js_embeds")]
+fn html_template_boundary(chars: impl Iterator<Item = char>) -> Option<FormatElement> {
+    let mut whitespace = chars.take_while(char::is_ascii_whitespace).peekable();
+    whitespace.peek()?;
+    if whitespace.any(|character| matches!(character, '\n' | '\r')) {
+        Some(FormatElement::Line(LineMode::Hard))
+    } else {
+        Some(FormatElement::Space)
     }
 }
 
