@@ -1,4 +1,4 @@
-use crate::JsRuleAction;
+use crate::{JsRuleAction, utils::regex::UnicodeModeCompatibility};
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -146,6 +146,12 @@ impl Rule for NoMisleadingCharacterClass {
             return None;
         }
         let node = ctx.query();
+        let (pattern, _) = node.decompose().ok()?;
+        if UnicodeModeCompatibility::from_pattern(pattern.text())
+            == UnicodeModeCompatibility::Invalid
+        {
+            return None;
+        }
         let prev_token = node.value_token().ok()?;
         let text = prev_token.text_trimmed();
         let next_token = JsSyntaxToken::new_detached(
