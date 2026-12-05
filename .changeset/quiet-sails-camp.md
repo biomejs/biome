@@ -2,9 +2,8 @@
 "@biomejs/biome": patch
 ---
 
-Fixed `--write` and the editor's fix-all action for Vue, Svelte, and Astro components with `html.experimentalFullSupportEnabled`, as part of [#13384](https://github.com/biomejs/biome/issues/13384). A `biome-ignore` comment in the template hid the diagnostics of the expressions it covers, but Biome still applied their fixes and then reported the comment as unused. Biome now leaves the ignored code unchanged:
+Improved code fixes applied in bulk, with `--write` in the CLI and the fix-all action in editors:
 
-```svelte
-<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->
-<p>{`text`}</p>
-```
+- Biome no longer fixes code that a `biome-ignore` comment covers, in Vue, Svelte, and Astro files when Full Support is enabled, and in code embedded in JavaScript and Markdown files.
+- Rules that read the whole component, such as [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) and [`useConst`](https://biomejs.dev/linter/rules/use-const/), now apply all their fixes in one run, in Vue, Svelte, and Astro files when Full Support is enabled.
+- Biome now writes back the fixes of Vue directive values, such as `@click="let a = 1; alert(a)"`, when Full Support is enabled. It leaves a value unchanged when a fix would put the value's own quote inside it.
