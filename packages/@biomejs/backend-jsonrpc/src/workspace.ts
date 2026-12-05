@@ -118,12 +118,7 @@ export interface Configuration {
 export type BiomePath = string;
 export type ProjectKey = number;
 export type FeatureKind =
-	| "format"
-	| "lint"
-	| "search"
-	| "assist"
-	| "debug"
-	| "htmlFullSupport";
+	"format" | "lint" | "search" | "assist" | "debug" | "htmlFullSupport";
 export type Schema = string;
 export interface AssistConfiguration {
 	/**
@@ -1828,44 +1823,32 @@ export interface PluginWithOptions {
 	resolutionKind?: PluginResolvePath;
 }
 export type NoDuplicateClassesConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithNoDuplicateClassesOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithNoDuplicateClassesOptions;
 export type OrganizeImportsConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithOrganizeImportsOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithOrganizeImportsOptions;
 export type UseGraphqlSortedArgumentsConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseGraphqlSortedArgumentsOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseGraphqlSortedArgumentsOptions;
 export type UseGraphqlSortedDefinitionsConfiguration =
 	| RuleAssistPlainConfiguration
 	| RuleAssistWithUseGraphqlSortedDefinitionsOptions;
 export type UseGraphqlSortedVariablesConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseGraphqlSortedVariablesOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseGraphqlSortedVariablesOptions;
 export type UseSortedAttributesConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedAttributesOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedAttributesOptions;
 export type UseSortedEnumMembersConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedEnumMembersOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedEnumMembersOptions;
 export type UseSortedInterfaceMembersConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedInterfaceMembersOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedInterfaceMembersOptions;
 export type UseSortedKeysConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedKeysOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedKeysOptions;
 export type UseSortedPackageJsonConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedPackageJsonOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedPackageJsonOptions;
 export type UseSortedPropertiesConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedPropertiesOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedPropertiesOptions;
 export type UseSortedSelectionSetConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedSelectionSetOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedSelectionSetOptions;
 export type UseSortedTypeFieldsConfiguration =
-	| RuleAssistPlainConfiguration
-	| RuleAssistWithUseSortedTypeFieldsOptions;
+	RuleAssistPlainConfiguration | RuleAssistWithUseSortedTypeFieldsOptions;
 export type GroupPlainConfiguration = "off" | "on" | "info" | "warn" | "error";
 /**
  * Configures all rules in one lint group.
@@ -6453,1629 +6436,1092 @@ export interface RuleAssistWithUseSortedTypeFieldsOptions {
 	options: UseSortedTypeFieldsOptions;
 }
 export type NoAccessKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAccessKeyOptions;
+	RulePlainConfiguration | RuleWithNoAccessKeyOptions;
 export type NoAmbiguousAnchorTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAmbiguousAnchorTextOptions;
+	RulePlainConfiguration | RuleWithNoAmbiguousAnchorTextOptions;
 export type NoAriaHiddenOnFocusableConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAriaHiddenOnFocusableOptions;
+	RulePlainConfiguration | RuleWithNoAriaHiddenOnFocusableOptions;
 export type NoAriaUnsupportedElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAriaUnsupportedElementsOptions;
+	RulePlainConfiguration | RuleWithNoAriaUnsupportedElementsOptions;
 export type NoAutofocusConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAutofocusOptions;
+	RulePlainConfiguration | RuleWithNoAutofocusOptions;
 export type NoDistractingElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDistractingElementsOptions;
+	RulePlainConfiguration | RuleWithNoDistractingElementsOptions;
 export type NoHeaderScopeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoHeaderScopeOptions;
+	RulePlainConfiguration | RuleWithNoHeaderScopeOptions;
 export type NoInteractiveElementToNoninteractiveRoleConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoInteractiveElementToNoninteractiveRoleOptions;
 export type NoLabelWithoutControlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLabelWithoutControlOptions;
+	RulePlainConfiguration | RuleWithNoLabelWithoutControlOptions;
 export type NoNoninteractiveElementInteractionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNoninteractiveElementInteractionsOptions;
+	RulePlainConfiguration | RuleWithNoNoninteractiveElementInteractionsOptions;
 export type NoNoninteractiveElementToInteractiveRoleConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoNoninteractiveElementToInteractiveRoleOptions;
 export type NoNoninteractiveTabindexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNoninteractiveTabindexOptions;
+	RulePlainConfiguration | RuleWithNoNoninteractiveTabindexOptions;
 export type NoPositiveTabindexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPositiveTabindexOptions;
+	RulePlainConfiguration | RuleWithNoPositiveTabindexOptions;
 export type NoRedundantAltConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedundantAltOptions;
+	RulePlainConfiguration | RuleWithNoRedundantAltOptions;
 export type NoRedundantRolesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedundantRolesOptions;
+	RulePlainConfiguration | RuleWithNoRedundantRolesOptions;
 export type NoStaticElementInteractionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoStaticElementInteractionsOptions;
+	RulePlainConfiguration | RuleWithNoStaticElementInteractionsOptions;
 export type NoSvgWithoutTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvgWithoutTitleOptions;
+	RulePlainConfiguration | RuleWithNoSvgWithoutTitleOptions;
 export type UseAltTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAltTextOptions;
+	RulePlainConfiguration | RuleWithUseAltTextOptions;
 export type UseAnchorContentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAnchorContentOptions;
+	RulePlainConfiguration | RuleWithUseAnchorContentOptions;
 export type UseAriaActivedescendantWithTabindexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAriaActivedescendantWithTabindexOptions;
+	RulePlainConfiguration | RuleWithUseAriaActivedescendantWithTabindexOptions;
 export type UseAriaPropsForRoleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAriaPropsForRoleOptions;
+	RulePlainConfiguration | RuleWithUseAriaPropsForRoleOptions;
 export type UseAriaPropsSupportedByRoleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAriaPropsSupportedByRoleOptions;
+	RulePlainConfiguration | RuleWithUseAriaPropsSupportedByRoleOptions;
 export type UseButtonTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseButtonTypeOptions;
+	RulePlainConfiguration | RuleWithUseButtonTypeOptions;
 export type UseFocusableInteractiveConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFocusableInteractiveOptions;
+	RulePlainConfiguration | RuleWithUseFocusableInteractiveOptions;
 export type UseGenericFontNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGenericFontNamesOptions;
+	RulePlainConfiguration | RuleWithUseGenericFontNamesOptions;
 export type UseHeadingContentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseHeadingContentOptions;
+	RulePlainConfiguration | RuleWithUseHeadingContentOptions;
 export type UseHtmlLangConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseHtmlLangOptions;
+	RulePlainConfiguration | RuleWithUseHtmlLangOptions;
 export type UseIframeTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIframeTitleOptions;
+	RulePlainConfiguration | RuleWithUseIframeTitleOptions;
 export type UseKeyWithClickEventsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseKeyWithClickEventsOptions;
+	RulePlainConfiguration | RuleWithUseKeyWithClickEventsOptions;
 export type UseKeyWithMouseEventsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseKeyWithMouseEventsOptions;
+	RulePlainConfiguration | RuleWithUseKeyWithMouseEventsOptions;
 export type UseMediaCaptionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMediaCaptionOptions;
+	RulePlainConfiguration | RuleWithUseMediaCaptionOptions;
 export type UseSemanticElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSemanticElementsOptions;
+	RulePlainConfiguration | RuleWithUseSemanticElementsOptions;
 export type UseValidAnchorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidAnchorOptions;
+	RulePlainConfiguration | RuleWithUseValidAnchorOptions;
 export type UseValidAriaPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidAriaPropsOptions;
+	RulePlainConfiguration | RuleWithUseValidAriaPropsOptions;
 export type UseValidAriaRoleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidAriaRoleOptions;
+	RulePlainConfiguration | RuleWithUseValidAriaRoleOptions;
 export type UseValidAriaValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidAriaValuesOptions;
+	RulePlainConfiguration | RuleWithUseValidAriaValuesOptions;
 export type UseValidAutocompleteConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidAutocompleteOptions;
+	RulePlainConfiguration | RuleWithUseValidAutocompleteOptions;
 export type UseValidLangConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidLangOptions;
+	RulePlainConfiguration | RuleWithUseValidLangOptions;
 export type NoAdjacentSpacesInRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAdjacentSpacesInRegexOptions;
+	RulePlainConfiguration | RuleWithNoAdjacentSpacesInRegexOptions;
 export type NoArgumentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArgumentsOptions;
+	RulePlainConfiguration | RuleWithNoArgumentsOptions;
 export type NoBannedTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBannedTypesOptions;
+	RulePlainConfiguration | RuleWithNoBannedTypesOptions;
 export type NoCommaOperatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCommaOperatorOptions;
+	RulePlainConfiguration | RuleWithNoCommaOperatorOptions;
 export type NoDivRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDivRegexOptions;
+	RulePlainConfiguration | RuleWithNoDivRegexOptions;
 export type NoEmptyTypeParametersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyTypeParametersOptions;
+	RulePlainConfiguration | RuleWithNoEmptyTypeParametersOptions;
 export type NoExcessiveCognitiveComplexityConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveCognitiveComplexityOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveCognitiveComplexityOptions;
 export type NoExcessiveLinesPerFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveLinesPerFunctionOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveLinesPerFunctionOptions;
 export type NoExcessiveNestedCallbacksConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveNestedCallbacksOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveNestedCallbacksOptions;
 export type NoExcessiveNestedTestSuitesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveNestedTestSuitesOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveNestedTestSuitesOptions;
 export type NoExcessiveSelectorClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveSelectorClassesOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveSelectorClassesOptions;
 export type NoExtraBooleanCastConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExtraBooleanCastOptions;
+	RulePlainConfiguration | RuleWithNoExtraBooleanCastOptions;
 export type NoFlatMapIdentityConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoFlatMapIdentityOptions;
+	RulePlainConfiguration | RuleWithNoFlatMapIdentityOptions;
 export type NoForEachConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoForEachOptions;
+	RulePlainConfiguration | RuleWithNoForEachOptions;
 export type NoImplicitCoercionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImplicitCoercionsOptions;
+	RulePlainConfiguration | RuleWithNoImplicitCoercionsOptions;
 export type NoImportantStylesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImportantStylesOptions;
+	RulePlainConfiguration | RuleWithNoImportantStylesOptions;
 export type NoPlaywrightUselessAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightUselessAwaitOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightUselessAwaitOptions;
 export type NoRedundantDefaultExportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedundantDefaultExportOptions;
+	RulePlainConfiguration | RuleWithNoRedundantDefaultExportOptions;
 export type NoStaticOnlyClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoStaticOnlyClassOptions;
+	RulePlainConfiguration | RuleWithNoStaticOnlyClassOptions;
 export type NoThisInStaticConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoThisInStaticOptions;
+	RulePlainConfiguration | RuleWithNoThisInStaticOptions;
 export type NoUnnecessaryTemplateExpressionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnnecessaryTemplateExpressionOptions;
+	RulePlainConfiguration | RuleWithNoUnnecessaryTemplateExpressionOptions;
 export type NoUselessCatchConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessCatchOptions;
+	RulePlainConfiguration | RuleWithNoUselessCatchOptions;
 export type NoUselessCatchBindingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessCatchBindingOptions;
+	RulePlainConfiguration | RuleWithNoUselessCatchBindingOptions;
 export type NoUselessConstructorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessConstructorOptions;
+	RulePlainConfiguration | RuleWithNoUselessConstructorOptions;
 export type NoUselessContinueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessContinueOptions;
+	RulePlainConfiguration | RuleWithNoUselessContinueOptions;
 export type NoUselessEmptyExportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessEmptyExportOptions;
+	RulePlainConfiguration | RuleWithNoUselessEmptyExportOptions;
 export type NoUselessEscapeInRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessEscapeInRegexOptions;
+	RulePlainConfiguration | RuleWithNoUselessEscapeInRegexOptions;
 export type NoUselessFragmentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessFragmentsOptions;
+	RulePlainConfiguration | RuleWithNoUselessFragmentsOptions;
 export type NoUselessLabelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessLabelOptions;
+	RulePlainConfiguration | RuleWithNoUselessLabelOptions;
 export type NoUselessLoneBlockStatementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessLoneBlockStatementsOptions;
+	RulePlainConfiguration | RuleWithNoUselessLoneBlockStatementsOptions;
 export type NoUselessRenameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessRenameOptions;
+	RulePlainConfiguration | RuleWithNoUselessRenameOptions;
 export type NoUselessReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessReturnOptions;
+	RulePlainConfiguration | RuleWithNoUselessReturnOptions;
 export type NoUselessStringConcatConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessStringConcatOptions;
+	RulePlainConfiguration | RuleWithNoUselessStringConcatOptions;
 export type NoUselessStringRawConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessStringRawOptions;
+	RulePlainConfiguration | RuleWithNoUselessStringRawOptions;
 export type NoUselessSwitchCaseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessSwitchCaseOptions;
+	RulePlainConfiguration | RuleWithNoUselessSwitchCaseOptions;
 export type NoUselessTernaryConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessTernaryOptions;
+	RulePlainConfiguration | RuleWithNoUselessTernaryOptions;
 export type NoUselessThisAliasConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessThisAliasOptions;
+	RulePlainConfiguration | RuleWithNoUselessThisAliasOptions;
 export type NoUselessTypeConstraintConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessTypeConstraintOptions;
+	RulePlainConfiguration | RuleWithNoUselessTypeConstraintOptions;
 export type NoUselessUndefinedConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessUndefinedOptions;
+	RulePlainConfiguration | RuleWithNoUselessUndefinedOptions;
 export type NoUselessUndefinedInitializationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessUndefinedInitializationOptions;
+	RulePlainConfiguration | RuleWithNoUselessUndefinedInitializationOptions;
 export type NoVoidConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVoidOptions;
+	RulePlainConfiguration | RuleWithNoVoidOptions;
 export type UseArrayFindConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseArrayFindOptions;
+	RulePlainConfiguration | RuleWithUseArrayFindOptions;
 export type UseArraySomeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseArraySomeOptions;
+	RulePlainConfiguration | RuleWithUseArraySomeOptions;
 export type UseArrowFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseArrowFunctionOptions;
+	RulePlainConfiguration | RuleWithUseArrowFunctionOptions;
 export type UseDateNowConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDateNowOptions;
+	RulePlainConfiguration | RuleWithUseDateNowOptions;
 export type UseFlatMapConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFlatMapOptions;
+	RulePlainConfiguration | RuleWithUseFlatMapOptions;
 export type UseIndexOfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIndexOfOptions;
+	RulePlainConfiguration | RuleWithUseIndexOfOptions;
 export type UseLiteralKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLiteralKeysOptions;
+	RulePlainConfiguration | RuleWithUseLiteralKeysOptions;
 export type UseMathMinMaxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMathMinMaxOptions;
+	RulePlainConfiguration | RuleWithUseMathMinMaxOptions;
 export type UseMaxParamsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMaxParamsOptions;
+	RulePlainConfiguration | RuleWithUseMaxParamsOptions;
 export type UseNumericLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNumericLiteralsOptions;
+	RulePlainConfiguration | RuleWithUseNumericLiteralsOptions;
 export type UseOptionalChainConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseOptionalChainOptions;
+	RulePlainConfiguration | RuleWithUseOptionalChainOptions;
 export type UseRegexLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseRegexLiteralsOptions;
+	RulePlainConfiguration | RuleWithUseRegexLiteralsOptions;
 export type UseRegexpTestConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseRegexpTestOptions;
+	RulePlainConfiguration | RuleWithUseRegexpTestOptions;
 export type UseSimpleNumberKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSimpleNumberKeysOptions;
+	RulePlainConfiguration | RuleWithUseSimpleNumberKeysOptions;
 export type UseSimplifiedLogicExpressionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSimplifiedLogicExpressionOptions;
+	RulePlainConfiguration | RuleWithUseSimplifiedLogicExpressionOptions;
 export type UseWhileConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseWhileOptions;
+	RulePlainConfiguration | RuleWithUseWhileOptions;
 export type NoBeforeInteractiveScriptOutsideDocumentConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoBeforeInteractiveScriptOutsideDocumentOptions;
 export type NoChildrenPropConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoChildrenPropOptions;
+	RulePlainConfiguration | RuleWithNoChildrenPropOptions;
 export type NoComponentHookFactoriesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoComponentHookFactoriesOptions;
+	RulePlainConfiguration | RuleWithNoComponentHookFactoriesOptions;
 export type NoConstAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstAssignOptions;
+	RulePlainConfiguration | RuleWithNoConstAssignOptions;
 export type NoConstantConditionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstantConditionOptions;
+	RulePlainConfiguration | RuleWithNoConstantConditionOptions;
 export type NoConstantMathMinMaxClampConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstantMathMinMaxClampOptions;
+	RulePlainConfiguration | RuleWithNoConstantMathMinMaxClampOptions;
 export type NoConstructorReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstructorReturnOptions;
+	RulePlainConfiguration | RuleWithNoConstructorReturnOptions;
 export type NoDuplicateArgumentNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateArgumentNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateArgumentNamesOptions;
 export type NoDuplicateAttributesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateAttributesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateAttributesOptions;
 export type NoDuplicateEnumValueNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateEnumValueNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateEnumValueNamesOptions;
 export type NoDuplicateFieldDefinitionNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateFieldDefinitionNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateFieldDefinitionNamesOptions;
 export type NoDuplicateInputFieldNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateInputFieldNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateInputFieldNamesOptions;
 export type NoDuplicateVariableNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateVariableNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateVariableNamesOptions;
 export type NoEmptyCharacterClassInRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyCharacterClassInRegexOptions;
+	RulePlainConfiguration | RuleWithNoEmptyCharacterClassInRegexOptions;
 export type NoEmptyPatternConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyPatternOptions;
+	RulePlainConfiguration | RuleWithNoEmptyPatternOptions;
 export type NoGlobalDirnameFilenameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalDirnameFilenameOptions;
+	RulePlainConfiguration | RuleWithNoGlobalDirnameFilenameOptions;
 export type NoGlobalObjectCallsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalObjectCallsOptions;
+	RulePlainConfiguration | RuleWithNoGlobalObjectCallsOptions;
 export type NoInnerDeclarationsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInnerDeclarationsOptions;
+	RulePlainConfiguration | RuleWithNoInnerDeclarationsOptions;
 export type NoInvalidBuiltinInstantiationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidBuiltinInstantiationOptions;
+	RulePlainConfiguration | RuleWithNoInvalidBuiltinInstantiationOptions;
 export type NoInvalidConstructorSuperConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidConstructorSuperOptions;
+	RulePlainConfiguration | RuleWithNoInvalidConstructorSuperOptions;
 export type NoInvalidDirectionInLinearGradientConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidDirectionInLinearGradientOptions;
+	RulePlainConfiguration | RuleWithNoInvalidDirectionInLinearGradientOptions;
 export type NoInvalidGridAreasConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidGridAreasOptions;
+	RulePlainConfiguration | RuleWithNoInvalidGridAreasOptions;
 export type NoInvalidPositionAtImportRuleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidPositionAtImportRuleOptions;
+	RulePlainConfiguration | RuleWithNoInvalidPositionAtImportRuleOptions;
 export type NoInvalidUseBeforeDeclarationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidUseBeforeDeclarationOptions;
+	RulePlainConfiguration | RuleWithNoInvalidUseBeforeDeclarationOptions;
 export type NoJsxNamespaceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsxNamespaceOptions;
+	RulePlainConfiguration | RuleWithNoJsxNamespaceOptions;
 export type NoMissingVarFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMissingVarFunctionOptions;
+	RulePlainConfiguration | RuleWithNoMissingVarFunctionOptions;
 export type NoNestedComponentDefinitionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNestedComponentDefinitionsOptions;
+	RulePlainConfiguration | RuleWithNoNestedComponentDefinitionsOptions;
 export type NoNextAsyncClientComponentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNextAsyncClientComponentOptions;
+	RulePlainConfiguration | RuleWithNoNextAsyncClientComponentOptions;
 export type NoNodejsModulesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNodejsModulesOptions;
+	RulePlainConfiguration | RuleWithNoNodejsModulesOptions;
 export type NoNonoctalDecimalEscapeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNonoctalDecimalEscapeOptions;
+	RulePlainConfiguration | RuleWithNoNonoctalDecimalEscapeOptions;
 export type NoPlaywrightMissingAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightMissingAwaitOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightMissingAwaitOptions;
 export type NoPrecisionLossConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPrecisionLossOptions;
+	RulePlainConfiguration | RuleWithNoPrecisionLossOptions;
 export type NoPrivateImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPrivateImportsOptions;
+	RulePlainConfiguration | RuleWithNoPrivateImportsOptions;
 export type NoProcessGlobalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoProcessGlobalOptions;
+	RulePlainConfiguration | RuleWithNoProcessGlobalOptions;
 export type NoQwikUseVisibleTaskConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoQwikUseVisibleTaskOptions;
+	RulePlainConfiguration | RuleWithNoQwikUseVisibleTaskOptions;
 export type NoReactNativeRawTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactNativeRawTextOptions;
+	RulePlainConfiguration | RuleWithNoReactNativeRawTextOptions;
 export type NoReactPropAssignmentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactPropAssignmentsOptions;
+	RulePlainConfiguration | RuleWithNoReactPropAssignmentsOptions;
 export type NoRenderReturnValueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRenderReturnValueOptions;
+	RulePlainConfiguration | RuleWithNoRenderReturnValueOptions;
 export type NoRestrictedElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRestrictedElementsOptions;
+	RulePlainConfiguration | RuleWithNoRestrictedElementsOptions;
 export type NoSelfAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSelfAssignOptions;
+	RulePlainConfiguration | RuleWithNoSelfAssignOptions;
 export type NoSetterReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSetterReturnOptions;
+	RulePlainConfiguration | RuleWithNoSetterReturnOptions;
 export type NoSolidDestructuredPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSolidDestructuredPropsOptions;
+	RulePlainConfiguration | RuleWithNoSolidDestructuredPropsOptions;
 export type NoStringCaseMismatchConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoStringCaseMismatchOptions;
+	RulePlainConfiguration | RuleWithNoStringCaseMismatchOptions;
 export type NoSwitchDeclarationsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSwitchDeclarationsOptions;
+	RulePlainConfiguration | RuleWithNoSwitchDeclarationsOptions;
 export type NoUndeclaredDependenciesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUndeclaredDependenciesOptions;
+	RulePlainConfiguration | RuleWithNoUndeclaredDependenciesOptions;
 export type NoUndeclaredVariablesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUndeclaredVariablesOptions;
+	RulePlainConfiguration | RuleWithNoUndeclaredVariablesOptions;
 export type NoUnknownFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownFunctionOptions;
+	RulePlainConfiguration | RuleWithNoUnknownFunctionOptions;
 export type NoUnknownMediaFeatureNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownMediaFeatureNameOptions;
+	RulePlainConfiguration | RuleWithNoUnknownMediaFeatureNameOptions;
 export type NoUnknownPropertyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownPropertyOptions;
+	RulePlainConfiguration | RuleWithNoUnknownPropertyOptions;
 export type NoUnknownPseudoClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownPseudoClassOptions;
+	RulePlainConfiguration | RuleWithNoUnknownPseudoClassOptions;
 export type NoUnknownPseudoElementConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownPseudoElementOptions;
+	RulePlainConfiguration | RuleWithNoUnknownPseudoElementOptions;
 export type NoUnknownTypeSelectorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownTypeSelectorOptions;
+	RulePlainConfiguration | RuleWithNoUnknownTypeSelectorOptions;
 export type NoUnknownUnitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownUnitOptions;
+	RulePlainConfiguration | RuleWithNoUnknownUnitOptions;
 export type NoUnmatchableAnbSelectorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnmatchableAnbSelectorOptions;
+	RulePlainConfiguration | RuleWithNoUnmatchableAnbSelectorOptions;
 export type NoUnreachableConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnreachableOptions;
+	RulePlainConfiguration | RuleWithNoUnreachableOptions;
 export type NoUnreachableSuperConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnreachableSuperOptions;
+	RulePlainConfiguration | RuleWithNoUnreachableSuperOptions;
 export type NoUnresolvedImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnresolvedImportsOptions;
+	RulePlainConfiguration | RuleWithNoUnresolvedImportsOptions;
 export type NoUnsafeFinallyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeFinallyOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeFinallyOptions;
 export type NoUnsafeOptionalChainingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeOptionalChainingOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeOptionalChainingOptions;
 export type NoUnusedFunctionParametersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedFunctionParametersOptions;
+	RulePlainConfiguration | RuleWithNoUnusedFunctionParametersOptions;
 export type NoUnusedImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedImportsOptions;
+	RulePlainConfiguration | RuleWithNoUnusedImportsOptions;
 export type NoUnusedInstantiationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedInstantiationOptions;
+	RulePlainConfiguration | RuleWithNoUnusedInstantiationOptions;
 export type NoUnusedLabelsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedLabelsOptions;
+	RulePlainConfiguration | RuleWithNoUnusedLabelsOptions;
 export type NoUnusedPrivateClassMembersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedPrivateClassMembersOptions;
+	RulePlainConfiguration | RuleWithNoUnusedPrivateClassMembersOptions;
 export type NoUnusedVariablesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedVariablesOptions;
+	RulePlainConfiguration | RuleWithNoUnusedVariablesOptions;
 export type NoVoidElementsWithChildrenConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVoidElementsWithChildrenOptions;
+	RulePlainConfiguration | RuleWithNoVoidElementsWithChildrenOptions;
 export type NoVoidTypeReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVoidTypeReturnOptions;
+	RulePlainConfiguration | RuleWithNoVoidTypeReturnOptions;
 export type NoVueDataObjectDeclarationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDataObjectDeclarationOptions;
+	RulePlainConfiguration | RuleWithNoVueDataObjectDeclarationOptions;
 export type NoVueDuplicateKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDuplicateKeysOptions;
+	RulePlainConfiguration | RuleWithNoVueDuplicateKeysOptions;
 export type NoVueImportCompilerMacrosConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueImportCompilerMacrosOptions;
+	RulePlainConfiguration | RuleWithNoVueImportCompilerMacrosOptions;
 export type NoVueRefAsOperandConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRefAsOperandOptions;
+	RulePlainConfiguration | RuleWithNoVueRefAsOperandOptions;
 export type NoVueReservedKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueReservedKeysOptions;
+	RulePlainConfiguration | RuleWithNoVueReservedKeysOptions;
 export type NoVueReservedPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueReservedPropsOptions;
+	RulePlainConfiguration | RuleWithNoVueReservedPropsOptions;
 export type NoVueSetupPropsReactivityLossConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueSetupPropsReactivityLossOptions;
+	RulePlainConfiguration | RuleWithNoVueSetupPropsReactivityLossOptions;
 export type NoVueVIfWithVForConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVIfWithVForOptions;
+	RulePlainConfiguration | RuleWithNoVueVIfWithVForOptions;
 export type NoVueVOnNumberValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVOnNumberValuesOptions;
+	RulePlainConfiguration | RuleWithNoVueVOnNumberValuesOptions;
 export type UseExhaustiveDependenciesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExhaustiveDependenciesOptions;
+	RulePlainConfiguration | RuleWithUseExhaustiveDependenciesOptions;
 export type UseGraphqlNamedOperationsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGraphqlNamedOperationsOptions;
+	RulePlainConfiguration | RuleWithUseGraphqlNamedOperationsOptions;
 export type UseHookAtTopLevelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseHookAtTopLevelOptions;
+	RulePlainConfiguration | RuleWithUseHookAtTopLevelOptions;
 export type UseImageSizeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseImageSizeOptions;
+	RulePlainConfiguration | RuleWithUseImageSizeOptions;
 export type UseImportExtensionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseImportExtensionsOptions;
+	RulePlainConfiguration | RuleWithUseImportExtensionsOptions;
 export type UseInlineScriptIdConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseInlineScriptIdOptions;
+	RulePlainConfiguration | RuleWithUseInlineScriptIdOptions;
 export type UseIsNanConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIsNanOptions;
+	RulePlainConfiguration | RuleWithUseIsNanOptions;
 export type UseJsonImportAttributesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseJsonImportAttributesOptions;
+	RulePlainConfiguration | RuleWithUseJsonImportAttributesOptions;
 export type UseJsxKeyInIterableConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseJsxKeyInIterableOptions;
+	RulePlainConfiguration | RuleWithUseJsxKeyInIterableOptions;
 export type UseLoneAnonymousOperationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLoneAnonymousOperationOptions;
+	RulePlainConfiguration | RuleWithUseLoneAnonymousOperationOptions;
 export type UseParseIntRadixConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseParseIntRadixOptions;
+	RulePlainConfiguration | RuleWithUseParseIntRadixOptions;
 export type UsePlaywrightValidDescribeCallbackConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePlaywrightValidDescribeCallbackOptions;
+	RulePlainConfiguration | RuleWithUsePlaywrightValidDescribeCallbackOptions;
 export type UseQwikClasslistConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseQwikClasslistOptions;
+	RulePlainConfiguration | RuleWithUseQwikClasslistOptions;
 export type UseQwikLoaderLocationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseQwikLoaderLocationOptions;
+	RulePlainConfiguration | RuleWithUseQwikLoaderLocationOptions;
 export type UseQwikMethodUsageConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseQwikMethodUsageOptions;
+	RulePlainConfiguration | RuleWithUseQwikMethodUsageOptions;
 export type UseQwikValidLexicalScopeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseQwikValidLexicalScopeOptions;
+	RulePlainConfiguration | RuleWithUseQwikValidLexicalScopeOptions;
 export type UseReactAsyncServerFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactAsyncServerFunctionOptions;
+	RulePlainConfiguration | RuleWithUseReactAsyncServerFunctionOptions;
 export type UseReactNativePlatformComponentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactNativePlatformComponentsOptions;
+	RulePlainConfiguration | RuleWithUseReactNativePlatformComponentsOptions;
 export type UseSingleJsDocAsteriskConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSingleJsDocAsteriskOptions;
+	RulePlainConfiguration | RuleWithUseSingleJsDocAsteriskOptions;
 export type UseUniqueElementIdsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseUniqueElementIdsOptions;
+	RulePlainConfiguration | RuleWithUseUniqueElementIdsOptions;
 export type UseValidForDirectionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidForDirectionOptions;
+	RulePlainConfiguration | RuleWithUseValidForDirectionOptions;
 export type UseValidTypeofConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidTypeofOptions;
+	RulePlainConfiguration | RuleWithUseValidTypeofOptions;
 export type UseVueVForKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueVForKeyOptions;
+	RulePlainConfiguration | RuleWithUseVueVForKeyOptions;
 export type UseVueValidTemplateRootConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidTemplateRootOptions;
+	RulePlainConfiguration | RuleWithUseVueValidTemplateRootOptions;
 export type UseVueValidVBindConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVBindOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVBindOptions;
 export type UseVueValidVCloakConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVCloakOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVCloakOptions;
 export type UseVueValidVElseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVElseOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVElseOptions;
 export type UseVueValidVElseIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVElseIfOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVElseIfOptions;
 export type UseVueValidVForConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVForOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVForOptions;
 export type UseVueValidVHtmlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVHtmlOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVHtmlOptions;
 export type UseVueValidVIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVIfOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVIfOptions;
 export type UseVueValidVOnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVOnOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVOnOptions;
 export type UseVueValidVOnceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVOnceOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVOnceOptions;
 export type UseVueValidVPreConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVPreOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVPreOptions;
 export type UseVueValidVTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVTextOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVTextOptions;
 export type UseYieldConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseYieldOptions;
+	RulePlainConfiguration | RuleWithUseYieldOptions;
 export type NoAccidentalBitwiseOperatorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAccidentalBitwiseOperatorsOptions;
+	RulePlainConfiguration | RuleWithNoAccidentalBitwiseOperatorsOptions;
 export type NoAmdConfiguration = RulePlainConfiguration | RuleWithNoAmdOptions;
 export type NoArgumentsCallerOrCalleeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArgumentsCallerOrCalleeOptions;
+	RulePlainConfiguration | RuleWithNoArgumentsCallerOrCalleeOptions;
 export type NoArrayDeleteConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArrayDeleteOptions;
+	RulePlainConfiguration | RuleWithNoArrayDeleteOptions;
 export type NoArrayForEachConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArrayForEachOptions;
+	RulePlainConfiguration | RuleWithNoArrayForEachOptions;
 export type NoArrayMethodsOnArgumentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArrayMethodsOnArgumentsOptions;
+	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArrayReduceOptions;
+	RulePlainConfiguration | RuleWithNoArrayReduceOptions;
 export type NoArraySortForMinMaxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArraySortForMinMaxOptions;
+	RulePlainConfiguration | RuleWithNoArraySortForMinMaxOptions;
 export type NoAstroComponentDefaultExportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAstroComponentDefaultExportOptions;
+	RulePlainConfiguration | RuleWithNoAstroComponentDefaultExportOptions;
 export type NoAstroConflictingSetDirectivesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAstroConflictingSetDirectivesOptions;
+	RulePlainConfiguration | RuleWithNoAstroConflictingSetDirectivesOptions;
 export type NoAstroSetHtmlDirectiveConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAstroSetHtmlDirectiveOptions;
+	RulePlainConfiguration | RuleWithNoAstroSetHtmlDirectiveOptions;
 export type NoAsyncPromiseFinallyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAsyncPromiseFinallyOptions;
+	RulePlainConfiguration | RuleWithNoAsyncPromiseFinallyOptions;
 export type NoAwaitInPromiseMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAwaitInPromiseMethodsOptions;
+	RulePlainConfiguration | RuleWithNoAwaitInPromiseMethodsOptions;
 export type NoBaseToStringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBaseToStringOptions;
+	RulePlainConfiguration | RuleWithNoBaseToStringOptions;
 export type NoBooleanSortComparatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBooleanSortComparatorOptions;
+	RulePlainConfiguration | RuleWithNoBooleanSortComparatorOptions;
 export type NoBreakInNestedLoopConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBreakInNestedLoopOptions;
+	RulePlainConfiguration | RuleWithNoBreakInNestedLoopOptions;
 export type NoBufferConstructorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBufferConstructorOptions;
+	RulePlainConfiguration | RuleWithNoBufferConstructorOptions;
 export type NoBunModulesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBunModulesOptions;
+	RulePlainConfiguration | RuleWithNoBunModulesOptions;
 export type NoCanvasToImageConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCanvasToImageOptions;
+	RulePlainConfiguration | RuleWithNoCanvasToImageOptions;
 export type NoChainedComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoChainedComparisonOptions;
+	RulePlainConfiguration | RuleWithNoChainedComparisonOptions;
 export type NoCollectionBracketAccessConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCollectionBracketAccessOptions;
+	RulePlainConfiguration | RuleWithNoCollectionBracketAccessOptions;
 export type NoConfusingArraySpliceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConfusingArraySpliceOptions;
+	RulePlainConfiguration | RuleWithNoConfusingArraySpliceOptions;
 export type NoConsoleSpacesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConsoleSpacesOptions;
+	RulePlainConfiguration | RuleWithNoConsoleSpacesOptions;
 export type NoConstantComparisonsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstantComparisonsOptions;
+	RulePlainConfiguration | RuleWithNoConstantComparisonsOptions;
 export type NoConvexCollectInQueryConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexCollectInQueryOptions;
+	RulePlainConfiguration | RuleWithNoConvexCollectInQueryOptions;
 export type NoConvexDuplicateIndexesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexDuplicateIndexesOptions;
+	RulePlainConfiguration | RuleWithNoConvexDuplicateIndexesOptions;
 export type NoConvexOldRegisteredFunctionSyntaxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexOldRegisteredFunctionSyntaxOptions;
+	RulePlainConfiguration | RuleWithNoConvexOldRegisteredFunctionSyntaxOptions;
 export type NoConvexProcessEnvConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexProcessEnvOptions;
+	RulePlainConfiguration | RuleWithNoConvexProcessEnvOptions;
 export type NoConvexQueryFilterConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexQueryFilterOptions;
+	RulePlainConfiguration | RuleWithNoConvexQueryFilterOptions;
 export type NoConvexTimeOrRandomInQueriesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexTimeOrRandomInQueriesOptions;
+	RulePlainConfiguration | RuleWithNoConvexTimeOrRandomInQueriesOptions;
 export type NoConvexTopOfHourCronsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexTopOfHourCronsOptions;
+	RulePlainConfiguration | RuleWithNoConvexTopOfHourCronsOptions;
 export type NoConvexWrongRuntimeImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConvexWrongRuntimeImportsOptions;
+	RulePlainConfiguration | RuleWithNoConvexWrongRuntimeImportsOptions;
 export type NoDanglingUnderscoreConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDanglingUnderscoreOptions;
+	RulePlainConfiguration | RuleWithNoDanglingUnderscoreOptions;
 export type NoDisabledAttributeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDisabledAttributeOptions;
+	RulePlainConfiguration | RuleWithNoDisabledAttributeOptions;
 export type NoDoubleComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDoubleComparisonOptions;
+	RulePlainConfiguration | RuleWithNoDoubleComparisonOptions;
 export type NoDrizzleDbObjectInsideTransactionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDrizzleDbObjectInsideTransactionOptions;
+	RulePlainConfiguration | RuleWithNoDrizzleDbObjectInsideTransactionOptions;
 export type NoDuplicateExportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateExportsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateExportsOptions;
 export type NoDuplicateIfBranchesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateIfBranchesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateIfBranchesOptions;
 export type NoDuplicateMapKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateMapKeysOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateMapKeysOptions;
 export type NoDuplicateTypeConstituentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateTypeConstituentsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateTypeConstituentsOptions;
 export type NoDynamicDeleteConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDynamicDeleteOptions;
+	RulePlainConfiguration | RuleWithNoDynamicDeleteOptions;
 export type NoDynamicRequireConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDynamicRequireOptions;
+	RulePlainConfiguration | RuleWithNoDynamicRequireOptions;
 export type NoEagerArrayMethodsInLoopsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEagerArrayMethodsInLoopsOptions;
+	RulePlainConfiguration | RuleWithNoEagerArrayMethodsInLoopsOptions;
 export type NoErasingOperationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoErasingOperationOptions;
+	RulePlainConfiguration | RuleWithNoErasingOperationOptions;
 export type NoExcessiveNestedBlocksConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveNestedBlocksOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveNestedBlocksOptions;
 export type NoExcessiveSelectorComplexityConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveSelectorComplexityOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveSelectorComplexityOptions;
 export type NoExcessiveStatementsPerFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveStatementsPerFunctionOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveStatementsPerFunctionOptions;
 export type NoExpectToHaveBeenCalledOnceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExpectToHaveBeenCalledOnceOptions;
+	RulePlainConfiguration | RuleWithNoExpectToHaveBeenCalledOnceOptions;
 export type NoExtendNativeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExtendNativeOptions;
+	RulePlainConfiguration | RuleWithNoExtendNativeOptions;
 export type NoFloatingPromisesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoFloatingPromisesOptions;
+	RulePlainConfiguration | RuleWithNoFloatingPromisesOptions;
 export type NoImmediateMutationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImmediateMutationOptions;
+	RulePlainConfiguration | RuleWithNoImmediateMutationOptions;
 export type NoImpliedEvalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImpliedEvalOptions;
+	RulePlainConfiguration | RuleWithNoImpliedEvalOptions;
 export type NoInvalidFetchOptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidFetchOptionsOptions;
+	RulePlainConfiguration | RuleWithNoInvalidFetchOptionsOptions;
 export type NoInvalidFileInputAcceptConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidFileInputAcceptOptions;
+	RulePlainConfiguration | RuleWithNoInvalidFileInputAcceptOptions;
 export type NoInvalidPropertyInitValueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidPropertyInitValueOptions;
+	RulePlainConfiguration | RuleWithNoInvalidPropertyInitValueOptions;
 export type NoInvalidRemoveEventListenerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidRemoveEventListenerOptions;
+	RulePlainConfiguration | RuleWithNoInvalidRemoveEventListenerOptions;
 export type NoInvalidThisConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInvalidThisOptions;
+	RulePlainConfiguration | RuleWithNoInvalidThisOptions;
 export type NoJasmineGlobalsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJasmineGlobalsOptions;
+	RulePlainConfiguration | RuleWithNoJasmineGlobalsOptions;
 export type NoJsRestrictedPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsRestrictedPropertiesOptions;
+	RulePlainConfiguration | RuleWithNoJsRestrictedPropertiesOptions;
 export type NoJsonUnsafeValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsonUnsafeValuesOptions;
+	RulePlainConfiguration | RuleWithNoJsonUnsafeValuesOptions;
 export type NoLateCurrentTargetAccessConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLateCurrentTargetAccessOptions;
+	RulePlainConfiguration | RuleWithNoLateCurrentTargetAccessOptions;
 export type NoLateEventControlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLateEventControlOptions;
+	RulePlainConfiguration | RuleWithNoLateEventControlOptions;
 export type NoMagicArrayFlatDepthConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMagicArrayFlatDepthOptions;
+	RulePlainConfiguration | RuleWithNoMagicArrayFlatDepthOptions;
 export type NoMapSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMapSpreadOptions;
+	RulePlainConfiguration | RuleWithNoMapSpreadOptions;
 export type NoMeaninglessVoidOperatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMeaninglessVoidOperatorOptions;
+	RulePlainConfiguration | RuleWithNoMeaninglessVoidOperatorOptions;
 export type NoMisleadingReturnTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisleadingReturnTypeOptions;
+	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
 export type NoMismatchedMapKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMismatchedMapKeyOptions;
+	RulePlainConfiguration | RuleWithNoMismatchedMapKeyOptions;
 export type NoMisplacedListElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisplacedListElementsOptions;
+	RulePlainConfiguration | RuleWithNoMisplacedListElementsOptions;
 export type NoMissingScssInterpolationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMissingScssInterpolationOptions;
+	RulePlainConfiguration | RuleWithNoMissingScssInterpolationOptions;
 export type NoMissingThrowConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMissingThrowOptions;
+	RulePlainConfiguration | RuleWithNoMissingThrowOptions;
 export type NoMisusedPromisesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisusedPromisesOptions;
+	RulePlainConfiguration | RuleWithNoMisusedPromisesOptions;
 export type NoMisusedSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisusedSpreadOptions;
+	RulePlainConfiguration | RuleWithNoMisusedSpreadOptions;
 export type NoMixedReturnsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMixedReturnsOptions;
+	RulePlainConfiguration | RuleWithNoMixedReturnsOptions;
 export type NoMutableExportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMutableExportsOptions;
+	RulePlainConfiguration | RuleWithNoMutableExportsOptions;
 export type NoNegatedArrayPredicateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNegatedArrayPredicateOptions;
+	RulePlainConfiguration | RuleWithNoNegatedArrayPredicateOptions;
 export type NoNegatedComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNegatedComparisonOptions;
+	RulePlainConfiguration | RuleWithNoNegatedComparisonOptions;
 export type NoNegationInEqualityCheckConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNegationInEqualityCheckOptions;
+	RulePlainConfiguration | RuleWithNoNegationInEqualityCheckOptions;
 export type NoNestedSwitchConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNestedSwitchOptions;
+	RulePlainConfiguration | RuleWithNoNestedSwitchOptions;
 export type NoNestedTemplateLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNestedTemplateLiteralsOptions;
+	RulePlainConfiguration | RuleWithNoNestedTemplateLiteralsOptions;
 export type NoNewArrayConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNewArrayOptions;
+	RulePlainConfiguration | RuleWithNoNewArrayOptions;
 export type NoNewRequireConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNewRequireOptions;
+	RulePlainConfiguration | RuleWithNoNewRequireOptions;
 export type NoNonScalableViewportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNonScalableViewportOptions;
+	RulePlainConfiguration | RuleWithNoNonScalableViewportOptions;
 export type NoNullConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNullOptions;
+	RulePlainConfiguration | RuleWithNoNullOptions;
 export type NoNumberArgumentOutOfRangeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNumberArgumentOutOfRangeOptions;
+	RulePlainConfiguration | RuleWithNoNumberArgumentOutOfRangeOptions;
 export type NoObjectConstructorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoObjectConstructorOptions;
+	RulePlainConfiguration | RuleWithNoObjectConstructorOptions;
 export type NoObjectLiteralComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoObjectLiteralComparisonOptions;
+	RulePlainConfiguration | RuleWithNoObjectLiteralComparisonOptions;
 export type NoObsoleteAttributesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoObsoleteAttributesOptions;
+	RulePlainConfiguration | RuleWithNoObsoleteAttributesOptions;
 export type NoObsoleteTagsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoObsoleteTagsOptions;
+	RulePlainConfiguration | RuleWithNoObsoleteTagsOptions;
 export type NoOctalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoOctalOptions;
+	RulePlainConfiguration | RuleWithNoOctalOptions;
 export type NoOuterScopeInIsolatedFunctionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoOuterScopeInIsolatedFunctionsOptions;
+	RulePlainConfiguration | RuleWithNoOuterScopeInIsolatedFunctionsOptions;
 export type NoPathConcatConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPathConcatOptions;
+	RulePlainConfiguration | RuleWithNoPathConcatOptions;
 export type NoPlaywrightNthMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightNthMethodsOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightNthMethodsOptions;
 export type NoPlaywrightUnsafeReferencesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightUnsafeReferencesOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightUnsafeReferencesOptions;
 export type NoProcessExitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoProcessExitOptions;
+	RulePlainConfiguration | RuleWithNoProcessExitOptions;
 export type NoPromiseExecutorReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPromiseExecutorReturnOptions;
+	RulePlainConfiguration | RuleWithNoPromiseExecutorReturnOptions;
 export type NoPseudoElementInFunctionalPseudoClassConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoPseudoElementInFunctionalPseudoClassOptions;
 export type NoReactDirectStateMutationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactDirectStateMutationOptions;
+	RulePlainConfiguration | RuleWithNoReactDirectStateMutationOptions;
 export type NoReactObjectTypeAsDefaultPropConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactObjectTypeAsDefaultPropOptions;
+	RulePlainConfiguration | RuleWithNoReactObjectTypeAsDefaultPropOptions;
 export type NoRedundantTypeConstituentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedundantTypeConstituentsOptions;
+	RulePlainConfiguration | RuleWithNoRedundantTypeConstituentsOptions;
 export type NoRestrictedDependenciesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRestrictedDependenciesOptions;
+	RulePlainConfiguration | RuleWithNoRestrictedDependenciesOptions;
 export type NoReturnArrayPushConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReturnArrayPushOptions;
+	RulePlainConfiguration | RuleWithNoReturnArrayPushOptions;
 export type NoReturnInFinallyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReturnInFinallyOptions;
+	RulePlainConfiguration | RuleWithNoReturnInFinallyOptions;
 export type NoReturnInTestConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReturnInTestOptions;
+	RulePlainConfiguration | RuleWithNoReturnInTestOptions;
 export type NoScssDeprecatedColorFunctionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoScssDeprecatedColorFunctionsOptions;
+	RulePlainConfiguration | RuleWithNoScssDeprecatedColorFunctionsOptions;
 export type NoScssNullComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoScssNullComparisonOptions;
+	RulePlainConfiguration | RuleWithNoScssNullComparisonOptions;
 export type NoSelfImportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSelfImportOptions;
+	RulePlainConfiguration | RuleWithNoSelfImportOptions;
 export type NoSelfNestedLayerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSelfNestedLayerOptions;
+	RulePlainConfiguration | RuleWithNoSelfNestedLayerOptions;
 export type NoSharedBranchCodeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSharedBranchCodeOptions;
+	RulePlainConfiguration | RuleWithNoSharedBranchCodeOptions;
 export type NoShortTimeValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoShortTimeValuesOptions;
+	RulePlainConfiguration | RuleWithNoShortTimeValuesOptions;
 export type NoSinglePromiseInPromiseMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSinglePromiseInPromiseMethodsOptions;
+	RulePlainConfiguration | RuleWithNoSinglePromiseInPromiseMethodsOptions;
 export type NoSubtractionComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSubtractionComparisonOptions;
+	RulePlainConfiguration | RuleWithNoSubtractionComparisonOptions;
 export type NoSvelteAddEventListenerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteAddEventListenerOptions;
+	RulePlainConfiguration | RuleWithNoSvelteAddEventListenerOptions;
 export type NoSvelteAsyncStoreConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteAsyncStoreOptions;
+	RulePlainConfiguration | RuleWithNoSvelteAsyncStoreOptions;
 export type NoSvelteAtDebugTagsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteAtDebugTagsOptions;
+	RulePlainConfiguration | RuleWithNoSvelteAtDebugTagsOptions;
 export type NoSvelteAtHtmlTagsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteAtHtmlTagsOptions;
+	RulePlainConfiguration | RuleWithNoSvelteAtHtmlTagsOptions;
 export type NoSvelteBindValueOnCheckableInputsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteBindValueOnCheckableInputsOptions;
+	RulePlainConfiguration | RuleWithNoSvelteBindValueOnCheckableInputsOptions;
 export type NoSvelteClassDirectiveConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteClassDirectiveOptions;
+	RulePlainConfiguration | RuleWithNoSvelteClassDirectiveOptions;
 export type NoSvelteExportLetConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteExportLetOptions;
+	RulePlainConfiguration | RuleWithNoSvelteExportLetOptions;
 export type NoSvelteIgnoredUnsubscribeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteIgnoredUnsubscribeOptions;
+	RulePlainConfiguration | RuleWithNoSvelteIgnoredUnsubscribeOptions;
 export type NoSvelteInspectConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteInspectOptions;
+	RulePlainConfiguration | RuleWithNoSvelteInspectOptions;
 export type NoSvelteInternalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteInternalOptions;
+	RulePlainConfiguration | RuleWithNoSvelteInternalOptions;
 export type NoSvelteLegacyConstConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteLegacyConstOptions;
+	RulePlainConfiguration | RuleWithNoSvelteLegacyConstOptions;
 export type NoSvelteObjectInTextMustachesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteObjectInTextMustachesOptions;
+	RulePlainConfiguration | RuleWithNoSvelteObjectInTextMustachesOptions;
 export type NoSvelteUnnecessaryStateWrapConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteUnnecessaryStateWrapOptions;
+	RulePlainConfiguration | RuleWithNoSvelteUnnecessaryStateWrapOptions;
 export type NoSvelteUselessDerivedByConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSvelteUselessDerivedByOptions;
+	RulePlainConfiguration | RuleWithNoSvelteUselessDerivedByOptions;
 export type NoSyncMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSyncMethodsOptions;
+	RulePlainConfiguration | RuleWithNoSyncMethodsOptions;
 export type NoTailwindArbitraryValueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindArbitraryValueOptions;
+	RulePlainConfiguration | RuleWithNoTailwindArbitraryValueOptions;
 export type NoTailwindConflictingClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindConflictingClassesOptions;
+	RulePlainConfiguration | RuleWithNoTailwindConflictingClassesOptions;
 export type NoTailwindLegacyImportantConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindLegacyImportantOptions;
+	RulePlainConfiguration | RuleWithNoTailwindLegacyImportantOptions;
 export type NoTailwindLegacyUtilitiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindLegacyUtilitiesOptions;
+	RulePlainConfiguration | RuleWithNoTailwindLegacyUtilitiesOptions;
 export type NoTailwindRawColorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindRawColorsOptions;
+	RulePlainConfiguration | RuleWithNoTailwindRawColorsOptions;
 export type NoTailwindRestrictedClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindRestrictedClassesOptions;
+	RulePlainConfiguration | RuleWithNoTailwindRestrictedClassesOptions;
 export type NoTailwindRestyledComponentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTailwindRestyledComponentsOptions;
+	RulePlainConfiguration | RuleWithNoTailwindRestyledComponentsOptions;
 export type NoTanstackQueryRestDestructuringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTanstackQueryRestDestructuringOptions;
+	RulePlainConfiguration | RuleWithNoTanstackQueryRestDestructuringOptions;
 export type NoTanstackQueryUnstableDepsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTanstackQueryUnstableDepsOptions;
+	RulePlainConfiguration | RuleWithNoTanstackQueryUnstableDepsOptions;
 export type NoTanstackQueryVoidQueryFnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTanstackQueryVoidQueryFnOptions;
+	RulePlainConfiguration | RuleWithNoTanstackQueryVoidQueryFnOptions;
 export type NoTestGlobalsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTestGlobalsOptions;
+	RulePlainConfiguration | RuleWithNoTestGlobalsOptions;
 export type NoTestHooksConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTestHooksOptions;
+	RulePlainConfiguration | RuleWithNoTestHooksOptions;
 export type NoThisOutsideOfClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoThisOutsideOfClassOptions;
+	RulePlainConfiguration | RuleWithNoThisOutsideOfClassOptions;
 export type NoTripleSlashReferenceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTripleSlashReferenceOptions;
+	RulePlainConfiguration | RuleWithNoTripleSlashReferenceOptions;
 export type NoUndeclaredClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUndeclaredClassesOptions;
+	RulePlainConfiguration | RuleWithNoUndeclaredClassesOptions;
 export type NoUndeclaredCustomPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUndeclaredCustomPropertiesOptions;
+	RulePlainConfiguration | RuleWithNoUndeclaredCustomPropertiesOptions;
 export type NoUninvokedArrayCallbackConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUninvokedArrayCallbackOptions;
+	RulePlainConfiguration | RuleWithNoUninvokedArrayCallbackOptions;
 export type NoUnmodifiedLoopConditionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnmodifiedLoopConditionOptions;
+	RulePlainConfiguration | RuleWithNoUnmodifiedLoopConditionOptions;
 export type NoUnnecessaryStringTrimConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnnecessaryStringTrimOptions;
+	RulePlainConfiguration | RuleWithNoUnnecessaryStringTrimOptions;
 export type NoUnreadableForOfExpressionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnreadableForOfExpressionOptions;
+	RulePlainConfiguration | RuleWithNoUnreadableForOfExpressionOptions;
 export type NoUnreadableIifeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnreadableIifeOptions;
+	RulePlainConfiguration | RuleWithNoUnreadableIifeOptions;
 export type NoUnresolvedDefaultImportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnresolvedDefaultImportOptions;
+	RulePlainConfiguration | RuleWithNoUnresolvedDefaultImportOptions;
 export type NoUnsafeIframeSandboxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeIframeSandboxOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeIframeSandboxOptions;
 export type NoUnsafePlusOperandsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafePlusOperandsOptions;
+	RulePlainConfiguration | RuleWithNoUnsafePlusOperandsOptions;
 export type NoUnsafeReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeReturnOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeReturnOptions;
 export type NoUnsafeSqliteInterpolationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeSqliteInterpolationOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeSqliteInterpolationOptions;
 export type NoUnsafeTypeAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeTypeAssertionOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeTypeAssertionOptions;
 export type NoUnsafeUnaryMinusConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeUnaryMinusOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeUnaryMinusOptions;
 export type NoUnusedClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedClassesOptions;
+	RulePlainConfiguration | RuleWithNoUnusedClassesOptions;
 export type NoUselessAssignmentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessAssignmentOptions;
+	RulePlainConfiguration | RuleWithNoUselessAssignmentOptions;
 export type NoUselessAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessAwaitOptions;
+	RulePlainConfiguration | RuleWithNoUselessAwaitOptions;
 export type NoUselessBindConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessBindOptions;
+	RulePlainConfiguration | RuleWithNoUselessBindOptions;
 export type NoUselessCallConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessCallOptions;
+	RulePlainConfiguration | RuleWithNoUselessCallOptions;
 export type NoUselessDateGetTimeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessDateGetTimeOptions;
+	RulePlainConfiguration | RuleWithNoUselessDateGetTimeOptions;
 export type NoUselessDefaultAssignmentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessDefaultAssignmentOptions;
+	RulePlainConfiguration | RuleWithNoUselessDefaultAssignmentOptions;
 export type NoUselessFallbackInSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessFallbackInSpreadOptions;
+	RulePlainConfiguration | RuleWithNoUselessFallbackInSpreadOptions;
 export type NoUselessLengthCheckConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessLengthCheckOptions;
+	RulePlainConfiguration | RuleWithNoUselessLengthCheckOptions;
 export type NoUselessNestedTernaryConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessNestedTernaryOptions;
+	RulePlainConfiguration | RuleWithNoUselessNestedTernaryOptions;
 export type NoUselessParameterPropertyAssignmentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessParameterPropertyAssignmentOptions;
+	RulePlainConfiguration | RuleWithNoUselessParameterPropertyAssignmentOptions;
 export type NoUselessQualifierConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessQualifierOptions;
+	RulePlainConfiguration | RuleWithNoUselessQualifierOptions;
 export type NoUselessReExportAllConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessReExportAllOptions;
+	RulePlainConfiguration | RuleWithNoUselessReExportAllOptions;
 export type NoUselessRecursionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessRecursionOptions;
+	RulePlainConfiguration | RuleWithNoUselessRecursionOptions;
 export type NoUselessSetConstructionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessSetConstructionOptions;
+	RulePlainConfiguration | RuleWithNoUselessSetConstructionOptions;
 export type NoUselessSpliceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessSpliceOptions;
+	RulePlainConfiguration | RuleWithNoUselessSpliceOptions;
 export type NoUselessSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessSpreadOptions;
+	RulePlainConfiguration | RuleWithNoUselessSpreadOptions;
 export type NoUselessTypeAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessTypeAssertionOptions;
+	RulePlainConfiguration | RuleWithNoUselessTypeAssertionOptions;
 export type NoUselessTypeConversionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessTypeConversionOptions;
+	RulePlainConfiguration | RuleWithNoUselessTypeConversionOptions;
 export type NoVueAsyncComputedConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueAsyncComputedOptions;
+	RulePlainConfiguration | RuleWithNoVueAsyncComputedOptions;
 export type NoVueBooleanDefaultConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueBooleanDefaultOptions;
+	RulePlainConfiguration | RuleWithNoVueBooleanDefaultOptions;
 export type NoVueChildContentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueChildContentOptions;
+	RulePlainConfiguration | RuleWithNoVueChildContentOptions;
 export type NoVueComputedPropertiesInDataConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueComputedPropertiesInDataOptions;
+	RulePlainConfiguration | RuleWithNoVueComputedPropertiesInDataOptions;
 export type NoVueComputedPropertyCallConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueComputedPropertyCallOptions;
+	RulePlainConfiguration | RuleWithNoVueComputedPropertyCallOptions;
 export type NoVueContentOutsideBlockConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueContentOutsideBlockOptions;
+	RulePlainConfiguration | RuleWithNoVueContentOutsideBlockOptions;
 export type NoVueDefineModelDefaultConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDefineModelDefaultOptions;
+	RulePlainConfiguration | RuleWithNoVueDefineModelDefaultOptions;
 export type NoVueDeprecatedConfigKeyCodesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedConfigKeyCodesOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedConfigKeyCodesOptions;
 export type NoVueDeprecatedDeleteSetConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedDeleteSetOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedDeleteSetOptions;
 export type NoVueDeprecatedDestroyedLifecycleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedDestroyedLifecycleOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedDestroyedLifecycleOptions;
 export type NoVueDeprecatedEventsApiConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedEventsApiOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedEventsApiOptions;
 export type NoVueDeprecatedFilterConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedFilterOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedFilterOptions;
 export type NoVueDeprecatedFunctionalTemplateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedFunctionalTemplateOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedFunctionalTemplateOptions;
 export type NoVueDeprecatedHtmlElementIsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedHtmlElementIsOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedHtmlElementIsOptions;
 export type NoVueDeprecatedInlineTemplateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedInlineTemplateOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedInlineTemplateOptions;
 export type NoVueDeprecatedListenersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedListenersOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedListenersOptions;
 export type NoVueDeprecatedModelDefinitionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedModelDefinitionOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedModelDefinitionOptions;
 export type NoVueDeprecatedPropsDefaultThisConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedPropsDefaultThisOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedPropsDefaultThisOptions;
 export type NoVueDeprecatedRouterLinkTagPropConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedRouterLinkTagPropOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedRouterLinkTagPropOptions;
 export type NoVueDeprecatedScopeAttributeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedScopeAttributeOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedScopeAttributeOptions;
 export type NoVueDeprecatedScopedSlotsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedScopedSlotsOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedScopedSlotsOptions;
 export type NoVueDeprecatedSlotAttributeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedSlotAttributeOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedSlotAttributeOptions;
 export type NoVueDeprecatedSlotScopeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedSlotScopeOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedSlotScopeOptions;
 export type NoVueDeprecatedVBindSyncConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedVBindSyncOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedVBindSyncOptions;
 export type NoVueDeprecatedVIsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedVIsOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedVIsOptions;
 export type NoVueDeprecatedVOnNativeModifierConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDeprecatedVOnNativeModifierOptions;
+	RulePlainConfiguration | RuleWithNoVueDeprecatedVOnNativeModifierOptions;
 export type NoVueDuplicateVElseIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueDuplicateVElseIfOptions;
+	RulePlainConfiguration | RuleWithNoVueDuplicateVElseIfOptions;
 export type NoVueExcessivePropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueExcessivePropsOptions;
+	RulePlainConfiguration | RuleWithNoVueExcessivePropsOptions;
 export type NoVueExportInScriptSetupConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueExportInScriptSetupOptions;
+	RulePlainConfiguration | RuleWithNoVueExportInScriptSetupOptions;
 export type NoVueExposeAfterAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueExposeAfterAwaitOptions;
+	RulePlainConfiguration | RuleWithNoVueExposeAfterAwaitOptions;
 export type NoVueLifecycleAfterAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueLifecycleAfterAwaitOptions;
+	RulePlainConfiguration | RuleWithNoVueLifecycleAfterAwaitOptions;
 export type NoVueLoneTemplateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueLoneTemplateOptions;
+	RulePlainConfiguration | RuleWithNoVueLoneTemplateOptions;
 export type NoVueMixinConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueMixinOptions;
+	RulePlainConfiguration | RuleWithNoVueMixinOptions;
 export type NoVueMultipleObjectsInClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueMultipleObjectsInClassOptions;
+	RulePlainConfiguration | RuleWithNoVueMultipleObjectsInClassOptions;
 export type NoVueMultipleSlotArgsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueMultipleSlotArgsOptions;
+	RulePlainConfiguration | RuleWithNoVueMultipleSlotArgsOptions;
 export type NoVueMutatingPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueMutatingPropsOptions;
+	RulePlainConfiguration | RuleWithNoVueMutatingPropsOptions;
 export type NoVueNegationElseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueNegationElseOptions;
+	RulePlainConfiguration | RuleWithNoVueNegationElseOptions;
 export type NoVueRefObjectReactivityLossConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRefObjectReactivityLossOptions;
+	RulePlainConfiguration | RuleWithNoVueRefObjectReactivityLossOptions;
 export type NoVueRequiredPropWithDefaultConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRequiredPropWithDefaultOptions;
+	RulePlainConfiguration | RuleWithNoVueRequiredPropWithDefaultOptions;
 export type NoVueRestrictedCallAfterAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRestrictedCallAfterAwaitOptions;
+	RulePlainConfiguration | RuleWithNoVueRestrictedCallAfterAwaitOptions;
 export type NoVueRestrictedComponentOptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRestrictedComponentOptionsOptions;
+	RulePlainConfiguration | RuleWithNoVueRestrictedComponentOptionsOptions;
 export type NoVueRestrictedVOnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRestrictedVOnOptions;
+	RulePlainConfiguration | RuleWithNoVueRestrictedVOnOptions;
 export type NoVueRootVIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueRootVIfOptions;
+	RulePlainConfiguration | RuleWithNoVueRootVIfOptions;
 export type NoVueShadowNativeEventsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueShadowNativeEventsOptions;
+	RulePlainConfiguration | RuleWithNoVueShadowNativeEventsOptions;
 export type NoVueSideEffectsInComputedConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueSideEffectsInComputedOptions;
+	RulePlainConfiguration | RuleWithNoVueSideEffectsInComputedOptions;
 export type NoVueTemplateKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueTemplateKeyOptions;
+	RulePlainConfiguration | RuleWithNoVueTemplateKeyOptions;
 export type NoVueTemplateShadowConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueTemplateShadowOptions;
+	RulePlainConfiguration | RuleWithNoVueTemplateShadowOptions;
 export type NoVueTextareaMustacheConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueTextareaMustacheOptions;
+	RulePlainConfiguration | RuleWithNoVueTextareaMustacheOptions;
 export type NoVueThisInBeforeRouteEnterConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueThisInBeforeRouteEnterOptions;
+	RulePlainConfiguration | RuleWithNoVueThisInBeforeRouteEnterOptions;
 export type NoVueThisInTemplateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueThisInTemplateOptions;
+	RulePlainConfiguration | RuleWithNoVueThisInTemplateOptions;
 export type NoVueUndeclaredDirectivesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUndeclaredDirectivesOptions;
+	RulePlainConfiguration | RuleWithNoVueUndeclaredDirectivesOptions;
 export type NoVueUndeclaredEmitsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUndeclaredEmitsOptions;
+	RulePlainConfiguration | RuleWithNoVueUndeclaredEmitsOptions;
 export type NoVueUndeclaredPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUndeclaredPropertiesOptions;
+	RulePlainConfiguration | RuleWithNoVueUndeclaredPropertiesOptions;
 export type NoVueUndeclaredSlotsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUndeclaredSlotsOptions;
+	RulePlainConfiguration | RuleWithNoVueUndeclaredSlotsOptions;
 export type NoVueUnusedEmitDeclarationsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUnusedEmitDeclarationsOptions;
+	RulePlainConfiguration | RuleWithNoVueUnusedEmitDeclarationsOptions;
 export type NoVueUnusedRefsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUnusedRefsOptions;
+	RulePlainConfiguration | RuleWithNoVueUnusedRefsOptions;
 export type NoVueUselessTemplateAttributesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUselessTemplateAttributesOptions;
+	RulePlainConfiguration | RuleWithNoVueUselessTemplateAttributesOptions;
 export type NoVueUselessVBindConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueUselessVBindOptions;
+	RulePlainConfiguration | RuleWithNoVueUselessVBindOptions;
 export type NoVueVForTemplateKeyOnChildConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVForTemplateKeyOnChildOptions;
+	RulePlainConfiguration | RuleWithNoVueVForTemplateKeyOnChildOptions;
 export type NoVueVHtmlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVHtmlOptions;
+	RulePlainConfiguration | RuleWithNoVueVHtmlOptions;
 export type NoVueVTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVTextOptions;
+	RulePlainConfiguration | RuleWithNoVueVTextOptions;
 export type NoVueVTextVHtmlOnComponentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueVTextVHtmlOnComponentOptions;
+	RulePlainConfiguration | RuleWithNoVueVTextVHtmlOnComponentOptions;
 export type NoVueWatchAfterAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueWatchAfterAwaitOptions;
+	RulePlainConfiguration | RuleWithNoVueWatchAfterAwaitOptions;
 export type NoXorAsExponentiationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoXorAsExponentiationOptions;
+	RulePlainConfiguration | RuleWithNoXorAsExponentiationOptions;
 export type NoYamlBooleanKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoYamlBooleanKeysOptions;
+	RulePlainConfiguration | RuleWithNoYamlBooleanKeysOptions;
 export type NoYamlEmptyMapKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoYamlEmptyMapKeysOptions;
+	RulePlainConfiguration | RuleWithNoYamlEmptyMapKeysOptions;
 export type NoYamlEmptyMapValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoYamlEmptyMapValuesOptions;
+	RulePlainConfiguration | RuleWithNoYamlEmptyMapValuesOptions;
 export type NoYamlEmptySequenceEntriesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoYamlEmptySequenceEntriesOptions;
+	RulePlainConfiguration | RuleWithNoYamlEmptySequenceEntriesOptions;
 export type NoZeroFractionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoZeroFractionsOptions;
+	RulePlainConfiguration | RuleWithNoZeroFractionsOptions;
 export type NoZeroLengthUnitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoZeroLengthUnitOptions;
+	RulePlainConfiguration | RuleWithNoZeroLengthUnitOptions;
 export type UseAccessorPairsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAccessorPairsOptions;
+	RulePlainConfiguration | RuleWithUseAccessorPairsOptions;
 export type UseAstroClientOnlyDirectiveValueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAstroClientOnlyDirectiveValueOptions;
+	RulePlainConfiguration | RuleWithUseAstroClientOnlyDirectiveValueOptions;
 export type UseAtomicUpdatesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAtomicUpdatesOptions;
+	RulePlainConfiguration | RuleWithUseAtomicUpdatesOptions;
 export type UseAwaitThenableConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAwaitThenableOptions;
+	RulePlainConfiguration | RuleWithUseAwaitThenableOptions;
 export type UseBetterDomTraversingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBetterDomTraversingOptions;
+	RulePlainConfiguration | RuleWithUseBetterDomTraversingOptions;
 export type UseBigintLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBigintLiteralsOptions;
+	RulePlainConfiguration | RuleWithUseBigintLiteralsOptions;
 export type UseBiomeKindSetsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBiomeKindSetsOptions;
+	RulePlainConfiguration | RuleWithUseBiomeKindSetsOptions;
 export type UseBiomeTopLevelTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBiomeTopLevelTypesOptions;
+	RulePlainConfiguration | RuleWithUseBiomeTopLevelTypesOptions;
 export type UseBlockStatementOverIifeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBlockStatementOverIifeOptions;
+	RulePlainConfiguration | RuleWithUseBlockStatementOverIifeOptions;
 export type UseCalledWithConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCalledWithOptions;
+	RulePlainConfiguration | RuleWithUseCalledWithOptions;
 export type UseCapitalizedConstructorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCapitalizedConstructorsOptions;
+	RulePlainConfiguration | RuleWithUseCapitalizedConstructorsOptions;
 export type UseCatchErrorNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCatchErrorNameOptions;
+	RulePlainConfiguration | RuleWithUseCatchErrorNameOptions;
 export type UseConsistentBlockLangConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentBlockLangOptions;
+	RulePlainConfiguration | RuleWithUseConsistentBlockLangOptions;
 export type UseConsistentBooleanNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentBooleanNameOptions;
+	RulePlainConfiguration | RuleWithUseConsistentBooleanNameOptions;
 export type UseConsistentBooleanPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentBooleanPropsOptions;
+	RulePlainConfiguration | RuleWithUseConsistentBooleanPropsOptions;
 export type UseConsistentDefaultExportStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentDefaultExportStyleOptions;
+	RulePlainConfiguration | RuleWithUseConsistentDefaultExportStyleOptions;
 export type UseConsistentExistenceIndexCheckConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentExistenceIndexCheckOptions;
+	RulePlainConfiguration | RuleWithUseConsistentExistenceIndexCheckOptions;
 export type UseConsistentFontWeightNotationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentFontWeightNotationOptions;
+	RulePlainConfiguration | RuleWithUseConsistentFontWeightNotationOptions;
 export type UseConsistentFunctionStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentFunctionStyleOptions;
+	RulePlainConfiguration | RuleWithUseConsistentFunctionStyleOptions;
 export type UseConsistentHeadingLevelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentHeadingLevelOptions;
+	RulePlainConfiguration | RuleWithUseConsistentHeadingLevelOptions;
 export type UseConsistentIndexedObjectStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentIndexedObjectStyleOptions;
+	RulePlainConfiguration | RuleWithUseConsistentIndexedObjectStyleOptions;
 export type UseConsistentJsonFileReadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentJsonFileReadOptions;
+	RulePlainConfiguration | RuleWithUseConsistentJsonFileReadOptions;
 export type UseConsistentLightnessNotationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentLightnessNotationOptions;
+	RulePlainConfiguration | RuleWithUseConsistentLightnessNotationOptions;
 export type UseConsistentObjectKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentObjectKeysOptions;
+	RulePlainConfiguration | RuleWithUseConsistentObjectKeysOptions;
 export type UseConsistentTupleLabelsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentTupleLabelsOptions;
+	RulePlainConfiguration | RuleWithUseConsistentTupleLabelsOptions;
 export type UseConsistentUnicodeBomConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentUnicodeBomOptions;
+	RulePlainConfiguration | RuleWithUseConsistentUnicodeBomOptions;
 export type UseControlLabelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseControlLabelOptions;
+	RulePlainConfiguration | RuleWithUseControlLabelOptions;
 export type UseConvexAccessControlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConvexAccessControlOptions;
+	RulePlainConfiguration | RuleWithUseConvexAccessControlOptions;
 export type UseConvexArgsValidatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConvexArgsValidatorOptions;
+	RulePlainConfiguration | RuleWithUseConvexArgsValidatorOptions;
 export type UseConvexExplicitTableIdsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConvexExplicitTableIdsOptions;
+	RulePlainConfiguration | RuleWithUseConvexExplicitTableIdsOptions;
 export type UseCustomErrorDefinitionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCustomErrorDefinitionOptions;
+	RulePlainConfiguration | RuleWithUseCustomErrorDefinitionOptions;
 export type UseDescribeFunctionTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDescribeFunctionTitleOptions;
+	RulePlainConfiguration | RuleWithUseDescribeFunctionTitleOptions;
 export type UseDisposablesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDisposablesOptions;
+	RulePlainConfiguration | RuleWithUseDisposablesOptions;
 export type UseEarlyContinueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseEarlyContinueOptions;
+	RulePlainConfiguration | RuleWithUseEarlyContinueOptions;
 export type UseElseIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseElseIfOptions;
+	RulePlainConfiguration | RuleWithUseElseIfOptions;
 export type UseExhaustiveSwitchCasesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExhaustiveSwitchCasesOptions;
+	RulePlainConfiguration | RuleWithUseExhaustiveSwitchCasesOptions;
 export type UseExpectEqualityMatcherConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectEqualityMatcherOptions;
+	RulePlainConfiguration | RuleWithUseExpectEqualityMatcherOptions;
 export type UseExpectToContainConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectToContainOptions;
+	RulePlainConfiguration | RuleWithUseExpectToContainOptions;
 export type UseExpectToHaveBeenCalledConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectToHaveBeenCalledOptions;
+	RulePlainConfiguration | RuleWithUseExpectToHaveBeenCalledOptions;
 export type UseExpectToHaveBeenCalledTimesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectToHaveBeenCalledTimesOptions;
+	RulePlainConfiguration | RuleWithUseExpectToHaveBeenCalledTimesOptions;
 export type UseExpectToHaveLengthConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectToHaveLengthOptions;
+	RulePlainConfiguration | RuleWithUseExpectToHaveLengthOptions;
 export type UseExpectToStrictEqualConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectToStrictEqualOptions;
+	RulePlainConfiguration | RuleWithUseExpectToStrictEqualOptions;
 export type UseExplicitReturnTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExplicitReturnTypeOptions;
+	RulePlainConfiguration | RuleWithUseExplicitReturnTypeOptions;
 export type UseExplicitTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExplicitTypeOptions;
+	RulePlainConfiguration | RuleWithUseExplicitTypeOptions;
 export type UseFencedCodeLanguageConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFencedCodeLanguageOptions;
+	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFlatMathMinMaxOptions;
+	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGlobalRegexInMatchAllOptions;
+	RulePlainConfiguration | RuleWithUseGlobalRegexInMatchAllOptions;
 export type UseGlobalRegexInReplaceAllConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGlobalRegexInReplaceAllOptions;
+	RulePlainConfiguration | RuleWithUseGlobalRegexInReplaceAllOptions;
 export type UseIncludesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIncludesOptions;
+	RulePlainConfiguration | RuleWithUseIncludesOptions;
 export type UseIteratorZipConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIteratorZipOptions;
+	RulePlainConfiguration | RuleWithUseIteratorZipOptions;
 export type UseLayeredStylesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLayeredStylesOptions;
+	RulePlainConfiguration | RuleWithUseLayeredStylesOptions;
 export type UseLogicalPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLogicalPropertiesOptions;
+	RulePlainConfiguration | RuleWithUseLogicalPropertiesOptions;
 export type UseLowercaseTestTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLowercaseTestTitleOptions;
+	RulePlainConfiguration | RuleWithUseLowercaseTestTitleOptions;
 export type UseMatchingFunctionNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMatchingFunctionNameOptions;
+	RulePlainConfiguration | RuleWithUseMatchingFunctionNameOptions;
 export type UseMathAbsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMathAbsOptions;
+	RulePlainConfiguration | RuleWithUseMathAbsOptions;
 export type UseMathTruncConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseMathTruncOptions;
+	RulePlainConfiguration | RuleWithUseMathTruncOptions;
 export type UseModernMathApisConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseModernMathApisOptions;
+	RulePlainConfiguration | RuleWithUseModernMathApisOptions;
 export type UseNamedFunctionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNamedFunctionOptions;
+	RulePlainConfiguration | RuleWithUseNamedFunctionOptions;
 export type UseNamedLayerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNamedLayerOptions;
+	RulePlainConfiguration | RuleWithUseNamedLayerOptions;
 export type UseNegativeIndexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNegativeIndexOptions;
+	RulePlainConfiguration | RuleWithUseNegativeIndexOptions;
 export type UseNextScriptForGoogleAnalyticsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNextScriptForGoogleAnalyticsOptions;
+	RulePlainConfiguration | RuleWithUseNextScriptForGoogleAnalyticsOptions;
 export type UseNullishCoalescingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNullishCoalescingOptions;
+	RulePlainConfiguration | RuleWithUseNullishCoalescingOptions;
 export type UseObjectFromEntriesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseObjectFromEntriesOptions;
+	RulePlainConfiguration | RuleWithUseObjectFromEntriesOptions;
 export type UsePackageJsonCpuConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePackageJsonCpuOptions;
+	RulePlainConfiguration | RuleWithUsePackageJsonCpuOptions;
 export type UsePackageJsonEnginesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePackageJsonEnginesOptions;
+	RulePlainConfiguration | RuleWithUsePackageJsonEnginesOptions;
 export type UsePackageJsonValidCpuConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePackageJsonValidCpuOptions;
+	RulePlainConfiguration | RuleWithUsePackageJsonValidCpuOptions;
 export type UsePackageJsonValidEnginesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePackageJsonValidEnginesOptions;
+	RulePlainConfiguration | RuleWithUsePackageJsonValidEnginesOptions;
 export type UsePackageJsonValidLicenseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePackageJsonValidLicenseOptions;
+	RulePlainConfiguration | RuleWithUsePackageJsonValidLicenseOptions;
 export type UsePromiseRejectErrorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUsePromiseRejectErrorsOptions;
+	RulePlainConfiguration | RuleWithUsePromiseRejectErrorsOptions;
 export type UseReactCompilerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactCompilerOptions;
+	RulePlainConfiguration | RuleWithUseReactCompilerOptions;
 export type UseReactFunctionComponentDefinitionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactFunctionComponentDefinitionOptions;
+	RulePlainConfiguration | RuleWithUseReactFunctionComponentDefinitionOptions;
 export type UseReactNamingConventionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactNamingConventionOptions;
+	RulePlainConfiguration | RuleWithUseReactNamingConventionOptions;
 export type UseReactNativeValidPlatformColorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactNativeValidPlatformColorsOptions;
+	RulePlainConfiguration | RuleWithUseReactNativeValidPlatformColorsOptions;
 export type UseRegexpExecConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseRegexpExecOptions;
+	RulePlainConfiguration | RuleWithUseRegexpExecOptions;
 export type UseSetMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSetMethodsOptions;
+	RulePlainConfiguration | RuleWithUseSetMethodsOptions;
 export type UseSetSizeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSetSizeOptions;
+	RulePlainConfiguration | RuleWithUseSetSizeOptions;
 export type UseSimplifiedBooleanReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSimplifiedBooleanReturnOptions;
+	RulePlainConfiguration | RuleWithUseSimplifiedBooleanReturnOptions;
 export type UseSingleTopLevelHeadingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSingleTopLevelHeadingOptions;
+	RulePlainConfiguration | RuleWithUseSingleTopLevelHeadingOptions;
 export type UseSpyOnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSpyOnOptions;
+	RulePlainConfiguration | RuleWithUseSpyOnOptions;
 export type UseStrictBooleanExpressionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseStrictBooleanExpressionsOptions;
+	RulePlainConfiguration | RuleWithUseStrictBooleanExpressionsOptions;
 export type UseStringStartsEndsWithConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseStringStartsEndsWithOptions;
+	RulePlainConfiguration | RuleWithUseStringStartsEndsWithOptions;
 export type UseSvelteEventDispatcherTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteEventDispatcherTypesOptions;
+	RulePlainConfiguration | RuleWithUseSvelteEventDispatcherTypesOptions;
 export type UseSvelteKitResolveConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteKitResolveOptions;
+	RulePlainConfiguration | RuleWithUseSvelteKitResolveOptions;
 export type UseSvelteKitRuneImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteKitRuneImportsOptions;
+	RulePlainConfiguration | RuleWithUseSvelteKitRuneImportsOptions;
 export type UseSvelteReactiveClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteReactiveClassesOptions;
+	RulePlainConfiguration | RuleWithUseSvelteReactiveClassesOptions;
 export type UseSvelteRequireEachKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteRequireEachKeyOptions;
+	RulePlainConfiguration | RuleWithUseSvelteRequireEachKeyOptions;
 export type UseSvelteShorthandDirectiveConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteShorthandDirectiveOptions;
+	RulePlainConfiguration | RuleWithUseSvelteShorthandDirectiveOptions;
 export type UseSvelteStoreInitialValueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSvelteStoreInitialValueOptions;
+	RulePlainConfiguration | RuleWithUseSvelteStoreInitialValueOptions;
 export type UseTailwindShorthandClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTailwindShorthandClassesOptions;
+	RulePlainConfiguration | RuleWithUseTailwindShorthandClassesOptions;
 export type UseTailwindSortedClassesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTailwindSortedClassesOptions;
+	RulePlainConfiguration | RuleWithUseTailwindSortedClassesOptions;
 export type UseTailwindStaticClassStringsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTailwindStaticClassStringsOptions;
+	RulePlainConfiguration | RuleWithUseTailwindStaticClassStringsOptions;
 export type UseTailwindVariablesShorthandConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTailwindVariablesShorthandOptions;
+	RulePlainConfiguration | RuleWithUseTailwindVariablesShorthandOptions;
 export type UseTanstackQueryExhaustiveDependenciesConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseTanstackQueryExhaustiveDependenciesOptions;
@@ -8083,1011 +7529,678 @@ export type UseTanstackQueryInfiniteQueryPropertyOrderConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseTanstackQueryInfiniteQueryPropertyOrderOptions;
 export type UseTanstackQueryMutationPropertyOrderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTanstackQueryMutationPropertyOrderOptions;
+	RulePlainConfiguration | RuleWithUseTanstackQueryMutationPropertyOrderOptions;
 export type UseTanstackQueryQueryOptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTanstackQueryQueryOptionsOptions;
+	RulePlainConfiguration | RuleWithUseTanstackQueryQueryOptionsOptions;
 export type UseTanstackQueryStableQueryClientConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTanstackQueryStableQueryClientOptions;
+	RulePlainConfiguration | RuleWithUseTanstackQueryStableQueryClientOptions;
 export type UseTopLevelDescribeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTopLevelDescribeOptions;
+	RulePlainConfiguration | RuleWithUseTopLevelDescribeOptions;
 export type UseTopLevelHeadingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTopLevelHeadingOptions;
+	RulePlainConfiguration | RuleWithUseTopLevelHeadingOptions;
 export type UseTopLevelRequireConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTopLevelRequireOptions;
+	RulePlainConfiguration | RuleWithUseTopLevelRequireOptions;
 export type UseUnaryMinusConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseUnaryMinusOptions;
+	RulePlainConfiguration | RuleWithUseUnaryMinusOptions;
 export type UseValidCharacterComparisonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidCharacterComparisonOptions;
+	RulePlainConfiguration | RuleWithUseValidCharacterComparisonOptions;
 export type UseValidNamespaceImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidNamespaceImportsOptions;
+	RulePlainConfiguration | RuleWithUseValidNamespaceImportsOptions;
 export type UseValidTestTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseValidTestTitleOptions;
+	RulePlainConfiguration | RuleWithUseValidTestTitleOptions;
 export type UseVueBaseImportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueBaseImportOptions;
+	RulePlainConfiguration | RuleWithUseVueBaseImportOptions;
 export type UseVueBlockOrderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueBlockOrderOptions;
+	RulePlainConfiguration | RuleWithUseVueBlockOrderOptions;
 export type UseVueBooleanPropTypeFirstConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueBooleanPropTypeFirstOptions;
+	RulePlainConfiguration | RuleWithUseVueBooleanPropTypeFirstOptions;
 export type UseVueComponentIsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueComponentIsOptions;
+	RulePlainConfiguration | RuleWithUseVueComponentIsOptions;
 export type UseVueComputedPropertyReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueComputedPropertyReturnOptions;
+	RulePlainConfiguration | RuleWithUseVueComputedPropertyReturnOptions;
 export type UseVueConsistentBooleanPropStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentBooleanPropStyleOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentBooleanPropStyleOptions;
 export type UseVueConsistentDefineEmitsDeclarationConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseVueConsistentDefineEmitsDeclarationOptions;
 export type UseVueConsistentEventHyphenationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentEventHyphenationOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentEventHyphenationOptions;
 export type UseVueConsistentPropNameCasingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentPropNameCasingOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentPropNameCasingOptions;
 export type UseVueConsistentVForDelimiterConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentVForDelimiterOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentVForDelimiterOptions;
 export type UseVueConsistentVOnHandlerStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentVOnHandlerStyleOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentVOnHandlerStyleOptions;
 export type UseVueConsistentVSlotStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentVSlotStyleOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentVSlotStyleOptions;
 export type UseVueDefaultExportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueDefaultExportOptions;
+	RulePlainConfiguration | RuleWithUseVueDefaultExportOptions;
 export type UseVueDefaultPropConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueDefaultPropOptions;
+	RulePlainConfiguration | RuleWithUseVueDefaultPropOptions;
 export type UseVueDefineOptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueDefineOptionsOptions;
+	RulePlainConfiguration | RuleWithUseVueDefineOptionsOptions;
 export type UseVueDefinePropsDestructuringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueDefinePropsDestructuringOptions;
+	RulePlainConfiguration | RuleWithUseVueDefinePropsDestructuringOptions;
 export type UseVueEmitValidatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueEmitValidatorOptions;
+	RulePlainConfiguration | RuleWithUseVueEmitValidatorOptions;
 export type UseVueEmitsValidatorReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueEmitsValidatorReturnOptions;
+	RulePlainConfiguration | RuleWithUseVueEmitsValidatorReturnOptions;
 export type UseVueMacroVariableNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueMacroVariableNameOptions;
+	RulePlainConfiguration | RuleWithUseVueMacroVariableNameOptions;
 export type UseVueMatchingComponentFileNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueMatchingComponentFileNameOptions;
+	RulePlainConfiguration | RuleWithUseVueMatchingComponentFileNameOptions;
 export type UseVueOneComponentPerFileConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueOneComponentPerFileOptions;
+	RulePlainConfiguration | RuleWithUseVueOneComponentPerFileOptions;
 export type UseVuePropTypeConstructorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVuePropTypeConstructorOptions;
+	RulePlainConfiguration | RuleWithUseVuePropTypeConstructorOptions;
 export type UseVueRegisteredComponentNameCasingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueRegisteredComponentNameCasingOptions;
+	RulePlainConfiguration | RuleWithUseVueRegisteredComponentNameCasingOptions;
 export type UseVueRenderReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueRenderReturnOptions;
+	RulePlainConfiguration | RuleWithUseVueRenderReturnOptions;
 export type UseVueSeparateStaticClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueSeparateStaticClassOptions;
+	RulePlainConfiguration | RuleWithUseVueSeparateStaticClassOptions;
 export type UseVueSingleEventPayloadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueSingleEventPayloadOptions;
+	RulePlainConfiguration | RuleWithUseVueSingleEventPayloadOptions;
 export type UseVueSlotNameCasingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueSlotNameCasingOptions;
+	RulePlainConfiguration | RuleWithUseVueSlotNameCasingOptions;
 export type UseVueSlotsAsFunctionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueSlotsAsFunctionsOptions;
+	RulePlainConfiguration | RuleWithUseVueSlotsAsFunctionsOptions;
 export type UseVueTemplateRefConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueTemplateRefOptions;
+	RulePlainConfiguration | RuleWithUseVueTemplateRefOptions;
 export type UseVueToggleInsideTransitionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueToggleInsideTransitionOptions;
+	RulePlainConfiguration | RuleWithUseVueToggleInsideTransitionOptions;
 export type UseVueTypedObjectPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueTypedObjectPropsOptions;
+	RulePlainConfiguration | RuleWithUseVueTypedObjectPropsOptions;
 export type UseVueTypedPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueTypedPropsOptions;
+	RulePlainConfiguration | RuleWithUseVueTypedPropsOptions;
 export type UseVueTypedRefConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueTypedRefOptions;
+	RulePlainConfiguration | RuleWithUseVueTypedRefOptions;
 export type UseVueVModelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueVModelOptions;
+	RulePlainConfiguration | RuleWithUseVueVModelOptions;
 export type UseVueVOnExactConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueVOnExactOptions;
+	RulePlainConfiguration | RuleWithUseVueVOnExactOptions;
 export type UseVueValidAttributeNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidAttributeNameOptions;
+	RulePlainConfiguration | RuleWithUseVueValidAttributeNameOptions;
 export type UseVueValidDefaultPropConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidDefaultPropOptions;
+	RulePlainConfiguration | RuleWithUseVueValidDefaultPropOptions;
 export type UseVueValidDefineEmitsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidDefineEmitsOptions;
+	RulePlainConfiguration | RuleWithUseVueValidDefineEmitsOptions;
 export type UseVueValidDefineOptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidDefineOptionsOptions;
+	RulePlainConfiguration | RuleWithUseVueValidDefineOptionsOptions;
 export type UseVueValidDefinePropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidDefinePropsOptions;
+	RulePlainConfiguration | RuleWithUseVueValidDefinePropsOptions;
 export type UseVueValidNextTickConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidNextTickOptions;
+	RulePlainConfiguration | RuleWithUseVueValidNextTickOptions;
 export type UseVueValidVIsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVIsOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVIsOptions;
 export type UseVueValidVMemoConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVMemoOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVMemoOptions;
 export type UseVueValidVModelConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVModelOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVModelOptions;
 export type UseVueValidVShowConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVShowOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVShowOptions;
 export type UseVueValidVSlotConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueValidVSlotOptions;
+	RulePlainConfiguration | RuleWithUseVueValidVSlotOptions;
 export type UseWhileLoopConditionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseWhileLoopConditionOptions;
+	RulePlainConfiguration | RuleWithUseWhileLoopConditionOptions;
 export type NoAccumulatingSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAccumulatingSpreadOptions;
+	RulePlainConfiguration | RuleWithNoAccumulatingSpreadOptions;
 export type NoAwaitInLoopsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAwaitInLoopsOptions;
+	RulePlainConfiguration | RuleWithNoAwaitInLoopsOptions;
 export type NoBarrelFileConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBarrelFileOptions;
+	RulePlainConfiguration | RuleWithNoBarrelFileOptions;
 export type NoDeleteConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDeleteOptions;
+	RulePlainConfiguration | RuleWithNoDeleteOptions;
 export type NoDynamicNamespaceImportAccessConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDynamicNamespaceImportAccessOptions;
+	RulePlainConfiguration | RuleWithNoDynamicNamespaceImportAccessOptions;
 export type NoImgElementConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImgElementOptions;
+	RulePlainConfiguration | RuleWithNoImgElementOptions;
 export type NoJsxPropsBindConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsxPropsBindOptions;
+	RulePlainConfiguration | RuleWithNoJsxPropsBindOptions;
 export type NoNamespaceImportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNamespaceImportOptions;
+	RulePlainConfiguration | RuleWithNoNamespaceImportOptions;
 export type NoReExportAllConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReExportAllOptions;
+	RulePlainConfiguration | RuleWithNoReExportAllOptions;
 export type NoSyncScriptsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSyncScriptsOptions;
+	RulePlainConfiguration | RuleWithNoSyncScriptsOptions;
 export type NoUnwantedPolyfillioConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnwantedPolyfillioOptions;
+	RulePlainConfiguration | RuleWithNoUnwantedPolyfillioOptions;
 export type UseDomNodeTextContentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDomNodeTextContentOptions;
+	RulePlainConfiguration | RuleWithUseDomNodeTextContentOptions;
 export type UseGoogleFontPreconnectConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGoogleFontPreconnectOptions;
+	RulePlainConfiguration | RuleWithUseGoogleFontPreconnectOptions;
 export type UseSolidForComponentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSolidForComponentOptions;
+	RulePlainConfiguration | RuleWithUseSolidForComponentOptions;
 export type UseTopLevelRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTopLevelRegexOptions;
+	RulePlainConfiguration | RuleWithUseTopLevelRegexOptions;
 export type UseVueVaporConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueVaporOptions;
+	RulePlainConfiguration | RuleWithUseVueVaporOptions;
 export type NoBlankTargetConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBlankTargetOptions;
+	RulePlainConfiguration | RuleWithNoBlankTargetOptions;
 export type NoDangerouslySetInnerHtmlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDangerouslySetInnerHtmlOptions;
+	RulePlainConfiguration | RuleWithNoDangerouslySetInnerHtmlOptions;
 export type NoDangerouslySetInnerHtmlWithChildrenConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDangerouslySetInnerHtmlWithChildrenOptions;
+	RulePlainConfiguration | RuleWithNoDangerouslySetInnerHtmlWithChildrenOptions;
 export type NoGlobalEvalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalEvalOptions;
+	RulePlainConfiguration | RuleWithNoGlobalEvalOptions;
 export type NoScriptUrlConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoScriptUrlOptions;
+	RulePlainConfiguration | RuleWithNoScriptUrlOptions;
 export type NoSecretsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSecretsOptions;
+	RulePlainConfiguration | RuleWithNoSecretsOptions;
 export type UseIframeSandboxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIframeSandboxOptions;
+	RulePlainConfiguration | RuleWithUseIframeSandboxOptions;
 export type NoCommonJsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCommonJsOptions;
+	RulePlainConfiguration | RuleWithNoCommonJsOptions;
 export type NoContinueConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoContinueOptions;
+	RulePlainConfiguration | RuleWithNoContinueOptions;
 export type NoDefaultExportConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDefaultExportOptions;
+	RulePlainConfiguration | RuleWithNoDefaultExportOptions;
 export type NoDescendingSpecificityConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDescendingSpecificityOptions;
+	RulePlainConfiguration | RuleWithNoDescendingSpecificityOptions;
 export type NoDoneCallbackConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDoneCallbackOptions;
+	RulePlainConfiguration | RuleWithNoDoneCallbackOptions;
 export type NoEnumConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEnumOptions;
+	RulePlainConfiguration | RuleWithNoEnumOptions;
 export type NoExcessiveClassesPerFileConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveClassesPerFileOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveClassesPerFileOptions;
 export type NoExcessiveLinesPerFileConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExcessiveLinesPerFileOptions;
+	RulePlainConfiguration | RuleWithNoExcessiveLinesPerFileOptions;
 export type NoExportedImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExportedImportsOptions;
+	RulePlainConfiguration | RuleWithNoExportedImportsOptions;
 export type NoHeadElementConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoHeadElementOptions;
+	RulePlainConfiguration | RuleWithNoHeadElementOptions;
 export type NoHexColorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoHexColorsOptions;
+	RulePlainConfiguration | RuleWithNoHexColorsOptions;
 export type NoImplicitBooleanConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImplicitBooleanOptions;
+	RulePlainConfiguration | RuleWithNoImplicitBooleanOptions;
 export type NoIncrementDecrementConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoIncrementDecrementOptions;
+	RulePlainConfiguration | RuleWithNoIncrementDecrementOptions;
 export type NoInferrableTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInferrableTypesOptions;
+	RulePlainConfiguration | RuleWithNoInferrableTypesOptions;
 export type NoInlineStylesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoInlineStylesOptions;
+	RulePlainConfiguration | RuleWithNoInlineStylesOptions;
 export type NoJsxLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsxLiteralsOptions;
+	RulePlainConfiguration | RuleWithNoJsxLiteralsOptions;
 export type NoMagicNumbersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMagicNumbersOptions;
+	RulePlainConfiguration | RuleWithNoMagicNumbersOptions;
 export type NoMultiAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMultiAssignOptions;
+	RulePlainConfiguration | RuleWithNoMultiAssignOptions;
 export type NoMultilineStringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMultilineStringOptions;
+	RulePlainConfiguration | RuleWithNoMultilineStringOptions;
 export type NoNamespaceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNamespaceOptions;
+	RulePlainConfiguration | RuleWithNoNamespaceOptions;
 export type NoNegationElseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNegationElseOptions;
+	RulePlainConfiguration | RuleWithNoNegationElseOptions;
 export type NoNestedTernaryConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNestedTernaryOptions;
+	RulePlainConfiguration | RuleWithNoNestedTernaryOptions;
 export type NoNonNullAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNonNullAssertionOptions;
+	RulePlainConfiguration | RuleWithNoNonNullAssertionOptions;
 export type NoParameterAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoParameterAssignOptions;
+	RulePlainConfiguration | RuleWithNoParameterAssignOptions;
 export type NoParameterPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoParameterPropertiesOptions;
+	RulePlainConfiguration | RuleWithNoParameterPropertiesOptions;
 export type NoPlaywrightElementHandleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightElementHandleOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightElementHandleOptions;
 export type NoPlaywrightEvalConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightEvalOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightEvalOptions;
 export type NoPlaywrightWaitForSelectorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightWaitForSelectorOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightWaitForSelectorOptions;
 export type NoProcessEnvConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoProcessEnvOptions;
+	RulePlainConfiguration | RuleWithNoProcessEnvOptions;
 export type NoReactNativeLiteralColorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactNativeLiteralColorsOptions;
+	RulePlainConfiguration | RuleWithNoReactNativeLiteralColorsOptions;
 export type NoRestrictedGlobalsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRestrictedGlobalsOptions;
+	RulePlainConfiguration | RuleWithNoRestrictedGlobalsOptions;
 export type NoRestrictedImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRestrictedImportsOptions;
+	RulePlainConfiguration | RuleWithNoRestrictedImportsOptions;
 export type NoRestrictedTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRestrictedTypesOptions;
+	RulePlainConfiguration | RuleWithNoRestrictedTypesOptions;
 export type NoRootTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRootTypeOptions;
+	RulePlainConfiguration | RuleWithNoRootTypeOptions;
 export type NoShoutyConstantsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoShoutyConstantsOptions;
+	RulePlainConfiguration | RuleWithNoShoutyConstantsOptions;
 export type NoSubstrConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSubstrOptions;
+	RulePlainConfiguration | RuleWithNoSubstrOptions;
 export type NoTernaryConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTernaryOptions;
+	RulePlainConfiguration | RuleWithNoTernaryOptions;
 export type NoTopLevelLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTopLevelLiteralsOptions;
+	RulePlainConfiguration | RuleWithNoTopLevelLiteralsOptions;
 export type NoUnusedTemplateLiteralConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedTemplateLiteralOptions;
+	RulePlainConfiguration | RuleWithNoUnusedTemplateLiteralOptions;
 export type NoUselessElseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessElseOptions;
+	RulePlainConfiguration | RuleWithNoUselessElseOptions;
 export type NoValueAtRuleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoValueAtRuleOptions;
+	RulePlainConfiguration | RuleWithNoValueAtRuleOptions;
 export type NoVueOptionsApiConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueOptionsApiOptions;
+	RulePlainConfiguration | RuleWithNoVueOptionsApiOptions;
 export type NoYodaExpressionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoYodaExpressionOptions;
+	RulePlainConfiguration | RuleWithNoYodaExpressionOptions;
 export type UseArrayLiteralsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseArrayLiteralsOptions;
+	RulePlainConfiguration | RuleWithUseArrayLiteralsOptions;
 export type UseAsConstAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAsConstAssertionOptions;
+	RulePlainConfiguration | RuleWithUseAsConstAssertionOptions;
 export type UseAtIndexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAtIndexOptions;
+	RulePlainConfiguration | RuleWithUseAtIndexOptions;
 export type UseBlockStatementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBlockStatementsOptions;
+	RulePlainConfiguration | RuleWithUseBlockStatementsOptions;
 export type UseCollapsedElseIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCollapsedElseIfOptions;
+	RulePlainConfiguration | RuleWithUseCollapsedElseIfOptions;
 export type UseCollapsedIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseCollapsedIfOptions;
+	RulePlainConfiguration | RuleWithUseCollapsedIfOptions;
 export type UseComponentExportOnlyModulesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseComponentExportOnlyModulesOptions;
+	RulePlainConfiguration | RuleWithUseComponentExportOnlyModulesOptions;
 export type UseConsistentArrayTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentArrayTypeOptions;
+	RulePlainConfiguration | RuleWithUseConsistentArrayTypeOptions;
 export type UseConsistentArrowReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentArrowReturnOptions;
+	RulePlainConfiguration | RuleWithUseConsistentArrowReturnOptions;
 export type UseConsistentBuiltinInstantiationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentBuiltinInstantiationOptions;
+	RulePlainConfiguration | RuleWithUseConsistentBuiltinInstantiationOptions;
 export type UseConsistentCurlyBracesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentCurlyBracesOptions;
+	RulePlainConfiguration | RuleWithUseConsistentCurlyBracesOptions;
 export type UseConsistentEnumValueTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentEnumValueTypeOptions;
+	RulePlainConfiguration | RuleWithUseConsistentEnumValueTypeOptions;
 export type UseConsistentGraphqlDescriptionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentGraphqlDescriptionsOptions;
+	RulePlainConfiguration | RuleWithUseConsistentGraphqlDescriptionsOptions;
 export type UseConsistentMemberAccessibilityConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentMemberAccessibilityOptions;
+	RulePlainConfiguration | RuleWithUseConsistentMemberAccessibilityOptions;
 export type UseConsistentMethodSignaturesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentMethodSignaturesOptions;
+	RulePlainConfiguration | RuleWithUseConsistentMethodSignaturesOptions;
 export type UseConsistentObjectDefinitionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentObjectDefinitionsOptions;
+	RulePlainConfiguration | RuleWithUseConsistentObjectDefinitionsOptions;
 export type UseConsistentTestItConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentTestItOptions;
+	RulePlainConfiguration | RuleWithUseConsistentTestItOptions;
 export type UseConsistentTypeDefinitionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConsistentTypeDefinitionsOptions;
+	RulePlainConfiguration | RuleWithUseConsistentTypeDefinitionsOptions;
 export type UseConstConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseConstOptions;
+	RulePlainConfiguration | RuleWithUseConstOptions;
 export type UseDefaultParameterLastConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDefaultParameterLastOptions;
+	RulePlainConfiguration | RuleWithUseDefaultParameterLastOptions;
 export type UseDefaultSwitchClauseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDefaultSwitchClauseOptions;
+	RulePlainConfiguration | RuleWithUseDefaultSwitchClauseOptions;
 export type UseDeprecatedReasonConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDeprecatedReasonOptions;
+	RulePlainConfiguration | RuleWithUseDeprecatedReasonOptions;
 export type UseDestructuringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDestructuringOptions;
+	RulePlainConfiguration | RuleWithUseDestructuringOptions;
 export type UseDomQuerySelectorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDomQuerySelectorOptions;
+	RulePlainConfiguration | RuleWithUseDomQuerySelectorOptions;
 export type UseEnumInitializersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseEnumInitializersOptions;
+	RulePlainConfiguration | RuleWithUseEnumInitializersOptions;
 export type UseErrorCauseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseErrorCauseOptions;
+	RulePlainConfiguration | RuleWithUseErrorCauseOptions;
 export type UseExplicitLengthCheckConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExplicitLengthCheckOptions;
+	RulePlainConfiguration | RuleWithUseExplicitLengthCheckOptions;
 export type UseExponentiationOperatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExponentiationOperatorOptions;
+	RulePlainConfiguration | RuleWithUseExponentiationOperatorOptions;
 export type UseExportTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExportTypeOptions;
+	RulePlainConfiguration | RuleWithUseExportTypeOptions;
 export type UseExportsLastConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExportsLastOptions;
+	RulePlainConfiguration | RuleWithUseExportsLastOptions;
 export type UseFilenamingConventionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFilenamingConventionOptions;
+	RulePlainConfiguration | RuleWithUseFilenamingConventionOptions;
 export type UseForOfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseForOfOptions;
+	RulePlainConfiguration | RuleWithUseForOfOptions;
 export type UseFragmentSyntaxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseFragmentSyntaxOptions;
+	RulePlainConfiguration | RuleWithUseFragmentSyntaxOptions;
 export type UseGlobalThisConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGlobalThisOptions;
+	RulePlainConfiguration | RuleWithUseGlobalThisOptions;
 export type UseGraphqlNamingConventionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGraphqlNamingConventionOptions;
+	RulePlainConfiguration | RuleWithUseGraphqlNamingConventionOptions;
 export type UseGroupedAccessorPairsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGroupedAccessorPairsOptions;
+	RulePlainConfiguration | RuleWithUseGroupedAccessorPairsOptions;
 export type UseImportTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseImportTypeOptions;
+	RulePlainConfiguration | RuleWithUseImportTypeOptions;
 export type UseImportsFirstConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseImportsFirstOptions;
+	RulePlainConfiguration | RuleWithUseImportsFirstOptions;
 export type UseInputNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseInputNameOptions;
+	RulePlainConfiguration | RuleWithUseInputNameOptions;
 export type UseLiteralEnumMembersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLiteralEnumMembersOptions;
+	RulePlainConfiguration | RuleWithUseLiteralEnumMembersOptions;
 export type UseLoneExecutableDefinitionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseLoneExecutableDefinitionOptions;
+	RulePlainConfiguration | RuleWithUseLoneExecutableDefinitionOptions;
 export type UseNamedCaptureGroupConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNamedCaptureGroupOptions;
+	RulePlainConfiguration | RuleWithUseNamedCaptureGroupOptions;
 export type UseNamingConventionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNamingConventionOptions;
+	RulePlainConfiguration | RuleWithUseNamingConventionOptions;
 export type UseNodeAssertStrictConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNodeAssertStrictOptions;
+	RulePlainConfiguration | RuleWithUseNodeAssertStrictOptions;
 export type UseNodejsImportProtocolConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNodejsImportProtocolOptions;
+	RulePlainConfiguration | RuleWithUseNodejsImportProtocolOptions;
 export type UseNumberNamespaceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNumberNamespaceOptions;
+	RulePlainConfiguration | RuleWithUseNumberNamespaceOptions;
 export type UseNumericSeparatorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNumericSeparatorsOptions;
+	RulePlainConfiguration | RuleWithUseNumericSeparatorsOptions;
 export type UseObjectSpreadConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseObjectSpreadOptions;
+	RulePlainConfiguration | RuleWithUseObjectSpreadOptions;
 export type UseReactFunctionComponentsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReactFunctionComponentsOptions;
+	RulePlainConfiguration | RuleWithUseReactFunctionComponentsOptions;
 export type UseReadonlyClassPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReadonlyClassPropertiesOptions;
+	RulePlainConfiguration | RuleWithUseReadonlyClassPropertiesOptions;
 export type UseReduceTypeParameterConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseReduceTypeParameterOptions;
+	RulePlainConfiguration | RuleWithUseReduceTypeParameterOptions;
 export type UseSelfClosingElementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSelfClosingElementsOptions;
+	RulePlainConfiguration | RuleWithUseSelfClosingElementsOptions;
 export type UseShorthandAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseShorthandAssignOptions;
+	RulePlainConfiguration | RuleWithUseShorthandAssignOptions;
 export type UseShorthandFunctionTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseShorthandFunctionTypeOptions;
+	RulePlainConfiguration | RuleWithUseShorthandFunctionTypeOptions;
 export type UseSingleVarDeclaratorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSingleVarDeclaratorOptions;
+	RulePlainConfiguration | RuleWithUseSingleVarDeclaratorOptions;
 export type UseSpreadOverApplyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSpreadOverApplyOptions;
+	RulePlainConfiguration | RuleWithUseSpreadOverApplyOptions;
 export type UseSymbolDescriptionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseSymbolDescriptionOptions;
+	RulePlainConfiguration | RuleWithUseSymbolDescriptionOptions;
 export type UseTemplateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTemplateOptions;
+	RulePlainConfiguration | RuleWithUseTemplateOptions;
 export type UseTestHooksInOrderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTestHooksInOrderOptions;
+	RulePlainConfiguration | RuleWithUseTestHooksInOrderOptions;
 export type UseTestHooksOnTopConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTestHooksOnTopOptions;
+	RulePlainConfiguration | RuleWithUseTestHooksOnTopOptions;
 export type UseThisInClassMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseThisInClassMethodsOptions;
+	RulePlainConfiguration | RuleWithUseThisInClassMethodsOptions;
 export type UseThrowNewErrorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseThrowNewErrorOptions;
+	RulePlainConfiguration | RuleWithUseThrowNewErrorOptions;
 export type UseThrowOnlyErrorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseThrowOnlyErrorOptions;
+	RulePlainConfiguration | RuleWithUseThrowOnlyErrorOptions;
 export type UseTrimStartEndConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseTrimStartEndOptions;
+	RulePlainConfiguration | RuleWithUseTrimStartEndOptions;
 export type UseUnicodeRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseUnicodeRegexOptions;
+	RulePlainConfiguration | RuleWithUseUnicodeRegexOptions;
 export type UseUnifiedTypeSignaturesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseUnifiedTypeSignaturesOptions;
+	RulePlainConfiguration | RuleWithUseUnifiedTypeSignaturesOptions;
 export type UseVarsOnTopConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVarsOnTopOptions;
+	RulePlainConfiguration | RuleWithUseVarsOnTopOptions;
 export type UseVueConsistentDefinePropsDeclarationConfiguration =
 	| RulePlainConfiguration
 	| RuleWithUseVueConsistentDefinePropsDeclarationOptions;
 export type UseVueConsistentVBindStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentVBindStyleOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentVBindStyleOptions;
 export type UseVueConsistentVOnStyleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueConsistentVOnStyleOptions;
+	RulePlainConfiguration | RuleWithUseVueConsistentVOnStyleOptions;
 export type UseVueDefineMacrosOrderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueDefineMacrosOrderOptions;
+	RulePlainConfiguration | RuleWithUseVueDefineMacrosOrderOptions;
 export type UseVueHyphenatedAttributesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueHyphenatedAttributesOptions;
+	RulePlainConfiguration | RuleWithUseVueHyphenatedAttributesOptions;
 export type UseVueMultiWordComponentNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueMultiWordComponentNamesOptions;
+	RulePlainConfiguration | RuleWithUseVueMultiWordComponentNamesOptions;
 export type UseVueNextTickPromiseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseVueNextTickPromiseOptions;
+	RulePlainConfiguration | RuleWithUseVueNextTickPromiseOptions;
 export type NoAlertConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAlertOptions;
+	RulePlainConfiguration | RuleWithNoAlertOptions;
 export type NoApproximativeNumericConstantConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoApproximativeNumericConstantOptions;
+	RulePlainConfiguration | RuleWithNoApproximativeNumericConstantOptions;
 export type NoArrayIndexKeyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoArrayIndexKeyOptions;
+	RulePlainConfiguration | RuleWithNoArrayIndexKeyOptions;
 export type NoAssignInExpressionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAssignInExpressionsOptions;
+	RulePlainConfiguration | RuleWithNoAssignInExpressionsOptions;
 export type NoAsyncPromiseExecutorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoAsyncPromiseExecutorOptions;
+	RulePlainConfiguration | RuleWithNoAsyncPromiseExecutorOptions;
 export type NoBiomeFirstExceptionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBiomeFirstExceptionOptions;
+	RulePlainConfiguration | RuleWithNoBiomeFirstExceptionOptions;
 export type NoBitwiseOperatorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoBitwiseOperatorsOptions;
+	RulePlainConfiguration | RuleWithNoBitwiseOperatorsOptions;
 export type NoCatchAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCatchAssignOptions;
+	RulePlainConfiguration | RuleWithNoCatchAssignOptions;
 export type NoClassAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoClassAssignOptions;
+	RulePlainConfiguration | RuleWithNoClassAssignOptions;
 export type NoCommentTextConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCommentTextOptions;
+	RulePlainConfiguration | RuleWithNoCommentTextOptions;
 export type NoCompareNegZeroConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoCompareNegZeroOptions;
+	RulePlainConfiguration | RuleWithNoCompareNegZeroOptions;
 export type NoConditionalExpectConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConditionalExpectOptions;
+	RulePlainConfiguration | RuleWithNoConditionalExpectOptions;
 export type NoConfusingLabelsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConfusingLabelsOptions;
+	RulePlainConfiguration | RuleWithNoConfusingLabelsOptions;
 export type NoConfusingVoidTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConfusingVoidTypeOptions;
+	RulePlainConfiguration | RuleWithNoConfusingVoidTypeOptions;
 export type NoConsoleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConsoleOptions;
+	RulePlainConfiguration | RuleWithNoConsoleOptions;
 export type NoConstEnumConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstEnumOptions;
+	RulePlainConfiguration | RuleWithNoConstEnumOptions;
 export type NoConstantBinaryExpressionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoConstantBinaryExpressionsOptions;
+	RulePlainConfiguration | RuleWithNoConstantBinaryExpressionsOptions;
 export type NoControlCharactersInRegexConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoControlCharactersInRegexOptions;
+	RulePlainConfiguration | RuleWithNoControlCharactersInRegexOptions;
 export type NoDebuggerConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDebuggerOptions;
+	RulePlainConfiguration | RuleWithNoDebuggerOptions;
 export type NoDeprecatedImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDeprecatedImportsOptions;
+	RulePlainConfiguration | RuleWithNoDeprecatedImportsOptions;
 export type NoDeprecatedMediaTypeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDeprecatedMediaTypeOptions;
+	RulePlainConfiguration | RuleWithNoDeprecatedMediaTypeOptions;
 export type NoDocumentCookieConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDocumentCookieOptions;
+	RulePlainConfiguration | RuleWithNoDocumentCookieOptions;
 export type NoDocumentImportInPageConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDocumentImportInPageOptions;
+	RulePlainConfiguration | RuleWithNoDocumentImportInPageOptions;
 export type NoDoubleEqualsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDoubleEqualsOptions;
+	RulePlainConfiguration | RuleWithNoDoubleEqualsOptions;
 export type NoDrizzleDeleteWithoutWhereConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDrizzleDeleteWithoutWhereOptions;
+	RulePlainConfiguration | RuleWithNoDrizzleDeleteWithoutWhereOptions;
 export type NoDrizzleUpdateWithoutWhereConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDrizzleUpdateWithoutWhereOptions;
+	RulePlainConfiguration | RuleWithNoDrizzleUpdateWithoutWhereOptions;
 export type NoDuplicateAtImportRulesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateAtImportRulesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateAtImportRulesOptions;
 export type NoDuplicateCaseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateCaseOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateCaseOptions;
 export type NoDuplicateClassMembersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateClassMembersOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateClassMembersOptions;
 export type NoDuplicateCustomPropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateCustomPropertiesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateCustomPropertiesOptions;
 export type NoDuplicateDependenciesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateDependenciesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateDependenciesOptions;
 export type NoDuplicateElseIfConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateElseIfOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateElseIfOptions;
 export type NoDuplicateEnumValuesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateEnumValuesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateEnumValuesOptions;
 export type NoDuplicateFieldsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateFieldsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateFieldsOptions;
 export type NoDuplicateFontNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateFontNamesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateFontNamesOptions;
 export type NoDuplicateGraphqlOperationNameConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateGraphqlOperationNameOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateGraphqlOperationNameOptions;
 export type NoDuplicateJsxPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateJsxPropsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateJsxPropsOptions;
 export type NoDuplicateObjectKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateObjectKeysOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateObjectKeysOptions;
 export type NoDuplicateParametersConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateParametersOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateParametersOptions;
 export type NoDuplicatePropertiesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicatePropertiesOptions;
+	RulePlainConfiguration | RuleWithNoDuplicatePropertiesOptions;
 export type NoDuplicateSelectorsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateSelectorsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateSelectorsOptions;
 export type NoDuplicateSelectorsKeyframeBlockConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateSelectorsKeyframeBlockOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateSelectorsKeyframeBlockOptions;
 export type NoDuplicateTestHooksConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicateTestHooksOptions;
+	RulePlainConfiguration | RuleWithNoDuplicateTestHooksOptions;
 export type NoDuplicatedSpreadPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoDuplicatedSpreadPropsOptions;
+	RulePlainConfiguration | RuleWithNoDuplicatedSpreadPropsOptions;
 export type NoEmptyBlockConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyBlockOptions;
+	RulePlainConfiguration | RuleWithNoEmptyBlockOptions;
 export type NoEmptyBlockStatementsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyBlockStatementsOptions;
+	RulePlainConfiguration | RuleWithNoEmptyBlockStatementsOptions;
 export type NoEmptyInterfaceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyInterfaceOptions;
+	RulePlainConfiguration | RuleWithNoEmptyInterfaceOptions;
 export type NoEmptyObjectKeysConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptyObjectKeysOptions;
+	RulePlainConfiguration | RuleWithNoEmptyObjectKeysOptions;
 export type NoEmptySourceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEmptySourceOptions;
+	RulePlainConfiguration | RuleWithNoEmptySourceOptions;
 export type NoEqualsToNullConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEqualsToNullOptions;
+	RulePlainConfiguration | RuleWithNoEqualsToNullOptions;
 export type NoEvolvingTypesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoEvolvingTypesOptions;
+	RulePlainConfiguration | RuleWithNoEvolvingTypesOptions;
 export type NoExplicitAnyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExplicitAnyOptions;
+	RulePlainConfiguration | RuleWithNoExplicitAnyOptions;
 export type NoExportsInTestConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExportsInTestOptions;
+	RulePlainConfiguration | RuleWithNoExportsInTestOptions;
 export type NoExtraNonNullAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoExtraNonNullAssertionOptions;
+	RulePlainConfiguration | RuleWithNoExtraNonNullAssertionOptions;
 export type NoFallthroughSwitchClauseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoFallthroughSwitchClauseOptions;
+	RulePlainConfiguration | RuleWithNoFallthroughSwitchClauseOptions;
 export type NoFocusedTestsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoFocusedTestsOptions;
+	RulePlainConfiguration | RuleWithNoFocusedTestsOptions;
 export type NoForInConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoForInOptions;
+	RulePlainConfiguration | RuleWithNoForInOptions;
 export type NoFunctionAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoFunctionAssignOptions;
+	RulePlainConfiguration | RuleWithNoFunctionAssignOptions;
 export type NoGlobalAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalAssignOptions;
+	RulePlainConfiguration | RuleWithNoGlobalAssignOptions;
 export type NoGlobalIsFiniteConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalIsFiniteOptions;
+	RulePlainConfiguration | RuleWithNoGlobalIsFiniteOptions;
 export type NoGlobalIsNanConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoGlobalIsNanOptions;
+	RulePlainConfiguration | RuleWithNoGlobalIsNanOptions;
 export type NoHeadImportInDocumentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoHeadImportInDocumentOptions;
+	RulePlainConfiguration | RuleWithNoHeadImportInDocumentOptions;
 export type NoIdenticalTestTitleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoIdenticalTestTitleOptions;
+	RulePlainConfiguration | RuleWithNoIdenticalTestTitleOptions;
 export type NoImplicitAnyLetConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImplicitAnyLetOptions;
+	RulePlainConfiguration | RuleWithNoImplicitAnyLetOptions;
 export type NoImportAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImportAssignOptions;
+	RulePlainConfiguration | RuleWithNoImportAssignOptions;
 export type NoImportCyclesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImportCyclesOptions;
+	RulePlainConfiguration | RuleWithNoImportCyclesOptions;
 export type NoImportantInKeyframeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoImportantInKeyframeOptions;
+	RulePlainConfiguration | RuleWithNoImportantInKeyframeOptions;
 export type NoIrregularWhitespaceConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoIrregularWhitespaceOptions;
+	RulePlainConfiguration | RuleWithNoIrregularWhitespaceOptions;
 export type NoJsxLeakedDollarConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoJsxLeakedDollarOptions;
+	RulePlainConfiguration | RuleWithNoJsxLeakedDollarOptions;
 export type NoLabelVarConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLabelVarOptions;
+	RulePlainConfiguration | RuleWithNoLabelVarOptions;
 export type NoLeakedRenderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLeakedRenderOptions;
+	RulePlainConfiguration | RuleWithNoLeakedRenderOptions;
 export type NoLoopFuncConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoLoopFuncOptions;
+	RulePlainConfiguration | RuleWithNoLoopFuncOptions;
 export type NoMisleadingCharacterClassConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisleadingCharacterClassOptions;
+	RulePlainConfiguration | RuleWithNoMisleadingCharacterClassOptions;
 export type NoMisleadingInstantiatorConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisleadingInstantiatorOptions;
+	RulePlainConfiguration | RuleWithNoMisleadingInstantiatorOptions;
 export type NoMisplacedAssertionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisplacedAssertionOptions;
+	RulePlainConfiguration | RuleWithNoMisplacedAssertionOptions;
 export type NoMisrefactoredShorthandAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoMisrefactoredShorthandAssignOptions;
+	RulePlainConfiguration | RuleWithNoMisrefactoredShorthandAssignOptions;
 export type NoNestedPromisesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNestedPromisesOptions;
+	RulePlainConfiguration | RuleWithNoNestedPromisesOptions;
 export type NoNonNullAssertedOptionalChainConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoNonNullAssertedOptionalChainOptions;
+	RulePlainConfiguration | RuleWithNoNonNullAssertedOptionalChainOptions;
 export type NoOctalEscapeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoOctalEscapeOptions;
+	RulePlainConfiguration | RuleWithNoOctalEscapeOptions;
 export type NoParametersOnlyUsedInRecursionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoParametersOnlyUsedInRecursionOptions;
+	RulePlainConfiguration | RuleWithNoParametersOnlyUsedInRecursionOptions;
 export type NoPlaywrightForceOptionConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightForceOptionOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightForceOptionOptions;
 export type NoPlaywrightNetworkidleConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightNetworkidleOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightNetworkidleOptions;
 export type NoPlaywrightPagePauseConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightPagePauseOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightPagePauseOptions;
 export type NoPlaywrightWaitForNavigationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightWaitForNavigationOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightWaitForNavigationOptions;
 export type NoPlaywrightWaitForTimeoutConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPlaywrightWaitForTimeoutOptions;
+	RulePlainConfiguration | RuleWithNoPlaywrightWaitForTimeoutOptions;
 export type NoProtoConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoProtoOptions;
+	RulePlainConfiguration | RuleWithNoProtoOptions;
 export type NoPrototypeBuiltinsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoPrototypeBuiltinsOptions;
+	RulePlainConfiguration | RuleWithNoPrototypeBuiltinsOptions;
 export type NoQuickfixBiomeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoQuickfixBiomeOptions;
+	RulePlainConfiguration | RuleWithNoQuickfixBiomeOptions;
 export type NoReactForwardRefConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactForwardRefOptions;
+	RulePlainConfiguration | RuleWithNoReactForwardRefOptions;
 export type NoReactNativeDeepImportsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactNativeDeepImportsOptions;
+	RulePlainConfiguration | RuleWithNoReactNativeDeepImportsOptions;
 export type NoReactSpecificPropsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactSpecificPropsOptions;
+	RulePlainConfiguration | RuleWithNoReactSpecificPropsOptions;
 export type NoReactStringRefsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReactStringRefsOptions;
+	RulePlainConfiguration | RuleWithNoReactStringRefsOptions;
 export type NoRedeclareConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedeclareOptions;
+	RulePlainConfiguration | RuleWithNoRedeclareOptions;
 export type NoRedundantUseStrictConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoRedundantUseStrictOptions;
+	RulePlainConfiguration | RuleWithNoRedundantUseStrictOptions;
 export type NoReturnAssignConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoReturnAssignOptions;
+	RulePlainConfiguration | RuleWithNoReturnAssignOptions;
 export type NoSelfCompareConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSelfCompareOptions;
+	RulePlainConfiguration | RuleWithNoSelfCompareOptions;
 export type NoShadowConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoShadowOptions;
+	RulePlainConfiguration | RuleWithNoShadowOptions;
 export type NoShadowRestrictedNamesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoShadowRestrictedNamesOptions;
+	RulePlainConfiguration | RuleWithNoShadowRestrictedNamesOptions;
 export type NoShorthandPropertyOverridesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoShorthandPropertyOverridesOptions;
+	RulePlainConfiguration | RuleWithNoShorthandPropertyOverridesOptions;
 export type NoSkippedTestsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSkippedTestsOptions;
+	RulePlainConfiguration | RuleWithNoSkippedTestsOptions;
 export type NoSparseArrayConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSparseArrayOptions;
+	RulePlainConfiguration | RuleWithNoSparseArrayOptions;
 export type NoSuspiciousSemicolonInJsxConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoSuspiciousSemicolonInJsxOptions;
+	RulePlainConfiguration | RuleWithNoSuspiciousSemicolonInJsxOptions;
 export type NoTemplateCurlyInStringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTemplateCurlyInStringOptions;
+	RulePlainConfiguration | RuleWithNoTemplateCurlyInStringOptions;
 export type NoThenPropertyConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoThenPropertyOptions;
+	RulePlainConfiguration | RuleWithNoThenPropertyOptions;
 export type NoTsIgnoreConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoTsIgnoreOptions;
+	RulePlainConfiguration | RuleWithNoTsIgnoreOptions;
 export type NoUnassignedVariablesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnassignedVariablesOptions;
+	RulePlainConfiguration | RuleWithNoUnassignedVariablesOptions;
 export type NoUndeclaredEnvVarsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUndeclaredEnvVarsOptions;
+	RulePlainConfiguration | RuleWithNoUndeclaredEnvVarsOptions;
 export type NoUnknownAtRulesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownAtRulesOptions;
+	RulePlainConfiguration | RuleWithNoUnknownAtRulesOptions;
 export type NoUnknownAttributeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnknownAttributeOptions;
+	RulePlainConfiguration | RuleWithNoUnknownAttributeOptions;
 export type NoUnnecessaryConditionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnnecessaryConditionsOptions;
+	RulePlainConfiguration | RuleWithNoUnnecessaryConditionsOptions;
 export type NoUnsafeDeclarationMergingConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeDeclarationMergingOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeDeclarationMergingOptions;
 export type NoUnsafeNegationConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnsafeNegationOptions;
+	RulePlainConfiguration | RuleWithNoUnsafeNegationOptions;
 export type NoUntrustedLicensesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUntrustedLicensesOptions;
+	RulePlainConfiguration | RuleWithNoUntrustedLicensesOptions;
 export type NoUnusedExpressionsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUnusedExpressionsOptions;
+	RulePlainConfiguration | RuleWithNoUnusedExpressionsOptions;
 export type NoUselessEscapeInStringConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessEscapeInStringOptions;
+	RulePlainConfiguration | RuleWithNoUselessEscapeInStringOptions;
 export type NoUselessRegexBackrefsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoUselessRegexBackrefsOptions;
+	RulePlainConfiguration | RuleWithNoUselessRegexBackrefsOptions;
 export type NoVarConfiguration = RulePlainConfiguration | RuleWithNoVarOptions;
 export type NoVueArrowFuncInWatchConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoVueArrowFuncInWatchOptions;
+	RulePlainConfiguration | RuleWithNoVueArrowFuncInWatchOptions;
 export type NoWithConfiguration =
-	| RulePlainConfiguration
-	| RuleWithNoWithOptions;
+	RulePlainConfiguration | RuleWithNoWithOptions;
 export type UseAdjacentOverloadSignaturesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAdjacentOverloadSignaturesOptions;
+	RulePlainConfiguration | RuleWithUseAdjacentOverloadSignaturesOptions;
 export type UseArraySortCompareConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseArraySortCompareOptions;
+	RulePlainConfiguration | RuleWithUseArraySortCompareOptions;
 export type UseAwaitConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseAwaitOptions;
+	RulePlainConfiguration | RuleWithUseAwaitOptions;
 export type UseBaselineConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBaselineOptions;
+	RulePlainConfiguration | RuleWithUseBaselineOptions;
 export type UseBiomeIgnoreFolderConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseBiomeIgnoreFolderOptions;
+	RulePlainConfiguration | RuleWithUseBiomeIgnoreFolderOptions;
 export type UseDefaultSwitchClauseLastConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDefaultSwitchClauseLastOptions;
+	RulePlainConfiguration | RuleWithUseDefaultSwitchClauseLastOptions;
 export type UseDeprecatedDateConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseDeprecatedDateOptions;
+	RulePlainConfiguration | RuleWithUseDeprecatedDateOptions;
 export type UseErrorMessageConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseErrorMessageOptions;
+	RulePlainConfiguration | RuleWithUseErrorMessageOptions;
 export type UseExpectConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseExpectOptions;
+	RulePlainConfiguration | RuleWithUseExpectOptions;
 export type UseGetterReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGetterReturnOptions;
+	RulePlainConfiguration | RuleWithUseGetterReturnOptions;
 export type UseGoogleFontDisplayConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGoogleFontDisplayOptions;
+	RulePlainConfiguration | RuleWithUseGoogleFontDisplayOptions;
 export type UseGuardForInConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseGuardForInOptions;
+	RulePlainConfiguration | RuleWithUseGuardForInOptions;
 export type UseIsArrayConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIsArrayOptions;
+	RulePlainConfiguration | RuleWithUseIsArrayOptions;
 export type UseIterableCallbackReturnConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseIterableCallbackReturnOptions;
+	RulePlainConfiguration | RuleWithUseIterableCallbackReturnOptions;
 export type UseNamespaceKeywordConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNamespaceKeywordOptions;
+	RulePlainConfiguration | RuleWithUseNamespaceKeywordOptions;
 export type UseNumberToFixedDigitsArgumentConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseNumberToFixedDigitsArgumentOptions;
+	RulePlainConfiguration | RuleWithUseNumberToFixedDigitsArgumentOptions;
 export type UseRequiredScriptsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseRequiredScriptsOptions;
+	RulePlainConfiguration | RuleWithUseRequiredScriptsOptions;
 export type UseScopedStylesConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseScopedStylesOptions;
+	RulePlainConfiguration | RuleWithUseScopedStylesOptions;
 export type UseStaticResponseMethodsConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseStaticResponseMethodsOptions;
+	RulePlainConfiguration | RuleWithUseStaticResponseMethodsOptions;
 export type UseStrictModeConfiguration =
-	| RulePlainConfiguration
-	| RuleWithUseStrictModeOptions;
+	RulePlainConfiguration | RuleWithUseStrictModeOptions;
 /**
  * Options for the `noDuplicateClasses` assist action.
  *
@@ -16444,9 +15557,7 @@ export interface TailwindComponentAllowance {
 }
 export type TripleSlashReferenceUsage = "always" | "never";
 export type TripleSlashTypesReferenceUsage =
-	| "always"
-	| "never"
-	| "preferImport";
+	"always" | "never" | "preferImport";
 export interface RestrictedFunction {
 	/**
 	 * The message to show in place of the default message.
@@ -16467,8 +15578,7 @@ export interface RestrictedFunction {
  * path with a custom message.
  */
 export type RestrictedComponentOption =
-	| ComponentOptionPath
-	| RestrictedComponentOptionWithMessage;
+	ComponentOptionPath | RestrictedComponentOptionWithMessage;
 export interface RestrictedVOnListener {
 	/**
 	 * The element or component name the entry applies to, such as `"MyButton"`.
@@ -16542,9 +15652,7 @@ export type IgnorePrimitives =
  */
 export type CompilationMode = "infer" | "annotation" | "all";
 export type ComponentDefinitionStyle =
-	| "functionDeclaration"
-	| "functionExpression"
-	| "arrowFunction";
+	"functionDeclaration" | "functionExpression" | "arrowFunction";
 /**
  * One position in the configured block order.
  */
@@ -16558,10 +15666,7 @@ export type VueVForDelimiter = "in" | "of";
  * A style of event handler in a `v-on` directive.
  */
 export type VueVOnHandlerStyle =
-	| "methodOrInlineFunction"
-	| "methodOrInline"
-	| "inlineFunction"
-	| "inline";
+	"methodOrInlineFunction" | "methodOrInline" | "inlineFunction" | "inline";
 /**
  * How a default slot is written.
  */
@@ -16571,9 +15676,7 @@ export type VueSlotStyle = "shorthand" | "longhand" | "v-slot";
  */
 export type VueNamedSlotStyle = "shorthand" | "longhand";
 export type RegisteredComponentNameCasing =
-	| "PascalCase"
-	| "camelCase"
-	| "kebab-case";
+	"PascalCase" | "camelCase" | "kebab-case";
 export type SlotNameCasing = "camelCase" | "kebab-case" | "singleword";
 /**
  * Specifies whether property assignments on function parameters are allowed or denied.
@@ -16721,11 +15824,7 @@ export interface CustomRestrictedTypeOptions {
  * Supported cases for file names.
  */
 export type FilenameCase =
-	| "camelCase"
-	| "export"
-	| "kebab-case"
-	| "PascalCase"
-	| "snake_case";
+	"camelCase" | "export" | "kebab-case" | "PascalCase" | "snake_case";
 export type Formats = Format[];
 export interface Selector {
 	/**
@@ -16756,10 +15855,7 @@ export type SourcesMatcher = SourceMatcher | SourceMatcher[];
  * Supported cases.
  */
 export type Format =
-	| "camelCase"
-	| "CONSTANT_CASE"
-	| "PascalCase"
-	| "snake_case";
+	"camelCase" | "CONSTANT_CASE" | "PascalCase" | "snake_case";
 export type Kind =
 	| "class"
 	| "enum"
@@ -16824,11 +15920,7 @@ export type NegatablePredefinedSourceMatcher =
  */
 export type ImportSourceGlob = Glob;
 export type RestrictedModifier =
-	| "abstract"
-	| "private"
-	| "protected"
-	| "readonly"
-	| "static";
+	"abstract" | "private" | "protected" | "readonly" | "static";
 export interface FileFeaturesResult {
 	featuresSupported: FeaturesSupported;
 }
@@ -17911,11 +17003,7 @@ export interface MarkupNodeBuf {
  * and help with the implementation of `serde` and `schemars` for tags.
  */
 export type DiagnosticTag =
-	| "fixable"
-	| "internal"
-	| "unnecessaryCode"
-	| "deprecatedCode"
-	| "verbose";
+	"fixable" | "internal" | "unnecessaryCode" | "deprecatedCode" | "verbose";
 /**
  * The category for a log advice, defines how the message should be presented
  * to the user.
@@ -17944,8 +17032,7 @@ export type MarkupElement =
 	| "Inverse"
 	| { Hyperlink: { href: string } };
 export type CompressedOp =
-	| { diffOp: DiffOp }
-	| { equalLines: { line_count: number } };
+	{ diffOp: DiffOp } | { equalLines: { line_count: number } };
 /**
  * Serializable representation of a backtrace frame.
  */
@@ -18224,8 +17311,7 @@ export type JsEmbeddingKind =
 	  }
 	| { Mdx: { kind: MdxEmbeddingKind } };
 export type Language =
-	| "javaScript"
-	| { typeScript: { definition_file: boolean } };
+	"javaScript" | { typeScript: { definition_file: boolean } };
 /**
  * Is the source file an ECMAScript Module or Script.
  * Changes the parsing semantic.
@@ -18245,10 +17331,7 @@ export type JsonSourceKind = "regular" | "biomeJson" | "packageJson";
  */
 export type JsonFileVariant = "standard" | "jsonc";
 export type CssEmbeddingKind =
-	| "None"
-	| "Styled"
-	| { Html: EmbeddingHtmlKind }
-	| "HtmlStyleAttribute";
+	"None" | "Styled" | { Html: EmbeddingHtmlKind } | "HtmlStyleAttribute";
 /**
  * The language of the stylesheet.
  */
@@ -18271,11 +17354,7 @@ export type GraphqlVariant = "standard";
  */
 export type HtmlEmbeddingKind = "None" | "MarkdownBlock";
 export type HtmlVariant =
-	| { Standard: HtmlTextExpressions }
-	| "Astro"
-	| "Vue"
-	| "Svelte"
-	| "Angular";
+	{ Standard: HtmlTextExpressions } | "Astro" | "Vue" | "Svelte" | "Angular";
 export type GritVariant = "Standard";
 export type MarkdownVariant = "Standard";
 /**
@@ -18548,9 +17627,7 @@ export interface ProcessFileParams {
  * Which fixes should be applied during the analyzing phase
  */
 export type FixFileMode =
-	| "safeFixes"
-	| "safeAndUnsafeFixes"
-	| "applySuppressions";
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 export interface ProcessFileResult {
 	appliedFixes: number;
 	diagnostics: Diagnostic[];
@@ -18626,23 +17703,14 @@ export interface CodeSuggestion {
  * [Check the LSP spec](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#codeActionKind) for more information:
  */
 export type RefactorKind =
-	| "none"
-	| "extract"
-	| "inline"
-	| "rewrite"
-	| { other: string };
+	"none" | "extract" | "inline" | "rewrite" | { other: string };
 /**
  * The sub-category of a source code action
  */
 export type SourceActionKind =
-	| "fixAll"
-	| "none"
-	| "organizeImports"
-	| { other: string };
+	"fixAll" | "none" | "organizeImports" | { other: string };
 export type OtherActionCategory =
-	| "inlineSuppression"
-	| "toplevelSuppression"
-	| { generic: string };
+	"inlineSuppression" | "toplevelSuppression" | { generic: string };
 export interface PullDiagnosticsAndActionsParams {
 	categories?: RuleCategories;
 	enabledRules?: AnalyzerSelector[];

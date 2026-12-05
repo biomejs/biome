@@ -4,7 +4,7 @@ use crate::prelude::*;
 use crate::ts::bindings::type_parameters::FormatTsTypeParametersOptions;
 use crate::utils::member_chain::is_member_call_chain;
 use crate::utils::object::write_member_name;
-use crate::utils::{FormatLiteralStringToken, StringLiteralParentKind};
+use crate::utils::{FormatLiteralStringToken, StringLiteralParentKind, should_hug_type};
 use crate::verbatim::format_suppressed_node;
 use biome_formatter::{CstFormatContext, FormatOptions, VecBuffer, format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
@@ -951,7 +951,15 @@ impl AnyJsAssignmentLike {
                         break;
                     }
                 }
-                has_leading_comments
+
+                // A union that can't be hugged always breaks after the operator (Prettier 3.9+),
+                // so that it stays on one indented line when it fits there:
+                // ```ts
+                // type A =
+                //   "aaaaaaaaaaaaaaaaaaaaaaaaaaaa" | "bbbbbbbbbbbbbbbbbbbbbbbbbbbb" | "cccc";
+                // ```
+                // and breaks every member on its own `| ` line otherwise.
+                has_leading_comments || !should_hug_type(&AnyTsType::TsUnionType(union_type), f)
             }
             RightAssignmentLike::AnyTsType(AnyTsType::TsConditionalType(conditional_type)) => {
                 comments.has_leading_own_line_comment(conditional_type.syntax())
