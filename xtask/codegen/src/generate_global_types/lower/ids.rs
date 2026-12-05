@@ -2,13 +2,15 @@
 //!
 //! Every global declaration group receives an identity, so any declared name can be
 //! looked up by type inference. Groups combining `interface X` with
-//! `declare var X: XConstructor` share one identity holding a class, which is what a
-//! `declare class X` would produce.
+//! a constructor declaration for `X` share one class identity.
 
 use std::collections::BTreeMap;
 
 use anyhow::{Result, bail};
-use biome_js_syntax::{AnyTsName, AnyTsType, AnyTsTypeMember, AnyTsVariableAnnotation};
+use biome_js_syntax::{
+    AnyJsObjectMemberName, AnyTsName, AnyTsType, AnyTsTypeMember, AnyTsVariableAnnotation,
+    TsObjectType,
+};
 use biome_rowan::Text;
 use biome_string_case::Case;
 
@@ -25,15 +27,18 @@ pub enum GlobalSlotKind {
     Type,
     /// Variables and functions.
     Value,
-    /// `interface X` merged with `declare var X: C`, where `C` names another interface.
-    ///
-    /// The identity serves both roles: the class's instance members come from `X`,
-    /// and its static members and signatures come from `C`.
-    Class { constructor: Text },
+    /// A class formed from the instance interface and the constructor value.
+    Class { constructor: ClassConstructor },
     /// Values declared in a `declare namespace` block.
     Namespace,
     /// A `unique symbol` property of a global value's interface, such as `Symbol.iterator`.
     UniqueSymbol,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ClassConstructor {
+    Named(Text),
+    Inline(TsObjectType),
 }
 
 /// One global identity.
@@ -190,10 +195,12 @@ impl GlobalIds {
         let has_value = group.has_role(GlobalDeclarationRole::Value);
         if has_type && has_value {
             if let Some(constructor) = class_constructor(group, sources)? {
-                let mut constructor_path = namespace.to_vec();
-                constructor_path.push(constructor.clone());
-                self.constructors
-                    .insert(join_path(&constructor_path), self.slots.len());
+                if let ClassConstructor::Named(name) = &constructor {
+                    let mut constructor_path = namespace.to_vec();
+                    constructor_path.push(name.clone());
+                    self.constructors
+                        .insert(join_path(&constructor_path), self.slots.len());
+                }
                 return self.push(path, GlobalSlotKind::Class { constructor });
             }
             self.push(path.clone(), GlobalSlotKind::Type)?;
@@ -260,7 +267,9 @@ impl GlobalIds {
                 continue;
             };
             let interface = match &owner.kind {
-                GlobalSlotKind::Class { constructor } => constructor.clone(),
+                GlobalSlotKind::Class {
+                    constructor: ClassConstructor::Named(name),
+                } => name.clone(),
                 _ => match value_annotation_name(group, sources)? {
                     Some(name) => name,
                     None => continue,
@@ -304,12 +313,11 @@ impl GlobalIds {
     }
 }
 
-/// Returns the interface named by `declare var X: C` when `C` is another interface in
-/// the same scope.
+/// Returns the constructor paired with an instance interface.
 fn class_constructor(
     group: &GlobalDeclarationGroup,
     sources: &mut ParsedSourceCache,
-) -> Result<Option<Text>> {
+) -> Result<Option<ClassConstructor>> {
     if group.declarations().iter().any(|record| {
         !matches!(
             record.kind,
@@ -318,13 +326,60 @@ fn class_constructor(
     }) {
         return Ok(None);
     }
-    let Some(constructor) = value_annotation_name(group, sources)? else {
+    if let Some(constructor) = value_annotation_name(group, sources)? {
+        return Ok((&constructor != group.name()).then_some(ClassConstructor::Named(constructor)));
+    }
+
+    let mut variables = group
+        .declarations()
+        .iter()
+        .filter(|record| matches!(record.kind, DeclarationKind::VariableDeclarator { .. }));
+    let [Some(record), None] = [variables.next(), variables.next()] else {
         return Ok(None);
     };
-    if &constructor == group.name() {
+    let Some(declarator) = sources.find_variable_declarator(record)? else {
         return Ok(None);
+    };
+    let Some(AnyTsVariableAnnotation::TsTypeAnnotation(annotation)) =
+        declarator.variable_annotation()
+    else {
+        return Ok(None);
+    };
+    let AnyTsType::TsObjectType(object) = annotation.ty()? else {
+        return Ok(None);
+    };
+
+    let mut has_constructor = false;
+    for member in object.members() {
+        match member {
+            AnyTsTypeMember::TsConstructSignatureTypeMember(signature) => {
+                let Some(annotation) = signature.type_annotation() else {
+                    return Ok(None);
+                };
+                if signature.type_parameters().is_some()
+                    || plain_reference_name(annotation.ty()?)?.as_ref() != Some(group.name())
+                {
+                    return Ok(None);
+                }
+                has_constructor = true;
+            }
+            AnyTsTypeMember::TsPropertySignatureTypeMember(property)
+                if property.optional_token().is_none()
+                    && matches!(
+                        property.name()?,
+                        AnyJsObjectMemberName::JsLiteralMemberName(_)
+                    ) => {}
+            AnyTsTypeMember::TsMethodSignatureTypeMember(method)
+                if method.optional_token().is_none()
+                    && matches!(
+                        method.name()?,
+                        AnyJsObjectMemberName::JsLiteralMemberName(_)
+                    ) => {}
+            // Other members can carry object semantics that a class cannot preserve.
+            _ => return Ok(None),
+        }
     }
-    Ok(Some(constructor))
+    Ok(has_constructor.then_some(ClassConstructor::Inline(object)))
 }
 
 /// Returns the plain type reference annotating every variable in `group`, if they agree.
@@ -345,22 +400,30 @@ fn value_annotation_name(
         else {
             return Ok(None);
         };
-        let AnyTsType::TsReferenceType(reference) = annotation.ty()? else {
+        let Some(current) = plain_reference_name(annotation.ty()?)? else {
             return Ok(None);
         };
-        if reference.type_arguments().is_some() {
-            return Ok(None);
-        }
-        let AnyTsName::JsReferenceIdentifier(identifier) = reference.name()? else {
-            return Ok(None);
-        };
-        let current = Text::from(identifier.value_token()?.token_text_trimmed());
         if name.as_ref().is_some_and(|previous| previous != &current) {
             return Ok(None);
         }
         name = Some(current);
     }
     Ok(name)
+}
+
+fn plain_reference_name(ty: AnyTsType) -> Result<Option<Text>> {
+    let AnyTsType::TsReferenceType(reference) = ty else {
+        return Ok(None);
+    };
+    if reference.type_arguments().is_some() {
+        return Ok(None);
+    }
+    let AnyTsName::JsReferenceIdentifier(identifier) = reference.name()? else {
+        return Ok(None);
+    };
+    Ok(Some(Text::from(
+        identifier.value_token()?.token_text_trimmed(),
+    )))
 }
 
 /// Joins a namespace path and name with dots.
@@ -444,7 +507,7 @@ mod tests {
                     "Box".to_owned(),
                     "BOX_ID_GLOBAL_TYPE_ID".to_owned(),
                     GlobalSlotKind::Class {
-                        constructor: Text::from("BoxConstructor")
+                        constructor: ClassConstructor::Named(Text::from("BoxConstructor"))
                     }
                 ),
                 (
@@ -498,6 +561,35 @@ mod tests {
         assert_eq!(ids.type_slot("Formats"), None);
         assert_eq!(ids.value_slot("Formats"), Some(9));
         assert_eq!(ids.unique_symbol("BoxConstructor", "marker"), Some(10));
+        Ok(())
+    }
+
+    #[test]
+    fn inline_class_merge_preserves_declared_type_and_value_roles() -> Result<()> {
+        let ids = assign(
+            "interface Widget { label: string; }
+            declare var Widget: { new(label: string): Widget; };
+            interface Factory { label: string; }
+            declare var Factory: { new(label: string): Widget; };
+            interface Settings { verbose: boolean; }
+            declare var Settings: { create(): Settings; };
+            interface Shadowed { label: string; }
+            declare var Shadowed: { new<Shadowed>(): Shadowed; };
+            interface Indexed {}
+            declare var Indexed: { new(): Indexed; [key: string]: string; };
+            interface Callable {}
+            declare var Callable: { new(): Callable; (): Callable; };
+            interface Optional {}
+            declare var Optional: { new(): Optional; flag?: boolean; };",
+        )?;
+        let widget_type = ids.type_slot("Widget").expect("missing Widget type");
+        assert_eq!(ids.value_slot("Widget"), Some(widget_type));
+        assert_ne!(ids.type_slot("Factory"), ids.value_slot("Factory"));
+        assert_ne!(ids.type_slot("Settings"), ids.value_slot("Settings"));
+        assert_ne!(ids.type_slot("Shadowed"), ids.value_slot("Shadowed"));
+        assert_ne!(ids.type_slot("Indexed"), ids.value_slot("Indexed"));
+        assert_ne!(ids.type_slot("Callable"), ids.value_slot("Callable"));
+        assert_ne!(ids.type_slot("Optional"), ids.value_slot("Optional"));
         Ok(())
     }
 

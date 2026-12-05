@@ -219,13 +219,16 @@ fn write_typescript_fixture_files(repo: &Path, lib_entries: &str) -> Result<()> 
 /// Writes placeholder files for every production profile root that a fixture
 /// does not explicitly override.
 fn write_profile_root_placeholders(repo: &Path) -> Result<()> {
-    for filename in xtask_codegen::generate_global_types::source::PROFILE_ROOTS {
+    for filename in xtask_codegen::generate_global_types::source::PROFILE_ROOTS
+        .iter()
+        .copied()
+        .chain(["lib.dom.d.ts"])
+    {
         let path = repo.join("lib").join(filename);
         if !path.exists() {
             fs::write(&path, "")?;
         }
     }
-
     Ok(())
 }
 
@@ -509,6 +512,7 @@ fn fixture_git_repo_with_symlinked_profile_root() -> Result<FixtureRepo> {
 /// Builds a fixture with all profile roots present but one malformed source file.
 fn fixture_git_repo_with_malformed_lib() -> Result<FixtureRepo> {
     let repo = fixture_git_repo(SINGLE_LIB_ENTRY)?;
+    write_profile_root_placeholders(repo.path())?;
     for filename in xtask_codegen::generate_global_types::source::PROFILE_ROOTS {
         fs::write(
             repo.path().join("lib").join(filename),
@@ -535,8 +539,18 @@ fn fixture_git_repo_with_generated_globals() -> Result<FixtureRepo> {
     let fixture_path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(COLLECTOR_FIXTURE_DIR)
         .join("manifest.disposables.d.ts");
-    fs::copy(&fixture_path, repo.path().join("lib/lib.es5.d.ts"))
-        .with_context(|| format!("failed to copy {}", fixture_path.display()))?;
+    let es5 = fs::read_to_string(&fixture_path)
+        .with_context(|| format!("failed to read {}", fixture_path.display()))?;
+    fs::write(
+        repo.path().join("lib/lib.es5.d.ts"),
+        format!("/// <reference path=\"lib.dom.d.ts\" />\n{es5}"),
+    )?;
+    fs::write(
+        repo.path().join("lib/lib.dom.d.ts"),
+        "interface URL { pathname: string; }\n\
+         declare var URL: { new(value: string): URL };\n\
+         interface UnselectedDomGlobal {}\n",
+    )?;
     run_git(repo.path(), &["add", "."])?;
     run_git(repo.path(), &["commit", "-m", "add generated globals"])?;
     let head = git_stdout_trimmed(repo.path(), &["rev-parse", "HEAD"])?;
@@ -1024,6 +1038,7 @@ mod tests {
             "PROMISE",
             "DATE",
             "MATH",
+            "URL",
         ] {
             assert!(generated.contains(&format!("const {name}_ID_GLOBAL_TYPE_ID: GlobalTypeId")));
             let builder = format!("global_{},", name.to_ascii_lowercase_cow());
@@ -1046,6 +1061,13 @@ mod tests {
         assert!(generated.contains("\"stack\""));
         assert!(generated.contains("crate::TypeMemberKind::NamedStatic("));
         assert!(generated.contains("\"prototype\""));
+        assert_eq!(
+            generated
+                .matches("(\"URL\", ids::URL_ID_GLOBAL_TYPE_ID)")
+                .count(),
+            2
+        );
+        assert!(!generated.contains("UnselectedDomGlobal"));
 
         Ok(())
     }
