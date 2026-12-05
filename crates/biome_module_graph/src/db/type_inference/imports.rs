@@ -5,10 +5,10 @@ use super::{
 };
 use crate::db::queries::{
     BindingTypeInput, BindingTypeWithImportBudgetInput, LocalTypeInput,
-    LocalTypeWithImportBudgetInput, SymbolFromModuleInfo, infer_binding_type,
+    LocalTypeWithImportBudgetInput, SymbolFromModuleInfo, contribution_type, infer_binding_type,
     infer_binding_type_with_import_budget, infer_local_type, infer_local_type_with_import_budget,
-    infer_module_types_bottom_up_for_import_depth, inference_module_sccs, namespace_export_names,
-    resolved_export_origin,
+    infer_module_types_bottom_up_for_import_depth, inference_module_sccs, module_new_exports,
+    namespace_export_names, resolved_export_origin,
 };
 use crate::module_graph::{ModuleInfo, ModuleInfoKind};
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
     resolve_module_import,
 };
 use biome_js_type_info::{
-    GlobalTypeId, ImportSymbol, Path, ResolvedTypeId, TypeImportQualifier, TypeReference,
+    GlobalTypeId, ImportSymbol, Path, ResolvedTypeId, TypeId, TypeImportQualifier, TypeReference,
     TypeResolverLevel,
     interned_types::{
         InternedNamespace as InferredNamespace, LocalTypeHandle, LocalTypeId, ModuleKey,
@@ -132,13 +132,27 @@ pub(in crate::db) fn find_export_origin(
     root_module: ModuleInfo,
     root_name: Text,
 ) -> ExportOriginResult {
+    find_export_origin_and_skips(db, root_module, root_name).0
+}
+
+/// Searches as [`find_export_origin`] does, and also returns whether the
+/// search skipped a module: an unresolved path, an unavailable module, a
+/// module that isn't JavaScript, or a module with type inference disabled.
+/// [`ExportOriginResult::Missing`] proves that no module exports the name
+/// only when the search skipped none.
+pub(in crate::db) fn find_export_origin_and_skips(
+    db: &dyn ModuleDb,
+    root_module: ModuleInfo,
+    root_name: Text,
+) -> (ExportOriginResult, bool) {
     let mut stack = Vec::new();
     let mut seen = FxHashSet::default();
     let mut resolved = None;
     let mut remaining_steps = MAX_EXPORT_RESOLUTION_STEPS;
+    let mut skipped = false;
 
     seen.insert((ModuleKey::new(root_module.as_id()), root_name.clone()));
-    match find_export_origin_in_module(db, root_module, &root_name, &mut stack) {
+    match find_export_origin_in_module(db, root_module, &root_name, &mut stack, &mut skipped) {
         ExportOriginStep::Continue => {}
         ExportOriginStep::Found(candidate) => resolved = Some(candidate),
     }
@@ -148,16 +162,16 @@ pub(in crate::db) fn find_export_origin(
             continue;
         }
         if remaining_steps == 0 {
-            return ExportOriginResult::Indeterminate;
+            return (ExportOriginResult::Indeterminate, skipped);
         }
         remaining_steps -= 1;
 
-        match find_export_origin_in_module(db, module, &name, &mut stack) {
+        match find_export_origin_in_module(db, module, &name, &mut stack, &mut skipped) {
             ExportOriginStep::Continue => {}
             ExportOriginStep::Found(candidate) => {
                 if let Some(previous) = &resolved {
                     if previous.identity != candidate.identity {
-                        return ExportOriginResult::Ambiguous;
+                        return (ExportOriginResult::Ambiguous, skipped);
                     }
                 } else {
                     resolved = Some(candidate);
@@ -166,12 +180,13 @@ pub(in crate::db) fn find_export_origin(
         }
     }
 
-    resolved.map_or(ExportOriginResult::Missing, |origin| {
+    let result = resolved.map_or(ExportOriginResult::Missing, |origin| {
         ExportOriginResult::Found {
             module: origin.module,
             name: origin.name,
         }
-    })
+    });
+    (result, skipped)
 }
 
 /// Collects the names visible on a module namespace without resolving types.
@@ -264,12 +279,15 @@ fn find_export_origin_in_module(
     module: ModuleInfo,
     name: &Text,
     stack: &mut Vec<(ModuleInfo, Text)>,
+    skipped: &mut bool,
 ) -> ExportOriginStep {
     let module_key = ModuleKey::new(module.as_id());
     let ModuleInfoKind::Js(js_info) = module.kind(db) else {
+        *skipped = true;
         return ExportOriginStep::Continue;
     };
     if !js_info.infer_types {
+        *skipped = true;
         return ExportOriginStep::Continue;
     }
 
@@ -292,14 +310,17 @@ fn find_export_origin_in_module(
                     ImportSymbol::Named(name) => name.clone(),
                 };
                 stack.push((module, name));
+            } else {
+                *skipped = true;
             }
             ExportOriginStep::Continue
         }
         None if name.text() == "default" => ExportOriginStep::Continue,
         None => {
             for reexport in js_info.blanket_reexports.iter().rev() {
-                if let Some(module) = module_for_import(db, module, &reexport.import) {
-                    stack.push((module, name.clone()));
+                match module_for_import(db, module, &reexport.import) {
+                    Some(module) => stack.push((module, name.clone())),
+                    None => *skipped = true,
                 }
             }
             ExportOriginStep::Continue
@@ -716,7 +737,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         let symbol = SymbolFromModuleInfo::new(self.db, name.to_string(), module);
         let (module, name) = match resolved_export_origin(self.db, symbol) {
             ExportOriginResult::Found { module, name } => (module, name),
-            ExportOriginResult::Missing => return ExportResolution::Missing,
+            ExportOriginResult::Missing => return self.resolve_new_export(module, name),
             ExportOriginResult::Ambiguous => return ExportResolution::Ambiguous,
             ExportOriginResult::Indeterminate => return ExportResolution::Indeterminate,
         };
@@ -768,6 +789,28 @@ impl<'db> ResolutionCtx<'db, '_> {
                 own_export: own_export.clone(),
             },
             ty,
+        })
+    }
+
+    /// Resolves an export that only a module augmentation adds to `module`
+    /// to a handle to its declaration in the augmenting module. For example,
+    /// `declare module "./a" { interface Fresh {} }` adds `Fresh` when `./a`
+    /// exports no `Fresh`. Returns [`ExportResolution::Missing`] when no
+    /// augmentation adds the export.
+    fn resolve_new_export(&self, module: ModuleInfo, name: &str) -> ExportResolution<'db> {
+        let new_exports = module_new_exports(self.db, module);
+        let Ok(position) =
+            new_exports.binary_search_by(|(export_name, _)| export_name.text().cmp(name))
+        else {
+            return ExportResolution::Missing;
+        };
+        let declaration = new_exports[position].1;
+        ExportResolution::Resolved(ResolvedExport {
+            identity: ExportIdentity {
+                module: declaration.0,
+                own_export: JsOwnExport::Type(TypeId::new(declaration.1.index())),
+            },
+            ty: contribution_type(self.db, declaration),
         })
     }
 
@@ -955,7 +998,10 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
         }
 
-        resolved.map_or(ExportResolution::Missing, ExportResolution::Resolved)
+        match resolved {
+            Some(resolved) => ExportResolution::Resolved(resolved),
+            None => self.resolve_new_export(module, name),
+        }
     }
 
     fn resolve_export_name_in_module_from_tables(
@@ -1036,7 +1082,7 @@ impl<'db> ResolutionCtx<'db, '_> {
     }
 }
 
-fn module_for_import(
+pub(in crate::db) fn module_for_import(
     db: &dyn ModuleDb,
     owner: ModuleInfo,
     import: &JsImport,
