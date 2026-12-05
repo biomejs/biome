@@ -11938,6 +11938,13 @@
 						{ "type": "null" }
 					]
 				},
+				"usePromiseParamNames": {
+					"description": "Enforce standard names for the parameters of the function passed to new Promise().\nSee https://biomejs.dev/linter/rules/use-promise-param-names",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePromiseParamNamesConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"usePromiseRejectErrors": {
 					"description": "Require Error objects as Promise rejection reasons.\nSee https://biomejs.dev/linter/rules/use-promise-reject-errors",
 					"anyOf": [
@@ -21027,6 +21034,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUsePromiseParamNamesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePromiseParamNamesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUsePromiseRejectErrorsOptions": {
 			"type": "object",
 			"properties": {
@@ -27308,6 +27324,28 @@
 		},
 		"UsePlaywrightValidDescribeCallbackOptions": {
 			"type": "object",
+			"additionalProperties": false
+		},
+		"UsePromiseParamNamesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePromiseParamNamesOptions" }
+			]
+		},
+		"UsePromiseParamNamesOptions": {
+			"type": "object",
+			"properties": {
+				"rejectNames": {
+					"description": "Names allowed for the second parameter of the function passed to `new Promise()`.\nEach name is also allowed with a leading underscore.\n\nDefault: `[\"reject\"]`",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				},
+				"resolveNames": {
+					"description": "Names allowed for the first parameter of the function passed to `new Promise()`.\nEach name is also allowed with a leading underscore.\n\nDefault: `[\"resolve\"]`",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
 			"additionalProperties": false
 		},
 		"UsePromiseRejectErrorsConfiguration": {
