@@ -443,3 +443,127 @@ fn offers_nothing_in_vue_svelte_and_astro_components() {
         );
     }
 }
+
+#[test]
+fn offers_values_and_types_in_an_export_specifier() {
+    for marked_source in [
+        "export { pa<|>",
+        "export { pa<|> };",
+        "export { pa<|> as brush };",
+        "export type { pa<|> };",
+    ] {
+        let (result, cursor) = completions_at(
+            "file.ts",
+            &format!(
+                "import type {{ Panel }} from './panel';\n\
+                 function paint() {{ const inner = 1; }}\n\
+                 const palette = 1;\n\
+                 type Palette = {{}};\n\
+                 interface Pane {{}}\n\
+                 lorem = 1;\n\
+                 {marked_source}"
+            ),
+        );
+
+        let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+        assert_eq!(
+            candidate_names(&result),
+            ["Palette", "Pane", "Panel", "paint", "palette"],
+            "an export specifier refers to a declaration of the module in {marked_source:?}"
+        );
+        assert_eq!(
+            result.range,
+            TextRange::new(cursor - TextSize::from(2), cursor),
+            "the candidate should replace `pa` in {marked_source:?}"
+        );
+    }
+}
+
+#[test]
+fn offers_values_after_typeof_in_a_type() {
+    for marked_source in [
+        "type Active = typeof col<|>;",
+        "type Active = typeof col<|>.dark;",
+    ] {
+        let (result, cursor) = completions_at(
+            "file.ts",
+            &format!(
+                "import type {{ Theme }} from './theme';\n\
+                 type Colors = {{}};\n\
+                 const colors = {{ dark: true }};\n\
+                 {marked_source}"
+            ),
+        );
+
+        let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+        assert_eq!(candidate_names(&result), ["colors"], "{marked_source:?}");
+        assert_eq!(
+            result.range,
+            TextRange::new(cursor - TextSize::from(3), cursor),
+            "the candidate should replace `col` in {marked_source:?}"
+        );
+    }
+
+    let (result, _) = completions_at(
+        "file.ts",
+        "const colors = 1;\nfunction paint(color: string): typeof col<|> {}",
+    );
+    let result = result.expect("a name after `typeof` should have completions");
+    assert!(
+        candidate_names(&result).contains(&"color"),
+        "the return type sees the parameters, got {:?}",
+        candidate_names(&result)
+    );
+}
+
+#[test]
+fn offers_the_parameters_of_its_function_to_the_subject_of_a_type_predicate() {
+    for marked_source in [
+        "function isTheme(value: unknown, { other }: object, ...rest: unknown[]): val<|> is Theme { return true; }",
+        "const isTheme = (value: unknown): val<|> is Theme => true;",
+        "class Guard { check(value: unknown): val<|> is Theme { return true; } }",
+        "interface Guard { check(value: unknown): val<|> is Theme; }",
+        "type Guard = (value: unknown) => val<|> is Theme;",
+        "function check(item: unknown, guard: (value: unknown) => val<|> is Theme) {}",
+        "function assertTheme(value: unknown): asserts val<|> is Theme {}",
+        "function assertDefined(value: unknown): asserts val<|> {}",
+    ] {
+        let (result, cursor) = completions_at(
+            "file.ts",
+            &format!("type Theme = {{}};\nconst valid = 1;\n{marked_source}"),
+        );
+
+        let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+        assert_eq!(
+            candidate_names(&result),
+            ["value"],
+            "a type predicate refers to an identifier parameter of its function in {marked_source:?}"
+        );
+        assert_eq!(
+            result.range,
+            TextRange::new(cursor - TextSize::from(3), cursor),
+            "the candidate should replace `val` in {marked_source:?}"
+        );
+    }
+}
+
+#[test]
+fn offers_nothing_in_the_name_of_a_new_declaration() {
+    for marked_source in [
+        "const colors = 1;\nfunction col<|>() {}",
+        "const colors = 1;\nclass Col<|> {}",
+        "const colors = 1;\ntype Col<|> = {};",
+        "const colors = 1;\ninterface Col<|> {}",
+        "const colors = 1;\nenum Col<|> {}",
+        "const colors = 1;\nfunction paint(col<|>) {}",
+        "const colors = 1;\nimport { col<|> } from './theme';",
+        "const colors = 1;\nexport { colors as col<|> };",
+        "const colors = 1;\nexport { col<|> } from './theme';",
+    ] {
+        let (result, _) = completions_at("file.ts", marked_source);
+        assert!(
+            result.is_none(),
+            "expected no completions in {marked_source:?}, got {result:?}"
+        );
+    }
+}
