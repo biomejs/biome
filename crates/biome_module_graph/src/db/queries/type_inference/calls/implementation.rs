@@ -13,9 +13,9 @@ use crate::db::type_inference::{
 use crate::module_graph::ModuleInfoKind;
 use crate::{ModuleDb, module_for_key};
 use biome_js_type_info::{
-    RawTypeData, TypeReference, TypeResolverLevel, global_types,
+    Class, RawTypeData, TypeReference, TypeResolverLevel, global_types,
     interned_types::{
-        CallArgumentType as InferredCallArgumentType,
+        CallArgumentType as InferredCallArgumentType, ClassParents,
         FunctionParameter as InferredFunctionParameter, InternedConstructor as InferredConstructor,
         InternedFunction as InferredFunction, InternedMergedReference as InferredMergedReference,
         InternedTuple as InferredTuple, InternedTypeInstance as InferredTypeInstance,
@@ -98,24 +98,36 @@ fn infer_function_call_type<'db>(
         InferredTypeData::Function(function) => infer_function_return_type(db, function, args),
         InferredTypeData::InstanceOf(instance) => {
             let target = instance.ty(db);
-            // A class's call signatures belong to its constructor value.
+            // The call signatures of a built-in class, such as the call
+            // signature of `String`, belong to its constructor value. Those of
+            // another class come from the interfaces merged into it and
+            // belong to its instances.
             if matches!(
                 target.expand_canonical_global(db),
-                InferredTypeData::Class(_)
+                InferredTypeData::Class(class) if class.is_builtin(db)
             ) {
                 return None;
             }
             let substitutions =
                 substitutions_for_instance(db, target, instance.type_parameters(db), &[]);
             let target = apply_substitutions_to_root_body(db, target, &substitutions);
-            infer_function_call_type(db, target, args)
+            match target.expand_canonical_global(db) {
+                InferredTypeData::Class(class) => {
+                    select_call_signature(db, class.members(db), args)
+                        .and_then(|function| infer_function_return_type(db, function, args))
+                }
+                target => infer_function_call_type(db, target, args),
+            }
         }
         InferredTypeData::Interface(interface) => {
             select_call_signature(db, interface.members(db), args)
                 .and_then(|function| infer_function_return_type(db, function, args))
         }
-        InferredTypeData::Class(class) => select_call_signature(db, class.members(db), args)
-            .and_then(|function| infer_function_return_type(db, function, args)),
+        // The value of a class that isn't built in has no call signature.
+        InferredTypeData::Class(class) if class.is_builtin(db) => {
+            select_call_signature(db, class.members(db), args)
+                .and_then(|function| infer_function_return_type(db, function, args))
+        }
         InferredTypeData::Object(object) => select_call_signature(db, object.members(db), args)
             .and_then(|function| infer_function_return_type(db, function, args)),
         InferredTypeData::Union(union) => collected_type_result(
@@ -1413,9 +1425,11 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                     }) {
                         return Some(true);
                     }
-                    if let Some(extends) = class.extends(db) {
-                        pending.push(extends);
-                    }
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(db);
+                    pending.extend(extends.iter().chain(interface_bases.iter()).copied());
                 }
                 InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
                 InferredTypeData::Local(local) => {
@@ -1423,9 +1437,11 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                         return Some(true);
                     }
                     resolved_known_type = true;
-                    if let Some(extends) = raw_local_class_extends(db, local) {
-                        pending.push(InferredTypeData::Local(extends));
-                    }
+                    pending.extend(
+                        raw_local_class_parents(db, local)
+                            .into_iter()
+                            .map(InferredTypeData::Local),
+                    );
                 }
                 InferredTypeData::BigInt
                 | InferredTypeData::Boolean
@@ -1488,9 +1504,11 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 
             match ty {
                 InferredTypeData::Class(class) => {
-                    if let Some(extends) = class.extends(db) {
-                        pending.push(extends);
-                    }
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(db);
+                    pending.extend(extends.iter().chain(interface_bases.iter()).copied());
                 }
                 InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
                 InferredTypeData::Local(local) => {
@@ -1650,9 +1668,7 @@ fn raw_local_extends_class_name<'db>(
         if raw_local_class_name_matches(db, local, parameter_name) {
             return true;
         }
-        if let Some(extends) = raw_local_class_extends(db, local) {
-            pending.push(extends);
-        }
+        pending.extend(raw_local_class_parents(db, local));
     }
 
     false
@@ -1679,19 +1695,38 @@ fn raw_local_class_name_matches<'db>(
         .is_some_and(|name| name.text() == expected_name)
 }
 
-fn raw_local_class_extends<'db>(
+/// Returns local handles for the parent class and then the interface bases of
+/// the raw class behind `local`. A parent that doesn't resolve to a type of
+/// the same module is left out, and the result is empty when no raw class is
+/// behind `local`.
+fn raw_local_class_parents<'db>(
     db: &'db dyn ModuleDb,
     local: InferredLocalTypeHandle<'db>,
-) -> Option<InferredLocalTypeHandle<'db>> {
+) -> Vec<InferredLocalTypeHandle<'db>> {
     let module_key = local.module(db);
-    let current = module_for_key(db, module_key)?;
+    let Some(current) = module_for_key(db, module_key) else {
+        return Vec::new();
+    };
     let ModuleInfoKind::Js(js_info) = current.kind(db) else {
-        return None;
+        return Vec::new();
     };
-    let RawTypeData::Class(class) = js_info.raw_types.get(local.type_id(db).index())? else {
-        return None;
+    let Some(RawTypeData::Class(class)) = js_info.raw_types.get(local.type_id(db).index()) else {
+        return Vec::new();
     };
-    local_handle_from_reference(db, module_key, class.extends.as_ref()?)
+    let Class {
+        name: _,
+        type_parameters: _,
+        extends,
+        implements: _,
+        interface_bases,
+        members: _,
+        scope_id: _,
+    } = class.as_ref();
+    extends
+        .iter()
+        .chain(interface_bases.iter())
+        .filter_map(|reference| local_handle_from_reference(db, module_key, reference))
+        .collect()
 }
 
 fn local_handle_from_reference<'db>(
