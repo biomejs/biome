@@ -476,6 +476,8 @@ const FORWARDED_REGISTRATIONS: &[&str] = &[
     "biome_completion",
     #[cfg(feature = "lsp_language_features")]
     "biome_hover",
+    #[cfg(feature = "lsp_language_features")]
+    "biome_type_definition",
 ];
 
 /// Basic handler for requests and notifications coming from the server for tests

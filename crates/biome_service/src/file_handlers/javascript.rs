@@ -22,7 +22,9 @@ use crate::embed::js::{
 };
 use crate::file_handlers::FixAllParams;
 use crate::file_handlers::javascript::completion::complete;
-use crate::file_handlers::javascript::go_to::{resolve_binding, resolve_definition};
+use crate::file_handlers::javascript::go_to::{
+    resolve_binding, resolve_definition, resolve_type_binding,
+};
 use crate::file_handlers::javascript::hover::hover;
 use crate::settings::{
     OverrideSettings, Settings, SettingsIdentity, SettingsWithEditor, check_feature_activity,
@@ -702,6 +704,7 @@ impl ExtensionHandler for JsFileHandler {
                 resolve_definition: Some(resolve_definition),
                 complete: Some(complete),
                 hover: Some(hover),
+                resolve_type_binding: Some(resolve_type_binding),
             },
         }
     }

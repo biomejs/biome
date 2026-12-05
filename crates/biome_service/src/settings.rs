@@ -769,6 +769,7 @@ pub enum EditorFeature {
     GotoDefinition = 1 << 0,
     Completion = 1 << 1,
     Hover = 1 << 2,
+    TypeDefinition = 1 << 3,
 }
 
 #[derive(
