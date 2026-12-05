@@ -2,7 +2,7 @@
 "@biomejs/biome": patch
 ---
 
-Extended [`useConst`](https://biomejs.dev/linter/rules/use-const/) to Svelte components, as part of [#13384](https://github.com/biomejs/biome/issues/13384). The rule now reports `let` declarations that neither the script nor the template reassigns. It doesn't report declarations initialized with `$props()`, `$derived()`, or `$derived.by()`, which it previously reported in `.svelte.js` and `.svelte.ts` files.
+Improved [`useConst`](https://biomejs.dev/linter/rules/use-const/) in Svelte components when Full Support is enabled. The rule now reports `let` declarations that neither the script nor the template reassigns. It no longer reports declarations initialized with `$props()`, `$derived()`, or `$derived.by()` in `.svelte.js` and `.svelte.ts` files.
 
 ```svelte
 <script>
