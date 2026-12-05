@@ -1,0 +1,3 @@
+struct S {}
+export struct T {}
+export default struct U {}

@@ -1,0 +1,50 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/import-statement/long-module-name/import-source.js
+---
+
+# Input
+
+```js
+import.source("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+import.source(
+  // Comment
+  "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+)
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,5 +1,7 @@
+-import.source("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+ import.source(
++  "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
++);
++import.source(
+   // Comment
+   "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+ );
+```
+
+# Output
+
+```js
+import.source(
+  "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+);
+import.source(
+  // Comment
+  "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+);
+```
+
+# Lines exceeding max width of 80 characters
+```
+    2:   "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+    6:   "./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module"
+```

@@ -1,0 +1,545 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/function/iife.js
+---
+
+# Input
+
+```js
+[
+  (// leading 1
+  function () {})(),
+  (// leading 2
+  function () {})?.(),
+  (/*block 1*/
+  function () {})(),
+  (function () {}
+  // trialing 1
+  )(),
+  (function () {}
+  // block 2
+  )(),
+  (// prettier-ignore
+  function () {      })(),
+  (function () {}/* trialing 2 */)(),
+  (// tagged
+  function () {      })``,
+  (// prettier-ignore
+  function () {      })``,
+
+
+  (// leading 1
+  () => {})(),
+  (// leading 2
+  () => {})?.(),
+  (/*block 1*/
+  () => {})(),
+  (() => {}
+  // trialing 1
+  )(),
+  (// tagged
+  () => {})``,
+  (// prettier-ignore
+  () => {      })``,
+
+  ((/*dangling 1*/) =>{})(),
+  ( () => {}/* trialing 2 */)(),
+
+  (/* not a comment for function */function() {}()),
+]
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -11,7 +11,7 @@
+   // block 2
+   (// biome-ignore format: prettier ignore
+   function () {      })(),
+-  (function () {})(/* trialing 2 */),
++  (function () {}) /* trialing 2 */(),
+   // tagged
+   (function () {})``,
+   (// biome-ignore format: prettier ignore
+@@ -32,7 +32,7 @@
+   () => {      })``,
+ 
+   ((/*dangling 1*/) => {})(),
+-  (() => {})(/* trialing 2 */),
++  (() => {}) /* trialing 2 */(),
+ 
+   /* not a comment for function */ (function () {})(),
+ ];
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -9,110 +9,108 @@
+         "// leading 1",
+         hard_line_break,
+         "(",
+-        source_position(19),
++        source_position(17),
+         "function ",
+-        group([source_position(28), "(", source_position(29), ")"]),
++        group([source_position(26), "(", source_position(27), ")"]),
+         " ",
+-        source_position(31),
++        source_position(29),
+         "{",
+-        source_position(32),
++        source_position(30),
+         "})",
+-        source_position(33),
++        source_position(31),
+         "(",
+-        source_position(34),
++        source_position(32),
+         ")"
+       ]),
+-      source_position(35),
++      source_position(33),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(39),
++        source_position(37),
+         "// leading 2",
+         hard_line_break,
+         "(",
+-        source_position(54),
++        source_position(50),
+         "function ",
+-        group([source_position(63), "(", source_position(64), ")"]),
++        group([source_position(59), "(", source_position(60), ")"]),
+         " ",
+-        source_position(66),
++        source_position(62),
+         "{",
+-        source_position(67),
++        source_position(63),
+         "})",
+-        source_position(68),
++        source_position(64),
+         "?.",
+-        source_position(70),
++        source_position(66),
+         "(",
+-        source_position(71),
++        source_position(67),
+         ")"
+       ]),
+-      source_position(72),
++      source_position(68),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(76),
++        source_position(72),
+         "/*block 1*/",
+         hard_line_break,
+         "(",
+-        source_position(90),
++        source_position(84),
+         "function ",
+-        group([source_position(99), "(", source_position(100), ")"]),
++        group([source_position(93), "(", source_position(94), ")"]),
+         " ",
+-        source_position(102),
++        source_position(96),
+         "{",
+-        source_position(103),
++        source_position(97),
+         "})",
+-        source_position(104),
++        source_position(98),
+         "(",
+-        source_position(105),
++        source_position(99),
+         ")"
+       ]),
+-      source_position(106),
++      source_position(100),
+       ",",
+       soft_line_break_or_space,
+-      group([
++      group(expand: propagated, [
+         "(",
+-        source_position(110),
++        source_position(104),
+         "function ",
+-        group([source_position(119), "(", source_position(120), ")"]),
++        group([source_position(113), "(", source_position(114), ")"]),
+         " ",
+-        source_position(122),
++        source_position(116),
+         "{",
+-        source_position(123),
++        source_position(117),
+         "})",
+-        source_position(124),
++        line_suffix([hard_line_break, source_position(121), "// trialing 1"]),
++        expand_parent,
++        source_position(137),
+         "(",
+-        source_position(125),
++        source_position(138),
+         ")"
+       ]),
+-      source_position(126),
++      source_position(139),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(130),
+-        "// trialing 1",
+-        hard_line_break,
+         "(",
+-        source_position(146),
++        source_position(143),
+         "function ",
+-        group([source_position(155), "(", source_position(156), ")"]),
++        group([source_position(152), "(", source_position(153), ")"]),
+         " ",
+-        source_position(158),
++        source_position(155),
+         "{",
+-        source_position(159),
++        source_position(156),
+         "})",
+-        source_position(160),
++        line_suffix([hard_line_break, source_position(160), "// block 2"]),
++        expand_parent,
++        source_position(173),
+         "(",
+-        source_position(161),
++        source_position(174),
+         ")"
+       ]),
+-      source_position(162),
++      source_position(175),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+         verbatim([
+-          source_position(166),
+-          "// block 2",
+-          hard_line_break,
+           source_position(219),
+           "(// biome-ignore format: prettier ignore
+   function () {      })()"
+@@ -130,74 +128,72 @@
+         source_position(257),
+         "{",
+         source_position(258),
+-        "})",
+-        source_position(276),
++        "}) ",
++        source_position(259),
++        "/* trialing 2 */",
++        source_position(275),
+         "(",
+-        group([
+-          indent([soft_line_break, source_position(260), "/* trialing 2 */"]),
+-          soft_line_break
+-        ]),
+-        source_position(277),
++        source_position(276),
+         ")"
+       ]),
+-      source_position(278),
++      source_position(277),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(282),
++        source_position(281),
+         "// tagged",
+         hard_line_break,
+         "(",
+-        source_position(294),
++        source_position(291),
+         "function ",
+-        group([source_position(303), "(", source_position(304), ")"]),
++        group([source_position(300), "(", source_position(301), ")"]),
+         " ",
+-        source_position(306),
++        source_position(303),
+         "{",
+-        source_position(307),
++        source_position(310),
+         "})",
+         line_suffix_boundary,
+-        source_position(308),
++        source_position(311),
+         "`",
+-        source_position(309),
++        source_position(312),
+         "`"
+       ]),
+-      source_position(310),
++      source_position(313),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+         verbatim([
+-          source_position(354),
++          source_position(357),
+           "(// biome-ignore format: prettier ignore
+   function () {      })``"
+         ])
+       ]),
+-      source_position(376),
++      source_position(379),
+       ",",
+       empty_line,
+       group(expand: propagated, [
+-        source_position(381),
++        source_position(385),
+         "// leading 1",
+         hard_line_break,
+         "(",
+-        group([source_position(396), "(", source_position(397), ")"]),
++        group([source_position(398), "(", source_position(399), ")"]),
+         " ",
+-        source_position(399),
++        source_position(401),
+         "=> ",
+-        source_position(402),
++        source_position(404),
+         "{",
+-        source_position(403),
++        source_position(405),
+         "})",
+-        source_position(404),
++        source_position(406),
+         "(",
+-        source_position(405),
++        source_position(407),
+         ")"
+       ]),
+-      source_position(406),
++      source_position(408),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(410),
++        source_position(412),
+         "// leading 2",
+         hard_line_break,
+         "(",
+@@ -224,150 +220,145 @@
+         "/*block 1*/",
+         hard_line_break,
+         "(",
+-        group([source_position(455), "(", source_position(456), ")"]),
++        group([source_position(453), "(", source_position(454), ")"]),
+         " ",
+-        source_position(458),
++        source_position(456),
+         "=> ",
+-        source_position(461),
++        source_position(459),
+         "{",
+-        source_position(462),
++        source_position(460),
+         "})",
+-        source_position(463),
++        source_position(461),
+         "(",
+-        source_position(464),
++        source_position(462),
+         ")"
+       ]),
+-      source_position(465),
++      source_position(463),
+       ",",
+       soft_line_break_or_space,
+-      group([
++      group(expand: propagated, [
+         "(",
+-        group([source_position(469), "(", source_position(470), ")"]),
++        group([source_position(467), "(", source_position(468), ")"]),
+         " ",
+-        source_position(472),
++        source_position(470),
+         "=> ",
+-        source_position(475),
++        source_position(473),
+         "{",
+-        source_position(476),
++        source_position(474),
+         "})",
+-        source_position(477),
++        line_suffix([hard_line_break, source_position(478), "// trialing 1"]),
++        expand_parent,
++        source_position(494),
+         "(",
+-        source_position(478),
++        source_position(495),
+         ")"
+       ]),
+-      source_position(479),
++      source_position(496),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+-        source_position(483),
+-        "// trialing 1",
+-        hard_line_break,
+-        source_position(499),
++        source_position(500),
+         "// tagged",
+         hard_line_break,
+         "(",
+-        group([source_position(511), "(", source_position(512), ")"]),
++        group([source_position(510), "(", source_position(511), ")"]),
+         " ",
+-        source_position(514),
++        source_position(513),
+         "=> ",
++        source_position(516),
++        "{",
+         source_position(517),
+-        "{",
+-        source_position(518),
+         "})",
+         line_suffix_boundary,
++        source_position(518),
++        "`",
+         source_position(519),
+-        "`",
+-        source_position(520),
+         "`"
+       ]),
+-      source_position(521),
++      source_position(520),
+       ",",
+       soft_line_break_or_space,
+       group(expand: propagated, [
+         verbatim([
+-          source_position(525),
++          source_position(524),
+           "// biome-ignore format: prettier ignore",
+           hard_line_break,
+-          source_position(607),
++          source_position(564),
+           "(// biome-ignore format: prettier ignore
+   () => {      })``"
+         ])
+       ]),
+-      source_position(623),
++      source_position(580),
+       ",",
+       empty_line,
+       group([
+         "(",
+         group([
+-          source_position(628),
++          source_position(585),
+           "(",
+           group([
+-            indent([soft_line_break, source_position(629), "/*dangling 1*/"]),
++            indent([soft_line_break, source_position(586), "/*dangling 1*/"]),
+             soft_line_break
+           ]),
+-          source_position(643),
++          source_position(600),
+           ")"
+         ]),
+         " ",
+-        source_position(645),
++        source_position(602),
+         "=> ",
+-        source_position(648),
++        source_position(604),
+         "{",
+-        source_position(649),
++        source_position(605),
+         "})",
+-        source_position(650),
++        source_position(606),
+         "(",
+-        source_position(651),
++        source_position(607),
+         ")"
+       ]),
+-      source_position(652),
++      source_position(608),
+       ",",
+       soft_line_break_or_space,
+       group([
+         "(",
+-        group([source_position(656), "(", source_position(657), ")"]),
++        group([source_position(612), "(", source_position(613), ")"]),
+         " ",
+-        source_position(659),
++        source_position(615),
+         "=> ",
+-        source_position(662),
++        source_position(618),
+         "{",
+-        source_position(663),
+-        "})",
+-        source_position(681),
++        source_position(619),
++        "}) ",
++        source_position(620),
++        "/* trialing 2 */",
++        source_position(636),
+         "(",
+-        group([
+-          indent([soft_line_break, source_position(665), "/* trialing 2 */"]),
+-          soft_line_break
+-        ]),
+-        source_position(682),
++        source_position(637),
+         ")"
+       ]),
+-      source_position(683),
++      source_position(638),
+       ",",
+       empty_line,
+       group([
+-        source_position(688),
++        source_position(643),
+         "/* not a comment for function */ (",
+-        source_position(721),
++        source_position(675),
+         "function ",
+-        group([source_position(730), "(", source_position(731), ")"]),
++        group([source_position(683), "(", source_position(684), ")"]),
+         " ",
+-        source_position(733),
++        source_position(686),
+         "{",
+-        source_position(734),
++        source_position(687),
+         "})",
+-        source_position(735),
++        source_position(688),
+         "(",
+-        source_position(736),
++        source_position(689),
+         ")"
+       ]),
+-      if_group_breaks([source_position(737), ","])
++      if_group_breaks([source_position(690), ","])
+     ]),
+     soft_line_break
+   ]),
+-  source_position(739),
+-  "]",
+-  source_position(740),
+-  ";",
++  source_position(692),
++  "];",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

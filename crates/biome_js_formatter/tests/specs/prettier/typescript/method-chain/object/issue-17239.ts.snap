@@ -1,0 +1,263 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/method-chain/object/issue-17239.ts
+---
+
+# Input
+
+```ts
+model = types
+  .model({ something: mxSomething })
+  .volatile<[foo]>((self) => ({ loading: false, savingStatus: "idle", undoDisabled: false, aiFocused: false, online: true }));
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,7 +1,9 @@
+-model = types.model({ something: mxSomething }).volatile<[foo]>((self) => ({
+-  loading: false,
+-  savingStatus: "idle",
+-  undoDisabled: false,
+-  aiFocused: false,
+-  online: true,
+-}));
++model = types
++  .model({ something: mxSomething })
++  .volatile<[foo]>((self) => ({
++    loading: false,
++    savingStatus: "idle",
++    undoDisabled: false,
++    aiFocused: false,
++    online: true,
++  }));
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,5 +1,5 @@
+ [
+-  group(expand: propagated, [
++  group([
+     group([source_position(0), "model"]),
+     " ",
+     source_position(6),
+@@ -9,7 +9,6 @@
+     indent_if_group_breaks("#assignment_like-1", [
+       " ",
+       label("LabelId { value: 0, name: "MemberChain" }", [
+-        expand_parent,
+         best_fitting([
+           [
+             [
+@@ -109,101 +108,107 @@
+                   source_position(68),
+                   ">"
+                 ]),
+-                expand_parent,
+                 best_fitting([
+                   [
+                     [
+                       source_position(69),
+                       "(",
+-                      group(expand: true, [
+-                        <interned 3> [
++                      <interned 3> [
++                        group([
+                           group([
+-                            group([
+-                              source_position(70),
+-                              "(",
+-                              indent([group([source_position(71), "self"])]),
+-                              source_position(75),
+-                              ")"
+-                            ]),
+-                            group([])
+-                          ]),
+-                          " ",
+-                          source_position(77),
+-                          "=> ",
+-                          <interned 4> [
++                            source_position(70),
+                             "(",
+-                            source_position(80),
+-                            "{",
+-                            group(expand: true, [
+-                              indent([
+-                                soft_line_break_or_space,
+-                                group([
+-                                  group([source_position(86), "loading"]),
+-                                  source_position(93),
+-                                  ": ",
+-                                  source_position(95),
+-                                  "false"
+-                                ]),
+-                                source_position(100),
+-                                ",",
+-                                soft_line_break_or_space,
++                            indent([group([source_position(71), "self"])]),
++                            source_position(75),
++                            ")"
++                          ]),
++                          group([])
++                        ]),
++                        " ",
++                        source_position(77),
++                        "=> ",
++                        <interned 4> [
++                          "(",
++                          source_position(80),
++                          "{",
++                          group([
++                            indent([
++                              soft_line_break_or_space,
++                              group([
++                                group([source_position(82), "loading"]),
++                                source_position(89),
++                                ": ",
++                                source_position(91),
++                                "false"
++                              ]),
++                              source_position(96),
++                              ",",
++                              soft_line_break_or_space,
++                              group([
++                                group([source_position(98), "savingStatus"]),
++                                source_position(110),
++                                ":",
+                                 group([
+-                                  group([source_position(106), "savingStatus"]),
+-                                  source_position(118),
+-                                  ":",
+-                                  group([
+-                                    indent([
+-                                      soft_line_break_or_space,
+-                                      source_position(120),
+-                                      "\"idle\""
+-                                    ])
++                                  indent([
++                                    soft_line_break_or_space,
++                                    source_position(112),
++                                    "\"idle\""
+                                   ])
+-                                ]),
+-                                source_position(126),
+-                                ",",
+-                                soft_line_break_or_space,
+-                                group([
+-                                  group([source_position(132), "undoDisabled"]),
+-                                  source_position(144),
+-                                  ": ",
+-                                  source_position(146),
+-                                  "false"
+-                                ]),
+-                                source_position(151),
+-                                ",",
+-                                soft_line_break_or_space,
+-                                group([
+-                                  group([source_position(157), "aiFocused"]),
+-                                  source_position(166),
+-                                  ": ",
+-                                  source_position(168),
+-                                  "false"
+-                                ]),
+-                                source_position(173),
+-                                ",",
+-                                soft_line_break_or_space,
+-                                group([
+-                                  group([source_position(179), "online"]),
+-                                  source_position(185),
+-                                  ": ",
+-                                  source_position(187),
+-                                  "true"
+-                                ]),
+-                                if_group_breaks([source_position(191), ","])
++                                ])
++                              ]),
++                              source_position(118),
++                              ",",
++                              soft_line_break_or_space,
++                              group([
++                                group([source_position(120), "undoDisabled"]),
++                                source_position(132),
++                                ": ",
++                                source_position(134),
++                                "false"
++                              ]),
++                              source_position(139),
++                              ",",
++                              soft_line_break_or_space,
++                              group([
++                                group([source_position(141), "aiFocused"]),
++                                source_position(150),
++                                ": ",
++                                source_position(152),
++                                "false"
++                              ]),
++                              source_position(157),
++                              ",",
++                              soft_line_break_or_space,
++                              group([
++                                group([source_position(159), "online"]),
++                                source_position(165),
++                                ": ",
++                                source_position(167),
++                                "true"
+                               ]),
+-                              soft_line_break_or_space
++                              if_group_breaks([","])
+                             ]),
+-                            source_position(195),
+-                            "})"
+-                          ]
++                            soft_line_break_or_space
++                          ]),
++                          source_position(172),
++                          "})"
+                         ]
+-                      ]),
+-                      source_position(196),
++                      ],
++                      source_position(173),
+                       ")"
+                     ]
+                   ]
+                   [
+                     [
++                      source_position(69),
++                      "(",
++                      group(expand: true, [<ref interned *3>]),
++                      source_position(173),
++                      ")"
++                    ]
++                  ]
++                  [
++                    [
+                       group(expand: true, [
+                         source_position(69),
+                         "(",
+@@ -230,7 +235,7 @@
+                           if_group_breaks([","])
+                         ]),
+                         soft_line_break,
+-                        source_position(196),
++                        source_position(173),
+                         ")"
+                       ])
+                     ]
+@@ -257,7 +262,7 @@
+       ])
+     ])
+   ]),
+-  source_position(197),
++  source_position(174),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

@@ -1,0 +1,61 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/import-require/comments.ts
+---
+
+# Input
+
+```ts
+import A1 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+const A2 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+
+import B1 = require(
+// 1
+"b");
+const B2 = require(
+// 2
+"b");
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,11 +1,7 @@
+ import A1 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+ const A2 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+ 
+-import B1 = require(
+-  // 1
+-  "b"
+-);
+-const B2 = require(
+-  // 2
+-  "b",
+-);
++import B1 = require(// 1
++"b");
++const B2 = require(// 2
++"b");
+```
+
+# Output
+
+```ts
+import A1 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+const A2 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+
+import B1 = require(// 1
+"b");
+const B2 = require(// 2
+"b");
+```
+
+# Lines exceeding max width of 80 characters
+```
+    1: import A1 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+    2: const A2 = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+```

@@ -1,0 +1,440 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments-closure-typecast/nullish-coalescing.js
+---
+
+# Input
+
+```js
+target = a
+  ?
+    b
+  : (
+    /** @type {A} */ (c)
+    ?? d
+  )
+
+target =  a
+  ?  b
+  : (/** @type {A} */ (root).head ?? root.ownerDocument.head);
+
+// https://github.com/sveltejs/svelte/blob/602a873b6b82bba4e6edc91b039e2f6defbe3fc4/packages/svelte/src/internal/client/dom/css.js#L15-L17
+target = /** @type {ShadowRoot} */ (root).host
+  ? /** @type {ShadowRoot} */ (root)
+  : (/** @type {Document} */ (root).head ?? /** @type {Document} */ (root.ownerDocument).head);
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,10 +1,9 @@
+-target = a ? b : /** @type {A} */ (c ?? d);
++target = a ? b : /** @type {A} */ ((c) ?? d);
+ 
+-target = a ? b : /** @type {A} */ (root.head ?? root.ownerDocument.head);
++target = a ? b : /** @type {A} */ ((root).head ?? root.ownerDocument.head);
+ 
+ // https://github.com/sveltejs/svelte/blob/602a873b6b82bba4e6edc91b039e2f6defbe3fc4/packages/svelte/src/internal/client/dom/css.js#L15-L17
+ target = /** @type {ShadowRoot} */ (root).host
+   ? /** @type {ShadowRoot} */ (root)
+-  : /** @type {Document} */ (
+-      root.head ?? /** @type {Document} */ (root.ownerDocument).head
+-    );
++  : /** @type {Document} */ ((root).head ??
++    /** @type {Document} */ (root.ownerDocument).head);
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -13,240 +13,237 @@
+         "a",
+         indent([
+           soft_line_break_or_space,
+-          source_position(11),
++          source_position(13),
+           "? ",
+-          align("  ", [source_position(13), "b"]),
++          align("  ", [source_position(19), "b"]),
+           soft_line_break_or_space,
+-          source_position(15),
++          source_position(23),
+           ": ",
+           align("  ", [
+-            source_position(17),
+-            "/** @type {A} */ ",
++            source_position(26),
++            "/** @type {A} */ (",
+             group([
+-              source_position(34),
+-              "(",
+-              indent([
+-                soft_line_break,
+-                group("#logicalChain-2", [
+-                  group([source_position(35), "c"]),
+-                  indent([
+-                    group([
+-                      " ",
+-                      source_position(37),
+-                      "??",
+-                      soft_line_break_or_space,
+-                      source_position(40),
+-                      "d"
+-                    ])
+-                  ])
++              group([
++                group([
++                  source_position(43),
++                  "(",
++                  indent([soft_line_break, source_position(44), "c"]),
++                  soft_line_break,
++                  source_position(45),
++                  ")"
+                 ])
+               ]),
+-              soft_line_break,
+-              source_position(41),
+-              ")"
+-            ])
++              group([
++                " ",
++                source_position(51),
++                "??",
++                soft_line_break_or_space,
++                source_position(54),
++                "d"
++              ])
++            ]),
++            ")"
+           ])
+         ])
+       ])
+     ])
+   ]),
+-  source_position(42),
+   ";",
+   empty_line,
+   group([
+-    group([source_position(45), "target"]),
++    group([source_position(60), "target"]),
+     " ",
+-    source_position(52),
++    source_position(67),
+     "=",
+-    group("#assignment_like-3", [indent([soft_line_break_or_space])]),
++    group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+     line_suffix_boundary,
+-    indent_if_group_breaks("#assignment_like-3", [
++    indent_if_group_breaks("#assignment_like-2", [
+       " ",
+       group([
+-        source_position(54),
++        source_position(70),
+         "a",
+         indent([
+           soft_line_break_or_space,
+-          source_position(56),
++          source_position(74),
+           "? ",
+-          align("  ", [source_position(58), "b"]),
++          align("  ", [source_position(77), "b"]),
+           soft_line_break_or_space,
+-          source_position(60),
++          source_position(81),
+           ": ",
+           align("  ", [
+-            source_position(62),
+-            "/** @type {A} */ ",
++            source_position(83),
++            "/** @type {A} */ (",
+             group([
+-              source_position(79),
+-              "(",
+-              indent([
+-                soft_line_break,
+-                group("#logicalChain-4", [
+-                  group([
+-                    source_position(80),
+-                    "root",
+-                    source_position(84),
++              group([
++                group([
++                  source_position(100),
++                  "(",
++                  indent([soft_line_break, source_position(101), "root"]),
++                  soft_line_break,
++                  source_position(105),
++                  ")"
++                ]),
++                group([
++                  indent([
++                    soft_line_break,
++                    source_position(106),
+                     ".",
+-                    source_position(85),
++                    source_position(107),
+                     "head"
+-                  ]),
+-                  indent([
+-                    group([
+-                      " ",
+-                      source_position(90),
+-                      "??",
+-                      soft_line_break_or_space,
+-                      source_position(93),
+-                      "root",
+-                      group([
+-                        indent([
+-                          soft_line_break,
+-                          source_position(97),
+-                          ".",
+-                          source_position(98),
+-                          "ownerDocument"
+-                        ])
+-                      ]),
+-                      group([
+-                        indent([
+-                          soft_line_break,
+-                          source_position(111),
+-                          ".",
+-                          source_position(112),
+-                          "head"
+-                        ])
+-                      ])
+-                    ])
+                   ])
+                 ])
+               ]),
+-              soft_line_break,
+-              source_position(116),
+-              ")"
+-            ])
++              group([
++                " ",
++                source_position(112),
++                "??",
++                soft_line_break_or_space,
++                source_position(115),
++                "root",
++                group([
++                  indent([
++                    soft_line_break,
++                    source_position(119),
++                    ".",
++                    source_position(120),
++                    "ownerDocument"
++                  ])
++                ]),
++                group([
++                  indent([
++                    soft_line_break,
++                    source_position(133),
++                    ".",
++                    source_position(134),
++                    "head"
++                  ])
++                ])
++              ])
++            ]),
++            ")"
+           ])
+         ])
+       ])
+     ])
+   ]),
+-  source_position(117),
++  source_position(138),
+   ";",
+   empty_line,
+-  source_position(120),
++  source_position(141),
+   "// https://github.com/sveltejs/svelte/blob/602a873b6b82bba4e6edc91b039e2f6defbe3fc4/packages/svelte/src/internal/client/dom/css.js#L15-L17",
+   hard_line_break,
+   group([
+-    group([source_position(259), "target"]),
++    group([source_position(280), "target"]),
+     " ",
+-    source_position(266),
++    source_position(287),
+     "=",
+-    group("#assignment_like-5", [indent([soft_line_break_or_space])]),
++    group("#assignment_like-3", [indent([soft_line_break_or_space])]),
+     line_suffix_boundary,
+-    indent_if_group_breaks("#assignment_like-5", [
++    indent_if_group_breaks("#assignment_like-3", [
+       " ",
+-      source_position(268),
++      source_position(289),
+       "/** @type {ShadowRoot} */ ",
+       group([
+         group([
+-          source_position(294),
++          source_position(315),
+           "(",
+-          indent([soft_line_break, source_position(295), "root"]),
++          indent([soft_line_break, source_position(316), "root"]),
+           soft_line_break,
+-          source_position(299),
++          source_position(320),
+           ")"
+         ]),
+         group([
+           indent([
+             soft_line_break,
+-            source_position(300),
++            source_position(321),
+             ".",
+-            source_position(301),
++            source_position(322),
+             "host"
+           ])
+         ]),
+         indent([
+           soft_line_break_or_space,
+-          source_position(308),
++          source_position(329),
+           "? ",
+           align("  ", [
+-            source_position(310),
++            source_position(331),
+             "/** @type {ShadowRoot} */ ",
+             group([
+-              source_position(336),
++              source_position(357),
+               "(",
+-              indent([soft_line_break, source_position(337), "root"]),
++              indent([soft_line_break, source_position(358), "root"]),
+               soft_line_break,
+-              source_position(341),
++              source_position(362),
+               ")"
+             ])
+           ]),
+           soft_line_break_or_space,
+-          source_position(345),
++          source_position(366),
+           ": ",
+           align("  ", [
+-            source_position(347),
+-            "/** @type {Document} */ ",
++            source_position(368),
++            "/** @type {Document} */ (",
+             group([
+-              source_position(371),
+-              "(",
+-              indent([
+-                soft_line_break,
+-                group("#logicalChain-6", [
+-                  group([
+-                    source_position(372),
+-                    "root",
+-                    source_position(376),
++              group([
++                group([
++                  source_position(392),
++                  "(",
++                  indent([soft_line_break, source_position(393), "root"]),
++                  soft_line_break,
++                  source_position(397),
++                  ")"
++                ]),
++                group([
++                  indent([
++                    soft_line_break,
++                    source_position(398),
+                     ".",
+-                    source_position(377),
++                    source_position(399),
+                     "head"
++                  ])
++                ])
++              ]),
++              group([
++                " ",
++                source_position(404),
++                "??",
++                soft_line_break_or_space,
++                source_position(407),
++                "/** @type {Document} */ ",
++                group([
++                  source_position(431),
++                  "(",
++                  indent([
++                    soft_line_break,
++                    source_position(432),
++                    "root",
++                    source_position(436),
++                    ".",
++                    source_position(437),
++                    "ownerDocument"
+                   ]),
++                  soft_line_break,
++                  source_position(450),
++                  ")"
++                ]),
++                group([
+                   indent([
+-                    group([
+-                      " ",
+-                      source_position(382),
+-                      "??",
+-                      soft_line_break_or_space,
+-                      source_position(389),
+-                      "/** @type {Document} */ ",
+-                      group([
+-                        source_position(413),
+-                        "(",
+-                        indent([
+-                          soft_line_break,
+-                          source_position(414),
+-                          "root",
+-                          source_position(418),
+-                          ".",
+-                          source_position(419),
+-                          "ownerDocument"
+-                        ]),
+-                        soft_line_break,
+-                        source_position(432),
+-                        ")"
+-                      ]),
+-                      group([
+-                        indent([
+-                          soft_line_break,
+-                          source_position(433),
+-                          ".",
+-                          source_position(434),
+-                          "head"
+-                        ])
+-                      ])
+-                    ])
++                    soft_line_break,
++                    source_position(451),
++                    ".",
++                    source_position(452),
++                    "head"
+                   ])
+                 ])
+-              ]),
+-              soft_line_break,
+-              source_position(438),
+-              ")"
+-            ])
++              ])
++            ]),
++            ")"
+           ])
+         ])
+       ])
+     ])
+   ]),
+-  source_position(439),
++  source_position(456),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

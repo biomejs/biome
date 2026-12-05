@@ -1,0 +1,191 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/logical-expression/multiple-comments/17192.js
+---
+
+# Input
+
+```js
+ErrorLike =
+  SerializedProps &&
+  // cause is a new addition to Error that is not yet available in all runtimes. We have added
+  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+  { cause: unknown };
+
+ErrorLike =
+  SerializedProps && // cause is a new addition to Error that is not yet available in all runtimes. We have added
+  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+  { cause: unknown };
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,8 +1,10 @@
+ ErrorLike =
+-  SerializedProps && // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  SerializedProps && // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+   // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+   { cause: unknown };
+ 
+ ErrorLike =
+-  SerializedProps && // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  SerializedProps && // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+   { cause: unknown };
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -9,41 +9,35 @@
+     indent_if_group_breaks("#assignment_like-1", [
+       " ",
+       group(expand: propagated, [
++        group([source_position(14), "SerializedProps"]),
+         group(expand: propagated, [
+-          source_position(14),
+-          "SerializedProps",
+-          line_suffix([
+-            " ",
+-            source_position(33),
+-            "// cause is a new addition to Error that is not yet available in all runtimes. We have added"
+-          ]),
+-          expand_parent
+-        ]),
+-        group(expand: true, [
+           " ",
+           source_position(30),
+           "&& ",
+-          source_position(128),
++          source_position(35),
++          "// cause is a new addition to Error that is not yet available in all runtimes. We have added",
++          hard_line_break,
++          source_position(130),
+           "// it to try and pinpoint additional reasoning for failures such as Node's fetch.",
+           hard_line_break,
+-          source_position(212),
++          source_position(214),
+           "// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause",
+           hard_line_break,
+-          source_position(310),
++          source_position(312),
+           "{",
+           group([
+             indent([
+               soft_line_break_or_space,
+               group([
+-                group([source_position(312), "cause"]),
+-                source_position(317),
++                group([source_position(314), "cause"]),
++                source_position(319),
+                 ":",
+                 group("#assignment_like-2", [
+                   indent([soft_line_break_or_space])
+                 ]),
+                 line_suffix_boundary,
+                 indent_if_group_breaks("#assignment_like-2", [
+-                  source_position(319),
++                  source_position(321),
+                   "unknown"
+                 ])
+               ]),
+@@ -51,19 +45,19 @@
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(327),
++          source_position(329),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(328),
++  source_position(330),
+   ";",
+   empty_line,
+   group(expand: propagated, [
+-    group([source_position(331), "ErrorLike"]),
++    group([source_position(333), "ErrorLike"]),
+     " ",
+-    source_position(341),
++    source_position(343),
+     "=",
+     group("#assignment_like-3", [indent([soft_line_break_or_space])]),
+     line_suffix_boundary,
+@@ -71,37 +65,40 @@
+       " ",
+       group(expand: propagated, [
+         group(expand: propagated, [
+-          source_position(345),
++          source_position(347),
+           "SerializedProps",
+           line_suffix([
+             " ",
+-            source_position(364),
+-            "// it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added"
++            source_position(366),
++            "// cause is a new addition to Error that is not yet available in all runtimes. We have added"
+           ]),
+           expand_parent
+         ]),
+         group(expand: true, [
+           " ",
+-          source_position(361),
++          source_position(363),
+           "&& ",
+-          source_position(541),
++          source_position(461),
++          "// it to try and pinpoint additional reasoning for failures such as Node's fetch.",
++          hard_line_break,
++          source_position(545),
+           "// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause",
+           hard_line_break,
+-          source_position(639),
++          source_position(643),
+           "{",
+           group([
+             indent([
+               soft_line_break_or_space,
+               group([
+-                group([source_position(641), "cause"]),
+-                source_position(646),
++                group([source_position(645), "cause"]),
++                source_position(650),
+                 ":",
+                 group("#assignment_like-4", [
+                   indent([soft_line_break_or_space])
+                 ]),
+                 line_suffix_boundary,
+                 indent_if_group_breaks("#assignment_like-4", [
+-                  source_position(648),
++                  source_position(652),
+                   "unknown"
+                 ])
+               ]),
+@@ -109,13 +106,13 @@
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(656),
++          source_position(660),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(657),
++  source_position(661),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

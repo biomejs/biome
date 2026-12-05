@@ -1,0 +1,112 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/tsx/optional-chaining.tsx
+---
+
+# Input
+
+```tsx
+a = (
+    <div>
+      {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+        (p, i) => <p key={i}>{p}</p>
+      )}
+    </div>
+  );
+a = (
+    <div>
+      {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+        (p, i) => <p key={i}>{p}</p>
+      )!}
+    </div>
+  );
+a = (
+    <div>
+      {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+        (p, i) => <p key={i}>{p}</p>
+      )}
+    </div>
+  );
+a = (
+    <div>
+      {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+        (p, i) => <p key={i}>{p}</p>
+      )!}
+    </div>
+  );
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -7,9 +7,11 @@
+ );
+ a = (
+   <div>
+-    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
+-      <p key={i}>{p}</p>
+-    ))!}
++    {
++      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
++        (p, i) => <p key={i}>{p}</p>,
++      )!
++    }
+   </div>
+ );
+ a = (
+@@ -21,8 +23,10 @@
+ );
+ a = (
+   <div>
+-    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
+-      <p key={i}>{p}</p>
+-    ))!}
++    {
++      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
++        <p key={i}>{p}</p>
++      ))!
++    }
+   </div>
+ );
+```
+
+# Output
+
+```tsx
+a = (
+  <div>
+    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
+      <p key={i}>{p}</p>
+    ))}
+  </div>
+);
+a = (
+  <div>
+    {
+      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+        (p, i) => <p key={i}>{p}</p>,
+      )!
+    }
+  </div>
+);
+a = (
+  <div>
+    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
+      <p key={i}>{p}</p>
+    ))}
+  </div>
+);
+a = (
+  <div>
+    {
+      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => (
+        <p key={i}>{p}</p>
+      ))!
+    }
+  </div>
+);
+```

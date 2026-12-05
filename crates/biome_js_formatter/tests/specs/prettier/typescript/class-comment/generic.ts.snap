@@ -1,0 +1,77 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/class-comment/generic.ts
+---
+
+# Input
+
+```ts
+class G1<T> implements IPoly<T> {
+  x: T;
+}
+
+class G2 // g2
+<T> implements IPoly<T> {
+  x: T;
+}
+
+class G3 // g3
+<T> extends U implements IPoly<T> {
+  x: T;
+}
+
+class G4<T // g4
+> extends U implements IPoly<T> {
+  x: T;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -16,8 +16,8 @@
+ }
+ 
+ class G4<
+-  T, // g4
+->
++    T, // g4
++  >
+   extends U
+   implements IPoly<T>
+ {
+```
+
+# Output
+
+```ts
+class G1<T> implements IPoly<T> {
+  x: T;
+}
+
+class G2<T> // g2
+  implements IPoly<T>
+{
+  x: T;
+}
+
+class G3<T> // g3
+  extends U
+  implements IPoly<T>
+{
+  x: T;
+}
+
+class G4<
+    T, // g4
+  >
+  extends U
+  implements IPoly<T>
+{
+  x: T;
+}
+```

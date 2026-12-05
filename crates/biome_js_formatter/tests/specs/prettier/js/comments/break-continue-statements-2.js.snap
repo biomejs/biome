@@ -1,0 +1,414 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/break-continue-statements-2.js
+---
+
+# Input
+
+```js
+// https://github.com/prettier/prettier/issues/7126
+for (;;) {
+  if (condition) continue
+
+  // breaking comment
+  ;(possibleArray || []).sort()
+}
+
+lbl: for (;;) {
+  if (condition) continue lbl
+
+  // breaking comment
+  ;(possibleArray || []).sort()
+}
+
+for (;;) {
+  break // comment
+  ;
+  continue // comment
+  ;
+}
+
+for (;;) {
+  break
+  // comment
+  ;
+  continue
+  // comment
+  ;
+}
+
+for (;;) {
+  break /* comment */
+  ;
+  continue /* comment */
+  ;
+}
+
+for (;;) {
+  break
+  /* comment */
+  ;
+  continue
+  /* comment */
+  ;
+}
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -7,9 +7,10 @@
+ }
+ 
+ lbl: for (;;) {
+-  if (condition) continue lbl;
++  if (condition)
++    continue lbl;
+ 
+-  // breaking comment
++    // breaking comment
+   (possibleArray || []).sort();
+ }
+ 
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -32,13 +32,12 @@
+           soft_line_break_or_space,
+           source_position(80),
+           "continue",
+-          source_position(88),
++          source_position(114),
+           ";"
+         ])
+       ]),
+-      empty_line,
+-      source_position(93),
+-      "// breaking comment",
++      line_suffix([empty_line, source_position(92), "// breaking comment"]),
++      expand_parent,
+       hard_line_break,
+       group([
+         "(",
+@@ -69,230 +68,229 @@
+         source_position(140),
+         ")"
+       ]),
+-      source_position(141),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(143),
++    source_position(142),
+     "}"
+   ]),
+   empty_line,
+-  source_position(146),
++  source_position(145),
+   "lbl",
+-  source_position(149),
++  source_position(148),
+   ": ",
+   group(expand: propagated, [
+-    source_position(151),
++    source_position(150),
+     "for ",
+-    source_position(155),
++    source_position(154),
+     "(",
++    source_position(155),
++    ";",
+     source_position(156),
+     ";",
+     source_position(157),
+-    ";",
+-    source_position(158),
+     ") ",
+-    source_position(160),
++    source_position(159),
+     "{",
+     indent([
+       hard_line_break,
+-      group([
+-        source_position(164),
++      group(expand: propagated, [
++        source_position(163),
+         "if ",
+-        source_position(167),
++        source_position(166),
+         "(",
+         group([
+-          indent([soft_line_break, source_position(168), "condition"]),
++          indent([soft_line_break, source_position(167), "condition"]),
+           soft_line_break
+         ]),
+-        source_position(177),
++        source_position(176),
+         ")",
+         indent([
+           soft_line_break_or_space,
+-          source_position(183),
++          source_position(178),
+           "continue ",
+-          source_position(192),
++          source_position(187),
+           "lbl",
+-          source_position(195),
++          line_suffix([
++            empty_line,
++            source_position(194),
++            "// breaking comment"
++          ]),
++          expand_parent,
++          source_position(216),
+           ";"
+         ])
+       ]),
+-      empty_line,
+-      source_position(202),
+-      "// breaking comment",
+       hard_line_break,
+       group([
+         "(",
+         group([
+           indent([
+             soft_line_break,
+-            group([source_position(224), "possibleArray"]),
++            group([source_position(217), "possibleArray"]),
+             group([
+               " ",
+-              source_position(238),
++              source_position(231),
+               "||",
+               soft_line_break_or_space,
+-              source_position(241),
++              source_position(234),
+               "[",
+-              source_position(242),
++              source_position(235),
+               "]"
+             ])
+           ]),
+           soft_line_break
+         ]),
+         ")",
+-        source_position(243),
++        source_position(236),
+         ".",
+-        source_position(244),
++        source_position(237),
+         "sort",
+-        source_position(248),
++        source_position(241),
+         "(",
+-        source_position(249),
++        source_position(242),
+         ")"
+       ]),
+-      source_position(250),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(252),
++    source_position(244),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(255),
++    source_position(247),
+     "for ",
+-    source_position(259),
++    source_position(251),
+     "(",
+-    source_position(260),
++    source_position(252),
+     ";",
+-    source_position(261),
++    source_position(253),
+     ";",
+-    source_position(262),
++    source_position(254),
+     ") ",
+-    source_position(264),
++    source_position(256),
+     "{",
+     indent([
+       hard_line_break,
+-      source_position(268),
++      source_position(260),
+       "break",
+-      source_position(273),
++      source_position(279),
+       ";",
+-      line_suffix([" ", source_position(275), "// comment"]),
++      line_suffix([" ", source_position(266), "// comment"]),
+       expand_parent,
+       hard_line_break,
+-      source_position(288),
++      source_position(283),
+       "continue",
+-      source_position(296),
++      source_position(305),
+       ";",
+-      line_suffix([" ", source_position(298), "// comment"]),
++      line_suffix([" ", source_position(292), "// comment"]),
+       expand_parent
+     ]),
+     hard_line_break,
+-    source_position(309),
++    source_position(307),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(312),
++    source_position(310),
+     "for ",
+-    source_position(316),
++    source_position(314),
+     "(",
+-    source_position(317),
++    source_position(315),
+     ";",
+-    source_position(318),
++    source_position(316),
+     ";",
+-    source_position(319),
++    source_position(317),
+     ") ",
+-    source_position(321),
++    source_position(319),
+     "{",
+     indent([
+       hard_line_break,
+-      source_position(325),
++      source_position(323),
+       "break",
+-      source_position(330),
++      source_position(344),
+       ";",
++      line_suffix([hard_line_break, source_position(331), "// comment"]),
++      expand_parent,
+       hard_line_break,
+-      source_position(334),
+-      "// comment",
+-      hard_line_break,
+-      source_position(347),
++      source_position(348),
+       "continue",
+-      source_position(355),
++      source_position(372),
+       ";",
+       line_suffix([hard_line_break, source_position(359), "// comment"]),
+       expand_parent
+     ]),
+     hard_line_break,
+-    source_position(370),
++    source_position(374),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(373),
++    source_position(377),
+     "for ",
+-    source_position(377),
++    source_position(381),
+     "(",
+-    source_position(378),
++    source_position(382),
+     ";",
+-    source_position(379),
++    source_position(383),
+     ";",
+-    source_position(380),
++    source_position(384),
+     ") ",
+-    source_position(382),
++    source_position(386),
+     "{",
+     indent([
+       hard_line_break,
+-      source_position(386),
++      source_position(390),
+       "break",
+-      source_position(391),
++      source_position(412),
+       "; ",
+-      source_position(393),
++      source_position(396),
+       "/* comment */",
+       hard_line_break,
+-      source_position(409),
++      source_position(416),
+       "continue",
+-      source_position(417),
++      source_position(441),
+       "; ",
+-      source_position(419),
++      source_position(425),
+       "/* comment */"
+     ]),
+     hard_line_break,
+-    source_position(433),
++    source_position(443),
+     "}"
+   ]),
+   empty_line,
+   group(expand: propagated, [
+-    source_position(436),
++    source_position(446),
+     "for ",
+-    source_position(440),
++    source_position(450),
+     "(",
+-    source_position(441),
++    source_position(451),
+     ";",
+-    source_position(442),
++    source_position(452),
+     ";",
+-    source_position(443),
++    source_position(453),
+     ") ",
+-    source_position(445),
++    source_position(455),
+     "{",
+     indent([
+       hard_line_break,
+-      source_position(449),
++      source_position(459),
+       "break",
+-      source_position(454),
++      source_position(483),
+       ";",
++      line_suffix([hard_line_break, source_position(467), "/* comment */"]),
++      expand_parent,
+       hard_line_break,
+-      source_position(458),
+-      "/* comment */",
+-      hard_line_break,
+-      source_position(474),
++      source_position(487),
+       "continue",
+-      source_position(482),
++      source_position(514),
+       ";",
+-      line_suffix([hard_line_break, source_position(486), "/* comment */"]),
++      line_suffix([hard_line_break, source_position(498), "/* comment */"]),
+       expand_parent
+     ]),
+     hard_line_break,
+-    source_position(500),
++    source_position(516),
+     "}"
+   ]),
+   hard_line_break
+
+```

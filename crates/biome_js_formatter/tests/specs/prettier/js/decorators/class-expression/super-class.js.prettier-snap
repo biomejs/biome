@@ -3,7 +3,7 @@ class Foo extends (
   class Foo {}
 ) {}
 
-class Foo extends (
+class Fo2 extends (
   @deco
   class {}
 ) {}
