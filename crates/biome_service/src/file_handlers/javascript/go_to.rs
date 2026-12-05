@@ -1,14 +1,14 @@
 #[cfg(feature = "module_graph")]
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{ResolveBindingParams, ResolveDefinitionParams};
-use crate::workspace::{DefinitionReference, GoToDefinitionResult};
+use crate::workspace::{DefinitionReference, GoToDefinitionResult, ImportedSymbol};
 use biome_js_semantic::{Binding, js_semantic_model};
 use biome_js_syntax::binding_ext::AnyJsIdentifierBinding;
 use biome_js_syntax::{
     AnyJsIdentifierReference, AnyJsRoot, AnyJsxAttributeValue, AnyTsType, JsFormalParameter,
-    JsImport, JsReferenceIdentifier, JsRestParameter, JsSyntaxKind, JsSyntaxNode,
-    JsVariableDeclarator, JsxAttribute, JsxReferenceIdentifier, JsxString, TsReferenceType,
-    TsTypeAliasDeclaration,
+    JsImport, JsNamedImportSpecifier, JsReferenceIdentifier, JsRestParameter, JsSyntaxKind,
+    JsSyntaxNode, JsVariableDeclarator, JsxAttribute, JsxReferenceIdentifier, JsxString,
+    TsReferenceType, TsTypeAliasDeclaration,
 };
 #[cfg(feature = "module_graph")]
 use biome_module_graph::{
@@ -54,11 +54,12 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
             && let Some(binding) = semantic_model.and_then(|model| model.binding(&reference))
         {
             let binding_syntax = binding.syntax();
-            if let Some(specifier) = is_under_import_clause(&binding_syntax) {
+            if let Some((specifier, imported)) = static_import_of(&binding_syntax) {
                 let name = binding_syntax.text_trimmed().to_string();
                 return Some(DefinitionReference::Import {
                     local_name: name,
                     specifier: specifier.to_string(),
+                    imported,
                 });
             }
             if let Some(result) = retrieve_reference_under_dynamic_import(&binding_syntax) {
@@ -75,10 +76,11 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
             let binding_range = binding_node.name_token().ok()?.text_trimmed_range();
             let binding_text = binding_node.name_token().ok()?.text_trimmed().to_string();
 
-            if let Some(specifier) = is_under_import_clause(binding_node.syntax()) {
+            if let Some((specifier, imported)) = static_import_of(binding_node.syntax()) {
                 return Some(DefinitionReference::Import {
                     local_name: binding_text,
                     specifier: specifier.to_string(),
+                    imported,
                 });
             }
             if let Some(result) = retrieve_reference_under_dynamic_import(binding_node.syntax()) {
@@ -94,8 +96,9 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
     None
 }
 
-/// Returns the declaration of the type written for the name at the cursor,
-/// for `resolve_definition` to locate. The written type is the annotation of
+/// Returns the range of the type name written for the name at the cursor, and
+/// the declaration of that type for `resolve_definition` to locate. The
+/// written type is the annotation of
 /// a variable or a parameter, the type that a type name is part of, or the
 /// type that a type alias stands for, from the name of the alias. A type
 /// alias or an interface named outside a type, such as in
@@ -103,7 +106,9 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
 ///
 /// Returns `None` when the written type names no declared type, such as
 /// `number`, or names several, such as `Light | Dark`.
-pub(crate) fn resolve_type_binding(params: ResolveBindingParams) -> Option<DefinitionReference> {
+pub(crate) fn resolve_type_binding(
+    params: ResolveBindingParams,
+) -> Option<(TextRange, DefinitionReference)> {
     let semantic_model = js_semantic_model(&params.workspace_db, &params.parsed_source)?;
     let root: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
     let offset = params.cursor_offset;
@@ -151,15 +156,70 @@ pub(crate) fn resolve_type_binding(params: ResolveBindingParams) -> Option<Defin
         // `Palette` in `export type { Palette }`, which names the declaration
         // itself. The name in `interface Palette {}` has no destination.
         JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION | JsSyntaxKind::TS_INTERFACE_DECLARATION => {
-            return binding.as_ref().map(definition_of_binding);
+            return binding
+                .as_ref()
+                .map(|binding| (parent.text_trimmed_range(), definition_of_binding(binding)));
         }
         _ => return None,
     };
+    let names = named_types(written_type);
     // A union such as `Light | Dark` has no single destination.
-    let [reference_type]: [_; 1] = named_types(written_type).try_into().ok()?;
+    let [reference_type] = names.as_slice() else {
+        return None;
+    };
     let name = reference_type.name().ok()?;
     let reference = name.as_js_reference_identifier()?;
-    Some(definition_of_binding(&semantic_model.binding(reference)?))
+    Some((
+        reference.syntax().text_trimmed_range(),
+        definition_of_binding(&semantic_model.binding(reference)?),
+    ))
+}
+
+/// Returns the range of the name at the cursor and the import that the name
+/// stands for: either name in an `import` statement, such as `Palette` and `P`
+/// in `import { Palette as P } from './theme'`, or a use of the binding that an
+/// import declares.
+///
+/// Returns `None` for any other name, and for a namespace import such as
+/// `import * as theme from './theme'`, which stands for a whole module rather
+/// than one of its declarations.
+pub(crate) fn resolve_import(
+    params: ResolveBindingParams,
+) -> Option<(TextRange, DefinitionReference)> {
+    let semantic_model = js_semantic_model(&params.workspace_db, &params.parsed_source)?;
+    let root: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
+    let offset = params.cursor_offset;
+    let name = root.syntax().token_at_offset(offset).find(|token| {
+        token.kind() == JsSyntaxKind::IDENT && token.text_trimmed_range().contains_inclusive(offset)
+    })?;
+    let parent = name.parent()?;
+    let binding = match AnyJsIdentifierReference::cast(parent.clone()) {
+        // `draw` in `draw('red')`, through its binding.
+        Some(reference) => semantic_model.binding(&reference)?.syntax(),
+        None => match JsNamedImportSpecifier::cast(parent.parent()?) {
+            // `paint` in `import { paint as draw } from './ui'`, through `draw`.
+            Some(specifier) if parent.kind() == JsSyntaxKind::JS_LITERAL_EXPORT_NAME => {
+                specifier.local_name().ok()?.into_syntax()
+            }
+            // `draw` in `import { paint as draw } from './ui'`.
+            _ => parent,
+        },
+    };
+    let import = match static_import_of(&binding) {
+        Some((specifier, imported)) => DefinitionReference::Import {
+            local_name: binding.text_trimmed().to_string(),
+            specifier: specifier.to_string(),
+            imported,
+        },
+        None => retrieve_reference_under_dynamic_import(&binding)?,
+    };
+    match import {
+        DefinitionReference::Import {
+            imported: ImportedSymbol::Namespace,
+            ..
+        } => None,
+        import => Some((name.text_trimmed_range(), import)),
+    }
 }
 
 /// Returns where the declaration of `binding` is: the export of the module
@@ -167,10 +227,11 @@ pub(crate) fn resolve_type_binding(params: ResolveBindingParams) -> Option<Defin
 /// `binding` itself.
 fn definition_of_binding(binding: &Binding) -> DefinitionReference {
     let binding_syntax = binding.syntax();
-    if let Some(specifier) = is_under_import_clause(&binding_syntax) {
+    if let Some((specifier, imported)) = static_import_of(&binding_syntax) {
         return DefinitionReference::Import {
             local_name: binding_syntax.text_trimmed().to_string(),
             specifier: specifier.to_string(),
+            imported,
         };
     }
     if let Some(result) = retrieve_reference_under_dynamic_import(&binding_syntax) {
@@ -218,8 +279,9 @@ fn named_types(ty: AnyTsType) -> Vec<TsReferenceType> {
     }
 }
 
-/// Checks if a syntax node is under an import clause.
-fn is_under_import_clause(node: &JsSyntaxNode) -> Option<TokenText> {
+/// Returns the module specifier of the `import` statement that declares the
+/// binding `node`, and what the import binds `node` to.
+fn static_import_of(node: &JsSyntaxNode) -> Option<(TokenText, ImportedSymbol)> {
     if !node.ancestors().skip(1).any(|ancestor| {
         matches!(
             ancestor.kind(),
@@ -233,8 +295,28 @@ fn is_under_import_clause(node: &JsSyntaxNode) -> Option<TokenText> {
     }
 
     let js_import = node.ancestors().skip(1).find_map(JsImport::cast)?;
+    let specifier = node.parent()?;
+    let imported = match specifier.kind() {
+        // `paint` in `import paint from './ui'` and `import paint, { … } from './ui'`.
+        JsSyntaxKind::JS_DEFAULT_IMPORT_SPECIFIER => ImportedSymbol::Default,
+        // `ui` in `import * as ui from './ui'`.
+        JsSyntaxKind::JS_NAMESPACE_IMPORT_SPECIFIER => ImportedSymbol::Namespace,
+        // `draw` in `import { paint as draw } from './ui'`, which imports
+        // `paint`.
+        JsSyntaxKind::JS_NAMED_IMPORT_SPECIFIER => ImportedSymbol::Named(
+            JsNamedImportSpecifier::cast(specifier)?
+                .name()
+                .ok()?
+                .as_js_literal_export_name()?
+                .inner_string_text()
+                .ok()?
+                .to_string(),
+        ),
+        // `paint` in `import { paint } from './ui'`.
+        _ => ImportedSymbol::Named(node.text_trimmed().to_string()),
+    };
 
-    js_import.source_text().ok()
+    Some((js_import.source_text().ok()?, imported))
 }
 
 fn retrieve_reference_under_dynamic_import(
@@ -265,9 +347,17 @@ fn retrieve_reference_under_dynamic_import(
         .as_any_js_literal_expression()?
         .as_js_string_literal_expression()?;
 
+    // `const ui = await import('./ui')` binds the whole module, and
+    // `const { paint } = await import('./ui')` binds one of its exports.
+    let imported = if identifier.parent().as_ref() == Some(declarator.syntax()) {
+        ImportedSymbol::Namespace
+    } else {
+        ImportedSymbol::Named(identifier.text_trimmed().to_string())
+    };
     Some(DefinitionReference::Import {
         local_name: identifier.text_trimmed().to_string(),
         specifier: argument.inner_string_text().ok()?.to_string(),
+        imported,
     })
 }
 
@@ -282,9 +372,11 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         DefinitionReference::Import {
             local_name,
             specifier,
+            imported,
         } => {
             resolve_import_definition(
                 local_name,
+                imported,
                 specifier,
                 params.path.as_path(),
                 &params.workspace_db,
@@ -295,8 +387,10 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         DefinitionReference::Import { .. } => return None,
         #[cfg(feature = "module_graph")]
         DefinitionReference::HtmlComponent { local_name, source } => {
+            // A component tag names the default export of its module.
             resolve_import_definition(
                 local_name,
+                &ImportedSymbol::Default,
                 source,
                 params.path.as_path(),
                 &params.workspace_db,
@@ -322,6 +416,7 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
 #[cfg(feature = "module_graph")]
 fn resolve_import_definition(
     local_name: &str,
+    imported: &ImportedSymbol,
     specifier: &str,
     current_path: &Utf8Path,
     module_db: &WorkspaceDb,
@@ -341,27 +436,29 @@ fn resolve_import_definition(
 
             let target_module = module_db.module_for_path(target_path)?;
 
-            let mut lookup = find_js_exported_symbol(
-                module_db,
-                SymbolFromModuleInfo::new(module_db, local_name, target_module),
-            );
-            if !matches!(lookup, JsExportedSymbolLookup::Found(..)) {
-                lookup = find_js_exported_symbol(
-                    module_db,
-                    SymbolFromModuleInfo::new(module_db, "default", target_module),
-                );
-            }
-            match lookup {
-                JsExportedSymbolLookup::Missing | JsExportedSymbolLookup::Unknown => {
-                    result.store(
-                        module_db.biome_path(target_path),
-                        TextRange::new(TextSize::from(0), TextSize::from(0)),
-                    );
+            let export_name = match imported {
+                ImportedSymbol::Named(name) => name.as_str(),
+                ImportedSymbol::Default => "default",
+                // The whole module is the file, selected at its start.
+                ImportedSymbol::Namespace => {
+                    result.store(module_db.biome_path(target_path), TextRange::default());
+                    return Some(());
                 }
-                JsExportedSymbolLookup::Found(own_export, _) => match own_export {
-                    JsOwnExport::Binding(range) => {
-                        result.store(module_db.biome_path(target_path), *range)
-                    }
+            };
+            match find_js_exported_symbol(
+                module_db,
+                SymbolFromModuleInfo::new(module_db, export_name, target_module),
+            ) {
+                // An export that the module doesn't have has no declaration to
+                // select.
+                JsExportedSymbolLookup::Missing | JsExportedSymbolLookup::Unknown => {}
+                // A re-exported symbol is declared in the module that the
+                // lookup ends in, not in the module the import names.
+                JsExportedSymbolLookup::Found(own_export, declaring_module) => match own_export {
+                    JsOwnExport::Binding(range) => result.store(
+                        module_db.biome_path(declaring_module.path(module_db)),
+                        *range,
+                    ),
                     JsOwnExport::Type(_) | JsOwnExport::Namespace(_) => {}
                 },
             }
