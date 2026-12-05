@@ -2809,6 +2809,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
             biome_rule_options::use_consistent_function_style::UseConsistentFunctionStyleOptions,
         >(),
     ));
+    result.push(("nursery", "useConsistentGenericConstructors", TypeId::of::<biome_rule_options::use_consistent_generic_constructors::UseConsistentGenericConstructorsOptions>()));
     result.push(("style", "useConsistentGraphqlDescriptions", TypeId::of::<biome_rule_options::use_consistent_graphql_descriptions::UseConsistentGraphqlDescriptionsOptions>()));
     result.push((
         "nursery",

@@ -514,6 +514,7 @@ define_categories! {
     "lint/nursery/useConsistentExistenceIndexCheck": "https://biomejs.dev/linter/rules/use-consistent-existence-index-check",
     "lint/nursery/useConsistentFontWeightNotation": "https://biomejs.dev/linter/rules/use-consistent-font-weight-notation",
     "lint/nursery/useConsistentFunctionStyle": "https://biomejs.dev/linter/rules/use-consistent-function-style",
+    "lint/nursery/useConsistentGenericConstructors": "https://biomejs.dev/linter/rules/use-consistent-generic-constructors",
     "lint/nursery/useConsistentHeadingLevel": "https://biomejs.dev/linter/rules/use-consistent-heading-level",
     "lint/nursery/useConsistentIndexedObjectStyle": "https://biomejs.dev/linter/rules/use-consistent-indexed-object-style",
     "lint/nursery/useConsistentJsonFileRead": "https://biomejs.dev/linter/rules/use-consistent-json-file-read",

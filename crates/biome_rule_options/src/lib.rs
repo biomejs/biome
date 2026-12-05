@@ -605,6 +605,7 @@ pub mod use_consistent_enum_value_type;
 pub mod use_consistent_existence_index_check;
 pub mod use_consistent_font_weight_notation;
 pub mod use_consistent_function_style;
+pub mod use_consistent_generic_constructors;
 pub mod use_consistent_graphql_descriptions;
 pub mod use_consistent_heading_level;
 pub mod use_consistent_indexed_object_style;
