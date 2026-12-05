@@ -68,9 +68,18 @@ fn completions_at(
                     JS_REFERENCE_IDENTIFIER,
                     JS_IDENTIFIER_EXPRESSION | JS_SHORTHAND_PROPERTY_OBJECT_MEMBER | TS_TYPEOF_TYPE,
                 )
-                // `col<|> = 1`, `col<|> += 1`, `[col<|>] = list`: the target
-                // of an assignment.
-                | (JS_IDENTIFIER_ASSIGNMENT, _) => Referents::Values(model.scope(&parent)),
+                | (
+                    // `col<|> = 1`, `col<|> += 1`, `[col<|>] = list`: the
+                    // target of an assignment.
+                    JS_IDENTIFIER_ASSIGNMENT
+                    // `<Pal<|>`, `</Pal<|>>` and `<Pal<|>.Swatch />`: a
+                    // component, which is a value. The grammar uses a JSX
+                    // reference only in these tag names. A lowercase name
+                    // such as `div` names an intrinsic element, which isn't a
+                    // reference.
+                    | JSX_REFERENCE_IDENTIFIER,
+                    _,
+                ) => Referents::Values(model.scope(&parent)),
                 // `export { pai<|> }`, `export { pai<|> as paint }`
                 (
                     JS_REFERENCE_IDENTIFIER,
@@ -191,7 +200,8 @@ enum Referents {
 }
 
 enum CursorPosition {
-    /// The cursor is inside an identifier, or right before or after it.
+    /// The cursor is inside an identifier, including a JSX one such as the tag
+    /// name in `<Palette`, or right before or after it.
     Name(JsSyntaxToken),
     /// The cursor is inside a keyword or right after it. The keyword can be
     /// the start of a name, such as `in` for `index`.
@@ -213,7 +223,8 @@ impl CursorPosition {
         }
         let tokens = root.syntax().token_at_offset(offset);
         if let Some(name) = tokens.clone().find(|token| {
-            token.kind() == IDENT && token.text_trimmed_range().contains_inclusive(offset)
+            matches!(token.kind(), IDENT | JSX_IDENT)
+                && token.text_trimmed_range().contains_inclusive(offset)
         }) {
             return Some(Self::Name(name));
         }
