@@ -194,6 +194,7 @@ react_compiler               = { git = "https://github.com/react/react", rev = "
 react_compiler_ast           = { git = "https://github.com/react/react", rev = "78c2d377d79a7284339fc24b560dd503daf314cc" }
 react_compiler_hir           = { git = "https://github.com/react/react", rev = "78c2d377d79a7284339fc24b560dd503daf314cc" }
 regex                        = "1.13.2"
+regex-syntax                 = { version = "0.8.12", default-features = false, features = ["std", "unicode-case"] }
 roaring                      = "0.12.0"
 rustc-hash                   = "2.1.3"
 ryu-js                       = "1.0.3"
