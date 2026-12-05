@@ -395,6 +395,7 @@ define_categories! {
     "lint/nursery/noUnreadableIife": "https://biomejs.dev/linter/rules/no-unreadable-iife",
     "lint/nursery/noUnresolvedDefaultImport": "https://biomejs.dev/linter/rules/no-unresolved-default-import",
     "lint/nursery/noUnsafeIframeSandbox": "https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox",
+    "lint/nursery/noUnsafeMemberAccess": "https://biomejs.dev/linter/rules/no-unsafe-member-access",
     "lint/nursery/noUnsafePlusOperands": "https://biomejs.dev/linter/rules/no-unsafe-plus-operands",
     "lint/nursery/noUnsafeReturn": "https://biomejs.dev/linter/rules/no-unsafe-return",
     "lint/nursery/noUnsafeSqliteInterpolation": "https://biomejs.dev/linter/rules/no-unsafe-sqlite-interpolation",

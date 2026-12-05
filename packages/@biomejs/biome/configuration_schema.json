@@ -8077,6 +8077,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnsafeMemberAccessConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnsafeMemberAccessOptions" }
+			]
+		},
+		"NoUnsafeMemberAccessOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoUnsafeNegationConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10795,6 +10805,13 @@
 					"description": "Disallow allow-scripts together with allow-same-origin in an iframe sandbox.\nSee https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnsafeIframeSandboxConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnsafeMemberAccess": {
+					"description": "Disallow accessing members of a value typed as any.\nSee https://biomejs.dev/linter/rules/no-unsafe-member-access",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnsafeMemberAccessConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17573,6 +17590,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnsafeIframeSandboxOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnsafeMemberAccessOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnsafeMemberAccessOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
