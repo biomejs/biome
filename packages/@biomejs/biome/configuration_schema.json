@@ -11483,6 +11483,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useAwaitInsteadOfThen": {
+					"description": "Require await instead of .then(), .catch(), and .finally() to read promise results.\nSee https://biomejs.dev/linter/rules/use-await-instead-of-then",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseAwaitInsteadOfThenConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useAwaitThenable": {
 					"description": "Enforce that await is only used on Promise values.\nSee https://biomejs.dev/linter/rules/use-await-thenable",
 					"anyOf": [
@@ -19295,6 +19302,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseAwaitInsteadOfThenOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseAwaitInsteadOfThenOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseAwaitOptions": {
 			"type": "object",
 			"properties": {
@@ -25212,6 +25228,16 @@
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
 				{ "$ref": "#/$defs/RuleWithUseAwaitOptions" }
 			]
+		},
+		"UseAwaitInsteadOfThenConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseAwaitInsteadOfThenOptions" }
+			]
+		},
+		"UseAwaitInsteadOfThenOptions": {
+			"type": "object",
+			"additionalProperties": false
 		},
 		"UseAwaitOptions": { "type": "object", "additionalProperties": false },
 		"UseAwaitThenableConfiguration": {

@@ -2672,6 +2672,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useAwaitInsteadOfThen",
+        TypeId::of::<biome_rule_options::use_await_instead_of_then::UseAwaitInsteadOfThenOptions>(),
+    ));
+    result.push((
+        "nursery",
         "useAwaitThenable",
         TypeId::of::<biome_rule_options::use_await_thenable::UseAwaitThenableOptions>(),
     ));

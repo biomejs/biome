@@ -577,6 +577,7 @@ pub mod use_astro_client_only_directive_value;
 pub mod use_at_index;
 pub mod use_atomic_updates;
 pub mod use_await;
+pub mod use_await_instead_of_then;
 pub mod use_await_thenable;
 pub mod use_baseline;
 pub mod use_better_dom_traversing;
