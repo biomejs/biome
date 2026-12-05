@@ -23,7 +23,7 @@
     "@biomejs/runtime": "workspace:",
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.0.3",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "commonmark": "0.31.2",
     "tombi": "1.11.3",
     "vitest": "5.1.2",
