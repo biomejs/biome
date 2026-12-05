@@ -1,0 +1,220 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid_expression_statement.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+const array = [1, 2, 3];
+const items = [1, 2, 3];
+let reversed;
+
+array.reverse();
+array?.reverse();
+(array.reverse());
+[...array].reverse();
+if (true) array.reverse();
+void array.reverse();
+array.reverse(), other();
+for (array.reverse(); i < n; i++) {}
+for (let i = 0; i < n; i++, array.reverse()) {}
+
+```
+
+# Diagnostics
+```
+invalid_expression_statement.js:7:7 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    5 │ let reversed;
+    6 │ 
+  > 7 │ array.reverse();
+      │       ^^^^^^^
+    8 │ array?.reverse();
+    9 │ (array.reverse());
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:8:8 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+     7 │ array.reverse();
+   > 8 │ array?.reverse();
+       │        ^^^^^^^
+     9 │ (array.reverse());
+    10 │ [...array].reverse();
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:9:8 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+     7 │ array.reverse();
+     8 │ array?.reverse();
+   > 9 │ (array.reverse());
+       │        ^^^^^^^
+    10 │ [...array].reverse();
+    11 │ if (true) array.reverse();
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:10:12 lint/nursery/noArrayReverse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A new array is created only to be reversed with reverse().
+  
+     8 │ array?.reverse();
+     9 │ (array.reverse());
+  > 10 │ [...array].reverse();
+       │            ^^^^^^^
+    11 │ if (true) array.reverse();
+    12 │ void array.reverse();
+  
+  i toReversed() returns a reversed copy of an array and leaves the original array unchanged.
+  
+  i Use toReversed() instead. If the copied value is an array, you can also remove the copy and call toReversed() on the array directly.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toReversed() instead.
+  
+     8  8 │   array?.reverse();
+     9  9 │   (array.reverse());
+    10    │ - [...array].reverse();
+       10 │ + [...array].toReversed();
+    11 11 │   if (true) array.reverse();
+    12 12 │   void array.reverse();
+  
+
+```
+
+```
+invalid_expression_statement.js:11:17 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+     9 │ (array.reverse());
+    10 │ [...array].reverse();
+  > 11 │ if (true) array.reverse();
+       │                 ^^^^^^^
+    12 │ void array.reverse();
+    13 │ array.reverse(), other();
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:12:12 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    10 │ [...array].reverse();
+    11 │ if (true) array.reverse();
+  > 12 │ void array.reverse();
+       │            ^^^^^^^
+    13 │ array.reverse(), other();
+    14 │ for (array.reverse(); i < n; i++) {}
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:13:7 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    11 │ if (true) array.reverse();
+    12 │ void array.reverse();
+  > 13 │ array.reverse(), other();
+       │       ^^^^^^^
+    14 │ for (array.reverse(); i < n; i++) {}
+    15 │ for (let i = 0; i < n; i++, array.reverse()) {}
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:14:12 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    12 │ void array.reverse();
+    13 │ array.reverse(), other();
+  > 14 │ for (array.reverse(); i < n; i++) {}
+       │            ^^^^^^^
+    15 │ for (let i = 0; i < n; i++, array.reverse()) {}
+    16 │ 
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid_expression_statement.js:15:35 lint/nursery/noArrayReverse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    13 │ array.reverse(), other();
+    14 │ for (array.reverse(); i < n; i++) {}
+  > 15 │ for (let i = 0; i < n; i++, array.reverse()) {}
+       │                                   ^^^^^^^
+    16 │ 
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Store the result of toReversed() in a variable instead. toReversed() returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
