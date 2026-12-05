@@ -1,5 +1,23 @@
 # @biomejs/biome
 
+## 2.6.11
+
+### Patch Changes
+
+- [#13602](https://github.com/biomejs/biome/pull/13602) [`0ccda56`](https://github.com/biomejs/biome/commit/0ccda5661afb3199e7066a77fa08dab9b3fbb6ad) Thanks [@jaeminbird](https://github.com/jaeminbird)! - Fixed the formatting of a type aliases. Now the alias is formatted on multiple lines only if it doesn't fit the `lineWidth`.
+  
+  ```diff
+    type Browser =
+  -   | "chromium"
+  -   | "webkit"
+  -   | "firefox"
+  -   | "chromium-msedge"
+  -   | "chromium-chrome";
+  +   "chromium" | "webkit" | "firefox" | "chromium-msedge" | "chromium-chrome";
+  ```
+
+- [#13576](https://github.com/biomejs/biome/pull/13576) [`837bf48`](https://github.com/biomejs/biome/commit/837bf485bec145fa5bc2316111b590eb164c77d1) Thanks [@diluuuu10](https://github.com/diluuuu10)! - Fixed [#13518](https://github.com/biomejs/biome/issues/13518): the [`useRegexpExec`](https://biomejs.dev/linter/rules/use-regexp-exec/) rule now reports optional chaining calls to `match()` on nullable strings.
+
 ## 2.6.10
 
 ### Patch Changes
