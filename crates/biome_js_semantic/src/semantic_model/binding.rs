@@ -663,12 +663,6 @@ impl Binding {
         binding.jsdoc.as_ref()
     }
 
-    /// Returns the formatted JsDoc comment
-    pub fn to_fmt_jsonc(&self) -> Option<String> {
-        let binding = self.data.binding(self.id);
-        binding.jsdoc.clone().map(|jsdoc| jsdoc.to_string())
-    }
-
     /// Returns the text ranges of all export sites for this binding.
     pub fn export_ranges(&self) -> &[TextRange] {
         let binding = self.data.binding(self.id);

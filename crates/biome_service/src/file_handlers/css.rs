@@ -495,6 +495,7 @@ impl ExtensionHandler for CssFileHandler {
                 resolve_binding: None,
                 resolve_definition: Some(resolve_definition),
                 complete: None,
+                hover: None,
             },
         }
     }

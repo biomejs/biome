@@ -1,5 +1,5 @@
-use biome_js_syntax::{JsSyntaxNode, JsSyntaxToken};
-use biome_rowan::{TextRange, TriviaPieceKind};
+use biome_js_syntax::{JsLanguage, JsSyntaxNode, JsSyntaxToken};
+use biome_rowan::{SyntaxTriviaPiece, TextRange, TriviaPieceKind};
 use std::ops::Deref;
 
 /// Represents a normalised JSDoc comment.
@@ -123,19 +123,20 @@ impl TryFrom<&JsSyntaxNode> for JsdocComment {
 impl TryFrom<JsSyntaxToken> for JsdocComment {
     type Error = ();
     fn try_from(token: JsSyntaxToken) -> Result<Self, Self::Error> {
-        token
-            .leading_trivia()
-            .pieces()
-            .rev()
-            .find_map(|trivia| match trivia.kind() {
-                TriviaPieceKind::MultiLineComment | TriviaPieceKind::SingleLineComment => {
-                    let text = trivia.text();
-                    Self::text_is_jsdoc_comment(text).then(|| Self::new(text, trivia.text_range()))
-                }
-                _ => None,
-            })
-            .ok_or(())
+        let piece = last_jsdoc_piece(&token).ok_or(())?;
+        Ok(Self::new(piece.text(), piece.text_range()))
     }
+}
+
+/// Returns the JSDoc comment that is the closest to `token` in its leading
+/// trivia, which is the one that documents the code starting at `token`.
+pub(crate) fn last_jsdoc_piece(token: &JsSyntaxToken) -> Option<SyntaxTriviaPiece<JsLanguage>> {
+    token.leading_trivia().pieces().rev().find(|trivia| {
+        matches!(
+            trivia.kind(),
+            TriviaPieceKind::MultiLineComment | TriviaPieceKind::SingleLineComment
+        ) && JsdocComment::text_is_jsdoc_comment(trivia.text())
+    })
 }
 
 #[cfg(test)]

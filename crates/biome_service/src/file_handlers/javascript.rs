@@ -1,5 +1,6 @@
 mod completion;
 mod go_to;
+mod hover;
 
 use super::{
     AnalyzerCapabilities, AnalyzerVisitorBuilder, AnalyzerVisitorResult, CodeActionsParams,
@@ -22,6 +23,7 @@ use crate::embed::js::{
 use crate::file_handlers::FixAllParams;
 use crate::file_handlers::javascript::completion::complete;
 use crate::file_handlers::javascript::go_to::{resolve_binding, resolve_definition};
+use crate::file_handlers::javascript::hover::hover;
 use crate::settings::{
     OverrideSettings, Settings, SettingsIdentity, SettingsWithEditor, check_feature_activity,
     check_override_feature_activity, finalize_analyzer_options,
@@ -699,6 +701,7 @@ impl ExtensionHandler for JsFileHandler {
                 resolve_binding: Some(resolve_binding),
                 resolve_definition: Some(resolve_definition),
                 complete: Some(complete),
+                hover: Some(hover),
             },
         }
     }

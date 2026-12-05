@@ -333,6 +333,7 @@ impl ExtensionHandler for GritFileHandler {
                 resolve_binding: None,
                 resolve_definition: None,
                 complete: None,
+                hover: None,
             },
         }
     }

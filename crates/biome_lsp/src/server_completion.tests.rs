@@ -2,17 +2,15 @@ use crate::WorkspaceSettings;
 use crate::server_test_utils::*;
 use anyhow::{Context, Result};
 use biome_fs::MemoryFileSystem;
-use futures::channel::mpsc::{Receiver, channel};
 use serde_json::Value;
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;
-use tokio::task::JoinHandle;
 use tokio::time::Duration;
 use tower_lsp_server::ls_types::{
-    self as lsp, ClientCapabilities, CompletionClientCapabilities, InitializeParams,
-    InitializeResult, Position, Range, TextDocumentClientCapabilities,
-    TextDocumentContentChangeEvent, TextDocumentIdentifier, TextDocumentPositionParams,
+    self as lsp, ClientCapabilities, CompletionClientCapabilities, Position, Range,
+    TextDocumentClientCapabilities, TextDocumentContentChangeEvent, TextDocumentIdentifier,
+    TextDocumentPositionParams,
 };
 
 const COMPLETION_REGISTRATION: &str = "biome_completion";
@@ -60,58 +58,7 @@ fn is_completion_unregistration(notification: &ServerNotification) -> bool {
     }
 }
 
-/// A test client connected to a server that has been initialized.
-struct TestClient {
-    server: Server,
-    notifications: Receiver<ServerNotification>,
-    reader: JoinHandle<Result<()>>,
-    initialize_result: InitializeResult,
-}
-
 impl TestClient {
-    /// Initializes a server with `capabilities`. The client answers requests
-    /// for its settings with `settings`.
-    #[expect(deprecated)]
-    async fn start(
-        factory: ServerFactory,
-        capabilities: ClientCapabilities,
-        settings: WorkspaceSettings,
-    ) -> Result<Self> {
-        let (service, client) = factory.create().into_inner();
-        let (stream, sink) = client.split();
-        let mut server = Server::new(service);
-        let (sender, notifications) = channel(CHANNEL_BUFFER_SIZE);
-        let reader = tokio::spawn(client_handler_with_settings(stream, sink, sender, settings));
-
-        let initialize_result = server
-            .request(
-                "initialize",
-                "_init",
-                InitializeParams {
-                    process_id: None,
-                    root_path: None,
-                    root_uri: Some(uri!("")),
-                    initialization_options: None,
-                    capabilities,
-                    trace: None,
-                    workspace_folders: None,
-                    client_info: None,
-                    locale: None,
-                    work_done_progress_params: Default::default(),
-                },
-            )
-            .await?
-            .context("initialize returned None")?;
-        server.initialized().await?;
-
-        Ok(Self {
-            server,
-            notifications,
-            reader,
-            initialize_result,
-        })
-    }
-
     async fn complete(
         &mut self,
         uri: lsp::Uri,
@@ -133,12 +80,6 @@ impl TestClient {
             )
             .await?
             .context("completion returned no response")
-    }
-
-    async fn shutdown(mut self) -> Result<()> {
-        self.server.shutdown().await?;
-        self.reader.abort();
-        Ok(())
     }
 }
 

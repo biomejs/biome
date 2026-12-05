@@ -40,6 +40,11 @@ pub struct WorkspaceSettings {
     /// Enables the completion of names at the cursor. Disabled by default.
     #[cfg(feature = "lsp_language_features")]
     pub completion: Option<bool>,
+
+    /// Enables the description of the declaration under the cursor. Disabled
+    /// by default.
+    #[cfg(feature = "lsp_language_features")]
+    pub hover: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -94,6 +99,10 @@ impl ExtensionSettings {
         #[cfg(feature = "lsp_language_features")]
         if self.settings.completion.unwrap_or_default() {
             features.insert(EditorFeature::Completion);
+        }
+        #[cfg(feature = "lsp_language_features")]
+        if self.settings.hover.unwrap_or_default() {
+            features.insert(EditorFeature::Hover);
         }
 
         features

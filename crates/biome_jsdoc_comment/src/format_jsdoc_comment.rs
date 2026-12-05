@@ -56,9 +56,26 @@ impl FormatOptions for JsCommentFormatOptions {
     }
 }
 
-impl Format<JsDocFormatContext> for JsdocComment {
-    fn fmt(&self, f: &mut Formatter<JsDocFormatContext>) -> FormatResult<()> {
-        let comment = self.deref();
+impl JsdocComment {
+    /// Returns the comment in a form that prints `JsDoc(`, each line of the
+    /// comment on a line of its own, and `)`, in any format context of a
+    /// syntax tree. The printed semantic model shows the comments of its
+    /// bindings this way.
+    pub fn debug(&self) -> JsdocCommentDebug<'_> {
+        JsdocCommentDebug(self)
+    }
+}
+
+/// A [JsdocComment] printed for debugging, as returned by
+/// [JsdocComment::debug].
+pub struct JsdocCommentDebug<'a>(&'a JsdocComment);
+
+impl<Context> Format<Context> for JsdocCommentDebug<'_>
+where
+    Context: FormatContext<Source = RowanSource>,
+{
+    fn fmt(&self, f: &mut Formatter<Context>) -> FormatResult<()> {
+        let comment = self.0.deref();
 
         let comment = format_with(|f| {
             let mut joiner = f.join_with(hard_line_break());
