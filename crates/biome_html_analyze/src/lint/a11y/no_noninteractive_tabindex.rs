@@ -88,6 +88,15 @@ impl Rule for NoNoninteractiveTabindex {
             return None;
         }
 
+        // Elements with `aria-activedescendant` must be tabbable (`useAriaActivedescendantWithTabindex`),
+        // so allow `tabindex` here to avoid conflicting diagnostics.
+        if node
+            .find_attribute_or_vue_binding("aria-activedescendant")
+            .is_some()
+        {
+            return None;
+        }
+
         let role_attribute = node.find_attribute_or_vue_binding("role");
         if let Some(role_attribute) = role_attribute
             && let Some(role_value) = role_attribute.as_static_value()
