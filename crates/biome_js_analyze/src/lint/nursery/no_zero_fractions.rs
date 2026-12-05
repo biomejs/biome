@@ -1,4 +1,5 @@
 use crate::JsRuleAction;
+use crate::ast_utils::replace_with_preceding_semicolon;
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -6,9 +7,9 @@ use biome_console::markup;
 use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, JsExpressionStatement,
-    JsLanguage, JsModuleItemList, JsNumberLiteralExpression, JsStatementList, T,
+    JsModuleItemList, JsNumberLiteralExpression, JsStatementList, T,
 };
-use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, SyntaxTriviaPiece};
+use biome_rowan::{AstNode, BatchMutationExt};
 use biome_rule_options::no_zero_fractions::NoZeroFractionsOptions;
 
 declare_lint_rule! {
@@ -91,20 +92,19 @@ impl Rule for NoZeroFractions {
                 make::token(T!['(']),
                 make_replacement_expression(&formatted),
                 make::token(T![')']),
-            ))
-            .append_trivia_pieces(node.syntax().last_trailing_trivia()?.pieces())?;
-            let leading_trivia = node.syntax().first_leading_trivia()?;
+            ));
 
             if let Some(statement) = statement_merged_by_asi(node) {
-                insert_semicolon_before(
+                replace_with_preceding_semicolon(
                     &mut mutation,
-                    node,
                     &statement,
+                    &old_expression(node),
                     replacement,
-                    leading_trivia.pieces().collect(),
                 )?;
             } else {
-                let replacement = replacement.prepend_trivia_pieces(leading_trivia.pieces())?;
+                let replacement = replacement
+                    .prepend_trivia_pieces(node.syntax().first_leading_trivia()?.pieces())?
+                    .append_trivia_pieces(node.syntax().last_trailing_trivia()?.pieces())?;
                 mutation.replace_node_discard_trivia(old_expression(node), replacement);
             }
         } else {
@@ -252,35 +252,6 @@ fn statement_merged_by_asi(node: &JsNumberLiteralExpression) -> Option<JsExpress
 
     let previous_token = first_token.prev_token()?;
     (previous_token.kind() != T![;]).then_some(statement)
-}
-
-/// Replaces `node` with `replacement` and inserts an empty statement before `statement`, so the
-/// parenthesized literal can't be merged into the previous statement.
-fn insert_semicolon_before(
-    mutation: &mut BatchMutation<JsLanguage>,
-    node: &JsNumberLiteralExpression,
-    statement: &JsExpressionStatement,
-    replacement: AnyJsExpression,
-    leading_trivia: Vec<SyntaxTriviaPiece<JsLanguage>>,
-) -> Option<()> {
-    let new_statement = statement.syntax().clone().replace_child(
-        node.syntax().clone().into(),
-        replacement.into_syntax().into(),
-    )?;
-    let semicolon =
-        make::js_empty_statement(make::token(T![;]).with_leading_trivia_pieces(leading_trivia));
-
-    let list = statement.syntax().parent()?;
-    let index = statement.syntax().index();
-    let new_list = list.clone().splice_slots(
-        index..=index,
-        [
-            Some(semicolon.into_syntax().into()),
-            Some(new_statement.into()),
-        ],
-    );
-    mutation.replace_element_discard_trivia(list.into(), new_list.into());
-    Some(())
 }
 
 fn needs_parentheses(node: &JsNumberLiteralExpression, formatted: &str) -> bool {

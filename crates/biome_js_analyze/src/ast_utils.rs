@@ -1,3 +1,4 @@
+use biome_js_factory::make;
 use biome_js_semantic::{BindingExtensions, SemanticModel};
 use biome_js_syntax::{
     AnyFunctionLike, AnyJsArrayElement, AnyJsExpression, AnyJsLiteralExpression,
@@ -13,7 +14,9 @@ use biome_js_syntax::{
     JsYieldExpression, T, TsNonNullAssertionExpression,
 };
 use biome_parser::{TokenSet, token_set};
-use biome_rowan::{AstNode, AstSeparatedList, SyntaxKindSet, TriviaPiece, WalkEvent};
+use biome_rowan::{
+    AstNode, AstSeparatedList, BatchMutation, SyntaxKindSet, TriviaPiece, WalkEvent,
+};
 
 pub(crate) mod dom;
 
@@ -161,6 +164,21 @@ pub(crate) fn starts_unterminated_statement(expression: &AnyJsExpression) -> boo
     !terminates_statement(&previous)
 }
 
+/// The first tokens that continue the previous statement when it has no semicolon.
+pub(crate) const ASI_HAZARD_KINDS: TokenSet<JsSyntaxKind> = token_set![
+    T!['('],
+    T!['['],
+    T!['`'],
+    T![+],
+    T![-],
+    T![++],
+    T![--],
+    T![/],
+    T![/=],
+    T![<],
+    JsSyntaxKind::JS_REGEX_LITERAL
+];
+
 const STATEMENT_TERMINATORS: TokenSet<JsSyntaxKind> =
     token_set![T![;], T!['{'], T![:], T![else], T![do]];
 
@@ -195,6 +213,47 @@ fn terminates_statement(token: &JsSyntaxToken) -> bool {
         }
         _ => false,
     }
+}
+
+/// Replaces `node` with `replacement`, and inserts an empty statement `;` before `statement`,
+/// the expression statement that starts with `node`.
+///
+/// Use it when `replacement` starts with a token that would continue the previous statement,
+/// such as `(` after `foo` on the previous line. The leading trivia of `node` moves to the `;`,
+/// and its trailing trivia moves to `replacement`, so `foo\nMath.pow(a + b, c)` becomes
+/// `foo\n;(a + b) ** c`.
+///
+/// Returns `None` if `statement` isn't in a list of statements.
+pub(crate) fn replace_with_preceding_semicolon(
+    mutation: &mut BatchMutation<JsLanguage>,
+    statement: &JsExpressionStatement,
+    node: &AnyJsExpression,
+    replacement: AnyJsExpression,
+) -> Option<()> {
+    let list = statement.syntax().parent()?;
+    if !list.kind().is_list() {
+        return None;
+    }
+    let replacement =
+        replacement.append_trivia_pieces(node.syntax().last_trailing_trivia()?.pieces())?;
+    let new_statement = statement.syntax().clone().replace_child(
+        node.syntax().clone().into(),
+        replacement.into_syntax().into(),
+    )?;
+    let semicolon = make::js_empty_statement(
+        make::token(T![;])
+            .with_leading_trivia_pieces(node.syntax().first_leading_trivia()?.pieces()),
+    );
+    let index = statement.syntax().index();
+    let new_list = list.clone().splice_slots(
+        index..=index,
+        [
+            Some(semicolon.into_syntax().into()),
+            Some(new_statement.into()),
+        ],
+    );
+    mutation.replace_element_discard_trivia(list.into(), new_list.into());
+    Some(())
 }
 
 pub fn is_constant_condition(
