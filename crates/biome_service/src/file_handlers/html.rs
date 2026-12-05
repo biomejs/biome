@@ -704,6 +704,7 @@ impl ExtensionHandler for HtmlFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: Some(resolve_binding_html),
                 resolve_definition: Some(resolve_definition),
+                complete: None,
             },
         }
     }

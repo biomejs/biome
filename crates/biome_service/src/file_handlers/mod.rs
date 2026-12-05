@@ -46,9 +46,9 @@ pub use crate::file_handlers::vue::VueFileHandler;
 use crate::settings::{Settings, SettingsIdentity, SettingsWithEditor};
 use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
-    CodeAction, DefinitionReference, FixAction, FixFileMode, GetSyntaxTreeResult,
-    GoToDefinitionResult, PatternId, PullActionsResult, PullDiagnosticsAndActionsResult,
-    RenameResult, SearchQuery,
+    CodeAction, CompletionsResult, DefinitionReference, FixAction, FixFileMode,
+    GetSyntaxTreeResult, GoToDefinitionResult, PatternId, PullActionsResult,
+    PullDiagnosticsAndActionsResult, RenameResult, SearchQuery,
 };
 #[cfg(feature = "lang_js")]
 use biome_analyze::RuleExecutionScope;
@@ -1419,6 +1419,7 @@ pub(crate) struct EnabledForPath {
 pub(crate) struct EditorCapabilities {
     pub(crate) resolve_binding: Option<ResolveBinding>,
     pub(crate) resolve_definition: Option<ResolveDefinition>,
+    pub(crate) complete: Option<Complete>,
 }
 
 pub(crate) struct ResolveBindingParams {
@@ -1435,8 +1436,18 @@ pub(crate) struct ResolveDefinitionParams<'a> {
     pub(crate) parsed_source: AnalyzedSource,
 }
 
+pub(crate) struct CompleteParams {
+    pub(crate) parsed_source: AnalyzedSource,
+    pub(crate) workspace_db: WorkspaceDb,
+    /// Byte offset of the cursor in the text of `parsed_source`.
+    pub(crate) offset: TextSize,
+}
+
 type ResolveBinding = fn(ResolveBindingParams) -> Option<DefinitionReference>;
 type ResolveDefinition = fn(ResolveDefinitionParams) -> Option<GoToDefinitionResult>;
+/// Returns the candidates for the cursor, or `None` when the cursor isn't in a
+/// position the language completes.
+type Complete = fn(CompleteParams) -> Option<CompletionsResult>;
 
 /// Main trait to use to add a new language to Biome
 pub(crate) trait ExtensionHandler {

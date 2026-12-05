@@ -494,6 +494,7 @@ impl ExtensionHandler for CssFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: None,
                 resolve_definition: Some(resolve_definition),
+                complete: None,
             },
         }
     }

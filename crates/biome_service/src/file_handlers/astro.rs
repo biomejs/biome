@@ -107,6 +107,7 @@ impl ExtensionHandler for AstroFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: None,
                 resolve_definition: None,
+                complete: None,
             },
         }
     }

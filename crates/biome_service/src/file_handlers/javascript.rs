@@ -1,3 +1,4 @@
+mod completion;
 mod go_to;
 
 use super::{
@@ -19,6 +20,7 @@ use crate::embed::js::{
     EmbedCandidate, EmbedDetectorsRegistry, EmbedMatch, GuestLanguage, TemplateTagKind,
 };
 use crate::file_handlers::FixAllParams;
+use crate::file_handlers::javascript::completion::complete;
 use crate::file_handlers::javascript::go_to::{resolve_binding, resolve_definition};
 use crate::settings::{
     OverrideSettings, Settings, SettingsIdentity, SettingsWithEditor, check_feature_activity,
@@ -696,6 +698,7 @@ impl ExtensionHandler for JsFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: Some(resolve_binding),
                 resolve_definition: Some(resolve_definition),
+                complete: Some(complete),
             },
         }
     }

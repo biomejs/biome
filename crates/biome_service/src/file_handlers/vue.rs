@@ -140,6 +140,7 @@ impl ExtensionHandler for VueFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: None,
                 resolve_definition: None,
+                complete: None,
             },
         }
     }

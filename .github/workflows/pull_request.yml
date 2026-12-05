@@ -77,6 +77,8 @@ jobs:
         run: cargo lint
       - name: Check biome_formatter without the rowan feature
         run: cargo check -p biome_formatter --no-default-features
+      - name: Check biome_lsp without language features
+        run: cargo check -p biome_lsp --lib --no-default-features
 
   #  NOTE: enable once it becomes stable again
   #  check-dependencies:
