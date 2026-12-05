@@ -64,10 +64,16 @@ impl Rule for UseRegexpExec {
         }
 
         let call_object = callee.object().ok()?;
-        if !ctx
-            .type_of_expression(&call_object)
-            .is_some_and(|ty| ty.is_string_or_string_literal())
-        {
+        // In an optional chain, a `null` or `undefined` receiver skips the call,
+        // so only the remaining variants need to be strings.
+        let is_optional_chain = callee.is_optional_chain();
+        if !ctx.type_of_expression(&call_object).is_some_and(|ty| {
+            if is_optional_chain {
+                ty.is_all_string_like_or_nullish()
+            } else {
+                ty.is_string_or_string_literal()
+            }
+        }) {
             return None;
         }
 
