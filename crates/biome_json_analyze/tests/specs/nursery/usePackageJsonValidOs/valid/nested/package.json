@@ -1,0 +1,9 @@
+{
+	"name": "my-package",
+	"config": {
+		"os": "windows"
+	},
+	"publishConfig": {
+		"os": ["windows", 32]
+	}
+}
