@@ -29,15 +29,14 @@ reformat: output mismatch
    aLongIdentifierName,
    aLongIdentifierName);
 -  yield; // comment
--  a, b;
 +  yield// comment
-+  (a, b);
+   (a, b);
  }
 
 IR differences:
 --- re-formatted IR
 +++ formatted IR
-@@ -36,73 +36,77 @@
+@@ -36,75 +36,77 @@
        ",",
        line_suffix_boundary,
        soft_line_break_or_space,
@@ -115,6 +114,7 @@ IR differences:
 +    source_position(224),
 +    "// comment",
      hard_line_break,
+-    "(",
 +    " (",
      group([
 -      source_position(247),
@@ -129,8 +129,8 @@ IR differences:
 +      source_position(242),
 +      "b"
      ]),
+     ")",
 -    source_position(251),
-+    ")",
 +    source_position(246),
      ";"
    ]),
