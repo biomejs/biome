@@ -2828,7 +2828,7 @@
 					]
 				},
 				"experimentalEmbeddedSnippetsEnabled": {
-					"description": "Enables experimental parsing, formatting, linting, diagnostics, and fixes for CSS and\nGraphQL snippets embedded in JavaScript and TypeScript template literals.\n\nBiome recognizes CSS in `css` and `styled` templates and GraphQL in `gql` and `graphql`\ntemplates or calls. Templates containing interpolations are not currently supported.\nDefaults to `false`.",
+					"description": "Enables experimental parsing, formatting, linting, diagnostics, and fixes for CSS and\nGraphQL snippets embedded in JavaScript and TypeScript template literals.\n\nBiome recognizes CSS in `css` and `styled` templates, including those with interpolations.\nBiome recognizes GraphQL in static `gql` and `graphql` tagged templates and in `graphql`\ncalls with a static template literal.\n\nBiome also formats static, unescaped HTML in `html` tagged templates. Templates ending in\nan HTML comment use JavaScript formatting.\n\nDefaults to `false`.",
 					"anyOf": [{ "$ref": "#/$defs/Bool" }, { "type": "null" }]
 				},
 				"formatter": {

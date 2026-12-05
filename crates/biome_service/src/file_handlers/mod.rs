@@ -443,6 +443,8 @@ impl<'a> SnippetsIterator<'a> {
     /// snippet of a Markdown file whose `markdown.analyzeEmbeds` is disabled. The unfiltered iterator remains available for formatting and
     /// host suppression extraction.
     ///
+    /// HTML in JavaScript tagged templates is only processed by the host formatter.
+    ///
     /// The JavaScript of MDX constructs is analyzed regardless of
     /// `markdown.analyzeEmbeds`: MDX compiles it into the document's module, so
     /// its mistakes break the document, unlike the examples in code blocks.
@@ -460,6 +462,12 @@ impl<'a> SnippetsIterator<'a> {
             && !md::analyze_embeds_enabled(settings, path);
         self.filter(move |snippet| {
             let _ = (host, source, snippet, db);
+            #[cfg(feature = "js_embeds")]
+            if matches!(source, DocumentFileSource::Js(_))
+                && matches!(snippet.file_source(db), Some(DocumentFileSource::Html(_)))
+            {
+                return false;
+            }
             #[cfg(feature = "md_embeds")]
             if skips_markdown_snippets && !is_mdx_snippet(snippet, db) {
                 return false;

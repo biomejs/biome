@@ -63,8 +63,13 @@ pub struct JsConfiguration {
     /// Enables experimental parsing, formatting, linting, diagnostics, and fixes for CSS and
     /// GraphQL snippets embedded in JavaScript and TypeScript template literals.
     ///
-    /// Biome recognizes CSS in `css` and `styled` templates and GraphQL in `gql` and `graphql`
-    /// templates or calls. Templates containing interpolations are not currently supported.
+    /// Biome recognizes CSS in `css` and `styled` templates, including those with interpolations.
+    /// Biome recognizes GraphQL in static `gql` and `graphql` tagged templates and in `graphql`
+    /// calls with a static template literal.
+    ///
+    /// Biome also formats static, unescaped HTML in `html` tagged templates. Templates ending in
+    /// an HTML comment use JavaScript formatting.
+    ///
     /// Defaults to `false`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "cli", bpaf(hide))]

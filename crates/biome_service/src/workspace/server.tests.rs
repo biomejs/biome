@@ -9618,3 +9618,107 @@ fn framework_stylesheets_follow_removed_ignored_configurations() {
         .unwrap();
     assert!(!has_stylesheet());
 }
+
+#[test]
+fn format_js_with_embedded_html() {
+    const FILE_PATH: &str = "/project/file.js";
+    const FILE_CONTENT: &str = r#"import { html } from "lit";
+
+const greeting = html`<div   class="greeting"  >Bonjour, André!</div>`;
+const siblings = html`<header  >Title</header  ><footer  >Footer</footer  >`;
+const nested = html`
+<section  ><!-- keep this --><style>body {color: red}</style><script>const value=1;</script></section  >
+`;
+const inline = ((html))`<b  >x</b>`;
+const composed = html`<p>a${inline}b</p>`;
+const leading = html` <i  >one</i>`;
+const trailing = html`<i  >two</i> `;
+const trailingBreak = html`<br  > `;
+const ownLineComment = html`<i  >three</i>
+<!-- tail -->`;
+const inlineComment = html`<i  >four</i><!-- inline tail -->`;
+const onlyComment = html`<!-- comment only -->`;
+const suppressed = html` <!-- biome-ignore-all format: keep layout --><i  >five</i> `;
+
+const escaped = html`<p  >\`code\` and \${literal}</p  >`;
+const continued = html`<div class="a\
+b"></div>`;
+
+const dynamic = html`<div   class=${className}>${name}</div  >`;
+const invalid = html`<div  ><span></div>`;
+const unrelated = custom`<div  >Hello</div  >`;
+const empty = html``;
+const blank = html`  `;
+"#;
+
+    for enabled in [false, true] {
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from(FILE_PATH), FILE_CONTENT);
+
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
+
+        workspace
+            .update_settings(UpdateSettingsParams {
+                project_key,
+                workspace_directory: None,
+                configuration: Configuration {
+                    javascript: Some(JsConfiguration {
+                        experimental_embedded_snippets_enabled: Some(enabled.into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                extended_configurations: vec![],
+                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            })
+            .unwrap();
+
+        let path = BiomePath::new(FILE_PATH);
+        workspace
+            .open_file(OpenFileParams {
+                project_key,
+                path: path.clone(),
+                content: FileContent::FromServer,
+                document_file_source: None,
+                persist_node_cache: false,
+                inline_config: None,
+                editor_features: None,
+            })
+            .unwrap();
+
+        let file = crate::workspace::FileGuard::borrowed(&workspace, project_key, path).unwrap();
+        let result = file.format_file().unwrap();
+        let fixed = file
+            .fix_file(
+                FixFileMode::SafeFixes,
+                true,
+                RuleCategoriesBuilder::default().with_syntax().build(),
+                vec![],
+                vec![],
+                None,
+            )
+            .unwrap();
+        assert_eq!(fixed.code, result.as_code());
+
+        if enabled {
+            let leading_space =
+                TextSize::try_from(FILE_CONTENT.find(" <i  >one").unwrap()).unwrap();
+            let definition = workspace
+                .go_to_definition(GoToDefinitionParams {
+                    project_key,
+                    path: BiomePath::new(FILE_PATH),
+                    cursor_range: TextRange::empty(leading_space),
+                    enabled: true,
+                })
+                .unwrap();
+            assert!(definition.is_none());
+
+            file.change_file(1, result.as_code().to_string()).unwrap();
+            let reformatted = file.format_file().unwrap();
+            assert_eq!(reformatted.as_code(), result.as_code());
+            insta::assert_snapshot!(result.as_code());
+        } else {
+            assert_eq!(result.as_code(), FILE_CONTENT.replace("((html))", "html"));
+        }
+    }
+}
