@@ -220,6 +220,7 @@ pub mod no_map_spread;
 pub mod no_meaningless_void_operator;
 pub mod no_misleading_character_class;
 pub mod no_misleading_instantiator;
+pub mod no_misleading_line_breaks;
 pub mod no_misleading_return_type;
 pub mod no_mismatched_map_key;
 pub mod no_misplaced_assertion;
