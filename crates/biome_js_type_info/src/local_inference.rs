@@ -8,34 +8,37 @@ use std::str::FromStr;
 
 use biome_js_syntax::{
     AnyJsArrayBindingPatternElement, AnyJsArrayElement, AnyJsArrowFunctionParameters,
-    AnyJsAssignmentPattern, AnyJsBinding, AnyJsBindingPattern, AnyJsCallArgument, AnyJsClassMember,
-    AnyJsClassMemberName, AnyJsConstructorParameter, AnyJsDeclaration, AnyJsDeclarationClause,
-    AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsFormalParameter, AnyJsFunction,
-    AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsName, AnyJsObjectBindingPatternMember,
-    AnyJsObjectMember, AnyJsObjectMemberName, AnyJsParameter, AnyJsTemplateElement,
-    AnyTsModuleName, AnyTsName, AnyTsReturnType, AnyTsTupleTypeElement, AnyTsType, AnyTsTypeMember,
+    AnyJsAssignmentPattern, AnyJsBinding, AnyJsBindingPattern, AnyJsCallArgument, AnyJsClass,
+    AnyJsClassMember, AnyJsClassMemberName, AnyJsConstructorParameter, AnyJsDeclaration,
+    AnyJsDeclarationClause, AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsFormalParameter,
+    AnyJsFunction, AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsName,
+    AnyJsObjectBindingPatternMember, AnyJsObjectMember, AnyJsObjectMemberName, AnyJsParameter,
+    AnyJsStatement, AnyJsSwitchClause, AnyJsTemplateElement, AnyJsTryStatement, AnyTsModuleName,
+    AnyTsName, AnyTsReturnType, AnyTsTupleTypeElement, AnyTsType, AnyTsTypeMember,
     AnyTsTypePredicateParameterName, ClassMemberName, JsArrayBindingPattern, JsArrayExpression,
     JsArrowFunctionExpression, JsAssignmentExpression, JsBinaryExpression, JsBinaryOperator,
-    JsCallArgumentList, JsCallArguments, JsCallExpression, JsClassDeclaration,
+    JsBreakStatement, JsCallArgumentList, JsCallArguments, JsCallExpression, JsClassDeclaration,
     JsClassExportDefaultDeclaration, JsClassExpression, JsClassMemberList, JsConstructorParameters,
-    JsExport, JsExtendsClause, JsForInStatement, JsForOfStatement, JsForVariableDeclaration,
-    JsFormalParameter, JsFunctionBody, JsFunctionDeclaration, JsFunctionExpression,
-    JsGetterObjectMember, JsInitializerClause, JsLanguage, JsLogicalExpression, JsLogicalOperator,
-    JsMethodObjectMember, JsModuleItemList, JsNewExpression, JsObjectBindingPattern,
-    JsObjectExpression, JsParameterList, JsParameters, JsParenthesizedExpression,
-    JsPropertyClassMember, JsPropertyObjectMember, JsReferenceIdentifier, JsRestParameter,
-    JsReturnStatement, JsSetterObjectMember, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+    JsContinueStatement, JsDoWhileStatement, JsExport, JsExtendsClause, JsForInStatement,
+    JsForOfStatement, JsForStatement, JsForVariableDeclaration, JsFormalParameter, JsFunctionBody,
+    JsFunctionDeclaration, JsFunctionExpression, JsGetterObjectMember, JsInitializerClause,
+    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsMethodObjectMember, JsModuleItemList,
+    JsNewExpression, JsObjectBindingPattern, JsObjectExpression, JsParameterList, JsParameters,
+    JsParenthesizedExpression, JsPropertyClassMember, JsPropertyObjectMember,
+    JsReferenceIdentifier, JsRestParameter, JsReturnStatement, JsSetterObjectMember,
+    JsStatementList, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
     JsTemplateExpression, JsUnaryExpression, JsUnaryOperator, JsVariableDeclaration,
-    JsVariableDeclarator, TsConditionalType, TsDeclareFunctionDeclaration, TsDeclareStatement,
-    TsExportDeclareClause, TsExternalModuleDeclaration, TsInferType, TsInstantiationExpression,
-    TsInterfaceDeclaration, TsMappedType, TsMethodSignatureTypeMember, TsModuleBlock,
-    TsModuleDeclaration, TsPropertyParameterModifierList, TsReferenceType, TsReturnTypeAnnotation,
-    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeList,
-    TsTypeMemberList, TsTypeParameter, TsTypeParameters, TsTypeofType, inner_string_text,
-    unescape_js_string,
+    JsVariableDeclarator, JsWhileStatement, TsConditionalType, TsDeclareFunctionDeclaration,
+    TsDeclareStatement, TsExportDeclareClause, TsExternalModuleDeclaration, TsInferType,
+    TsInstantiationExpression, TsInterfaceDeclaration, TsMappedType, TsMethodSignatureTypeMember,
+    TsModuleBlock, TsModuleDeclaration, TsPropertyParameterModifierList, TsReferenceType,
+    TsReturnTypeAnnotation, TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation,
+    TsTypeArguments, TsTypeList, TsTypeMemberList, TsTypeParameter, TsTypeParameters, TsTypeofType,
+    inner_string_text, unescape_js_string,
 };
 use biome_rowan::{
-    AstNode, AstSeparatedList, SyntaxKindSet, SyntaxResult, Text, TextRange, TokenText,
+    AstNode, AstNodeList, AstSeparatedList, SyntaxKindSet, SyntaxResult, Text, TextRange,
+    TokenText, WalkEvent,
 };
 use rustc_hash::FxHashMap;
 
@@ -56,10 +59,10 @@ use crate::{
     TypeofBitwiseNotExpression, TypeofCallArgumentExpression, TypeofCallExpression,
     TypeofComputedMemberExpression, TypeofConditionalExpression,
     TypeofDefaultedParameterExpression, TypeofDestructureExpression, TypeofExpression,
-    TypeofIndexExpression, TypeofIterableValueOfExpression, TypeofLogicalAndExpression,
-    TypeofLogicalOrExpression, TypeofNewExpression, TypeofNullishCoalescingExpression,
-    TypeofParameterExpression, TypeofStaticMemberExpression, TypeofThisOrSuperExpression,
-    TypeofTypeofExpression, TypeofUnaryMinusExpression, TypeofValue,
+    TypeofImplicitReturnExpression, TypeofIndexExpression, TypeofIterableValueOfExpression,
+    TypeofLogicalAndExpression, TypeofLogicalOrExpression, TypeofNewExpression,
+    TypeofNullishCoalescingExpression, TypeofParameterExpression, TypeofStaticMemberExpression,
+    TypeofThisOrSuperExpression, TypeofTypeofExpression, TypeofUnaryMinusExpression, TypeofValue,
     TypeofWidenedLiteralExpression, Union,
 };
 
@@ -3850,33 +3853,242 @@ fn type_from_annotation(
         .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
 }
 
-/// Returns the type of the values that the `return` statements of `body`
-/// return, outside nested functions: `void` without one, the type of the
-/// only one, or the union of their types. A `return` without a value returns
-/// `undefined`.
+/// The nodes whose `return` statements return from a function of their own,
+/// so [`own_returns`] skips them.
+const NESTED_FUNCTION_KINDS: SyntaxKindSet<JsLanguage> = AnyJsFunction::KIND_SET
+    .union(AnyJsClass::KIND_SET)
+    .union(JsMethodObjectMember::KIND_SET)
+    .union(JsGetterObjectMember::KIND_SET)
+    .union(JsSetterObjectMember::KIND_SET);
+
+/// The nodes that [`own_returns`] visits.
+const RETURN_SCAN_KINDS: SyntaxKindSet<JsLanguage> =
+    JsReturnStatement::KIND_SET.union(NESTED_FUNCTION_KINDS);
+
+/// Returns the `return` statements of `body`, the body of a function, that
+/// return from that function, in source order, including those in code that
+/// no path reaches. The `return` statements of nested functions, methods,
+/// accessors, and classes return from those instead, so they are skipped.
+pub fn own_returns(body: &JsFunctionBody) -> impl Iterator<Item = JsReturnStatement> + use<'_> {
+    let mut events = body.syntax().preorder_of_kinds(RETURN_SCAN_KINDS);
+    std::iter::from_fn(move || {
+        while let Some(event) = events.next() {
+            let WalkEvent::Enter(node) = event else {
+                continue;
+            };
+            if NESTED_FUNCTION_KINDS.matches(node.kind()) {
+                events.skip_subtree();
+                continue;
+            }
+            if let Some(statement) = JsReturnStatement::cast(node) {
+                return Some(statement);
+            }
+        }
+        None
+    })
+}
+
+/// Returns the type of the values that `body`, the body of a function
+/// without a return type annotation, returns, as TypeScript infers it.
+///
+/// Only the `return` statements of the function's own code count (see
+/// [`own_returns`]). When none of them has a value, the type is `void`.
+/// Otherwise it is the union of the types of their values, including those
+/// in code that no path reaches, with `undefined` when a `return` has no
+/// value. When the body may complete, as far as its syntax shows (see
+/// [`ends_by_exit`]), the union also holds a
+/// [`TypeofImplicitReturnExpression`], which resolves to `undefined` when a
+/// path reaches the end of the body.
 fn type_from_function_body(
     collector: &mut dyn RawTypeCollector,
     scope_id: ScopeId,
     body: JsFunctionBody,
 ) -> TypeData {
-    let mut return_types: Vec<_> = body
-        .syntax()
-        .pruned_descendents(|node| !AnyJsFunction::can_cast(node.kind()))
-        .filter_map(JsReturnStatement::cast)
-        .map(|return_statement| {
-            return_statement
-                .argument()
-                .map_or(GLOBAL_UNDEFINED_ID.into(), |argument| {
-                    value_reference(collector, scope_id, &argument)
-                })
-        })
-        .collect();
+    let mut return_types = Vec::new();
+    let mut has_bare_return = false;
+    for return_statement in own_returns(&body) {
+        match return_statement.argument() {
+            Some(argument) => return_types.push(value_reference(collector, scope_id, &argument)),
+            None => has_bare_return = true,
+        }
+    }
+
+    if return_types.is_empty() {
+        return TypeData::VoidKeyword;
+    }
+    if has_bare_return {
+        return_types.push(GLOBAL_UNDEFINED_ID.into());
+    }
+    let is_closed = last_running_statement(body.statements()).is_some_and(ends_by_exit);
+    if !is_closed && let Some(function) = body.syntax().parent() {
+        return_types.push(collector.reference_to_owned_data(TypeData::from(
+            TypeofExpression::ImplicitReturn(TypeofImplicitReturnExpression {
+                function: function.text_trimmed_range(),
+                has_bare_return,
+            }),
+        )));
+    }
 
     match return_types.len() {
-        0 => TypeData::VoidKeyword,
         1 => TypeData::Reference(return_types.remove(0)),
         _ => TypeData::Union(Box::new(Union(return_types.into_boxed_slice()))),
     }
+}
+
+/// Returns whether `statement` never completes, as far as its syntax shows.
+/// Each path through such a statement ends at a `return` or a `throw`.
+///
+/// A statement never completes when it is:
+/// - a `return` or a `throw`;
+/// - a block, and its last statement never completes;
+/// - an `if` with an `else`, and both branches never complete;
+/// - a `switch` with a `default` clause, the last statement of its last
+///   clause never completes, and no jump leaves it (see [`may_leave_switch`]);
+/// - a `try` with a `catch` clause, and the last statements of the `try`
+///   block and of the `catch` block never complete.
+///
+/// The last statement of a list is the last one that runs code (see
+/// [`last_running_statement`]). Any other statement may complete.
+fn ends_by_exit(statement: AnyJsStatement) -> bool {
+    let mut pending = vec![statement];
+    while let Some(statement) = pending.pop() {
+        match statement {
+            AnyJsStatement::JsReturnStatement(_) | AnyJsStatement::JsThrowStatement(_) => {}
+            AnyJsStatement::JsBlockStatement(block) => {
+                let Some(last) = last_running_statement(block.statements()) else {
+                    return false;
+                };
+                pending.push(last);
+            }
+            AnyJsStatement::JsIfStatement(statement) => {
+                let (Ok(consequent), Some(alternate)) = (
+                    statement.consequent(),
+                    statement
+                        .else_clause()
+                        .and_then(|clause| clause.alternate().ok()),
+                ) else {
+                    return false;
+                };
+                pending.push(consequent);
+                pending.push(alternate);
+            }
+            // Each clause falls through to the next one, so a path that stays
+            // in the statement reaches the end of the last clause. Without
+            // `default`, the path on which no case matches skips every clause.
+            AnyJsStatement::JsSwitchStatement(statement) => {
+                let clauses = statement.cases();
+                let has_default = clauses
+                    .iter()
+                    .any(|clause| matches!(clause, AnyJsSwitchClause::JsDefaultClause(_)));
+                if !has_default || may_leave_switch(&statement) {
+                    return false;
+                }
+                let Some(last) = clauses
+                    .last()
+                    .and_then(|clause| last_running_statement(clause.consequent()))
+                else {
+                    return false;
+                };
+                pending.push(last);
+            }
+            // The statement completes only when its `try` block or its `catch`
+            // clause completes. A `finally` block can't make it complete.
+            AnyJsStatement::JsTryStatement(_) | AnyJsStatement::JsTryFinallyStatement(_) => {
+                let Some(statement) = AnyJsTryStatement::cast_ref(statement.syntax()) else {
+                    return false;
+                };
+                let (Ok(block), Some(Ok(handler))) = (
+                    statement.body(),
+                    statement.catch_clause().map(|clause| clause.body()),
+                ) else {
+                    return false;
+                };
+                pending.push(AnyJsStatement::JsBlockStatement(block));
+                pending.push(AnyJsStatement::JsBlockStatement(handler));
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Returns the last statement of `statements` that runs code. Function
+/// declarations and TypeScript declarations of types or ambient values run
+/// no code where they appear, so trailing ones are skipped.
+fn last_running_statement(statements: JsStatementList) -> Option<AnyJsStatement> {
+    statements.iter().rev().find(|statement| {
+        !matches!(
+            statement,
+            AnyJsStatement::JsFunctionDeclaration(_)
+                | AnyJsStatement::TsDeclareFunctionDeclaration(_)
+                | AnyJsStatement::TsTypeAliasDeclaration(_)
+                | AnyJsStatement::TsInterfaceDeclaration(_)
+                | AnyJsStatement::TsDeclareStatement(_)
+                | AnyJsStatement::TsExternalModuleDeclaration(_)
+                | AnyJsStatement::TsGlobalDeclaration(_)
+        )
+    })
+}
+
+/// The loop statements. A `break` without a label targets the innermost loop
+/// or `switch`, and a `continue` without a label the innermost loop.
+const LOOP_KINDS: SyntaxKindSet<JsLanguage> = JsWhileStatement::KIND_SET
+    .union(JsDoWhileStatement::KIND_SET)
+    .union(JsForStatement::KIND_SET)
+    .union(JsForInStatement::KIND_SET)
+    .union(JsForOfStatement::KIND_SET);
+
+/// The nodes that [`may_leave_switch`] visits.
+const JUMP_SCAN_KINDS: SyntaxKindSet<JsLanguage> = JsBreakStatement::KIND_SET
+    .union(JsContinueStatement::KIND_SET)
+    .union(LOOP_KINDS)
+    .union(JsSwitchStatement::KIND_SET)
+    .union(NESTED_FUNCTION_KINDS);
+
+/// Returns whether a `break` or a `continue` in the clauses of `statement`
+/// may jump out of it.
+///
+/// A `break` without a label targets `statement` unless a loop or a `switch`
+/// nested in it encloses the `break`. A `continue` without a label needs a
+/// nested loop. A jump with a label always counts as leaving, so the walk
+/// never resolves labels. Jumps in nested functions, methods, accessors, and
+/// classes stay in their own code, so they are skipped.
+fn may_leave_switch(statement: &JsSwitchStatement) -> bool {
+    let mut loops = 0usize;
+    let mut switches = 0usize;
+    let clauses = statement.cases();
+    let mut events = clauses.syntax().preorder_of_kinds(JUMP_SCAN_KINDS);
+    while let Some(event) = events.next() {
+        match event {
+            WalkEvent::Enter(node) => {
+                let kind = node.kind();
+                if NESTED_FUNCTION_KINDS.matches(kind) {
+                    events.skip_subtree();
+                } else if LOOP_KINDS.matches(kind) {
+                    loops += 1;
+                } else if JsSwitchStatement::can_cast(kind) {
+                    switches += 1;
+                } else if let Some(jump) = JsBreakStatement::cast_ref(&node)
+                    && (jump.label().is_some() || loops + switches == 0)
+                {
+                    return true;
+                } else if let Some(jump) = JsContinueStatement::cast_ref(&node)
+                    && (jump.label().is_some() || loops == 0)
+                {
+                    return true;
+                }
+            }
+            WalkEvent::Leave(node) => {
+                let kind = node.kind();
+                if LOOP_KINDS.matches(kind) {
+                    loops -= 1;
+                } else if JsSwitchStatement::can_cast(kind) {
+                    switches -= 1;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Checks for TypeScript's special `const` assertion target.
