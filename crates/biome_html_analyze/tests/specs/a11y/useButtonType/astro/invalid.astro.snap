@@ -13,6 +13,7 @@ expression: invalid.astro
 <button type="incorrectType" />
 <button type />
 <button type="" />
+<button {...rest} type="incorrectType">Do something</button>
 
 ```
 
@@ -140,7 +141,7 @@ invalid.astro:8:1 lint/a11y/useButtonType ━━━━━━━━━━━━�
    > 8 │ <button type />
        │ ^^^^^^^^^^^^^^^
      9 │ <button type="" />
-    10 │ 
+    10 │ <button {...rest} type="incorrectType">Do something</button>
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   
@@ -158,7 +159,26 @@ invalid.astro:9:1 lint/a11y/useButtonType ━━━━━━━━━━━━�
      8 │ <button type />
    > 9 │ <button type="" />
        │ ^^^^^^^^^^^^^^^^^^
-    10 │ 
+    10 │ <button {...rest} type="incorrectType">Do something</button>
+    11 │ 
+  
+  i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
+  
+  i Allowed button types are: submit, button or reset
+  
+
+```
+
+```
+invalid.astro:10:1 lint/a11y/useButtonType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a valid type attribute for the button element.
+  
+     8 │ <button type />
+     9 │ <button type="" />
+  > 10 │ <button {...rest} type="incorrectType">Do something</button>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ 
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   

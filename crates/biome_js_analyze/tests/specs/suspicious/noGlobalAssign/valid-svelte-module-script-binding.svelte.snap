@@ -1,0 +1,18 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid-svelte-module-script-binding.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script module>
+	let status = $state('idle');
+</script>
+
+<script>
+	status = 'ready';
+</script>
+
+<button onclick={() => (status = 'done')}>{status}</button>
+
+```

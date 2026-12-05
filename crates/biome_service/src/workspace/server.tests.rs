@@ -8632,3 +8632,500 @@ export const reportArguments = defineRule({
         assert_eq!(diagnostic.location().span, Some(range));
     }
 }
+
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a Vue component read with full HTML support.
+fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFileResult {
+    fix_component("/project/App.vue", content, rules, should_format)
+}
+
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a component stored at `file_path` and read with full HTML
+/// support.
+fn fix_component(
+    file_path: &str,
+    content: &str,
+    rules: &str,
+    should_format: bool,
+) -> FixFileResult {
+    fix_document(
+        file_path,
+        content,
+        &format!(
+            r#"{{ "html": {{ "experimentalFullSupportEnabled": true }}, "linter": {{ "rules": {rules} }} }}"#
+        ),
+        should_format,
+    )
+}
+
+/// Applies the safe fixes that `configuration`, a Biome configuration,
+/// enables to `content`, a document stored at `file_path`.
+fn fix_document(
+    file_path: &str,
+    content: &str,
+    configuration: &str,
+    should_format: bool,
+) -> FixFileResult {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from(file_path), content);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    let configuration =
+        biome_deserialize::json::deserialize_from_json_str::<biome_configuration::Configuration>(
+            configuration,
+            biome_json_parser::JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            configuration,
+            workspace_directory: Some(BiomePath::new("/project")),
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+        })
+        .unwrap();
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: BiomePath::new(file_path),
+            content: FileContent::FromServer,
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+
+    workspace
+        .fix_file(FixFileParams {
+            project_key,
+            path: BiomePath::new(file_path),
+            fix_file_mode: FixFileMode::SafeFixes,
+            should_format,
+            only: vec![],
+            skip: vec![],
+            enabled_rules: vec![],
+            rule_categories: RuleCategories::default(),
+            suppression_reason: None,
+            inline_config: None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn fix_file_writes_back_fixes_in_vue_directive_values() {
+    const CONTENT: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(a)\">x</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"const a = 1; alert(a)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    let result = fix_vue_component(CONTENT, RULES, true);
+    assert_eq!(
+        result.code,
+        "<template>\n\t<button\n\t\t@click=\"\n\t\t\tconst a = 1;\n\t\t\talert(a);\n\t\t\"\n\t>\n\t\tx\n\t</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"a"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str =
+        "<template>\n  <button @click=\"alert(`a`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
+
+    // The counts describe the code that is kept: both findings remain, and
+    // the fix of `noDebugger` is skipped once.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"debugger; alert(`a`)\">x</button>\n</template>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" }, "suspicious": { "noDebugger": "error" } }"#,
+        false,
+    );
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+    assert_eq!(result.skipped_suggested_fixes, 1);
+
+    // The fixes of a value are written together, so a fix that can't be
+    // written keeps the other fixes of the value out as well.
+    const TWO_FIXES: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(`x`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        TWO_FIXES,
+        r#"{ "style": { "noUnusedTemplateLiteral": "error", "useConst": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, TWO_FIXES);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+
+    const SINGLE_QUOTED: &str =
+        "<template>\n  <button @click='alert(`a`)'>x</button>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click='alert(\"a\")'>x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"ab"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str = "<template>\n  <li v-for=\"c in `ab`\">{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const SINGLE_QUOTED: &str = "<template>\n  <li v-for='c in `ab`'>{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <li v-for='c in \"ab\"'>{{ c }}</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // The default of a variable sits in the same value.
+    const DEFAULTS: &str = "<template>\n  <li v-for=\"({ a = `x` }, i) in items\">{{ a }}</li>\n  <li v-for=\"[b = `y`] of pairs\">{{ b }}</li>\n</template>\n";
+    let result = fix_vue_component(DEFAULTS, RULES, false);
+    assert_eq!(result.code, DEFAULTS);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // Formatting doesn't decide whether a fix is written: the quotes of the
+    // code are kept as written.
+    const FORMATTED: &str = "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && parseInt(x))\">{{ i }}</li>\n</template>\n";
+    let result = fix_vue_component(
+        FORMATTED,
+        r#"{ "style": { "useNumberNamespace": "error" } }"#,
+        true,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && Number.parseInt(x))\">\n\t\t{{ i }}\n\t</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_svelte_expressions_in_quoted_values() {
+    // Svelte reads a `{...}` expression on its own, so a quote inside it
+    // doesn't end the value.
+    let result = fix_component(
+        "/project/App.svelte",
+        "<p title=\"a {`x`}\">text</p>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, "<p title=\"a {\"x\"}\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_style_attributes() {
+    const RULES: &str = r#"{ "nursery": { "useConsistentFontWeightNotation": "error" } }"#;
+
+    let result = fix_component(
+        "/project/page.html",
+        "<p style=\"font-weight: bold\">text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(result.code, "<p style=\"font-weight: 700\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+
+    // An unquoted value has no quotes to write the code between.
+    const UNQUOTED: &str = "<p style=font-weight:bold>text</p>\n";
+    let result = fix_component("/project/unquoted.html", UNQUOTED, RULES, false);
+    assert_eq!(result.code, UNQUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
+}
+
+#[test]
+fn fix_file_withholds_a_rename_that_the_template_also_needs() {
+    const RULES: &str = r#"{ "style": { "useNamingConvention": "error" } }"#;
+
+    // The rename can only edit the script, so the template would keep the
+    // old name.
+    const SVELTE: &str = "<script>\nconst user_name = \"x\";\n</script>\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.svelte", SVELTE, RULES, false);
+    assert_eq!(result.code, SVELTE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const VUE: &str = "<script setup>\nconst user_name = \"x\";\n</script>\n\n<template>\n  <p>{{ user_name }}</p>\n</template>\n";
+    let result = fix_vue_component(VUE, RULES, false);
+    assert_eq!(result.code, VUE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const ASTRO: &str = "---\nconst user_name = \"x\";\n---\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.astro", ASTRO, RULES, false);
+    assert_eq!(result.code, ASTRO);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable that only the script uses is renamed.
+    let result = fix_component(
+        "/project/Local.svelte",
+        "<script>\nconst local_name = \"x\";\nconsole.log(local_name);\n</script>\n\n<p>text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst localName = \"x\";\nconsole.log(localName);\n</script>\n\n<p>text</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // The parameter of a Svelte snippet is used by the body of the snippet.
+    const SNIPPET: &str = "{#snippet row(row_arg)}<td>{row_arg}</td>{/snippet}\n{@render row(1)}\n";
+    let result = fix_component("/project/Snippet.svelte", SNIPPET, RULES, false);
+    assert_eq!(result.code, SNIPPET);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable of a template expression is only visible in that expression.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"(click_event) => log(click_event)\">x</button>\n</template>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"(clickEvent) => log(clickEvent)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // A document without a template has no other code that reads the script.
+    let result = fix_component(
+        "/project/page.html",
+        "<script>\nconst user_name = \"x\";\nconsole.log(user_name);\n</script>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst userName = \"x\";\nconsole.log(userName);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_in_vue_style_bindings() {
+    // A `v-bind()` expression sits inside the code of the `<style>` snippet,
+    // which has no token of its own to write it into.
+    const CONTENT: &str =
+        "<template><p>x</p></template>\n<style>\np { color: v-bind('r' + 'ed'); }\n</style>\n";
+    const RULES: &str = r#"{ "complexity": { "noUselessStringConcat": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_comment_in_a_svelte_script_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_svelte_template_comment_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{`b`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_counts_each_remaining_error_of_a_snippet_once() {
+    // The fix of `useConst` makes the snippets run again, and `noDebugger`
+    // has no safe fix.
+    const CONTENT: &str = "<script>\nlet a = 1;\ndebugger;\nconsole.log(a);\n</script>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error" }, "suspicious": { "noDebugger": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\ndebugger;\nconsole.log(a);\n</script>\n"
+    );
+    assert_eq!(result.errors, 1);
+    assert_eq!(result.skipped_suggested_fixes, 1);
+}
+
+#[test]
+fn fix_file_applies_other_rules_to_code_under_a_svelte_template_comment() {
+    // The comment covers the whole handler, whose other two fixes come from
+    // different rules.
+    const CONTENT: &str = "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { let a = `x`; alert(a + (\"b\" + \"c\")); }}>x</button>\n";
+    const RULES: &str = r#"{
+        "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" },
+        "complexity": { "noUselessStringConcat": "error" }
+    }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { const a = `x`; alert(a + (\"bc\")); }}>x</button>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_svelte_file_and_range_comments_ignore() {
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    const FILE_COMMENT: &str = "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nlet a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n";
+    let result = fix_component("/project/App.svelte", FILE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nconst a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+
+    const RANGE_COMMENT: &str = "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`b`}</p>\n";
+    let result = fix_component("/project/App.svelte", RANGE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_css_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "linter": { "rules": { "nursery": { "useConsistentFontWeightNotation": "error" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: bold;`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: 700;`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_code_that_a_markdown_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": { "rules": { "style": { "noUnusedTemplateLiteral": "error" } } }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = `fixed`;\nconsole.log(b);\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = \"fixed\";\nconsole.log(b);\n```\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_graphql_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "assist": { "actions": { "source": { "useSortedEnumMembers": "on" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { USER ADMIN }`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { ADMIN USER }`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_keeps_embedded_languages_that_markdown_comments_ignore() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": {
+            "rules": {
+                "nursery": {
+                    "noTailwindLegacyImportant": "error",
+                    "useConsistentFontWeightNotation": "error"
+                }
+            }
+        },
+        "assist": {
+            "actions": { "source": { "useSortedEnumMembers": "on", "useSortedKeys": "on" } }
+        }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { USER ADMIN }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: bold; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"d\": 1, \"c\": 2 }\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { ADMIN USER }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"flex!\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: 700; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"c\": 2,\"d\": 1 }\n```\n"
+    );
+    assert_eq!(result.actions.len(), 4);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_vue_template_comment_ignores() {
+    const CONTENT: &str = "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"let b = 1; alert(b)\">y</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"const b = 1; alert(b)\">y</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_astro_template_comments_ignore() {
+    const CONTENT: &str = "---\nlet title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{`c`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/Page.astro", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "---\nconst title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{\"c\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}

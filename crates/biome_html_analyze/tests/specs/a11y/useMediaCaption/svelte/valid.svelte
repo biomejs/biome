@@ -13,3 +13,7 @@
 <Audio />
 <VideoPlayer />
 <AudioPlayer />
+
+<!-- A spread attribute can provide the attribute -->
+<video {...rest}></video>
+<audio {...rest}></audio>

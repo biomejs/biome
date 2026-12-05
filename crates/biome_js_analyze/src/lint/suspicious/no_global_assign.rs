@@ -68,11 +68,16 @@ impl Rule for NoGlobalAssign {
         }
         let token = assignment.name_token().ok()?;
 
-        // Only trust a cross-embed binding from non-source embeds like template
-        // expressions. Source embeds (e.g. Vue's `<script>` and `<script setup>`)
+        // Only trust a cross-embed binding where this code sees it: in non-source
+        // embeds like template expressions, and in the instance script of a
+        // Svelte component, which sees the bindings of the module script.
+        // Other source embeds (e.g. Vue's `<script>` and `<script setup>`)
         // don't necessarily see each other's bindings, so trusting it there
         // would hide genuine global assignments.
-        if !ctx.source_type::<JsFileSource>().is_embedded_source() {
+        let source_type = ctx.source_type::<JsFileSource>();
+        if !source_type.is_embedded_source()
+            || source_type.as_embedding_kind().is_svelte_instance_script()
+        {
             let embedded = ctx
                 .get_service::<EmbeddedService>()
                 .expect("embedded service");

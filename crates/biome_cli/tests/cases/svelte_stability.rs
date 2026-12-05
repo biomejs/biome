@@ -1,8 +1,9 @@
 use crate::TestArgs as Args;
 use crate::run_cli;
-use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
+use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
 use biome_console::BufferConsole;
 use biome_fs::MemoryFileSystem;
+use camino::Utf8Path;
 
 const CONFIG: &str = r#"{
     "html": {
@@ -79,4 +80,69 @@ fn svelte_full_support_formatting_is_idempotent() {
         console,
         result,
     ));
+}
+
+const LINT_CONFIG: &str = r#"{
+    "html": { "experimentalFullSupportEnabled": true },
+    "formatter": { "enabled": false },
+    "assist": { "enabled": false },
+    "linter": {
+        "rules": {
+            "preset": "none",
+            "style": { "noUnusedTemplateLiteral": "error", "useConst": "error" }
+        }
+    }
+}"#;
+
+// The language server fixes the same component in
+// `crates/biome_lsp/src/server_svelte.tests.rs` and expects the same output.
+const LINT_INPUT: &str = r#"<script lang="ts">
+let label = `plain`;
+let count = $state(0);
+</script>
+
+<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->
+<p>{`kept`}</p>
+<p title={`title`}>{`text`} {label}</p>
+<button type="button" onclick={() => count++}>{count}</button>
+"#;
+
+const LINT_EXPECTED: &str = r#"<script lang="ts">
+const label = "plain";
+let count = $state(0);
+</script>
+
+<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->
+<p>{`kept`}</p>
+<p title={"title"}>{"text"} {label}</p>
+<button type="button" onclick={() => count++}>{count}</button>
+"#;
+
+#[test]
+fn svelte_full_support_lint_write_fixes_scripts_and_template_expressions() {
+    let fs = MemoryFileSystem::default();
+    fs.insert("biome.json".into(), LINT_CONFIG.as_bytes());
+    fs.insert("lint.svelte".into(), LINT_INPUT.as_bytes());
+    let mut console = BufferConsole::default();
+
+    let (fs, write_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["lint", "--write", "lint.svelte"].as_slice()),
+    );
+    assert!(
+        write_result.is_ok(),
+        "lint --write returned {write_result:?}\n{console:#?}"
+    );
+    assert_file_contents(&fs, Utf8Path::new("lint.svelte"), LINT_EXPECTED);
+
+    let (_, lint_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["lint", "lint.svelte"].as_slice()),
+    );
+    assert!(
+        lint_result.is_ok(),
+        "lint returned {lint_result:?}\n{console:#?}"
+    );
 }

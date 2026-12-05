@@ -9,6 +9,7 @@ expression: invalid.vue
 <iframe />
 <iframe></iframe>
 <iframe title=""></iframe>
+<iframe v-bind="attrs" title=""></iframe>
 </template>
 
 ```
@@ -41,7 +42,7 @@ invalid.vue:4:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━━
   > 4 │ <iframe></iframe>
       │ ^^^^^^^^
     5 │ <iframe title=""></iframe>
-    6 │ </template>
+    6 │ <iframe v-bind="attrs" title=""></iframe>
   
   i Screen readers rely on the title set on an iframe to describe the content being displayed.
   
@@ -57,8 +58,25 @@ invalid.vue:5:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━━
     4 │ <iframe></iframe>
   > 5 │ <iframe title=""></iframe>
       │ ^^^^^^^^^^^^^^^^^
-    6 │ </template>
-    7 │ 
+    6 │ <iframe v-bind="attrs" title=""></iframe>
+    7 │ </template>
+  
+  i Screen readers rely on the title set on an iframe to describe the content being displayed.
+  
+
+```
+
+```
+invalid.vue:6:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a title attribute when using iframe elements.
+  
+    4 │ <iframe></iframe>
+    5 │ <iframe title=""></iframe>
+  > 6 │ <iframe v-bind="attrs" title=""></iframe>
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ </template>
+    8 │ 
   
   i Screen readers rely on the title set on an iframe to describe the content being displayed.
   

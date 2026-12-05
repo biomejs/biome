@@ -12,6 +12,7 @@ expression: invalid.svelte
 <button type="incorrectType" />
 <button type>Do something</button>
 <button type="" />
+<button {...rest} type="incorrectType">Do something</button>
 
 ```
 
@@ -101,7 +102,7 @@ invalid.svelte:7:1 lint/a11y/useButtonType ━━━━━━━━━━━━�
   > 7 │ <button type>Do something</button>
       │ ^^^^^^^^^^^^^
     8 │ <button type="" />
-    9 │ 
+    9 │ <button {...rest} type="incorrectType">Do something</button>
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   
@@ -115,11 +116,30 @@ invalid.svelte:8:1 lint/a11y/useButtonType ━━━━━━━━━━━━�
 
   × Provide a valid type attribute for the button element.
   
-    6 │ <button type="incorrectType" />
-    7 │ <button type>Do something</button>
-  > 8 │ <button type="" />
-      │ ^^^^^^^^^^^^^^^^^^
-    9 │ 
+     6 │ <button type="incorrectType" />
+     7 │ <button type>Do something</button>
+   > 8 │ <button type="" />
+       │ ^^^^^^^^^^^^^^^^^^
+     9 │ <button {...rest} type="incorrectType">Do something</button>
+    10 │ 
+  
+  i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
+  
+  i Allowed button types are: submit, button or reset
+  
+
+```
+
+```
+invalid.svelte:9:1 lint/a11y/useButtonType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a valid type attribute for the button element.
+  
+     7 │ <button type>Do something</button>
+     8 │ <button type="" />
+   > 9 │ <button {...rest} type="incorrectType">Do something</button>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ 
   
   i The default type of a button is submit, which causes the submission of a form when placed inside a `form` element.
   
