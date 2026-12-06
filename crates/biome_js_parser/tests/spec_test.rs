@@ -289,3 +289,40 @@ import.defer("foo", { with: { type: 'json' } })
         panic!("modified tree has bogus nodes or empty slots:\n{syntax:#?} \n\n {syntax}")
     }
 }
+
+#[test]
+fn jsx_closing_element_mismatch_diagnostics_are_in_source_order() {
+    use biome_diagnostics::Diagnostic;
+
+    let root = parse(
+        "<some><nested></some></nested>;",
+        JsFileSource::jsx(),
+        JsParserOptions::default(),
+    );
+    let starts: Vec<_> = root
+        .diagnostics()
+        .iter()
+        .map(|diagnostic| diagnostic.location().span.map(|span| span.start()))
+        .collect();
+
+    assert_eq!(starts.len(), 2, "expected two mismatch diagnostics");
+    assert!(
+        starts.is_sorted(),
+        "diagnostics are not in source order: {starts:?}"
+    );
+}
+
+/// `Parser::error` drops a diagnostic that starts where the previous one starts. In
+/// these inputs the previous diagnostic is at the closing tag's `<`, so the mismatch
+/// diagnostic must start elsewhere to be kept.
+#[test]
+fn jsx_closing_element_mismatch_is_kept_after_an_error_at_the_closing_tag() {
+    for (code, opening_name) in [("<x>{a</y>;", "x"), ("<x><a</y>;", "a")] {
+        let root = parse(code, JsFileSource::jsx(), JsParserOptions::default());
+        let expected = format!("Expected corresponding JSX closing tag for '{opening_name}'.");
+        let found = root.diagnostics().iter().any(|diagnostic| {
+            biome_diagnostics::PrintDescription(diagnostic).to_string() == expected
+        });
+        assert!(found, "missing {expected:?} for {code:?}");
+    }
+}

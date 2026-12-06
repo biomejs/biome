@@ -416,12 +416,14 @@ fn expect_closing_element(
                 };
 
                 let closing_range = TextRange::new(m.start(), closing_end);
+                let reported_range = TextRange::new(name.range(p).start(), closing_end);
 
                 Some(jsx_expected_closing_tag(
                     p,
                     opening_name,
                     opening_range,
                     closing_range,
+                    reported_range,
                 ))
             }
             Present(_) => None,
@@ -434,6 +436,7 @@ fn expect_closing_element(
                         opening_name,
                         opening_range,
                         closing_range,
+                        p.cur_range(),
                     ))
                 } else {
                     Some(expected_identifier(p, p.cur_range()))
