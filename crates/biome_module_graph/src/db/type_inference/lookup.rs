@@ -783,7 +783,7 @@ fn declared_type_parameters<'db>(
 }
 
 /// Replaces each generic once without substituting inside its replacement.
-pub(in crate::db::type_inference) fn apply_substitutions<'db>(
+pub(in crate::db) fn apply_substitutions<'db>(
     db: &'db dyn ModuleDb,
     ty: InferredTypeData<'db>,
     substitutions: &[InferredTypeSubstitution<'db>],

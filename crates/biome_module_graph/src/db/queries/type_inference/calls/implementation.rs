@@ -7,8 +7,8 @@
 use super::resolve_callable_function;
 use crate::db::queries::{CallableFunctionInput, resolve_callable_type};
 use crate::db::type_inference::{
-    apply_substitutions_to_root_body, collected_type_result, find_member_type_on_demand,
-    resolve_local_type_on_demand, substitutions_for_instance,
+    apply_substitutions, apply_substitutions_to_root_body, collected_type_result,
+    find_member_type_on_demand, resolve_local_type_on_demand, substitutions_for_instance,
 };
 use crate::module_graph::ModuleInfoKind;
 use crate::{ModuleDb, module_for_key};
@@ -1032,43 +1032,260 @@ fn is_promise_or_promise_like_target<'db>(
         )
 }
 
-fn returns_promise_like<'db>(db: &'db dyn ModuleDb, function: InferredFunction<'db>) -> bool {
-    match function.return_type(db) {
-        ReturnType::Type(ty) => matches!(
-            resolve_local_type_on_demand(db, *ty),
-            InferredTypeData::InstanceOf(instance)
-                if is_promise_or_promise_like_target(db, instance.ty(db))
-        ),
-        ReturnType::Predicate(_) | ReturnType::Asserts(_) => false,
+struct ReturnAlternatives<'db> {
+    promise_like: Vec<InferredTypeInstance<'db>>,
+    other: Vec<InferredTypeData<'db>>,
+}
+
+impl<'db> ReturnAlternatives<'db> {
+    fn is_all_promise_like(&self) -> bool {
+        !self.promise_like.is_empty() && self.other.is_empty()
+    }
+
+    fn is_mixed(&self) -> bool {
+        !self.promise_like.is_empty() && !self.other.is_empty()
     }
 }
 
-/// Returns whether the function's return type is a union accepting both
-/// Promise-like values and non-Promise values, such as `T | PromiseLike<T>`.
-fn accepts_sync_or_promise_return<'db>(
+fn expand_return_alias_instance<'db>(
     db: &'db dyn ModuleDb,
-    function: InferredFunction<'db>,
-) -> bool {
+    instance: InferredTypeInstance<'db>,
+) -> Option<InferredTypeData<'db>> {
+    let target = resolve_local_type_on_demand(db, instance.ty(db)).expand_structural_global(db);
+    match target {
+        InferredTypeData::Union(_) => Some(target),
+        InferredTypeData::InstanceOf(alias) => {
+            let declared_parameters = alias.type_parameters(db);
+            let has_generic_parameters = declared_parameters
+                .iter()
+                .any(|parameter| parameter.is_generic_reference(db));
+            if !has_generic_parameters {
+                return Some(target);
+            }
+            let substitutions =
+                substitutions_for_instance(db, target, instance.type_parameters(db), &[]);
+            Some(apply_substitutions(db, alias.ty(db), &substitutions))
+        }
+        _ => None,
+    }
+}
+
+/// Flattens a function return type into its Promise-like and non-Promise
+/// alternatives within a bounded step budget.
+///
+/// Returns `None` when traversal exceeds the step budget or reaches only cycles
+/// without any concrete alternative.
+fn collect_return_alternatives<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<ReturnAlternatives<'db>> {
+    let mut promise_like = Vec::new();
+    let mut other = Vec::new();
+    let mut pending = Vec::from([ty]);
+    let mut seen = FxHashSet::default();
+    let mut steps = 0;
+
+    while let Some(current) = pending.pop() {
+        if steps >= MAX_CALLABLE_UNWRAP_STEPS {
+            return None;
+        }
+        steps += 1;
+
+        let resolved = resolve_local_type_on_demand(db, current).expand_structural_global(db);
+        match resolved {
+            InferredTypeData::Union(union) => {
+                if !seen.insert(resolved) {
+                    continue;
+                }
+                let members = union.types(db);
+                if members.is_empty() {
+                    return None;
+                }
+                pending.extend(members.iter().rev().copied());
+            }
+            InferredTypeData::InstanceOf(instance) => {
+                if is_promise_or_promise_like_target(db, instance.ty(db)) {
+                    if !promise_like.contains(&instance) {
+                        promise_like.push(instance);
+                    }
+                } else if let Some(expanded) = expand_return_alias_instance(db, instance) {
+                    if !seen.insert(resolved) {
+                        continue;
+                    }
+                    pending.push(expanded);
+                } else if !other.contains(&resolved) {
+                    other.push(resolved);
+                }
+            }
+            _ => {
+                if !other.contains(&resolved) {
+                    other.push(resolved);
+                }
+            }
+        }
+    }
+
+    if promise_like.is_empty() && other.is_empty() {
+        return None;
+    }
+
+    Some(ReturnAlternatives {
+        promise_like,
+        other,
+    })
+}
+
+fn returns_promise_like<'db>(db: &'db dyn ModuleDb, function: InferredFunction<'db>) -> bool {
     let ReturnType::Type(ty) = function.return_type(db) else {
         return false;
     };
-    let InferredTypeData::Union(union) = resolve_local_type_on_demand(db, *ty) else {
-        return false;
-    };
-    let mut has_promise_like = false;
-    let mut has_other = false;
-    for member in union.types(db) {
-        if matches!(
-            resolve_local_type_on_demand(db, *member),
-            InferredTypeData::InstanceOf(instance)
-                if is_promise_or_promise_like_target(db, instance.ty(db))
-        ) {
-            has_promise_like = true;
-        } else {
-            has_other = true;
+    collect_return_alternatives(db, *ty)
+        .is_some_and(|alternatives| alternatives.is_all_promise_like())
+}
+
+fn promise_like_value_type<'db>(
+    db: &'db dyn ModuleDb,
+    instance: InferredTypeInstance<'db>,
+) -> InferredTypeData<'db> {
+    instance
+        .type_parameters(db)
+        .first()
+        .copied()
+        .unwrap_or(InferredTypeData::Unknown)
+}
+
+fn sync_alternative_accepts_promise_like<'db>(
+    db: &'db dyn ModuleDb,
+    param_other: InferredTypeData<'db>,
+    arg_expanded: InferredTypeData<'db>,
+) -> bool {
+    let structural_param = match param_other {
+        InferredTypeData::InstanceOf(instance) => {
+            resolve_local_type_on_demand(db, instance.ty(db)).expand_canonical_global(db)
         }
+        ty => ty.expand_canonical_global(db),
+    };
+    match structural_param {
+        InferredTypeData::Interface(_) | InferredTypeData::Object(_) => {
+            let Some(required_names) = required_structural_member_names(db, param_other) else {
+                return true;
+            };
+            required_names
+                .iter()
+                .all(|name| find_member_type_on_demand(db, arg_expanded, name.text()).is_some())
+        }
+        _ => ArgumentTypeCompatibility::new(structural_param, arg_expanded).may_match(db),
     }
-    has_promise_like && has_other
+}
+
+fn promise_like_matches_return_alternatives<'db>(
+    db: &'db dyn ModuleDb,
+    parameter_alternatives: &ReturnAlternatives<'db>,
+    arg_promise: InferredTypeInstance<'db>,
+) -> bool {
+    let arg_inner = promise_like_value_type(db, arg_promise);
+    if parameter_alternatives
+        .promise_like
+        .iter()
+        .any(|&param_promise| {
+            let param_inner = promise_like_value_type(db, param_promise);
+            ArgumentTypeCompatibility::new(param_inner, arg_inner).may_match(db)
+        })
+    {
+        return true;
+    }
+
+    let arg_expanded =
+        resolve_local_type_on_demand(db, arg_promise.ty(db)).expand_canonical_global(db);
+    parameter_alternatives
+        .other
+        .iter()
+        .any(|&param_other| sync_alternative_accepts_promise_like(db, param_other, arg_expanded))
+}
+
+fn non_promise_matches_return_alternatives<'db>(
+    db: &'db dyn ModuleDb,
+    parameter_alternatives: &ReturnAlternatives<'db>,
+    arg_other: InferredTypeData<'db>,
+) -> bool {
+    if parameter_alternatives
+        .other
+        .iter()
+        .any(|&param_other| ArgumentTypeCompatibility::new(param_other, arg_other).may_match(db))
+    {
+        return true;
+    }
+
+    let arg_is_class = matches!(arg_other, InferredTypeData::Class(_))
+        || matches!(
+            arg_other,
+            InferredTypeData::InstanceOf(instance)
+                if matches!(
+                    resolve_local_type_on_demand(db, instance.ty(db)).expand_canonical_global(db),
+                    InferredTypeData::Class(_)
+                )
+        );
+    parameter_alternatives
+        .promise_like
+        .iter()
+        .any(|&param_promise| {
+            let param_expanded =
+                resolve_local_type_on_demand(db, param_promise.ty(db)).expand_canonical_global(db);
+            if arg_is_class && matches!(param_expanded, InferredTypeData::Interface(_)) {
+                find_member_type_on_demand(db, arg_other, "then").is_some()
+            } else {
+                ArgumentTypeCompatibility::new(param_expanded, arg_other).may_match(db)
+            }
+        })
+}
+
+/// Checks whether `argument_function`'s return alternatives are compatible with
+/// a mixed sync/Promise-like parameter return union such as
+/// `string | PromiseLike<number>` or `T | PromiseLike<T>`.
+fn mixed_return_union_accepts_argument<'db>(
+    db: &'db dyn ModuleDb,
+    parameter_alternatives: &ReturnAlternatives<'db>,
+    argument_function: InferredFunction<'db>,
+) -> bool {
+    let ReturnType::Type(argument_return_ty) = argument_function.return_type(db) else {
+        return true;
+    };
+    let Some(argument_alternatives) = collect_return_alternatives(db, *argument_return_ty) else {
+        return true;
+    };
+
+    argument_alternatives
+        .promise_like
+        .iter()
+        .all(|&arg_promise| {
+            promise_like_matches_return_alternatives(db, parameter_alternatives, arg_promise)
+        })
+        && argument_alternatives.other.iter().all(|&arg_other| {
+            non_promise_matches_return_alternatives(db, parameter_alternatives, arg_other)
+        })
+}
+
+fn callback_return_types_compatible<'db>(
+    db: &'db dyn ModuleDb,
+    parameter_function: InferredFunction<'db>,
+    argument_function: InferredFunction<'db>,
+) -> bool {
+    if returns_void(db, parameter_function) {
+        return true;
+    }
+
+    let ReturnType::Type(parameter_return_ty) = parameter_function.return_type(db) else {
+        return !returns_promise_like(db, argument_function);
+    };
+    let Some(parameter_alternatives) = collect_return_alternatives(db, *parameter_return_ty) else {
+        return !returns_promise_like(db, argument_function);
+    };
+
+    if parameter_alternatives.is_mixed() {
+        return mixed_return_union_accepts_argument(db, &parameter_alternatives, argument_function);
+    }
+
+    parameter_alternatives.is_all_promise_like() == returns_promise_like(db, argument_function)
 }
 
 /// Returns whether the function declares that its result is discarded.
@@ -1121,10 +1338,7 @@ impl<'db> ArgumentTypeCompatibility<'db> {
             resolve_callable_function(db, CallableFunctionInput::new(db, self.argument_ty)),
         ) {
             (Some(parameter_function), Some(argument_function)) => {
-                returns_void(db, parameter_function)
-                    || accepts_sync_or_promise_return(db, parameter_function)
-                    || returns_promise_like(db, parameter_function)
-                        == returns_promise_like(db, argument_function)
+                callback_return_types_compatible(db, parameter_function, argument_function)
             }
             _ => true,
         }
