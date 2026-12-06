@@ -1835,6 +1835,21 @@ fn infer_generic_return_type<'db>(
             continue;
         }
 
+        if let Some(index_signature_substitutions) =
+            collect_index_signature_replacements(db, parameter_ty, arg)
+        {
+            for substitution in index_signature_substitutions {
+                let TypeTransformResult::Transformed(substituted) =
+                    return_ty.substitute_type(db, substitution)
+                else {
+                    return InferredTypeData::Unknown;
+                };
+                return_ty = substituted;
+                substitutions.push(substitution);
+            }
+            continue;
+        }
+
         let Some(parameter_function) =
             resolve_callable_function(db, CallableFunctionInput::new(db, parameter_ty))
         else {
@@ -1928,6 +1943,79 @@ fn infer_generic_return_type<'db>(
     }
 
     return_ty
+}
+
+/// Infers generics in a parameter's index signature from the argument's index
+/// signature.
+///
+/// A union parameter uses the first member that yields a replacement. Returns
+/// `None` when neither side has an index signature or nothing is inferred, so
+/// the caller can try other inference strategies.
+///
+/// In this example, `result` is `number[]` because `T` is inferred from the
+/// index signature of `scores`:
+///
+/// ```ts
+/// declare function values<T>(o: { [key: string]: T } | ArrayLike<T>): T[];
+/// declare const scores: Record<string, number>;
+/// const result = values(scores);
+/// ```
+fn collect_index_signature_replacements<'db>(
+    db: &'db dyn ModuleDb,
+    parameter_ty: InferredTypeData<'db>,
+    argument_ty: InferredTypeData<'db>,
+) -> Option<Vec<InferredTypeSubstitution<'db>>> {
+    let argument_value = index_signature_value_type(db, argument_ty)?;
+    let parameter_ty = resolve_local_type_on_demand(db, parameter_ty);
+    let parameter_types = match parameter_ty {
+        InferredTypeData::Union(union) => union.types(db).to_vec(),
+        ty => Vec::from([ty]),
+    };
+    parameter_types.into_iter().find_map(|parameter_ty| {
+        let parameter_value = index_signature_value_type(db, parameter_ty)?;
+        parameter_value
+            .collect_generic_replacements(db, argument_value)
+            .filter(|replacements| !replacements.is_empty())
+    })
+}
+
+/// Returns the value type that string and number index signatures declared
+/// directly on an object type give to its string keys, or `None` when it has no
+/// such signature.
+///
+/// Several signatures produce the union of their values. Signatures keyed by
+/// any other type, such as `symbol`, are ignored because string keys never
+/// reach them. Instances with type arguments are skipped, because their index
+/// signature may refer to type parameters that are only bound by the instance.
+fn index_signature_value_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<InferredTypeData<'db>> {
+    let members = match resolve_local_type_on_demand(db, ty) {
+        InferredTypeData::InstanceOf(instance) if instance.type_parameters(db).is_empty() => {
+            return index_signature_value_type(db, instance.ty(db));
+        }
+        InferredTypeData::Interface(interface) => interface.members(db),
+        InferredTypeData::Object(object) => object.members(db),
+        InferredTypeData::Literal(literal) => match literal.literal(db) {
+            InferredLiteral::Object(members) => members,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let values: Vec<_> = members
+        .iter()
+        .filter(|member| {
+            member.kind.index_signature_type().is_some_and(|key| {
+                matches!(
+                    resolve_local_type_on_demand(db, key),
+                    InferredTypeData::String | InferredTypeData::Number
+                )
+            })
+        })
+        .map(|member| member.ty)
+        .collect();
+    (!values.is_empty()).then(|| InferredTypeData::union_from_types(db, values))
 }
 
 /// Determines the value produced by a callback with a generic return type.
