@@ -42,6 +42,17 @@ export const withSymbolValues = Object.values(withSymbol);
 export const genericValues = Object.values(generic);
 export const listValues = Object.values(list);
 export const plainValues = Object.values(plain);
+
+declare function at<T>(o: { [n: number]: T }): T;
+interface Base {
+	[k: string]: Player | Spectator;
+}
+interface Child extends Base {
+	[i: number]: Player;
+}
+declare const child: Child;
+export const numericFromMixed = at(mixed);
+export const inheritedValues = Object.values(child);
 ```
 
 ## Inferred types
@@ -573,4 +584,120 @@ Expression "Object.values" => Object {
 Expression "Object.values(plain)" => instanceof Array<T>
 
 Expression "plain" => instanceof Player
+
+Binding at "at" => sync Function "at" {
+  accepts: {
+    params: [
+      required o: Object {
+        prototype: No prototype
+        members: [[number]: instanceof T]
+      }
+    ]
+    type_args: [T]
+  }
+  returns: instanceof T
+}
+
+Binding T "T" => T
+
+Binding o "o" => Object {
+  prototype: No prototype
+  members: [[number]: instanceof T]
+}
+
+Binding n "n" => Object {
+  prototype: No prototype
+  members: [[number]: instanceof T]
+}
+
+Binding Base "Base" => interface "Base" {
+  extends: []
+  type_args: []
+  members: [[string]: instanceof Player | instanceof Spectator]
+}
+
+Binding k "k" => interface "Base" {
+  extends: []
+  type_args: []
+  members: [[string]: instanceof Player | instanceof Spectator]
+}
+
+Binding Child "Child" => interface "Child" {
+  extends: [instanceof Base]
+  type_args: []
+  members: [[number]: instanceof Player]
+}
+
+Binding i "i" => interface "Child" {
+  extends: [instanceof Base]
+  type_args: []
+  members: [[number]: instanceof Player]
+}
+
+Binding child "child" => instanceof Child
+
+Binding numericFromMixed "numericFromMixed" => instanceof Player
+
+Expression "at" => sync Function "at" {
+  accepts: {
+    params: [
+      required o: Object {
+        prototype: No prototype
+        members: [[number]: instanceof T]
+      }
+    ]
+    type_args: [T]
+  }
+  returns: instanceof T
+}
+
+Expression "at(mixed)" => instanceof Player
+
+Expression "mixed" => instanceof Mixed
+
+Binding inheritedValues "inheritedValues" => instanceof Array<T>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(child)" => instanceof Array<T>
+
+Expression "child" => instanceof Child
 ```

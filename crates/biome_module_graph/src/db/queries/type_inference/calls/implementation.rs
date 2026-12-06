@@ -1946,11 +1946,13 @@ fn infer_generic_return_type<'db>(
 }
 
 /// Infers generics in a parameter's index signature from the argument's index
-/// signature.
+/// signature with the same key kind.
 ///
-/// A union parameter uses the first member that yields a replacement. Returns
-/// `None` when neither side has an index signature or nothing is inferred, so
-/// the caller can try other inference strategies.
+/// A parameter keyed by `string` reads the argument's string signature, and one
+/// keyed by `number` reads its number signature. Either falls back to the other
+/// kind when the argument lacks it, as TypeScript does. A union parameter uses
+/// the first member that yields a replacement. Returns `None` when nothing is
+/// inferred, so the caller can try other inference strategies.
 ///
 /// In this example, `result` is `number[]` because `T` is inferred from the
 /// index signature of `scores`:
@@ -1965,57 +1967,67 @@ fn collect_index_signature_replacements<'db>(
     parameter_ty: InferredTypeData<'db>,
     argument_ty: InferredTypeData<'db>,
 ) -> Option<Vec<InferredTypeSubstitution<'db>>> {
-    let argument_value = index_signature_value_type(db, argument_ty)?;
+    let argument = IndexSignatureValues::new(db, argument_ty)?;
     let parameter_ty = resolve_local_type_on_demand(db, parameter_ty);
     let parameter_types = match parameter_ty {
         InferredTypeData::Union(union) => union.types(db).to_vec(),
         ty => Vec::from([ty]),
     };
     parameter_types.into_iter().find_map(|parameter_ty| {
-        let parameter_value = index_signature_value_type(db, parameter_ty)?;
+        let parameter = IndexSignatureValues::new(db, parameter_ty)?;
+        let (parameter_value, argument_value) = match parameter.string {
+            Some(value) => (value, argument.string.or(argument.number)?),
+            None => (parameter.number?, argument.number.or(argument.string)?),
+        };
         parameter_value
             .collect_generic_replacements(db, argument_value)
             .filter(|replacements| !replacements.is_empty())
     })
 }
 
-/// Returns the value type that string and number index signatures declared
-/// directly on an object type give to its string keys, or `None` when it has no
-/// such signature.
-///
-/// Several signatures produce the union of their values. Signatures keyed by
-/// any other type, such as `symbol`, are ignored because string keys never
-/// reach them. Instances with type arguments are skipped, because their index
-/// signature may refer to type parameters that are only bound by the instance.
-fn index_signature_value_type<'db>(
-    db: &'db dyn ModuleDb,
-    ty: InferredTypeData<'db>,
-) -> Option<InferredTypeData<'db>> {
-    let members = match resolve_local_type_on_demand(db, ty) {
-        InferredTypeData::InstanceOf(instance) if instance.type_parameters(db).is_empty() => {
-            return index_signature_value_type(db, instance.ty(db));
-        }
-        InferredTypeData::Interface(interface) => interface.members(db),
-        InferredTypeData::Object(object) => object.members(db),
-        InferredTypeData::Literal(literal) => match literal.literal(db) {
-            InferredLiteral::Object(members) => members,
+/// Value types of the `string` and `number` index signatures declared on an
+/// object type.
+struct IndexSignatureValues<'db> {
+    string: Option<InferredTypeData<'db>>,
+    number: Option<InferredTypeData<'db>>,
+}
+
+impl<'db> IndexSignatureValues<'db> {
+    /// Reads the signatures of `ty`, or returns `None` when it has neither kind
+    /// or may have signatures that are not listed.
+    ///
+    /// Signatures keyed by any other type, such as `symbol`, are ignored.
+    fn new(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Option<Self> {
+        let members = match resolve_local_type_on_demand(db, ty) {
+            // Type arguments may bind type parameters used by the signature.
+            InferredTypeData::InstanceOf(instance) if instance.type_parameters(db).is_empty() => {
+                return Self::new(db, instance.ty(db));
+            }
+            // Inherited signatures are stored separately from `members`.
+            InferredTypeData::Interface(interface) if interface.extends(db).is_empty() => {
+                interface.members(db)
+            }
+            InferredTypeData::Object(object) if !object.has_unknown_members(db) => {
+                object.members(db)
+            }
+            InferredTypeData::Literal(literal) => match literal.literal(db) {
+                InferredLiteral::Object(members) => members,
+                _ => return None,
+            },
             _ => return None,
-        },
-        _ => return None,
-    };
-    let values: Vec<_> = members
-        .iter()
-        .filter(|member| {
-            member.kind.index_signature_type().is_some_and(|key| {
-                matches!(
-                    resolve_local_type_on_demand(db, key),
-                    InferredTypeData::String | InferredTypeData::Number
-                )
+        };
+        let value = |is_key: fn(&InferredTypeData<'db>) -> bool| {
+            members.iter().find_map(|member| {
+                let key = resolve_local_type_on_demand(db, member.kind.index_signature_type()?);
+                is_key(&key).then_some(member.ty)
             })
-        })
-        .map(|member| member.ty)
-        .collect();
-    (!values.is_empty()).then(|| InferredTypeData::union_from_types(db, values))
+        };
+        let values = Self {
+            string: value(|key| matches!(key, InferredTypeData::String)),
+            number: value(|key| matches!(key, InferredTypeData::Number)),
+        };
+        (values.string.is_some() || values.number.is_some()).then_some(values)
+    }
 }
 
 /// Determines the value produced by a callback with a generic return type.

@@ -995,6 +995,13 @@ fn generated_object_statics_infer_index_signature_values() {
         export const genericValues = Object.values(generic);
         export const listValues = Object.values(list);
         export const plainValues = Object.values(plain);
+
+        declare function at<T>(o: { [n: number]: T }): T;
+        interface Base { [k: string]: Player | Spectator }
+        interface Child extends Base { [i: number]: Player }
+        declare const child: Child;
+        export const numericFromMixed = at(mixed);
+        export const inheritedValues = Object.values(child);
         "#,
     );
     let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
