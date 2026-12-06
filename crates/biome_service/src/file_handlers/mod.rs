@@ -1080,6 +1080,9 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
+                    ) && !matches!(
+                        &action.category,
+                        ActionCategory::QuickFix(category) if category == "suppressions.unused"
                     ) {
                         pending.push(action);
                     }
