@@ -1002,6 +1002,15 @@ fn generated_object_statics_infer_index_signature_values() {
         declare const child: Child;
         export const numericFromMixed = at(mixed);
         export const inheritedValues = Object.values(child);
+
+        declare function read<S, N>(o: { [s: string]: S; [n: number]: N }): [S, N];
+        interface Bag { [n: number]: Player; extra: Spectator }
+        declare const bag: Bag;
+        declare function call<T, U>(v: { [k: string]: T; (): U }): U;
+        declare const callable: { [k: string]: Player; (): Spectator };
+        export const bothKinds = read(mixed);
+        export const bagValues = Object.values(bag);
+        export const callResult = call(callable);
         "#,
     );
     let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);

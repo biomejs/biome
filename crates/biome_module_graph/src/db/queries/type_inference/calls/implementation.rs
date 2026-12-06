@@ -1847,7 +1847,6 @@ fn infer_generic_return_type<'db>(
                 return_ty = substituted;
                 substitutions.push(substitution);
             }
-            continue;
         }
 
         let Some(parameter_function) =
@@ -1945,14 +1944,16 @@ fn infer_generic_return_type<'db>(
     return_ty
 }
 
-/// Infers generics in a parameter's index signature from the argument's index
-/// signature with the same key kind.
+/// Infers generics in a parameter's index signatures from the argument's index
+/// signatures with the same key kind.
 ///
-/// A parameter keyed by `string` reads the argument's string signature, and one
-/// keyed by `number` reads its number signature. Either falls back to the other
-/// kind when the argument lacks it, as TypeScript does. A union parameter uses
-/// the first member that yields a replacement. Returns `None` when nothing is
-/// inferred, so the caller can try other inference strategies.
+/// Each key kind the parameter declares is matched separately. A `number`
+/// signature falls back to the argument's `string` signature, as in TypeScript.
+/// A `string` signature falls back to the argument's `number` signature only
+/// when the argument has no other members, because the values of named members
+/// are reachable through string keys too. A union parameter uses the first
+/// member that yields a replacement. Returns `None` when nothing is inferred, so
+/// the caller can try other inference strategies.
 ///
 /// In this example, `result` is `number[]` because `T` is inferred from the
 /// index signature of `scores`:
@@ -1975,13 +1976,22 @@ fn collect_index_signature_replacements<'db>(
     };
     parameter_types.into_iter().find_map(|parameter_ty| {
         let parameter = IndexSignatureValues::new(db, parameter_ty)?;
-        let (parameter_value, argument_value) = match parameter.string {
-            Some(value) => (value, argument.string.or(argument.number)?),
-            None => (parameter.number?, argument.number.or(argument.string)?),
-        };
-        parameter_value
-            .collect_generic_replacements(db, argument_value)
-            .filter(|replacements| !replacements.is_empty())
+        let string_fallback = (!argument.has_other_members)
+            .then_some(argument.number)
+            .flatten();
+        let pairs = [
+            (parameter.string, argument.string.or(string_fallback)),
+            (parameter.number, argument.number.or(argument.string)),
+        ];
+        let mut replacements = Vec::new();
+        for (parameter_value, argument_value) in pairs {
+            if let (Some(parameter_value), Some(argument_value)) = (parameter_value, argument_value)
+            {
+                replacements
+                    .extend(parameter_value.collect_generic_replacements(db, argument_value)?);
+            }
+        }
+        (!replacements.is_empty()).then_some(replacements)
     })
 }
 
@@ -1990,6 +2000,8 @@ fn collect_index_signature_replacements<'db>(
 struct IndexSignatureValues<'db> {
     string: Option<InferredTypeData<'db>>,
     number: Option<InferredTypeData<'db>>,
+    /// Whether the type declares members other than these index signatures.
+    has_other_members: bool,
 }
 
 impl<'db> IndexSignatureValues<'db> {
@@ -2025,6 +2037,9 @@ impl<'db> IndexSignatureValues<'db> {
         let values = Self {
             string: value(|key| matches!(key, InferredTypeData::String)),
             number: value(|key| matches!(key, InferredTypeData::Number)),
+            has_other_members: members
+                .iter()
+                .any(|member| member.kind.index_signature_type().is_none()),
         };
         (values.string.is_some() || values.number.is_some()).then_some(values)
     }

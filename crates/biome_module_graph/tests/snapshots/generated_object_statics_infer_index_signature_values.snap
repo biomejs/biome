@@ -53,6 +53,18 @@ interface Child extends Base {
 declare const child: Child;
 export const numericFromMixed = at(mixed);
 export const inheritedValues = Object.values(child);
+
+declare function read<S, N>(o: { [s: string]: S; [n: number]: N }): [S, N];
+interface Bag {
+	[n: number]: Player;
+	extra: Spectator;
+}
+declare const bag: Bag;
+declare function call<T, U>(v: { [k: string]: T; (): U }): U;
+declare const callable: { [k: string]: Player; (): Spectator };
+export const bothKinds = read(mixed);
+export const bagValues = Object.values(bag);
+export const callResult = call(callable);
 ```
 
 ## Inferred types
@@ -700,4 +712,235 @@ Expression "Object.values" => Object {
 Expression "Object.values(child)" => instanceof Array<T>
 
 Expression "child" => instanceof Child
+
+Binding read "read" => sync Function "read" {
+  accepts: {
+    params: [
+      required o: Object {
+        prototype: No prototype
+        members: [[string]: instanceof S, [number]: instanceof N]
+      }
+    ]
+    type_args: [S, N]
+  }
+  returns: [instanceof S,
+  instanceof N]
+}
+
+Binding S "S" => S
+
+Binding N "N" => N
+
+Binding o "o" => Object {
+  prototype: No prototype
+  members: [[string]: instanceof S, [number]: instanceof N]
+}
+
+Binding s "s" => Object {
+  prototype: No prototype
+  members: [[string]: instanceof S, [number]: instanceof N]
+}
+
+Binding n "n" => Object {
+  prototype: No prototype
+  members: [[string]: instanceof S, [number]: instanceof N]
+}
+
+Binding Bag "Bag" => interface "Bag" {
+  extends: []
+  type_args: []
+  members: [[number]: instanceof Player, "extra": instanceof Spectator]
+}
+
+Binding n "n" => interface "Bag" {
+  extends: []
+  type_args: []
+  members: [[number]: instanceof Player, "extra": instanceof Spectator]
+}
+
+Binding bag "bag" => instanceof Bag
+
+Binding call "call" => sync Function "call" {
+  accepts: {
+    params: [
+      required v: Object {
+        prototype: No prototype
+        members: [
+          [string]: instanceof T,
+          ():
+            sync Function {
+              accepts: {
+                params: []
+                type_args: []
+              }
+              returns: instanceof U
+            }
+        ]
+      }
+    ]
+    type_args: [T, U]
+  }
+  returns: instanceof U
+}
+
+Binding T "T" => T
+
+Binding U "U" => U
+
+Binding v "v" => Object {
+  prototype: No prototype
+  members: [
+    [string]: instanceof T,
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: instanceof U
+      }
+  ]
+}
+
+Binding k "k" => Object {
+  prototype: No prototype
+  members: [
+    [string]: instanceof T,
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: instanceof U
+      }
+  ]
+}
+
+Binding callable "callable" => instanceof Object {
+  prototype: No prototype
+  members: [
+    [string]: instanceof Player,
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: instanceof Spectator
+      }
+  ]
+}
+
+Binding k "k" => unknown
+
+Binding bothKinds "bothKinds" => [instanceof Player | instanceof Spectator,
+instanceof Player]
+
+Expression "read" => sync Function "read" {
+  accepts: {
+    params: [
+      required o: Object {
+        prototype: No prototype
+        members: [[string]: instanceof S, [number]: instanceof N]
+      }
+    ]
+    type_args: [S, N]
+  }
+  returns: [instanceof S,
+  instanceof N]
+}
+
+Expression "read(mixed)" => [instanceof Player | instanceof Spectator,
+instanceof Player]
+
+Expression "mixed" => instanceof Mixed
+
+Binding bagValues "bagValues" => instanceof Array<T>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(bag)" => instanceof Array<T>
+
+Expression "bag" => instanceof Bag
+
+Binding callResult "callResult" => instanceof Spectator
+
+Expression "call" => sync Function "call" {
+  accepts: {
+    params: [
+      required v: Object {
+        prototype: No prototype
+        members: [
+          [string]: instanceof T,
+          ():
+            sync Function {
+              accepts: {
+                params: []
+                type_args: []
+              }
+              returns: instanceof U
+            }
+        ]
+      }
+    ]
+    type_args: [T, U]
+  }
+  returns: instanceof U
+}
+
+Expression "call(callable)" => instanceof Spectator
+
+Expression "callable" => instanceof Object {
+  prototype: No prototype
+  members: [
+    [string]: instanceof Player,
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: instanceof Spectator
+      }
+  ]
+}
 ```
