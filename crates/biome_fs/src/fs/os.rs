@@ -630,7 +630,14 @@ fn handle_any_file<'scope>(
             match expand_symbolic_link_with_diagnostic_path(&path, &unresolved_path) {
                 Ok((target_path, target_file_type)) => (target_path, target_file_type),
                 Err(error) => {
-                    ctx.push_diagnostic(error);
+                    if error.category() != Some(category!("fs/dereferencedSymlink"))
+                        || ctx.should_report_broken_symlink(
+                            &BiomePath::new(&unresolved_path),
+                            !is_root,
+                        )
+                    {
+                        ctx.push_diagnostic(error);
+                    }
                     return;
                 }
             };

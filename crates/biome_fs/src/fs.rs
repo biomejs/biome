@@ -523,6 +523,14 @@ pub trait TraversalContext: Sync {
         self.can_handle(path)
     }
 
+    /// Returns whether the traversal should report that the symbolic link at `path` points to
+    /// a target that doesn't exist.
+    ///
+    /// `ancestors_checked` has the same meaning as in [Self::can_handle_with_kind].
+    fn should_report_broken_symlink(&self, _path: &BiomePath, _ancestors_checked: bool) -> bool {
+        true
+    }
+
     /// Processes a file selected by [TraversalScope::evaluate_and_handle] or passed to
     /// [TraversalScope::handle].
     fn handle_path(&self, path: BiomePath);

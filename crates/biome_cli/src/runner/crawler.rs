@@ -7,7 +7,9 @@ use biome_diagnostics::{Error, Severity};
 use biome_fs::{BiomePath, FileSystem, PathInterner, PathKind, TraversalContext, TraversalScope};
 use biome_service::Workspace;
 use biome_service::projects::ProjectKey;
-use biome_service::workspace::{ChangeFileParams, FeaturesSupported};
+use biome_service::workspace::{
+    ChangeFileParams, FeatureName, FeaturesSupported, IgnoreKind, PathIsIgnoredParams,
+};
 use camino::Utf8PathBuf;
 use crossbeam::channel::{Sender, unbounded};
 use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
@@ -332,6 +334,29 @@ where
     ) -> bool {
         self.handler
             .can_handle(biome_path, path_kind, ancestors_checked, self)
+    }
+
+    fn should_report_broken_symlink(
+        &self,
+        biome_path: &BiomePath,
+        ancestors_checked: bool,
+    ) -> bool {
+        let ignore_kind = if ancestors_checked {
+            IgnoreKind::Path
+        } else {
+            IgnoreKind::Ancestors
+        };
+        // The target of the link is missing, so the link is checked like a file.
+        !self
+            .workspace
+            .is_path_ignored(PathIsIgnoredParams {
+                project_key: self.project_key,
+                path: biome_path.clone(),
+                is_dir: false,
+                features: FeatureName::empty(),
+                ignore_kind,
+            })
+            .unwrap_or(false)
     }
 
     fn handle_path(&self, path: BiomePath) {

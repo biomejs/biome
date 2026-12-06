@@ -1121,6 +1121,58 @@ fn fs_error_dereferenced_symlink() {
 }
 
 #[test]
+fn fs_dereferenced_symlink_force_ignored() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join("check_test_force_ignored_broken_symlink");
+
+    let _ = remove_dir_all(&root_path);
+    create_dir_all(&root_path).unwrap();
+
+    #[cfg(target_family = "unix")]
+    {
+        symlink(root_path.join("null"), root_path.join("broken_symlink")).unwrap();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        check_windows_symlink!(symlink_file(
+            root_path.join("null"),
+            root_path.join("broken_symlink")
+        ));
+    }
+
+    let mut config_file = File::create(root_path.join("biome.json")).unwrap();
+    config_file
+        .write_all(b"{ \"files\": { \"includes\": [\"**\", \"!!broken_symlink\"] } }\n")
+        .unwrap();
+
+    let mut file = File::create(root_path.join("test.js")).unwrap();
+    file.write_all(b"statement();\n").unwrap();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(["check", "--error-on-warnings", root_path.as_ref()].as_slice()),
+    );
+
+    remove_dir_all(root_path).unwrap();
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "fs_dereferenced_symlink_force_ignored",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
 fn fs_error_infinite_symlink_expansion_to_dirs() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
