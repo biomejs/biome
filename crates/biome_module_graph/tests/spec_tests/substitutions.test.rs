@@ -1029,3 +1029,195 @@ fn test_generic_class_method_computed_name_resolves_in_class_scope() {
         );
     }
 }
+
+#[test]
+fn test_infer_generic_optional_nullable_callback_with_promise_like_return() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface Details {
+                details: string;
+            }
+
+            declare class Task<T> extends Promise<T> {
+                catch<TResult = never>(
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): Task<T | TResult>;
+            }
+
+            declare function prime(): Task<Details>;
+            declare function plain(): Promise<Details>;
+            declare function fallbackPromiseLike(): PromiseLike<string>;
+
+            export async function run() {
+                const taskSync = await prime().catch(() => null);
+                const taskAsync = await prime().catch(async () => null);
+                const taskPromiseLike = await prime().catch(() => fallbackPromiseLike());
+                const plainSync = await plain().catch(() => null);
+                const plainPromiseLike = await plain().catch(() => fallbackPromiseLike());
+                const taskOmitted = await prime().catch();
+                const taskNullArg = await prime().catch(null);
+                const taskUndefinedArg = await prime().catch(undefined);
+                return {
+                    taskSync,
+                    taskAsync,
+                    taskPromiseLike,
+                    plainSync,
+                    plainPromiseLike,
+                    taskOmitted,
+                    taskNullArg,
+                    taskUndefinedArg,
+                };
+            }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["taskSync", "taskAsync", "plainSync"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_null(&db, ty),
+            "{name} must include null, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must preserve Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in ["taskPromiseLike", "plainPromiseLike"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_string(&db, ty),
+            "{name} must unwrap PromiseLike<string>, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must preserve Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in ["taskOmitted", "taskNullArg", "taskUndefinedArg"] {
+        let ty = binding_ty(name);
+        assert!(
+            !contains_inferred_null(&db, ty),
+            "{name} must fall back to never without null, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            !contains_inferred_undefined(&db, ty),
+            "{name} must fall back to never without undefined, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must remain Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_infer_generic_nullable_callback_edge_cases() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            type Handler<T> = () => T | PromiseLike<T>;
+            type Loop = Loop | null;
+
+            declare function withAlias<T = never>(cb?: Handler<T> | null): T;
+            declare function withChainedDefault<T = never, U = T>(
+                cb?: ((reason: unknown) => T | PromiseLike<T>) | null,
+            ): U;
+            declare function withMixed<T = never>(cb: string | (() => T)): T;
+            declare function withMultipleCallables<T = never>(
+                cb: (() => T) | ((x: number) => T),
+            ): T;
+            declare function withLoop<T = never>(cb: Loop): T;
+
+            declare class OverloadedTask<T> extends Promise<T> {
+                catch<TResult = never>(
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): OverloadedTask<T | TResult>;
+                catch<TResult = never>(
+                    tag: string,
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): OverloadedTask<T | TResult>;
+            }
+            declare function overloadedPrime(): OverloadedTask<number>;
+
+            export const aliasSync = withAlias(() => 42);
+            export const aliasAsync = withAlias(async () => "ok");
+            export const aliasNull = withAlias(null);
+            export const chainedInferred = withChainedDefault(() => null);
+            export const chainedDefault = withChainedDefault();
+            export const mixedFallback = withMixed(() => 42);
+            export const multipleFallback = withMultipleCallables(() => 42);
+            export const loopFallback = withLoop(null);
+
+            export async function runOverloaded() {
+                const overloadedAsync = await overloadedPrime().catch(async () => null);
+                return overloadedAsync;
+            }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    assert!(
+        is_inferred_number_literal(&db, binding_ty("aliasSync"), "42"),
+        "aliasSync got {}",
+        format_inferred_type(&db, binding_ty("aliasSync"))
+    );
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("aliasAsync"), "ok"),
+        "aliasAsync got {}",
+        format_inferred_type(&db, binding_ty("aliasAsync"))
+    );
+    assert_eq!(binding_ty("aliasNull"), InferredTypeData::NeverKeyword);
+    assert_eq!(binding_ty("chainedInferred"), InferredTypeData::Null);
+    assert_eq!(binding_ty("chainedDefault"), InferredTypeData::NeverKeyword);
+    assert_eq!(binding_ty("mixedFallback"), InferredTypeData::NeverKeyword);
+    assert_eq!(
+        binding_ty("multipleFallback"),
+        InferredTypeData::NeverKeyword
+    );
+    assert_eq!(binding_ty("loopFallback"), InferredTypeData::NeverKeyword);
+
+    let overloaded_async = binding_ty("overloadedAsync");
+    assert!(
+        contains_inferred_number(&db, overloaded_async),
+        "overloadedAsync must include number, got {}",
+        format_inferred_type(&db, overloaded_async)
+    );
+    assert!(
+        contains_inferred_null(&db, overloaded_async),
+        "overloadedAsync must include null, got {}",
+        format_inferred_type(&db, overloaded_async)
+    );
+}
