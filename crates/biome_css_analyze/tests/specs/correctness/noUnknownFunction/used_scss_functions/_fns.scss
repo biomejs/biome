@@ -1,0 +1,8 @@
+/* should not generate diagnostics */
+@function bpx($n) {
+  @return $n * 1px;
+}
+
+@function pad-2($n) {
+  @return $n * 1px;
+}

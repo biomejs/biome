@@ -1,0 +1,35 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalid_missing.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@use "missing-module" as *;
+
+.a {
+  width: bpx(2);
+}
+
+```
+
+# Diagnostics
+```
+invalid_missing.scss:5:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: bpx
+  
+    4 │ .a {
+  > 5 │   width: bpx(2);
+      │          ^^^
+    6 │ }
+    7 │ 
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```
