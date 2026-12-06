@@ -966,3 +966,41 @@ fn declared_lib_types_resolve_by_name() {
     let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
     assert_inferred_type_snapshot("declared_lib_types_resolve_by_name", &db, &fs);
 }
+
+#[test]
+fn generated_object_statics_infer_index_signature_values() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        interface Player { state: "running" | "jumping" }
+        declare const byName: { [name: string]: Player };
+        declare const byIndex: Record<number, Player>;
+        export const values = Object.values(byName);
+        export const entries = Object.entries(byName);
+        export const indexedValues = Object.values(byIndex);
+        export const indexedEntries = Object.entries(byIndex);
+
+        interface Spectator { state: "watching" }
+        interface Mixed { [i: number]: Player; [k: string]: Player | Spectator }
+        interface WithSymbol { [k: symbol]: Spectator; [k: string]: Player }
+        interface Generic<V> { [k: string]: V }
+        declare const mixed: Mixed;
+        declare const withSymbol: WithSymbol;
+        declare const generic: Generic<Player>;
+        declare const list: Player[];
+        declare const plain: Player;
+        export const mixedValues = Object.values(mixed);
+        export const withSymbolValues = Object.values(withSymbol);
+        export const genericValues = Object.values(generic);
+        export const listValues = Object.values(list);
+        export const plainValues = Object.values(plain);
+        "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    assert_inferred_type_snapshot(
+        "generated_object_statics_infer_index_signature_values",
+        &db,
+        &fs,
+    );
+}

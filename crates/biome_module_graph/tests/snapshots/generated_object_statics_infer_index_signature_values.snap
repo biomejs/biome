@@ -1,0 +1,576 @@
+---
+source: crates/biome_module_graph/tests/spec_tests.rs
+expression: content
+---
+
+# `/src/index.ts`
+
+## Source
+
+```ts
+interface Player {
+	state: "running" | "jumping";
+}
+declare const byName: { [name: string]: Player };
+declare const byIndex: Record<number, Player>;
+export const values = Object.values(byName);
+export const entries = Object.entries(byName);
+export const indexedValues = Object.values(byIndex);
+export const indexedEntries = Object.entries(byIndex);
+
+interface Spectator {
+	state: "watching";
+}
+interface Mixed {
+	[i: number]: Player;
+	[k: string]: Player | Spectator;
+}
+interface WithSymbol {
+	[k: symbol]: Spectator;
+	[k: string]: Player;
+}
+interface Generic<V> {
+	[k: string]: V;
+}
+declare const mixed: Mixed;
+declare const withSymbol: WithSymbol;
+declare const generic: Generic<Player>;
+declare const list: Player[];
+declare const plain: Player;
+export const mixedValues = Object.values(mixed);
+export const withSymbolValues = Object.values(withSymbol);
+export const genericValues = Object.values(generic);
+export const listValues = Object.values(list);
+export const plainValues = Object.values(plain);
+```
+
+## Inferred types
+
+```
+Binding Player "Player" => interface "Player" {
+  extends: []
+  type_args: []
+  members: ["state": string: running | string: jumping]
+}
+
+Binding byName "byName" => instanceof Object {
+  prototype: No prototype
+  members: [[string]: instanceof Player]
+}
+
+Binding name "name" => unknown
+
+Binding byIndex "byIndex" => instanceof Object {
+  prototype: No prototype
+  members: [[number]: instanceof Player]
+}
+
+Binding values "values" => instanceof Array<instanceof Player>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(byName)" => instanceof Array<instanceof Player>
+
+Expression "byName" => instanceof Object {
+  prototype: No prototype
+  members: [[string]: instanceof Player]
+}
+
+Binding entries "entries" => instanceof Array<[string,
+instanceof Player]>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.entries" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "entries" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<[string,
+        T]>
+      }
+    ,
+    ():
+      sync Function "entries" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<[string,
+        any]>
+      }
+  ]
+}
+
+Expression "Object.entries(byName)" => instanceof Array<[string,
+instanceof Player]>
+
+Expression "byName" => instanceof Object {
+  prototype: No prototype
+  members: [[string]: instanceof Player]
+}
+
+Binding indexedValues "indexedValues" => instanceof Array<instanceof Player>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(byIndex)" => instanceof Array<instanceof Player>
+
+Expression "byIndex" => instanceof Object {
+  prototype: No prototype
+  members: [[number]: instanceof Player]
+}
+
+Binding indexedEntries "indexedEntries" => instanceof Array<[string,
+instanceof Player]>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.entries" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "entries" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<[string,
+        T]>
+      }
+    ,
+    ():
+      sync Function "entries" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<[string,
+        any]>
+      }
+  ]
+}
+
+Expression "Object.entries(byIndex)" => instanceof Array<[string,
+instanceof Player]>
+
+Expression "byIndex" => instanceof Object {
+  prototype: No prototype
+  members: [[number]: instanceof Player]
+}
+
+Binding Spectator "Spectator" => interface "Spectator" {
+  extends: []
+  type_args: []
+  members: ["state": string: watching]
+}
+
+Binding Mixed "Mixed" => interface "Mixed" {
+  extends: []
+  type_args: []
+  members: [
+    [number]: instanceof Player,
+    [string]: instanceof Player | instanceof Spectator
+  ]
+}
+
+Binding i "i" => interface "Mixed" {
+  extends: []
+  type_args: []
+  members: [
+    [number]: instanceof Player,
+    [string]: instanceof Player | instanceof Spectator
+  ]
+}
+
+Binding k "k" => interface "Mixed" {
+  extends: []
+  type_args: []
+  members: [
+    [number]: instanceof Player,
+    [string]: instanceof Player | instanceof Spectator
+  ]
+}
+
+Binding WithSymbol "WithSymbol" => interface "WithSymbol" {
+  extends: []
+  type_args: []
+  members: [[symbol]: instanceof Spectator, [string]: instanceof Player]
+}
+
+Binding k "k" => interface "WithSymbol" {
+  extends: []
+  type_args: []
+  members: [[symbol]: instanceof Spectator, [string]: instanceof Player]
+}
+
+Binding k "k" => interface "WithSymbol" {
+  extends: []
+  type_args: []
+  members: [[symbol]: instanceof Spectator, [string]: instanceof Player]
+}
+
+Binding Generic "Generic" => interface "Generic" {
+  extends: []
+  type_args: [V]
+  members: [[string]: instanceof V]
+}
+
+Binding V "V" => V
+
+Binding k "k" => interface "Generic" {
+  extends: []
+  type_args: [V]
+  members: [[string]: instanceof V]
+}
+
+Binding mixed "mixed" => instanceof Mixed
+
+Binding withSymbol "withSymbol" => instanceof WithSymbol
+
+Binding generic "generic" => instanceof Generic<instanceof Player>
+
+Binding list "list" => instanceof Array<instanceof Player>
+
+Binding plain "plain" => instanceof Player
+
+Binding mixedValues "mixedValues" => instanceof Array<instanceof Player | instanceof Spectator>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(mixed)" => instanceof Array<instanceof Player | instanceof Spectator>
+
+Expression "mixed" => instanceof Mixed
+
+Binding withSymbolValues "withSymbolValues" => instanceof Array<instanceof Player>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(withSymbol)" => instanceof Array<instanceof Player>
+
+Expression "withSymbol" => instanceof WithSymbol
+
+Binding genericValues "genericValues" => instanceof Array<T>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(generic)" => instanceof Array<T>
+
+Expression "generic" => instanceof Generic<instanceof Player>
+
+Binding listValues "listValues" => instanceof Array<T>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(list)" => instanceof Array<T>
+
+Expression "list" => instanceof Array<instanceof Player>
+
+Binding plainValues "plainValues" => instanceof Array<T>
+
+Expression "Object" => class "Object" {
+  extends: none
+  implements: []
+  type_args: []
+}
+
+Expression "Object.values" => Object {
+  prototype: No prototype
+  members: [
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: [[string]: T]
+            }
+            | instanceof ArrayLike<T>
+          ]
+          type_args: [T]
+        }
+        returns: instanceof Array<T>
+      }
+    ,
+    ():
+      sync Function "values" {
+        accepts: {
+          params: [
+            required o: Object {
+              prototype: No prototype
+              members: []
+            }
+          ]
+          type_args: []
+        }
+        returns: instanceof Array<any>
+      }
+  ]
+}
+
+Expression "Object.values(plain)" => instanceof Array<T>
+
+Expression "plain" => instanceof Player
+```
