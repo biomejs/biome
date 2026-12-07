@@ -251,7 +251,10 @@ impl Rule for UseUnifiedTypeSignatures {
                         parameter_type.clone(),
                         AnyTsType::TsUnionType(
                             make::ts_union_type(make::ts_union_type_variant_list(
-                                [parameter_type, combine_with_type],
+                                [
+                                    parenthesize_union_variant(parameter_type),
+                                    parenthesize_union_variant(combine_with_type),
+                                ],
                                 [make::token(T![|]).with_surrounding_spaces()],
                             ))
                             .build(),
@@ -293,6 +296,21 @@ impl Rule for UseUnifiedTypeSignatures {
             .to_owned(),
             mutation,
         ))
+    }
+}
+
+/// Wraps `ty` in parentheses if it can't appear unparenthesized as a member of a union type.
+///
+/// Function, constructor, and conditional types extend as far right as possible, so
+/// `() => void | string` parses as a function returning `void | string`.
+fn parenthesize_union_variant(ty: AnyTsType) -> AnyTsType {
+    match ty {
+        AnyTsType::TsFunctionType(_)
+        | AnyTsType::TsConstructorType(_)
+        | AnyTsType::TsConditionalType(_) => {
+            make::ts_parenthesized_type(make::token(T!['(']), ty, make::token(T![')'])).into()
+        }
+        _ => ty,
     }
 }
 

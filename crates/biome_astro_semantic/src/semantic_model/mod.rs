@@ -2,14 +2,15 @@ mod builder;
 mod client;
 mod db;
 mod define_vars;
+mod embedded_model;
 mod javascript;
 mod model;
 mod server;
 mod snippets;
 mod style;
-mod table;
 
 pub use db::{astro_model_from_source, astro_model_from_source_with_options};
+pub use embedded_model::AstroEmbeddedSemanticModel;
 pub use model::*;
 pub use snippets::AstroSnippet;
 
@@ -98,7 +99,7 @@ pub fn astro_model_with_options(
         .unwrap_or(builtins);
     let mut snippet_order: Vec<_> = (0..snippets.len()).collect();
     snippet_order.sort_by_key(|index| snippets[*index].content_range.start());
-    let mut snippet_ids = vec![SnippetId::new(0); snippets.len()];
+    let mut snippet_ids = vec![None; snippets.len()];
     for index in snippet_order {
         let snippet = &snippets[index];
         let embedding = snippet.source.as_embedding_kind();
@@ -115,17 +116,14 @@ pub fn astro_model_with_options(
             builder
                 .data
                 .blocks
-                .iter()
-                .enumerate()
+                .iter_enumerated()
                 .find(|(_, block)| {
                     block.kind == BlockKind::Script
                         && block
                             .content
                             .is_some_and(|range| range.contains_range(snippet.content_range))
                 })
-                .map_or(SnippetHost::Unknown, |(index, _)| {
-                    SnippetHost::Script(BlockId::new(index))
-                })
+                .map_or(SnippetHost::Unknown, |(id, _)| SnippetHost::Script(id))
         };
         let scope = match snippet_host {
             SnippetHost::Frontmatter(block) | SnippetHost::Script(block) => {
@@ -146,14 +144,21 @@ pub fn astro_model_with_options(
                 builder.open(scope, namespace, OpenReason::ParseError);
             }
         }
-        snippet_ids[index] = builder.add_snippet(
+        snippet_ids[index] = Some(builder.add_snippet(
             snippet.content_range,
             snippet.content_offset,
             snippet.source,
             snippet_host,
             scope,
-        );
+        ));
     }
+    let snippet_ids: Vec<_> = snippet_ids
+        .into_iter()
+        .filter_map(|id| {
+            debug_assert!(id.is_some(), "every snippet must receive an id");
+            id
+        })
+        .collect();
 
     server::collect_server_semantics(
         &mut builder,
@@ -212,7 +217,7 @@ fn define_vars_target(
             .blocks
             .iter()
             .position(|block| block.range == element_range)
-            .map(BlockId::new)?;
+            .map(|index| builder.data.blocks.id(index))?;
         let data = &builder.data.blocks[block];
         return Some(match data.kind {
             BlockKind::Script if data.supported && !data.external => {

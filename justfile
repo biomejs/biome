@@ -272,6 +272,55 @@ test-crate name:
 test-doc:
 	cargo test --doc
 
+# Check the skill eval cases without calling a model.
+test-skills cases="" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_CALIBRATE=1 pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Calibrate the skill eval rubrics with the local judge command. This costs money.
+test-skills-judge cases="" votes="1" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	judge="${EVAL_JUDGE_CMD:-$PWD/.agents/evals/local/judge.sh}"
+	if [[ -z "${EVAL_JUDGE_CMD:-}" && ! -x "$judge" ]]; then
+		echo "Create executable .agents/evals/local/judge.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_CALIBRATE=1 EVAL_JUDGE_CMD="$judge" EVAL_JUDGE_VOTES="{{votes}}" \
+		pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Run skill evals with the local agent and judge commands. This costs money.
+test-skills-run cases="" runs="3" votes="1" arms="current=.agents/skills" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	agent="${EVAL_AGENT_CMD:-$PWD/.agents/evals/local/agent.sh}"
+	judge="${EVAL_JUDGE_CMD:-$PWD/.agents/evals/local/judge.sh}"
+	if [[ -z "${EVAL_AGENT_CMD:-}" && ! -x "$agent" ]]; then
+		echo "Create executable .agents/evals/local/agent.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -z "${EVAL_JUDGE_CMD:-}" && ! -x "$judge" ]]; then
+		echo "Create executable .agents/evals/local/judge.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_AGENT_CMD="$agent" EVAL_JUDGE_CMD="$judge" EVAL_RUNS="{{runs}}" \
+		EVAL_JUDGE_VOTES="{{votes}}" EVAL_ARMS="{{arms}}" \
+		pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Inspect saved skill eval reports in the vitest-evals report UI.
+test-skills-report results=".agents/evals/results/*/vitest-results.json" *args='':
+	pnpm exec vitest-evals serve "{{results}}" {{args}}
+
 # Run CommonMark conformance tests for the markdown parser
 test-markdown-conformance:
 	cargo run -p xtask_coverage -- --suites=markdown/commonmark

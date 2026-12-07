@@ -683,7 +683,19 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Newly,
             year: BaselineYear::Known(2025),
         },
+    "corner" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-block-end-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -691,7 +703,19 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-bottom" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-bottom-left-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -703,7 +727,15 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-end-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-end-end-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -711,7 +743,15 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-inline-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-inline-end-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -719,7 +759,15 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-left" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-left-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -731,7 +779,15 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-start-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-start-end-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -739,7 +795,19 @@ pub static BASELINE_PROPERTIES: phf::Map<&'static str, BaselineStatus> = phf::ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-top" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-top-left-shape" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -2383,6 +2451,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "align-content:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "align-content:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "align-content:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -2430,6 +2506,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
     "align-items:end" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
+        },
+    "align-items:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "align-items:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "align-items:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -2486,6 +2570,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
     "align-self:flex-start" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
+        },
+    "align-self:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "align-self:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "align-self:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -5159,6 +5251,54 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Newly,
             year: BaselineYear::Known(2025),
         },
+    "corner:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-end:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-block-end-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5180,6 +5320,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-block-end-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-block-start:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5207,6 +5371,54 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-bottom:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-left:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-bottom-left-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5228,6 +5440,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-bottom-left-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-bottom-right:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5279,6 +5515,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-end-end:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-end:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-end:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-end:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-end:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-end:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-end-end-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5300,6 +5560,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-end-end-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-end-start:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5327,6 +5611,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-inline-end:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-end:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-end:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-end:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-end:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-end:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-inline-end-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5348,6 +5656,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-inline-end-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-inline-start:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5375,6 +5707,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-left:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-left:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-left:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-left:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-left:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-left:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-left-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5396,6 +5752,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-left-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-right:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5447,6 +5827,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-start-end:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-end:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-end:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-end:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-end:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-end:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-start-end-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5468,6 +5872,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-start-end-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-start-start:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -5495,6 +5923,54 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
+    "corner-top:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-left:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "corner-top-left-shape:bevel" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
@@ -5516,6 +5992,30 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "corner-top-left-shape:squircle" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:bevel" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:notch" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:round" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:scoop" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:square" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "corner-top-right:squircle" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -7055,6 +7555,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "justify-content:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "justify-content:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "justify-content:left" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -7119,6 +7627,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "justify-items:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "justify-items:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "justify-items:left" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -7178,6 +7694,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
     "justify-self:flex-start" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2017),
+        },
+    "justify-self:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "justify-self:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "justify-self:left" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -7596,18 +8120,6 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             year: BaselineYear::Unknown,
         },
     "margin-trim:block-start" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
-        },
-    "margin-trim:inline" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
-        },
-    "margin-trim:inline-end" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
-        },
-    "margin-trim:inline-start" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -8387,6 +8899,10 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2020),
         },
+    "overflow:overlay" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "overflow:scroll" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2020),
@@ -8439,6 +8955,10 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2020),
         },
+    "overflow-x:overlay" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "overflow-x:scroll" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2020),
@@ -8458,6 +8978,10 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
     "overflow-y:hidden" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2020),
+        },
+    "overflow-y:overlay" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "overflow-y:scroll" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -8627,6 +9151,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "place-content:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "place-content:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "place-content:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -8675,6 +9207,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "place-items:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "place-items:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "place-items:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -8722,6 +9262,14 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
     "place-self:flex-start" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
+        },
+    "place-self:flow-end" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "place-self:flow-start" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "place-self:normal" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -11314,6 +11862,10 @@ pub static BASELINE_PROPERTY_VALUES: phf::Map<&'static str, BaselineStatus> = ph
 };
 /// Baseline status for CSS at-rules.
 pub static BASELINE_AT_RULES: phf::Map<&'static str, BaselineStatus> = phf::phf_map! {
+    "apply" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "charset" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -11321,6 +11873,10 @@ pub static BASELINE_AT_RULES: phf::Map<&'static str, BaselineStatus> = phf::phf_
     "container" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2023),
+        },
+    "contents" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
         },
     "counter-style" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -11362,6 +11918,10 @@ pub static BASELINE_AT_RULES: phf::Map<&'static str, BaselineStatus> = phf::phf_
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
         },
+    "mixin" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
     "namespace" => BaselineStatus {
             tier: BaselineTier::Widely,
             year: BaselineYear::Known(2015),
@@ -11371,6 +11931,10 @@ pub static BASELINE_AT_RULES: phf::Map<&'static str, BaselineStatus> = phf::phf_
             year: BaselineYear::Known(2024),
         },
     "position-try" => BaselineStatus {
+            tier: BaselineTier::Limited,
+            year: BaselineYear::Unknown,
+        },
+    "private" => BaselineStatus {
             tier: BaselineTier::Limited,
             year: BaselineYear::Unknown,
         },
@@ -12000,8 +12564,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Known(2015),
         },
     "buffering" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "checked" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -12212,8 +12776,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Known(2022),
         },
     "muted" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "namespace" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -12280,8 +12844,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Unknown,
         },
     "paused" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "picker" => BaselineStatus {
             tier: BaselineTier::Limited,
@@ -12304,8 +12868,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Known(2020),
         },
     "playing" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "popover-open" => BaselineStatus {
             tier: BaselineTier::Newly,
@@ -12348,8 +12912,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Unknown,
         },
     "seeking" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "selection" => BaselineStatus {
             tier: BaselineTier::Limited,
@@ -12364,8 +12928,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Unknown,
         },
     "stalled" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "state" => BaselineStatus {
             tier: BaselineTier::Widely,
@@ -12440,8 +13004,8 @@ pub static BASELINE_SELECTORS: phf::Map<&'static str, BaselineStatus> = phf::phf
             year: BaselineYear::Known(2020),
         },
     "volume-locked" => BaselineStatus {
-            tier: BaselineTier::Limited,
-            year: BaselineYear::Unknown,
+            tier: BaselineTier::Newly,
+            year: BaselineYear::Known(2026),
         },
     "where" => BaselineStatus {
             tier: BaselineTier::Widely,

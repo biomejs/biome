@@ -47,12 +47,12 @@
 //! [`VueElseIfVisitor`] reads the trees of other snippets, so it has its own
 //! visitor for the same reason.
 
+use crate::services::embedded::EmbeddedService;
 use crate::services::semantic::SemanticModelBuilderVisitor;
 use crate::utils::condition::{is_same_condition, split_by_logical_operator};
 use biome_analyze::{
-    AddVisitor, AnalyzedTree, FromServices, Phase, Phases, QueryKey, QueryMatch, Queryable,
-    RuleKey, RuleMetadata, ServiceBag, ServicesDiagnostic, SyntaxVisitor, Visitor, VisitorContext,
-    VisitorStartContext,
+    AddVisitor, Phases, QueryKey, QueryMatch, Queryable, ServiceBag, SyntaxVisitor, Visitor,
+    VisitorContext, VisitorStartContext,
 };
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
@@ -62,107 +62,51 @@ use biome_languages::{JsFileSource, LanguageDb};
 use biome_parser::db::{AnalyzedSource, SourceExt};
 use biome_rowan::{AstNode, WalkEvent};
 use biome_vue_semantic::{
-    AnalyzedVueModel, Component, DirectiveKind, Emit, Prop, RefSite, Reference, Snippet, SnippetId,
-    Symbol, VueSemanticModel, component_model, vue_model_from_source,
+    AnalyzedVueModel, Component, DirectiveKind, Emit, Prop, RefSite, Reference, Snippet, Symbol,
 };
 use std::rc::Rc;
 
-/// The Vue semantic model of the analyzed file, and which of its embedded
-/// snippets the analyzed tree is.
-#[derive(Clone, Debug)]
-pub struct VueSemanticService {
-    model: AnalyzedVueModel<JsLanguage>,
-    /// `None` when the analyzed tree is a whole JavaScript file.
-    snippet: Option<SnippetId>,
+fn insert_analyzed_vue_model(ctx: &mut VisitorStartContext<JsLanguage>) {
+    if ctx
+        .services
+        .get_service::<EmbeddedService>()
+        .and_then(EmbeddedService::analyzed_vue_model)
+        .is_some()
+    {
+        return;
+    }
+
+    let mut service = ctx
+        .services
+        .get_service::<EmbeddedService>()
+        .cloned()
+        .unwrap_or_else(EmbeddedService::empty);
+    let source_type = ctx
+        .services
+        .get_service::<JsFileSource>()
+        .copied()
+        .unwrap_or_default();
+    service.prepare_analyzed_vue_model(
+        ctx.tree(),
+        ctx.services.get_service::<SemanticModel>(),
+        source_type,
+    );
+    ctx.services.insert_service(service);
 }
 
-impl VueSemanticService {
-    /// Builds the service for the tree being analyzed.
-    ///
-    /// The model of the stored file is used when the analyzed tree is the
-    /// stored one. A fix pass analyzes a tree the database does not hold; its
-    /// ranges would not match a stored model, so the model is then built from
-    /// the tree alone and describes its components without their template.
-    fn from_services(tree: AnalyzedTree<'_, JsLanguage>, services: &ServiceBag) -> Self {
-        let root = tree.root();
-        let stored = services
-            .get_service::<Rc<dyn LanguageDb>>()
-            .zip(services.get_service::<AnalyzedSource>())
-            .and_then(|(db, source)| {
-                let db = db.as_ref();
-                let stored_root: AnyJsRoot = source.tree(db);
-                if stored_root.syntax().as_send() != root.syntax().as_send() {
-                    return None;
-                }
-                match source {
-                    AnalyzedSource::Source(file) => Some(Self::new(
-                        vue_model_from_source(db, *file).clone(),
-                        None,
-                        tree,
-                    )),
-                    AnalyzedSource::Snippet(snippet) => {
-                        // Use the host document of the snippet: the document
-                        // of its path can be the one of another client.
-                        let model = vue_model_from_source(db, snippet.source()).clone();
-                        let snippet = model.snippet_at_offset(snippet.content_offset())?.id();
-                        Some(Self::new(model, Some(snippet), tree))
-                    }
-                }
-            });
-        stored.unwrap_or_else(|| {
-            let source_type = services
-                .get_service::<JsFileSource>()
-                .copied()
-                .unwrap_or_default();
-            let model = match services.get_service::<SemanticModel>() {
-                Some(js) => component_model(root, js, source_type),
-                None => VueSemanticModel::default(),
-            };
-            Self::new(model, None, tree)
-        })
-    }
-
-    fn new(
-        model: VueSemanticModel,
-        snippet: Option<SnippetId>,
-        tree: AnalyzedTree<'_, JsLanguage>,
-    ) -> Self {
-        Self {
-            model: AnalyzedVueModel::<JsLanguage>::new(model, tree, snippet),
-            snippet,
-        }
-    }
-
-    /// The model of the whole file, including the script blocks of a
-    /// single-file component other than the analyzed one.
-    pub(crate) fn model(&self) -> &AnalyzedVueModel<JsLanguage> {
-        &self.model
-    }
-
-    /// Returns `true` when `symbol` is declared in the analyzed tree.
-    fn declares(&self, symbol: &Symbol) -> bool {
-        symbol.snippet().map(|snippet| snippet.id()) == self.snippet
-    }
-
-    /// Inserts the service for the tree being analyzed, unless another visitor
-    /// already did.
-    fn insert_into(ctx: &mut VisitorStartContext<JsLanguage>) {
-        if ctx.services.get_service::<Self>().is_none() {
-            let service = Self::from_services(ctx.tree(), ctx.services);
-            ctx.services.insert_service(service);
-        }
-    }
+fn declares(model: &AnalyzedVueModel<JsLanguage>, symbol: &Symbol) -> bool {
+    symbol.snippet().map(|snippet| snippet.id()) == model.snippet_id()
 }
 
-/// Builds the Vue semantic model and emits a query match for each component,
-/// each declaration and each reference written in the analyzed tree.
+/// Emits a query match for each component and declaration written in the
+/// analyzed tree, using the Vue model from the embedded service.
 pub(crate) struct VueSemanticVisitor;
 
 impl Visitor for VueSemanticVisitor {
     type Language = JsLanguage;
 
     fn start(&mut self, mut ctx: VisitorStartContext<JsLanguage>) {
-        VueSemanticService::insert_into(&mut ctx);
+        insert_analyzed_vue_model(&mut ctx);
     }
 
     fn visit(&mut self, event: &WalkEvent<JsSyntaxNode>, mut ctx: VisitorContext<JsLanguage>) {
@@ -172,71 +116,73 @@ impl Visitor for VueSemanticVisitor {
         if node.parent().is_some() {
             return;
         }
-        let Some(service) = ctx.services.get_service::<VueSemanticService>() else {
+        let Some(service) = ctx.services.get_service::<EmbeddedService>() else {
             return;
         };
-        for component in service.model.components() {
-            if component.snippet().map(|snippet| snippet.id()) == service.snippet {
+        let Some(model) = service.analyzed_vue_model() else {
+            return;
+        };
+        for component in model.components() {
+            if component.snippet().map(|snippet| snippet.id()) == model.snippet_id() {
                 ctx.match_query(VueComponentMatch(component.clone()));
             }
-            for prop in component.props().filter(|prop| service.declares(prop)) {
+            for prop in component.props().filter(|prop| declares(model, prop)) {
                 ctx.match_query(VuePropMatch(prop));
             }
-            for model in component.models().filter(|model| service.declares(model)) {
-                ctx.match_query(VueModelMatch(model));
+            for component_model in component
+                .models()
+                .filter(|component_model| declares(model, component_model))
+            {
+                ctx.match_query(VueModelMatch(component_model));
             }
-            for emit in component.emits().filter(|emit| service.declares(emit)) {
+            for emit in component.emits().filter(|emit| declares(model, emit)) {
                 ctx.match_query(VueEmitMatch(emit));
             }
             for registration in component
                 .registered_components()
-                .filter(|registration| service.declares(registration))
+                .filter(|registration| declares(model, registration))
             {
                 ctx.match_query(VueComponentRegistrationMatch(registration));
             }
         }
-        if let Some(snippet) = service.snippet {
-            ctx.match_query(VueSnippetMatch(service.model.snippet(snippet)));
+        if let Some(snippet) = model.snippet() {
+            ctx.match_query(VueSnippetMatch(snippet));
         }
     }
 }
 
-/// Builds the Vue semantic model and emits a query match for each reference
-/// written in the analyzed tree.
+/// Emits a query match for each reference written in the analyzed tree.
 pub(crate) struct VueReferenceVisitor;
 
 impl Visitor for VueReferenceVisitor {
     type Language = JsLanguage;
 
     fn start(&mut self, mut ctx: VisitorStartContext<JsLanguage>) {
-        VueSemanticService::insert_into(&mut ctx);
+        insert_analyzed_vue_model(&mut ctx);
     }
 
     fn visit(&mut self, event: &WalkEvent<JsSyntaxNode>, mut ctx: VisitorContext<JsLanguage>) {
-        let WalkEvent::Enter(node) = event else {
-            return;
-        };
-        if node.parent().is_some() {
-            return;
-        }
-        let Some(service) = ctx.services.get_service::<VueSemanticService>() else {
-            return;
-        };
-        for reference in service.model.references_in(service.snippet) {
-            ctx.match_query(VueReferenceMatch(reference));
+        if let WalkEvent::Enter(node) = event
+            && node.parent().is_none()
+            && let Some(service) = ctx.services.get_service::<EmbeddedService>()
+            && let Some(model) = service.analyzed_vue_model()
+        {
+            for reference in model.references_in(model.snippet_id()) {
+                ctx.match_query(VueReferenceMatch(reference));
+            }
         }
     }
 }
 
-/// Builds the Vue semantic model and emits a query match for each event name
-/// written in the analyzed tree, in an emit declaration or an emit call.
+/// Emits a query match for each event name written in the analyzed tree, in
+/// an emit declaration or an emit call.
 pub(crate) struct VueEventVisitor;
 
 impl Visitor for VueEventVisitor {
     type Language = JsLanguage;
 
     fn start(&mut self, mut ctx: VisitorStartContext<JsLanguage>) {
-        VueSemanticService::insert_into(&mut ctx);
+        insert_analyzed_vue_model(&mut ctx);
     }
 
     fn visit(&mut self, event: &WalkEvent<JsSyntaxNode>, mut ctx: VisitorContext<JsLanguage>) {
@@ -246,21 +192,21 @@ impl Visitor for VueEventVisitor {
         if node.parent().is_some() {
             return;
         }
-        let Some(service) = ctx.services.get_service::<VueSemanticService>() else {
-            return;
-        };
-        for component in service.model.components() {
-            for emit in component.emits().filter(|emit| service.declares(emit)) {
-                ctx.match_query(VueEventMatch(VueEventSite::Declaration(emit)));
-            }
-        }
-        for reference in service
-            .model
-            .references_in(service.snippet)
-            .filter(|reference| reference.site() == RefSite::EventName)
+        if let Some(service) = ctx.services.get_service::<EmbeddedService>()
+            && let Some(model) = service.analyzed_vue_model()
         {
-            ctx.match_query(VueEventMatch(VueEventSite::Call(reference)));
-        }
+            for component in model.components() {
+                for emit in component.emits().filter(|emit| declares(model, emit)) {
+                    ctx.match_query(VueEventMatch(VueEventSite::Declaration(emit)));
+                }
+            }
+            for reference in model
+                .references_in(model.snippet_id())
+                .filter(|reference| reference.site() == RefSite::EventName)
+            {
+                ctx.match_query(VueEventMatch(VueEventSite::Call(reference)));
+            }
+        };
     }
 }
 
@@ -272,20 +218,16 @@ impl Visitor for VueElseIfVisitor {
     type Language = JsLanguage;
 
     fn start(&mut self, mut ctx: VisitorStartContext<JsLanguage>) {
-        VueSemanticService::insert_into(&mut ctx);
+        insert_analyzed_vue_model(&mut ctx);
     }
 
     fn visit(&mut self, event: &WalkEvent<JsSyntaxNode>, mut ctx: VisitorContext<JsLanguage>) {
-        let WalkEvent::Enter(node) = event else {
-            return;
-        };
-        if node.parent().is_some() {
-            return;
+        if let WalkEvent::Enter(node) = event
+            && node.parent().is_none()
+            && let Some(condition) = VueElseIfCondition::from_services(node, ctx.services)
+        {
+            ctx.match_query(VueElseIfMatch(condition));
         }
-        let Some(condition) = VueElseIfCondition::from_services(node, ctx.services) else {
-            return;
-        };
-        ctx.match_query(VueElseIfMatch(condition));
     }
 }
 
@@ -309,7 +251,7 @@ macro_rules! define_vue_query {
             type Input = $input;
             type Output = $output;
             type Language = JsLanguage;
-            type Services = VueSemanticServices;
+            type Services = EmbeddedService;
 
             fn build_visitor(analyzer: &mut impl AddVisitor<JsLanguage>, _: &AnyJsRoot) {
                 analyzer.add_visitor(Phases::Syntax, || SemanticModelBuilderVisitor);
@@ -372,63 +314,6 @@ define_vue_query!(
     VueReferenceVisitor
 );
 
-/// The services of the rules that query the Vue semantic model: the
-/// JavaScript semantic model of the analyzed tree, and the Vue semantic model
-/// of the file it belongs to.
-pub struct VueSemanticServices {
-    model: SemanticModel,
-    vue: VueSemanticService,
-}
-
-impl VueSemanticServices {
-    /// The JavaScript semantic model of the analyzed tree.
-    pub fn model(&self) -> &SemanticModel {
-        &self.model
-    }
-
-    /// The Vue semantic model of the file the analyzed tree belongs to, with
-    /// the nodes of the analyzed tree its rows stand for.
-    ///
-    /// When the analyzed tree is not the one stored for the file, as in a fix
-    /// pass, the model covers the analyzed tree only.
-    pub fn vue_model(&self) -> &AnalyzedVueModel<JsLanguage> {
-        self.vue.model()
-    }
-
-    /// The snippet of a single-file component that the analyzed tree is.
-    ///
-    /// Returns `None` when the analyzed tree is a whole JavaScript file, or
-    /// when the model of its file is not available.
-    pub fn snippet(&self) -> Option<Snippet> {
-        self.vue.snippet.map(|id| self.vue.model.snippet(id))
-    }
-}
-
-impl FromServices for VueSemanticServices {
-    fn from_services(
-        rule_key: &RuleKey,
-        _rule_metadata: &RuleMetadata,
-        services: &ServiceBag,
-    ) -> Result<Self, ServicesDiagnostic> {
-        let model: &SemanticModel = services
-            .get_service()
-            .ok_or_else(|| ServicesDiagnostic::new(rule_key.rule_name(), &["SemanticModel"]))?;
-        let vue: &VueSemanticService = services.get_service().ok_or_else(|| {
-            ServicesDiagnostic::new(rule_key.rule_name(), &["VueSemanticService"])
-        })?;
-        Ok(Self {
-            model: model.clone(),
-            vue: vue.clone(),
-        })
-    }
-}
-
-impl Phase for VueSemanticServices {
-    fn phase() -> Phases {
-        Phases::Semantic
-    }
-}
-
 /// Matches each node of type `N`, and gives the rule both the JavaScript and
 /// the Vue semantic models.
 #[derive(Clone)]
@@ -441,7 +326,7 @@ where
     type Input = JsSyntaxNode;
     type Output = N;
     type Language = JsLanguage;
-    type Services = VueSemanticServices;
+    type Services = EmbeddedService;
 
     fn build_visitor(analyzer: &mut impl AddVisitor<JsLanguage>, _: &AnyJsRoot) {
         analyzer.add_visitor(Phases::Syntax, || SemanticModelBuilderVisitor);
@@ -515,8 +400,8 @@ impl VueElseIfCondition {
     /// tree, when the tree is the condition of a `v-else-if` and parsed
     /// without errors.
     fn from_services(root: &JsSyntaxNode, services: &ServiceBag) -> Option<Self> {
-        let service = services.get_service::<VueSemanticService>()?;
-        let snippet = service.model.snippet(service.snippet?);
+        let service = services.get_service::<EmbeddedService>()?;
+        let snippet = service.analyzed_vue_model()?.snippet()?;
         let attr = snippet.attr()?;
         if attr.directive_kind() != Some(DirectiveKind::ElseIf) {
             return None;
@@ -604,7 +489,8 @@ impl EarlierCondition {
 
 #[cfg(test)]
 mod tests {
-    use super::VueSemanticService;
+    use super::insert_analyzed_vue_model;
+    use crate::services::embedded::EmbeddedService;
     use crate::services::semantic::SemanticModelBuilderVisitor;
     use crate::suppression_action::JsSuppressionAction;
     use crate::{JsSuppression, METADATA};
@@ -638,9 +524,9 @@ export default defineComponent({
         type Language = JsLanguage;
 
         fn start(&mut self, mut ctx: VisitorStartContext<JsLanguage>) {
-            VueSemanticService::insert_into(&mut ctx);
-            let service: &VueSemanticService = ctx.services.get_service().expect("a service");
-            let model = service.model();
+            insert_analyzed_vue_model(&mut ctx);
+            let service: &EmbeddedService = ctx.services.get_service().expect("a service");
+            let model = service.analyzed_vue_model().expect("an analyzed Vue model");
             for node in ctx.root.syntax().descendants() {
                 let reference = if let Some(name) = JsName::cast_ref(&node) {
                     model.reference_of(&name)
