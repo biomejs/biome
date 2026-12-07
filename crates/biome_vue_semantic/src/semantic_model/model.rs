@@ -20,65 +20,32 @@ use super::nodes::{HtmlNodeId, JsNodeId};
 use biome_html_syntax::HtmlLanguage;
 use biome_js_syntax::JsLanguage;
 use biome_rowan::{SyntaxNodePtr, TextRange, TextSize, TokenText};
+use biome_semantic::{Id, Table};
 use enumflags2::{BitFlags, bitflags};
 use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
-macro_rules! define_id {
-    ($(#[$meta:meta])* $name:ident) => {
-        $(#[$meta])*
-        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(pub(crate) u32);
+type ModelTable<Kind, Row> = Table<VueSemanticModel, Kind, Row>;
 
-        impl $name {
-            pub(crate) fn new(index: usize) -> Self {
-                Self(index as u32)
-            }
-
-            pub(crate) fn index(self) -> usize {
-                self.0 as usize
-            }
-        }
-    };
-}
-
-define_id!(
-    /// Identifies a top-level block of a single-file component.
-    BlockId
-);
-define_id!(
-    /// Identifies an element of the host document.
-    ElementId
-);
-define_id!(
-    /// Identifies an attribute or directive of an element.
-    AttrId
-);
-define_id!(
-    /// Identifies a chain of `v-if`, `v-else-if` and `v-else` siblings.
-    ChainId
-);
-define_id!(
-    /// Identifies an embedded JavaScript snippet.
-    SnippetId
-);
-define_id!(
-    /// Identifies a scope.
-    ScopeId
-);
-define_id!(
-    /// Identifies a declaration.
-    SymbolId
-);
-define_id!(
-    /// Identifies a use of a name.
-    ReferenceId
-);
-define_id!(
-    /// Identifies a component.
-    ComponentId
-);
+/// Identifies a top-level block of a single-file component.
+pub type BlockId = Id<VueSemanticModel, Block>;
+/// Identifies an element of the host document.
+pub type ElementId = Id<VueSemanticModel, Element>;
+/// Identifies an attribute or directive of an element.
+pub type AttrId = Id<VueSemanticModel, Attr>;
+/// Identifies a chain of `v-if`, `v-else-if` and `v-else` siblings.
+pub type ChainId = Id<VueSemanticModel, Chain>;
+/// Identifies an embedded JavaScript snippet.
+pub type SnippetId = Id<VueSemanticModel, Snippet>;
+/// Identifies a scope.
+pub type ScopeId = Id<VueSemanticModel, Scope>;
+/// Identifies a declaration.
+pub type SymbolId = Id<VueSemanticModel, Symbol>;
+/// Identifies a use of a name.
+pub type ReferenceId = Id<VueSemanticModel, Reference>;
+/// Identifies a component.
+pub type ComponentId = Id<VueSemanticModel, Component>;
 
 /// An answer that the source may not allow the model to give.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -797,6 +764,7 @@ pub(crate) struct ReferenceData {
     pub(crate) path: Box<[TokenText]>,
     pub(crate) path_open: bool,
     pub(crate) access: Access,
+    pub(crate) type_only: bool,
     pub(crate) call_args: Option<u8>,
     pub(crate) resolution: Resolution,
     /// The node `range` covers, for a reference written in JavaScript.
@@ -841,6 +809,9 @@ pub(crate) struct ComponentData {
     pub(crate) options_object: Option<JsNodeRef>,
     /// The range of the `mixins` option.
     pub(crate) mixins: Option<TextRange>,
+    /// The object the options are written in: the definition object, or the
+    /// object passed to `defineOptions()`.
+    pub(crate) options_literal: Option<JsNodeRef>,
     /// Whether the definition is written in place rather than reused from a
     /// value defined elsewhere.
     pub(crate) is_defined_in_place: bool,
@@ -858,22 +829,22 @@ pub(crate) struct ComponentData {
 
 #[derive(Debug, Default, Eq, PartialEq)]
 pub(crate) struct SemanticModelData {
-    pub(crate) blocks: Vec<BlockData>,
-    pub(crate) elements: Vec<ElementData>,
-    pub(crate) attrs: Vec<AttrData>,
-    pub(crate) chains: Vec<ChainData>,
+    pub(crate) blocks: ModelTable<Block, BlockData>,
+    pub(crate) elements: ModelTable<Element, ElementData>,
+    pub(crate) attrs: ModelTable<Attr, AttrData>,
+    pub(crate) chains: ModelTable<Chain, ChainData>,
     pub(crate) class_entries: Vec<ClassEntryData>,
-    pub(crate) snippets: Vec<SnippetData>,
+    pub(crate) snippets: ModelTable<Snippet, SnippetData>,
     pub(crate) operands: Vec<Operand>,
-    pub(crate) scopes: Vec<ScopeData>,
-    pub(crate) symbols: Vec<SymbolData>,
-    pub(crate) references: Vec<ReferenceData>,
+    pub(crate) scopes: ModelTable<Scope, ScopeData>,
+    pub(crate) symbols: ModelTable<Symbol, SymbolData>,
+    pub(crate) references: ModelTable<Reference, ReferenceData>,
     /// For each symbol, the references that resolve to it.
-    pub(crate) uses: Vec<Vec<ReferenceId>>,
+    pub(crate) uses: ModelTable<Symbol, Vec<ReferenceId>>,
     /// The references written outside every snippet, then those of each
     /// snippet: index `0` holds the former, index `i + 1` those of snippet `i`.
     pub(crate) references_by_snippet: Vec<Vec<ReferenceId>>,
-    pub(crate) components: Vec<ComponentData>,
+    pub(crate) components: ModelTable<Component, ComponentData>,
     /// Whether template refs may be used in ways the model cannot follow
     /// while no component renders the template: by `$refs[key]` in the
     /// template, or by a `<script src>` block.
@@ -920,7 +891,7 @@ pub(crate) struct JsNodeData {
 
 impl SemanticModelData {
     fn snippet_offset(&self, snippet: Option<SnippetId>) -> TextSize {
-        snippet.map_or(TextSize::from(0), |id| self.snippets[id.index()].offset)
+        snippet.map_or(TextSize::from(0), |id| self.snippets[id].offset)
     }
 
     /// Converts a host range to the coordinates of the tree it belongs to.
@@ -962,7 +933,7 @@ macro_rules! define_handle {
             }
 
             fn row(&self) -> &$row {
-                &self.data.$table[self.id.index()]
+                &self.data.$table[self.id]
             }
         }
 
@@ -976,7 +947,9 @@ macro_rules! define_handle {
 
         impl std::fmt::Debug for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.debug_tuple(stringify!($name)).field(&self.id.0).finish()
+                f.debug_tuple(stringify!($name))
+                    .field(&self.id.index())
+                    .finish()
             }
         }
     };
@@ -1055,9 +1028,9 @@ impl VueSemanticModel {
 
     /// Returns every component the file defines, in source order.
     pub fn components(&self) -> impl Iterator<Item = Component> + '_ {
-        (0..self.data.components.len()).map(|index| Component {
+        self.data.components.ids().map(|id| Component {
             data: self.data.clone(),
-            id: ComponentId::new(index),
+            id,
         })
     }
 
@@ -1070,30 +1043,30 @@ impl VueSemanticModel {
     /// Returns the top-level blocks of a single-file component, in source
     /// order.
     pub fn blocks(&self) -> impl Iterator<Item = Block> + '_ {
-        (0..self.data.blocks.len()).map(|index| Block {
+        self.data.blocks.ids().map(|id| Block {
             data: self.data.clone(),
-            id: BlockId::new(index),
+            id,
         })
     }
 
     /// Returns every element of the host document, parents before children.
     pub fn elements(&self) -> impl Iterator<Item = Element> + '_ {
-        (0..self.data.elements.len()).map(|index| self.element(ElementId::new(index)))
+        self.data.elements.ids().map(|id| self.element(id))
     }
 
     /// Returns every embedded JavaScript snippet, in source order.
     pub fn snippets(&self) -> impl Iterator<Item = Snippet> + '_ {
-        (0..self.data.snippets.len()).map(|index| self.snippet(SnippetId::new(index)))
+        self.data.snippets.ids().map(|id| self.snippet(id))
     }
 
     /// Returns every declaration in the model.
     pub fn symbols(&self) -> impl Iterator<Item = Symbol> + '_ {
-        (0..self.data.symbols.len()).map(|index| self.symbol(SymbolId::new(index)))
+        self.data.symbols.ids().map(|id| self.symbol(id))
     }
 
     /// Returns every reference in the model.
     pub fn references(&self) -> impl Iterator<Item = Reference> + '_ {
-        (0..self.data.references.len()).map(|index| self.reference(ReferenceId::new(index)))
+        self.data.references.ids().map(|id| self.reference(id))
     }
 
     /// Returns the references written in `snippet`, or, for `None`, those of a
@@ -1112,9 +1085,9 @@ impl VueSemanticModel {
 
     /// Returns every conditional chain in the template.
     pub fn chains(&self) -> impl Iterator<Item = Chain> + '_ {
-        (0..self.data.chains.len()).map(|index| Chain {
+        self.data.chains.ids().map(|id| Chain {
             data: self.data.clone(),
-            id: ChainId::new(index),
+            id,
         })
     }
 
@@ -1175,7 +1148,7 @@ impl VueSemanticModel {
             .snippets
             .iter()
             .position(|snippet| snippet.offset == offset)
-            .map(|index| self.snippet(SnippetId::new(index)))
+            .map(|index| self.snippet(self.data.snippets.id(index)))
     }
 
     /// Returns the elements at the root of the template block.
@@ -1295,7 +1268,7 @@ impl Element {
     pub fn attrs(&self) -> impl Iterator<Item = Attr> + '_ {
         self.row().attrs.clone().map(|index| Attr {
             data: self.data.clone(),
-            id: AttrId(index),
+            id: self.data.attrs.id(index as usize),
         })
     }
 
@@ -1988,6 +1961,11 @@ impl Reference {
         self.row().access
     }
 
+    /// Whether the reference is only used in a type context.
+    pub fn is_type_only(&self) -> bool {
+        self.row().type_only
+    }
+
     /// The number of arguments, when the reference is called. For an event
     /// name, the number of payload arguments.
     pub fn call_args(&self) -> Option<u8> {
@@ -2467,6 +2445,26 @@ impl Component {
     pub fn mixins_range(&self) -> Option<TextRange> {
         let range = self.row().mixins?;
         Some(self.data.local(range, self.row().snippet))
+    }
+
+    /// The range of the object literal the options of the component are
+    /// written in, in the coordinates of the tree that holds it: the object
+    /// passed to `defineComponent()` or `createApp()`, the object of
+    /// `export default { ... }`, or the object passed to the first
+    /// `defineOptions()` call of `<script setup>`.
+    ///
+    /// `None` when the options are not written as an object literal in
+    /// place, as in `export default options`.
+    pub fn options_range(&self) -> Option<TextRange> {
+        let options_literal = self.row().options_literal?;
+        Some(self.data.local(options_literal.range, self.row().snippet))
+    }
+
+    /// The node of the object literal the options of the component are
+    /// written in, the one [`Self::options_range`] covers. It casts to
+    /// [`JsObjectExpression`](biome_js_syntax::JsObjectExpression).
+    pub fn options_node(&self) -> Option<JsNodeId> {
+        Some(self.row().options_literal?.node)
     }
 
     /// The range of the `model` option, in the coordinates of the tree that

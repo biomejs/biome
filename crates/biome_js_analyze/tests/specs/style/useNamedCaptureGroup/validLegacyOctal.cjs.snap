@@ -1,0 +1,13 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validLegacyOctal.cjs
+---
+# Input
+```cjs
+/* should not generate diagnostics */
+
+// Known false negative: the pattern \x01(x) has a capture group, but strings with
+// legacy octal escapes aren't decoded, so the rule skips them.
+new RegExp("\01(x)");
+
+```

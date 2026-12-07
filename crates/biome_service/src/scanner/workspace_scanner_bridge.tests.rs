@@ -12,12 +12,12 @@ use std::sync::Arc;
 
 use biome_configuration::vcs::{VcsClientKind, VcsConfiguration};
 use biome_configuration::{Configuration, FilesConfiguration};
-use biome_fs::{BiomePath, MemoryFileSystem, TemporaryFs};
+use biome_fs::{BiomePath, MemoryFileSystem, PathKind, TemporaryFs};
 use biome_glob::NormalizedGlob;
 use camino::{Utf8Path, Utf8PathBuf};
 
 use super::{ScanKind, WorkspaceScannerBridge};
-use crate::scanner::IndexTrigger;
+use crate::scanner::{IndexRequestKind, IndexTrigger};
 use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::workspace::{
@@ -490,6 +490,45 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
     fs_handle.remove(&ignore_path);
     scan();
     assert!(!is_ignored());
+}
+
+#[test]
+fn scanner_ignore_entries_do_not_match_directories_that_contain_the_project() {
+    let fs = MemoryFileSystem::default();
+    let (workspace, project_key) =
+        setup_workspace_and_open_project(fs, "/home/.cache/repo/packages/app");
+
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/home/.cache/repo/packages/app")),
+            configuration: Configuration {
+                files: Some(FilesConfiguration::default()),
+                ..Default::default()
+            },
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+        })
+        .expect("can update settings");
+
+    for (path, expected) in [
+        ("/home/.cache/repo/packages/app/package.json", false),
+        ("/home/.cache/repo/packages/app/src/index.js", false),
+        ("/home/.cache/repo/packages/app/.cache/package.json", true),
+        ("/home/.cache/repo/packages/app/src/.cache/index.js", true),
+    ] {
+        let is_ignored = workspace
+            .is_ignored(
+                project_key,
+                &ScanKind::Project,
+                Utf8Path::new(path),
+                IndexRequestKind::Explicit(IndexTrigger::InitialScan),
+                Some(PathKind::File { is_symlink: false }),
+                false,
+            )
+            .expect("can check whether the path is ignored");
+        assert_eq!(is_ignored, expected, "{path}");
+    }
 }
 
 #[test]
