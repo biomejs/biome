@@ -90,7 +90,7 @@ lang_yaml      = [
 ]
 md_embeds      = ["lang_css", "lang_graphql", "lang_grit", "lang_html", "lang_js", "lang_json", "lang_md", "lang_yaml"]
 # TODO does it need lang_js, lang_html and lang_css? To verify
-module_graph   = ["dep:biome_module_graph"]
+module_graph   = ["dep:biome_frameworks", "dep:biome_module_graph"]
 plugins        = ["dep:biome_plugin_loader", "biome_configuration/plugins", "lang_grit"]
 schema         = [
   "dep:schemars",
