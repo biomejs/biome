@@ -121,14 +121,7 @@ impl Rule for NoComponentHookFactories {
                 // Capitalised object keys are often fixed API names, so require the function to render JSX or call a hook.
                 if let AnyPotentialReactComponentDeclaration::JsPropertyObjectMember(member) = decl
                     && !matches!(member.value(), Ok(AnyJsExpression::JsClassExpression(_)))
-                    && !syntax
-                        .descendants()
-                        .skip(1)
-                        .any(|node| {
-                            JsxTagExpression::can_cast(node.kind())
-                                || JsCallExpression::cast(node)
-                                    .is_some_and(|call| is_react_hook_call(&call))
-                        })
+                    && !renders_jsx_or_calls_hook(syntax)
                 {
                     return None;
                 }
@@ -166,6 +159,12 @@ impl Rule for NoComponentHookFactories {
 
                 let is_hook = is_react_hook_name(name);
                 if !is_hook && !is_react_component_name(name) {
+                    return None;
+                }
+
+                // Capitalised named function expressions are often fixed API names (for example
+                // constructor mocks), so require the function to render JSX or call a hook.
+                if !is_hook && !renders_jsx_or_calls_hook(expr.syntax()) {
                     return None;
                 }
 
@@ -211,6 +210,15 @@ impl Rule for NoComponentHookFactories {
             ),
         }
     }
+}
+
+/// Returns `true` if `syntax` contains a JSX element or calls a function whose
+/// name follows the React hook convention.
+fn renders_jsx_or_calls_hook(syntax: &JsSyntaxNode) -> bool {
+    syntax.descendants().skip(1).any(|node| {
+        JsxTagExpression::can_cast(node.kind())
+            || JsCallExpression::cast(node).is_some_and(|call| is_react_hook_call(&call))
+    })
 }
 
 /// Selects declarations that bind a function to a hook name, as determined by
