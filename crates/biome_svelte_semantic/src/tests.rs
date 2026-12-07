@@ -453,6 +453,22 @@ fn rune_reference_selects_runes_mode() {
 }
 
 #[test]
+fn runes_marker_selects_runes_mode_after_a_legacy_marker() {
+    assert_eq!(
+        model("<script>export let a; let count = $state(0);</script>").mode(),
+        ComponentMode::Runes
+    );
+    assert_eq!(
+        model("<script>$: double = 2;</script><p>{$state.snapshot(value)}</p>").mode(),
+        ComponentMode::Runes
+    );
+    assert_eq!(
+        model("<script>export let a;</script>").mode(),
+        ComponentMode::Legacy
+    );
+}
+
+#[test]
 fn top_level_await_selects_runes_mode() {
     assert_eq!(
         model("<script>const data = await fetch('/');</script>").mode(),

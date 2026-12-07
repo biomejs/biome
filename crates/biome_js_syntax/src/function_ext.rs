@@ -1,12 +1,26 @@
 use crate::{
     AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsFunctionBody, AnyJsStatement,
-    JsCallArguments, JsCallExpression, JsConstructorClassMember, JsMethodClassMember,
-    JsMethodObjectMember, JsParameters, JsParenthesizedExpression, JsStatementList, JsSyntaxToken,
+    JsCallArguments, JsCallExpression, JsConstructorClassMember, JsGetterClassMember,
+    JsGetterObjectMember, JsMethodClassMember, JsMethodObjectMember, JsParameters,
+    JsParenthesizedExpression, JsSetterClassMember, JsSetterObjectMember, JsStatementList,
+    JsStaticInitializationBlockClassMember, JsSyntaxToken,
 };
 use biome_rowan::{AstNode, AstNodeList, SyntaxResult, TextRange, declare_node_union};
 
 declare_node_union! {
     pub AnyFunctionLike = AnyJsFunction | JsMethodObjectMember | JsMethodClassMember | JsConstructorClassMember
+}
+
+declare_node_union! {
+    /// Represents a node that opens a function scope: a function, a method,
+    /// an accessor, or a static initialization block. Code inside it doesn't
+    /// run where the node appears.
+    pub AnyJsFunctionBoundary = AnyFunctionLike
+        | JsGetterClassMember
+        | JsGetterObjectMember
+        | JsSetterClassMember
+        | JsSetterObjectMember
+        | JsStaticInitializationBlockClassMember
 }
 
 impl AnyJsFunction {

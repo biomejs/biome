@@ -11,8 +11,8 @@ use super::model::*;
 use super::snippets::SvelteSnippet;
 use biome_js_semantic::SVELTE_RUNES;
 use biome_js_syntax::{
-    AnyJsIdentifierReference, AnyJsModuleItem, AnyJsRoot, AnyJsStatement, JsAwaitExpression,
-    JsExport, JsForOfStatement, JsSyntaxKind, JsSyntaxNode, JsVariableDeclaration,
+    AnyJsFunctionBoundary, AnyJsIdentifierReference, AnyJsModuleItem, AnyJsRoot, AnyJsStatement,
+    JsAwaitExpression, JsExport, JsForOfStatement, JsSyntaxNode, JsVariableDeclaration,
 };
 use biome_rowan::{AstNode, WalkEvent};
 
@@ -32,7 +32,7 @@ pub(crate) fn component_mode(
         Some(false) => return ComponentMode::Legacy,
         None => {}
     }
-    let mut markers = ModeMarkers::default();
+    let mut mode = ComponentMode::Undetermined;
     for (snippet, _, placement) in placed {
         let Some(placement) = placement else {
             continue;
@@ -41,34 +41,25 @@ pub(crate) fn component_mode(
             placement.host,
             SnippetHost::Script(script) if builder.data.scripts[script].kind == ScriptKind::Instance
         );
-        collect_mode_markers(snippet, placement.host, is_instance, &mut markers);
+        match snippet_mode(snippet, placement.host, is_instance) {
+            // A runes marker anywhere puts the component in runes mode, so the
+            // remaining guest trees cannot change the result.
+            ComponentMode::Runes => return ComponentMode::Runes,
+            ComponentMode::Legacy => mode = ComponentMode::Legacy,
+            ComponentMode::Undetermined => {}
+        }
     }
-    if markers.runes {
-        ComponentMode::Runes
-    } else if markers.legacy {
-        ComponentMode::Legacy
-    } else {
-        ComponentMode::Undetermined
-    }
+    mode
 }
 
-/// Markers of the component mode found in the guest trees.
-#[derive(Default)]
-struct ModeMarkers {
-    runes: bool,
-    legacy: bool,
-}
-
-/// Reads the markers that decide the component mode from one guest tree.
+/// Returns the mode that the markers of one guest tree select: runes mode if
+/// the tree has a runes marker, otherwise legacy mode if it has a legacy
+/// marker.
 ///
 /// Runes cannot be shadowed, because Svelte rejects declarations whose name
 /// starts with `$`, so a free reference spelled like a rune is a rune.
-fn collect_mode_markers(
-    snippet: &SvelteSnippet,
-    host: SnippetHost,
-    is_instance: bool,
-    markers: &mut ModeMarkers,
-) {
+fn snippet_mode(snippet: &SvelteSnippet, host: SnippetHost, is_instance: bool) -> ComponentMode {
+    let mut mode = ComponentMode::Undetermined;
     for event in snippet
         .root
         .syntax()
@@ -81,9 +72,9 @@ fn collect_mode_markers(
         {
             let name = token.text_trimmed();
             if SVELTE_RUNES.contains(&name) {
-                markers.runes = true;
+                return ComponentMode::Runes;
             } else if LEGACY_PROPS.contains(&name) {
-                markers.legacy = true;
+                mode = ComponentMode::Legacy;
             }
         }
     }
@@ -92,7 +83,7 @@ fn collect_mode_markers(
         SnippetHost::Expression | SnippetHost::BindTarget | SnippetHost::Declaration
     );
     if (is_instance || template_expression) && has_top_level_await(snippet.root.syntax()) {
-        markers.runes = true;
+        return ComponentMode::Runes;
     }
     if is_instance && let AnyJsRoot::JsModule(module) = snippet.root {
         for item in module.items() {
@@ -102,15 +93,16 @@ fn collect_mode_markers(
                         .label_token()
                         .is_ok_and(|token| token.text_trimmed() == "$") =>
                 {
-                    markers.legacy = true;
+                    return ComponentMode::Legacy;
                 }
                 AnyJsModuleItem::JsExport(export) if exports_let(&export) => {
-                    markers.legacy = true;
+                    return ComponentMode::Legacy;
                 }
                 _ => {}
             }
         }
     }
+    mode
 }
 
 fn exports_let(export: &JsExport) -> bool {
@@ -125,7 +117,7 @@ fn exports_let(export: &JsExport) -> bool {
                     .ancestors()
                     .skip(1)
                     .take_while(|ancestor| ancestor != export.syntax())
-                    .all(|ancestor| !is_function_boundary(ancestor.kind()))
+                    .all(|ancestor| !AnyJsFunctionBoundary::can_cast(ancestor.kind()))
         })
 }
 
@@ -140,25 +132,6 @@ fn has_top_level_await(root: &JsSyntaxNode) -> bool {
                 .ancestors()
                 .skip(1)
                 .take_while(|ancestor| ancestor != root)
-                .all(|ancestor| !is_function_boundary(ancestor.kind()))
+                .all(|ancestor| !AnyJsFunctionBoundary::can_cast(ancestor.kind()))
     })
-}
-
-fn is_function_boundary(kind: JsSyntaxKind) -> bool {
-    matches!(
-        kind,
-        JsSyntaxKind::JS_FUNCTION_DECLARATION
-            | JsSyntaxKind::JS_FUNCTION_EXPORT_DEFAULT_DECLARATION
-            | JsSyntaxKind::JS_FUNCTION_EXPRESSION
-            | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
-            | JsSyntaxKind::JS_METHOD_CLASS_MEMBER
-            | JsSyntaxKind::JS_METHOD_OBJECT_MEMBER
-            | JsSyntaxKind::JS_GETTER_CLASS_MEMBER
-            | JsSyntaxKind::JS_GETTER_OBJECT_MEMBER
-            | JsSyntaxKind::JS_SETTER_CLASS_MEMBER
-            | JsSyntaxKind::JS_SETTER_OBJECT_MEMBER
-            | JsSyntaxKind::JS_CONSTRUCTOR_CLASS_MEMBER
-            | JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER
-            | JsSyntaxKind::JS_STATIC_INITIALIZATION_BLOCK_CLASS_MEMBER
-    )
 }
