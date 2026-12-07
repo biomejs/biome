@@ -793,9 +793,32 @@ impl FormatMdInlineItemList {
             match item {
                 FencedCodeContentItem::NewlineRun {
                     newlines,
+                    blank_line_items,
                     is_leading,
                 } => {
                     let newline_count = newlines.len();
+
+                    for item in &blank_line_items {
+                        match item {
+                            AnyMdInline::MdIndentToken(indent) => {
+                                f.context()
+                                    .comments()
+                                    .mark_suppression_checked(indent.syntax());
+                                let char_token = indent.md_indent_char_token()?;
+                                write!(f, [format_removed(&char_token)])?;
+                            }
+                            AnyMdInline::MdTextual(text) => {
+                                write!(
+                                    f,
+                                    [text.format().with_options(FormatMdTextualOptions {
+                                        print_mode: TextPrintMode::Remove,
+                                        ..FormatMdTextualOptions::default()
+                                    })]
+                                )?;
+                            }
+                            _ => {}
+                        }
+                    }
 
                     for newline in &newlines {
                         write!(
@@ -1188,8 +1211,13 @@ enum FencedCodeContentItem {
     /// A leading run is the newline sequence immediately after the opening
     /// fence. Non-leading runs represent literal line breaks inside the code
     /// content and must preserve their exact blank-line count.
+    ///
+    /// Lines between the newlines that hold only list continuation indentation
+    /// and whitespace are blank lines of the run. `blank_line_items` holds
+    /// their nodes, which are removed from the printed code content.
     NewlineRun {
         newlines: Vec<MdTextual>,
+        blank_line_items: Vec<AnyMdInline>,
         is_leading: bool,
     },
     /// A non-newline textual node from the fenced code content.
@@ -1227,24 +1255,25 @@ impl FencedCodeContentIterator {
             let is_leading = self.is_leading;
             self.is_leading = false;
             let mut newlines = vec![text];
+            let mut blank_line_items = Vec::new();
 
             loop {
-                let next_is_newline = match self.items.peek() {
-                    Some(AnyMdInline::MdTextual(next)) => next.is_newline().ok()?,
-                    _ => false,
+                let whitespace_len = self.whitespace_prefix_len();
+                let Some(AnyMdInline::MdTextual(next)) = self.items.clone().nth(whitespace_len)
+                else {
+                    break;
                 };
-
-                if !next_is_newline {
+                if !next.is_newline().ok()? {
                     break;
                 }
-
-                if let Some(AnyMdInline::MdTextual(next)) = self.items.next() {
-                    newlines.push(next);
-                }
+                blank_line_items.extend(self.items.by_ref().take(whitespace_len));
+                self.items.next();
+                newlines.push(next);
             }
 
             Some(FencedCodeContentItem::NewlineRun {
                 newlines,
+                blank_line_items,
                 is_leading,
             })
         } else {
@@ -1260,6 +1289,22 @@ impl FencedCodeContentIterator {
                 next_is_newline_or_end,
             })
         }
+    }
+
+    /// Returns the number of nodes at the start of the remaining content that
+    /// hold only list continuation indentation or whitespace, without a line
+    /// break.
+    fn whitespace_prefix_len(&self) -> usize {
+        self.items
+            .clone()
+            .take_while(|item| match item {
+                AnyMdInline::MdIndentToken(_) => true,
+                AnyMdInline::MdTextual(text) => {
+                    text.is_empty().unwrap_or(false) && !text.is_newline().unwrap_or(true)
+                }
+                _ => false,
+            })
+            .count()
     }
 }
 

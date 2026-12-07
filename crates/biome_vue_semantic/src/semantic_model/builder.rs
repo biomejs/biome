@@ -66,47 +66,48 @@ pub(crate) struct NewSymbol {
 
 impl ModelBuilder {
     pub(crate) fn add_scope(&mut self, kind: ScopeKind, parent: Option<ScopeId>) -> ScopeId {
-        let id = ScopeId::new(self.data.scopes.len());
         self.data.scopes.push(ScopeData {
             kind,
             parent,
             symbols: Vec::new(),
-        });
-        id
+        })
     }
 
     pub(crate) fn add_symbol(&mut self, symbol: NewSymbol) -> SymbolId {
-        let id = SymbolId::new(self.data.symbols.len());
-        self.data.scopes[symbol.scope.index()].symbols.push(id);
-        // A template ref is declared in the template, not in the tree that
-        // defines the component, so it is not one of its declarations.
-        if let Some(component) = symbol.component
-            && symbol.kind != SymbolKind::TemplateRef
-        {
-            self.data.components[component.index()].symbols.push(id);
-        }
-        self.data.symbols.push(SymbolData {
+        let scope = symbol.scope;
+        let component = symbol.component;
+        let kind = symbol.kind;
+        let id = self.data.symbols.push(SymbolData {
             name: symbol.name,
             range: symbol.range,
             declaration: symbol.declaration,
             snippet: symbol.snippet,
-            scope: symbol.scope,
+            scope,
             namespace: symbol.namespace,
-            kind: symbol.kind,
+            kind,
             origin: Origin::None,
             parent: None,
-            component: symbol.component,
+            component,
             detail: Detail::None,
             type_only: false,
             node: symbol.node,
             name_node: symbol.name_node,
         });
-        self.data.uses.push(Vec::new());
+        self.data.scopes[scope].symbols.push(id);
+        // A template ref is declared in the template, not in the tree that
+        // defines the component, so it is not one of its declarations.
+        if let Some(component) = component
+            && kind != SymbolKind::TemplateRef
+        {
+            self.data.components[component].symbols.push(id);
+        }
+        let uses = self.data.uses.push(Vec::new());
+        debug_assert_eq!(uses, id, "`uses` must have one row per symbol");
         id
     }
 
     pub(crate) fn symbol_mut(&mut self, id: SymbolId) -> &mut SymbolData {
-        &mut self.data.symbols[id.index()]
+        &mut self.data.symbols[id]
     }
 
     /// Returns the id of `node`, a node of the tree of `snippet`.
@@ -147,10 +148,10 @@ impl ModelBuilder {
         snippet: Option<SnippetId>,
         offset: TextSize,
     ) -> ComponentId {
-        let id = ComponentId::new(self.data.components.len());
+        let id = self.data.components.next_id();
         let instance = self.add_scope(ScopeKind::Instance(id), None);
         let node = self.add_js_node(snippet, definition);
-        self.data.components.push(ComponentData {
+        let pushed = self.data.components.push(ComponentData {
             kind,
             definition: to_host(definition.text_trimmed_range(), offset),
             node,
@@ -168,12 +169,14 @@ impl ModelBuilder {
             setup_function: None,
             options_object: None,
             mixins: None,
+            options_literal: None,
             is_defined_in_place: false,
             is_default_export: false,
             merged: None,
             merged_into: None,
             symbols: Vec::new(),
         });
+        debug_assert_eq!(pushed, id);
         id
     }
 
@@ -230,8 +233,10 @@ impl ModelBuilder {
         };
         let found = if namespace == Namespace::TemplateRef {
             // Template refs belong to the template, which is always readable.
-            return (0..self.data.symbols.len())
-                .map(SymbolId::new)
+            return self
+                .data
+                .symbols
+                .ids()
                 .find(is_match)
                 .map_or(Resolution::Unresolved, Resolution::Symbol);
         } else {
@@ -253,7 +258,7 @@ impl ModelBuilder {
     }
 
     pub(crate) fn component_mut(&mut self, id: ComponentId) -> &mut ComponentData {
-        &mut self.data.components[id.index()]
+        &mut self.data.components[id]
     }
 
     /// Marks the declarations of `namespace` as possibly incomplete.
@@ -285,21 +290,23 @@ impl ModelBuilder {
     }
 
     pub(crate) fn add_reference(&mut self, reference: ReferenceData) -> ReferenceId {
-        let id = ReferenceId::new(self.data.references.len());
-        if let Resolution::Symbol(symbol) = reference.resolution {
-            self.data.uses[symbol.index()].push(id);
+        let resolution = reference.resolution;
+        let node = reference.node;
+        let snippet = reference.snippet;
+        let id = self.data.references.push(reference);
+        if let Resolution::Symbol(symbol) = resolution {
+            self.data.uses[symbol].push(id);
         }
-        if let Some(node) = reference.node {
+        if let Some(node) = node {
             self.data.js_nodes[node.index()].reference.get_or_insert(id);
         }
-        let slot = reference.snippet.map_or(0, |snippet| snippet.index() + 1);
+        let slot = snippet.map_or(0, |snippet| snippet.index() + 1);
         if self.data.references_by_snippet.len() <= slot {
             self.data
                 .references_by_snippet
                 .resize_with(slot + 1, Vec::new);
         }
         self.data.references_by_snippet[slot].push(id);
-        self.data.references.push(reference);
         id
     }
 

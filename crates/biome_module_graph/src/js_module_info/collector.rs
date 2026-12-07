@@ -90,6 +90,9 @@ pub(super) struct JsModuleInfoCollector {
     /// (static string literals only).
     pub(super) referenced_classes: Vec<CssClassReference>,
 
+    /// Values of the module's directives, without quotes, in source order.
+    pub(super) directives: Box<[TokenText]>,
+
     /// Scope that the exports being visited declare names in: the global
     /// scope, or the scope of the `declare module "name"` block that
     /// contains them.
@@ -194,6 +197,7 @@ impl JsModuleInfoCollector {
             diagnostics: Vec::new(),
             inference_mode: TypeInferenceMode::Disabled,
             referenced_classes: Vec::new(),
+            directives: Box::default(),
             export_scope,
             ambient_modules: Box::default(),
         }
@@ -1127,6 +1131,7 @@ impl JsModuleInfo {
             infer_types: collector.inference_mode != TypeInferenceMode::Disabled,
             flow,
             referenced_classes: collector.referenced_classes,
+            directives: collector.directives,
             ambient_modules: collector.ambient_modules,
         }))
     }

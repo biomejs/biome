@@ -542,6 +542,7 @@ impl Walker<'_> {
             path: usage.path[skip + 1..].into(),
             path_open: usage.path_open,
             access: usage.access,
+            type_only: false,
             call_args: usage.call_args,
             resolution,
             node: Some(node_id),
@@ -609,6 +610,7 @@ impl Walker<'_> {
             path: Box::default(),
             path_open: false,
             access: Access::Call,
+            type_only: false,
             call_args: Some(arguments.len().saturating_sub(1) as u8),
             resolution,
             node: Some(node),
@@ -638,6 +640,7 @@ impl Walker<'_> {
             path: Box::default(),
             path_open: false,
             access: Access::Read,
+            type_only: false,
             call_args: None,
             resolution,
             node: Some(node_id),
@@ -837,6 +840,7 @@ pub(crate) fn collect_template_references(
     for (snippet, id) in snippets.iter().zip(ids) {
         let host = builder.data.snippets[id.index()].host;
         let mut is_model_value = false;
+        let mut has_event_parameter = false;
         // The scope whose slot parameters the snippet cannot see.
         let mut slot_owner = None;
         let scope = match host {
@@ -846,8 +850,12 @@ pub(crate) fn collect_template_references(
             }
             SnippetHost::DirectiveValue(attr) => {
                 let attr = &builder.data.attrs[attr.index()];
-                let kind = match attr.name {
-                    AttrName::Directive { kind, .. } => Some(kind),
+                let kind = match &attr.name {
+                    AttrName::Directive { kind, arg, .. } => {
+                        has_event_parameter =
+                            *kind == DirectiveKind::On && !matches!(arg, DirectiveArg::None);
+                        Some(*kind)
+                    }
                     AttrName::Plain(_) => None,
                 };
                 is_model_value = kind == Some(DirectiveKind::Model);
@@ -916,18 +924,18 @@ pub(crate) fn collect_template_references(
                 usage.access = Access::Write;
             }
 
-            let found = lookup(&walker.builder.data, scope, name.text(), slot_owner);
+            let found = (name.text() != "$event" || has_event_parameter)
+                .then(|| lookup(&walker.builder.data, scope, name.text(), slot_owner))
+                .flatten();
+            let type_only = AnyJsIdentifierReference::cast_ref(&node)
+                .is_some_and(|reference| reference.is_only_type());
             let resolution = match found {
                 Some(symbol) => Resolution::Symbol(symbol),
                 None if is_template_global(name.text()) => Resolution::Global,
                 // A type, as in `$event.target as HTMLInputElement`, can be
                 // declared by the TypeScript libraries, which the model does
                 // not read.
-                None if AnyJsIdentifierReference::cast_ref(&node)
-                    .is_some_and(|reference| reference.is_only_type()) =>
-                {
-                    Resolution::Unknowable
-                }
+                None if type_only => Resolution::Unknowable,
                 None if walker.builder.is_open(scopes.component, Namespace::Binding) => {
                     Resolution::Unknowable
                 }
@@ -945,6 +953,7 @@ pub(crate) fn collect_template_references(
                 path: usage.path.clone().into_boxed_slice(),
                 path_open: usage.path_open,
                 access: usage.access,
+                type_only,
                 call_args: usage.call_args,
                 resolution,
                 node: Some(node_id),
@@ -1059,7 +1068,7 @@ pub(crate) fn collect_script_references(
             .symbols
             .iter()
             .position(|symbol| symbol.range == range && symbol.namespace == Namespace::Binding)
-            .map(SymbolId::new);
+            .map(|index| walker.builder.data.symbols.id(index));
         for reference in input.js.as_binding(&binding).all_references() {
             let node = reference.syntax();
             let usage = usage_of(&chain_start(&node));
@@ -1085,6 +1094,7 @@ pub(crate) fn collect_script_references(
                         path: usage.path.clone().into_boxed_slice(),
                         path_open: usage.path_open,
                         access: usage.access,
+                        type_only: false,
                         call_args: usage.call_args,
                         resolution: Resolution::Symbol(target),
                         node: Some(node_id),
@@ -1153,6 +1163,7 @@ pub(crate) fn collect_script_references(
             path: option_name.path,
             path_open: false,
             access: option_name.access,
+            type_only: false,
             call_args: None,
             resolution,
             node: Some(option_name.node),
@@ -1272,7 +1283,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
     };
     let component = scopes.component;
     for index in 0..builder.data.elements.len() {
-        let element = ElementId::new(index);
+        let element = builder.data.elements.id(index);
         let data = &builder.data.elements[index];
         if data.parent.is_none() || !template.contains_range(data.range) {
             continue;
@@ -1300,6 +1311,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                 path: Box::default(),
                 path_open: false,
                 access: Access::Read,
+                type_only: false,
                 call_args: None,
                 resolution,
                 node: None,
@@ -1333,6 +1345,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         path: Box::default(),
                         path_open: false,
                         access: Access::Read,
+                        type_only: false,
                         call_args: None,
                         resolution,
                         node: None,
@@ -1342,7 +1355,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
         }
 
         for attr_index in attrs {
-            let attr = AttrId(attr_index);
+            let attr = builder.data.attrs.id(attr_index as usize);
             let data = &builder.data.attrs[attr.index()];
             match &data.name {
                 AttrName::Directive {
@@ -1369,6 +1382,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         path: Box::default(),
                         path_open: false,
                         access: Access::Read,
+                        type_only: false,
                         call_args: None,
                         resolution,
                         node: None,
@@ -1401,6 +1415,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                             path: Box::default(),
                             path_open: false,
                             access: Access::Read,
+                            type_only: false,
                             call_args: None,
                             resolution,
                             node: None,

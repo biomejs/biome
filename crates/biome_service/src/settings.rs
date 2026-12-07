@@ -265,6 +265,12 @@ impl Settings {
         self.source.as_ref().map(|source| source.resolve())
     }
 
+    /// Returns the files that these settings reference by path, and that Biome
+    /// reads to analyze other files.
+    pub(crate) fn referenced_files(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.tailwind.stylesheet().into_iter()
+    }
+
     pub fn source_path(&self) -> Option<Utf8PathBuf> {
         self.source.as_ref()?.source_path()
     }
@@ -743,6 +749,24 @@ impl Settings {
             !feature_includes_files.is_file_included(path)
         }
     }
+
+    /// Returns whether `feature` ignores the file at `path`, matching the file
+    /// itself and each of its directories below `project_path`.
+    pub fn is_file_ignored_for_feature(
+        &self,
+        path: &Utf8Path,
+        project_path: &Utf8Path,
+        feature: FeatureKind,
+    ) -> bool {
+        self.is_path_ignored_for_feature(path, false, feature)
+            || path
+                .ancestors()
+                .skip(1)
+                .take_while(|ancestor| {
+                    *ancestor != project_path && ancestor.starts_with(project_path)
+                })
+                .any(|ancestor| self.is_path_ignored_for_feature(ancestor, true, feature))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -764,9 +788,11 @@ impl ModuleGraphResolutionKind {
 impl From<&ScanKind> for ModuleGraphResolutionKind {
     fn from(value: &ScanKind) -> Self {
         match value {
-            ScanKind::NoScanner | ScanKind::KnownFiles | ScanKind::TargetedKnownFiles { .. } => {
-                Self::None
-            }
+            ScanKind::NoScanner
+            | ScanKind::KnownFiles
+            | ScanKind::TargetedKnownFiles { .. }
+            | ScanKind::ReferencedFiles
+            | ScanKind::TargetedReferencedFiles { .. } => Self::None,
             ScanKind::Project => Self::Modules,
             ScanKind::TypeAware => Self::ModulesAndTypes,
         }

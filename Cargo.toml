@@ -28,7 +28,6 @@ biome_aria                   = { path = "./crates/biome_aria", version = "0.7.3"
 biome_aria_metadata          = { path = "./crates/biome_aria_metadata", version = "0.7.3" }
 biome_astro_semantic         = { path = "./crates/biome_astro_semantic" }
 biome_embeds                 = { path = "./crates/biome_embeds" }
-biome_cli                    = { path = "./crates/biome_cli" }
 biome_configuration          = { path = "./crates/biome_configuration" }
 biome_configuration_macros   = { path = "./crates/biome_configuration_macros" }
 biome_console                = { path = "./crates/biome_console", version = "0.7.3" }
@@ -107,6 +106,7 @@ biome_rowan                  = { path = "./crates/biome_rowan", version = "0.7.3
 biome_rule_options           = { path = "./crates/biome_rule_options", version = "0.7.3" }
 biome_ruledoc                = { path = "./crates/biome_ruledoc" }
 biome_ruledoc_utils          = { path = "./crates/biome_ruledoc_utils" }
+biome_semantic               = { path = "./crates/biome_semantic" }
 biome_service                = { path = "./crates/biome_service" }
 biome_string_case            = { path = "./crates/biome_string_case", version = "0.7.3" }
 biome_suppression            = { path = "./crates/biome_suppression", version = "0.7.3" }
@@ -203,7 +203,7 @@ schemars                     = { version = "1.2.3", features = ["indexmap2", "sm
 self_update                  = { version = "1.3.3", default-features = false }
 serde                        = { version = "1.0.229", features = ["derive"] }
 serde-wasm-bindgen           = "0.6.5"
-serde_json                   = "1.0.154"
+serde_json                   = "1.0.157"
 serde_test                   = "=1.0.177"
 serde_yaml                   = "0.9.34"
 serial_test                  = "4.0.1"

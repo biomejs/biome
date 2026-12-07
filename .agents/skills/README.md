@@ -36,6 +36,10 @@ Project-wide standards — no emojis, the evidence rule, dev-dependency rules, t
 6. Do not restate universal rules from `AGENTS.md` or procedures already maintained in another skill.
 7. Add a row to the catalog above.
 
+## Evals
+
+A skill with an `evals/` directory has behavior tests. Run them when the skill changes, as described in [`.agents/evals/README.md`](../evals/README.md).
+
 ## Resources
 
 - Agent guidelines: [`AGENTS.md`](../../AGENTS.md)

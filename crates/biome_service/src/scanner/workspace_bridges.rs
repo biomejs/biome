@@ -53,6 +53,13 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
         ancestors_checked: bool,
     ) -> Result<bool, WorkspaceError>;
 
+    /// Returns the files that the configuration of the project with the given
+    /// `project_key` references, without duplicates.
+    ///
+    /// The result follows the settings that the workspace currently holds, so
+    /// it is complete only once the configuration files are loaded.
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf>;
+
     /// Returns whether the given `path` has been indexed.
     fn is_indexed(&self, path: &Utf8Path) -> bool;
 
