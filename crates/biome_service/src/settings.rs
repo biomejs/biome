@@ -704,6 +704,24 @@ impl Settings {
             !feature_includes_files.is_file_included(path)
         }
     }
+
+    /// Returns whether `feature` ignores the file at `path`, matching the file
+    /// itself and each of its directories below `project_path`.
+    pub fn is_file_ignored_for_feature(
+        &self,
+        path: &Utf8Path,
+        project_path: &Utf8Path,
+        feature: FeatureKind,
+    ) -> bool {
+        self.is_path_ignored_for_feature(path, false, feature)
+            || path
+                .ancestors()
+                .skip(1)
+                .take_while(|ancestor| {
+                    *ancestor != project_path && ancestor.starts_with(project_path)
+                })
+                .any(|ancestor| self.is_path_ignored_for_feature(ancestor, true, feature))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

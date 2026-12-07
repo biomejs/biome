@@ -1,0 +1,42 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome check folder/file.md
+```
+
+## `biome.json`
+
+```json
+{
+  "formatter": {
+    "includes": ["**", "!**/folder"]
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
+  }
+}
+```
+
+## `folder/file.md`
+
+```md
+---
+title:    Title
+tags: [   a, b ]
+---
+
+#   Heading
+
+```
+
+# Emitted Messages
+
+```block
+Checked 1 file in <TIME>. No fixes applied.
+```
