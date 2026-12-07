@@ -1,4 +1,5 @@
 use super::model::*;
+use biome_js_syntax::unescape_js_identifier;
 use biome_rowan::{RawSyntaxKind, Text, TextRange, TextSize, TokenText};
 use rustc_hash::FxHashMap;
 
@@ -131,7 +132,10 @@ impl ModelBuilder {
             match reference.resolution {
                 Resolution::Symbol(symbol) => self.data.uses[symbol].push(id),
                 Resolution::Unknowable => {
-                    let name = reference.name.text();
+                    // Lookups use the decoded name, so `foo` must be
+                    // indexed as `foo`.
+                    let name = unescape_js_identifier(reference.name.text());
+                    let name = name.as_ref();
                     self.data.unknowable_names.insert(name.into());
                     if let Some(store) = name.strip_prefix('$') {
                         self.data.unknowable_names.insert(store.into());

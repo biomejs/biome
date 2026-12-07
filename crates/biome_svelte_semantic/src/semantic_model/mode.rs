@@ -11,8 +11,9 @@ use super::model::*;
 use super::snippets::SvelteSnippet;
 use biome_js_semantic::SVELTE_RUNES;
 use biome_js_syntax::{
-    AnyJsFunctionBoundary, AnyJsIdentifierReference, AnyJsModuleItem, AnyJsRoot, AnyJsStatement,
-    JsAwaitExpression, JsExport, JsForOfStatement, JsSyntaxNode, JsVariableDeclaration,
+    AnyJsDeclarationClause, AnyJsExportClause, AnyJsFunctionBoundary, AnyJsIdentifierReference,
+    AnyJsModuleItem, AnyJsRoot, AnyJsStatement, JsAwaitExpression, JsComputedMemberName, JsExport,
+    JsForOfStatement, JsSyntaxNode,
 };
 use biome_rowan::{AstNode, WalkEvent};
 
@@ -105,33 +106,41 @@ fn snippet_mode(snippet: &SvelteSnippet, host: SnippetHost, is_instance: bool) -
     mode
 }
 
+/// Returns whether `export` declares mutable variables, as `export let a` does.
 fn exports_let(export: &JsExport) -> bool {
-    export
-        .syntax()
-        .descendants()
-        .find_map(JsVariableDeclaration::cast)
-        .is_some_and(|declaration| {
-            !declaration.is_const()
-                && declaration
-                    .syntax()
-                    .ancestors()
-                    .skip(1)
-                    .take_while(|ancestor| ancestor != export.syntax())
-                    .all(|ancestor| !AnyJsFunctionBoundary::can_cast(ancestor.kind()))
-        })
+    matches!(
+        export.export_clause(),
+        Ok(AnyJsExportClause::AnyJsDeclarationClause(
+            AnyJsDeclarationClause::JsVariableDeclarationClause(clause)
+        )) if clause.declaration().is_ok_and(|declaration| !declaration.is_const())
+    )
 }
 
 /// Returns whether `root` contains an `await` outside every function.
 fn has_top_level_await(root: &JsSyntaxNode) -> bool {
-    root.descendants().any(|node| {
-        let is_await = JsAwaitExpression::can_cast(node.kind())
+    let mut events = root.preorder();
+    while let Some(event) = events.next() {
+        let WalkEvent::Enter(node) = event else {
+            continue;
+        };
+        if JsAwaitExpression::can_cast(node.kind())
             || JsForOfStatement::cast_ref(&node)
-                .is_some_and(|statement| statement.await_token().is_some());
-        is_await
-            && node
-                .ancestors()
-                .skip(1)
-                .take_while(|ancestor| ancestor != root)
-                .all(|ancestor| !AnyJsFunctionBoundary::can_cast(ancestor.kind()))
-    })
+                .is_some_and(|statement| statement.await_token().is_some())
+        {
+            return true;
+        }
+        if AnyJsFunctionBoundary::can_cast(node.kind()) {
+            events.skip_subtree();
+            // A computed name, as in `{ [await key]() {} }`, runs where the
+            // method is defined.
+            if node
+                .children()
+                .find(|child| JsComputedMemberName::can_cast(child.kind()))
+                .is_some_and(|name| has_top_level_await(&name))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }

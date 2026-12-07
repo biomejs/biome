@@ -13,7 +13,8 @@ pub struct SvelteSnippet<'a> {
     pub source: JsFileSource,
     /// The snippet content in host-document coordinates.
     pub content_range: TextRange,
-    /// The host-document offset of guest coordinate zero.
+    /// The host-document offset where the guest text starts. It is the same
+    /// whether the tree's ranges start at zero or already at this offset.
     pub content_offset: TextSize,
     /// Whether parsing the guest tree produced an error diagnostic.
     pub has_errors: bool,

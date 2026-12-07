@@ -478,6 +478,31 @@ fn top_level_await_selects_runes_mode() {
         model("<script>async function load() { await fetch('/'); }</script>").mode(),
         ComponentMode::Undetermined
     );
+    assert_eq!(
+        model("<script>const handlers = { [await key()]() {} };</script>").mode(),
+        ComponentMode::Runes
+    );
+    assert_eq!(
+        model("<script>const handlers = { async load() { await fetch('/'); } };</script>").mode(),
+        ComponentMode::Undetermined
+    );
+}
+
+#[test]
+fn only_exported_mutable_variables_select_legacy_mode() {
+    assert_eq!(
+        model("<script>export namespace N { let x = 1; export const get = () => x; }</script>")
+            .mode(),
+        ComponentMode::Undetermined
+    );
+    assert_eq!(
+        model("<script>export var name;</script>").mode(),
+        ComponentMode::Legacy
+    );
+    assert_eq!(
+        model("<script>export const name = 1;</script>").mode(),
+        ComponentMode::Undetermined
+    );
 }
 
 #[test]
@@ -513,6 +538,18 @@ fn legacy_markers_select_legacy_mode_and_open_the_instance() {
                 .contains(OpenReason::LegacyMode)
         );
     }
+}
+
+#[test]
+fn unknowable_references_are_indexed_by_their_decoded_name() {
+    let model = model(
+        "<script>const fallback = 1;</script>{#await promise then { data = }}{\\u0066allback}{/await}",
+    );
+    assert_eq!(
+        resolution_of(&model, "\\u0066allback", 0),
+        Resolution::Unknowable
+    );
+    assert!(model.has_unknowable_reference_to("fallback"));
 }
 
 #[test]

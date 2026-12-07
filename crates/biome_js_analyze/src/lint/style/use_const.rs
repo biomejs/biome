@@ -260,7 +260,7 @@ fn is_initialized_by_reassignable_rune(declaration: &AnyJsVariableDeclaration) -
         let Some(AnyJsExpression::JsCallExpression(call)) = declarator
             .initializer()
             .and_then(|initializer| initializer.expression().ok())
-            .map(AnyJsExpression::omit_parentheses)
+            .and_then(AnyJsExpression::omit_type_wrappers)
         else {
             return false;
         };
