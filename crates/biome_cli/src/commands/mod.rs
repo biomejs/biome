@@ -845,15 +845,19 @@ impl BiomeCommand {
                 {
                     return Some(&ColorsArg::Off);
                 }
-                // In CI, we force colors for a better UX unless users explicitly set `--colors`.
+                // In CI, we force colors for a better UX unless users explicitly set
+                // `--colors` or `NO_COLOR` is set. Outside CI, we fall back to the
+                // normal terminal detection.
                 // In GitHub Actions, we disable colors so the auto-enabled GitHub reporter
                 // output is not corrupted by ANSI escape codes.
                 if matches!(self, Self::Ci { .. }) && cli_options.colors.is_none() {
-                    if CiProvider::from_environment(environment) == Some(CiProvider::GithubActions)
-                    {
-                        return Some(&ColorsArg::Off);
+                    match CiProvider::from_environment(environment) {
+                        Some(CiProvider::GithubActions) => return Some(&ColorsArg::Off),
+                        Some(_) if environment.var("NO_COLOR").is_none() => {
+                            return Some(&ColorsArg::Force);
+                        }
+                        _ => {}
                     }
-                    return Some(&ColorsArg::Force);
                 }
                 // Normal behaviors
                 cli_options.colors.as_ref()
@@ -1193,6 +1197,37 @@ mod tests {
     fn ci_forces_colors_outside_github_actions() {
         let command = parse(&["ci", "file.js"]);
         let environment = biome_flags::MemoryEnvironment::default().with_var("CI", "true");
+
+        assert!(matches!(
+            command.get_color(&environment),
+            Some(ColorsArg::Force)
+        ));
+    }
+
+    #[test]
+    fn ci_does_not_force_colors_outside_ci() {
+        let command = parse(&["ci", "file.js"]);
+        let environment = biome_flags::MemoryEnvironment::default();
+
+        assert!(command.get_color(&environment).is_none());
+    }
+
+    #[test]
+    fn ci_does_not_force_colors_when_no_color_is_set() {
+        let command = parse(&["ci", "file.js"]);
+        let environment = biome_flags::MemoryEnvironment::default()
+            .with_var("CI", "true")
+            .with_var("NO_COLOR", "1");
+
+        assert!(command.get_color(&environment).is_none());
+    }
+
+    #[test]
+    fn explicit_colors_win_when_no_color_is_set() {
+        let command = parse(&["ci", "--colors=force", "file.js"]);
+        let environment = biome_flags::MemoryEnvironment::default()
+            .with_var("CI", "true")
+            .with_var("NO_COLOR", "1");
 
         assert!(matches!(
             command.get_color(&environment),
