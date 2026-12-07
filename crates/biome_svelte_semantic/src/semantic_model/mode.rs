@@ -118,7 +118,11 @@ fn exports_let(export: &JsExport) -> bool {
 
 /// Returns whether `root` contains an `await` outside every function.
 fn has_top_level_await(root: &JsSyntaxNode) -> bool {
-    let mut events = root.preorder();
+    let mut events = root.preorder_of_kinds(
+        JsAwaitExpression::KIND_SET
+            .union(JsForOfStatement::KIND_SET)
+            .union(AnyJsFunctionBoundary::KIND_SET),
+    );
     while let Some(event) = events.next() {
         let WalkEvent::Enter(node) = event else {
             continue;
