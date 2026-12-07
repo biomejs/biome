@@ -1120,6 +1120,94 @@ fn fs_error_dereferenced_symlink() {
     ));
 }
 
+fn check_ignored_dereferenced_symlink(test_name: &str, files: &[(&str, &str)], link: &str) {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join(format!("check_{test_name}"));
+
+    let _ = remove_dir_all(&root_path);
+    create_dir_all(&root_path).unwrap();
+    for (path, content) in files {
+        let path = root_path.join(path);
+        create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    std::fs::write(root_path.join("file.js"), "statement();\n").unwrap();
+
+    #[cfg(target_family = "unix")]
+    {
+        symlink(root_path.join("null"), root_path.join(link)).unwrap();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        check_windows_symlink!(symlink_file(root_path.join("null"), root_path.join(link)));
+    }
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(["check", "--error-on-warnings", root_path.as_ref()].as_slice()),
+    );
+
+    remove_dir_all(root_path).unwrap();
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        test_name,
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn force_ignored_dereferenced_symlink() {
+    check_ignored_dereferenced_symlink(
+        "force_ignored_dereferenced_symlink",
+        &[(
+            "biome.json",
+            "{\n\t\"files\": { \"includes\": [\"**\", \"!!broken_symlink\"] }\n}\n",
+        )],
+        "broken_symlink",
+    );
+}
+
+#[test]
+fn vcs_ignored_dereferenced_symlink() {
+    check_ignored_dereferenced_symlink(
+        "vcs_ignored_dereferenced_symlink",
+        &[
+            (
+                "biome.json",
+                "{\n\t\"vcs\": { \"enabled\": true, \"clientKind\": \"git\", \"useIgnoreFile\": true }\n}\n",
+            ),
+            (".gitignore", "broken_symlink\n"),
+        ],
+        "broken_symlink",
+    );
+}
+
+#[test]
+fn nested_config_ignored_dereferenced_symlink() {
+    check_ignored_dereferenced_symlink(
+        "nested_config_ignored_dereferenced_symlink",
+        &[
+            ("biome.json", "{}\n"),
+            (
+                "pkg/biome.json",
+                "{\n\t\"root\": false,\n\t\"files\": { \"includes\": [\"**\", \"!!broken_symlink\"] }\n}\n",
+            ),
+        ],
+        "pkg/broken_symlink",
+    );
+}
+
 #[test]
 fn fs_error_infinite_symlink_expansion_to_dirs() {
     let fs = MemoryFileSystem::default();

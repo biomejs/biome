@@ -3,7 +3,7 @@ use crate::runner::collector::Collector;
 use crate::runner::execution::Execution;
 use crate::runner::handler::Handler;
 use crate::runner::process_file::{ChangedFile, Message, MessageStat, ProcessFile};
-use biome_diagnostics::{Error, Severity};
+use biome_diagnostics::{Error, Resource, Severity, category};
 use biome_fs::{BiomePath, FileSystem, PathInterner, PathKind, TraversalContext, TraversalScope};
 use biome_service::Workspace;
 use biome_service::projects::ProjectKey;
@@ -297,6 +297,20 @@ where
         }
     }
 
+    // The project scan has finished by now, so the ignore settings are complete.
+    fn is_ignored_broken_symlink(&self, diagnostic: &Error) -> bool {
+        if diagnostic.category() != Some(category!("fs/dereferencedSymlink")) {
+            return false;
+        }
+        let Some(Resource::File(path)) = diagnostic.location().resource else {
+            return false;
+        };
+        let path_kind = PathKind::Directory { is_symlink: true };
+        !self
+            .handler
+            .can_handle(&BiomePath::new(path), path_kind, false, self)
+    }
+
     fn take_changed_files(&self) -> Vec<ChangedFile> {
         std::mem::take(&mut *self.changed_files.lock().unwrap())
     }
@@ -316,6 +330,9 @@ where
     }
 
     fn push_diagnostic(&self, diagnostic: Error) {
+        if self.is_ignored_broken_symlink(&diagnostic) {
+            return;
+        }
         let is_traversal_error = diagnostic.severity() >= Severity::Error;
         self.push_message(Message::Error {
             diagnostic,
