@@ -3240,10 +3240,10 @@ fn classify_blank_line(
         }
 
         // If next non-blank line starts a new list item, this is a blank line between items.
-        let next_is_bullet = at_bullet_list_item_with_base_indent(p, marker_indent);
-        let next_is_ordered = at_order_list_item_with_base_indent(p, marker_indent);
-        if indent <= marker_indent + MAX_BLOCK_PREFIX_INDENT && (next_is_bullet || next_is_ordered)
-        {
+        let base_indent = enclosing_list_content_indent(p, marker_indent);
+        let next_is_bullet = at_bullet_list_item_with_base_indent(p, base_indent);
+        let next_is_ordered = at_order_list_item_with_base_indent(p, base_indent);
+        if next_is_bullet || next_is_ordered {
             // Per CommonMark §5.3, a marker/type change means a new list starts.
             // The blank line is a list boundary, not an item boundary — don't
             // count it toward looseness of the current list.
