@@ -147,7 +147,3 @@ impl ModelBuilder {
         AstroSemanticModel::new(self.data)
     }
 }
-
-pub(crate) fn to_host(range: TextRange, offset: TextSize) -> TextRange {
-    range + offset
-}

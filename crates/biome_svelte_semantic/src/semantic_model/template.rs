@@ -489,14 +489,15 @@ impl TemplateVisitor<'_> {
         self.builder
             .open(branch, Namespace::Value, OpenReason::Unparsed);
         let start = token.text_trimmed_range().start();
+        let pattern = token.token_text_trimmed();
         for (offset, word) in identifier_words(text) {
-            let range = TextRange::at(
-                start + TextSize::from(offset),
+            let relative = TextRange::at(
+                TextSize::from(offset),
                 TextSize::from(word.len() as u32),
             );
             self.template.markup_refs.push(MarkupRef {
-                name: super::builder::synthetic_name(word),
-                range,
+                name: pattern.clone().slice(relative),
+                range: relative + start,
                 site: RefSite::Pattern,
                 access: Access::Read,
                 scope: branch,

@@ -1,4 +1,4 @@
-use super::builder::{ModelBuilder, NewSymbol, to_host};
+use super::builder::{ModelBuilder, NewSymbol};
 use super::model::*;
 use super::snippets::AstroSnippet;
 use biome_js_semantic::{Binding, JsDeclarationKind};
@@ -37,14 +37,14 @@ pub(crate) fn collect_module_bindings(
                 continue;
             }
             seen.push(local_range);
-            let range = to_host(local_range, snippet.range_offset());
+            let range = local_range + snippet.range_offset();
             let declaration = syntax
                 .ancestors()
                 .find(|ancestor| {
                     AnyJsStatement::can_cast(ancestor.kind()) || JsImport::can_cast(ancestor.kind())
                 })
                 .map_or(range, |node| {
-                    to_host(node.text_trimmed_range(), snippet.range_offset())
+                    node.text_trimmed_range() + snippet.range_offset()
                 });
             let capabilities = binding_capabilities(&binding);
             let symbol = builder.add_symbol(NewSymbol {
@@ -102,7 +102,7 @@ fn collect_bound_references(
             continue;
         }
         builder.add_reference(ReferenceData {
-            range: to_host(token.text_trimmed_range(), snippet.range_offset()),
+            range: token.text_trimmed_range() + snippet.range_offset(),
             name: token.token_text_trimmed().into(),
             snippet: Some(snippet_id),
             site: RefSite::Identifier,
@@ -171,7 +171,7 @@ pub(crate) fn collect_free_references(
             }
         };
         builder.add_reference(ReferenceData {
-            range: to_host(token.text_trimmed_range(), snippet.range_offset()),
+            range: token.text_trimmed_range() + snippet.range_offset(),
             name: name.into(),
             snippet: Some(snippet_id),
             site: RefSite::Identifier,

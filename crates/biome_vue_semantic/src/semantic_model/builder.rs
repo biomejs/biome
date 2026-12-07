@@ -153,7 +153,7 @@ impl ModelBuilder {
         let node = self.add_js_node(snippet, definition);
         let pushed = self.data.components.push(ComponentData {
             kind,
-            definition: to_host(definition.text_trimmed_range(), offset),
+            definition: definition.text_trimmed_range() + offset,
             node,
             snippet,
             has_template: false,
@@ -313,9 +313,4 @@ impl ModelBuilder {
     pub(crate) fn finish(self) -> VueSemanticModel {
         VueSemanticModel::new(self.data)
     }
-}
-
-/// Converts a range of a snippet's tree to the host document.
-pub(crate) fn to_host(range: TextRange, offset: TextSize) -> TextRange {
-    range + offset
 }

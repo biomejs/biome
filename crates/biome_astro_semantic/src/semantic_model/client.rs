@@ -1,4 +1,4 @@
-use super::builder::{ModelBuilder, NewSymbol, to_host};
+use super::builder::{ModelBuilder, NewSymbol};
 use super::define_vars::analyze_define_vars;
 use super::javascript::{collect_free_references, collect_module_bindings};
 use super::model::*;
@@ -155,8 +155,8 @@ fn collect_define_vars(
         builder.open(scope, Namespace::Value, reason);
     }
     for variable in result.variables {
-        let range = to_host(variable.range, snippet.range_offset());
-        let declaration = to_host(variable.declaration, snippet.range_offset());
+        let range = variable.range + snippet.range_offset();
+        let declaration = variable.declaration + snippet.range_offset();
         let existing = builder.data.scopes[scope]
             .symbols
             .iter()

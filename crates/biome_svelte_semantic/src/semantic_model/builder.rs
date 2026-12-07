@@ -1,6 +1,6 @@
 use super::model::*;
 use biome_js_syntax::unescape_js_identifier;
-use biome_rowan::{RawSyntaxKind, Text, TextRange, TextSize, TokenText};
+use biome_rowan::{Text, TextRange, TextSize, TokenText};
 use rustc_hash::FxHashMap;
 
 #[derive(Default)]
@@ -155,8 +155,4 @@ impl ModelBuilder {
         }
         SvelteSemanticModel::new(self.data)
     }
-}
-
-pub(crate) fn synthetic_name(text: &str) -> TokenText {
-    TokenText::new_raw(RawSyntaxKind(0), text)
 }

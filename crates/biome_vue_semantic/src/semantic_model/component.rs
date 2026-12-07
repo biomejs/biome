@@ -7,7 +7,7 @@
 //! This pass reads each of those forms once, so that consumers of the model
 //! never have to.
 
-use super::builder::{ModelBuilder, NewSymbol, OptionName, Role, to_host};
+use super::builder::{ModelBuilder, NewSymbol, OptionName, Role};
 use super::model::*;
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
@@ -182,7 +182,7 @@ impl Collector<'_, '_> {
     }
 
     fn host(&self, range: TextRange) -> TextRange {
-        to_host(range, self.input.offset)
+        range + self.input.offset
     }
 
     /// Returns `true` when the tree imports from `vue` or uses the `Vue`
