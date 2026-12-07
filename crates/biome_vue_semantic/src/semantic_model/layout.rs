@@ -4,7 +4,7 @@
 //! This pass looks at the HTML tree only. Directive values are JavaScript and
 //! are attached to their attributes by the snippet pass.
 
-use super::builder::{ModelBuilder, synthetic_name};
+use super::builder::ModelBuilder;
 use super::model::*;
 use biome_html_syntax::{
     AnyHtmlAttribute, AnyHtmlAttributeInitializer, AnyHtmlContent, AnyHtmlElement, AnyHtmlTagName,
@@ -12,7 +12,7 @@ use biome_html_syntax::{
     HtmlElementList, HtmlRoot, HtmlSyntaxKind, HtmlSyntaxNode, VueDirectiveArgument,
     VueModifierList, VueVForIdentifierBinding, VueVForValue,
 };
-use biome_rowan::{AstNode, AstNodeList, TextRange, TextSize, TokenText};
+use biome_rowan::{AstNode, AstNodeList, Text, TextRange, TextSize, TokenText};
 
 /// A `v-for` directive, whose variables the host parser reads itself.
 pub(crate) struct VFor {
@@ -203,7 +203,8 @@ fn visit_tag(
     }
     .or_else(|| tag.name.token_text_trimmed())
     .filter(|name| name.text() == tag_text)
-    .unwrap_or_else(|| synthetic_name(&tag_text));
+    // A member name such as `Card.Header` spans several tokens.
+    .map_or_else(|| Text::new_owned(tag_text.as_str().into()), Text::from);
     // Known tags such as `annotation-xml` are native even though they contain a `-`.
     let is_component = tag
         .name
@@ -409,7 +410,7 @@ fn visit_attribute(
 
 /// The parts of a directive, for both the long and the short forms.
 struct DirectiveParts {
-    name: TokenText,
+    name: Text,
     arg: DirectiveArg,
     modifiers: Box<[TokenText]>,
     shorthand: bool,
@@ -420,7 +421,7 @@ impl DirectiveParts {
     fn from_directive(directive: &AnyVueDirective) -> Option<Self> {
         Some(match directive {
             AnyVueDirective::VueDirective(directive) => Self {
-                name: directive.name_token().ok()?.token_text_trimmed(),
+                name: directive.name_token().ok()?.token_text_trimmed().into(),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| wrapped_argument(&arg)),
@@ -429,7 +430,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVBindShorthandDirective(directive) => Self {
-                name: synthetic_name("v-bind"),
+                name: Text::new_static("v-bind"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| wrapped_argument(&arg)),
@@ -438,7 +439,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVOnShorthandDirective(directive) => Self {
-                name: synthetic_name("v-on"),
+                name: Text::new_static("v-on"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| argument(&arg)),
@@ -447,7 +448,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVSlotShorthandDirective(directive) => Self {
-                name: synthetic_name("v-slot"),
+                name: Text::new_static("v-slot"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| argument(&arg)),

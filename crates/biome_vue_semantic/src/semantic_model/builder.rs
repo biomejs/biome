@@ -4,7 +4,7 @@ use super::model::*;
 use super::nodes::{HtmlNodeId, JsNodeId};
 use biome_html_syntax::HtmlSyntaxNode;
 use biome_js_syntax::{JsLanguage, JsSyntaxNode};
-use biome_rowan::{RawSyntaxKind, SyntaxNodePtr, TextRange, TextSize, TokenText};
+use biome_rowan::{SyntaxNodePtr, Text, TextRange, TextSize, TokenText};
 use rustc_hash::FxHashMap;
 
 /// What a script-level JavaScript binding stands for in a component.
@@ -52,7 +52,7 @@ pub(crate) struct OptionName {
 
 /// Everything needed to describe a new symbol.
 pub(crate) struct NewSymbol {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) range: TextRange,
     pub(crate) declaration: TextRange,
     pub(crate) snippet: Option<SnippetId>,
@@ -313,11 +313,6 @@ impl ModelBuilder {
     pub(crate) fn finish(self) -> VueSemanticModel {
         VueSemanticModel::new(self.data)
     }
-}
-
-/// Creates token text for a name that is not written as a single token.
-pub(crate) fn synthetic_name(text: &str) -> TokenText {
-    TokenText::new_raw(RawSyntaxKind(0), text)
 }
 
 /// Converts a range of a snippet's tree to the host document.

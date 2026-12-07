@@ -48,7 +48,7 @@ pub(crate) fn collect_module_bindings(
                 });
             let capabilities = binding_capabilities(&binding);
             let symbol = builder.add_symbol(NewSymbol {
-                name,
+                name: name.into(),
                 semantic_name,
                 range,
                 declaration,
@@ -103,7 +103,7 @@ fn collect_bound_references(
         }
         builder.add_reference(ReferenceData {
             range: to_host(token.text_trimmed_range(), snippet.range_offset()),
-            name: token.token_text_trimmed(),
+            name: token.token_text_trimmed().into(),
             snippet: Some(snippet_id),
             site: RefSite::Identifier,
             namespace,
@@ -172,7 +172,7 @@ pub(crate) fn collect_free_references(
         };
         builder.add_reference(ReferenceData {
             range: to_host(token.text_trimmed_range(), snippet.range_offset()),
-            name,
+            name: name.into(),
             snippet: Some(snippet_id),
             site: RefSite::Identifier,
             namespace,

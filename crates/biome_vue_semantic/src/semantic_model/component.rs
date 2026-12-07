@@ -7,7 +7,7 @@
 //! This pass reads each of those forms once, so that consumers of the model
 //! never have to.
 
-use super::builder::{ModelBuilder, NewSymbol, OptionName, Role, synthetic_name, to_host};
+use super::builder::{ModelBuilder, NewSymbol, OptionName, Role, to_host};
 use super::model::*;
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
@@ -25,7 +25,7 @@ use biome_js_syntax::{
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
-    AstNode, AstNodeList, AstSeparatedList, SyntaxKindSet, TextRange, TextSize, TokenText,
+    AstNode, AstNodeList, AstSeparatedList, SyntaxKindSet, Text, TextRange, TextSize, TokenText,
     WalkEvent,
 };
 
@@ -506,7 +506,7 @@ impl Collector<'_, '_> {
                 let node = self.builder.add_js_node(self.input.snippet, &declaration);
                 let name_node = self.builder.add_js_node(self.input.snippet, &syntax);
                 let id = self.builder.add_symbol(NewSymbol {
-                    name: name_token.token_text_trimmed(),
+                    name: name_token.token_text_trimmed().into(),
                     range,
                     declaration: self.host(declaration.text_trimmed_range()),
                     snippet: self.input.snippet,
@@ -657,7 +657,7 @@ impl Collector<'_, '_> {
     fn add_instance_symbol(
         &mut self,
         component: ComponentId,
-        name: TokenText,
+        name: impl Into<Text>,
         range: Option<TextRange>,
         declaration: &JsSyntaxNode,
         namespace: Namespace,
@@ -667,7 +667,7 @@ impl Collector<'_, '_> {
         let node = self.builder.add_js_node(self.input.snippet, declaration);
         let declaration = self.host(declaration.text_trimmed_range());
         self.builder.add_symbol(NewSymbol {
-            name,
+            name: name.into(),
             range: range.map_or(declaration, |range| self.host(range)),
             declaration,
             snippet: self.input.snippet,
@@ -1617,7 +1617,7 @@ impl Collector<'_, '_> {
             let name_node = member_name_node(&member);
             if let Some(name_node) = &name_node {
                 // `'user.name'` watches the member `name` of `user`.
-                let mut segments = name.text().split('.').map(synthetic_name);
+                let mut segments = name.split('.');
                 if let Some(first) = segments.next() {
                     self.add_option_name(
                         component,
@@ -2019,7 +2019,7 @@ impl Collector<'_, '_> {
         if let Some((_, hook)) = LIFECYCLE_FUNCTIONS.iter().find(|(name, _)| *name == callee) {
             self.add_instance_symbol(
                 component,
-                synthetic_name(hook),
+                Text::new_static(hook),
                 Some(callee_token.text_trimmed_range()),
                 call.syntax(),
                 Namespace::Option,
@@ -2094,14 +2094,16 @@ impl Collector<'_, '_> {
                     AnyJsLiteralExpression::JsStringLiteralExpression(literal),
                 )) => {
                     options = arguments.next();
-                    literal
-                        .inner_string_text()
-                        .ok()
-                        .map(|name| (name, Some(literal.syntax().text_trimmed_range())))
+                    literal.inner_string_text().ok().map(|name| {
+                        (
+                            Text::from(name),
+                            Some(literal.syntax().text_trimmed_range()),
+                        )
+                    })
                 }
                 _ => None,
             };
-            let (name, range) = name.unwrap_or_else(|| (synthetic_name("modelValue"), None));
+            let (name, range) = name.unwrap_or_else(|| (Text::new_static("modelValue"), None));
             let ty = first_type_argument(&call);
             let id = self.add_instance_symbol(
                 component,
@@ -2613,16 +2615,16 @@ fn member_name_node(member: &AnyJsObjectMember) -> Option<JsSyntaxNode> {
 /// substitutions, as in `` `change` ``.
 ///
 /// Parentheses around `expression` must already be removed.
-pub(crate) fn static_string_text(expression: &AnyJsExpression) -> Option<TokenText> {
+pub(crate) fn static_string_text(expression: &AnyJsExpression) -> Option<Text> {
     match expression {
         AnyJsExpression::AnyJsLiteralExpression(
             AnyJsLiteralExpression::JsStringLiteralExpression(literal),
-        ) => literal.inner_string_text().ok(),
+        ) => literal.inner_string_text().ok().map(Text::from),
         // A tagged template calls its tag, so its value is unknown.
         AnyJsExpression::JsTemplateExpression(template) if template.tag().is_none() => {
             match expression.as_static_value()? {
-                StaticValue::String(token) => Some(token.token_text_trimmed()),
-                StaticValue::EmptyString(_) => Some(synthetic_name("")),
+                StaticValue::String(token) => Some(token.token_text_trimmed().into()),
+                StaticValue::EmptyString(_) => Some(Text::new_static("")),
                 _ => None,
             }
         }
