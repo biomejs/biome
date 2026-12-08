@@ -550,6 +550,59 @@ fn lowered_constructors_preserve_explicit_collection_arguments() {
 }
 
 #[test]
+fn empty_map_reassignment_preserves_inferred_type_arguments() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        let visits = new Map<string, number>();
+        export function reset() {
+            visits = new Map();
+        }
+        export function entered(node: string) {
+            return visits.get(node) ?? 0;
+        }
+        export const count = entered("node");
+
+        let annotatedVisits: Map<string, number>;
+        export function resetAnnotatedMap() {
+            annotatedVisits = new Map();
+        }
+        export function readAnnotatedMap(node: string) {
+            return annotatedVisits.get(node) ?? 0;
+        }
+        export const annotatedCount = readAnnotatedMap("node");
+
+        let untypedVisits = new Map<string, number>();
+        export function replaceWithUntypedMap() {
+            untypedVisits = new Map<any, any>();
+        }
+        export function readUntypedMap(node: string) {
+            return untypedVisits.get(node) ?? 0;
+        }
+        export const untypedCount = readUntypedMap("node");
+    "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let inferred = infer_module_types(&db, module).unwrap();
+    for name in ["count", "annotatedCount"] {
+        let count = inferred_binding_ty_by_name(&db, module, inferred, name).unwrap();
+        let count = inferred.resolve_type(&db, count);
+        assert!(
+            is_inferred_number(&db, count),
+            "{name}: {}",
+            format_inferred_type(&db, count)
+        );
+    }
+    let untyped_count = inferred_binding_ty_by_name(&db, module, inferred, "untypedCount").unwrap();
+    assert_eq!(
+        inferred.resolve_type(&db, untyped_count),
+        InferredTypeData::AnyKeyword
+    );
+}
+
+#[test]
 fn promise_constructor_leaves_uninferred_value_type_unknown() {
     let fs = MemoryFileSystem::default();
     fs.insert(

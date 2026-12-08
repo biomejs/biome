@@ -6,16 +6,17 @@ use biome_js_semantic::{Reference, ScopeId, SemanticModel, TsBindingReference};
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsCombinedSpecifier, AnyJsDeclaration,
     AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsImportClause, JsArrowFunctionExpression,
-    JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
-    JsRestParameter, JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType,
-    TsModuleDeclaration, TsTypeParameter, inner_string_text,
+    JsAssignmentExpression, JsAssignmentOperator, JsForVariableDeclaration, JsFormalParameter,
+    JsLanguage, JsNewExpression, JsReferenceIdentifier, JsRestParameter, JsSyntaxNode,
+    JsVariableDeclaration, JsVariableDeclarator, TsInferType, TsMappedType, TsModuleDeclaration,
+    TsTypeParameter, inner_string_text,
 };
 use biome_js_type_info::{
     FunctionParameter, FunctionParameterBinding, GenericTypeParameter, RawTypeCollector,
     RawTypeData, RawTypeId, TypeData, TypeId, TypeImportQualifier, TypeMember, TypeMemberKind,
     TypeReference, TypeStore, UnionCollector, resolved::InferredLocalTypeId,
 };
-use biome_rowan::{AstNode, SyntaxKindSet, Text, TextRange, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxKindSet, Text, TextRange, TokenText};
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap;
 
@@ -38,6 +39,49 @@ fn merge_import_paths(previous: &JsImportPath, current: &mut JsImportPath) {
     {
         current.phase = previous.phase;
     }
+}
+
+fn global_map_construction(
+    expression: AnyJsExpression,
+    semantic_model: &SemanticModel,
+) -> Option<JsNewExpression> {
+    let expression = expression.omit_parentheses();
+    let construction = expression.as_js_new_expression()?;
+    let callee = construction.callee().ok()?;
+    let name = callee.as_js_identifier_expression()?.name().ok()?;
+    is_global_map(&name, semantic_model).then(|| construction.clone())
+}
+
+fn is_global_map(name: &JsReferenceIdentifier, semantic_model: &SemanticModel) -> bool {
+    name.has_name("Map") && semantic_model.binding(name).is_none()
+}
+
+fn has_typed_map_declaration(binding_node: &JsSyntaxNode, semantic_model: &SemanticModel) -> bool {
+    let Some(declaration) = binding_node.parent().and_then(JsVariableDeclarator::cast) else {
+        return false;
+    };
+    if let Some(annotation) = declaration.variable_annotation() {
+        return annotation
+            .type_annotation()
+            .ok()
+            .flatten()
+            .and_then(|annotation| annotation.ty().ok())
+            .and_then(|ty| {
+                let ty = ty.omit_parentheses();
+                let reference = ty.as_ts_reference_type()?;
+                reference.type_arguments()?;
+                reference.name().ok()
+            })
+            .is_some_and(|name| {
+                name.as_js_reference_identifier()
+                    .is_some_and(|identifier| is_global_map(identifier, semantic_model))
+            });
+    }
+    declaration
+        .initializer()
+        .and_then(|initializer| initializer.expression().ok())
+        .and_then(|expression| global_map_construction(expression, semantic_model))
+        .is_some_and(|construction| construction.type_arguments().is_some())
 }
 
 /// Responsible for collecting all the information from which to build the
@@ -497,6 +541,7 @@ impl JsModuleInfoCollector {
                         self.widen_binding_from_writable_references(
                             scope_id,
                             &binding,
+                            node,
                             &ty,
                             semantic_model,
                         )
@@ -627,10 +672,12 @@ impl JsModuleInfoCollector {
         &mut self,
         scope_id: ScopeId,
         binding: &JsBindingData,
+        binding_node: &JsSyntaxNode,
         ty: &TypeReference,
         semantic_model: &SemanticModel,
     ) -> TypeReference {
         let references = self.get_writable_references(semantic_model, binding.range);
+        let has_typed_map = has_typed_map_declaration(binding_node, semantic_model);
         let mut union_collector = UnionCollector::new();
         union_collector.add(ty.clone());
         let mut saw_widening_reference = false;
@@ -645,9 +692,26 @@ impl JsModuleInfoCollector {
             let assignment = node
                 .ancestors()
                 .skip(1)
-                .find_map(|ancestor| JsAssignmentExpression::cast_ref(&ancestor))
-                .and_then(|assignment| assignment.right().ok());
-            if let Some(right) = assignment {
+                .find_map(|ancestor| JsAssignmentExpression::cast_ref(&ancestor));
+            if let Some(assignment) = assignment
+                && let Ok(right) = assignment.right()
+            {
+                // An empty Map takes its type arguments from the assignment target.
+                // Inferring it in isolation would add Map<any, any> to the binding type.
+                if has_typed_map
+                    && matches!(assignment.operator(), Ok(JsAssignmentOperator::Assign))
+                    && assignment.left().is_ok_and(|left| left.syntax() == &node)
+                    && global_map_construction(right.clone(), semantic_model).is_some_and(
+                        |construction| {
+                            construction.type_arguments().is_none()
+                                && construction
+                                    .arguments()
+                                    .is_none_or(|arguments| arguments.args().is_empty())
+                        },
+                    )
+                {
+                    continue;
+                }
                 let data = TypeData::from_any_js_expression(self, scope_id, &right);
                 let assigned_type = self.reference_to_owned_data(data);
                 union_collector.add(assigned_type);
