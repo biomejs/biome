@@ -170,35 +170,19 @@ impl ServiceLanguage for CssLanguage {
         path: &BiomePath,
         file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
-        let mut options = CssParserOptions {
-            allow_wrong_line_comments: language
-                .allow_wrong_line_comments
-                .unwrap_or_default()
-                .into(),
-            css_modules: language
-                .css_modules_enabled
-                .map(|bool| {
-                    if bool.value() {
-                        CssModulesKind::Classic
-                    } else {
-                        CssModulesKind::None
-                    }
-                })
-                .or_else(|| {
-                    file_source.to_css_file_source().map(|files_source| {
-                        if files_source.is_vue_embedded() {
-                            CssModulesKind::Vue
-                        } else {
-                            CssModulesKind::Classic
-                        }
-                    })
-                })
-                .unwrap_or_default(),
-            tailwind_directives: language.tailwind_directives.unwrap_or_default().into(),
-        };
-
+        let mut options = base_parse_options(language, file_source);
         overrides.apply_override_css_parser_options(path.as_path(), &mut options);
+        options
+    }
 
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let mut options = base_parse_options(language, file_source);
+        overrides.apply_override_css_parser_options_by_indices(override_indices, &mut options);
         options
     }
 
@@ -336,6 +320,27 @@ impl ServiceLanguage for CssLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.css.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.css.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -400,8 +405,40 @@ fn resolved_css_analyzer_options<'db>(
         .analyzer_options::<CssLanguage>(input.override_indices(db), input.file_source(db))
 }
 
+/// Returns the CSS parser options from the language settings, before overrides.
+fn base_parse_options(
+    language: &CssParserSettings,
+    file_source: &DocumentFileSource,
+) -> CssParserOptions {
+    CssParserOptions {
+        allow_wrong_line_comments: language
+            .allow_wrong_line_comments
+            .unwrap_or_default()
+            .into(),
+        css_modules: language
+            .css_modules_enabled
+            .map(|bool| {
+                if bool.value() {
+                    CssModulesKind::Classic
+                } else {
+                    CssModulesKind::None
+                }
+            })
+            .or_else(|| {
+                file_source.to_css_file_source().map(|files_source| {
+                    if files_source.is_vue_embedded() {
+                        CssModulesKind::Vue
+                    } else {
+                        CssModulesKind::Classic
+                    }
+                })
+            })
+            .unwrap_or_default(),
+        tailwind_directives: language.tailwind_directives.unwrap_or_default().into(),
+    }
+}
+
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -490,6 +527,9 @@ impl ExtensionHandler for CssFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             editors: EditorCapabilities {
                 resolve_binding: None,
@@ -547,13 +587,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -574,13 +613,12 @@ fn debug_semantic_model(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -592,14 +630,13 @@ fn format(
 }
 
 fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let printed = biome_css_formatter::format_range(options, &tree, range)?;
@@ -607,14 +644,13 @@ fn format_range(
 }
 
 fn format_on_type(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
