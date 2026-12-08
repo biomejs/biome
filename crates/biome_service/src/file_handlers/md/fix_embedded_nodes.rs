@@ -8,23 +8,23 @@ pub(super) fn snippet_fixer(language: &DocumentFileSource) -> Option<SnippetFixe
     match language {
         DocumentFileSource::Js(_) => Some(SnippetFixer::new(
             &biome_js_analyze::METADATA,
-            javascript::fix_all_with_inspector,
+            javascript::fix_all,
         )),
         DocumentFileSource::Json(_) => Some(SnippetFixer::new(
             &biome_json_analyze::METADATA,
-            json::fix_all_with_inspector,
+            json::fix_all,
         )),
         DocumentFileSource::Css(_) => Some(SnippetFixer::new(
             &biome_css_analyze::METADATA,
-            css::fix_all_with_inspector,
+            css::fix_all,
         )),
         DocumentFileSource::Graphql(_) => Some(SnippetFixer::new(
             &biome_graphql_analyze::METADATA,
-            graphql::fix_all_with_inspector,
+            graphql::fix_all,
         )),
         DocumentFileSource::Html(_) => Some(SnippetFixer::new(
             &biome_html_analyze::METADATA,
-            html::fix_all_with_inspector,
+            html::fix_all,
         )),
         _ => None,
     }

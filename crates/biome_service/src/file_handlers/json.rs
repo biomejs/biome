@@ -873,18 +873,14 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-#[instrument(level = "debug", skip_all)]
-fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    fix_all_with_inspector(params, None)
-}
-
 /// Fixes JSON. When `inspector` is set, the JSON is embedded in another file,
 /// whose ignore comments can also apply to the findings.
 ///
 /// With `inspector`, the fixes of at most one rule are applied. The caller
 /// writes them back into the file, reads the file again, and calls this
 /// function until it applies no fix.
-pub(super) fn fix_all_with_inspector(
+#[instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
     params: FixAllParams,
     mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
 ) -> Result<Option<FixedFileResult>, WorkspaceError> {

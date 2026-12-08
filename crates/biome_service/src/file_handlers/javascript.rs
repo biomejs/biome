@@ -1614,18 +1614,13 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-/// If applies all the safe fixes to the given syntax tree.
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    fix_all_with_inspector(params, None)
-}
-
 /// Fixes JavaScript. When `inspector` is set, the JavaScript is embedded in
 /// another file, whose ignore comments can also apply to the findings.
 ///
 /// With `inspector`, the fixes of at most one rule are applied. The caller
 /// writes them back into the file, reads the file again, and calls this
 /// function until it applies no fix.
-pub(super) fn fix_all_with_inspector(
+pub(crate) fn fix_all(
     params: FixAllParams,
     mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
 ) -> Result<Option<FixedFileResult>, WorkspaceError> {
@@ -2259,12 +2254,12 @@ fn fix_all_snippets(
             if language.to_css_file_source().is_some() {
                 Some(SnippetFixer::new(
                     &biome_css_analyze::METADATA,
-                    css::fix_all_with_inspector,
+                    css::fix_all,
                 ))
             } else if language.to_graphql_file_source().is_some() {
                 Some(SnippetFixer::new(
                     &biome_graphql_analyze::METADATA,
-                    graphql::fix_all_with_inspector,
+                    graphql::fix_all,
                 ))
             } else {
                 None

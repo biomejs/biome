@@ -825,25 +825,16 @@ pub(crate) struct SnippetFixAllParams<'a> {
     pub(crate) content_len: TextSize,
 }
 
-type FixAllWithInspector =
-    for<'guest, 'registry> fn(
-        FixAllParams<'_>,
-        Option<EmbeddedSignalInspector<'guest, 'registry>>,
-    ) -> Result<Option<FixedFileResult>, WorkspaceError>;
-
 /// A fixer of the snippets of one language that applies the ignore comments
 /// of the containing file to its findings.
 pub(crate) struct SnippetFixer {
     metadata: &'static biome_analyze::MetadataRegistry,
-    fix_all: FixAllWithInspector,
+    fix_all: FixAll,
 }
 
 impl SnippetFixer {
     /// `metadata` is the registry of the rules that `fix_all` runs.
-    pub(crate) fn new(
-        metadata: &'static biome_analyze::MetadataRegistry,
-        fix_all: FixAllWithInspector,
-    ) -> Self {
+    pub(crate) fn new(metadata: &'static biome_analyze::MetadataRegistry, fix_all: FixAll) -> Self {
         Self { metadata, fix_all }
     }
 }
@@ -881,7 +872,7 @@ pub(crate) fn fix_snippets_in_host<'a>(
                     fixer.fix_all,
                 )));
             }
-            None => results.push(Some((snippet.fix_all)(snippet.params))),
+            None => results.push(Some((snippet.fix_all)(snippet.params, None))),
         }
     }
 
@@ -903,7 +894,7 @@ pub(crate) struct FixAllSnippetAnalyzer<'a> {
     offset: TextSize,
     len: TextSize,
     metadata: &'static biome_analyze::MetadataRegistry,
-    fix_all: FixAllWithInspector,
+    fix_all: FixAll,
     result: Result<Option<FixedFileResult>, WorkspaceError>,
 }
 
@@ -911,7 +902,7 @@ impl<'a> FixAllSnippetAnalyzer<'a> {
     pub(crate) fn new(
         snippet: SnippetFixAllParams<'a>,
         metadata: &'static biome_analyze::MetadataRegistry,
-        fix_all: FixAllWithInspector,
+        fix_all: FixAll,
     ) -> Self {
         Self {
             params: Some(snippet.params),
@@ -1483,7 +1474,12 @@ pub(crate) struct UpdateSnippetsNodes {
 
 type Lint = fn(LintParams) -> LintResults;
 type CodeActions = fn(CodeActionsParams) -> PullActionsResult;
-type FixAll = fn(FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError>;
+/// Applies the fixes of a file. When the file is a snippet embedded in another
+/// file, the inspector applies the ignore comments of that file to the findings.
+type FixAll = for<'guest, 'registry> fn(
+    FixAllParams<'_>,
+    Option<EmbeddedSignalInspector<'guest, 'registry>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError>;
 type Rename = fn(
     &BiomePath,
     AnalyzedSource,

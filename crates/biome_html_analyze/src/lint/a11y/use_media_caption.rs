@@ -15,8 +15,8 @@ declare_lint_rule! {
     /// or translation of the dialogue, sound effects, musical cues, and other relevant
     /// audio information.
     ///
-    /// The rule ignores `video` elements with a `muted` attribute, and elements with a spread
-    /// attribute, such as `{...props}` or `v-bind="props"`.
+    /// The rule ignores `video` elements with a `muted` attribute or a spread attribute, such as
+    /// `{...props}` or `v-bind="props"`, which can provide one.
     ///
     /// :::note
     /// In `.html` files, this rule matches element names case-insensitively (e.g., `<VIDEO>`, `<video>`).
@@ -96,9 +96,9 @@ impl Rule for UseMediaCaption {
             return None;
         }
 
-        // A spread attribute can provide the `muted` of a `video`. An `audio`
-        // with a spread attribute is ignored too, which matches the JSX rule.
-        if tag_element.has_dynamic_spread() {
+        // A spread attribute can provide the `muted` of a `video`. It can't
+        // provide the caption track of an `audio`, which is a child.
+        if is_video && tag_element.has_dynamic_spread() {
             return None;
         }
 

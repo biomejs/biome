@@ -31,6 +31,9 @@ expression: invalid.html
 <!-- PascalCase in HTML is case-insensitive, not a custom component -->
 <h1><Span></Span></h1>
 
+<!-- A hidden slot hides the content that the page passes to the custom element -->
+<template><h1><slot name="title" aria-hidden="true"></slot></h1></template>
+
 ```
 
 # Diagnostics
@@ -206,6 +209,22 @@ invalid.html:26:1 lint/a11y/useHeadingContent ━━━━━━━━━━━�
   > 26 │ <h1><Span></Span></h1>
        │ ^^^^^^^^^^^^^^^^^^^^^^
     27 │ 
+    28 │ <!-- A hidden slot hides the content that the page passes to the custom element -->
+  
+  i All headings on a page should have content that is accessible to screen readers.
+  
+
+```
+
+```
+invalid.html:29:11 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using heading elements.
+  
+    28 │ <!-- A hidden slot hides the content that the page passes to the custom element -->
+  > 29 │ <template><h1><slot name="title" aria-hidden="true"></slot></h1></template>
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    30 │ 
   
   i All headings on a page should have content that is accessible to screen readers.
   

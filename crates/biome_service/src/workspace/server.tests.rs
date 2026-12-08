@@ -8967,6 +8967,50 @@ fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
 }
 
 #[test]
+fn fix_file_withholds_fixes_that_remove_the_last_semicolon_of_a_vue_handler() {
+    // Vue runs a handler that contains a `;` as statements, and wraps any
+    // other handler in parentheses as an expression, so `if (ok) {}` would no
+    // longer compile.
+    const CONTENT: &str = "<template>\n  <button @click=\"if (ok);\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        CONTENT,
+        r#"{ "style": { "useBlockStatements": { "level": "error", "fix": "safe" } } }"#,
+        false,
+    );
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // The `;` of `&amp;` ends the character reference, so Vue doesn't see it.
+    const REFERENCE: &str =
+        "<template>\n  <button @click=\"if (ok); log('&amp;')\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        REFERENCE,
+        r#"{ "style": { "useBlockStatements": { "level": "error", "fix": "safe" } } }"#,
+        false,
+    );
+    assert_eq!(result.code, REFERENCE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_form_a_character_reference() {
+    // Vue decodes character references in attribute values, so the merged
+    // string `"&quot;"` would be read as `"""`.
+    const RULES: &str = r#"{ "complexity": { "noUselessStringConcat": "error" } }"#;
+    const CONTENT: &str =
+        "<template>\n  <button :title='\"&quo\" + \"t;\"'>x</button>\n</template>\n";
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const V_FOR: &str =
+        "<template>\n  <li v-for='c in [\"&quo\" + \"t;\"]'>{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(V_FOR, RULES, false);
+    assert_eq!(result.code, V_FOR);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
 fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
     const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
 

@@ -19,4 +19,6 @@
 	<!-- static Vue bindings with non-captions kind should also be flagged -->
 	<video><track :kind="'subtitles'" /></video>
 	<audio><track v-bind:kind="'metadata'" /></audio>
+	<!-- `v-bind` with an object cannot provide a caption track -->
+	<audio v-bind="attrs"></audio>
 </template>

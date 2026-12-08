@@ -14,6 +14,5 @@
 <VideoPlayer />
 <AudioPlayer />
 
-<!-- A spread attribute can provide the attribute -->
+<!-- A spread attribute can provide the `muted` of a video -->
 <video {...rest}></video>
-<audio {...rest}></audio>

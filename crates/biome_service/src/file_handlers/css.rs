@@ -912,18 +912,13 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-/// Applies all the safe fixes to the given syntax tree.
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    fix_all_with_inspector(params, None)
-}
-
 /// Fixes CSS. When `inspector` is set, the CSS is embedded in another file,
 /// whose ignore comments can also apply to the findings.
 ///
 /// With `inspector`, the fixes of at most one rule are applied. The caller
 /// writes them back into the file, reads the file again, and calls this
 /// function until it applies no fix.
-pub(super) fn fix_all_with_inspector(
+pub(crate) fn fix_all(
     params: FixAllParams,
     mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
 ) -> Result<Option<FixedFileResult>, WorkspaceError> {
