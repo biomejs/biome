@@ -63,7 +63,7 @@ use biome_fs::{
 };
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::{Receiver, Sender, unbounded};
-use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
+use papaya::{HashMap, HashSet, HashSetRef, LocalGuard, Operation};
 use parking_lot::Mutex as ParkingLotMutex;
 use rayon::Scope;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -192,14 +192,16 @@ pub(crate) struct Scanner {
     watcher_tx: Sender<WatcherInstruction>,
 }
 
+#[derive(Clone)]
 struct ScannedProject {
     /// The folder of the project.
     path: Utf8PathBuf,
 
-    /// The scan kind used for this project.
+    /// The widest kind among the scans of the project since it opened, unless
+    /// a watched scan followed a wider scan that wasn't watched.
     scan_kind: ScanKind,
 
-    /// Whether the project is being watched as well.
+    /// Whether the scan of [`Self::scan_kind`] is watched.
     watched: bool,
 }
 
@@ -348,7 +350,25 @@ impl Scanner {
             scan_kind: scan_options.scan_kind.clone_without_targeting_info(),
             watched: scan_options.watch,
         };
-        self.projects.pin().insert(project_key, scanned_project);
+        // A narrower scan still indexes, but the project keeps the wider scan
+        // kind until it closes, because another client of the project can rely
+        // on the wider index. The wider entry is kept whole: its `watched` flag
+        // describes the folders that its own kind traverses.
+        //
+        // A wider scan that isn't watched comes from a client that ends with
+        // its scan, such as the CLI, so no client relies on it staying up to
+        // date, and a narrower watched scan replaces it.
+        self.projects
+            .pin()
+            .compute(project_key, |entry| match entry {
+                Some((_, project))
+                    if project.scan_kind > scanned_project.scan_kind
+                        && (project.watched || !scanned_project.watched) =>
+                {
+                    Operation::Abort(())
+                }
+                _ => Operation::Insert(scanned_project.clone()),
+            });
 
         workspace.notify(ServiceNotification::IndexUpdated);
 
