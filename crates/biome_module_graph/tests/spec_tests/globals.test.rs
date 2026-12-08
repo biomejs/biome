@@ -603,6 +603,114 @@ fn empty_map_reassignment_preserves_inferred_type_arguments() {
 }
 
 #[test]
+fn empty_constructor_reassignment_preserves_set_type_arguments() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        export let items = new Set<string>();
+        export function reset() {
+            (items) = (new Set());
+        }
+    "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let inferred = infer_module_types(&db, module).unwrap();
+    let items = inferred_binding_ty_by_name(&db, module, inferred, "items").unwrap();
+    let items = inferred.resolve_type(&db, items);
+    let InferredTypeData::InstanceOf(instance) = items else {
+        panic!(
+            "Expected Set<string>, got {}",
+            format_inferred_type(&db, items)
+        );
+    };
+    assert_eq!(
+        instance.ty(&db).expand_canonical_global(&db),
+        InferredTypeData::set_class().expand_canonical_global(&db)
+    );
+    assert!(is_inferred_string(&db, instance.type_parameters(&db)[0]));
+}
+
+#[test]
+fn empty_constructor_reassignment_preserves_user_class_type_arguments() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+        class Box<T> {
+            value!: T;
+        }
+        export let box = new Box<number>();
+        export function reset() {
+            box = new Box();
+        }
+
+        export let incompatible = new Box<number>();
+        export function replace() {
+            incompatible = new Box<string>();
+        }
+
+        class OtherBox {
+            value: string = "";
+        }
+        export let different = new Box<number>();
+        export function replaceWithOtherBox() {
+            different = new OtherBox();
+        }
+    "#,
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let inferred = infer_module_types(&db, module).unwrap();
+    let value = inferred_binding_ty_by_name(&db, module, inferred, "box").unwrap();
+    let value = inferred.resolve_type(&db, value);
+    let InferredTypeData::InstanceOf(instance) = value else {
+        panic!(
+            "Expected Box<number>, got {}",
+            format_inferred_type(&db, value)
+        );
+    };
+    assert!(is_inferred_number(&db, instance.type_parameters(&db)[0]));
+
+    let incompatible = inferred_binding_ty_by_name(&db, module, inferred, "incompatible").unwrap();
+    let incompatible = inferred.resolve_type(&db, incompatible);
+    let InferredTypeData::Union(union) = incompatible else {
+        panic!(
+            "Expected both Box instances, got {}",
+            format_inferred_type(&db, incompatible)
+        );
+    };
+    let parameters: Vec<_> = union
+        .types(&db)
+        .iter()
+        .map(|variant| {
+            let InferredTypeData::InstanceOf(instance) = inferred.resolve_type(&db, *variant)
+            else {
+                panic!("Expected a Box instance");
+            };
+            instance.type_parameters(&db)[0]
+        })
+        .collect();
+    assert_eq!(parameters.len(), 2);
+    assert!(parameters.iter().any(|ty| is_inferred_number(&db, *ty)));
+    assert!(parameters.iter().any(|ty| is_inferred_string(&db, *ty)));
+
+    let different = inferred_binding_ty_by_name(&db, module, inferred, "different").unwrap();
+    let different = inferred.resolve_type(&db, different);
+    let InferredTypeData::Union(union) = different else {
+        panic!(
+            "Expected both constructors' instances, got {}",
+            format_inferred_type(&db, different)
+        );
+    };
+    assert!(union.types(&db).iter().any(|ty| {
+        find_value_member_type(&db, inferred.resolve_type(&db, *ty), "value")
+            .is_some_and(|value| is_inferred_string(&db, inferred.resolve_type(&db, value)))
+    }));
+}
+
+#[test]
 fn promise_constructor_leaves_uninferred_value_type_unknown() {
     let fs = MemoryFileSystem::default();
     fs.insert(
