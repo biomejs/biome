@@ -336,16 +336,23 @@ where
     V: Visit,
     D: Diagnostic + ?Sized,
 {
-    // Visit the advices of the diagnostic with a lightweight visitor that
-    // detects if the diagnostic has any frame or backtrace advice
-    let mut frame_visitor = FrameVisitor {
-        location: diagnostic.location(),
-        skip_frame: false,
+    // The message is followed by a code frame for the location of the
+    // diagnostic, unless an advice already shows that frame or a backtrace.
+    // A location without a span has no code frame, and visiting the advices
+    // an extra time repeats any work they do to build their content.
+    let location = diagnostic.location();
+    let skip_frame = if location.span.is_some() {
+        let mut frame_visitor = FrameVisitor {
+            location,
+            skip_frame: false,
+        };
+
+        diagnostic.advices(&mut frame_visitor)?;
+
+        frame_visitor.skip_frame
+    } else {
+        true
     };
-
-    diagnostic.advices(&mut frame_visitor)?;
-
-    let skip_frame = frame_visitor.skip_frame;
 
     // Print the message for the diagnostic as a log advice
     print_message_advice(visitor, diagnostic, skip_frame)?;
@@ -783,6 +790,7 @@ pub fn markup_to_string(markup: &MarkupBuf) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::io;
 
     use biome_console::{fmt, markup};
@@ -926,6 +934,19 @@ mod tests {
             let diff =
                 TextEdit::from_unicode_words("context before context", "context after context");
             visitor.record_diff(&diff)
+        }
+    }
+
+    /// Counts how many times it is recorded.
+    #[derive(Debug, Default)]
+    struct CountingAdvice {
+        visits: Cell<usize>,
+    }
+
+    impl Advices for CountingAdvice {
+        fn record(&self, visitor: &mut dyn Visit) -> io::Result<()> {
+            self.visits.set(self.visits.get() + 1);
+            visitor.record_log(LogCategory::Info, &"log")
         }
     }
 
@@ -1106,6 +1127,19 @@ mod tests {
             diag, expected,
             "\nactual:\n{diag:#?}\nexpected:\n{expected:#?}"
         );
+    }
+
+    #[test]
+    fn test_advices_recorded_once_without_span() {
+        let diag = TestDiagnostic {
+            advice: Some(CountingAdvice::default()),
+            ..TestDiagnostic::empty()
+        };
+
+        markup!({ PrintDiagnostic::simple(&diag) }).to_owned();
+
+        let visits = diag.advice.map(|advice| advice.visits.get());
+        assert_eq!(visits, Some(1));
     }
 
     #[test]
