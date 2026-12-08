@@ -95,9 +95,6 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
 }
 
 /// The clauses between the parentheses of a `for` statement that has at least one clause.
-///
-/// A missing update clause has no separator before it, so the header ends at the second `;`
-/// (`for (a; b;)`), matching Prettier.
 struct FormatForStatementHeader<'a> {
     initializer: Option<&'a AnyJsForInitializer>,
     first_semi_token: &'a SyntaxResult<JsSyntaxToken>,
