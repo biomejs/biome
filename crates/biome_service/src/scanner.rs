@@ -141,16 +141,12 @@ pub enum IndexRequestKind {
     /// The file is being indexed because it is a dependency of one or more
     /// files that were explicitly indexed.
     Dependency(IndexTrigger),
-
-    /// Ignore files are being discovered before a scan uses their matchers.
-    IgnoreFileDiscovery,
 }
 
 impl IndexRequestKind {
     pub fn trigger(self) -> IndexTrigger {
         match self {
             Self::Explicit(trigger) | Self::Dependency(trigger) => trigger,
-            Self::IgnoreFileDiscovery => IndexTrigger::Update,
         }
     }
 }
@@ -256,12 +252,19 @@ impl Scanner {
             return Ok(None);
         }
 
-        let additional_ignore_roots = self.targeted_vcs_ignore_roots(
-            workspace,
-            project_key,
-            &project_path,
-            &scan_options.scan_kind,
-        );
+        // The ignore-file phase already loaded the sibling ignore roots. The
+        // setup phase only traverses them to watch their folders, so it skips
+        // them when it doesn't watch the folders it traverses.
+        let additional_ignore_roots = if scan_options.watches_traversed_folders() {
+            self.targeted_vcs_ignore_roots(
+                workspace,
+                project_key,
+                &project_path,
+                &scan_options.scan_kind,
+            )
+        } else {
+            Vec::new()
+        };
         let setup = self.set_up_scan(
             workspace,
             project_key,
@@ -365,6 +368,10 @@ impl Scanner {
     /// The project must already have been scanned using
     /// [`Self::finish_project_scan()`]. The folder will be scanned with the
     /// same scan kind as the project.
+    ///
+    /// The caller must refresh the ignore files of the folder with
+    /// [`Self::refresh_ignore_files()`] beforehand, because this scan doesn't
+    /// reload the matchers that its traversal uses.
     pub fn index_folder<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
@@ -433,27 +440,20 @@ impl Scanner {
             &project_path,
             &scan_options.scan_kind,
         );
-        let mut diagnostics = Vec::new();
-        for path in std::iter::once(&project_path).chain(&additional_ignore_roots) {
-            let (ignore_paths, discovery_diagnostics) = self.discover_ignore_files(
-                workspace,
-                project_key,
-                path,
-                IndexTrigger::InitialScan,
-                scan_options,
-            );
-            diagnostics.extend(discovery_diagnostics);
-            // A failed update keeps the last usable matchers of `path`, so the rest of the
-            // project is still indexed. The error is reported like any other scan diagnostic.
-            if let Err(error) =
-                workspace.update_project_ignore_files(project_key, path, &ignore_paths)
-            {
-                let diagnostic = Diagnostic::new(error);
-                if DiagnosticsCollector::new(scan_options.verbose).should_collect(&diagnostic) {
-                    diagnostics.push(diagnostic);
-                }
-            }
-        }
+        let scopes: Vec<Utf8PathBuf> = std::iter::once(project_path)
+            .chain(additional_ignore_roots)
+            .collect();
+        let raw_diagnostics = workspace.load_project_ignore_files(
+            project_key,
+            &scopes,
+            &scan_options.scan_kind,
+            true,
+        )?;
+        let collector = DiagnosticsCollector::new(scan_options.verbose);
+        let diagnostics = raw_diagnostics
+            .into_iter()
+            .filter(|diagnostic| collector.should_collect(diagnostic))
+            .collect();
         Ok((diagnostics, start.elapsed()))
     }
 
@@ -470,53 +470,17 @@ impl Scanner {
         let scan_kind = self
             .get_scan_kind_for_project(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
-        let scan_options = ScanOptions {
-            scan_kind,
-            force: true,
-            verbose: false,
-            watch: false,
-        };
-        let (ignore_paths, diagnostics) = self.discover_ignore_files(
-            workspace,
+        let diagnostics = workspace.load_project_ignore_files(
             project_key,
-            path,
-            IndexTrigger::Update,
-            &scan_options,
-        );
-        workspace.update_project_ignore_files(project_key, path, &ignore_paths)?;
-        Ok(diagnostics)
-    }
-
-    fn discover_ignore_files<W: WorkspaceScannerBridge>(
-        &self,
-        workspace: &W,
-        project_key: ProjectKey,
-        path: &Utf8Path,
-        trigger: IndexTrigger,
-        scan_options: &ScanOptions,
-    ) -> (Vec<BiomePath>, Vec<Diagnostic>) {
-        let (mut ignore_paths, diagnostics) = self.run_scan_phase(
-            workspace,
-            project_key,
-            trigger,
-            IndexRequestKind::IgnoreFileDiscovery,
-            scan_options,
-            |ctx| {
-                workspace
-                    .fs()
-                    .traversal(Box::new(|scope: &dyn TraversalScope| {
-                        scope.evaluate(ctx, path.to_path_buf());
-                    }));
-                ctx.evaluated_paths
-                    .pin()
-                    .iter()
-                    .filter(|path| path.is_ignore())
-                    .cloned()
-                    .collect::<Vec<_>>()
-            },
-        );
-        ignore_paths.sort_unstable();
-        (ignore_paths, diagnostics)
+            &[path.to_path_buf()],
+            &scan_kind,
+            false,
+        )?;
+        let collector = DiagnosticsCollector::new(false);
+        Ok(diagnostics
+            .into_iter()
+            .filter(|diagnostic| collector.should_collect(diagnostic))
+            .collect())
     }
 
     pub fn index_dependencies<W: WorkspaceScannerBridge>(
@@ -878,7 +842,7 @@ impl Scanner {
     }
 
     /// Runs the setup phase of a scan of `folder`: finds its files and reads
-    /// its configuration files, manifests and ignore files.
+    /// its configuration files and manifests.
     fn set_up_scan<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
@@ -1001,8 +965,11 @@ impl Scanner {
         }
     }
 
-    /// Finds the files of `folder` and indexes its configuration files,
-    /// manifests and ignore files.
+    /// Finds the files of `folder` and indexes its configuration files and
+    /// manifests.
+    ///
+    /// Ignore files are skipped: the ignore-file phase of the scan loads their
+    /// matchers before this folder is traversed.
     ///
     /// Returns the other files, for the files phase of the scan to index.
     #[instrument(level = "debug", skip(self, ctx))]
@@ -1029,7 +996,6 @@ impl Scanner {
         let mut configs = Vec::new();
         let mut manifests = Vec::new();
         let mut handleable_paths = Vec::with_capacity(evaluated_paths.len());
-        let mut ignore_paths = Vec::new();
         let mut folders_to_watch = FxHashSet::<Utf8PathBuf>::default();
 
         evaluated_paths.sort_unstable_by(BiomePath::cmp_processing_priority);
@@ -1039,8 +1005,11 @@ impl Scanner {
         // project.
         for path in evaluated_paths {
             if path.is_ignore() {
-                ignore_paths.push(path);
-            } else if ctx.watch_traversed_folders
+                // Ignore files that `is_required_during_scan()` accepted are
+                // loaded by the ignore-file phase of the scan.
+                continue;
+            }
+            if ctx.watch_traversed_folders
                 && fs.path_kind(path.as_path()).is_ok_and(PathKind::is_dir)
             {
                 folders_to_watch.insert(path.into());
@@ -1078,11 +1047,6 @@ impl Scanner {
                     ctx.send_diagnostic(error);
                 }
             }
-        }
-
-        let result = workspace.update_project_ignore_files(ctx.project_key, folder, &ignore_paths);
-        if let Err(error) = result {
-            ctx.send_diagnostic(error);
         }
 
         ScanFolderResult {

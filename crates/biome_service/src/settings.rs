@@ -1506,7 +1506,7 @@ pub struct GitIgnoreMatcher {
     /// The normalized logical directory containing the ignore file.
     root: BiomePath,
     /// The compiled patterns evaluated with paths relative to `root`.
-    matcher: Gitignore,
+    matcher: Arc<Gitignore>,
 }
 
 impl GitIgnoreMatcher {
@@ -1523,7 +1523,7 @@ impl GitIgnoreMatcher {
     /// Returns whether the last pattern matching `path` itself ignores or whitelists it.
     ///
     /// Parent directories aren't considered, and paths outside the matcher root never match.
-    fn matched(&self, path: &BiomePath, is_dir: bool) -> Option<bool> {
+    pub(crate) fn matched(&self, path: &BiomePath, is_dir: bool) -> Option<bool> {
         let PathRelation::Descendant(relative) = self.root.relation_to(path) else {
             return None;
         };
@@ -1543,6 +1543,16 @@ impl VcsIgnoredPatterns {
         match self {
             Self::Git { root, .. } => &root.root,
         }
+    }
+
+    pub(crate) fn ancestor_matchers_for(&self, path: &BiomePath) -> Vec<GitIgnoreMatcher> {
+        let Self::Git { root, nested } = self;
+        std::iter::once(root)
+            .chain(nested.iter().filter(|matcher| {
+                matches!(matcher.root.relation_to(path), PathRelation::Descendant(_))
+            }))
+            .cloned()
+            .collect()
     }
 
     /// Returns the decision for `path` itself from the deepest ignore file with a matching pattern.
@@ -1665,7 +1675,7 @@ impl VcsIgnoredPatterns {
         })?;
         Ok(GitIgnoreMatcher {
             root,
-            matcher: gitignore,
+            matcher: Arc::new(gitignore),
         })
     }
 }
