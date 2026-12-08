@@ -32,8 +32,8 @@ use crate::module_graph::resolve_js_module;
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
 use crate::scanner::{
-    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, Scanner, ScannerWatcherBridge,
-    WatcherInstruction, WorkspaceScannerBridge,
+    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
+    ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
 };
 use crate::settings::{
     EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
@@ -690,6 +690,17 @@ impl WorkspaceServer {
     /// This method will not return until the watcher stops.
     pub fn start_watcher(&self, db_state: &DbState, watcher: Watcher) {
         self.with_db_state(db_state).start_watcher(watcher);
+    }
+
+    /// Returns the progress of the latest scans of the project, or `None` if
+    /// no scan of the project started since it opened.
+    pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
+        self.scanner.scan_progress(project_key)
+    }
+
+    /// Blocks until no scan of the project runs, or until `timeout` passes.
+    pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
+        self.scanner.wait_for_scan(project_key, timeout)
     }
 }
 
@@ -3445,6 +3456,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        // A scan of a project that isn't open fails, and closing the project
+        // already removed what the scanner tracks for it.
+        let _running_scan = self
+            .project_get_path(params.project_key)
+            .map(|_| self.scanner.start_scan(params.project_key));
         #[cfg(test)]
         self.scanner_test_state.enter_project_scan();
 
