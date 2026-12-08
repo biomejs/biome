@@ -195,7 +195,7 @@ jobs:
       - name: Upload WASM artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wasm-${{ matrix.target }}
+          name: wasm-packages
           path: |
             ./packages/@biomejs/wasm-bundler
             ./packages/@biomejs/wasm-nodejs
