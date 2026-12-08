@@ -6,8 +6,8 @@ use crate::WorkspaceError;
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{
     AnalyzerCapabilities, Capabilities, CodeActionsParams, DebugCapabilities, EnabledForPath,
-    ExtensionHandler, FixAllParams, FixedFileResult, FormatterCapabilities, LintParams,
-    LintResults, ParseResult, ParserCapabilities, html, javascript,
+    ExtensionHandler, FormatterCapabilities, LintParams, LintResults, ParseResult,
+    ParserCapabilities, html, javascript,
 };
 use crate::settings::SettingsWithEditor;
 use crate::workspace::PullActionsResult;
@@ -125,7 +125,7 @@ impl ExtensionHandler for SvelteFileHandler {
                 lint: Some(lint),
                 code_actions: Some(code_actions),
                 rename: None,
-                fix_all: Some(fix_all),
+                fix_all: Some(javascript::fix_all),
                 update_snippets: None,
                 fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
@@ -228,10 +228,6 @@ pub(crate) fn lint(params: LintParams) -> LintResults {
 
 pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     javascript::code_actions(params)
-}
-
-fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    javascript::fix_all(params)
 }
 
 #[cfg(test)]

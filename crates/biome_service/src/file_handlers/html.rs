@@ -1513,18 +1513,14 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    fix_all_with_inspector(params, None)
-}
-
 /// Fixes HTML. When `inspector` is set, the HTML is embedded in another file,
 /// whose ignore comments can also apply to the findings.
 ///
 /// With `inspector`, the fixes of at most one rule are applied. The caller
 /// writes them back into the file, reads the file again, and calls this
 /// function until it applies no fix.
-pub(super) fn fix_all_with_inspector(
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
     params: FixAllParams,
     mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
 ) -> Result<Option<FixedFileResult>, WorkspaceError> {
@@ -1802,17 +1798,17 @@ pub(crate) fn fix_all_snippets(
             if language.to_js_file_source().is_some() {
                 Some(SnippetFixer::new(
                     &biome_js_analyze::METADATA,
-                    javascript::fix_all_with_inspector,
+                    javascript::fix_all,
                 ))
             } else if language.to_css_file_source().is_some() {
                 Some(SnippetFixer::new(
                     &biome_css_analyze::METADATA,
-                    css::fix_all_with_inspector,
+                    css::fix_all,
                 ))
             } else if language.to_json_file_source().is_some() {
                 Some(SnippetFixer::new(
                     &biome_json_analyze::METADATA,
-                    json::fix_all_with_inspector,
+                    json::fix_all,
                 ))
             } else {
                 None
@@ -1919,7 +1915,9 @@ fn snippet_replacement(
             .find_map(VueVForValue::cast)
             .and_then(|value| value.l_quote().ok())
         {
-            if snippet.fixed_code.contains(quote.text_trimmed()) {
+            if snippet.fixed_code.contains(quote.text_trimmed())
+                || forms_character_reference(value_token.text_trimmed(), &snippet.fixed_code)
+            {
                 return None;
             }
             return Some((value_token, ident(&snippet.fixed_code)));
@@ -1959,22 +1957,94 @@ fn snippet_replacement(
 }
 
 /// Returns a string token that holds `code` between the quotes of
-/// `value_token`, or `None` when the value is unquoted or `code` contains its
-/// quote, which would end the value early.
+/// `value_token`, or `None` when the value can't hold `code` unchanged:
+///
+/// - the value is unquoted, or `code` contains its quote, which would end the
+///   value early;
+/// - `code` forms a character reference, see [forms_character_reference];
+/// - `code` loses the last `;` of the value, see [contains_semicolon]. Vue
+///   runs a handler that contains a `;` as statements and wraps any other
+///   handler in parentheses, so `if (ok) {}`, fixed from `if (ok);`, wouldn't
+///   compile.
 ///
 /// The code isn't formatted: the formatter formats attribute values together
 /// with the rest of the document.
 fn quoted_attribute_value(value_token: &HtmlSyntaxToken, code: &str) -> Option<HtmlSyntaxToken> {
     let text = value_token.text_trimmed();
     let quote = text.chars().next()?;
-    if text.len() < 2 || !text.ends_with(quote) || code.contains(quote) {
+    if !matches!(quote, '"' | '\'') || code.contains(quote) {
         return None;
     }
-    match quote {
-        '"' => Some(html_string_literal(code)),
-        '\'' => Some(html_string_literal_single_quotes(code)),
-        _ => None,
+    let source = text.strip_prefix(quote)?.strip_suffix(quote)?;
+    if (contains_semicolon(source) && !contains_semicolon(code))
+        || forms_character_reference(source, code)
+    {
+        return None;
     }
+    Some(if quote == '"' {
+        html_string_literal(code)
+    } else {
+        html_string_literal_single_quotes(code)
+    })
+}
+
+/// Returns whether `text`, the code of an attribute value, contains a `;`
+/// that isn't the end of a character reference such as `&amp;`. HTML decodes
+/// the reference, so its `;` isn't part of the code.
+fn contains_semicolon(text: &str) -> bool {
+    text.match_indices(';').any(|(index, _)| {
+        let before = &text[..index];
+        let name_start = before.trim_end_matches(|char: char| char.is_ascii_alphanumeric());
+        name_start.len() == before.len()
+            || !(name_start.ends_with('&') || name_start.ends_with("&#"))
+    })
+}
+
+/// Returns whether `code` contains a character reference that `source`, the
+/// code an attribute value holds, doesn't, such as the `&quot;` that merging
+/// `"&quo" + "t;"` forms.
+///
+/// HTML decodes character references in attribute values, and so does Vue
+/// before it parses a directive, so the value would no longer read as `code`.
+/// Any `&` followed by a name or a `#` counts as a reference, whether or not
+/// the name is one that HTML defines.
+fn forms_character_reference(source: &str, code: &str) -> bool {
+    let mut source_references = character_references(source);
+    character_references(code).into_iter().any(|reference| {
+        match source_references
+            .iter()
+            .position(|candidate| *candidate == reference)
+        {
+            Some(index) => {
+                source_references.swap_remove(index);
+                false
+            }
+            None => true,
+        }
+    })
+}
+
+/// Returns the text of each character reference in `text`: an `&`, an
+/// optional `#`, a run of ASCII letters and digits, and the `;` after it if
+/// there is one.
+fn character_references(text: &str) -> Vec<&str> {
+    text.match_indices('&')
+        .filter_map(|(start, _)| {
+            let rest = &text[start + 1..];
+            let name = rest.strip_prefix('#').unwrap_or(rest);
+            let name_len = name
+                .find(|char: char| !char.is_ascii_alphanumeric())
+                .unwrap_or(name.len());
+            if name_len == 0 {
+                return None;
+            }
+            let mut end = start + 1 + (rest.len() - name.len()) + name_len;
+            if text[end..].starts_with(';') {
+                end += 1;
+            }
+            Some(&text[start..end])
+        })
+        .collect()
 }
 
 /// Extracts all leading whitespace (spaces, tabs, newlines, carriage returns) from a string.

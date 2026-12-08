@@ -13,7 +13,7 @@ use crate::a11y::{
     get_truthy_aria_hidden_attribute, html_element_has_truthy_aria_hidden,
     html_self_closing_element_has_accessible_name,
     html_self_closing_element_has_non_empty_attribute,
-    html_self_closing_element_has_truthy_aria_hidden, is_slot,
+    html_self_closing_element_has_truthy_aria_hidden, is_visible_slot,
 };
 
 declare_lint_rule! {
@@ -177,7 +177,7 @@ impl Rule for UseAnchorContent {
 fn has_accessible_content(html_child_list: &HtmlElementList, is_astro: bool) -> bool {
     html_child_list.into_iter().any(|child| match &child {
         AnyHtmlElement::AnyHtmlContent(content) => is_accessible_text_content(content),
-        child if is_slot(child) => true,
+        child if is_visible_slot(child) => true,
         // A fragment renders nothing itself, so its children carry the content.
         AnyHtmlElement::AstroFragment(fragment) => {
             has_accessible_content(&fragment.children(), is_astro)
