@@ -77,7 +77,7 @@ reformat: output mismatch
 IR differences:
 --- re-formatted IR
 +++ formatted IR
-@@ -14,143 +14,137 @@
+@@ -14,199 +14,193 @@
        indent_if_group_breaks("#assignment_like-1", [
          " ",
          group(expand: propagated, [
@@ -262,17 +262,14 @@ IR differences:
 -      source_position(320),
 +      source_position(341),
        "=",
-       group("#assignment_like-3", [indent([soft_line_break_or_space])]),
-       line_suffix_boundary,
-@@ -160,58 +154,58 @@
-           indent([
-             if_group_breaks([
-               soft_line_break_or_space,
--              source_position(324),
-+              source_position(345),
-               "| "
-             ]),
+       group(expand: propagated, [
+         indent([
+           soft_line_break_or_space,
+           " ",
+           group(expand: propagated, [
+-            if_group_breaks([source_position(324), "| "]),
 -            align("  ", [source_position(326), "FirstPart"]),
++            if_group_breaks([source_position(345), "| "]),
 +            align("  ", [source_position(347), "FirstPart"]),
              line_suffix([
                hard_line_break,
@@ -338,7 +335,7 @@ IR differences:
                "}"
              ])
            ])
-@@ -219,18 +213,18 @@
+@@ -214,80 +208,80 @@
        ])
      ])
    ]),
@@ -360,17 +357,14 @@ IR differences:
 -      source_position(481),
 +      source_position(502),
        "=",
-       group("#assignment_like-4", [indent([soft_line_break_or_space])]),
-       line_suffix_boundary,
-@@ -240,64 +234,64 @@
-           indent([
-             if_group_breaks([
-               soft_line_break_or_space,
--              source_position(485),
-+              source_position(506),
-               "| "
-             ]),
+       group(expand: propagated, [
+         indent([
+           soft_line_break_or_space,
+           " ",
+           group(expand: propagated, [
+-            if_group_breaks([source_position(485), "| "]),
 -            align("  ", [source_position(487), "FirstPart"]),
++            if_group_breaks([source_position(506), "| "]),
 +            align("  ", [source_position(508), "FirstPart"]),
              line_suffix([
                hard_line_break,
@@ -443,7 +437,7 @@ IR differences:
                "}"
              ])
            ])
-@@ -305,7 +299,7 @@
+@@ -295,7 +289,7 @@
        ])
      ])
    ]),
