@@ -406,6 +406,7 @@ pub(crate) fn is_force_ignored_for_settings(
     path: &Utf8Path,
     ancestors_checked: bool,
 ) -> bool {
+    // Deprecated: Check `experimentalScannerIgnores` too.
     let ignore_entries = &root_settings.files.scanner_ignore_entries;
     let matches_entry = |name| ignore_entries.iter().any(|entry| entry == name);
     let is_scanner_ignored = if ancestors_checked {
