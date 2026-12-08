@@ -491,10 +491,7 @@ impl TemplateVisitor<'_> {
         let start = token.text_trimmed_range().start();
         let pattern = token.token_text_trimmed();
         for (offset, word) in identifier_words(text) {
-            let relative = TextRange::at(
-                TextSize::from(offset),
-                TextSize::from(word.len() as u32),
-            );
+            let relative = TextRange::at(TextSize::from(offset), TextSize::from(word.len() as u32));
             self.template.markup_refs.push(MarkupRef {
                 name: pattern.clone().slice(relative),
                 range: relative + start,
