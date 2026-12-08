@@ -33,6 +33,7 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
         file_source,
         settings,
         node_cache,
+        ..
     } = params;
     let mut nodes = Vec::new();
     let html_root: HtmlRoot = any_parse.tree();
