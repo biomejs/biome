@@ -46,7 +46,7 @@ pub struct Job {
     #[deserializable(rename = "runs-on")]
     pub runs_on: Option<RunsOn>,
     pub needs: Option<OneOrMany>,
-    pub r#if: Option<Scalar>,
+    pub r#if: Option<Condition>,
     pub env: Option<FxHashMap<String, Scalar>>,
     pub uses: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
@@ -58,7 +58,7 @@ pub struct Job {
 pub struct Step {
     pub id: Option<String>,
     pub name: Option<String>,
-    pub r#if: Option<Scalar>,
+    pub r#if: Option<Condition>,
     pub uses: Option<String>,
     pub run: Option<String>,
     pub shell: Option<String>,
@@ -68,10 +68,14 @@ pub struct Step {
     pub env: Option<FxHashMap<String, Scalar>>,
 }
 
-/// A scalar value rendered as text. Booleans and numbers keep their source form,
-/// and `null` is an empty string.
-#[derive(Debug, Default, PartialEq)]
-pub struct Scalar(pub String);
+/// A null, boolean, number, or string.
+#[derive(Debug, PartialEq)]
+pub enum Scalar {
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
+}
 
 impl Deserializable for Scalar {
     fn deserialize<V: DeserializableValue>(
@@ -98,7 +102,7 @@ impl<S> DeserializationVisitor<S> for ScalarVisitor {
         _range: TextRange,
         _name: &str,
     ) -> Option<Self::Output> {
-        Some(Scalar::default())
+        Some(Scalar::Null)
     }
 
     fn visit_bool(
@@ -108,7 +112,7 @@ impl<S> DeserializationVisitor<S> for ScalarVisitor {
         _range: TextRange,
         _name: &str,
     ) -> Option<Self::Output> {
-        Some(Scalar(value.to_string()))
+        Some(Scalar::Bool(value))
     }
 
     fn visit_number(
@@ -118,7 +122,7 @@ impl<S> DeserializationVisitor<S> for ScalarVisitor {
         _range: TextRange,
         _name: &str,
     ) -> Option<Self::Output> {
-        Some(Scalar(value.text().to_string()))
+        value.parse().ok().map(Scalar::Number)
     }
 
     fn visit_str(
@@ -128,11 +132,58 @@ impl<S> DeserializationVisitor<S> for ScalarVisitor {
         _range: TextRange,
         _name: &str,
     ) -> Option<Self::Output> {
-        Some(Scalar(value.text().to_string()))
+        Some(Scalar::String(value.text().to_string()))
+    }
+}
+
+/// The `if` of a job or a step: a boolean, or a string holding an expression such as
+/// `github.ref == 'refs/heads/main'`.
+#[derive(Debug, PartialEq)]
+pub enum Condition {
+    Bool(bool),
+    Expression(String),
+}
+
+impl Deserializable for Condition {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, ConditionVisitor, name)
+    }
+}
+
+struct ConditionVisitor;
+
+impl<S> DeserializationVisitor<S> for ConditionVisitor {
+    type Output = Condition;
+    const EXPECTED_TYPE: DeserializableTypes =
+        DeserializableTypes::BOOL.union(DeserializableTypes::STR);
+
+    fn visit_bool(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: bool,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Condition::Bool(value))
+    }
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Condition::Expression(value.text().to_string()))
     }
 }
 
 /// A string or a list of strings, such as `needs: build` or `needs: [build, lint]`.
+/// Items of a list that aren't strings are skipped.
 #[derive(Debug, PartialEq)]
 pub struct OneOrMany(pub Vec<String>);
 
@@ -390,8 +441,9 @@ on:
     branches: [main]
   pull_request:
 env:
-  CI: true
+  CI: True
   RETRIES: 3
+  EMPTY:
 jobs:
   build:
     name: Build
@@ -432,8 +484,9 @@ jobs:
             ]))
         );
         let env = workflow.env.unwrap();
-        assert_eq!(env["CI"], Scalar("true".to_string()));
-        assert_eq!(env["RETRIES"], Scalar("3".to_string()));
+        assert_eq!(env["CI"], Scalar::Bool(true));
+        assert_eq!(env["RETRIES"], Scalar::Number(3.0));
+        assert_eq!(env["EMPTY"], Scalar::Null);
 
         let jobs = workflow.jobs.unwrap();
         let build = &jobs["build"];
@@ -451,7 +504,9 @@ jobs:
         );
         assert_eq!(
             build.r#if,
-            Some(Scalar("github.ref == 'refs/heads/main'".to_string()))
+            Some(Condition::Expression(
+                "github.ref == 'refs/heads/main'".to_string()
+            ))
         );
 
         let steps = build.steps.as_ref().unwrap();
@@ -459,19 +514,25 @@ jobs:
         assert_eq!(steps[0].uses.as_deref(), Some("actions/checkout@v4"));
         assert_eq!(steps[1].id.as_deref(), Some("setup"));
         let with = steps[1].with.as_ref().unwrap();
-        assert_eq!(with["node-version"], Scalar("20".to_string()));
-        assert_eq!(with["cache"], Scalar("pnpm".to_string()));
+        assert_eq!(with["node-version"], Scalar::Number(20.0));
+        assert_eq!(with["cache"], Scalar::String("pnpm".to_string()));
         assert_eq!(steps[2].run.as_deref(), Some("pnpm test"));
         assert_eq!(steps[2].shell.as_deref(), Some("bash"));
         assert_eq!(steps[2].working_directory.as_deref(), Some("./app"));
-        assert_eq!(steps[2].env.as_ref().unwrap()["FOO"].0, "bar");
+        assert_eq!(
+            steps[2].env.as_ref().unwrap()["FOO"],
+            Scalar::String("bar".to_string())
+        );
 
         let deploy = &jobs["deploy"];
         assert_eq!(
             deploy.uses.as_deref(),
             Some("./.github/workflows/deploy.yml")
         );
-        assert_eq!(deploy.with.as_ref().unwrap()["dry-run"].0, "false");
+        assert_eq!(
+            deploy.with.as_ref().unwrap()["dry-run"],
+            Scalar::Bool(false)
+        );
     }
 
     #[test]
