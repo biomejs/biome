@@ -17850,8 +17850,7 @@ export type PatternId = string;
 export interface SearchPatternParams {
 	/**
 	 * Reports the variables that each match captured, in
-	 * [SearchResults::captures]. Defaults to `false`, because recording them
-	 * runs the pattern on the file a second time.
+	 * [SearchResults::captures]. Defaults to `false`.
 	 */
 	includeCaptures?: boolean;
 	path: BiomePath;
@@ -17875,9 +17874,7 @@ export interface SearchResults {
 	 * `` `console.log($message)` ``, or from a syntax node, such as
 	 * `JsConditionalExpression(consequent = $consequent)`. Other patterns
 	 * report empty lists, for example a pattern that is only a variable like
-	 * `$x`, or a pattern that uses `limit`. A list can also be empty when a
-	 * `where` clause selects the match through `contains` rather than by its
-	 * own syntax.
+	 * `$x`, or a pattern that uses `limit`.
 	 */
 	captures: SearchCapture[][];
 	/**
