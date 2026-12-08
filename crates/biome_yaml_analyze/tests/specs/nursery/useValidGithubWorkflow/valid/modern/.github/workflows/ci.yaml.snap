@@ -1,0 +1,57 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: meta
+        shell: bash
+        run: echo "ver=1.0" >> "$GITHUB_OUTPUT"
+      - parallel:
+          - name: Format
+            run: cargo fmt --all --check
+          - name: Clippy
+            env:
+              VER: ${{ steps.meta.outputs.ver }}
+            run: cargo clippy --all-targets
+  reusable:
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      version: dev
+
+```

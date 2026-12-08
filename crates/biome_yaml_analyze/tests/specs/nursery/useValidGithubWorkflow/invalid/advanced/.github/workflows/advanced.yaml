@@ -1,0 +1,62 @@
+# should generate diagnostics
+on:
+  pull_request_target:
+    branches: [main]
+    branches-ignore: [dev]
+  schedule:
+    - cron: "*/2 * * * *"
+  workflow_call:
+    inputs:
+      env:
+        type: string
+        required: true
+        default: prod
+    outputs:
+      missing:
+        value: ${{ jobs.main.outputs.does_not_exist }}
+cache-mode: write
+concurrency:
+  group: shared-group
+  queue: max
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: nonexistent-shell
+permissions: {}
+jobs:
+  main:
+    runs-on: [ubuntu-latest, windows-latest]
+    concurrency: shared-group
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        exclude:
+          - os: macos-latest
+    container:
+      image: alpine:3
+      credentials:
+        username: user
+        password: hardcoded-password
+    steps:
+      - uses: actions/checkout@1a2b3c4
+        with:
+          allow-unsafe-pr-checkout: true
+      - uses: actions/github-script@v9
+        with:
+          script: console.log("${{ github['event']['issue']['title'] }}")
+      - uses: owner/repo/.github/workflows/reusable.yml@main
+      - if: "'false'"
+        run: echo "${{ format('{0} {1}', 'only-one') }}"
+      - if: "${{ false }} "
+        run: echo "${{ fromJSON('{bad') }}"
+      - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+      - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+      - wait-all: false
+      - parallel:
+          - run: echo a
+            background: true
+  retired:
+    runs-on: macos-12
+    container: alpine:3
+    steps:
+      - run: echo hi

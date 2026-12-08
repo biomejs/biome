@@ -1,0 +1,31 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+assertion_line: 122
+expression: no-jobs.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+on: push
+jobs: {}
+
+```
+
+# Diagnostics
+```
+no-jobs.yaml:3:1 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The workflow has no jobs.
+  
+    1 │ # should generate diagnostics
+    2 │ on: push
+  > 3 │ jobs: {}
+      │ ^^^^
+    4 │ 
+  
+  i Add at least one job under `jobs`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

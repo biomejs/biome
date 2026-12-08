@@ -1,0 +1,38 @@
+# should not generate diagnostics
+on:
+  repository_dispatch:
+  workflow_dispatch:
+    inputs:
+      level:
+cache-mode: read
+permissions: {}
+jobs:
+  generate:
+    runs-on:
+      group: org/my-group
+    cache-mode: none
+    outputs:
+      extra: ${{ steps.make.outputs.extra }}
+    steps:
+      - id: make
+        run: echo "extra={}" >> "$GITHUB_OUTPUT"
+        shell: /bin/bash
+  build:
+    needs: generate
+    if: ""
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ NaN }}
+    env:
+      ${{ insert }}: ${{ fromJSON(needs.generate.outputs.extra) }}
+      LEVEL: ${{ inputs.LEVEL }}
+    steps:
+      - id: plain
+        run: echo hello
+      - id: server
+        run: npm start
+        background: true
+      - wait: [server, plain]
+      - run: echo "${{ join(needs.*.result, ',') }} ${{ contains(github.event.issue.title, 'wip') }}"
+        shell: ${{ 'sh {0}' }}
+  reuse:
+    uses: $//.github/workflows/reusable.yaml

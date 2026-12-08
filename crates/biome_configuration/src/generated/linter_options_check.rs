@@ -3783,6 +3783,12 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_valid_for_direction::UseValidForDirectionOptions>(),
     ));
     result.push((
+        "nursery",
+        "useValidGithubWorkflow",
+        TypeId::of::<biome_rule_options::use_valid_github_workflow::UseValidGithubWorkflowOptions>(
+        ),
+    ));
+    result.push((
         "a11y",
         "useValidLang",
         TypeId::of::<biome_rule_options::use_valid_lang::UseValidLangOptions>(),

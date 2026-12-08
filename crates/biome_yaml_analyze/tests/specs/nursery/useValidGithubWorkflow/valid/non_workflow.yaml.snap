@@ -1,0 +1,11 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: non_workflow.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+foo: bar
+not_a_workflow: true
+
+```
