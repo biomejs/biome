@@ -4666,6 +4666,11 @@ export interface Nursery {
 	 */
 	useValidCharacterComparison?: UseValidCharacterComparisonConfiguration;
 	/**
+	 * Validate GitHub Actions workflow files under .github/workflows/.
+	 * See https://biomejs.dev/linter/rules/use-valid-github-workflow
+	 */
+	useValidGithubWorkflow?: UseValidGithubWorkflowConfiguration;
+	/**
 	 * Require that names read from a namespace import are exported by the imported module.
 	 * See https://biomejs.dev/linter/rules/use-valid-namespace-imports
 	 */
@@ -7544,6 +7549,8 @@ export type UseUnaryMinusConfiguration =
 	RulePlainConfiguration | RuleWithUseUnaryMinusOptions;
 export type UseValidCharacterComparisonConfiguration =
 	RulePlainConfiguration | RuleWithUseValidCharacterComparisonOptions;
+export type UseValidGithubWorkflowConfiguration =
+	RulePlainConfiguration | RuleWithUseValidGithubWorkflowOptions;
 export type UseValidNamespaceImportsConfiguration =
 	RulePlainConfiguration | RuleWithUseValidNamespaceImportsOptions;
 export type UseValidTestTitleConfiguration =
@@ -11302,6 +11309,10 @@ export interface RuleWithUseValidCharacterComparisonOptions {
 	level: RulePlainConfiguration;
 	options?: UseValidCharacterComparisonOptions;
 }
+export interface RuleWithUseValidGithubWorkflowOptions {
+	level: RulePlainConfiguration;
+	options?: UseValidGithubWorkflowOptions;
+}
 export interface RuleWithUseValidNamespaceImportsOptions {
 	level: RulePlainConfiguration;
 	options?: UseValidNamespaceImportsOptions;
@@ -14495,6 +14506,7 @@ export type UseTopLevelHeadingOptions = {};
 export type UseTopLevelRequireOptions = {};
 export type UseUnaryMinusOptions = {};
 export type UseValidCharacterComparisonOptions = {};
+export type UseValidGithubWorkflowOptions = {};
 export type UseValidNamespaceImportsOptions = {};
 export interface UseValidTestTitleOptions {
 	/**
@@ -16563,6 +16575,7 @@ export type Category =
 	| "lint/nursery/useUniqueInputFieldNames"
 	| "lint/nursery/useUniqueVariableNames"
 	| "lint/nursery/useValidCharacterComparison"
+	| "lint/nursery/useValidGithubWorkflow"
 	| "lint/nursery/useValidNamespaceImports"
 	| "lint/nursery/useValidTestTitle"
 	| "lint/nursery/useVueBaseImport"

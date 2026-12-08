@@ -12188,6 +12188,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useValidGithubWorkflow": {
+					"description": "Validate GitHub Actions workflow files under .github/workflows/.\nSee https://biomejs.dev/linter/rules/use-valid-github-workflow",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseValidGithubWorkflowConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useValidNamespaceImports": {
 					"description": "Require that names read from a namespace import are exported by the imported module.\nSee https://biomejs.dev/linter/rules/use-valid-namespace-imports",
 					"anyOf": [
@@ -21884,6 +21891,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseValidGithubWorkflowOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseValidGithubWorkflowOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseValidLangOptions": {
 			"type": "object",
 			"properties": {
@@ -28309,6 +28325,16 @@
 			]
 		},
 		"UseValidForDirectionOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseValidGithubWorkflowConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseValidGithubWorkflowOptions" }
+			]
+		},
+		"UseValidGithubWorkflowOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
