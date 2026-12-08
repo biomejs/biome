@@ -1,0 +1,394 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: broken.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: Broken CI
+unknown_top: true
+
+on:
+  pussh:
+  schedule:
+    - cron: "99 25 * * *"
+
+permissions:
+  contents: admin
+  bogus-scope: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    needs: [ghost, deploy]
+    if: secrets.MY_TOKEN != ''
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    steps:
+      - name: Bad uses and run together
+        uses: actions/checkout@v7
+        run: echo "both"
+      - name: Missing ref
+        uses: actions/checkout
+      - name: Bad matrix and step refs and injection
+        run: |
+          echo "${{ matrix.arch }}"
+          echo "${{ steps.nope.outputs.x }}"
+          echo "${{ github.event.pull_request.title }}"
+          echo "::set-output name=foo::bar"
+      - parallel:
+          - name: Empty step
+            env:
+              FOO: bar
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - run: echo "cycle"
+        shell: nonexistent-shell
+
+```
+
+# Diagnostics
+```
+broken.yaml:3:1 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected key `unknown_top`.
+  
+    1 │ # should generate diagnostics
+    2 │ name: Broken CI
+  > 3 │ unknown_top: true
+      │ ^^^^^^^^^^^
+    4 │ 
+    5 │ on:
+  
+  i Allowed keys here: `cache-mode`, `concurrency`, `defaults`, `description`, `env`, `jobs`, `name`, `on`, `permissions`, `run-name`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:6:3 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected key `pussh`.
+  
+    5 │ on:
+  > 6 │   pussh:
+      │   ^^^^^
+    7 │   schedule:
+    8 │     - cron: "99 25 * * *"
+  
+  i Allowed keys here: `branch_protection_rule`, `check_run`, `check_suite`, `create`, `delete`, `deployment`, `deployment_status`, `discussion`, `discussion_comment`, `fork`, `gollum`, `image_version`, `issue_comment`, `issues`, `label`, `merge_group`, `milestone`, `page_build`, `project`, `project_card`, `project_column`, `public`, `pull_request`, `pull_request_comment`, `pull_request_review`, `pull_request_review_comment`, `pull_request_target`, `push`, `registry_package`, `release`, `repository_dispatch`, `schedule`, `status`, `watch`, `workflow_call`, `workflow_dispatch`, `workflow_run`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:8:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid minute field `99` in cron expression `99 25 * * *`.
+  
+     6 │   pussh:
+     7 │   schedule:
+   > 8 │     - cron: "99 25 * * *"
+       │             ^^^^^^^^^^^^^
+     9 │ 
+    10 │ permissions:
+  
+  i Use values in 0..=59, `*`, ranges (`a-b`), steps (`*/n`), or comma-separated lists.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:11:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected value `admin`.
+  
+    10 │ permissions:
+  > 11 │   contents: admin
+       │             ^^^^^
+    12 │   bogus-scope: read
+    13 │ 
+  
+  i Expected one of: `read`, `write`, `none`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:12:3 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected key `bogus-scope`.
+  
+    10 │ permissions:
+    11 │   contents: admin
+  > 12 │   bogus-scope: read
+       │   ^^^^^^^^^^^
+    13 │ 
+    14 │ jobs:
+  
+  i Allowed keys here: `actions`, `artifact-metadata`, `attestations`, `checks`, `code-quality`, `contents`, `copilot-requests`, `deployments`, `discussions`, `drives`, `id-token`, `issues`, `models`, `packages`, `pages`, `pull-requests`, `repository-projects`, `security-events`, `statuses`, `vulnerability-alerts`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:15:3 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Every job depends on another job, so no job can start.
+  
+    14 │ jobs:
+  > 15 │   build:
+       │   ^^^^^
+    16 │     runs-on: ubuntu-latest
+    17 │     needs: [ghost, deploy]
+  
+  i Remove `needs` from at least one job.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:17:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Job `build` depends on unknown job `ghost`.
+  
+    15 │   build:
+    16 │     runs-on: ubuntu-latest
+  > 17 │     needs: [ghost, deploy]
+       │             ^^^^^
+    18 │     if: secrets.MY_TOKEN != ''
+    19 │     strategy:
+  
+  i Use the ID of a job defined under `jobs`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:18:9 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Context `secrets` is not available in this field.
+  
+    16 │     runs-on: ubuntu-latest
+    17 │     needs: [ghost, deploy]
+  > 18 │     if: secrets.MY_TOKEN != ''
+       │         ^^^^^^^^^^^^^^^^^^^^^^
+    19 │     strategy:
+    20 │       matrix:
+  
+  i Pass values through `env:` or a job output when a context is unavailable here.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:25:9 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected key `run`.
+  
+    23 │       - name: Bad uses and run together
+    24 │         uses: actions/checkout@v7
+  > 25 │         run: echo "both"
+       │         ^^^
+    26 │       - name: Missing ref
+    27 │         uses: actions/checkout
+  
+  i Allowed keys here: `background`, `continue-on-error`, `env`, `id`, `if`, `name`, `timeout-minutes`, `uses`, `with`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:27:15 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid action reference `actions/checkout`.
+  
+    25 │         run: echo "both"
+    26 │       - name: Missing ref
+  > 27 │         uses: actions/checkout
+       │               ^^^^^^^^^^^^^^^^
+    28 │       - name: Bad matrix and step refs and injection
+    29 │         run: |
+  
+  i Use `owner/repo@ref`, `owner/repo/path@ref`, `./local-path`, `$/path`, or `docker://image`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:29:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expression references `steps.nope`, but no preceding step in this job has `id: nope`.
+  
+    27 │         uses: actions/checkout
+    28 │       - name: Bad matrix and step refs and injection
+  > 29 │         run: |
+       │              ^
+  > 30 │           echo "${{ matrix.arch }}"
+  > 31 │           echo "${{ steps.nope.outputs.x }}"
+  > 32 │           echo "${{ github.event.pull_request.title }}"
+  > 33 │           echo "::set-output name=foo::bar"
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │       - parallel:
+    35 │           - name: Empty step
+  
+  i Define `id: nope` on an earlier step or fix the step ID.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:29:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Deprecated workflow command `::set-output`.
+  
+    27 │         uses: actions/checkout
+    28 │       - name: Bad matrix and step refs and injection
+  > 29 │         run: |
+       │              ^
+  > 30 │           echo "${{ matrix.arch }}"
+  > 31 │           echo "${{ steps.nope.outputs.x }}"
+  > 32 │           echo "${{ github.event.pull_request.title }}"
+  > 33 │           echo "::set-output name=foo::bar"
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │       - parallel:
+    35 │           - name: Empty step
+  
+  i Write to `$GITHUB_OUTPUT` instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:29:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Untrusted expression `github.event.pull_request.title` is interpolated directly into a script, which allows code or shell injection.
+  
+    27 │         uses: actions/checkout
+    28 │       - name: Bad matrix and step refs and injection
+  > 29 │         run: |
+       │              ^
+  > 30 │           echo "${{ matrix.arch }}"
+  > 31 │           echo "${{ steps.nope.outputs.x }}"
+  > 32 │           echo "${{ github.event.pull_request.title }}"
+  > 33 │           echo "::set-output name=foo::bar"
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │       - parallel:
+    35 │           - name: Empty step
+  
+  i Assign the expression to a step `env:` variable and read that environment variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:29:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expression references `matrix.arch`, which is not defined in `strategy.matrix`.
+  
+    27 │         uses: actions/checkout
+    28 │       - name: Bad matrix and step refs and injection
+  > 29 │         run: |
+       │              ^
+  > 30 │           echo "${{ matrix.arch }}"
+  > 31 │           echo "${{ steps.nope.outputs.x }}"
+  > 32 │           echo "${{ github.event.pull_request.title }}"
+  > 33 │           echo "::set-output name=foo::bar"
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │       - parallel:
+    35 │           - name: Empty step
+  
+  i Define `arch` in `strategy.matrix` (or `include`) or fix the property name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:35:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This mapping matches more than one kind of entry.
+  
+    33 │           echo "::set-output name=foo::bar"
+    34 │       - parallel:
+  > 35 │           - name: Empty step
+       │             ^^^^^^^^^^^^^^^^
+  > 36 │             env:
+  > 37 │               FOO: bar
+       │               ^^^^^^^^
+    38 │   deploy:
+    39 │     runs-on: ubuntu-latest
+  
+  i Add one of these keys to say which one you mean: `run`, `shell`, `uses`, `with`, `working-directory`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:40:12 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Depending on `build` creates a cycle in the job dependency graph.
+  
+    38 │   deploy:
+    39 │     runs-on: ubuntu-latest
+  > 40 │     needs: build
+       │            ^^^^^
+    41 │     steps:
+    42 │       - run: echo "cycle"
+  
+  i Remove one of the `needs` entries that form the cycle.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+broken.yaml:43:16 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown shell `nonexistent-shell`.
+  
+    41 │     steps:
+    42 │       - run: echo "cycle"
+  > 43 │         shell: nonexistent-shell
+       │                ^^^^^^^^^^^^^^^^^
+    44 │ 
+  
+  i Use one of `bash`, `cmd`, `powershell`, `pwsh`, `python`, `sh` or a custom command template containing `{0}`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

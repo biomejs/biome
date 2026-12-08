@@ -820,6 +820,7 @@ pub mod use_valid_aria_values;
 pub mod use_valid_autocomplete;
 pub mod use_valid_character_comparison;
 pub mod use_valid_for_direction;
+pub mod use_valid_github_workflow;
 pub mod use_valid_lang;
 pub mod use_valid_namespace_imports;
 pub mod use_valid_test_title;

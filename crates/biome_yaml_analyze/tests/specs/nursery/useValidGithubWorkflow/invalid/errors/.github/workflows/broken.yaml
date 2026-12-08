@@ -1,0 +1,43 @@
+# should generate diagnostics
+name: Broken CI
+unknown_top: true
+
+on:
+  pussh:
+  schedule:
+    - cron: "99 25 * * *"
+
+permissions:
+  contents: admin
+  bogus-scope: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    needs: [ghost, deploy]
+    if: secrets.MY_TOKEN != ''
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    steps:
+      - name: Bad uses and run together
+        uses: actions/checkout@v7
+        run: echo "both"
+      - name: Missing ref
+        uses: actions/checkout
+      - name: Bad matrix and step refs and injection
+        run: |
+          echo "${{ matrix.arch }}"
+          echo "${{ steps.nope.outputs.x }}"
+          echo "${{ github.event.pull_request.title }}"
+          echo "::set-output name=foo::bar"
+      - parallel:
+          - name: Empty step
+            env:
+              FOO: bar
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - run: echo "cycle"
+        shell: nonexistent-shell

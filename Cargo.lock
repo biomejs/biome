@@ -2366,6 +2366,7 @@ dependencies = [
  "biome_languages",
  "biome_rowan",
  "biome_rule_options",
+ "biome_string_case",
  "biome_suppression",
  "biome_test_utils",
  "biome_yaml_factory",
@@ -2378,6 +2379,7 @@ dependencies = [
  "rustc-hash 2.1.3",
  "schemars",
  "serde",
+ "serde_json",
  "tests_macros",
  "tikv-jemallocator",
 ]

@@ -1,0 +1,565 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: advanced.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+on:
+  pull_request_target:
+    branches: [main]
+    branches-ignore: [dev]
+  schedule:
+    - cron: "*/2 * * * *"
+  workflow_call:
+    inputs:
+      env:
+        type: string
+        required: true
+        default: prod
+    outputs:
+      missing:
+        value: ${{ jobs.main.outputs.does_not_exist }}
+cache-mode: write
+concurrency:
+  group: shared-group
+  queue: max
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: nonexistent-shell
+permissions: {}
+jobs:
+  main:
+    runs-on: [ubuntu-latest, windows-latest]
+    concurrency: shared-group
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        exclude:
+          - os: macos-latest
+    container:
+      image: alpine:3
+      credentials:
+        username: user
+        password: hardcoded-password
+    steps:
+      - uses: actions/checkout@1a2b3c4
+        with:
+          allow-unsafe-pr-checkout: true
+      - uses: actions/github-script@v9
+        with:
+          script: console.log("${{ github['event']['issue']['title'] }}")
+      - uses: owner/repo/.github/workflows/reusable.yml@main
+      - if: "'false'"
+        run: echo "${{ format('{0} {1}', 'only-one') }}"
+      - if: "${{ false }} "
+        run: echo "${{ fromJSON('{bad') }}"
+      - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+      - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+      - wait-all: false
+      - parallel:
+          - run: echo a
+            background: true
+  retired:
+    runs-on: macos-12
+    container: alpine:3
+    steps:
+      - run: echo hi
+
+```
+
+# Diagnostics
+```
+advanced.yaml:5:5 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Both `branches` and `branches-ignore` cannot be used on the same `pull_request_target` event.
+  
+    3 │   pull_request_target:
+    4 │     branches: [main]
+  > 5 │     branches-ignore: [dev]
+      │     ^^^^^^^^^^^^^^^
+    6 │   schedule:
+    7 │     - cron: "*/2 * * * *"
+  
+  i Use only `branches` with `!` negation patterns instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:7:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Cron schedule `*/2 * * * *` triggers every 2 minute(s), which is faster than GitHub's 5-minute minimum.
+  
+    5 │     branches-ignore: [dev]
+    6 │   schedule:
+  > 7 │     - cron: "*/2 * * * *"
+      │             ^^^^^^^^^^^^^
+    8 │   workflow_call:
+    9 │     inputs:
+  
+  i Increase the schedule interval to at least 5 minutes (for example `*/5 * * * *`).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:13:18 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Required `workflow_call` input `env` also sets a `default` value, which will never be used.
+  
+    11 │         type: string
+    12 │         required: true
+  > 13 │         default: prod
+       │                  ^^^^
+    14 │     outputs:
+    15 │       missing:
+  
+  i Remove `default` or set `required: false`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:16:16 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Output `does_not_exist` is not defined in `jobs.main.outputs`.
+  
+    14 │     outputs:
+    15 │       missing:
+  > 16 │         value: ${{ jobs.main.outputs.does_not_exist }}
+       │                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ cache-mode: write
+    18 │ concurrency:
+  
+  i Declare `does_not_exist` under `jobs.main.outputs` or fix the output name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:17:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Setting `cache-mode: write` on an untrusted trigger (`pull_request_target`, `workflow_run`, or `issue_comment`) enables cache poisoning.
+  
+    15 │       missing:
+    16 │         value: ${{ jobs.main.outputs.does_not_exist }}
+  > 17 │ cache-mode: write
+       │             ^^^^^
+    18 │ concurrency:
+    19 │   group: shared-group
+  
+  i Use `cache-mode: read` or `cache-mode: none` on workflows triggered by untrusted events.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:20:3 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `queue: max` cannot be combined with `cancel-in-progress: true`.
+  
+    18 │ concurrency:
+    19 │   group: shared-group
+  > 20 │   queue: max
+       │   ^^^^^
+    21 │   cancel-in-progress: true
+    22 │ defaults:
+  
+  i Remove `queue: max` or set `cancel-in-progress: false`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:24:12 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown shell `nonexistent-shell`.
+  
+    22 │ defaults:
+    23 │   run:
+  > 24 │     shell: nonexistent-shell
+       │            ^^^^^^^^^^^^^^^^^
+    25 │ permissions: {}
+    26 │ jobs:
+  
+  i Use one of `bash`, `cmd`, `powershell`, `pwsh`, `python`, `sh` or a custom command template containing `{0}`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:28:30 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Runner label `windows-latest` conflicts with `ubuntu-latest`: a single runner cannot satisfy multiple operating systems.
+  
+    26 │ jobs:
+    27 │   main:
+  > 28 │     runs-on: [ubuntu-latest, windows-latest]
+       │                              ^^^^^^^^^^^^^^
+    29 │     concurrency: shared-group
+    30 │     strategy:
+  
+  i Use `strategy.matrix` to run a job on multiple operating systems.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:29:18 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Job `main` uses the same concurrency group `shared-group` as the workflow, which causes a deadlock.
+  
+    27 │   main:
+    28 │     runs-on: [ubuntu-latest, windows-latest]
+  > 29 │     concurrency: shared-group
+       │                  ^^^^^^^^^^^^
+    30 │     strategy:
+    31 │       matrix:
+  
+  i Use a distinct concurrency group for the job or remove one of the `concurrency` blocks.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:34:17 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Value in `matrix.exclude` does not match any value in matrix axis `os`.
+  
+    32 │         os: [ubuntu-latest]
+    33 │         exclude:
+  > 34 │           - os: macos-latest
+       │                 ^^^^^^^^^^^^
+    35 │     container:
+    36 │       image: alpine:3
+  
+  i Match an existing value in the matrix axis or remove the ineffective exclude rule.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:39:19 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Hardcoded container registry password in job container.
+  
+    37 │       credentials:
+    38 │         username: user
+  > 39 │         password: hardcoded-password
+       │                   ^^^^^^^^^^^^^^^^^^
+    40 │     steps:
+    41 │       - uses: actions/checkout@1a2b3c4
+  
+  i Store the password as a secret and reference `${{ secrets.<NAME> }}`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:41:15 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Ref `1a2b3c4` looks like a shortened commit SHA, which GitHub Actions does not support.
+  
+    39 │         password: hardcoded-password
+    40 │     steps:
+  > 41 │       - uses: actions/checkout@1a2b3c4
+       │               ^^^^^^^^^^^^^^^^^^^^^^^^
+    42 │         with:
+    43 │           allow-unsafe-pr-checkout: true
+  
+  i Pin to the full 40-character commit SHA or a tag/branch name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:43:37 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `allow-unsafe-pr-checkout: true` disables `actions/checkout` protection against checking out untrusted fork code.
+  
+    41 │       - uses: actions/checkout@1a2b3c4
+    42 │         with:
+  > 43 │           allow-unsafe-pr-checkout: true
+       │                                     ^^^^
+    44 │       - uses: actions/github-script@v9
+    45 │         with:
+  
+  i Remove `allow-unsafe-pr-checkout: true` and avoid checking out untrusted PR head commits on privileged triggers.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:46:19 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Untrusted expression `github.event.issue.title` is interpolated directly into a script, which allows code or shell injection.
+  
+    44 │       - uses: actions/github-script@v9
+    45 │         with:
+  > 46 │           script: console.log("${{ github['event']['issue']['title'] }}")
+       │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    47 │       - uses: owner/repo/.github/workflows/reusable.yml@main
+    48 │       - if: "'false'"
+  
+  i Assign the expression to a step `env:` variable and read that environment variable instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:47:15 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Reusable workflow `owner/repo/.github/workflows/reusable.yml@main` cannot be called from a step.
+  
+    45 │         with:
+    46 │           script: console.log("${{ github['event']['issue']['title'] }}")
+  > 47 │       - uses: owner/repo/.github/workflows/reusable.yml@main
+       │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    48 │       - if: "'false'"
+    49 │         run: echo "${{ format('{0} {1}', 'only-one') }}"
+  
+  i Reference reusable workflows at `jobs.<job_id>.uses` instead of inside `steps`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:48:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × String literal `'false'` in `if` condition is always truthy (even `'false'` or `'0'`).
+  
+    46 │           script: console.log("${{ github['event']['issue']['title'] }}")
+    47 │       - uses: owner/repo/.github/workflows/reusable.yml@main
+  > 48 │       - if: "'false'"
+       │             ^^^^^^^^^
+    49 │         run: echo "${{ format('{0} {1}', 'only-one') }}"
+    50 │       - if: "${{ false }} "
+  
+  i Use an unquoted boolean expression instead of a string literal.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:49:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `format()` references placeholder `{1}`, but only 1 replacement argument(s) were passed.
+  
+    47 │       - uses: owner/repo/.github/workflows/reusable.yml@main
+    48 │       - if: "'false'"
+  > 49 │         run: echo "${{ format('{0} {1}', 'only-one') }}"
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    50 │       - if: "${{ false }} "
+    51 │         run: echo "${{ fromJSON('{bad') }}"
+  
+  i Pass enough arguments to `format()` or adjust the placeholder index.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:50:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Condition contains text or whitespace outside `${{ }}`, so it always evaluates to true.
+  
+    48 │       - if: "'false'"
+    49 │         run: echo "${{ format('{0} {1}', 'only-one') }}"
+  > 50 │       - if: "${{ false }} "
+       │             ^^^^^^^^^^^^^^^
+    51 │         run: echo "${{ fromJSON('{bad') }}"
+    52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+  
+  i Put the entire condition inside a single `${{ ... }}` without leading or trailing characters, or omit `${{ }}`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:51:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid JSON passed to `fromJSON()`: key must be a string at line 1 column 2.
+  
+    49 │         run: echo "${{ format('{0} {1}', 'only-one') }}"
+    50 │       - if: "${{ false }} "
+  > 51 │         run: echo "${{ fromJSON('{bad') }}"
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+    53 │       - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+  
+  i Fix the JSON syntax inside the string literal.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:52:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This `a && b || c` ternary always falls through to the `||` branch because the middle value is falsy.
+  
+    50 │       - if: "${{ false }} "
+    51 │         run: echo "${{ fromJSON('{bad') }}"
+  > 52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    53 │       - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+    54 │       - wait-all: false
+  
+  i Use `case(a, b, c)` instead, or ensure the truthy branch is non-empty and non-falsy.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:53:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Cannot access property `bar` on a string value.
+  
+    51 │         run: echo "${{ fromJSON('{bad') }}"
+    52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+  > 53 │       - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    54 │       - wait-all: false
+    55 │       - parallel:
+  
+  i Check the expression path; scalar values have no properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:53:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Interpolating an object directly into a string renders as `Object`.
+  
+    51 │         run: echo "${{ fromJSON('{bad') }}"
+    52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+  > 53 │       - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    54 │       - wait-all: false
+    55 │       - parallel:
+  
+  i Access a scalar property or wrap the value in `toJSON(...)`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:54:19 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The value of `wait-all` must be `true` or omitted.
+  
+    52 │       - run: echo "${{ github.ref == 'main' && '' || 'fallback' }}"
+    53 │       - run: echo "${{ vars.FOO.bar }} ${{ vars }}"
+  > 54 │       - wait-all: false
+       │                   ^^^^^
+    55 │       - parallel:
+    56 │           - run: echo a
+  
+  i Write `wait-all:` or `wait-all: true`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:57:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `background` is not allowed inside a `parallel` block.
+  
+    55 │       - parallel:
+    56 │           - run: echo a
+  > 57 │             background: true
+       │             ^^^^^^^^^^
+    58 │   retired:
+    59 │     runs-on: macos-12
+  
+  i Steps inside a `parallel` block already run concurrently and are waited on automatically.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:59:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × GitHub-hosted runner `macos-12` has been retired.
+  
+    57 │             background: true
+    58 │   retired:
+  > 59 │     runs-on: macos-12
+       │              ^^^^^^^^
+    60 │     container: alpine:3
+    61 │     steps:
+  
+  i Migrate to `macos-15` or `macos-latest`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+advanced.yaml:60:16 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The job container requires a Linux runner, but this job runs on a non-Linux runner.
+  
+    58 │   retired:
+    59 │     runs-on: macos-12
+  > 60 │     container: alpine:3
+       │                ^^^^^^^^
+    61 │     steps:
+    62 │       - run: echo hi
+  
+  i Use a Linux runner such as `ubuntu-latest` for jobs with containers or services.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

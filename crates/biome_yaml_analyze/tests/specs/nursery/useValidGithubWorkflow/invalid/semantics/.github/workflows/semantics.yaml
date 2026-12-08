@@ -1,0 +1,26 @@
+# should generate diagnostics
+on: push
+cache-mode: everything
+permissions: {}
+jobs:
+  __reserved:
+    runs-on:
+      group: ent/org/my-group
+    strategy:
+      matrix:
+        os: []
+    container:
+      options: --cpus 2
+    steps:
+      - id: self-wait
+        wait: self-wait
+      - cancel: missing
+      - run: echo ${{ github.ref == main }}
+        with-typo: !!timestamp 2026-12-08
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wasm-${{ matrix.target }}
+          retention-days: !!int "3"

@@ -1,0 +1,3 @@
+# should not generate diagnostics
+foo: bar
+not_a_workflow: true

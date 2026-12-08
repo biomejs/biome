@@ -612,6 +612,7 @@ define_categories! {
     "lint/nursery/useUniqueInputFieldNames": "https://biomejs.dev/linter/rules/use-unique-input-field-names",
     "lint/nursery/useUniqueVariableNames": "https://biomejs.dev/linter/rules/use-unique-variable-names",
     "lint/nursery/useValidCharacterComparison": "https://biomejs.dev/linter/rules/use-valid-character-comparison",
+    "lint/nursery/useValidGithubWorkflow": "https://biomejs.dev/linter/rules/use-valid-github-workflow",
     "lint/nursery/useValidNamespaceImports": "https://biomejs.dev/linter/rules/use-valid-namespace-imports",
     "lint/nursery/useValidTestTitle": "https://biomejs.dev/linter/rules/use-valid-test-title",
     "lint/nursery/useVueBaseImport": "https://biomejs.dev/linter/rules/use-vue-base-import",

@@ -1,0 +1,262 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: semantics.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+on: push
+cache-mode: everything
+permissions: {}
+jobs:
+  __reserved:
+    runs-on:
+      group: ent/org/my-group
+    strategy:
+      matrix:
+        os: []
+    container:
+      options: --cpus 2
+    steps:
+      - id: self-wait
+        wait: self-wait
+      - cancel: missing
+      - run: echo ${{ github.ref == main }}
+        with-typo: !!timestamp 2026-12-08
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wasm-${{ matrix.target }}
+          retention-days: !!int "3"
+
+```
+
+# Diagnostics
+```
+semantics.yaml:3:13 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected value `everything`.
+  
+    1 │ # should generate diagnostics
+    2 │ on: push
+  > 3 │ cache-mode: everything
+      │             ^^^^^^^^^^
+    4 │ permissions: {}
+    5 │ jobs:
+  
+  i Expected one of: `read`, `write`, `write-only`, `none`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:6:3 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The ID `__reserved` is reserved.
+  
+    4 │ permissions: {}
+    5 │ jobs:
+  > 6 │   __reserved:
+      │   ^^^^^^^^^^
+    7 │     runs-on:
+    8 │       group: ent/org/my-group
+  
+  i IDs starting with `__` are reserved for GitHub. Rename it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:8:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid runner group name `ent/org/my-group`.
+  
+     6 │   __reserved:
+     7 │     runs-on:
+   > 8 │       group: ent/org/my-group
+       │              ^^^^^^^^^^^^^^^^
+     9 │     strategy:
+    10 │       matrix:
+  
+  i Name the group alone, or prefix it with `organization/` (`org/`) or `enterprise/` (`ent/`) to target a single runner group.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:11:9 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Matrix vector `os` has no values.
+  
+     9 │     strategy:
+    10 │       matrix:
+  > 11 │         os: []
+       │         ^^
+    12 │     container:
+    13 │       options: --cpus 2
+  
+  i Add at least one value, or remove the vector.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:13:7 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The container has no image.
+  
+    11 │         os: []
+    12 │     container:
+  > 13 │       options: --cpus 2
+       │       ^^^^^^^^^^^^^^^^^
+    14 │     steps:
+    15 │       - id: self-wait
+  
+  i Set `image` to a Docker image such as `node:22`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:16:15 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Step `self-wait` cannot refer to itself.
+  
+    14 │     steps:
+    15 │       - id: self-wait
+  > 16 │         wait: self-wait
+       │               ^^^^^^^^^
+    17 │       - cancel: missing
+    18 │       - run: echo ${{ github.ref == main }}
+  
+  i Name a different, earlier step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:17:17 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown step ID `missing`.
+  
+    15 │       - id: self-wait
+    16 │         wait: self-wait
+  > 17 │       - cancel: missing
+       │                 ^^^^^^^
+    18 │       - run: echo ${{ github.ref == main }}
+    19 │         with-typo: !!timestamp 2026-12-08
+  
+  i Name the `id` of an earlier step in this job.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:18:14 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown GitHub Actions context `main`.
+  
+    16 │         wait: self-wait
+    17 │       - cancel: missing
+  > 18 │       - run: echo ${{ github.ref == main }}
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │         with-typo: !!timestamp 2026-12-08
+    20 │   build:
+  
+  i Use a valid context such as `github`, `env`, `vars`, `secrets`, `needs`, `steps`, `matrix`, `runner`, or `inputs`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:19:9 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected key `with-typo`.
+  
+    17 │       - cancel: missing
+    18 │       - run: echo ${{ github.ref == main }}
+  > 19 │         with-typo: !!timestamp 2026-12-08
+       │         ^^^^^^^^^
+    20 │   build:
+    21 │     runs-on: ubuntu-latest
+  
+  i Allowed keys here: `background`, `continue-on-error`, `env`, `id`, `if`, `name`, `run`, `shell`, `timeout-minutes`, `working-directory`.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:19:20 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unsupported YAML tag `!!timestamp`.
+  
+    17 │       - cancel: missing
+    18 │       - run: echo ${{ github.ref == main }}
+  > 19 │         with-typo: !!timestamp 2026-12-08
+       │                    ^^^^^^^^^^^
+    20 │   build:
+    21 │     runs-on: ubuntu-latest
+  
+  i GitHub only accepts the YAML core schema tags. Remove the tag and write the value as a plain scalar.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:25:17 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expression references `matrix.target`, which is not defined in `strategy.matrix`.
+  
+    23 │       - uses: actions/upload-artifact@v7
+    24 │         with:
+  > 25 │           name: wasm-${{ matrix.target }}
+       │                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+    26 │           retention-days: !!int "3"
+    27 │ 
+  
+  i Define `target` in `strategy.matrix` (or `include`) or fix the property name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+semantics.yaml:26:27 lint/nursery/useValidGithubWorkflow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The tag `!!int` cannot apply to a quoted scalar.
+  
+    24 │         with:
+    25 │           name: wasm-${{ matrix.target }}
+  > 26 │           retention-days: !!int "3"
+       │                           ^^^^^
+    27 │ 
+  
+  i Remove the quotes or the tag.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
