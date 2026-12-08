@@ -1260,7 +1260,7 @@ fn overlapping_targeted_scopes_preserve_unignored_matchers_in_owned_db() {
                 path: BiomePath::new(path),
                 is_dir: false,
                 features: FeatureName::default(),
-                ignore_kind: IgnoreKind::Path,
+                ignore_kind: IgnoreKind::Ancestors,
             })
             .unwrap()
     };
