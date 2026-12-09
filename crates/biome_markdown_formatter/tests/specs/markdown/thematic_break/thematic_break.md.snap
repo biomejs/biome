@@ -1,6 +1,6 @@
 ---
 source: crates/biome_formatter_test/src/snapshot_builder.rs
-info: markdown/thematic_break.md
+info: markdown/thematic_break/thematic_break.md
 ---
 
 # Input
@@ -34,6 +34,18 @@ paragraph
 
 ```
 
+
+# Options
+
+```json
+{
+  "markdown": {
+    "parser": {
+      "frontmatter": false
+    }
+  }
+}
+```
 
 # Formatted
 

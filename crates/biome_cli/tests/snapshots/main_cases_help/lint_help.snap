@@ -39,7 +39,7 @@ Options that change how the CSS parser behaves.
 
 Options that change how the Markdown parser behaves
         --md-parse-frontmatter=<true|false>  Enables parsing frontmatter at the start of the file.
-                              Defaults to `false`.
+                              Defaults to `true`.
 
 Configures how Biome integrates with a version control system.
         --vcs-enabled=<true|false>  Enables or disables version-control integration. Defaults to

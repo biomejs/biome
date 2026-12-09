@@ -3448,7 +3448,7 @@
 					"anyOf": [{ "$ref": "#/$defs/Bool" }, { "type": "null" }]
 				},
 				"frontmatter": {
-					"description": "Enables parsing frontmatter at the start of the file. Defaults to `false`.",
+					"description": "Enables parsing frontmatter at the start of the file. Defaults to `true`.",
 					"anyOf": [{ "$ref": "#/$defs/Bool" }, { "type": "null" }]
 				},
 				"gfm": {

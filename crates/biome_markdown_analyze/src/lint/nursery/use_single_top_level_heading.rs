@@ -15,8 +15,8 @@ declare_lint_rule! {
     /// The rule reports a document only when it follows this convention, so it stays silent
     /// when:
     ///
-    /// - the document starts with a front matter block (only parsed when
-    ///   `markdown.parser.frontmatter` is enabled): the front matter may already carry the
+    /// - the document starts with a front matter block (not parsed when
+    ///   `markdown.parser.frontmatter` is disabled): the front matter may already carry the
     ///   document title, so a heading in the body isn't necessarily a duplicate;
     /// - the heading isn't a direct child of the document: a heading nested in a blockquote or
     ///   in a list item never counts as the title, and is never reported as an extra top-level
