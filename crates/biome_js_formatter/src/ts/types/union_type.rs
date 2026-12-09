@@ -67,21 +67,19 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
         let should_indent = {
             let parent_kind = union_type_at_top.syntax().parent().kind();
 
-            // These parents have indent for their content, so we don't need to indent here
-            !match parent_kind {
-                Some(JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION) => has_leading_comments,
-                parent_kind => {
-                    matches!(
-                        parent_kind,
-                        Some(
-                            JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
-                                | JsSyntaxKind::TS_TUPLE_TYPE_ELEMENT_LIST
-                                | JsSyntaxKind::TS_TYPE_ASSERTION_ASSIGNMENT
-                                | JsSyntaxKind::TS_TYPE_ARGUMENT_LIST
-                        )
-                    )
-                }
-            }
+            // These parents have indent for their content, so we don't need to indent here.
+            // A type alias always uses the break-after-operator layout for a union that
+            // can't be hugged, and indents the union itself.
+            !matches!(
+                parent_kind,
+                Some(
+                    JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION
+                        | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
+                        | JsSyntaxKind::TS_TUPLE_TYPE_ELEMENT_LIST
+                        | JsSyntaxKind::TS_TYPE_ASSERTION_ASSIGNMENT
+                        | JsSyntaxKind::TS_TYPE_ARGUMENT_LIST
+                )
+            )
         };
 
         let types = format_with(|f| {

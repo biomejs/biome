@@ -1040,6 +1040,13 @@
 				}
 			]
 		},
+		"ComponentOptionPath": {
+			"description": "The name of a component option, or the list of property names that leads\nto it. The name `*` matches any property.",
+			"anyOf": [
+				{ "type": "string" },
+				{ "type": "array", "items": { "type": "string" } }
+			]
+		},
 		"ConsistentArrayType": {
 			"oneOf": [
 				{
@@ -3919,6 +3926,16 @@
 			]
 		},
 		"NoClassAssignOptions": { "type": "object", "additionalProperties": false },
+		"NoCollectionBracketAccessConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoCollectionBracketAccessOptions" }
+			]
+		},
+		"NoCollectionBracketAccessOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoCommaOperatorConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4118,6 +4135,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoConvexCollectInQueryConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoConvexCollectInQueryOptions" }
+			]
+		},
+		"NoConvexCollectInQueryOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoConvexDuplicateIndexesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4125,6 +4152,16 @@
 			]
 		},
 		"NoConvexDuplicateIndexesOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoConvexOldRegisteredFunctionSyntaxConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoConvexOldRegisteredFunctionSyntaxOptions" }
+			]
+		},
+		"NoConvexOldRegisteredFunctionSyntaxOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -4148,6 +4185,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoConvexTimeOrRandomInQueriesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoConvexTimeOrRandomInQueriesOptions" }
+			]
+		},
+		"NoConvexTimeOrRandomInQueriesOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoConvexTopOfHourCronsConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4155,6 +4202,16 @@
 			]
 		},
 		"NoConvexTopOfHourCronsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoConvexWrongRuntimeImportsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoConvexWrongRuntimeImportsOptions" }
+			]
+		},
+		"NoConvexWrongRuntimeImportsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -5988,6 +6045,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoMixedReturnsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMixedReturnsOptions" }
+			]
+		},
+		"NoMixedReturnsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoMultiAssignConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -6039,6 +6106,16 @@
 			]
 		},
 		"NoNegatedArrayPredicateOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoNegatedComparisonConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoNegatedComparisonOptions" }
+			]
+		},
+		"NoNegatedComparisonOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -9235,6 +9312,23 @@
 			},
 			"additionalProperties": false
 		},
+		"NoVueRestrictedComponentOptionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoVueRestrictedComponentOptionsOptions" }
+			]
+		},
+		"NoVueRestrictedComponentOptionsOptions": {
+			"type": "object",
+			"properties": {
+				"componentOptions": {
+					"description": "Component options that must not be used. Defaults to an empty list.",
+					"type": ["array", "null"],
+					"items": { "$ref": "#/$defs/RestrictedComponentOption" }
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoVueRestrictedVOnConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -9793,6 +9887,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noCollectionBracketAccess": {
+					"description": "Disallow using square brackets to read, write, or delete the entries of a Map, Set, WeakMap, or WeakSet.\nSee https://biomejs.dev/linter/rules/no-collection-bracket-access",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoCollectionBracketAccessConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noConfusingArraySplice": {
 					"description": "Disallow splice() and toSpliced() calls that are harder to read than the operation they perform.\nSee https://biomejs.dev/linter/rules/no-confusing-array-splice",
 					"anyOf": [
@@ -9814,10 +9915,26 @@
 						{ "type": "null" }
 					]
 				},
+				"noConvexCollectInQuery": {
+					"description": "Disallow loading every result of a Convex database query with .collect().\nSee https://biomejs.dev/linter/rules/no-convex-collect-in-query",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoConvexCollectInQueryConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noConvexDuplicateIndexes": {
 					"description": "Disallow Convex database indexes whose fields are the first fields of another index on the same table.\nSee https://biomejs.dev/linter/rules/no-convex-duplicate-indexes",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoConvexDuplicateIndexesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noConvexOldRegisteredFunctionSyntax": {
+					"description": "Require the object syntax when registering Convex queries, mutations, and actions.\nSee https://biomejs.dev/linter/rules/no-convex-old-registered-function-syntax",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/NoConvexOldRegisteredFunctionSyntaxConfiguration"
+						},
 						{ "type": "null" }
 					]
 				},
@@ -9835,10 +9952,24 @@
 						{ "type": "null" }
 					]
 				},
+				"noConvexTimeOrRandomInQueries": {
+					"description": "Disallow reading the current time or generating random values in Convex queries.\nSee https://biomejs.dev/linter/rules/no-convex-time-or-random-in-queries",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoConvexTimeOrRandomInQueriesConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noConvexTopOfHourCrons": {
 					"description": "Disallow scheduling Convex cron jobs at the start of the hour.\nSee https://biomejs.dev/linter/rules/no-convex-top-of-hour-crons",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoConvexTopOfHourCronsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noConvexWrongRuntimeImports": {
+					"description": "Disallow importing Node.js runtime files from Convex runtime files.\nSee https://biomejs.dev/linter/rules/no-convex-wrong-runtime-imports",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoConvexWrongRuntimeImportsConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -10124,6 +10255,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noMixedReturns": {
+					"description": "Require return statements in a function to either always or never return a value.\nSee https://biomejs.dev/linter/rules/no-mixed-returns",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMixedReturnsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noMutableExports": {
 					"description": "Disallow exporting variables declared with let or var.\nSee https://biomejs.dev/linter/rules/no-mutable-exports",
 					"anyOf": [
@@ -10135,6 +10273,13 @@
 					"description": "Disallow negating the result of Array#some() or Array#every().\nSee https://biomejs.dev/linter/rules/no-negated-array-predicate",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoNegatedArrayPredicateConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noNegatedComparison": {
+					"description": "Disallow negating a whole equality comparison.\nSee https://biomejs.dev/linter/rules/no-negated-comparison",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoNegatedComparisonConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11107,6 +11252,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noVueRestrictedComponentOptions": {
+					"description": "Disallow configured options in Vue components.\nSee https://biomejs.dev/linter/rules/no-vue-restricted-component-options",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoVueRestrictedComponentOptionsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noVueRestrictedVOn": {
 					"description": "Disallow configured event listeners in v-on directives.\nSee https://biomejs.dev/linter/rules/no-vue-restricted-v-on",
 					"anyOf": [
@@ -11503,6 +11655,27 @@
 					"description": "Require public Convex functions to call an access control function.\nSee https://biomejs.dev/linter/rules/use-convex-access-control",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseConvexAccessControlConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useConvexArgsValidator": {
+					"description": "Require an args validator in Convex queries, mutations, and actions.\nSee https://biomejs.dev/linter/rules/use-convex-args-validator",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseConvexArgsValidatorConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useConvexExplicitTableIds": {
+					"description": "Require the table name as the first argument of Convex database calls.\nSee https://biomejs.dev/linter/rules/use-convex-explicit-table-ids",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseConvexExplicitTableIdsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useCustomErrorDefinition": {
+					"description": "Enforce a consistent way of defining custom error classes.\nSee https://biomejs.dev/linter/rules/use-custom-error-definition",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseCustomErrorDefinitionConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -12927,6 +13100,28 @@
 				}
 			]
 		},
+		"RestrictedComponentOption": {
+			"description": "A component option that must not be used: either its path alone, or its\npath with a custom message.",
+			"anyOf": [
+				{ "$ref": "#/$defs/ComponentOptionPath" },
+				{ "$ref": "#/$defs/RestrictedComponentOptionWithMessage" }
+			]
+		},
+		"RestrictedComponentOptionWithMessage": {
+			"type": "object",
+			"properties": {
+				"message": {
+					"description": "The message to show in place of the default message.",
+					"type": ["string", "null"]
+				},
+				"name": {
+					"description": "The name of the option, or the list of property names that leads to it.",
+					"$ref": "#/$defs/ComponentOptionPath"
+				}
+			},
+			"additionalProperties": false,
+			"required": ["name"]
+		},
 		"RestrictedFunction": {
 			"type": "object",
 			"properties": {
@@ -13655,6 +13850,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoCollectionBracketAccessOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoCollectionBracketAccessOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoCommaOperatorOptions": {
 			"type": "object",
 			"properties": {
@@ -13871,11 +14079,35 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoConvexCollectInQueryOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoConvexCollectInQueryOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoConvexDuplicateIndexesOptions": {
 			"type": "object",
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoConvexDuplicateIndexesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoConvexOldRegisteredFunctionSyntaxOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": {
+					"$ref": "#/$defs/NoConvexOldRegisteredFunctionSyntaxOptions"
+				}
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -13902,11 +14134,29 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoConvexTimeOrRandomInQueriesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoConvexTimeOrRandomInQueriesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoConvexTopOfHourCronsOptions": {
 			"type": "object",
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoConvexTopOfHourCronsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoConvexWrongRuntimeImportsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoConvexWrongRuntimeImportsOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -15468,6 +15718,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoMixedReturnsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMixedReturnsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoMultiAssignOptions": {
 			"type": "object",
 			"properties": {
@@ -15522,6 +15781,19 @@
 				},
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoNegatedArrayPredicateOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoNegatedComparisonOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoNegatedComparisonOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -18514,6 +18786,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoVueRestrictedComponentOptionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoVueRestrictedComponentOptionsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoVueRestrictedVOnOptions": {
 			"type": "object",
 			"properties": {
@@ -19525,6 +19806,37 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseConvexAccessControlOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseConvexArgsValidatorOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseConvexArgsValidatorOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseConvexExplicitTableIdsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseConvexExplicitTableIdsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseCustomErrorDefinitionOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseCustomErrorDefinitionOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -24632,7 +24944,7 @@
 					"items": { "type": "string" }
 				},
 				"stylesheet": {
-					"description": "The CSS file that holds your Tailwind CSS configuration, such as\n`\"./src/app.css\"`. A relative path starts from the folder of the Biome\nconfiguration file.\n\nBiome reads the `@theme`, `@utility`, and `@custom-variant` rules in\nthis file and in the files it imports with `@import`, so that the\nTailwind rules know your theme values, utilities, and variants.\n\nTo read the file, Biome scans your project when a Tailwind rule is\nenabled. Setting this option also turns on `css.parser.tailwindDirectives`,\nunless you set that option yourself.",
+					"description": "The CSS file that holds your Tailwind CSS configuration, such as\n`\"./src/app.css\"`. A relative path starts from the folder of the Biome\nconfiguration file.\n\nBiome reads the `@theme`, `@utility`, and `@custom-variant` rules in\nthis file and in the files it imports with `@import`, so that the\nTailwind rules know your theme values, utilities, and variants.\n\nSetting this option also turns on `css.parser.tailwindDirectives`,\nunless you set that option yourself.",
 					"type": ["string", "null"]
 				},
 				"variantFunctions": {
@@ -25607,6 +25919,42 @@
 					"items": { "type": "string" }
 				}
 			},
+			"additionalProperties": false
+		},
+		"UseConvexArgsValidatorConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseConvexArgsValidatorOptions" }
+			]
+		},
+		"UseConvexArgsValidatorOptions": {
+			"type": "object",
+			"properties": {
+				"ignoreUnusedArguments": {
+					"description": "Allow Convex functions without an `args` validator when their handler doesn't take an\narguments parameter.\nDisabled by default.",
+					"type": ["boolean", "null"]
+				}
+			},
+			"additionalProperties": false
+		},
+		"UseConvexExplicitTableIdsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseConvexExplicitTableIdsOptions" }
+			]
+		},
+		"UseConvexExplicitTableIdsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseCustomErrorDefinitionConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseCustomErrorDefinitionOptions" }
+			]
+		},
+		"UseCustomErrorDefinitionOptions": {
+			"type": "object",
 			"additionalProperties": false
 		},
 		"UseDateNowConfiguration": {

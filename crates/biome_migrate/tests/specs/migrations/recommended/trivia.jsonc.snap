@@ -7,6 +7,19 @@ expression: trivia.jsonc
 {
   "linter": {
     "rules": {
+      "a11y": { "recommended": true },
+      "complexity": { "recommended": false },
+      "correctness": { "recommended": true /* keep this comment after the value */ },
+      "performance": { "recommended": true , "noBarrelFile": "error" },
+      "security": {"recommended":true},
+      "style": {
+        "recommended": true // keep this comment at the end of the line
+      },
+      "suspicious": {
+        "recommended":
+          // keep this comment before the value
+          true
+      },
       // keep this comment before the key
       "recommended" /* keep this comment after the key */: true
     }
@@ -17,25 +30,199 @@ expression: trivia.jsonc
 
 # Diagnostics
 ```
-trivia.jsonc:5:7 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+trivia.jsonc:4:17 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+    2 │   "linter": {
+    3 │     "rules": {
+  > 4 │       "a11y": { "recommended": true },
+      │                 ^^^^^^^^^^^^^^^^^^^
+    5 │       "complexity": { "recommended": false },
+    6 │       "correctness": { "recommended": true /* keep this comment after the value */ },
+  
+  i Safe fix: Use the new preset field instead.
+  
+     2  2 │     "linter": {
+     3  3 │       "rules": {
+     4    │ - ······"a11y":·{·"recommended":·true·},
+        4 │ + ······"a11y":·{·"preset":·"recommended"·},
+     5  5 │         "complexity": { "recommended": false },
+     6  6 │         "correctness": { "recommended": true /* keep this comment after the value */ },
+  
+
+```
+
+```
+trivia.jsonc:5:23 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! The recommended option is deprecated.
   
     3 │     "rules": {
-    4 │       // keep this comment before the key
-  > 5 │       "recommended" /* keep this comment after the key */: true
-      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    6 │     }
-    7 │   }
+    4 │       "a11y": { "recommended": true },
+  > 5 │       "complexity": { "recommended": false },
+      │                       ^^^^^^^^^^^^^^^^^^^^
+    6 │       "correctness": { "recommended": true /* keep this comment after the value */ },
+    7 │       "performance": { "recommended": true , "noBarrelFile": "error" },
   
   i Safe fix: Use the new preset field instead.
   
-    3 3 │       "rules": {
-    4 4 │         // keep this comment before the key
-    5   │ - ······"recommended"·/*·keep·this·comment·after·the·key·*/:·true
-      5 │ + ······"preset"·/*·keep·this·comment·after·the·key·*/:·"recommended"
-    6 6 │       }
-    7 7 │     }
+     3  3 │       "rules": {
+     4  4 │         "a11y": { "recommended": true },
+     5    │ - ······"complexity":·{·"recommended":·false·},
+        5 │ + ······"complexity":·{·"preset":·"none"·},
+     6  6 │         "correctness": { "recommended": true /* keep this comment after the value */ },
+     7  7 │         "performance": { "recommended": true , "noBarrelFile": "error" },
+  
+
+```
+
+```
+trivia.jsonc:6:24 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+    4 │       "a11y": { "recommended": true },
+    5 │       "complexity": { "recommended": false },
+  > 6 │       "correctness": { "recommended": true /* keep this comment after the value */ },
+      │                        ^^^^^^^^^^^^^^^^^^^
+    7 │       "performance": { "recommended": true , "noBarrelFile": "error" },
+    8 │       "security": {"recommended":true},
+  
+  i Safe fix: Use the new preset field instead.
+  
+     4  4 │         "a11y": { "recommended": true },
+     5  5 │         "complexity": { "recommended": false },
+     6    │ - ······"correctness":·{·"recommended":·true·/*·keep·this·comment·after·the·value·*/·},
+        6 │ + ······"correctness":·{·"preset":·"recommended"·/*·keep·this·comment·after·the·value·*/·},
+     7  7 │         "performance": { "recommended": true , "noBarrelFile": "error" },
+     8  8 │         "security": {"recommended":true},
+  
+
+```
+
+```
+trivia.jsonc:7:24 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+    5 │       "complexity": { "recommended": false },
+    6 │       "correctness": { "recommended": true /* keep this comment after the value */ },
+  > 7 │       "performance": { "recommended": true , "noBarrelFile": "error" },
+      │                        ^^^^^^^^^^^^^^^^^^^
+    8 │       "security": {"recommended":true},
+    9 │       "style": {
+  
+  i Safe fix: Use the new preset field instead.
+  
+     5  5 │         "complexity": { "recommended": false },
+     6  6 │         "correctness": { "recommended": true /* keep this comment after the value */ },
+     7    │ - ······"performance":·{·"recommended":·true·,·"noBarrelFile":·"error"·},
+        7 │ + ······"performance":·{·"preset":·"recommended"·,·"noBarrelFile":·"error"·},
+     8  8 │         "security": {"recommended":true},
+     9  9 │         "style": {
+  
+
+```
+
+```
+trivia.jsonc:8:20 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+     6 │       "correctness": { "recommended": true /* keep this comment after the value */ },
+     7 │       "performance": { "recommended": true , "noBarrelFile": "error" },
+   > 8 │       "security": {"recommended":true},
+       │                    ^^^^^^^^^^^^^^^^^^
+     9 │       "style": {
+    10 │         "recommended": true // keep this comment at the end of the line
+  
+  i Safe fix: Use the new preset field instead.
+  
+     6  6 │         "correctness": { "recommended": true /* keep this comment after the value */ },
+     7  7 │         "performance": { "recommended": true , "noBarrelFile": "error" },
+     8    │ - ······"security":·{"recommended":true},
+        8 │ + ······"security":·{"preset":"recommended"},
+     9  9 │         "style": {
+    10 10 │           "recommended": true // keep this comment at the end of the line
+  
+
+```
+
+```
+trivia.jsonc:10:9 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+     8 │       "security": {"recommended":true},
+     9 │       "style": {
+  > 10 │         "recommended": true // keep this comment at the end of the line
+       │         ^^^^^^^^^^^^^^^^^^^
+    11 │       },
+    12 │       "suspicious": {
+  
+  i Safe fix: Use the new preset field instead.
+  
+     8  8 │         "security": {"recommended":true},
+     9  9 │         "style": {
+    10    │ - ········"recommended":·true·//·keep·this·comment·at·the·end·of·the·line
+       10 │ + ········"preset":·"recommended"·//·keep·this·comment·at·the·end·of·the·line
+    11 11 │         },
+    12 12 │         "suspicious": {
+  
+
+```
+
+```
+trivia.jsonc:13:9 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+    11 │       },
+    12 │       "suspicious": {
+  > 13 │         "recommended":
+       │         ^^^^^^^^^^^^^^
+  > 14 │           // keep this comment before the value
+  > 15 │           true
+       │           ^^^^
+    16 │       },
+    17 │       // keep this comment before the key
+  
+  i Safe fix: Use the new preset field instead.
+  
+    11 11 │         },
+    12 12 │         "suspicious": {
+    13    │ - ········"recommended":
+       13 │ + ········"preset":
+    14 14 │             // keep this comment before the value
+    15    │ - ··········true
+       15 │ + ··········"recommended"
+    16 16 │         },
+    17 17 │         // keep this comment before the key
+  
+
+```
+
+```
+trivia.jsonc:18:7 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The recommended option is deprecated.
+  
+    16 │       },
+    17 │       // keep this comment before the key
+  > 18 │       "recommended" /* keep this comment after the key */: true
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │     }
+    20 │   }
+  
+  i Safe fix: Use the new preset field instead.
+  
+    16 16 │         },
+    17 17 │         // keep this comment before the key
+    18    │ - ······"recommended"·/*·keep·this·comment·after·the·key·*/:·true
+       18 │ + ······"preset"·/*·keep·this·comment·after·the·key·*/:·"recommended"
+    19 19 │       }
+    20 20 │     }
   
 
 ```

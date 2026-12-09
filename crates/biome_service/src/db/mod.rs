@@ -382,6 +382,13 @@ impl WorkspaceDbData {
         self.resolver_paths.is_manifest(path)
     }
 
+    /// Returns whether the resolver looked up `path` while resolving an import,
+    /// regardless of the lookup result.
+    #[cfg(feature = "module_graph")]
+    pub fn is_resolver_path(&self, path: &Utf8Path) -> bool {
+        self.resolver_paths.get(path).is_some()
+    }
+
     /// Returns the change to report when the filesystem reports that `path`
     /// was created or modified.
     #[cfg(feature = "module_graph")]
@@ -2170,12 +2177,7 @@ mod tests {
         let source = JsFileSource::js_module();
         take_events(&events);
 
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2184,12 +2186,7 @@ mod tests {
             ),
             1
         );
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2201,12 +2198,7 @@ mod tests {
 
         db.upsert_file(Utf8Path::new("project/file.js"), "let a = 1;", js());
         take_events(&events);
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2222,12 +2214,7 @@ mod tests {
             ProjectUpdateMode::Setters,
         );
         take_events(&events);
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2682,7 +2669,6 @@ mod tests {
                 &DocumentFileSource::Js(JsFileSource::js_module()),
             );
             resolve_js_format_options(
-                &BiomePath::new("project/file.js"),
                 &DocumentFileSource::Js(JsFileSource::js_module()),
                 &handle,
                 &db,

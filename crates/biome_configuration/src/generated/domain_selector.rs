@@ -19,11 +19,17 @@ static BIOMEPLUGIN_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|
 });
 static CONVEX_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
+        RuleFilter::Rule("nursery", "noConvexCollectInQuery"),
         RuleFilter::Rule("nursery", "noConvexDuplicateIndexes"),
+        RuleFilter::Rule("nursery", "noConvexOldRegisteredFunctionSyntax"),
         RuleFilter::Rule("nursery", "noConvexProcessEnv"),
         RuleFilter::Rule("nursery", "noConvexQueryFilter"),
+        RuleFilter::Rule("nursery", "noConvexTimeOrRandomInQueries"),
         RuleFilter::Rule("nursery", "noConvexTopOfHourCrons"),
+        RuleFilter::Rule("nursery", "noConvexWrongRuntimeImports"),
         RuleFilter::Rule("nursery", "useConvexAccessControl"),
+        RuleFilter::Rule("nursery", "useConvexArgsValidator"),
+        RuleFilter::Rule("nursery", "useConvexExplicitTableIds"),
     ]
 });
 static DRIZZLE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
@@ -74,16 +80,13 @@ static PROJECT_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("correctness", "noUnresolvedImports"),
         RuleFilter::Rule("correctness", "useImportExtensions"),
         RuleFilter::Rule("correctness", "useJsonImportAttributes"),
+        RuleFilter::Rule("nursery", "noConvexWrongRuntimeImports"),
         RuleFilter::Rule("nursery", "noDuplicateExports"),
         RuleFilter::Rule("nursery", "noSelfImport"),
-        RuleFilter::Rule("nursery", "noTailwindConflictingClasses"),
-        RuleFilter::Rule("nursery", "noTailwindRawColors"),
-        RuleFilter::Rule("nursery", "noTailwindRestrictedClasses"),
         RuleFilter::Rule("nursery", "noUndeclaredClasses"),
         RuleFilter::Rule("nursery", "noUndeclaredCustomProperties"),
         RuleFilter::Rule("nursery", "noUnresolvedDefaultImport"),
         RuleFilter::Rule("nursery", "noUselessReExportAll"),
-        RuleFilter::Rule("nursery", "useTailwindSortedClasses"),
         RuleFilter::Rule("nursery", "useValidNamespaceImports"),
         RuleFilter::Rule("suspicious", "noDeprecatedImports"),
         RuleFilter::Rule("suspicious", "noImportCycles"),
@@ -332,6 +335,7 @@ static VUE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noVueRefObjectReactivityLoss"),
         RuleFilter::Rule("nursery", "noVueRequiredPropWithDefault"),
         RuleFilter::Rule("nursery", "noVueRestrictedCallAfterAwait"),
+        RuleFilter::Rule("nursery", "noVueRestrictedComponentOptions"),
         RuleFilter::Rule("nursery", "noVueRestrictedVOn"),
         RuleFilter::Rule("nursery", "noVueRootVIf"),
         RuleFilter::Rule("nursery", "noVueShadowNativeEvents"),

@@ -1369,6 +1369,20 @@ impl Session {
         }
     }
 
+    fn scan_project_params(
+        project_key: ProjectKey,
+        scan_kind: ScanKind,
+        force: bool,
+    ) -> ScanProjectParams {
+        ScanProjectParams {
+            project_key,
+            watch: scan_kind.needs_watching(),
+            force,
+            scan_kind,
+            verbose: false,
+        }
+    }
+
     #[instrument(level = "debug", skip(self))]
     pub(crate) async fn scan_project(
         self: &Arc<Self>,
@@ -1407,13 +1421,11 @@ impl Session {
         let session = self.clone();
 
         spawn_blocking(move || {
-            let result = session.workspace().scan_project(ScanProjectParams {
+            let result = session.workspace().scan_project(Self::scan_project_params(
                 project_key,
-                watch: scan_kind.is_project() || scan_kind.is_type_aware(),
-                force,
                 scan_kind,
-                verbose: false,
-            });
+                force,
+            ));
 
             match result {
                 Ok(result) => {
@@ -1679,17 +1691,7 @@ impl Session {
             }
         };
 
-        let scan_kind = ProjectScanComputer::new(&configuration).compute();
-        // We give priority to the scan kind requested by the user.
-        let scan_kind = if scan_kind.is_project() || scan_kind.is_type_aware() {
-            scan_kind
-        } else if !self.scan_kind_from_editor_features().is_none() {
-            self.scan_kind_from_editor_features()
-        } else if scan_kind.is_none() {
-            ScanKind::KnownFiles
-        } else {
-            scan_kind
-        };
+        let scan_kind = self.scan_kind_for_configuration(&configuration);
 
         let result = self.workspace().update_settings(UpdateSettingsParams {
             project_key,
@@ -1698,6 +1700,12 @@ impl Session {
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
         });
+        if let Ok(update_result) = &result {
+            for diagnostic in &update_result.diagnostics {
+                let message = PrintDescription(diagnostic).to_string();
+                self.client.log_message(MessageType::ERROR, message).await;
+            }
+        }
         if result.is_ok() {
             let project_vcs_watch_paths = self
                 .workspace
@@ -1884,6 +1892,14 @@ impl Session {
             .scan_kind_from_editor_features()
     }
 
+    fn scan_kind_for_configuration(&self, configuration: &Configuration) -> ScanKind {
+        // The editor features need a minimum scan kind, and the configuration
+        // can ask for a kind that indexes more.
+        ProjectScanComputer::new(configuration)
+            .compute()
+            .max(self.scan_kind_from_editor_features())
+    }
+
     pub(crate) fn inline_config(&self) -> Option<Box<Configuration>> {
         self.extension_settings.read().inline_config()
     }
@@ -1933,7 +1949,7 @@ mod tests {
     use tower_lsp_server::LanguageServer;
     use tower_lsp_server::LspService;
     use tower_lsp_server::jsonrpc::{Request, Response, Result as JsonRpcResult};
-    use tower_lsp_server::ls_types::{InitializeParams, InitializeResult};
+    use tower_lsp_server::ls_types::{InitializeParams, InitializeResult, LogMessageParams};
 
     struct DummyServer;
 
@@ -1947,12 +1963,11 @@ mod tests {
         }
     }
 
-    fn create_test_session_with_transport() -> (Arc<Session>, LspService<DummyServer>, ClientSocket)
-    {
+    fn create_test_session_with_transport_and_fs(
+        fs: Arc<dyn biome_resolver::FsWithResolverProxy>,
+    ) -> (Arc<Session>, LspService<DummyServer>, ClientSocket) {
         let (watcher_tx, _) = bounded(0);
         let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
-        let fs: Arc<dyn biome_resolver::FsWithResolverProxy> =
-            Arc::new(MemoryFileSystem::default());
         let workspace = Arc::new(WorkspaceServer::new(
             fs.clone(),
             watcher_tx,
@@ -1992,8 +2007,83 @@ mod tests {
         (session, service, socket)
     }
 
+    fn create_test_session_with_transport() -> (Arc<Session>, LspService<DummyServer>, ClientSocket)
+    {
+        create_test_session_with_transport_and_fs(Arc::new(MemoryFileSystem::default()))
+    }
+
     fn create_test_session() -> Arc<Session> {
         create_test_session_with_transport().0
+    }
+
+    #[test]
+    fn default_editor_features_request_a_watched_referenced_files_scan() {
+        let session = create_test_session();
+        let scan_kind = session.scan_kind_for_configuration(&Configuration::default());
+        let params = Session::scan_project_params(ProjectKey::new(), scan_kind, false);
+
+        assert_eq!(params.scan_kind, ScanKind::ReferencedFiles);
+        assert!(params.watch);
+    }
+
+    #[test]
+    fn go_to_definition_requests_a_watched_project_scan() {
+        let session = create_test_session();
+        session.extension_settings.write().settings.go_to_definition = Some(true);
+        let scan_kind = session.scan_kind_for_configuration(&Configuration::default());
+        let params = Session::scan_project_params(ProjectKey::new(), scan_kind, false);
+
+        assert_eq!(params.scan_kind, ScanKind::Project);
+        assert!(params.watch);
+    }
+
+    #[tokio::test]
+    async fn root_update_settings_diagnostics_are_logged() {
+        let fs = Arc::new(MemoryFileSystem::default());
+        fs.insert(
+            Utf8PathBuf::from("/workspace/biome.json"),
+            r#"{ "tailwind": { "stylesheet": "../shared/app.css" } }"#,
+        );
+        let (session, _service, client) = create_test_session_with_transport_and_fs(fs);
+        let (mut stream, _sink) = client.split();
+
+        let status = session
+            .load_biome_configuration_file(
+                ConfigurationPathHint::FromLsp(Utf8PathBuf::from("/workspace")),
+                true,
+            )
+            .await;
+        assert!(status.is_loaded());
+
+        let request = tokio::time::timeout(Duration::from_secs(1), async {
+            loop {
+                let request = stream.next().await.expect("client socket should stay open");
+                if request.method() == "window/logMessage" {
+                    break request;
+                }
+            }
+        })
+        .await
+        .expect("expected a log message");
+        let params: LogMessageParams = serde_json::from_value(
+            request
+                .params()
+                .expect("log message should have parameters")
+                .clone(),
+        )
+        .expect("log message parameters should be valid");
+
+        assert_eq!(params.typ, MessageType::ERROR);
+        assert!(
+            params.message.contains("tailwind.stylesheet"),
+            "{}",
+            params.message
+        );
+        assert!(
+            params.message.contains("outside the project folder"),
+            "{}",
+            params.message
+        );
     }
 
     #[tokio::test]

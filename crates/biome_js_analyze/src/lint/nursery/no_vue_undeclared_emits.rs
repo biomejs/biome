@@ -1,4 +1,4 @@
-use crate::services::vue::{VueReference, VueSemanticService};
+use crate::services::vue::VueReference;
 use biome_analyze::{
     Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -125,11 +125,7 @@ impl Rule for NoVueUndeclaredEmits {
         // single-file component without a script, has no declaration the
         // event could be added to.
         if reference.base() == RefBase::Builtin
-            && ctx
-                .get_service::<VueSemanticService>()?
-                .model()
-                .template_component()
-                .is_none()
+            && ctx.vue_model().template_component().is_none()
         {
             return None;
         }

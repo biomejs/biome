@@ -496,6 +496,27 @@ impl ServiceLanguage for HtmlLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.html.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.html.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -574,6 +595,26 @@ impl ServiceLanguage for HtmlLanguage {
 
         options
     }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let html_file_source = file_source.to_html_file_source().unwrap_or_default();
+        let mut options = HtmlParserOptions::from(&html_file_source);
+        if language.interpolation.unwrap_or_default().into() && html_file_source.is_html() {
+            options = options.with_double_text_expression();
+        }
+        if language.vue.unwrap_or_default().into() && html_file_source.is_html() {
+            options = options.with_vue().with_double_text_expression();
+        }
+
+        overrides.apply_override_html_parser_options_by_indices(override_indices, &mut options);
+
+        options
+    }
 }
 
 #[salsa::interned]
@@ -613,7 +654,6 @@ fn resolved_html_analyzer_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -673,6 +713,9 @@ impl ExtensionHandler for HtmlFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -780,13 +823,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -797,13 +839,12 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -816,14 +857,13 @@ fn format(
 
 #[cfg(feature = "html_embeds")]
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     embedded_nodes: Vec<super::ParsedSnippetOrigin>,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
@@ -877,7 +917,6 @@ fn format_embedded(
                     _ => {}
                 }
                 let mut js_options = javascript::resolve_format_options(
-                    biome_path,
                     &snippet_file_source,
                     settings,
                     &workspace_db,
@@ -942,12 +981,8 @@ fn format_embedded(
                     .into_document()
             }
             DocumentFileSource::Css(_) => {
-                let mut css_options = css::resolve_format_options(
-                    biome_path,
-                    &snippet_file_source,
-                    settings,
-                    &workspace_db,
-                );
+                let mut css_options =
+                    css::resolve_format_options(&snippet_file_source, settings, &workspace_db);
                 if attribute_snippet.is_some() {
                     css_options = css_options
                         .with_quote_style(QuoteStyle::Single)
@@ -1120,7 +1155,6 @@ fn format_css_attribute_value(code: &str) -> Option<Document> {
 
 #[cfg(not(feature = "html_embeds"))]
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -1128,13 +1162,7 @@ fn format_embedded(
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
     let _ = embedded_nodes;
-    format(
-        biome_path,
-        document_file_source,
-        parse,
-        settings,
-        workspace_db,
-    )
+    format(document_file_source, parse, settings, workspace_db)
 }
 
 #[tracing::instrument(level = "debug", skip(params))]
@@ -1188,8 +1216,7 @@ pub(super) fn lint_with_inspector(
             .for_analysis(
                 &params.parsed_source,
                 params.language,
-                params.settings.as_ref(),
-                params.path.as_path(),
+                params.analyze_embeds,
                 &params.workspace_db,
             )
             .collect();
@@ -1449,6 +1476,7 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
 #[tracing::instrument(level = "debug", skip(params))]
 pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+    let mut tree_is_edited = false;
 
     let analyzer_options = resolve_analyzer_options(
         params.biome_path,
@@ -1504,7 +1532,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 document: params.parsed_source.document(),
                 ..HtmlAnalyzerServices::default()
             }
-            .with_language_db(params.workspace_db.rc_language_db());
+            .with_language_db(params.workspace_db.rc_language_db())
+            .with_tree_edited(tree_is_edited);
             #[cfg(feature = "html_embeds")]
             let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1543,6 +1572,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                     process_fix_all.finish(tree.syntax().as_send().unwrap()),
                 ));
             }
+            tree_is_edited = true;
         }
     }
 
@@ -1571,7 +1601,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1602,6 +1633,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         if result.is_none() {
             break;
         }
+        tree_is_edited = true;
     }
 
     // Phase 2: all rules for final diagnostics
@@ -1621,7 +1653,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
         let suppression = HtmlSuppressionService::new(

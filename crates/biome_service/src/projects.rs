@@ -153,6 +153,23 @@ pub trait ProjectDb: biome_db::Db {
             .map(|data| data.root_settings(self).clone_arc())
     }
 
+    /// Returns the files that the root and nested settings of the project
+    /// reference, without duplicates.
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let Some(project) = self.get_project(&project_key) else {
+            return Vec::new();
+        };
+        let root_settings = project.root_settings(self);
+        let mut files: Vec<_> = std::iter::once(&root_settings)
+            .chain(project.nested_settings(self).values())
+            .flat_map(|settings| settings.as_ref().referenced_files())
+            .map(Utf8Path::to_path_buf)
+            .collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
     /// Returns whether a path is force-ignored using a forced negation (`!!`)
     /// as part of `files.includes`.
     fn is_force_ignored(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {
@@ -163,7 +180,8 @@ pub trait ProjectDb: biome_db::Db {
         // Deprecated: Check `experimentalScannerIgnores` too.
         let root_settings = project_data.root_settings(self);
         let ignore_entries = &root_settings.as_ref().files.scanner_ignore_entries;
-        if path.components().any(|component| {
+        let relative_path = path.strip_prefix(project_data.path(self)).unwrap_or(path);
+        if relative_path.components().any(|component| {
             ignore_entries
                 .iter()
                 .any(|entry| entry == component.as_os_str().as_encoded_bytes())
@@ -282,6 +300,7 @@ pub trait ProjectDb: biome_db::Db {
         {
             file_features.set_ignored_for_all_features();
         } else if !skip_ignore_check {
+            let project_path = project_data.path(self);
             let is_ignored = {
                 let is_ignored_by_top_level_config = self.is_ignored_by_top_level_config_inner(
                     &project_data,
@@ -297,7 +316,7 @@ pub trait ProjectDb: biome_db::Db {
                         project_data
                             .root_settings(self)
                             .as_ref()
-                            .is_path_ignored_for_feature(path, false, feature)
+                            .is_file_ignored_for_feature(path, project_path, feature)
                     });
 
                 is_ignored_by_top_level_config || is_ignored_by_features
@@ -310,8 +329,8 @@ pub trait ProjectDb: biome_db::Db {
                     if project_data
                         .root_settings(self)
                         .as_ref()
-                        .is_path_ignored_for_feature(path, false, feature)
-                        || settings.is_path_ignored_for_feature(path, false, feature)
+                        .is_file_ignored_for_feature(path, project_path, feature)
+                        || settings.is_file_ignored_for_feature(path, project_path, feature)
                     {
                         file_features.set_ignored(feature);
                     }

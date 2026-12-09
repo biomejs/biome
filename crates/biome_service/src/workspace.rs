@@ -1580,9 +1580,10 @@ pub struct OpenProjectResult {
 pub struct ScanProjectParams {
     pub project_key: ProjectKey,
 
-    /// Whether the watcher should watch this path.
+    /// Whether the scan should watch every folder it traverses.
     ///
-    /// Does nothing if the watcher is already watching this path.
+    /// Referenced-files scans watch only folders containing indexed
+    /// dependencies.
     pub watch: bool,
 
     /// Forces scanning of the folder, even if it is already being watched.

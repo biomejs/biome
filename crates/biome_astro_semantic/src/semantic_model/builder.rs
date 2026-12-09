@@ -139,9 +139,9 @@ impl ModelBuilder {
         for uses in self.data.uses.iter_mut() {
             uses.clear();
         }
-        for (index, reference) in self.data.references.iter().enumerate() {
+        for (id, reference) in self.data.references.iter_enumerated() {
             if let Resolution::Symbol(symbol) = reference.resolution {
-                self.data.uses[symbol].push(ReferenceId::new(index));
+                self.data.uses[symbol].push(id);
             }
         }
         AstroSemanticModel::new(self.data)

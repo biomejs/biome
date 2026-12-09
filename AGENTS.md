@@ -20,7 +20,6 @@ This file contains rules that apply to every automated contribution. Detailed wo
 
 ## Implementation Gate
 
-- Make the smallest change that satisfies the requested behavior.
 - Add tests for code changes. Bug fixes require a case that fails without the fix.
 - Run the narrowest relevant tests first, then broader checks when justified.
 - Run the tests of the current crate to check possible regressions.
@@ -70,7 +69,7 @@ Load [doc-comments](./.agents/skills/doc-comments/SKILL.md) whenever editing `//
 - Write for a contributor reading the code at HEAD without access to the conversation, issue, PR, or diff.
 - State contracts in `///`, module rationale and terminology in `//!`, and non-obvious rationale in `//`.
 - Do not narrate change history or address reviewers.
-- Delete comments that only restate names, types, or control flow.
+- Delete comments, and sentences within a comment, that only restate names, types, or control flow.
 - Rustdoc inside `declare_lint_rule!` and `declare_assist_rule!` is end-user documentation; also load the lint-rule guide for its content requirements.
 
 ## Rust Style

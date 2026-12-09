@@ -547,6 +547,15 @@ impl Collector<'_, '_> {
     }
 
     fn collect_options_object(&mut self, object: &JsObjectExpression, component: ComponentId) {
+        if self
+            .builder
+            .component_mut(component)
+            .options_literal
+            .is_none()
+        {
+            let options_literal = self.node_ref(object.syntax());
+            self.builder.component_mut(component).options_literal = Some(options_literal);
+        }
         for member in object.members().iter().flatten() {
             if matches!(member, AnyJsObjectMember::JsSpread(_)) {
                 self.builder.open_all(component, OpenReason::Spread);
