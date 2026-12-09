@@ -332,6 +332,21 @@ pub trait ReLexer<'src>: Lexer<'src> + LexerWithCheckpoint<'src> {
     /// Re-lexes the current kind under a different lexing context.
     /// Useful when a token can have different interpretations based on context.
     fn re_lex(&mut self, context: Self::ReLexContext) -> Self::Kind;
+
+    /// Returns `false` when re-lexing the token `kind` at `range` in `context` is certain to
+    /// produce the same token, which lets [BufferedLexer::re_lex] skip the re-lex and keep its
+    /// lookahead.
+    ///
+    /// `self` may be positioned past `range` because of lookahead: read the source, not the
+    /// lexer's current token.
+    fn re_lex_may_change(
+        &self,
+        _kind: Self::Kind,
+        _range: TextRange,
+        _context: &Self::ReLexContext,
+    ) -> bool {
+        true
+    }
 }
 
 pub trait LexerWithCheckpoint<'src>: Lexer<'src> {
@@ -616,6 +631,14 @@ where
 {
     /// Re-lex the current token in the given context
     pub fn re_lex(&mut self, context: Lex::ReLexContext) -> Lex::Kind {
+        let kind = self.current();
+        if !self
+            .inner
+            .re_lex_may_change(kind, self.current_range(), &context)
+        {
+            return kind;
+        }
+
         if let Some(current) = self.current.take() {
             self.inner.rewind(current);
         } else if let Some(first) = self.lookahead.get_checkpoint(0).cloned() {

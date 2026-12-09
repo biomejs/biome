@@ -38,6 +38,7 @@ use biome_parser::ParserProgress;
 use biome_parser::diagnostic::expected_token;
 use biome_parser::parse_lists::ParseSeparatedList;
 use enumflags2::{BitFlags, bitflags, make_bitflags};
+use smallvec::{SmallVec, smallvec};
 
 pub const EXPR_RECOVERY_SET: TokenSet<JsSyntaxKind> =
     token_set![VAR_KW, R_PAREN, L_PAREN, L_BRACK, R_BRACK];
@@ -435,8 +436,9 @@ fn parse_binary_or_logical_expression(
 ) -> ParsedSyntax {
     let mut left = parse_unary_expr(p, context).or_else(|| parse_private_name(p));
 
-    let mut stack: Vec<(OperatorPrecedence, Option<(JsSyntaxKind, Marker)>)> =
-        vec![(left_precedence, None)];
+    // An entry is pushed only when the next operator binds tighter, or for a chain of the
+    // right-associative `**`, so the stack rarely outgrows its inline capacity.
+    let mut stack: SmallVec<[(_, Option<(_, Marker)>); 8]> = smallvec![(left_precedence, None)];
 
     while let Some((mut left_precedence, previous_marker)) = stack.pop() {
         if let Some((expression_kind, m)) = previous_marker {

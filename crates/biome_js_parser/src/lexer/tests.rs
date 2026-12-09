@@ -1599,3 +1599,52 @@ fn unterminated_regex_error() {
         "Unterminated regex should return ERROR_TOKEN"
     );
 }
+
+/// Lexes `source` up to its first token and fills the lookahead with every following token.
+/// While lookahead is buffered, the inner lexer sits at the end of the source.
+fn buffered_with_full_lookahead(source: &str) -> BufferedLexer<JsSyntaxKind, JsLexer<'_>> {
+    let mut buffered = BufferedLexer::new(JsLexer::from_str(source));
+    buffered.next_token(JsLexContext::default());
+    buffered.lookahead_iter().for_each(drop);
+    assert_eq!(buffered.lexer().position(), source.len());
+    buffered
+}
+
+#[test]
+fn re_lex_binary_operator_keeps_lookahead_for_other_tokens() {
+    let mut buffered = buffered_with_full_lookahead("+ b > c");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), T![+]);
+    assert_eq!(buffered.lexer().position(), "+ b > c".len());
+    assert_eq!(
+        buffered.nth_non_trivia(1).map(|t| t.kind()),
+        Some(T![ident])
+    );
+}
+
+#[test]
+fn re_lex_binary_operator_keeps_lookahead_for_a_lone_greater_than() {
+    let mut buffered = buffered_with_full_lookahead("> b");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), T![>]);
+    assert_eq!(buffered.lexer().position(), "> b".len());
+}
+
+#[test]
+fn re_lex_binary_operator_merges_adjacent_greater_than() {
+    for (source, expected) in [(">> b", T![>>]), (">= b", T![>=]), (">>>= b", T![>>>=])] {
+        let mut buffered = buffered_with_full_lookahead(source);
+
+        assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), expected);
+        assert_eq!(buffered.next_token(JsLexContext::default()), WHITESPACE);
+        assert_eq!(buffered.next_token(JsLexContext::default()), T![ident]);
+    }
+}
+
+#[test]
+fn re_lex_regex_keeps_lookahead_for_non_slash_tokens() {
+    let mut buffered = buffered_with_full_lookahead("a / b");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::Regex), T![ident]);
+    assert_eq!(buffered.lexer().position(), "a / b".len());
+}
