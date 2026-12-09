@@ -21,62 +21,6 @@ use biome_rowan::AstNode;
 
 use super::metavariable::is_at_metavariable;
 
-// test js assignment_target
-// foo += bar = b ??= 3;
-// a.foo -= bar;
-// (foo = bar);
-// (((foo))) = bar;
-// a["test"] = bar;
-// a.call().chain().member = x;
-// ++count === 3
-// a['b'] = c[d] = "test"
-
-// test_err js invalid_assignment_target
-// ++a = b;
-// (++a) = b;
-// (a = b;
-// a?.b = b;
-// a?.["b"] = b;
-// (a +) = b;
-
-// test ts ts_non_null_assignment
-// let a;
-// a! &= 2;
-// let b = { a: null };
-// b.a! &= 5
-
-// test ts ts_as_assignment
-// let a: any;
-// type B<A> = { a: A };
-// (a as string) = "string";
-// ((a as any) as string) = null;
-// ({ b: a as string } = { b: "test" });
-// ([ a as string ] = [ "test" ]);
-// for (a as string in []) {}
-// (a as B<string>) = { a: "test" };
-// (<number> a) += 1
-
-// test_err ts ts_as_assignment_no_parenthesize
-// let a: any;
-// a as string = "string";
-// (a() as string) = "string";
-// <number> a = 3;
-
-// test ts ts_satisfies_assignment
-// let a: any;
-// type B<A> = { a: A };
-// (a satisfies string) = "string";
-// ((a satisfies any) satisfies string) = null;
-// ({ b: a satisfies string } = { b: "test" });
-// ([ a satisfies string ] = [ "test" ]);
-// for (a satisfies string in []) {}
-// (a satisfies B<string>) = { a: "test" };
-
-// test_err ts ts_satisfies_assignment_no_parenthesize
-// let a: any;
-// a satisfies string = "string";
-// (a() satisfies string) = "string";
-
 /// Converts the passed in lhs expression to an assignment pattern
 /// The passed checkpoint allows to restore the parser to the state before it started parsing the expression.
 pub(crate) fn expression_to_assignment_pattern(
@@ -97,23 +41,6 @@ pub(crate) fn expression_to_assignment_pattern(
     }
 }
 
-// test js array_or_object_member_assignment
-// [{
-//   get y() {
-//     throw new Test262Error('The property should not be accessed.');
-//   },
-//   set y(val) {
-//     setValue = val;
-//   }
-// }.y = 42] = [23];
-// ({ x: {
-//   get y() {
-//     throw new Test262Error('The property should not be accessed.');
-//   },
-//   set y(val) {
-//     setValue = val;
-//   }
-// }.y = 42 } = { x: 23 });
 pub(crate) fn parse_assignment_pattern(p: &mut JsParser) -> ParsedSyntax {
     let checkpoint = p.checkpoint();
     let assignment_expression = parse_conditional_expr(p, ExpressionContext::default());
@@ -129,8 +56,6 @@ pub(crate) fn expression_to_assignment(
     checkpoint: JsParserCheckpoint,
 ) -> CompletedMarker {
     try_expression_to_assignment(p, target, checkpoint).unwrap_or_else(
-        // test_err js js_regex_assignment
-        // /=0*_:m/=/*_:|
         |mut invalid_assignment_target| {
             // Doesn't seem to be a valid assignment target. Recover and create an error.
             invalid_assignment_target.change_kind(p, JS_BOGUS_ASSIGNMENT);
@@ -191,18 +116,6 @@ impl ParseWithDefaultPattern for ArrayAssignmentPatternElement {
 
 struct ArrayAssignmentPattern;
 
-// test js array_assignment_target
-// [foo, bar] = baz;
-// [,,,b,,c,] = baz;
-// [a = "test", a.b, call().b] = baz;
-// [((a))] = baz;
-//
-// test_err js array_assignment_target_err
-// [a a, ++b, ] = test;
-// [a, c, ...rest,] = test;
-// [a = , = "test"] = test;
-// [[a b] [c]]= test;
-// [a: b] = c
 impl ParseArrayPattern<ArrayAssignmentPatternElement> for ArrayAssignmentPattern {
     #[inline]
     fn bogus_pattern_kind() -> JsSyntaxKind {
@@ -214,19 +127,6 @@ impl ParseArrayPattern<ArrayAssignmentPatternElement> for ArrayAssignmentPattern
         JS_ARRAY_ASSIGNMENT_PATTERN
     }
 
-    // test js array_assignment_target_rest
-    // ([ ...abcd ] = a);
-    // ([ ...(abcd) ] = a);
-    // ([ ...m.test ] = c);
-    // ([ ...m[call()] ] = c);
-    // ([ ...any.expression().b ] = c);
-    // ([ ...[x, y] ] = b);
-    // ([ ...[ ...a ] ] = c);
-    //
-    // test_err js array_assignment_target_rest_err
-    // ([ ... ] = a);
-    // ([ ...c = "default" ] = a);
-    // ([ ...rest, other_assignment ] = a);
     #[inline]
     fn rest_pattern_kind() -> JsSyntaxKind {
         JS_ARRAY_ASSIGNMENT_PATTERN_REST_ELEMENT
@@ -249,10 +149,6 @@ impl ParseArrayPattern<ArrayAssignmentPatternElement> for ArrayAssignmentPattern
 
 struct ObjectAssignmentPattern;
 
-// test js object_assignment_target
-// ({} = {});
-// ({ bar, baz } = {});
-// ({ bar: [baz = "baz"], foo = "foo", ...rest } = {});
 impl ParseObjectPattern for ObjectAssignmentPattern {
     #[inline]
     fn bogus_pattern_kind() -> JsSyntaxKind {
@@ -273,22 +169,6 @@ impl ParseObjectPattern for ObjectAssignmentPattern {
         expected_any(&["assignment target", "rest property"], range, p)
     }
 
-    // test js property_assignment_target
-    // ({x}= {});
-    // ({x: y}= {});
-    // ({x: y.test().z}= {});
-    // ({x: ((z))}= {});
-    // ({x: z["computed"]}= {});
-    // ({x = "default"}= {});
-    // ({x: y = "default"}= {});
-    // ({0: y, [computed]: z} = {});
-    //
-    // test_err js property_assignment_target_err
-    // ({:y} = {});
-    // ({=y} = {});
-    // ({:="test"} = {});
-    // ({:=} = {});
-    // ({ a b } = {});
     fn parse_property_pattern(&self, p: &mut JsParser) -> ParsedSyntax {
         let m = p.start();
 
@@ -327,20 +207,6 @@ impl ParseObjectPattern for ObjectAssignmentPattern {
         Present(m.complete(p, kind))
     }
 
-    // test js rest_property_assignment_target
-    // ({ ...abcd } = a);
-    // ({ ...(abcd) } = a);
-    // ({ ...m.test } = c);
-    // ({ ...m[call()] } = c);
-    // ({ ...any.expression().b } = c);
-    // ({ b: { ...a } } = c);
-    //
-    // test_err js rest_property_assignment_target_err
-    // ({ ... } = a);
-    // ({ ...c = "default" } = a);
-    // ({ ...{a} } = b);
-    // ({ ...rest, other_assignment } = a);
-    // ({ ...rest, } = a);
     fn parse_rest_property_pattern(&self, p: &mut JsParser) -> ParsedSyntax {
         if !p.at(T![...]) {
             return Absent;
@@ -481,9 +347,6 @@ impl RewriteParseEvents for ReparseAssignment {
 
             match kind {
                 JS_IDENTIFIER_ASSIGNMENT => {
-                    // test_err js eval_arguments_assignment
-                    // eval = "test";
-                    // arguments = "test";
                     let name = completed.text(p);
                     if matches!(name, "eval" | "arguments") && p.is_strict_mode() {
                         let error = p.err_builder(

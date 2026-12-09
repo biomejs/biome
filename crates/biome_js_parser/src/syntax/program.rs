@@ -24,8 +24,6 @@ use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::{JsSyntaxKind, T};
 use biome_languages::javascript::ModuleKind;
 use biome_parser::diagnostic::expected_node;
-// test_err js unterminated_unicode_codepoint
-// let s = "\u{200";
 
 const VUE_EXPRESSION_HANDLER_SET: TokenSet<JsSyntaxKind> = token_set![
     JS_IDENTIFIER_EXPRESSION,
