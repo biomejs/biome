@@ -50,7 +50,9 @@ pub use crate::display::{
 };
 pub use crate::display_github::PrintGitHubDiagnostic;
 pub use crate::error::{Error, Result};
-pub use crate::location::{LineIndex, LineIndexBuf, Location, Resource, SourceCode};
+pub use crate::location::{
+    LineIndex, LineIndexBuf, Location, Resource, SharedSourceCode, SourceCode,
+};
 use biome_console::fmt::{Formatter, Termcolor};
 use biome_console::markup;
 use std::fmt::Write;
