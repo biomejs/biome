@@ -75,7 +75,11 @@ pub(crate) struct JsParserState {
     /// If set, the parser reports bindings with identical names. The option stores the name of the
     /// node that disallows duplicate bindings, for example `let`, `const` or `import`.
     pub duplicate_binding_parent: Option<&'static str>,
-    pub name_map: IndexMap<String, TextRange>,
+    /// The names declared so far, as ranges into the source text. Each binding scope owns the
+    /// entries from [Self::binding_scope_start] onwards.
+    pub name_map: Vec<TextRange>,
+    /// The index in [Self::name_map] of the first name declared in the current binding scope.
+    pub binding_scope_start: usize,
 
     /// Indicates that the parser is speculatively parsing a syntax. Speculative parsing means that the
     /// parser tries to parse a syntax as one kind and determines at the end if the assumption was right
@@ -112,7 +116,8 @@ impl JsParserState {
                 .is_module()
                 .then_some(StrictMode::Module),
             default_item: None,
-            name_map: IndexMap::new(),
+            name_map: Vec::new(),
+            binding_scope_start: 0,
             duplicate_binding_parent: None,
             not_parenthesized_arrow: Default::default(),
             speculative_parsing: false,
@@ -330,6 +335,66 @@ impl ChangeParserState for EnableStrictMode {
     #[inline]
     fn restore(state: &mut JsParserState, value: Self::Snapshot) {
         state.strict = value.0
+    }
+}
+
+/// Starts a binding scope: names declared inside it are checked for duplicates only against each
+/// other, and the enclosing scope's names and parent are restored when it ends.
+///
+/// A declaration nested in another one, such as `let` in a function used as a default value of
+/// an outer `let` pattern, needs its own scope.
+pub(crate) struct EnterBindingScope(pub Option<&'static str>);
+
+#[derive(Debug, Default)]
+pub(crate) struct EnterBindingScopeSnapshot {
+    binding_scope_start: usize,
+    duplicate_binding_parent: Option<&'static str>,
+}
+
+impl ChangeParserState for EnterBindingScope {
+    type Snapshot = EnterBindingScopeSnapshot;
+
+    #[inline]
+    fn apply(self, state: &mut JsParserState) -> Self::Snapshot {
+        let start = state.name_map.len();
+        EnterBindingScopeSnapshot {
+            binding_scope_start: std::mem::replace(&mut state.binding_scope_start, start),
+            duplicate_binding_parent: std::mem::replace(
+                &mut state.duplicate_binding_parent,
+                self.0,
+            ),
+        }
+    }
+
+    #[inline]
+    fn restore(state: &mut JsParserState, value: Self::Snapshot) {
+        state.name_map.truncate(state.binding_scope_start);
+        state.binding_scope_start = value.binding_scope_start;
+        state.duplicate_binding_parent = value.duplicate_binding_parent;
+    }
+}
+
+/// Sets the declaration kind that the current binding scope reports duplicates for, or `None` to
+/// stop reporting them, for example inside a default value.
+pub(crate) struct DuplicateBindingParent(pub Option<&'static str>);
+
+#[derive(Debug, Default)]
+pub(crate) struct DuplicateBindingParentSnapshot(Option<&'static str>);
+
+impl ChangeParserState for DuplicateBindingParent {
+    type Snapshot = DuplicateBindingParentSnapshot;
+
+    #[inline]
+    fn apply(self, state: &mut JsParserState) -> Self::Snapshot {
+        DuplicateBindingParentSnapshot(std::mem::replace(
+            &mut state.duplicate_binding_parent,
+            self.0,
+        ))
+    }
+
+    #[inline]
+    fn restore(state: &mut JsParserState, value: Self::Snapshot) {
+        state.duplicate_binding_parent = value.0;
     }
 }
 

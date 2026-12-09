@@ -2,7 +2,7 @@ use super::metavariable::{is_at_metavariable, is_nth_at_metavariable, parse_meta
 use crate::JsSyntaxFeature::StrictMode;
 use crate::ParsedSyntax::{Absent, Present};
 use crate::prelude::*;
-use crate::span::Span;
+use crate::state::DuplicateBindingParent;
 use crate::syntax::class::parse_initializer_clause;
 use crate::syntax::expr::{ExpressionContext, is_nth_at_identifier, parse_identifier};
 use crate::syntax::js_parse_error::{
@@ -91,7 +91,11 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            if let Some(existing) = p.state().name_map.get(identifier_name) {
+            let state = p.state();
+            if let Some(existing) = state.name_map[state.binding_scope_start..]
+                .iter()
+                .find(|range| p.text(**range) == identifier_name)
+            {
                 let err = p
                     .err_builder(
                         format!(
@@ -114,11 +118,8 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            let identifier_name = String::from(identifier_name);
             let identifier_range = identifier.range(p);
-            p.state_mut()
-                .name_map
-                .insert(identifier_name, identifier_range.as_range());
+            p.state_mut().name_map.push(identifier_range);
         }
 
         identifier
@@ -232,9 +233,9 @@ impl ParseObjectPattern for ObjectBindingPattern {
             JS_OBJECT_BINDING_PATTERN_PROPERTY
         };
 
-        let parent = p.state_mut().duplicate_binding_parent.take();
-        parse_initializer_clause(p, ExpressionContext::default()).ok();
-        p.state_mut().duplicate_binding_parent = parent;
+        p.with_state(DuplicateBindingParent(None), |p| {
+            parse_initializer_clause(p, ExpressionContext::default()).ok()
+        });
 
         Present(m.complete(p, kind))
     }

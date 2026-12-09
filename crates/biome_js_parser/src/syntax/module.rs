@@ -3,7 +3,9 @@
 use crate::JsSyntaxFeature::TypeScript;
 use crate::lexer::TextSize;
 use crate::prelude::*;
-use crate::state::{EnterAmbientContext, ExportDefaultItem, ExportDefaultItemKind};
+use crate::state::{
+    EnterAmbientContext, EnterBindingScope, ExportDefaultItem, ExportDefaultItemKind,
+};
 use crate::syntax::binding::{
     is_at_identifier_binding, is_nth_at_identifier_binding, parse_binding, parse_identifier_binding,
 };
@@ -175,10 +177,13 @@ pub(crate) fn parse_import_or_import_equals_declaration(p: &mut JsParser) -> Par
     let import = p.start();
     p.bump(T![import]);
 
-    debug_assert!(p.state().name_map.is_empty());
-    p.state_mut().duplicate_binding_parent = Some("import");
+    p.with_state(EnterBindingScope(Some("import")), |p| {
+        parse_import_rest(p, import, start)
+    })
+}
 
-    let statement = if is_at_identifier_binding(p) && (p.nth_at(1, T![=]) || p.nth_at(2, T![=])) {
+fn parse_import_rest(p: &mut JsParser, import: Marker, start: TextSize) -> ParsedSyntax {
+    if is_at_identifier_binding(p) && (p.nth_at(1, T![=]) || p.nth_at(2, T![=])) {
         let import_equals = parse_ts_import_equals_declaration_rest(p, import, start);
         TypeScript.exclusive_syntax(p, import_equals, |p, decl| {
             ts_only_syntax_error(p, "'import =' declarations", decl.range(p))
@@ -215,12 +220,7 @@ pub(crate) fn parse_import_or_import_equals_declaration(p: &mut JsParser) -> Par
             semi(p, TextRange::new(start, end));
             Present(import.complete(p, JS_IMPORT))
         }
-    };
-
-    p.state_mut().duplicate_binding_parent = None;
-    p.state_mut().name_map.clear();
-
-    statement
+    }
 }
 
 fn parse_import_clause(p: &mut JsParser) -> ParsedSyntax {
