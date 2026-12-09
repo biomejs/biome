@@ -1,0 +1,89 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```cjs
+eval = 1;
+arguments++;
+--eval;
+
+```
+
+
+## AST
+
+```
+JsScript {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    statements: JsStatementList [
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsIdentifierAssignment {
+                    name_token: IDENT@0..5 "eval" [] [Whitespace(" ")],
+                },
+                operator_token: EQ@5..7 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@7..8 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@8..9 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsPostUpdateExpression {
+                operand: JsIdentifierAssignment {
+                    name_token: IDENT@9..19 "arguments" [Newline("\n")] [],
+                },
+                operator_token: PLUS2@19..21 "++" [] [],
+            },
+            semicolon_token: SEMICOLON@21..22 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsPreUpdateExpression {
+                operator_token: MINUS2@22..25 "--" [Newline("\n")] [],
+                operand: JsIdentifierAssignment {
+                    name_token: IDENT@25..29 "eval" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@29..30 ";" [] [],
+        },
+    ],
+    eof_token: EOF@30..31 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SCRIPT@0..31
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_STATEMENT_LIST@0..30
+    0: JS_EXPRESSION_STATEMENT@0..9
+      0: JS_ASSIGNMENT_EXPRESSION@0..8
+        0: JS_IDENTIFIER_ASSIGNMENT@0..5
+          0: IDENT@0..5 "eval" [] [Whitespace(" ")]
+        1: EQ@5..7 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@7..8
+          0: JS_NUMBER_LITERAL@7..8 "1" [] []
+      1: SEMICOLON@8..9 ";" [] []
+    1: JS_EXPRESSION_STATEMENT@9..22
+      0: JS_POST_UPDATE_EXPRESSION@9..21
+        0: JS_IDENTIFIER_ASSIGNMENT@9..19
+          0: IDENT@9..19 "arguments" [Newline("\n")] []
+        1: PLUS2@19..21 "++" [] []
+      1: SEMICOLON@21..22 ";" [] []
+    2: JS_EXPRESSION_STATEMENT@22..30
+      0: JS_PRE_UPDATE_EXPRESSION@22..29
+        0: MINUS2@22..25 "--" [Newline("\n")] []
+        1: JS_IDENTIFIER_ASSIGNMENT@25..29
+          0: IDENT@25..29 "eval" [] []
+      1: SEMICOLON@29..30 ";" [] []
+  4: EOF@30..31 "" [Newline("\n")] []
+
+```

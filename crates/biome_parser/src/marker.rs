@@ -311,6 +311,66 @@ impl CompletedMarker {
         new_pos.old_start(self.old_start_pos())
     }
 
+    /// Returns the events between this node's start and finish events: its tokens and the
+    /// children it started itself. Children that this node was created around with
+    /// [CompletedMarker::precede] come before its start event and aren't included.
+    pub fn own_events<'p, P>(&self, p: &'p P) -> &'p [Event<P::Kind>]
+    where
+        P: Parser,
+    {
+        &p.context().events[self.start_pos() as usize + 1..self.finish_pos() as usize]
+    }
+
+    /// Returns this node's only child, when this node was created around that child with
+    /// [CompletedMarker::precede] and contains nothing else.
+    pub fn preceded_child<P>(&self, p: &P) -> Option<Self>
+    where
+        P: Parser,
+    {
+        let start = self.start_pos();
+        let child_start = self.old_start_pos();
+        let events = &p.context().events;
+
+        // The child finished right before this node started, and this node finishes right away.
+        let only_child = child_start < start
+            && self.finish_pos() == start + 1
+            && matches!(events[start as usize - 1], Event::Finish)
+            && matches!(
+                events[start as usize],
+                Event::Start {
+                    forward_parent: None,
+                    ..
+                }
+            )
+            && matches!(
+                events[child_start as usize],
+                Event::Start {
+                    forward_parent: Some(distance),
+                    ..
+                } if child_start + distance.get() == start
+            );
+
+        only_child.then(|| Self::new(child_start, start - 1, self.offset()))
+    }
+
+    /// Replaces this node with its only child and returns the child. Returns `None` and
+    /// changes nothing unless [CompletedMarker::preceded_child] finds the child.
+    pub fn replace_with_preceded_child<P>(self, p: &mut P) -> Option<Self>
+    where
+        P: Parser,
+    {
+        let child = self.preceded_child(p)?;
+        let events = &mut p.context_mut().events;
+
+        if let Event::Start { forward_parent, .. } = &mut events[child.start_pos() as usize] {
+            *forward_parent = None;
+        }
+        events[self.start_pos() as usize] = Event::tombstone();
+        events[self.finish_pos() as usize] = Event::tombstone();
+
+        Some(child)
+    }
+
     /// Undo this completion and turns into a `Marker`
     pub fn undo_completion<P>(self, p: &mut P) -> Marker
     where
