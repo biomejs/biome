@@ -25,11 +25,7 @@ pub(crate) trait ParseWithDefaultPattern {
     fn parse_pattern_with_optional_default(&self, p: &mut JsParser) -> ParsedSyntax {
         self.parse_pattern(p).and_then(|pattern| {
             let m = pattern.precede(p);
-            // test_err js js_invalid_assignment
-            // ([=[(p[=[(p%]>([=[(p[=[(
 
-            // test js pattern_with_default_in_keyword
-            // for ([a = "a" in {}] in []) {}
             parse_initializer_clause(p, ExpressionContext::default()).ok();
             Present(m.complete(p, Self::pattern_with_default_kind()))
         })
