@@ -2,7 +2,7 @@ use super::metavariable::{is_at_metavariable, is_nth_at_metavariable, parse_meta
 use crate::JsSyntaxFeature::StrictMode;
 use crate::ParsedSyntax::{Absent, Present};
 use crate::prelude::*;
-use crate::state::DuplicateBindingParent;
+use crate::state::{BindingName, DuplicateBindingParent};
 use crate::syntax::class::parse_initializer_clause;
 use crate::syntax::expr::{ExpressionContext, is_nth_at_identifier, parse_identifier};
 use crate::syntax::js_parse_error::{
@@ -91,11 +91,8 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            let state = p.state();
-            if let Some(existing) = state.name_map[state.binding_scope_start..]
-                .iter()
-                .find(|range| p.text(**range) == identifier_name)
-            {
+            let name = BindingName::new(identifier_name, identifier.range(p));
+            if let Some(existing) = p.state().binding_names.find(name, |range| p.text(range)) {
                 let err = p
                     .err_builder(
                         format!(
@@ -110,7 +107,7 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                         ),
                     )
                     .with_detail(
-                        *existing,
+                        existing,
                         format!("`{identifier_name}` is first declared here"),
                     );
                 p.error(err);
@@ -118,8 +115,7 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            let identifier_range = identifier.range(p);
-            p.state_mut().name_map.push(identifier_range);
+            p.state_mut().binding_names.push(name);
         }
 
         identifier
@@ -225,7 +221,10 @@ impl ParseObjectPattern for ObjectBindingPattern {
             parse_binding(p).or_add_diagnostic(p, expected_identifier);
             JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY
         } else {
-            parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name);
+            // A computed member name is an expression, so the parameters of a function inside
+            // it don't belong to the declaration.
+            p.with_state(DuplicateBindingParent(None), parse_object_member_name)
+                .or_add_diagnostic(p, expected_object_member_name);
             if p.expect(T![:]) {
                 parse_binding_pattern(p, ExpressionContext::default())
                     .or_add_diagnostic(p, expected_binding);

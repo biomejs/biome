@@ -334,7 +334,7 @@ impl CompletedMarker {
         // The child finished right before this node started, and this node finishes right away.
         let only_child = child_start < start
             && self.finish_pos() == start + 1
-            && matches!(events[start as usize - 1], Event::Finish)
+            && finishes_last(&events[child_start as usize..start as usize])
             && matches!(
                 events[start as usize],
                 Event::Start {
@@ -417,6 +417,24 @@ impl fmt::Debug for CompletedMarker {
     }
 }
 
+/// Returns whether the node that starts at the first of `events` finishes at the last of them.
+fn finishes_last<K: SyntaxKind>(events: &[Event<K>]) -> bool {
+    let mut depth = 0usize;
+    for (position, event) in events.iter().enumerate() {
+        match event {
+            Event::Start { kind, .. } if *kind != K::TOMBSTONE => depth += 1,
+            Event::Finish => {
+                depth -= 1;
+                if depth == 0 {
+                    return position == events.len() - 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,6 +500,51 @@ mod tests {
         assert_eq!(marker.pos(), u32::MAX);
         assert_eq!(marker.child_idx(), None);
         marker.defuse();
+    }
+
+    #[test]
+    fn finishes_last_rejects_a_sibling_after_the_node() {
+        use biome_rowan::raw_language::RawLanguageKind::{
+            LITERAL_EXPRESSION, NUMBER_TOKEN, TOMBSTONE,
+        };
+
+        let start = || Event::Start {
+            kind: LITERAL_EXPRESSION,
+            forward_parent: None,
+        };
+        let token = || Event::Token {
+            kind: NUMBER_TOKEN,
+            end: TextSize::from(1),
+        };
+
+        // A node with a nested child and an abandoned marker.
+        let node = [
+            start(),
+            Event::tombstone(),
+            start(),
+            token(),
+            Event::Finish,
+            Event::Finish,
+        ];
+        assert!(finishes_last(&node));
+
+        // The node, then a sibling that finishes last.
+        let node_then_sibling = [
+            start(),
+            token(),
+            Event::Finish,
+            start(),
+            token(),
+            Event::Finish,
+        ];
+        assert!(!finishes_last(&node_then_sibling));
+
+        assert!(
+            !finishes_last::<biome_rowan::raw_language::RawLanguageKind>(&[Event::Start {
+                kind: TOMBSTONE,
+                forward_parent: None,
+            }])
+        );
     }
 
     #[test]

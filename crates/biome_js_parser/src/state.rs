@@ -2,8 +2,10 @@ use crate::prelude::*;
 use biome_languages::JsFileSource;
 use biome_rowan::{TextRange, TextSize};
 use enumflags2::{BitFlags, bitflags, make_bitflags};
+use hashbrown::HashTable;
 use indexmap::IndexMap;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxBuildHasher, FxHashSet};
+use std::hash::BuildHasher;
 use std::ops::{BitOr, BitOrAssign, Deref, DerefMut, Range, Sub};
 
 type LabelSet = IndexMap<String, LabelledItem>;
@@ -75,11 +77,7 @@ pub(crate) struct JsParserState {
     /// If set, the parser reports bindings with identical names. The option stores the name of the
     /// node that disallows duplicate bindings, for example `let`, `const` or `import`.
     pub duplicate_binding_parent: Option<&'static str>,
-    /// The names declared so far, as ranges into the source text. Each binding scope owns the
-    /// entries from [Self::binding_scope_start] onwards.
-    pub name_map: Vec<TextRange>,
-    /// The index in [Self::name_map] of the first name declared in the current binding scope.
-    pub binding_scope_start: usize,
+    pub binding_names: BindingNames,
 
     /// Indicates that the parser is speculatively parsing a syntax. Speculative parsing means that the
     /// parser tries to parse a syntax as one kind and determines at the end if the assumption was right
@@ -116,8 +114,7 @@ impl JsParserState {
                 .is_module()
                 .then_some(StrictMode::Module),
             default_item: None,
-            name_map: Vec::new(),
-            binding_scope_start: 0,
+            binding_names: BindingNames::default(),
             duplicate_binding_parent: None,
             not_parenthesized_arrow: Default::default(),
             speculative_parsing: false,
@@ -237,7 +234,7 @@ pub(super) struct JsDebugParserStateCheckpoint {
     strict: Option<StrictMode>,
     default_item: Option<ExportDefaultItem>,
     duplicate_binding_parent: Option<&'static str>,
-    name_map_len: usize,
+    binding_names_len: usize,
 }
 
 #[cfg(debug_assertions)]
@@ -249,7 +246,7 @@ impl JsDebugParserStateCheckpoint {
             strict: state.strict.clone(),
             default_item: state.default_item.clone(),
             duplicate_binding_parent: state.duplicate_binding_parent,
-            name_map_len: state.name_map.len(),
+            binding_names_len: state.binding_names.len(),
         }
     }
 
@@ -262,7 +259,7 @@ impl JsDebugParserStateCheckpoint {
             state.duplicate_binding_parent,
             self.duplicate_binding_parent
         );
-        assert_eq!(state.name_map.len(), self.name_map_len);
+        assert_eq!(state.binding_names.len(), self.binding_names_len);
     }
 }
 
@@ -338,6 +335,94 @@ impl ChangeParserState for EnableStrictMode {
     }
 }
 
+/// A declared name: its range in the source text and the hash of that text.
+#[derive(Debug, Copy, Clone)]
+pub(crate) struct BindingName {
+    range: TextRange,
+    hash: u64,
+}
+
+impl BindingName {
+    /// Creates the name found at `range`, whose source text is `text`.
+    pub(crate) fn new(text: &str, range: TextRange) -> Self {
+        Self {
+            range,
+            hash: FxBuildHasher.hash_one(text),
+        }
+    }
+}
+
+/// Records the names declared in the open binding scopes, to find duplicates within the
+/// innermost scope.
+///
+/// Names are ranges into the source text, so declaring one doesn't allocate a string. A hash
+/// index keeps each lookup constant-time in declarations with many names, such as large
+/// `import` lists.
+#[derive(Debug, Default)]
+pub(crate) struct BindingNames {
+    /// The declared names in declaration order.
+    names: Vec<BindingName>,
+    /// Indices into `names`, keyed by [BindingName::hash].
+    index: HashTable<u32>,
+    /// The index in `names` of the first name declared in the innermost scope.
+    scope_start: usize,
+}
+
+impl BindingNames {
+    pub(crate) fn len(&self) -> usize {
+        self.names.len()
+    }
+
+    /// Returns the range where the innermost scope first declares a name with the same text as
+    /// `name`. `text` returns the source text of a range.
+    pub(crate) fn find<'s>(
+        &self,
+        name: BindingName,
+        text: impl Fn(TextRange) -> &'s str,
+    ) -> Option<TextRange> {
+        self.index
+            .find(name.hash, |&position| {
+                let position = position as usize;
+                let declared = self.names[position];
+                position >= self.scope_start
+                    && declared.hash == name.hash
+                    && text(declared.range) == text(name.range)
+            })
+            .map(|&position| self.names[position as usize].range)
+    }
+
+    /// Declares `name` in the innermost scope.
+    pub(crate) fn push(&mut self, name: BindingName) {
+        let Self { names, index, .. } = self;
+        index.insert_unique(name.hash, names.len() as u32, |&position| {
+            names[position as usize].hash
+        });
+        names.push(name);
+    }
+
+    /// Opens a scope and returns the start of the enclosing one, to pass to
+    /// [Self::exit_scope].
+    fn enter_scope(&mut self) -> usize {
+        std::mem::replace(&mut self.scope_start, self.names.len())
+    }
+
+    /// Forgets the names of the innermost scope and reopens the enclosing scope, which starts at
+    /// `enclosing_start`.
+    fn exit_scope(&mut self, enclosing_start: usize) {
+        for position in self.scope_start..self.names.len() {
+            let hash = self.names[position].hash;
+            if let Ok(entry) = self
+                .index
+                .find_entry(hash, |&other| other as usize == position)
+            {
+                entry.remove();
+            }
+        }
+        self.names.truncate(self.scope_start);
+        self.scope_start = enclosing_start;
+    }
+}
+
 /// Starts a binding scope: names declared inside it are checked for duplicates only against each
 /// other, and the enclosing scope's names and parent are restored when it ends.
 ///
@@ -356,9 +441,8 @@ impl ChangeParserState for EnterBindingScope {
 
     #[inline]
     fn apply(self, state: &mut JsParserState) -> Self::Snapshot {
-        let start = state.name_map.len();
         EnterBindingScopeSnapshot {
-            binding_scope_start: std::mem::replace(&mut state.binding_scope_start, start),
+            binding_scope_start: state.binding_names.enter_scope(),
             duplicate_binding_parent: std::mem::replace(
                 &mut state.duplicate_binding_parent,
                 self.0,
@@ -368,8 +452,7 @@ impl ChangeParserState for EnterBindingScope {
 
     #[inline]
     fn restore(state: &mut JsParserState, value: Self::Snapshot) {
-        state.name_map.truncate(state.binding_scope_start);
-        state.binding_scope_start = value.binding_scope_start;
+        state.binding_names.exit_scope(value.binding_scope_start);
         state.duplicate_binding_parent = value.duplicate_binding_parent;
     }
 }

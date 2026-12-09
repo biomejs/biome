@@ -7,3 +7,4 @@ let [i = (() => { let j; })(), i] = [];
 let [k = (k) => k, l = function (l) {}] = [];
 const m = 1, { n = (m) => m } = {}, n = 2;
 { using o = null, o = null; }
+let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};

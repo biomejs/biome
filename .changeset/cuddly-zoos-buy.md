@@ -2,7 +2,7 @@
 "@biomejs/biome": patch
 ---
 
-Fixed the parser's duplicate binding check when a declaration is nested in a default value of a destructuring pattern. Biome no longer reports a duplicate for names declared inside the default value, and it now reports duplicates that follow it:
+Fixed the parser's duplicate binding check when a function or declaration is nested in a default value or computed key of a destructuring pattern. Biome no longer reports a duplicate for names declared inside them, and it now reports duplicates that follow them:
 
 ```js
 // No longer reported: `a` and `k` are declared in different scopes.
