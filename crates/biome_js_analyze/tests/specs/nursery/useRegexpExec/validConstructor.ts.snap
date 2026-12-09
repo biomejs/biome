@@ -34,7 +34,7 @@ text.match(new RegExp(stringOrRegex));
 text.match(new RegExp(...args));
 text.match(new RegExp("thing", ...args));
 text.match(new RegExp(tag`thing`));
-text.match(new RegExp("thing", tag`g`));
+text.match(new RegExp("thing", tag`i`));
 text.match(regex);
 
 let reassigned = new RegExp("thing");
