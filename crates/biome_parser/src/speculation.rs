@@ -6,6 +6,7 @@
 //! invalid tokens would make a wrong guess look like a successful parse.
 
 use crate::Parser;
+use crate::token_source::TokenSource;
 
 /// A [Parser] that can save its position and return to it.
 pub trait SpeculativeParser: Parser {
@@ -27,6 +28,7 @@ pub trait SpeculativeParser: Parser {
     /// failed at this position.
     fn try_parse<T, E>(&mut self, func: impl FnOnce(&mut Self) -> Result<T, E>) -> Result<T, E> {
         let checkpoint = self.checkpoint();
+        self.source_mut().begin_speculation();
 
         let was_speculating = std::mem::replace(&mut self.context_mut().speculating, true);
         let result = func(self);
@@ -36,6 +38,7 @@ pub trait SpeculativeParser: Parser {
             self.rewind(checkpoint);
         }
 
+        self.source_mut().end_speculation();
         result
     }
 }
