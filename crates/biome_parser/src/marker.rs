@@ -334,7 +334,6 @@ impl CompletedMarker {
         // The child finished right before this node started, and this node finishes right away.
         let only_child = child_start < start
             && self.finish_pos() == start + 1
-            && finishes_last(&events[child_start as usize..start as usize])
             && matches!(
                 events[start as usize],
                 Event::Start {
@@ -348,7 +347,8 @@ impl CompletedMarker {
                     forward_parent: Some(distance),
                     ..
                 } if child_start + distance.get() == start
-            );
+            )
+            && finishes_last(&events[child_start as usize..start as usize]);
 
         only_child.then(|| Self::new(child_start, start - 1, self.offset()))
     }
@@ -424,7 +424,10 @@ fn finishes_last<K: SyntaxKind>(events: &[Event<K>]) -> bool {
         match event {
             Event::Start { kind, .. } if *kind != K::TOMBSTONE => depth += 1,
             Event::Finish => {
-                depth -= 1;
+                let Some(remaining) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = remaining;
                 if depth == 0 {
                     return position == events.len() - 1;
                 }
