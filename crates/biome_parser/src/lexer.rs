@@ -851,7 +851,10 @@ where
             diagnostics_pos: checkpoint.diagnostics_pos,
         };
 
-        let index = self.current_history_index();
+        let index = self
+            .history
+            .is_recording()
+            .then(|| self.current_history_index());
         self.inner.rewind(rewind_checkpoint);
         self.current = None;
         self.lookahead.clear();
@@ -859,7 +862,7 @@ where
         // Lex the token fresh in the new context
         let kind = self.inner.next_token(context);
         let current = self.inner.checkpoint();
-        if self.history.is_recording() {
+        if let Some(index) = index {
             self.history.replace(index, current.clone());
         }
         self.current = Some(current);
@@ -890,14 +893,17 @@ where
             diagnostics_pos: checkpoint.diagnostics_pos,
         };
 
-        let index = self.current_history_index();
+        let index = self
+            .history
+            .is_recording()
+            .then(|| self.current_history_index());
         self.inner.rewind(rewind_checkpoint);
         self.current = None;
         self.lookahead.clear();
 
         let kind = self.inner.next_token(context);
         let current = self.inner.checkpoint();
-        if self.history.is_recording() {
+        if let Some(index) = index {
             self.history.replace(index, current.clone());
         }
         self.current = Some(current);
