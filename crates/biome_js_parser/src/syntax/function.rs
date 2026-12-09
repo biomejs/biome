@@ -19,7 +19,7 @@ use crate::syntax::stmt::{StatementContext, is_semi, parse_block_impl, semi};
 use crate::syntax::typescript::ts_parse_error::ts_only_syntax_error;
 use crate::syntax::typescript::{
     TypeContext, is_nth_at_type_parameter_modifier, parse_ts_return_type_annotation,
-    parse_ts_type_annotation, parse_ts_type_parameters, try_parse,
+    parse_ts_type_annotation, parse_ts_type_parameters,
 };
 
 use crate::JsSyntaxFeature::TypeScript;
@@ -479,9 +479,7 @@ fn parse_possible_parenthesized_arrow_function_expression(
         return Absent;
     }
 
-    match try_parse(p, |p| {
-        try_parse_parenthesized_arrow_function_head(p, Ambiguity::Disallowed)
-    }) {
+    match p.try_parse(|p| try_parse_parenthesized_arrow_function_head(p, Ambiguity::Disallowed)) {
         Ok((m, flags)) => {
             parse_arrow_body(p, flags, context)
                 .or_add_diagnostic(p, js_parse_error::expected_arrow_body);

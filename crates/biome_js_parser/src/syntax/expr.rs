@@ -411,11 +411,15 @@ fn parse_conditional_expr_consequent(p: &mut JsParser, context: ExpressionContex
     let checkpoint = p.checkpoint();
 
     let arrow_expression = parse_arrow_function_expression(p, context);
-    if arrow_expression.is_present() && p.at(T![:]) {
-        return arrow_expression;
+    if arrow_expression.is_present() {
+        if p.at(T![:]) {
+            return arrow_expression;
+        }
+        // An absent arrow consumed no tokens, so only a present one needs rewinding. Skipping
+        // the rewind keeps the token source's lookahead.
+        p.rewind(checkpoint);
     }
 
-    p.rewind(checkpoint);
     parse_assignment_expression_or_higher_base(p, context)
 }
 
@@ -1510,6 +1514,7 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
 
     if p.at(T![await]) {
         let m = p.start();
+        // Not `try_parse`: the result is almost always kept, and it needs error recovery.
         let checkpoint = p.checkpoint();
         let await_range = p.cur_range();
         p.expect(T![await]);
