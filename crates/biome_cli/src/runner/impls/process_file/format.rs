@@ -8,7 +8,9 @@ use crate::runner::process_file::{
 };
 use biome_analyze::RuleCategoriesBuilder;
 use biome_console::{ConsoleExt, markup};
-use biome_diagnostics::{Diagnostic, DiagnosticExt, Error, PrintDiagnostic, Severity, category};
+use biome_diagnostics::{
+    Diagnostic, DiagnosticExt, Error, PrintDiagnostic, Severity, SharedSourceCode, category,
+};
 use biome_service::WorkspaceError;
 use biome_service::workspace::{
     FeaturesBuilder, FeaturesSupported, FileContent, FileFeaturesResult, IgnoreKind,
@@ -80,7 +82,7 @@ impl ProcessFile for FormatProcessFile {
         };
         ctx.push_message(Message::Diagnostics {
             file_path: workspace_file.path.to_string(),
-            content,
+            source_code: SharedSourceCode::new(content),
             diagnostics,
             skipped_diagnostics: result.skipped_diagnostics as u32,
             errors: result.errors,

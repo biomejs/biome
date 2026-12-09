@@ -2,6 +2,7 @@ use biome_text_size::{TextRange, TextSize};
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
 use std::ops::Range;
+use std::sync::{Arc, OnceLock};
 use std::{borrow::Borrow, ops::Deref};
 
 /// Represents the location of a diagnostic in a resource.
@@ -88,7 +89,6 @@ impl Resource<&'_ str> {
     }
 }
 
-type OwnedSourceCode = SourceCode<String, LineIndexBuf>;
 pub(crate) type BorrowedSourceCode<'a> = SourceCode<&'a str, &'a LineIndex>;
 
 /// Represents the source code of a file.
@@ -101,26 +101,50 @@ pub struct SourceCode<T, L> {
     pub line_starts: Option<L>,
 }
 
-impl<T, L> SourceCode<T, L> {
-    /// Converts a `SourceCode<T, L>` to `SourceCode<&T::Target, &L::Target>`.
-    pub(crate) fn as_deref(&self) -> SourceCode<&<T as Deref>::Target, &<L as Deref>::Target>
-    where
-        T: Deref,
-        L: Deref,
-    {
-        SourceCode {
-            text: &self.text,
-            line_starts: self.line_starts.as_deref(),
-        }
-    }
+/// Source text and its line index, shared by every diagnostic it is attached to.
+///
+/// Cloning is cheap: clones share the text and the line index, which is
+/// computed at most once, the first time a printer needs it. Create one per
+/// source text and pass it, or a reference to it, to
+/// [DiagnosticExt::with_file_source_code](crate::DiagnosticExt::with_file_source_code).
+#[derive(Debug, Clone)]
+pub struct SharedSourceCode(Arc<SharedSourceCodeInner>);
+
+#[derive(Debug)]
+struct SharedSourceCodeInner {
+    text: Box<str>,
+    line_starts: OnceLock<LineIndexBuf>,
 }
 
-impl BorrowedSourceCode<'_> {
-    /// Converts a `SourceCode<&str, &LineIndex>` to `SourceCode<String, LineIndexBuf>`.
-    pub(crate) fn to_owned(self) -> OwnedSourceCode {
+impl SharedSourceCode {
+    pub fn new(text: impl Into<Box<str>>) -> Self {
+        Self(Arc::new(SharedSourceCodeInner {
+            text: text.into(),
+            line_starts: OnceLock::new(),
+        }))
+    }
+
+    /// Copies `source`, keeping its line index if it has one.
+    pub(crate) fn from_borrowed(source: BorrowedSourceCode<'_>) -> Self {
+        let line_starts = OnceLock::new();
+        if let Some(index) = source.line_starts {
+            let _ = line_starts.set(index.to_owned());
+        }
+        Self(Arc::new(SharedSourceCodeInner {
+            text: source.text.into(),
+            line_starts,
+        }))
+    }
+
+    pub(crate) fn as_borrowed(&self) -> BorrowedSourceCode<'_> {
+        let inner = &*self.0;
         SourceCode {
-            text: self.text.to_owned(),
-            line_starts: self.line_starts.map(ToOwned::to_owned),
+            text: &inner.text,
+            line_starts: Some(
+                inner
+                    .line_starts
+                    .get_or_init(|| LineIndexBuf::from_source_text(&inner.text)),
+            ),
         }
     }
 }
@@ -306,11 +330,24 @@ where
 /// Utility trait for types that can be converted into [SourceCode]
 pub trait AsSourceCode {
     fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>>;
+
+    /// Returns the source as a [SharedSourceCode] that a diagnostic can own.
+    ///
+    /// The default implementation copies the text. Types that already hold a
+    /// [SharedSourceCode] return a clone of it so the text isn't copied, and
+    /// wrapper types must forward this method to the type they wrap.
+    fn to_shared_source_code(&self) -> Option<SharedSourceCode> {
+        self.as_source_code().map(SharedSourceCode::from_borrowed)
+    }
 }
 
 impl<T: AsSourceCode> AsSourceCode for Option<T> {
     fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {
         self.as_ref().and_then(T::as_source_code)
+    }
+
+    fn to_shared_source_code(&self) -> Option<SharedSourceCode> {
+        self.as_ref().and_then(T::to_shared_source_code)
     }
 }
 
@@ -318,11 +355,29 @@ impl<T: AsSourceCode> AsSourceCode for Box<T> {
     fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {
         T::as_source_code(self)
     }
+
+    fn to_shared_source_code(&self) -> Option<SharedSourceCode> {
+        T::to_shared_source_code(self)
+    }
 }
 
 impl<T: AsSourceCode + ?Sized> AsSourceCode for &'_ T {
     fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {
         T::as_source_code(*self)
+    }
+
+    fn to_shared_source_code(&self) -> Option<SharedSourceCode> {
+        T::to_shared_source_code(*self)
+    }
+}
+
+impl AsSourceCode for SharedSourceCode {
+    fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {
+        Some(self.as_borrowed())
+    }
+
+    fn to_shared_source_code(&self) -> Option<SharedSourceCode> {
+        Some(self.clone())
     }
 }
 
@@ -340,15 +395,6 @@ impl AsSourceCode for BorrowedSourceCode<'_> {
         Some(*self)
     }
 }
-
-/*impl AsSourceCode for OwnedSourceCode {
-    fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {
-        Some(SourceCode {
-            text: self.text.as_str(),
-            line_starts: self.line_starts.as_deref(),
-        })
-    }
-}*/
 
 impl AsSourceCode for str {
     fn as_source_code(&self) -> Option<BorrowedSourceCode<'_>> {

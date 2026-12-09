@@ -13,7 +13,7 @@ use biome_configuration::{Configuration, FilesConfiguration};
 use biome_console::{Console, MarkupBuf};
 use biome_deserialize::Merge;
 use biome_diagnostics::Severity;
-use biome_diagnostics::{Category, DiagnosticExt, category};
+use biome_diagnostics::{Category, DiagnosticExt, SharedSourceCode, category};
 use biome_fs::FileSystem;
 use biome_languages::DocumentFileSource;
 use biome_service::workspace::{
@@ -164,7 +164,7 @@ impl ProcessFile for SearchProcessFile {
 
         let search_results = Message::Diagnostics {
             file_path: file_name,
-            content: input,
+            source_code: SharedSourceCode::new(input),
             diagnostics: result
                 .matches
                 .into_iter()

@@ -130,6 +130,8 @@ pub(crate) mod impls;
 pub(crate) mod process_file;
 pub(crate) mod run;
 pub(crate) mod scan_kind;
+#[cfg(test)]
+pub(crate) mod test_utils;
 pub(crate) mod watcher;
 
 use crate::cli_options::CliOptions;
