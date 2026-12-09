@@ -116,7 +116,7 @@ async fn goto_definition_cross_file(
 
     let (watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
 
-    let factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
 
     let workspace = factory.workspace();
     let db_state = factory.db_state();

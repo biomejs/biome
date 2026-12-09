@@ -6,13 +6,17 @@ use crate::{
 use biome_console::{ConsoleExt, markup};
 use biome_fs::OsFileSystem;
 use biome_lsp::ServerFactory;
+use biome_service::db::DbState;
+use biome_service::workspace::{GritSearchQuery, ServiceNotification, WorkspaceClient};
 use biome_service::{
-    TransportError, Watcher, WatcherOptions, WorkspaceError, workspace::WorkspaceClient,
+    ConnectionTracker, TransportError, Watcher, WatcherOptions, WorkspaceError, WorkspaceServer,
 };
 use camino::Utf8PathBuf;
+use std::sync::Arc;
 use std::{env, fs, process};
 use tokio::io;
 use tokio::runtime::Runtime;
+use tokio::sync::watch;
 use tracing::{Instrument, debug_span};
 use tracing_appender::rolling::Rotation;
 use tracing_subscriber::{Layer, prelude::*, registry};
@@ -83,15 +87,29 @@ pub(crate) fn run_server(
 
     let (watcher, instruction_channel) = Watcher::new(watcher_options)?;
 
-    let rt = Runtime::new()?;
-    let factory = ServerFactory::new(stop_on_disconnect, instruction_channel.sender.clone());
-    let cancellation = factory.cancellation();
+    // Every client of the daemon shares this workspace, whatever protocol it
+    // connects with.
+    let fs = Arc::new(OsFileSystem::default());
+    let (service_tx, _) = watch::channel(ServiceNotification::IndexUpdated);
+    let workspace = Arc::new(WorkspaceServer::new(
+        fs.clone(),
+        instruction_channel.sender.clone(),
+        service_tx,
+        Arc::new(GritSearchQuery::default()),
+        None,
+    ));
+    let db_state = Arc::new(DbState::lsp(fs));
+    let tracker = Arc::new(ConnectionTracker::new(stop_on_disconnect));
+    let cancellation = tracker.cancellation();
 
-    let workspace = factory.workspace();
-    let db_state = factory.db_state();
-    rt.spawn_blocking(move || {
-        workspace.start_watcher(&db_state, watcher);
+    let rt = Runtime::new()?;
+    rt.spawn_blocking({
+        let workspace = workspace.clone();
+        let db_state = db_state.clone();
+        move || workspace.start_watcher(&db_state, watcher)
     });
+
+    let factory = ServerFactory::new(workspace, db_state, tracker);
 
     rt.block_on(async move {
         tokio::select! {

@@ -92,13 +92,25 @@ async fn eof_disconnects_the_session() {
 #[test]
 fn disconnect_does_not_stop_a_persistent_daemon() {
     let factory = ServerFactory {
-        stop_on_disconnect: false,
+        tracker: Arc::new(ConnectionTracker::new(false)),
         ..ServerFactory::default()
     };
     let cancellation = factory.cancellation();
     let connection = factory.create();
 
     connection.lifecycle.mark_initialized();
+    connection.lifecycle.disconnect();
+
+    assert!(factory.sessions.lock().unwrap().is_empty());
+    assert!(cancellation.notified().now_or_never().is_none());
+}
+
+#[test]
+fn a_session_that_never_initialized_does_not_stop_the_daemon() {
+    let factory = ServerFactory::default();
+    let cancellation = factory.cancellation();
+    let connection = factory.create();
+
     connection.lifecycle.disconnect();
 
     assert!(factory.sessions.lock().unwrap().is_empty());

@@ -5986,7 +5986,7 @@ export function bar() {
 
     let (watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
 
-    let mut factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let mut factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
 
     let workspace = factory.workspace();
     let db_state = factory.db_state();
@@ -6198,7 +6198,7 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
     );
 
     let (watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
-    let mut factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let mut factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
     let workspace = factory.workspace();
     let db_state = factory.db_state();
     spawn_blocking(move || {
@@ -6417,7 +6417,7 @@ export function bar() {
 
     let (watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
 
-    let mut factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let mut factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
 
     let workspace = factory.workspace();
     let db_state = factory.db_state();
@@ -6602,7 +6602,7 @@ async fn should_open_and_update_nested_files() -> Result<()> {
     let (watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
 
     // ARRANGE: Start server.
-    let mut factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let mut factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
 
     let workspace = factory.workspace();
     let db_state = factory.db_state();
@@ -6883,7 +6883,7 @@ async fn scan_project_describes_nested_root_configuration() -> Result<()> {
     fs.create_file("packages/lib/biome.json", r#"{ "root": true }"#);
 
     let (_watcher, instruction_channel) = Watcher::new(WatcherOptions::default())?;
-    let factory = ServerFactory::new(true, instruction_channel.sender.clone());
+    let factory = ServerFactory::new_with_watcher(instruction_channel.sender.clone());
     let (service, client) = factory.create().into_inner();
     let (stream, sink) = client.split();
     let mut server = Server::new(service);

@@ -658,6 +658,12 @@ impl WorkspaceServer {
         }
     }
 
+    /// Returns a receiver of the notifications that this workspace sends to
+    /// its clients, such as when the index changes.
+    pub fn subscribe_notifications(&self) -> watch::Receiver<ServiceNotification> {
+        self.notification_tx.subscribe()
+    }
+
     pub fn with_db_state<'a>(&'a self, db_state: &'a DbState) -> WorkspaceServerWithDb<'a> {
         self.with_client(db_state, ClientId::default())
     }

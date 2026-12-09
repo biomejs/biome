@@ -11,13 +11,17 @@ use crate::utils::{
 use crate::{handlers, requests};
 use biome_console::markup;
 use biome_diagnostics::panic::PanicError;
-use biome_fs::{ConfigName, MemoryFileSystem, OsFileSystem};
+#[cfg(test)]
+use biome_fs::OsFileSystem;
+use biome_fs::{ConfigName, MemoryFileSystem};
 use biome_resolver::FsWithResolverProxy;
 use biome_service::db::DbState;
 use biome_service::workspace::{
     CloseProjectParams, GritSearchQuery, RageEntry, RageParams, RageResult, ServiceNotification,
 };
-use biome_service::{WatcherInstruction, Workspace, WorkspaceServer};
+use biome_service::{
+    ConnectionTracker, TrackedConnection, WatcherInstruction, Workspace, WorkspaceServer,
+};
 use crossbeam::channel::{Sender, bounded};
 use futures::FutureExt;
 use futures::future::ready;
@@ -665,15 +669,13 @@ type Sessions = Arc<Mutex<FxHashMap<SessionKey, SessionHandle>>>;
 struct SessionLifecycle {
     session_key: SessionKey,
     sessions: Sessions,
-    cancellation: Arc<Notify>,
-    stop_on_disconnect: bool,
-    is_initialized: Arc<AtomicBool>,
+    connection: TrackedConnection,
     is_disconnected: AtomicBool,
 }
 
 impl SessionLifecycle {
     fn mark_initialized(&self) {
-        self.is_initialized.store(true, Ordering::Release);
+        self.connection.mark_initialized();
     }
 
     fn disconnect(&self) {
@@ -681,15 +683,14 @@ impl SessionLifecycle {
             return;
         }
 
-        let (removed, is_last) = {
+        let removed = {
             let Ok(mut sessions) = self.sessions.lock() else {
                 return;
             };
             let removed = sessions.remove(&self.session_key);
             debug_assert!(removed.is_some(), "Session did not exist.");
-            (removed, sessions.is_empty())
+            removed
         };
-        let is_removed = removed.is_some();
         // Closing the files of the session runs after the lock of the sessions
         // is released, so that other connections can start or end meanwhile.
         // It waits for the reads of the database to end, so it runs on the
@@ -703,13 +704,7 @@ impl SessionLifecycle {
             }
         }
 
-        if is_removed
-            && self.stop_on_disconnect
-            && is_last
-            && self.is_initialized.load(Ordering::Acquire)
-        {
-            self.cancellation.notify_one();
-        }
+        self.connection.disconnect();
     }
 }
 
@@ -828,9 +823,9 @@ macro_rules! workspace_method {
 /// Factory data structure responsible for creating [ServerConnection] handles
 /// for each incoming connection accepted by the server
 pub struct ServerFactory {
-    /// Synchronization primitive used to broadcast a shutdown signal to all
-    /// active connections
-    cancellation: Arc<Notify>,
+    /// Counts the connections of every protocol, and decides when the daemon
+    /// stops.
+    tracker: Arc<ConnectionTracker>,
 
     /// Workspace server state shared between all clients.
     workspace: Arc<WorkspaceServer>,
@@ -843,14 +838,6 @@ pub struct ServerFactory {
 
     /// Session key generator. Stores the key of the next session.
     next_session_key: AtomicU64,
-
-    /// If this is true the server will broadcast a shutdown signal once the
-    /// last client disconnected
-    stop_on_disconnect: bool,
-
-    /// This shared flag is set to true once at least one sessions has been
-    /// initialized on this server instance
-    is_initialized: Arc<AtomicBool>,
 
     /// Receiver for service notifications.
     ///
@@ -871,33 +858,39 @@ impl Default for ServerFactory {
 }
 
 impl ServerFactory {
-    /// Regular constructor for use in the daemon.
-    pub fn new(stop_on_disconnect: bool, instruction_tx: Sender<WatcherInstruction>) -> Self {
-        let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
-        let fs: Arc<dyn FsWithResolverProxy> = Arc::new(OsFileSystem::default());
+    /// Creates the factory that serves the language server on the workspace
+    /// and database state that the daemon shares with all its clients.
+    pub fn new(
+        workspace: Arc<WorkspaceServer>,
+        db_state: Arc<DbState>,
+        tracker: Arc<ConnectionTracker>,
+    ) -> Self {
         Self {
-            cancellation: Arc::default(),
-            db_state: Arc::new(DbState::lsp(fs.clone())),
-            #[cfg(test)]
-            service_tx: service_tx.clone(),
-            workspace: Arc::new(WorkspaceServer::new(
-                fs,
-                instruction_tx,
-                service_tx,
-                Arc::new(biome_service::workspace::GritSearchQuery::default()),
-                None,
-            )),
+            tracker,
+            service_rx: workspace.subscribe_notifications(),
+            workspace,
+            db_state,
             sessions: Sessions::default(),
             next_session_key: AtomicU64::new(0),
-            stop_on_disconnect,
-            is_initialized: Arc::default(),
-            service_rx,
+            // The test constructors replace it with the sender of their
+            // workspace.
+            #[cfg(test)]
+            service_tx: watch::Sender::new(ServiceNotification::IndexUpdated),
         }
     }
 
     /// Constructor for use in tests.
     pub fn new_with_fs(fs: Arc<dyn FsWithResolverProxy>) -> Self {
-        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::lsp(fs)))
+        let (watcher_tx, _) = bounded(0);
+        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::lsp(fs)), watcher_tx)
+    }
+
+    /// Constructor for tests that run a watcher on the file system of the
+    /// operating system, as the daemon does.
+    #[cfg(test)]
+    pub(crate) fn new_with_watcher(watcher_tx: Sender<WatcherInstruction>) -> Self {
+        let fs: Arc<dyn FsWithResolverProxy> = Arc::new(OsFileSystem::default());
+        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::lsp(fs)), watcher_tx)
     }
 
     /// Constructor for CLI socket tests.
@@ -905,29 +898,31 @@ impl ServerFactory {
     /// These tests exercise CLI traversal through the socket transport, but
     /// should keep the CLI database update strategy.
     pub fn new_cli_test_with_fs(fs: Arc<dyn FsWithResolverProxy>) -> Self {
-        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::new(fs)))
+        let (watcher_tx, _) = bounded(0);
+        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::new(fs)), watcher_tx)
     }
 
-    fn new_with_fs_and_db_state(fs: Arc<dyn FsWithResolverProxy>, db_state: Arc<DbState>) -> Self {
-        let (watcher_tx, _) = bounded(0);
-        let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
+    fn new_with_fs_and_db_state(
+        fs: Arc<dyn FsWithResolverProxy>,
+        db_state: Arc<DbState>,
+        watcher_tx: Sender<WatcherInstruction>,
+    ) -> Self {
+        let (service_tx, _) = watch::channel(ServiceNotification::IndexUpdated);
+        let workspace = WorkspaceServer::new(
+            fs,
+            watcher_tx,
+            service_tx.clone(),
+            Arc::new(GritSearchQuery::default()),
+            None,
+        );
         Self {
-            cancellation: Arc::default(),
             #[cfg(test)]
-            service_tx: service_tx.clone(),
-            workspace: Arc::new(WorkspaceServer::new(
-                fs,
-                watcher_tx,
-                service_tx,
-                Arc::new(GritSearchQuery::default()),
-                None,
-            )),
-            db_state,
-            sessions: Sessions::default(),
-            next_session_key: AtomicU64::new(0),
-            stop_on_disconnect: true,
-            is_initialized: Arc::default(),
-            service_rx,
+            service_tx,
+            ..Self::new(
+                Arc::new(workspace),
+                db_state,
+                Arc::new(ConnectionTracker::new(true)),
+            )
         }
     }
 
@@ -940,9 +935,7 @@ impl ServerFactory {
         let lifecycle = Arc::new(SessionLifecycle {
             session_key,
             sessions: self.sessions.clone(),
-            cancellation: self.cancellation.clone(),
-            stop_on_disconnect: self.stop_on_disconnect,
-            is_initialized: self.is_initialized.clone(),
+            connection: self.tracker.connect(),
             is_disconnected: AtomicBool::new(false),
         });
         let server_lifecycle = lifecycle.clone();
@@ -953,7 +946,7 @@ impl ServerFactory {
                 client,
                 workspace,
                 db_state,
-                self.cancellation.clone(),
+                self.tracker.cancellation(),
                 self.service_rx.clone(),
             );
             let handle = Arc::new(session);
@@ -1016,7 +1009,7 @@ impl ServerFactory {
 
     /// Return a handle to the cancellation token for this server process
     pub fn cancellation(&self) -> Arc<Notify> {
-        self.cancellation.clone()
+        self.tracker.cancellation()
     }
 
     /// Returns the workspace used by this server.
