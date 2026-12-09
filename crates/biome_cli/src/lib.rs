@@ -308,6 +308,11 @@ impl<'app> CliSession<'app> {
                 stdio: _,
                 log_options,
             } => commands::daemon::lsp_proxy(watcher_options, log_options),
+            #[cfg(feature = "mcp")]
+            BiomeCommand::Mcp {
+                watcher_options,
+                log_options,
+            } => commands::mcp::mcp(watcher_options, log_options),
             BiomeCommand::Migrate {
                 cli_options,
                 log_options,

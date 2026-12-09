@@ -1,11 +1,10 @@
 use crate::logging::{LogOptions, LoggingFilter};
 use crate::{
     CliDiagnostic, CliSession, LoggingLevel, open_transport,
-    service::{self, ensure_daemon, open_socket, run_daemon},
+    service::{self, Daemon, ensure_daemon, open_socket, run_daemon},
 };
 use biome_console::{ConsoleExt, markup};
 use biome_fs::OsFileSystem;
-use biome_lsp::ServerFactory;
 use biome_service::db::DbState;
 use biome_service::workspace::{GritSearchQuery, ServiceNotification, WorkspaceClient};
 use biome_service::{
@@ -109,11 +108,11 @@ pub(crate) fn run_server(
         move || workspace.start_watcher(&db_state, watcher)
     });
 
-    let factory = ServerFactory::new(workspace, db_state, tracker);
+    let daemon = Daemon::new(workspace, db_state, tracker);
 
     rt.block_on(async move {
         tokio::select! {
-            res = run_daemon(factory).instrument(span) => {
+            res = run_daemon(daemon).instrument(span) => {
                 match res {
                     Ok(never) => match never {},
                     Err(err) => Err(err.into()),
@@ -145,7 +144,9 @@ pub(crate) fn lsp_proxy(
     Ok(())
 }
 
-async fn forward_lsp<I, O, R, W>(
+/// Copies `input` to the daemon and the daemon's answers to `output`, until
+/// either side closes its stream.
+pub(crate) async fn forward<I, O, R, W>(
     mut input: I,
     mut output: O,
     mut socket_read: R,
@@ -181,7 +182,7 @@ async fn start_lsp_proxy(
 
     match open_socket().await? {
         Some((owned_read_half, owned_write_half)) => {
-            forward_lsp(io::stdin(), io::stdout(), owned_read_half, owned_write_half).await;
+            forward(io::stdin(), io::stdout(), owned_read_half, owned_write_half).await;
 
             // Tokio standard I/O uses blocking reads that cannot be cancelled.
             // Exit so a pending read cannot keep a disconnected proxy alive.
@@ -260,7 +261,7 @@ pub fn default_biome_log_path() -> Utf8PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::forward_lsp;
+    use super::forward;
     use std::time::Duration;
     use tokio::io::{duplex, empty, sink, split};
     use tokio::time::timeout;
@@ -274,7 +275,7 @@ mod tests {
 
         timeout(
             Duration::from_secs(1),
-            forward_lsp(input, sink(), socket_read, socket_write),
+            forward(input, sink(), socket_read, socket_write),
         )
         .await
         .expect("forwarding should stop after the daemon disconnects");
@@ -287,7 +288,7 @@ mod tests {
 
         timeout(
             Duration::from_secs(1),
-            forward_lsp(empty(), sink(), socket_read, socket_write),
+            forward(empty(), sink(), socket_read, socket_write),
         )
         .await
         .expect("forwarding should stop after the editor disconnects");

@@ -38,6 +38,12 @@ use tokio::{
     time::sleep,
 };
 
+mod daemon;
+
+pub(crate) use self::daemon::Daemon;
+#[cfg(feature = "mcp")]
+pub(crate) use self::daemon::greet_daemon;
+
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

@@ -15,7 +15,10 @@ publish              = false
 
 [features]
 docgen   = ["bpaf/docgen"]
-unstable = []
+# Adds the hidden `biome mcp` command, and lets the daemon serve the Model
+# Context Protocol to the sessions that it starts.
+mcp      = ["dep:biome_mcp"]
+unstable = ["mcp"]
 
 [[bin]]
 name = "biome"
@@ -52,6 +55,7 @@ biome_languages          = { workspace = true, features = ["lang_json"] }
 biome_lsp                = { workspace = true }
 biome_markdown_analyze   = { workspace = true }
 biome_markdown_syntax    = { workspace = true }
+biome_mcp                = { workspace = true, optional = true }
 biome_migrate            = { workspace = true }
 biome_module_graph       = { workspace = true }
 biome_package            = { workspace = true }
@@ -64,7 +68,7 @@ biome_text_edit          = { workspace = true }
 biome_yaml_analyze       = { workspace = true }
 biome_yaml_syntax        = { workspace = true }
 bpaf                     = { workspace = true, features = ["bright-color", "docgen"] }
-camino                   = { workspace = true }
+camino                   = { workspace = true, features = ["serde1"] }
 crossbeam                = { workspace = true }
 indexmap                 = { workspace = true }
 notify                   = { workspace = true }
@@ -96,6 +100,8 @@ tracing-tree             = { workspace = true }
 ureq                     = { workspace = true }
 
 [dev-dependencies]
+# Enables the `mcp` feature for the crate's own tests, so they cover the hidden `biome mcp` command.
+biome_cli            = { path = ".", features = ["mcp"] }
 biome_css_formatter  = { path = "../biome_css_formatter" }
 biome_css_parser     = { path = "../biome_css_parser" }
 biome_js_formatter   = { path = "../biome_js_formatter" }
@@ -105,6 +111,7 @@ biome_service        = { path = "../biome_service", features = ["lang_mdx"] }
 directories          = { workspace = true }
 insta                = { workspace = true }
 regex                = { workspace = true }
+rmcp                 = { workspace = true, features = ["client", "transport-async-rw"] }
 serial_test          = { workspace = true }
 tests_macros         = { workspace = true }
 tokio                = { workspace = true, features = ["io-util"] }

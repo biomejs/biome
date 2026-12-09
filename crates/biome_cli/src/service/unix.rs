@@ -1,5 +1,5 @@
+use super::Daemon;
 use crate::logging::LogOptions;
-use biome_lsp::{ServerConnection, ServerFactory};
 use biome_package::node_semver::Version;
 use biome_service::WatcherOptions;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -8,6 +8,7 @@ use std::{
     env, fs,
     io::{self, ErrorKind},
     os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt},
+    sync::Arc,
     time::Duration,
 };
 use tokio::{
@@ -315,9 +316,10 @@ pub(crate) async fn print_socket() -> io::Result<()> {
     Ok(())
 }
 
-/// Start listening on the global socket and accepting connections with the
-/// provided [ServerFactory]
-pub(crate) async fn run_daemon(factory: ServerFactory) -> io::Result<Infallible> {
+/// Start listening on the global socket and serving its connections with
+/// `daemon`.
+pub(crate) async fn run_daemon(daemon: Daemon) -> io::Result<Infallible> {
+    let daemon = Arc::new(daemon);
     create_socket_dir(&get_socket_dir())?;
     let path = get_socket_name();
 
@@ -335,9 +337,8 @@ pub(crate) async fn run_daemon(factory: ServerFactory) -> io::Result<Infallible>
 
     loop {
         let (stream, _) = listener.accept().await?;
-        let connection = factory.create();
         let span = tracing::trace_span!("run_server");
-        tokio::spawn(run_server(connection, stream).instrument(span.or_current()));
+        tokio::spawn(run_server(daemon.clone(), stream).instrument(span.or_current()));
     }
 }
 
@@ -349,9 +350,9 @@ fn bind_socket(path: &Utf8Path) -> io::Result<UnixListener> {
 }
 
 /// Async task driving a single client connection
-async fn run_server(connection: ServerConnection, stream: UnixStream) {
+async fn run_server(daemon: Arc<Daemon>, stream: UnixStream) {
     let (read, write) = stream.into_split();
-    connection.accept(read, write).await;
+    daemon.serve(read, write).await;
 }
 
 #[cfg(test)]

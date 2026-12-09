@@ -1,5 +1,5 @@
+use super::Daemon;
 use crate::logging::LogOptions;
-use biome_lsp::{ServerConnection, ServerFactory};
 use biome_service::WatcherOptions;
 use camino::Utf8PathBuf;
 use std::{
@@ -220,9 +220,10 @@ pub(crate) async fn print_socket() -> io::Result<()> {
     Ok(())
 }
 
-/// Start listening on the global pipe and accepting connections with the
-/// provided [ServerFactory]
-pub(crate) async fn run_daemon(factory: ServerFactory) -> io::Result<Infallible> {
+/// Start listening on the global pipe and serving its connections with
+/// `daemon`.
+pub(crate) async fn run_daemon(daemon: Daemon) -> io::Result<Infallible> {
+    let daemon = Arc::new(daemon);
     let mut prev_server = ServerOptions::new()
         .first_pipe_instance(true)
         .create(get_pipe_name())?;
@@ -232,20 +233,19 @@ pub(crate) async fn run_daemon(factory: ServerFactory) -> io::Result<Infallible>
         let mut next_server = ServerOptions::new().create(get_pipe_name())?;
         swap(&mut prev_server, &mut next_server);
 
-        let connection = factory.create();
         let span = tracing::trace_span!("run_server");
-        tokio::spawn(run_server(connection, next_server).instrument(span.or_current()));
+        tokio::spawn(run_server(daemon.clone(), next_server).instrument(span.or_current()));
     }
 }
 
 /// Async task driving a single client connection
-async fn run_server(connection: ServerConnection, stream: NamedPipeServer) {
+async fn run_server(daemon: Arc<Daemon>, stream: NamedPipeServer) {
     let inner = Arc::new(stream);
     let read = ServerReadHalf {
         inner: inner.clone(),
     };
     let write = ServerWriteHalf { inner };
-    connection.accept(read, write).await;
+    daemon.serve(read, write).await;
 }
 
 struct ServerReadHalf {
