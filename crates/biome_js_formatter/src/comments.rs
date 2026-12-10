@@ -1440,6 +1440,14 @@ fn handle_variable_declarator_comment(
                 {
                     return CommentPlacement::leading(initializer.into_syntax(), comment);
                 }
+                // Moves a block comment before `=` after it: `let a /* c */ = 1` becomes `let a = /* c */ 1`.
+                Some(initializer)
+                    if initializer.syntax() == following && !comment.kind().is_line() =>
+                {
+                    if let Ok(expression) = initializer.expression() {
+                        return CommentPlacement::leading(expression.into_syntax(), comment);
+                    }
+                }
                 _ => {
                     // fall through
                 }
