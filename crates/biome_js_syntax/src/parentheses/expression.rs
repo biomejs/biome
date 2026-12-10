@@ -360,7 +360,10 @@ impl NeedsParentheses for JsIdentifierExpression {
         };
         // `(await)(a);` in a script, where `await` is an identifier.
         if name.text_trimmed() == "await"
-            && is_first_in_statement(self.syntax(), FirstInStatementMode::ExpressionOrExportDefault)
+            && is_first_in_statement(
+                self.syntax(),
+                FirstInStatementMode::ExpressionOrExportDefault,
+            )
         {
             return true;
         }
