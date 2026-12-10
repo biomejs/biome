@@ -2,6 +2,7 @@ use crate::comments::FormatJsLeadingComment;
 use crate::context::trailing_commas::FormatTrailingCommas;
 use crate::js::bindings::parameters::has_only_simple_parameters;
 use crate::js::expressions::call_arguments::GroupedCallArgumentLayout;
+use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
@@ -71,7 +72,7 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     )
                 });
 
-                let format_body = FormatMaybeCachedFunctionBody {
+                let format_body = FormatArrowBody {
                     body: &body,
                     mode: self.options.body_cache_mode,
                 };
@@ -102,36 +103,15 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     AnyJsExpression(JsTemplateExpression(template)) => {
                         is_multiline_template_starting_on_same_line(template)
                     }
-                    AnyJsExpression(JsSequenceExpression(sequence)) => {
-                        let has_comment = f.context().comments().has_comments(sequence.syntax());
-                        let should_insert_space = f.options().delimiter_spacing().value();
-                        if has_comment {
-                            return write!(
-                                f,
-                                [group(&format_args![
-                                    formatted_signature,
-                                    group(&format_args![indent(&format_args![
-                                        hard_line_break(),
-                                        token("("),
-                                        soft_block_indent(&format_body),
-                                        token(")")
-                                    ]),])
-                                ])]
-                            );
-                        }
+                    AnyJsExpression(JsSequenceExpression(sequence))
+                        if !f.comments().has_leading_own_line_comment(sequence.syntax()) =>
+                    {
                         return write!(
                             f,
                             [group(&format_args![
                                 formatted_signature,
-                                group(&format_args![
-                                    space(),
-                                    token("("),
-                                    soft_block_indent_with_maybe_space(
-                                        &format_body,
-                                        should_insert_space
-                                    ),
-                                    token(")")
-                                ])
+                                space(),
+                                format_body
                             ])]
                         );
                     }
@@ -375,6 +355,52 @@ impl Format<JsFormatContext> for FormatCommentsBeforeArrow<'_> {
     }
 }
 
+/// Formats an arrow function's body, wrapping a sequence in parentheses and printing the
+/// sequence's comments outside of them.
+struct FormatArrowBody<'a> {
+    body: &'a AnyJsFunctionBody,
+    mode: FunctionBodyCacheMode,
+}
+
+impl Format<JsFormatContext> for FormatArrowBody<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let format_body = FormatMaybeCachedFunctionBody {
+            body: self.body,
+            mode: self.mode,
+        };
+
+        let AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(sequence)) =
+            self.body
+        else {
+            return write!(f, [format_body]);
+        };
+
+        // The suppressed source text includes the parentheses.
+        if f.comments().is_suppressed(sequence.syntax()) {
+            return write!(f, [format_body]);
+        }
+
+        let format_sequence =
+            format_with(|f| FormatJsSequenceExpression::default().fmt_node(sequence, f));
+
+        write!(
+            f,
+            [
+                format_leading_comments(sequence.syntax()),
+                group(&format_args![
+                    token("("),
+                    soft_block_indent_with_maybe_space(
+                        &format_sequence,
+                        f.options().delimiter_spacing().value()
+                    ),
+                    token(")")
+                ]),
+                format_trailing_comments(sequence.syntax())
+            ]
+        )
+    }
+}
+
 /// Returns a `true` result if the arrow function contains any elements which
 /// should force the chain to break onto multiple lines. This includes any kind
 /// of return type annotation if the function also takes parameters (e.g.,
@@ -587,7 +613,10 @@ impl Format<JsFormatContext> for ArrowChain {
                         | AnyJsExpression::JsSequenceExpression(_)
                         | AnyJsExpression::JsxTagExpression(_)
                 )
-        );
+        ) || f
+            .context()
+            .comments()
+            .has_leading_own_line_comment(tail_body.syntax());
 
         // If the arrow chain will break onto multiple lines, either because
         // it's a callee or because the body is printed on its own line, then
@@ -687,69 +716,32 @@ impl Format<JsFormatContext> for ArrowChain {
             )
         });
 
-        let has_comment = matches!(
-          &tail_body,
-          AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(sequence))
-          if f.context().comments().has_comments(sequence.syntax())
-        );
-
         let format_tail_body_inner = format_with(|f: &mut JsFormatter| {
-            let format_tail_body = FormatMaybeCachedFunctionBody {
+            let format_tail_body = FormatArrowBody {
                 body: &tail_body,
                 mode: self.options.body_cache_mode,
             };
-            let should_insert_space = f.options().delimiter_spacing().value();
-
-            // Ensure that the parens of sequence expressions end up on their own line if the
-            // body breaks
-            if matches!(
-                tail_body,
-                AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(_))
-            ) {
-                if has_comment {
-                    write!(
-                        f,
-                        [group(&format_args![indent(&format_args![
-                            hard_line_break(),
-                            token("("),
-                            soft_block_indent(&format_tail_body),
-                            token(")")
-                        ]),])]
-                    )?;
-                } else {
-                    write!(
-                        f,
-                        [group(&format_args![
-                            token("("),
-                            soft_block_indent_with_maybe_space(
-                                &format_tail_body,
-                                should_insert_space
-                            ),
-                            token(")")
-                        ])]
-                    )?;
+            let should_add_parens = should_add_parens(&tail_body);
+            let should_insert_space_for_parens =
+                should_add_parens && f.options().delimiter_spacing().value();
+            if should_add_parens {
+                write!(f, [if_group_fits_on_line(&token("("))])?;
+                if should_insert_space_for_parens {
+                    write!(f, [if_group_fits_on_line(&space())])?;
                 }
+                write!(f, [format_tail_body])?;
+                if should_insert_space_for_parens {
+                    write!(f, [if_group_fits_on_line(&space())])?;
+                }
+                write!(f, [if_group_fits_on_line(&token(")"))])?;
             } else {
-                let should_add_parens = should_add_parens(&tail_body);
-                let should_insert_space_for_parens = should_add_parens && should_insert_space;
-                if should_add_parens {
-                    write!(f, [if_group_fits_on_line(&token("("))])?;
-                    if should_insert_space_for_parens {
-                        write!(f, [if_group_fits_on_line(&space())])?;
-                    }
-                    write!(f, [format_tail_body])?;
-                    if should_insert_space_for_parens {
-                        write!(f, [if_group_fits_on_line(&space())])?;
-                    }
-                    write!(f, [if_group_fits_on_line(&token(")"))])?;
-                } else {
-                    write!(f, [format_tail_body])?;
-                }
+                write!(f, [format_tail_body])?;
             }
 
             // Format the trailing comments of all arrow function EXCEPT the first one because
             // the comments of the head get formatted as part of the `FormatJsArrowFunctionExpression` call.
-            for arrow in self.arrows().skip(1) {
+            // Inner arrows come first, as their comments are closer to the body in the source.
+            for arrow in once(&self.tail).chain(self.middle.iter().rev()) {
                 write!(f, [format_trailing_comments(arrow.syntax())])?;
             }
 
