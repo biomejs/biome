@@ -79,7 +79,7 @@ optionsPosition.invalid.js:15:3 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:22:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:22:2 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
@@ -94,6 +94,10 @@ optionsPosition.invalid.js:22:2 lint/style/useErrorCause ━━━━━━━�
   
   i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
   
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    22 │ → throw·new·ErrorWithCode("Something·went·wrong",·"E_CODE",·{·code:·err.code,·cause:·err·});
+       │                                                                             ++++++++++++    
 
 ```
 
@@ -117,7 +121,7 @@ optionsPosition.invalid.js:28:2 lint/style/useErrorCause ━━━━━━━�
 ```
 
 ```
-optionsPosition.invalid.js:34:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+optionsPosition.invalid.js:34:2 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
@@ -132,6 +136,10 @@ optionsPosition.invalid.js:34:2 lint/style/useErrorCause ━━━━━━━�
   
   i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
   
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    34 │ → throw·new·AggregateError([err],·{·cause:·err·},·{·cause:·err·});
+       │                                                 ++++++++++++++++  
 
 ```
 

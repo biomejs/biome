@@ -1,14 +1,16 @@
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
+use biome_js_factory::make;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsBindingPattern, AnyJsExpression, AnyJsObjectMember, JsCatchClause,
-    JsIdentifierBinding, JsReferenceIdentifier, JsThrowStatement, global_identifier,
+    AnyJsBindingPattern, AnyJsCallArgument, AnyJsExpression, AnyJsObjectMember, JsCatchClause,
+    JsIdentifierBinding, JsReferenceIdentifier, JsThrowStatement, T, global_identifier,
 };
-use biome_rowan::{AstNode, AstSeparatedList, TextRange};
+use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
 use biome_rule_options::use_error_cause::UseErrorCauseOptions;
 
 use crate::services::semantic::Semantic;
+use crate::JsRuleAction;
 
 declare_lint_rule! {
     /// Enforce that `new Error()` is thrown with the original error as `cause`.
@@ -119,6 +121,7 @@ declare_lint_rule! {
         name: "useErrorCause",
         language: "js",
         recommended: false,
+        fix_kind: FixKind::Unsafe,
         sources: &[RuleSource::Eslint("preserve-caught-error").same()],
     }
 }
@@ -277,6 +280,107 @@ impl Rule for UseErrorCause {
             // Any `throw` inside is a problem.
             Some(State::NoErrorBinding(throw_statement.range()))
         }
+    }
+
+    fn action(ctx: &RuleContext<Self>, state: &Self::State) -> Option<JsRuleAction> {
+        if !matches!(state, State::WithoutCause(_)) {
+            return None;
+        }
+        let throw_statement = ctx.query();
+        let catch = throw_statement.syntax().ancestors().find_map(JsCatchClause::cast)?;
+        let AnyJsBindingPattern::AnyJsBinding(binding) = catch.declaration()?.binding().ok()? else {
+            return None;
+        };
+        let binding = binding.as_js_identifier_binding()?;
+        let name = binding.name_token().ok()?;
+        let model = ctx.model();
+        let resolved = model.scope(throw_statement.syntax()).ancestors()
+            .find_map(|scope| scope.get_binding(name.text_trimmed()))?;
+        if resolved != model.as_binding(binding) {
+            return None;
+        }
+
+        let argument = throw_statement.argument().ok()?;
+        let new_expr = argument.as_js_new_expression()?;
+        let arguments = new_expr.arguments();
+        let args = arguments.as_ref().map_or_else(|| make::js_call_argument_list([], []), |arguments| arguments.args());
+        if args.syntax().has_comments_descendants() {
+            return None;
+        }
+        let builtin_position = builtin_error_options_position(new_expr.callee().ok()?, model);
+        let args_vec = args.iter().collect::<Result<Vec<_>, _>>().ok()?;
+        if args_vec.iter().any(|arg| arg.as_any_js_expression().is_none()) {
+            return None;
+        }
+        let cause = make::js_property_object_member(
+            make::js_literal_member_name(make::ident("cause")).into(),
+            make::token(T![:]).with_trailing_space(),
+            make::js_identifier_expression(make::js_reference_identifier(make::ident(name.text_trimmed()))).into(),
+        );
+        let object_positions: Vec<_> = args_vec.iter().enumerate().filter_map(|(i, arg)| {
+            arg.as_any_js_expression()?.as_js_object_expression().map(|obj| (i, obj.clone()))
+        }).collect();
+        let options_object = if let Some(position) = builtin_position {
+            if args_vec.len() + 1 < position || args_vec.len() > position + 1 { return None; }
+            if args_vec.len() == position + 1 {
+                Some(args_vec[position].as_any_js_expression()?.as_js_object_expression()?.clone())
+            } else { None }
+        } else {
+            if object_positions.len() > 1 { return None; }
+            object_positions.first().map(|(_, obj)| obj.clone())
+        };
+        let mut mutation = ctx.root().begin();
+        if let Some(object) = options_object {
+            let members = object.members();
+            if members.iter().flatten().any(|member| match member {
+                AnyJsObjectMember::JsPropertyObjectMember(prop) => prop.name().ok().and_then(|name| name.name()).is_none_or(|name| name == "cause"),
+                AnyJsObjectMember::JsShorthandPropertyObjectMember(prop) => prop.name().ok().and_then(|name| name.value_token().ok()).is_none_or(|name| name.text_trimmed() == "cause"),
+                _ => true,
+            }) { return None; }
+            let mut nodes = members.iter().collect::<Result<Vec<_>, _>>().ok()?;
+            let mut separators = members.elements().filter_map(|item| item.trailing_separator().ok().flatten().cloned()).collect::<Vec<_>>();
+            if !nodes.is_empty() && separators.len() < nodes.len() {
+                let last = nodes.pop()?.trim_trailing_trivia()?;
+                nodes.push(last);
+                separators.push(make::token(T![,]).with_trailing_space());
+            }
+            nodes.push(cause.into());
+            mutation.replace_node(members, make::js_object_member_list(nodes, separators));
+        } else {
+            let object = make::js_object_expression(
+                make::token(T!['{']).with_trailing_space(),
+                make::js_object_member_list([cause.into()], []),
+                make::token(T!['}']).with_leading_space(),
+            );
+            let mut nodes = args_vec;
+            let mut separators = args.elements().filter_map(|item| item.trailing_separator().ok().flatten().cloned()).collect::<Vec<_>>();
+            if builtin_position.is_some_and(|position| nodes.len() < position) {
+                if !nodes.is_empty() && separators.len() < nodes.len() {
+                    let last = nodes.pop()?.trim_trailing_trivia()?;
+                    nodes.push(last);
+                    separators.push(make::token(T![,]).with_trailing_space());
+                }
+                let zero = biome_js_syntax::AnyJsLiteralExpression::JsNumberLiteralExpression(
+                    make::js_number_literal_expression(make::js_number_literal(0)),
+                );
+                let undefined = make::js_unary_expression(make::token(T![void]).with_trailing_space(), AnyJsExpression::AnyJsLiteralExpression(zero));
+                nodes.push(AnyJsCallArgument::AnyJsExpression(undefined.into()));
+            }
+            if !nodes.is_empty() && separators.len() < nodes.len() {
+                let last = nodes.pop()?.trim_trailing_trivia()?;
+                nodes.push(last);
+                separators.push(make::token(T![,]).with_trailing_space());
+            }
+            nodes.push(AnyJsCallArgument::AnyJsExpression(object.into()));
+            let new_args = make::js_call_argument_list(nodes, separators);
+            if arguments.is_some() {
+                mutation.replace_node(args, new_args);
+            } else {
+                let arguments = make::js_call_arguments(make::token(T!['(']), new_args, make::token(T![')']));
+                mutation.replace_node(new_expr.clone(), new_expr.clone().with_arguments(Some(arguments)));
+            }
+        }
+        Some(JsRuleAction::new(ctx.metadata().action_category(ctx.category(), ctx.group()), ctx.metadata().applicability(), markup! { "Pass the caught error as the cause." }.to_owned(), mutation))
     }
 
     fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {

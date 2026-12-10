@@ -1,0 +1,285 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: fix.invalid.js
+---
+# Input
+```js
+// should generate diagnostics
+try { work(); } catch (error) {
+    throw new Error();
+}
+try { work(); } catch (error) {
+    throw new Error;
+}
+try { work(); } catch (error) {
+    throw new AggregateError([]);
+}
+try { work(); } catch (error) {
+    throw new Error("failed");
+}
+try { work(); } catch (error) {
+    throw new AggregateError([], "failed");
+}
+try { work(); } catch (error) {
+    throw new Error("failed", { detail: 1 });
+}
+try { work(); } catch (error) {
+    throw new CustomError("failed", 42);
+}
+try { work(); } catch (error) {
+    throw new CustomError("failed", { detail: 1 });
+}
+try { work(); } catch (error) {
+    throw new Error("failed", options);
+}
+try { work(); } catch (error) {
+    const error2 = error;
+    throw new Error("failed", { cause: error2 });
+}
+try { work(); } catch (error) {
+    { let error = other; throw new Error("failed"); }
+}
+
+```
+
+# Diagnostics
+```
+fix.invalid.js:3:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    1 │ // should generate diagnostics
+    2 │ try { work(); } catch (error) {
+  > 3 │     throw new Error();
+      │     ^^^^^^^^^^^^^^^^^^
+    4 │ }
+    5 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    3 │ ····throw·new·Error(void·0,·{·cause:·error·});
+      │                     ++++++++++++++++++++++++  
+
+```
+
+```
+fix.invalid.js:6:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    4 │ }
+    5 │ try { work(); } catch (error) {
+  > 6 │     throw new Error;
+      │     ^^^^^^^^^^^^^^^^
+    7 │ }
+    8 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    6 │ ····throw·new·Error(void·0,·{·cause:·error·});
+      │                    ++++++++++++++++++++++++++ 
+
+```
+
+```
+fix.invalid.js:9:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+     7 │ }
+     8 │ try { work(); } catch (error) {
+   > 9 │     throw new AggregateError([]);
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ }
+    11 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    9 │ ····throw·new·AggregateError([],·void·0,·{·cause:·error·});
+      │                                ++++++++++++++++++++++++++  
+
+```
+
+```
+fix.invalid.js:12:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    10 │ }
+    11 │ try { work(); } catch (error) {
+  > 12 │     throw new Error("failed");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ }
+    14 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    12 │ ····throw·new·Error("failed",·{·cause:·error·});
+       │                             ++++++++++++++++++  
+
+```
+
+```
+fix.invalid.js:15:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    13 │ }
+    14 │ try { work(); } catch (error) {
+  > 15 │     throw new AggregateError([], "failed");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ }
+    17 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    15 │ ····throw·new·AggregateError([],·"failed",·{·cause:·error·});
+       │                                          ++++++++++++++++++  
+
+```
+
+```
+fix.invalid.js:18:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    16 │ }
+    17 │ try { work(); } catch (error) {
+  > 18 │     throw new Error("failed", { detail: 1 });
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │ }
+    20 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    18 │ ····throw·new·Error("failed",·{·detail:·1,·cause:·error·});
+       │                                          ++++++++++++++    
+
+```
+
+```
+fix.invalid.js:21:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    19 │ }
+    20 │ try { work(); } catch (error) {
+  > 21 │     throw new CustomError("failed", 42);
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    22 │ }
+    23 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    21 │ ····throw·new·CustomError("failed",·42,·{·cause:·error·});
+       │                                       ++++++++++++++++++  
+
+```
+
+```
+fix.invalid.js:24:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    22 │ }
+    23 │ try { work(); } catch (error) {
+  > 24 │     throw new CustomError("failed", { detail: 1 });
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    25 │ }
+    26 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    24 │ ····throw·new·CustomError("failed",·{·detail:·1,·cause:·error·});
+       │                                                ++++++++++++++    
+
+```
+
+```
+fix.invalid.js:27:5 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    25 │ }
+    26 │ try { work(); } catch (error) {
+  > 27 │     throw new Error("failed", options);
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    28 │ }
+    29 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+
+```
+
+```
+fix.invalid.js:31:5 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    29 │ try { work(); } catch (error) {
+    30 │     const error2 = error;
+  > 31 │     throw new Error("failed", { cause: error2 });
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    32 │ }
+    33 │ try { work(); } catch (error) {
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+
+```
+
+```
+fix.invalid.js:34:26 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is not passed to the new `Error` object.
+  
+    32 │ }
+    33 │ try { work(); } catch (error) {
+  > 34 │     { let error = other; throw new Error("failed"); }
+       │                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    35 │ }
+    36 │ 
+  
+  i Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace.
+  
+  i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
+  
+
+```
