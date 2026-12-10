@@ -66,7 +66,7 @@ impl Rule for NoObsoleteTags {
         let is_obsolete = OBSOLETE_ELEMENTS.contains(name.kind())
             || (name.kind() == HtmlSyntaxKind::HTML_UNKNOWN_TAG
                 && OBSOLETE_ELEMENTS_WITHOUT_KEYWORDS
-                    .binary_search(&name.text_trimmed().to_ascii_lowercase_cow().as_ref())
+                    .binary_search_by(|item| item.cmp_ignore_ascii_case(name.text_trimmed()))
                     .is_ok());
         is_obsolete.then_some(name)
     }
