@@ -25,3 +25,14 @@ class C {
 }
 call(function (x) /* c */ : string {}, (x) /* c */ : string => x);
 let v: { new /* a */ (x: string): string } = value;
+
+function g(x) /* end of line */
+: string {}
+function h() /* end of line */
+: string {}
+const i = () /* end of line */
+: string => x;
+interface EndOfLine {
+  m2() /* end of line */
+  : string;
+}

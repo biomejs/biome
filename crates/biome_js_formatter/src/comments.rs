@@ -359,26 +359,56 @@ fn handle_signature_parameters_comment(
     }
 }
 
-/// Makes a block comment between the parameters and the return type annotation a leading
-/// comment of the annotation, printed as `(a) /* c */ : string`.
+/// Places a block comment between the parameters and the return type annotation.
+///
+/// ```typescript
+/// function f(a) /* c */ : string {}
+/// // An end-of-line comment moves before `)`, or after the function's name without parameters.
+/// function f(a /* c */): string {}
+/// function f /* c */(): string {}
+/// ```
 fn handle_return_type_annotation_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let is_after_parameters = comment
-        .preceding_node()
-        .is_some_and(|preceding| JsParameters::can_cast(preceding.kind()));
+    let Some(parameters) = comment.preceding_node().and_then(JsParameters::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
 
-    match comment.following_node() {
-        Some(following)
-            if is_after_parameters
-                && !comment.kind().is_line()
-                && (TsReturnTypeAnnotation::can_cast(following.kind())
-                    || TsTypeAnnotation::can_cast(following.kind())) =>
-        {
-            CommentPlacement::leading(following.clone(), comment)
-        }
-        _ => CommentPlacement::Default(comment),
+    let Some(annotation) = comment.following_node().filter(|following| {
+        TsReturnTypeAnnotation::can_cast(following.kind())
+            || TsTypeAnnotation::can_cast(following.kind())
+    }) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    if comment.kind().is_line() {
+        return CommentPlacement::Default(comment);
     }
+
+    if comment.text_position().is_end_of_line() {
+        if let Some(last) = parameters.items().last() {
+            return match last {
+                Ok(last) => CommentPlacement::trailing(last.into_syntax(), comment),
+                Err(_) => CommentPlacement::Default(comment),
+            };
+        }
+
+        let has_name_before_parameters = matches!(
+            comment.enclosing_node().kind(),
+            JsSyntaxKind::JS_FUNCTION_DECLARATION
+                | JsSyntaxKind::JS_FUNCTION_EXPRESSION
+                | JsSyntaxKind::JS_FUNCTION_EXPORT_DEFAULT_DECLARATION
+                | JsSyntaxKind::TS_DECLARE_FUNCTION_DECLARATION
+                | JsSyntaxKind::TS_DECLARE_FUNCTION_EXPORT_DEFAULT_DECLARATION
+                | JsSyntaxKind::TS_METHOD_SIGNATURE_TYPE_MEMBER
+        );
+
+        if has_name_before_parameters && let Some(name) = parameters.syntax().prev_sibling() {
+            return CommentPlacement::trailing(name, comment);
+        }
+    }
+
+    CommentPlacement::leading(annotation.clone(), comment)
 }
 
 /// Makes comments inside a getter's `()` dangling comments of the getter.
@@ -404,7 +434,7 @@ fn handle_getter_parens_comment(
     }
 }
 
-/// Makes a comment at the end of a parenthesized sequence or assignment a trailing comment
+/// Makes a comment before the `)` of a parenthesized sequence or assignment a trailing comment
 /// of its last operand, so that it stays inside the parentheses:
 ///
 /// ```javascript
@@ -416,6 +446,10 @@ fn handle_parenthesized_trailing_comment(
     let (Some(preceding), None) = (comment.preceding_node(), comment.following_node()) else {
         return CommentPlacement::Default(comment);
     };
+
+    if !comment.is_before_removed_r_paren() {
+        return CommentPlacement::Default(comment);
+    }
 
     let last_operand = if let Some(sequence) = JsSequenceExpression::cast_ref(preceding) {
         sequence.right()
@@ -438,11 +472,29 @@ fn handle_parenthesized_trailing_comment(
         _ => false,
     };
 
-    match last_operand {
-        Ok(last_operand) if is_parenthesized_child => {
-            CommentPlacement::trailing(last_operand.into_syntax(), comment)
+    if !is_parenthesized_child {
+        return CommentPlacement::Default(comment);
+    }
+
+    // The parentheses of an assignment's right side don't break, so a line comment trails the
+    // assignment or declarator: `a = (b, c); // comment`.
+    if comment.kind().is_line() {
+        match enclosing.kind() {
+            JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
+                return CommentPlacement::trailing(enclosing.clone(), comment);
+            }
+            JsSyntaxKind::JS_INITIALIZER_CLAUSE => {
+                if let Some(declarator) = enclosing.parent() {
+                    return CommentPlacement::trailing(declarator, comment);
+                }
+            }
+            _ => {}
         }
-        _ => CommentPlacement::Default(comment),
+    }
+
+    match last_operand {
+        Ok(last_operand) => CommentPlacement::trailing(last_operand.into_syntax(), comment),
+        Err(_) => CommentPlacement::Default(comment),
     }
 }
 
