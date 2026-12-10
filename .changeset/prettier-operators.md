@@ -9,4 +9,4 @@ Fixed the JavaScript formatter's handling of operators, `yield` arguments, and t
 + (a < b) > c;
 ```
 
-The formatter also keeps the parentheses in `({}).x++`, which it previously removed.
+The formatter also keeps the parentheses in `({}).x++` and `({}).x!++`, which it previously removed.
