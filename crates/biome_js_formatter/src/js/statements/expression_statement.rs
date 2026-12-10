@@ -19,14 +19,24 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
         node: &JsExpressionStatement,
         f: &mut JsFormatter,
     ) -> FormatResult<()> {
-        // Insert an empty line when the previous statement has an empty line before semicolon
+        // Insert an empty line when the previous statement has an empty line before semicolon,
+        // or before the comments in front of it that lead this statement.
         if let Some(token) = node
             .syntax()
             .prev_sibling()
             .and_then(|sibling| sibling.last_token())
             && token.kind() == T![;]
-            && !token.has_leading_comments()
             && get_lines_before_token(&token) > 1
+            && (!token.has_leading_comments()
+                || f.comments()
+                    .leading_comments(node.syntax())
+                    .first()
+                    .is_some_and(|comment| {
+                        token
+                            .leading_trivia()
+                            .text_range()
+                            .contains_range(comment.piece().text_range())
+                    }))
         {
             write!(f, [empty_line()])?;
         }
@@ -50,14 +60,6 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
             && !is_vue_event_handler_statement(node, f)
             && (needs_parentheses || needs_semicolon(node))
         {
-            // A `;` after a comment on the same line would end the previous statement instead.
-            if f.comments()
-                .leading_comments(node.syntax())
-                .last()
-                .is_some_and(|comment| comment.lines_after() == 0)
-            {
-                write!(f, [hard_line_break()])?;
-            }
             write!(f, [token(";")])?;
         }
 

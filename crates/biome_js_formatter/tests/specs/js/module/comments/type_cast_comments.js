@@ -16,3 +16,8 @@ var e = /** @type {string} */ // line
 x = c ? d : /** @type {A} */ (a) ?? b ?? e;
 x = c ? /** @type {A} */ (a) ?? b ?? e : d;
 foo(c ? d : /** @type {A} */ (a) ?? b ?? e);
+x = c ? d : /** @type {A} */ /* x */ (a) ?? b ?? e;
+x = c ? d : /* y */ /** @type {A} */ /* x */ (a) ?? b;
+x = c ? d : /** @type {A} */ // x
+  (a) ?? b;
+foo(c ? /** @type {A} */ /* x */ (a) ?? b : d);

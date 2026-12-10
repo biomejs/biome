@@ -22,3 +22,13 @@ function o() { a;
 // own line
 ; // end of line
 }
+p
+/* leads q */ ;q()
+r;
+/* first */ /* second */ ;
+s()
+t
+
+/* leads u */ ;u()
+v
+/* stays */ ;
