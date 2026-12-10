@@ -34,6 +34,7 @@ a {
 	unicode-range: U+0000-00FF;
 	size-adjust: 90%;
 	-webkit-font-smoothing: antialiased;
+	-WEBKIT-FONT-SMOOTHING: antialiased;
 }
 
 @FONT-FACE {

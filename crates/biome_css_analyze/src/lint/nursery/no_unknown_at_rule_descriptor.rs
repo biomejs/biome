@@ -5,7 +5,7 @@ use biome_console::markup;
 use biome_css_syntax::keywords::{
     COLOR_PROFILE_DESCRIPTORS, COUNTER_STYLE_DESCRIPTORS, FONT_FACE_DESCRIPTORS,
     FONT_PALETTE_VALUES_DESCRIPTORS, POSITION_TRY_PROPERTIES, PROPERTY_DESCRIPTORS,
-    VIEW_TRANSITION_DESCRIPTORS,
+    VENDOR_PREFIXES, VIEW_TRANSITION_DESCRIPTORS,
 };
 use biome_css_syntax::{
     AnyCssDashedIdentifier, AnyCssDeclarationName, CssColorProfileAtRule, CssCounterStyleAtRule,
@@ -18,8 +18,6 @@ use biome_rowan::{AstNode, declare_node_union};
 use biome_rule_options::no_unknown_at_rule_descriptor::NoUnknownAtRuleDescriptorOptions;
 use biome_string_case::StrLikeExtension;
 
-use crate::utils::vendor_prefixed;
-
 declare_lint_rule! {
     /// Disallow unknown descriptors in at-rules.
     ///
@@ -28,22 +26,6 @@ declare_lint_rule! {
     /// descriptors defined for it. Browsers ignore a descriptor they do not know, so it has no
     /// effect. An unknown descriptor is often a typo, or a descriptor that belongs to another
     /// at-rule.
-    ///
-    /// This rule checks the descriptors of `@color-profile`, `@counter-style`, `@font-face`,
-    /// `@font-palette-values`, `@position-try`, `@property`, and `@view-transition`.
-    /// In `@position-try`, it checks the properties that the at-rule accepts: the inset, margin,
-    /// sizing, and self-alignment properties, `position-anchor`, and `position-area`.
-    ///
-    /// Vendor-prefixed names, such as `-webkit-font-smoothing`, are ignored.
-    ///
-    /// The known descriptors come from [webref](https://github.com/w3c/webref), which collects
-    /// them from the CSS specifications, including Editor's Drafts.
-    ///
-    /// ## SCSS limitations
-    ///
-    /// Descriptor names containing SCSS interpolation are ignored because the emitted name cannot
-    /// be determined statically. Declarations inside SCSS blocks, such as `@if`, `@include`, or
-    /// nested properties, are also ignored.
     ///
     /// ## Examples
     ///
@@ -164,11 +146,15 @@ impl Rule for NoUnknownAtRuleDescriptor {
             | AnyCssDeclarationName::CssMetavariable(_) => return None,
         };
 
-        let name = descriptor.text_trimmed().to_ascii_lowercase_cow();
-        if vendor_prefixed(&name)
+        let name = descriptor.text_trimmed();
+        let is_vendor_prefixed = VENDOR_PREFIXES.iter().any(|prefix| {
+            name.get(..prefix.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+        });
+        if is_vendor_prefixed
             || at_rule
                 .known_descriptors()
-                .binary_search(&name.as_ref())
+                .binary_search_by(|known| known.cmp_ignore_ascii_case(name))
                 .is_ok()
         {
             return None;
