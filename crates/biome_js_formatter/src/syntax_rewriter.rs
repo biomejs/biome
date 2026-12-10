@@ -540,13 +540,14 @@ fn is_commented_function_callee(parenthesized: &AnyJsParenthesized, inner: &JsSy
     }
 
     let parenthesized = parenthesized.syntax();
-    let is_parenthesized = |expression: AnyJsExpression| expression.syntax() == parenthesized;
-    let is_callee = parenthesized.parent().is_some_and(|parent| {
-        JsCallExpression::cast_ref(&parent)
-            .is_some_and(|call| call.callee().is_ok_and(is_parenthesized))
-            || JsTemplateExpression::cast_ref(&parent)
-                .is_some_and(|template| template.tag().is_some_and(is_parenthesized))
+    let callee = parenthesized.parent().and_then(|parent| {
+        if let Some(call) = JsCallExpression::cast_ref(&parent) {
+            call.callee().ok()
+        } else {
+            JsTemplateExpression::cast_ref(&parent).and_then(|template| template.tag())
+        }
     });
+    let is_callee = callee.is_some_and(|callee| callee.syntax() == parenthesized);
 
     is_callee
         && (parenthesized
