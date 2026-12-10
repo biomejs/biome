@@ -20,8 +20,8 @@ use biome_json_parser::{JsonParserOptions, parse_json};
 use biome_languages::{DocumentFileSource, JsFileSource, LanguageDb};
 use biome_module_graph::{
     CallArgumentTypeInput, CallExpressionTypeInput, InferredModuleTypes, JsExport, JsOwnExport,
-    ModuleDb, ModuleGraphGeneration, ModuleInfo, ModuleInfoKind, NormalizeTypeInput, ResolverDb,
-    find_value_member_type, infer_call_argument_type,
+    MAX_ON_DEMAND_IMPORT_DEPTH, ModuleDb, ModuleGraphGeneration, ModuleInfo, ModuleInfoKind,
+    NormalizeTypeInput, ResolverDb, find_value_member_type, infer_call_argument_type,
     infer_call_expression_type as infer_call_expression_type_query,
     infer_constructor_argument_type, infer_module_types, infer_module_types_bottom_up,
     module_for_key, normalize_type as normalize_type_query, resolve_js_module,
@@ -36,6 +36,10 @@ use salsa::plumbing::{AsId, FromId};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[path = "spec_tests/aliased_conditions.test.rs"]
+mod aliased_conditions;
+#[path = "spec_tests/assertions.test.rs"]
+mod assertions;
 #[path = "spec_tests/callback_parameters.test.rs"]
 mod callback_parameters;
 #[path = "spec_tests/calls.test.rs"]
@@ -52,6 +56,8 @@ mod database;
 mod expected_argument_inference;
 #[path = "spec_tests/expressions.test.rs"]
 mod expressions;
+#[path = "spec_tests/function_guards.test.rs"]
+mod function_guards;
 #[path = "spec_tests/globals.test.rs"]
 mod globals;
 #[path = "spec_tests/html_classes.test.rs"]
@@ -66,16 +72,22 @@ mod intersections;
 mod js_doc;
 #[path = "spec_tests/module_resolution.test.rs"]
 mod module_resolution;
+#[path = "spec_tests/narrowing.test.rs"]
+mod narrowing;
 #[path = "spec_tests/normalization.test.rs"]
 mod normalization;
 #[path = "spec_tests/overloads.test.rs"]
 mod overloads;
 #[path = "spec_tests/promises.test.rs"]
 mod promises;
+#[path = "spec_tests/property_narrowing.test.rs"]
+mod property_narrowing;
 #[path = "spec_tests/queries.test.rs"]
 mod queries;
 #[path = "spec_tests/requests.test.rs"]
 mod requests;
+#[path = "spec_tests/scss_modules.test.rs"]
+mod scss_modules;
 #[path = "spec_tests/substitutions.test.rs"]
 mod substitutions;
 #[path = "spec_tests/tailwind_stylesheet.test.rs"]

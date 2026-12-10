@@ -51,6 +51,27 @@ fn test_caret_range_zero_minor() {
 }
 
 #[test]
+fn test_caret_range_zero_patch() {
+    let range = "^0.0.0".parse::<Range>().unwrap();
+
+    assert!(range.includes(&"0.0.0".parse().unwrap()));
+    assert!(!range.includes(&"0.0.1".parse().unwrap()));
+    assert!(!range.includes(&"0.1.0".parse().unwrap()));
+    assert!(!range.includes(&"1.0.0".parse().unwrap()));
+}
+
+#[test]
+fn test_caret_range_zero_minor_wildcard() {
+    let range = "^0.0".parse::<Range>().unwrap();
+
+    assert!(range.includes(&"0.0.0".parse().unwrap()));
+    assert!(range.includes(&"0.0.1".parse().unwrap()));
+    assert!(range.includes(&"0.0.9".parse().unwrap()));
+    assert!(!range.includes(&"0.1.0".parse().unwrap()));
+    assert!(!range.includes(&"1.0.0".parse().unwrap()));
+}
+
+#[test]
 fn test_comparison_operators() {
     let range = ">=1.2.3".parse::<Range>().unwrap();
     assert!(range.includes(&"1.2.3".parse().unwrap()));
@@ -226,6 +247,9 @@ fn test_intersects() {
         ("~1.2.3", "~1.3.2", false),
         (">=1.3.0", "<=1.2.0", false),
         (">=1.3.0", "<1.3.0", false),
+        ("^0.0.0", ">=0.60.0", false),
+        ("^0.0", ">=0.60.0", false),
+        ("^0.0.0-0", ">=0.60.0", false),
     ];
 
     for (range1_str, range2_str, should_intersect) in intersects_cases {
@@ -322,6 +346,10 @@ range_parse_tests![
     minor_asterisk_patch_asterisk => ["2.*.*", ">=2.0.0 <3.0.0-0"],
     patch_asterisk => ["1.2.*", ">=1.2.0 <1.3.0-0"],
     caret_zero => ["^0", "<1.0.0-0"],
+    caret_zero_minor_wildcard => ["^0.0", ">=0.0.0 <0.1.0-0"],
+    caret_zero_all => ["^0.0.0", ">=0.0.0 <0.0.1-0"],
+    caret_zero_prerelease_zero => ["^0.0.0-0", ">=0.0.0-0 <0.0.1-0"],
+    caret_zero_prerelease => ["^0.0.0-beta", ">=0.0.0-beta <0.0.1-0"],
     caret_zero_minor => ["^0.1", ">=0.1.0 <0.2.0-0"],
     caret_one => ["^1.0", ">=1.0.0 <2.0.0-0"],
     caret_minor => ["^1.2", ">=1.2.0 <2.0.0-0"],

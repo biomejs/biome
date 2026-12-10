@@ -3,7 +3,7 @@
 /bar/i;
 /baz/gi;
 /qux/gim;
-/test/gimy;
+/text/gimy;
 
 // Unicode patterns WITHOUT u/v flag - this is the problem!
 /😀/;
@@ -25,7 +25,7 @@ new RegExp("foo", 'gi');
 RegExp("foo", 'gim');
 
 // Unicode in RegExp constructor WITHOUT u/v flag
-new RegExp("😀", "g");
+new RegExp("😀", "");
 
 // Parenthesized pattern
 new RegExp(("foo"), "gi");
@@ -55,7 +55,32 @@ new RegExp("foo", /* leading */ "gi" /* trailing */);
 /(?=a)b/;
 /(?<!a)b/;
 /\/\.\*/;
-/[^\]]/;
 new RegExp("\\d+", "g");
 // An escaped backslash followed by a digit is not a legacy octal escape
 new RegExp("\\1(a)", "g");
+
+// Patterns that match the same strings with the u flag - should be fixed
+/[\da-z]/;
+/[\w-]/g;
+/\bfoo\b/;
+/k/;
+/s/g;
+/[a-j]/i;
+/[\d\s]/i;
+/\x41/i;
+/(a)\1/i;
+/(?<kelvins>a)\k<kelvins>/i;
+/(?:😀)+/;
+/^$/;
+/^\s*$/;
+/^\s+|\s+$/g;
+/(?:a|b)+/;
+/a*b/;
+/(?=a)/;
+/\b/;
+/a/gy;
+/\bfoo\b/g;
+/(?=a)b/y;
+/a{10}/;
+new RegExp("[a-j]", "gi");
+new RegExp("^$", "m");

@@ -97,7 +97,7 @@ pub use buffer::{
     Buffer, BufferExtensions, BufferSnapshot, Inspect, PreambleBuffer, RemoveSoftLinesBuffer,
     VecBuffer,
 };
-pub use builders::BestFitting;
+pub use builders::{BestFitting, EmbeddedLayout};
 pub use format_element::{FormatElement, LINE_TERMINATORS, normalize_newlines};
 pub use group_id::GroupId;
 pub use printer::SourceMapGeneration;
@@ -1204,10 +1204,24 @@ impl<Context: FormatContext> Formatted<Context> {
     /// `fn_format_embedded` for the element's key.
     ///
     /// When `fn_format_embedded` returns `None`, the element keeps the content the host
-    /// formatter wrote for it.
+    /// formatter wrote for it. An [EmbeddedLayout::SingleLine] element also keeps it
+    /// when the returned document breaks.
     pub fn format_embedded<F>(&mut self, mut fn_format_embedded: F)
     where
         F: FnMut(<Context::Source as Source>::EmbeddedKey) -> Option<Document<Context::Source>>,
+    {
+        self.format_embedded_with_layout(|key, _| fn_format_embedded(key));
+    }
+
+    /// Like [Self::format_embedded], but also passes the [EmbeddedLayout] of each
+    /// element to `fn_format_embedded`, so that the code of an
+    /// [EmbeddedLayout::SingleLine] element can be formatted to fit on one line.
+    pub fn format_embedded_with_layout<F>(&mut self, mut fn_format_embedded: F)
+    where
+        F: FnMut(
+            <Context::Source as Source>::EmbeddedKey,
+            EmbeddedLayout,
+        ) -> Option<Document<Context::Source>>,
     {
         self.document.replace_embedded(&mut fn_format_embedded);
     }
@@ -1781,6 +1795,16 @@ pub trait FormatLanguage {
         true
     }
 
+    /// Returns the node to format when the range lies inside `node`. Range
+    /// formatting keeps only the output that covers the range, so returning an
+    /// ancestor formats the range with the context of that ancestor.
+    fn range_formatting_root(
+        &self,
+        node: SyntaxNode<Self::SyntaxLanguage>,
+    ) -> SyntaxNode<Self::SyntaxLanguage> {
+        node
+    }
+
     /// Returns the formatting options
     fn options(&self) -> &<Self::Context as FormatContext>::Options;
 
@@ -2128,20 +2152,28 @@ pub fn format_range<Language: FormatLanguage>(
         // from the ancestors of the start and end nodes (this is roughly the
         // same algorithm as the findSiblingAncestors function in Prettier, see
         // https://github.com/prettier/prettier/blob/cae195187f524dd74e60849e0a4392654423415b/src/main/range-util.js#L36)
-        let start_node_start = start_node.text_range_with_trivia().start();
-        let end_node_end = end_node.text_range_with_trivia().end();
+        //
+        // An ancestor of the end node that contains the start node isn't a
+        // sibling of the start node, so climbing from the end node stops below
+        // it.
+        let start_node_range = start_node.text_range_with_trivia();
+        let end_node_range = end_node.text_range_with_trivia();
 
         let result_end_node = end_node
             .ancestors()
             .take_while(|end_parent| {
-                end_parent.text_range_with_trivia().start() >= start_node_start
+                let end_parent_range = end_parent.text_range_with_trivia();
+                end_parent_range.start() >= start_node_range.start()
+                    && !end_parent_range.contains_range(start_node_range)
             })
             .last()
             .unwrap_or(end_node);
 
         let result_start_node = start_node
             .ancestors()
-            .take_while(|start_parent| start_parent.text_range_with_trivia().end() <= end_node_end)
+            .take_while(|start_parent| {
+                start_parent.text_range_with_trivia().end() <= end_node_range.end()
+            })
             .last()
             .unwrap_or(start_node);
 
@@ -2168,7 +2200,8 @@ pub fn format_range<Language: FormatLanguage>(
 
     // Logically this should always return at least the root node,
     // fallback to said node just in case
-    let common_root = common_root.as_ref().unwrap_or(root);
+    let common_root = language.range_formatting_root(common_root.unwrap_or_else(|| root.clone()));
+    let common_root = &common_root;
 
     // Perform the actual formatting of the root node with
     // an appropriate indentation level

@@ -6,7 +6,7 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
     AnyJsFunction, AnyTsType, JsCallArguments, JsLanguage, JsMethodObjectMember, JsParameters,
-    TsCallSignatureTypeMember, TsPropertySignatureTypeMember,
+    TsCallSignatureTypeMember, TsFunctionType, TsPropertySignatureTypeMember,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange, declare_node_union};
 use biome_rule_options::use_vue_single_event_payload::UseVueSingleEventPayloadOptions;
@@ -108,7 +108,6 @@ impl Rule for UseVueSingleEventPayload {
     type Options = UseVueSingleEventPayloadOptions;
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
-        let root = ctx.root();
         match ctx.query() {
             VueEventSite::Declaration(emit) => {
                 if emit.payload_params()? < 2 {
@@ -120,9 +119,9 @@ impl Rule for UseVueSingleEventPayload {
                 if reference.call_args()? < 2 {
                     return None;
                 }
-                let arguments = root
-                    .syntax()
-                    .covering_element(reference.range())
+                let arguments = ctx
+                    .vue_model()
+                    .node(reference)?
                     .ancestors()
                     .find_map(JsCallArguments::cast)?;
                 // Skips the event name and the first value.
@@ -194,6 +193,11 @@ fn extra_declared_payloads(vue_model: &AnalyzedVueModel<JsLanguage>, emit: &Emit
         EmitForm::CallSignature => {
             let signature = TsCallSignatureTypeMember::cast(vue_model.node(emit)?)?;
             range_from(&signature.parameters().ok()?.items(), 2)
+        }
+        // `(e: 'change', value: string, extra: number) => void`
+        EmitForm::FunctionType => {
+            let function = TsFunctionType::cast(vue_model.node(emit)?)?;
+            range_from(&function.parameters().ok()?.items(), 2)
         }
         EmitForm::ArrayString => None,
     }

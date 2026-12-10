@@ -6,7 +6,7 @@ use biome_console::markup;
 use biome_rule_options::no_tailwind_raw_colors::NoTailwindRawColorsOptions;
 use biome_tailwind_logic::no_tailwind_raw_colors::{RawColor, raw_colors};
 use biome_tailwind_logic::syntax_service::TailwindSyntax;
-use biome_tailwind_logic::use_tailwind_sorted_classes::TailwindDesignSystem;
+use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use std::sync::Arc;
 
 declare_lint_rule! {
@@ -29,10 +29,6 @@ declare_lint_rule! {
     /// It can only compare theme colors whose value is written out, such as
     /// `--color-brand: #00f`. It skips colors that refer to another value, such as
     /// `--color-brand: var(--brand)`.
-    ///
-    /// Biome scans your project when this rule is enabled, so that it can read the
-    /// stylesheet and the files it imports. The scan happens even if `tailwind.stylesheet`
-    /// isn't set.
     ///
     /// ## Examples
     ///
@@ -114,7 +110,7 @@ declare_lint_rule! {
         version: "2.5.15",
         name: "noTailwindRawColors",
         language: "jsx",
-        domains: &[RuleDomain::Tailwind, RuleDomain::Project],
+        domains: &[RuleDomain::Tailwind],
         recommended: false,
         sources: &[RuleSource::EslintShadcn("no-raw-colors").inspired()],
         issue_number: Some("11342"),

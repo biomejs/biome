@@ -11,13 +11,13 @@
 //!
 //! The workspace starts the scan with
 //! [`DbState::scan_session`](crate::db::DbState::scan_session), which runs it
-//! in three phases:
+//! in four phases:
 //!
-//! 1. The setup phase reads the configuration files, manifests and ignore
-//!    files.
-//! 2. The files phase indexes again the files that the setup phase deferred,
+//! 1. The ignore-file phase discovers ignore files and publishes their matchers.
+//! 2. The setup phase reads configuration files and manifests using those matchers.
+//! 3. The files phase indexes again the files that the setup phase deferred,
 //!    then the other files and their dependencies.
-//! 3. The deferred files phase indexes again the files that the files phase
+//! 4. The deferred files phase indexes again the files that the files phase
 //!    deferred.
 //!
 //! When the LSP owns the database, the scanner works on a view that can't run
@@ -58,16 +58,20 @@ use crate::projects::ProjectKey;
 use crate::workspace::{ScanProjectResult, ServiceNotification, WorkspaceError};
 use biome_diagnostics::serde::Diagnostic;
 use biome_diagnostics::{Diagnostic as _, DiagnosticExt, Error, Severity};
-use biome_fs::{BiomePath, PathInterner, PathKind, TraversalContext, TraversalScope};
+use biome_fs::{
+    BiomePath, FileSystem, PathInterner, PathKind, TraversalContext, TraversalScope, normalize_path,
+};
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::{Receiver, Sender, unbounded};
-use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
+use papaya::{HashMap, HashSet, HashSetRef, LocalGuard, Operation};
+use parking_lot::{Condvar, Mutex};
 use rayon::Scope;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::hash::RandomState;
 use std::mem;
-use std::panic::catch_unwind;
-use std::sync::Mutex;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(target_family = "wasm"))]
 use std::thread;
 use std::time::Duration;
@@ -91,8 +95,25 @@ pub(crate) struct ScanOptions {
     /// reported.
     pub verbose: bool,
 
-    /// Whether scanned directories should be watched for filesystem changes.
+    /// Whether the scan should watch every folder it traverses.
+    ///
+    /// Referenced-files scans watch only folders containing indexed
+    /// dependencies.
     pub watch: bool,
+}
+
+impl ScanOptions {
+    /// Returns whether the scan watches the folders that it traverses, with
+    /// the VCS ignore files of the project.
+    fn watches_traversed_folders(&self) -> bool {
+        self.watch && self.scan_kind.watches_traversed_folders()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ScanFolderKind {
+    Project,
+    IgnoreFiles,
 }
 
 pub(crate) struct ScanResult {
@@ -111,7 +132,7 @@ pub(crate) struct ScanResult {
     pub configuration_files: Vec<BiomePath>,
 }
 
-/// The kind of request for why a path is being indexed.
+/// The reason a traversal considers a path for indexing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IndexRequestKind {
     /// There is an explicit request for the path to be indexed, due to being
@@ -121,12 +142,16 @@ pub enum IndexRequestKind {
     /// The file is being indexed because it is a dependency of one or more
     /// files that were explicitly indexed.
     Dependency(IndexTrigger),
+
+    /// Ignore files are being discovered before a scan uses their matchers.
+    IgnoreFileDiscovery,
 }
 
 impl IndexRequestKind {
     pub fn trigger(self) -> IndexTrigger {
         match self {
             Self::Explicit(trigger) | Self::Dependency(trigger) => trigger,
+            Self::IgnoreFileDiscovery => IndexTrigger::Update,
         }
     }
 }
@@ -146,19 +171,50 @@ pub(crate) struct Scanner {
     /// Open projects that have been scanned.
     projects: HashMap<ProjectKey, ScannedProject>,
 
-    /// All the folders that are being watched by the watcher.
+    /// The scans of each open project, from the start of its first scan.
+    scan_trackers: HashMap<ProjectKey, Arc<ScanTracker>>,
+
+    /// All the physical folders that are being watched by the watcher.
     watched_folders: HashSet<Utf8PathBuf>,
+
+    /// Projects physical watcher roots back to every logical path alias.
+    watch_aliases: Mutex<FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>>,
+
+    /// The physical target of every symbolic link registered as a logical watch folder.
+    ///
+    /// Locked only while [`Self::watch_aliases`] is locked. A link that resolves to a new target
+    /// was retargeted, so the aliases derived through its previous target are stale.
+    watched_symlink_targets: Mutex<FxHashMap<Utf8PathBuf, Utf8PathBuf>>,
+
+    /// The logical folders watched for the VCS ignore files of each project.
+    ///
+    /// These folders can be outside the project folder, so they are released separately when the
+    /// project is unloaded.
+    vcs_watch_folders: Mutex<FxHashMap<ProjectKey, FxHashSet<Utf8PathBuf>>>,
 
     /// Channel sender for instructions to the [`Watcher`].
     watcher_tx: Sender<WatcherInstruction>,
 }
 
+#[derive(Clone)]
 struct ScannedProject {
-    /// The scan kind used for this project.
+    /// The folder of the project.
+    path: Utf8PathBuf,
+
+    /// The widest kind among the scans of the project since it opened, unless
+    /// a watched scan followed a wider scan that wasn't watched.
     scan_kind: ScanKind,
 
-    /// Whether the project is being watched as well.
+    /// Whether the scan of [`Self::scan_kind`] is watched.
     watched: bool,
+}
+
+impl ScannedProject {
+    /// Returns whether the watcher covers every folder that the scan of the
+    /// project traversed, so that it keeps the whole index up to date.
+    fn watches_traversed_folders(&self) -> bool {
+        self.watched && self.scan_kind.watches_traversed_folders()
+    }
 }
 
 impl Scanner {
@@ -166,7 +222,11 @@ impl Scanner {
     pub fn new(watcher_tx: Sender<WatcherInstruction>) -> Self {
         Self {
             projects: Default::default(),
+            scan_trackers: Default::default(),
             watched_folders: Default::default(),
+            watch_aliases: Default::default(),
+            watched_symlink_targets: Default::default(),
+            vcs_watch_folders: Default::default(),
             watcher_tx,
         }
     }
@@ -179,6 +239,61 @@ impl Scanner {
             .pin()
             .get(&project_key)
             .map(|project| project.scan_kind.clone_without_targeting_info())
+    }
+
+    /// Marks a scan of the project as running until the returned guard is
+    /// dropped, including when the scan fails or panics.
+    ///
+    /// The first of concurrent scans of the project resets the counts of
+    /// [`Self::scan_progress()`], so that they describe the scans that run.
+    pub(crate) fn start_scan(&self, project_key: ProjectKey) -> RunningScan {
+        let tracker = self
+            .scan_trackers
+            .pin()
+            .get_or_insert_with(project_key, Default::default)
+            .clone();
+        {
+            let mut running = tracker.running.lock();
+            if *running == 0 {
+                tracker.found.store(0, Ordering::Relaxed);
+                tracker.indexed.store(0, Ordering::Relaxed);
+            }
+            *running += 1;
+        }
+        RunningScan { tracker }
+    }
+
+    /// Returns the progress of the latest scans of the project, or `None` if
+    /// no scan of the project started since it opened.
+    pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
+        let tracker = self.scan_trackers.pin().get(&project_key).cloned()?;
+        // The counts are read under the lock, so that they are final when the
+        // progress says that no scan runs.
+        let running = tracker.running.lock();
+        Some(ScanProgress {
+            running: *running > 0,
+            found: tracker.found.load(Ordering::Relaxed),
+            indexed: tracker.indexed.load(Ordering::Relaxed),
+        })
+    }
+
+    /// Blocks until no scan of the project runs, or until `timeout` passes.
+    pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
+        let Some(tracker) = self.scan_trackers.pin().get(&project_key).cloned() else {
+            return ScanWait::NotRunning;
+        };
+        let mut running = tracker.running.lock();
+        if *running == 0 {
+            return ScanWait::NotRunning;
+        }
+        let result = tracker
+            .finished
+            .wait_while_for(&mut running, |running| *running > 0, timeout);
+        if result.timed_out() {
+            ScanWait::TimedOut
+        } else {
+            ScanWait::Finished
+        }
     }
 
     /// Runs the setup phase of the scan of the project `project_key`: reads
@@ -199,16 +314,23 @@ impl Scanner {
             .get_project_path(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
 
-        if !scan_options.force && self.is_watched(&project_path) {
+        if !scan_options.force && self.is_project_watched(project_key, &project_path) {
             return Ok(None);
         }
 
+        let additional_ignore_roots = self.targeted_vcs_ignore_roots(
+            workspace,
+            project_key,
+            &project_path,
+            &scan_options.scan_kind,
+        );
         let setup = self.set_up_scan(
             workspace,
             project_key,
             &project_path,
             IndexTrigger::InitialScan,
             &scan_options,
+            &additional_ignore_roots,
         );
         Ok(Some(ProjectScan {
             project_key,
@@ -218,12 +340,49 @@ impl Scanner {
         }))
     }
 
+    fn targeted_vcs_ignore_roots<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+        project_path: &Utf8Path,
+        scan_kind: &ScanKind,
+    ) -> Vec<Utf8PathBuf> {
+        let Some((target_paths, _)) = scan_kind.targets() else {
+            return Vec::new();
+        };
+        let Some(vcs_root) = workspace.get_vcs_root(project_key) else {
+            return Vec::new();
+        };
+
+        let mut roots = FxHashSet::default();
+        for target_path in target_paths {
+            if target_path.starts_with(project_path) || !target_path.starts_with(&vcs_root) {
+                continue;
+            }
+            let Ok(relative) = target_path.as_path().strip_prefix(&vcs_root) else {
+                continue;
+            };
+            let root = relative.components().next().map_or_else(
+                || vcs_root.clone(),
+                |component| vcs_root.join(component.as_str()),
+            );
+            if workspace.fs().path_is_dir(&root) {
+                roots.insert(root);
+            }
+        }
+
+        let mut roots: Vec<_> = roots.into_iter().collect();
+        roots.sort_unstable();
+        roots
+    }
+
     /// Runs the files phase of `scan`: indexes again the files that the setup
     /// phase deferred, at `deferred_paths`, then the other files of the
     /// project and their dependencies.
     ///
-    /// If [`ScanOptions::watch`] is `true`, this will install a watcher on the
-    /// project folder.
+    /// If [`ScanOptions::watch`] is `true`, the scan watches every folder it
+    /// traverses. Referenced-files scans instead watch only folders containing
+    /// indexed dependencies.
     pub(crate) fn finish_project_scan<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
@@ -247,10 +406,29 @@ impl Scanner {
         );
 
         let scanned_project = ScannedProject {
+            path: project_path,
             scan_kind: scan_options.scan_kind.clone_without_targeting_info(),
             watched: scan_options.watch,
         };
-        self.projects.pin().insert(project_key, scanned_project);
+        // A narrower scan still indexes, but the project keeps the wider scan
+        // kind until it closes, because another client of the project can rely
+        // on the wider index. The wider entry is kept whole: its `watched` flag
+        // describes the folders that its own kind traverses.
+        //
+        // A wider scan that isn't watched comes from a client that ends with
+        // its scan, such as the CLI, so no client relies on it staying up to
+        // date, and a narrower watched scan replaces it.
+        self.projects
+            .pin()
+            .compute(project_key, |entry| match entry {
+                Some((_, project))
+                    if project.scan_kind > scanned_project.scan_kind
+                        && (project.watched || !scanned_project.watched) =>
+                {
+                    Operation::Abort(())
+                }
+                _ => Operation::Insert(scanned_project.clone()),
+            });
 
         workspace.notify(ServiceNotification::IndexUpdated);
 
@@ -305,6 +483,122 @@ impl Scanner {
         Ok(result.diagnostics)
     }
 
+    /// Loads ignore matchers before the setup phase of a project scan.
+    ///
+    /// Returns diagnostics from discovery and the time spent loading the matchers.
+    pub(crate) fn prepare_project_ignore_files<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+        scan_options: &ScanOptions,
+    ) -> Result<(Vec<Diagnostic>, Duration), WorkspaceError> {
+        let start = web_time::Instant::now();
+        let project_path = workspace
+            .get_project_path(project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        if scan_options.scan_kind.is_none()
+            || (!scan_options.force && self.is_project_watched(project_key, &project_path))
+            || workspace.get_vcs_root(project_key).is_none()
+        {
+            return Ok((Vec::new(), start.elapsed()));
+        }
+
+        if scan_options.watches_traversed_folders() {
+            self.watch_project_vcs_paths(workspace, project_key);
+        }
+
+        let additional_ignore_roots = self.targeted_vcs_ignore_roots(
+            workspace,
+            project_key,
+            &project_path,
+            &scan_options.scan_kind,
+        );
+        let mut diagnostics = Vec::new();
+        for path in std::iter::once(&project_path).chain(&additional_ignore_roots) {
+            let (ignore_paths, discovery_diagnostics) = self.discover_ignore_files(
+                workspace,
+                project_key,
+                path,
+                IndexTrigger::InitialScan,
+                scan_options,
+            );
+            diagnostics.extend(discovery_diagnostics);
+            // A failed update keeps the last usable matchers of `path`, so the rest of the
+            // project is still indexed. The error is reported like any other scan diagnostic.
+            if let Err(error) =
+                workspace.update_project_ignore_files(project_key, path, &ignore_paths)
+            {
+                let diagnostic = Diagnostic::new(error);
+                if DiagnosticsCollector::new(scan_options.verbose).should_collect(&diagnostic) {
+                    diagnostics.push(diagnostic);
+                }
+            }
+        }
+        Ok((diagnostics, start.elapsed()))
+    }
+
+    /// Refreshes ignore matchers before rescanning a folder after an ignore-file event.
+    pub fn refresh_ignore_files<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+        path: &Utf8Path,
+    ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        if workspace.get_vcs_root(project_key).is_none() {
+            return Ok(Vec::new());
+        }
+        let scan_kind = self
+            .get_scan_kind_for_project(project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let scan_options = ScanOptions {
+            scan_kind,
+            force: true,
+            verbose: false,
+            watch: false,
+        };
+        let (ignore_paths, diagnostics) = self.discover_ignore_files(
+            workspace,
+            project_key,
+            path,
+            IndexTrigger::Update,
+            &scan_options,
+        );
+        workspace.update_project_ignore_files(project_key, path, &ignore_paths)?;
+        Ok(diagnostics)
+    }
+
+    fn discover_ignore_files<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+        path: &Utf8Path,
+        trigger: IndexTrigger,
+        scan_options: &ScanOptions,
+    ) -> (Vec<BiomePath>, Vec<Diagnostic>) {
+        let (mut ignore_paths, diagnostics) = self.run_scan_phase(
+            workspace,
+            project_key,
+            trigger,
+            IndexRequestKind::IgnoreFileDiscovery,
+            scan_options,
+            |ctx| {
+                workspace
+                    .fs()
+                    .traversal(Box::new(|scope: &dyn TraversalScope| {
+                        scope.evaluate(ctx, path.to_path_buf());
+                    }));
+                ctx.evaluated_paths
+                    .pin()
+                    .iter()
+                    .filter(|path| path.is_ignore())
+                    .cloned()
+                    .collect::<Vec<_>>()
+            },
+        );
+        ignore_paths.sort_unstable();
+        (ignore_paths, diagnostics)
+    }
+
     pub fn index_dependencies<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
@@ -337,7 +631,6 @@ impl Scanner {
             ctx.index_files_in_parallel(paths);
             let dependencies = mem::take(&mut ctx.dependencies)
                 .into_inner()
-                .unwrap()
                 .into_iter()
                 .collect();
             scan_dependencies(project_path, dependencies, ctx).1
@@ -364,12 +657,16 @@ impl Scanner {
             verbose: false,
             watch,
         };
-        let (folders_to_watch, diagnostics) =
-            self.run_scan_phase(workspace, project_key, trigger, &scan_options, index);
+        let (folders_to_watch, diagnostics) = self.run_scan_phase(
+            workspace,
+            project_key,
+            trigger,
+            IndexRequestKind::Explicit(trigger),
+            &scan_options,
+            index,
+        );
         if watch {
-            let _ = self
-                .watcher_tx
-                .try_send(WatcherInstruction::WatchFolders(folders_to_watch));
+            self.watch_folders(workspace.fs(), folders_to_watch);
         }
         Ok(diagnostics)
     }
@@ -381,6 +678,7 @@ impl Scanner {
         workspace: &'a W,
         project_key: ProjectKey,
         trigger: IndexTrigger,
+        request_kind: IndexRequestKind,
         scan_options: &ScanOptions,
         phase: impl FnOnce(&mut ScanContext<'a, W>) -> R,
     ) -> (R, Vec<Diagnostic>) {
@@ -398,8 +696,13 @@ impl Scanner {
             evaluated_paths: Default::default(),
             scan_kind: scan_options.scan_kind.clone(),
             trigger,
-            watch: scan_options.watch,
+            request_kind,
+            watch_traversed_folders: scan_options.watches_traversed_folders(),
             dependencies: Default::default(),
+            // Only a project scan indexes with this trigger.
+            tracker: (trigger == IndexTrigger::InitialScan)
+                .then(|| self.scan_trackers.pin().get(&project_key).cloned())
+                .flatten(),
         };
 
         #[cfg(not(target_family = "wasm"))]
@@ -441,28 +744,202 @@ impl Scanner {
         let _ = self.watcher_tx.send(WatcherInstruction::ReindexFile(path));
     }
 
-    /// Returns whether the given path is watched.
+    /// Returns whether the given logical folder is watched.
     ///
-    /// Note that only folders are watched. Passing the path to a file will
-    /// always return `false`.
+    /// Passing the path to a file always returns `false`.
     fn is_watched(&self, path: &Utf8Path) -> bool {
-        self.watched_folders.pin().contains(path)
+        let aliases = self.watch_aliases.lock();
+        aliases.iter().any(|(physical_path, logical_paths)| {
+            logical_paths.contains(path) && self.watched_folders.pin().contains(physical_path)
+        })
     }
 
-    /// Informs the workspace the given folder is watched.
+    /// Returns whether the project was scanned with a watcher that still watches its folder,
+    /// and every folder that the scan traversed.
+    ///
+    /// A folder can also be watched for the ignore files of another project, or for a dependency
+    /// that it holds, so a watched folder alone doesn't mean that the watcher keeps the index of
+    /// the project up to date.
+    fn is_project_watched(&self, project_key: ProjectKey, project_path: &Utf8Path) -> bool {
+        self.projects
+            .pin()
+            .get(&project_key)
+            .is_some_and(ScannedProject::watches_traversed_folders)
+            && self.is_watched(project_path)
+    }
+
+    /// Registers logical folders and asks the watcher to watch their physical locations.
+    ///
+    /// Physical folders that lose their last alias because a symbolic link now resolves to a new
+    /// target are unwatched.
+    fn watch_folders(&self, fs: &dyn FileSystem, folders: FxHashSet<Utf8PathBuf>) {
+        if folders.is_empty() {
+            return;
+        }
+
+        let mut folders: Vec<_> = folders.into_iter().collect();
+        folders.sort_by_key(|path| path.components().count());
+
+        let (physical_folders, unused_folders) = {
+            let mut aliases = self.watch_aliases.lock();
+            let mut symlink_targets = self.watched_symlink_targets.lock();
+            let mut physical_folders = FxHashSet::default();
+            let mut unused_folders = FxHashSet::default();
+
+            for logical_path in folders {
+                let is_symlink = fs.path_is_symlink(&logical_path);
+                let physical_path = physical_watch_path(fs, &logical_path, is_symlink, &aliases);
+                if is_symlink
+                    && symlink_targets
+                        .insert(logical_path.clone(), physical_path.clone())
+                        .is_some_and(|previous_target| previous_target != physical_path)
+                {
+                    remove_retargeted_aliases(
+                        &mut aliases,
+                        &logical_path,
+                        &physical_path,
+                        &mut unused_folders,
+                    );
+                }
+                let mut logical_paths = logical_watch_paths(&physical_path, &aliases);
+                logical_paths.insert(logical_path);
+                aliases
+                    .entry(physical_path.clone())
+                    .or_default()
+                    .extend(logical_paths);
+                physical_folders.insert(physical_path);
+            }
+
+            unused_folders.retain(|physical_path| !aliases.contains_key(physical_path));
+            (physical_folders, unused_folders)
+        };
+
+        let _ = self
+            .watcher_tx
+            .try_send(WatcherInstruction::WatchFolders(physical_folders));
+        self.unwatch_unused_folders(unused_folders);
+    }
+
+    /// Asks the watcher to unwatch physical folders that no longer have a logical alias.
+    fn unwatch_unused_folders(&self, physical_folders: FxHashSet<Utf8PathBuf>) {
+        if !physical_folders.is_empty() {
+            let _ = self
+                .watcher_tx
+                .try_send(WatcherInstruction::UnwatchUnusedFolders(physical_folders));
+        }
+    }
+
+    /// Projects a physical watcher event to every registered logical alias.
+    fn logical_paths_for_watcher_event(&self, path: &Utf8Path) -> Vec<Utf8PathBuf> {
+        let aliases = self.watch_aliases.lock();
+        let mut paths: Vec<_> = aliases
+            .iter()
+            .flat_map(|(root, logical_paths)| {
+                path.strip_prefix(root)
+                    .ok()
+                    .into_iter()
+                    .flat_map(move |relative_path| {
+                        logical_paths
+                            .iter()
+                            .map(move |logical_path| logical_path.join(relative_path))
+                    })
+            })
+            .collect();
+        if paths.is_empty() {
+            return vec![path.to_path_buf()];
+        }
+        paths.sort();
+        paths.dedup();
+        paths
+    }
+
+    /// Informs the workspace the given physical folder is watched.
     ///
     /// Returns `true` if the folder was not yet watched, `false` otherwise.
     fn insert_watched_folder(&self, path: Utf8PathBuf) -> bool {
         self.watched_folders.pin().insert(path)
     }
 
-    /// Removes watched folders from the workspace.
+    /// Stops tracking the physical folder `path` as watched when no logical alias maps to it.
     ///
-    /// `callback` is invoked for every currently watched folder with the path
-    /// of said folder. Folders for which the `callback` returns `true` are
-    /// removed, others are retained.
-    fn remove_watched_folders(&self, mut callback: impl FnMut(&Utf8Path) -> bool) {
-        self.watched_folders.pin().retain(|path| !callback(path));
+    /// Returns `true` if the folder was watched and must be unwatched, `false` otherwise.
+    fn remove_unused_watched_folder(&self, path: &Utf8Path) -> bool {
+        // Holding the alias lock orders this check after any registration of a new alias.
+        let aliases = self.watch_aliases.lock();
+        !aliases.contains_key(path) && self.watched_folders.pin().remove(path)
+    }
+
+    /// Removes the logical aliases `logical_paths` and unwatches physical folders left without
+    /// an alias.
+    ///
+    /// Unlike [`Self::remove_watch_aliases()`], aliases below `logical_paths` are kept.
+    fn remove_exact_watch_aliases(&self, logical_paths: &FxHashSet<Utf8PathBuf>) {
+        if logical_paths.is_empty() {
+            return;
+        }
+        let unused_folders = {
+            let mut aliases = self.watch_aliases.lock();
+            let mut unused_folders = FxHashSet::default();
+            aliases.retain(|physical_path, aliases_of_folder| {
+                aliases_of_folder.retain(|logical_path| !logical_paths.contains(logical_path));
+                if aliases_of_folder.is_empty() {
+                    unused_folders.insert(physical_path.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            self.watched_symlink_targets
+                .lock()
+                .retain(|logical_path, _| !logical_paths.contains(logical_path));
+            unused_folders
+        };
+        self.unwatch_unused_folders(unused_folders);
+    }
+
+    /// Removes logical aliases under `path` and unwatches unused physical folders.
+    fn remove_watch_aliases(&self, path: &Utf8Path, mut callback: impl FnMut(&Utf8Path)) {
+        let unused_physical_paths = {
+            let mut aliases = self.watch_aliases.lock();
+            self.watched_symlink_targets
+                .lock()
+                .retain(|logical_path, _| !logical_path.starts_with(path));
+            let mut unused_physical_paths = Vec::new();
+            aliases.retain(|physical_path, logical_paths| {
+                logical_paths.retain(|logical_path| !logical_path.starts_with(path));
+                if logical_paths.is_empty() {
+                    unused_physical_paths.push(physical_path.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            unused_physical_paths
+        };
+
+        for physical_path in unused_physical_paths {
+            if self.watched_folders.pin().remove(&physical_path) {
+                callback(&physical_path);
+            }
+        }
+    }
+
+    fn watch_project_vcs_paths<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+    ) {
+        let folders: FxHashSet<_> = workspace
+            .get_vcs_watch_paths(project_key)
+            .into_iter()
+            .filter_map(|path| path.parent().map(Utf8Path::to_path_buf))
+            .collect();
+        self.vcs_watch_folders
+            .lock()
+            .entry(project_key)
+            .or_default()
+            .extend(folders.iter().cloned());
+        self.watch_folders(workspace.fs(), folders);
     }
 
     /// Performs a file system scan and indexes all supported documents that
@@ -476,7 +953,10 @@ impl Scanner {
         trigger: IndexTrigger,
         scan_options: &ScanOptions,
     ) -> ScanResult {
-        let setup = self.set_up_scan(workspace, project_key, folder, trigger, scan_options);
+        if scan_options.watches_traversed_folders() {
+            self.watch_project_vcs_paths(workspace, project_key);
+        }
+        let setup = self.set_up_scan(workspace, project_key, folder, trigger, scan_options, &[]);
         self.scan_files(workspace, project_key, folder, trigger, scan_options, setup)
     }
 
@@ -489,13 +969,23 @@ impl Scanner {
         folder: &Utf8Path,
         trigger: IndexTrigger,
         scan_options: &ScanOptions,
+        additional_ignore_roots: &[Utf8PathBuf],
     ) -> ScanSetupResult {
-        let ((folder_result, dependencies), diagnostics) =
-            self.run_scan_phase(workspace, project_key, trigger, scan_options, |ctx| {
-                let folder_result = self.scan_folder(folder, ctx);
-                let dependencies = mem::take(&mut ctx.dependencies).into_inner().unwrap();
+        let ((folder_result, dependencies), diagnostics) = self.run_scan_phase(
+            workspace,
+            project_key,
+            trigger,
+            IndexRequestKind::Explicit(trigger),
+            scan_options,
+            |ctx| {
+                let folder_result = self.scan_folder(folder, ctx, ScanFolderKind::Project);
+                for ignore_root in additional_ignore_roots {
+                    self.scan_folder(ignore_root, ctx, ScanFolderKind::IgnoreFiles);
+                }
+                let dependencies = mem::take(&mut ctx.dependencies).into_inner();
                 (folder_result, dependencies)
-            });
+            },
+        );
         let ScanFolderResult {
             duration,
             configuration_files,
@@ -527,12 +1017,25 @@ impl Scanner {
             deferred_paths,
             handleable_paths,
             configuration_files,
-            dependencies,
+            mut dependencies,
             mut diagnostics,
             duration: setup_duration,
         } = setup;
-        let (duration, files_diagnostics) =
-            self.run_scan_phase(workspace, project_key, trigger, scan_options, |ctx| {
+        // The setup phase read the configuration files, so the files that
+        // they reference are known. No traversal indexes them: they aren't
+        // known files, and they can be in an ignored folder or outside the
+        // targets of the scan. As dependencies, they are indexed with the
+        // files that they import.
+        if scan_options.scan_kind.indexes_referenced_files() {
+            dependencies.extend(workspace.get_referenced_files(project_key));
+        }
+        let (duration, files_diagnostics) = self.run_scan_phase(
+            workspace,
+            project_key,
+            trigger,
+            IndexRequestKind::Explicit(trigger),
+            scan_options,
+            |ctx| {
                 let start = web_time::Instant::now();
                 // The other files read the manifests that the setup phase
                 // deferred, so they're indexed first.
@@ -542,7 +1045,7 @@ impl Scanner {
                     .fs()
                     .traversal(Box::new(|scope: &dyn TraversalScope| {
                         for path in &handleable_paths {
-                            scope.handle(traversal_ctx, path.to_path_buf());
+                            scope.handle(traversal_ctx, path.clone());
                         }
                     }));
                 #[cfg_attr(target_family = "wasm", expect(unused_mut))]
@@ -552,23 +1055,25 @@ impl Scanner {
                 // there.
                 #[cfg(not(target_family = "wasm"))]
                 {
-                    let mut all_dependencies =
-                        mem::take(&mut ctx.dependencies).into_inner().unwrap();
+                    let mut all_dependencies = mem::take(&mut ctx.dependencies).into_inner();
                     all_dependencies.extend(dependencies);
                     if !all_dependencies.is_empty() {
                         let (dependencies_duration, folders_to_watch) =
                             scan_dependencies(folder, all_dependencies.into_iter().collect(), ctx);
                         duration += dependencies_duration;
-                        let _ = self
-                            .watcher_tx
-                            .try_send(WatcherInstruction::WatchFolders(folders_to_watch));
+                        // A large project has thousands of dependency folders,
+                        // so only keep track of them when they're watched.
+                        if scan_options.watch {
+                            self.watch_folders(workspace.fs(), folders_to_watch);
+                        }
                     }
                 }
                 #[cfg(target_family = "wasm")]
                 let _ = (folder, dependencies);
 
                 duration
-            });
+            },
+        );
         diagnostics.extend(files_diagnostics);
 
         ScanResult {
@@ -587,6 +1092,7 @@ impl Scanner {
         &self,
         folder: &Utf8Path,
         ctx: &ScanContext<W>,
+        kind: ScanFolderKind,
     ) -> ScanFolderResult {
         let start = web_time::Instant::now();
 
@@ -599,7 +1105,8 @@ impl Scanner {
         let mut evaluated_paths: Vec<_> = ctx
             .evaluated_paths()
             .iter()
-            .map(|p| BiomePath::new(p.as_path()))
+            .filter(|path| path.starts_with(folder))
+            .cloned()
             .collect();
         let mut configs = Vec::new();
         let mut manifests = Vec::new();
@@ -607,51 +1114,56 @@ impl Scanner {
         let mut ignore_paths = Vec::new();
         let mut folders_to_watch = FxHashSet::<Utf8PathBuf>::default();
 
-        evaluated_paths.sort_unstable();
+        evaluated_paths.sort_unstable_by(BiomePath::cmp_processing_priority);
 
         // We want to process files that closest to the project root first. For
         // example, we must process first the `.gitignore` at the root of the
         // project.
         for path in evaluated_paths {
-            if path.is_config() {
-                configs.push(path);
-            } else if path.is_manifest() {
-                manifests.push(path);
-            } else if path.is_ignore() {
+            if path.is_ignore() {
                 ignore_paths.push(path);
-            } else if ctx.watch && fs.symlink_path_kind(&path).is_ok_and(PathKind::is_dir) {
+            } else if ctx.watch_traversed_folders
+                && fs.path_kind(path.as_path()).is_ok_and(PathKind::is_dir)
+            {
                 folders_to_watch.insert(path.into());
-            } else {
-                handleable_paths.push(path);
-            }
-        }
-        let _ = self
-            .watcher_tx
-            .try_send(WatcherInstruction::WatchFolders(folders_to_watch));
-        fs.traversal(Box::new(|scope: &dyn TraversalScope| {
-            for path in &configs {
-                scope.handle(ctx, path.to_path_buf());
-            }
-        }));
-        fs.traversal(Box::new(|scope: &dyn TraversalScope| {
-            for path in &manifests {
-                scope.handle(ctx, path.to_path_buf());
-            }
-        }));
-
-        let result = workspace.update_project_config_files(ctx.project_key, &configs);
-        match result {
-            Ok(diagnostics) => {
-                for diagnostic in diagnostics {
-                    ctx.send_diagnostic(diagnostic)
+            } else if kind == ScanFolderKind::Project {
+                if path.is_config() {
+                    configs.push(path);
+                } else if path.is_manifest() {
+                    manifests.push(path);
+                } else {
+                    handleable_paths.push(path);
                 }
             }
-            Err(error) => {
-                ctx.send_diagnostic(error);
+        }
+        self.watch_folders(fs, folders_to_watch);
+        if kind == ScanFolderKind::Project {
+            ctx.record_found(configs.len() + manifests.len() + handleable_paths.len());
+            fs.traversal(Box::new(|scope: &dyn TraversalScope| {
+                for path in &configs {
+                    scope.handle(ctx, path.clone());
+                }
+            }));
+            fs.traversal(Box::new(|scope: &dyn TraversalScope| {
+                for path in &manifests {
+                    scope.handle(ctx, path.clone());
+                }
+            }));
+
+            let result = workspace.update_project_config_files(ctx.project_key, &configs);
+            match result {
+                Ok(diagnostics) => {
+                    for diagnostic in diagnostics {
+                        ctx.send_diagnostic(diagnostic)
+                    }
+                }
+                Err(error) => {
+                    ctx.send_diagnostic(error);
+                }
             }
         }
 
-        let result = workspace.update_project_ignore_files(ctx.project_key, &ignore_paths);
+        let result = workspace.update_project_ignore_files(ctx.project_key, folder, &ignore_paths);
         if let Err(error) = result {
             ctx.send_diagnostic(error);
         }
@@ -678,9 +1190,37 @@ impl Scanner {
     ///
     /// This does _not_ take care of unloading the documents inside the folder.
     pub fn unload_project(&self, project_key: ProjectKey, project_path: Utf8PathBuf) {
-        self.unload_folder(project_path);
-
         self.projects.pin().remove(&project_key);
+        self.scan_trackers.pin().remove(&project_key);
+        let vcs_folders = self.release_vcs_watch_folders(project_key, &project_path);
+        self.unload_folder(project_path);
+        self.remove_exact_watch_aliases(&vcs_folders);
+    }
+
+    /// Returns the VCS watch folders of `project_key` that no other open project uses.
+    ///
+    /// Folders inside `project_path` are excluded, because unloading the project folder removes
+    /// them. Folders inside another watched project are kept, because its scan may watch them.
+    fn release_vcs_watch_folders(
+        &self,
+        project_key: ProjectKey,
+        project_path: &Utf8Path,
+    ) -> FxHashSet<Utf8PathBuf> {
+        let mut vcs_watch_folders = self.vcs_watch_folders.lock();
+        let Some(mut folders) = vcs_watch_folders.remove(&project_key) else {
+            return FxHashSet::default();
+        };
+        let projects = self.projects.pin();
+        folders.retain(|folder| {
+            !folder.starts_with(project_path)
+                && !vcs_watch_folders
+                    .values()
+                    .any(|other_folders| other_folders.contains(folder))
+                && !projects.values().any(|project| {
+                    project.watches_traversed_folders() && folder.starts_with(&project.path)
+                })
+        });
+        folders
     }
 }
 
@@ -733,6 +1273,157 @@ impl ProjectScan {
     }
 }
 
+/// The progress of the latest scans of a project.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ScanProgress {
+    /// Whether a scan of the project is running.
+    pub running: bool,
+
+    /// The number of files that the scans found to index. It grows once each
+    /// scan has traversed the project, and then with each dependency that the
+    /// scan schedules.
+    pub found: usize,
+
+    /// The number of files among [`Self::found`] that the scans indexed.
+    pub indexed: usize,
+}
+
+/// How [`Scanner::wait_for_scan()`] returned.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScanWait {
+    /// No scan of the project was running.
+    NotRunning,
+
+    /// The running scans of the project ended.
+    Finished,
+
+    /// The time limit passed while a scan was still running.
+    TimedOut,
+}
+
+/// The state of the scans of one project, shared with the threads that read
+/// their progress.
+#[derive(Default)]
+struct ScanTracker {
+    /// The number of scans of the project that are running.
+    running: Mutex<usize>,
+
+    /// Notified when the last running scan ends.
+    finished: Condvar,
+
+    found: AtomicUsize,
+
+    indexed: AtomicUsize,
+}
+
+/// Keeps a scan of a project marked as running until it is dropped.
+pub(crate) struct RunningScan {
+    tracker: Arc<ScanTracker>,
+}
+
+impl Drop for RunningScan {
+    fn drop(&mut self) {
+        let mut running = self.tracker.running.lock();
+        *running -= 1;
+        if *running == 0 {
+            self.tracker.finished.notify_all();
+        }
+    }
+}
+
+/// Resolves the physical folder that must be watched for a logical folder.
+///
+/// `is_symlink` tells whether `logical_path` itself is a symbolic link.
+fn physical_watch_path(
+    fs: &dyn FileSystem,
+    logical_path: &Utf8Path,
+    is_symlink: bool,
+    aliases: &FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
+) -> Utf8PathBuf {
+    if is_symlink {
+        let mut physical_path = logical_path.to_path_buf();
+        for _ in 0..=3 {
+            if !fs.path_is_symlink(&physical_path) {
+                return physical_path;
+            }
+
+            let Ok(target) = fs.read_link(&physical_path) else {
+                break;
+            };
+            physical_path = if target.is_absolute() {
+                normalize_path(&target)
+            } else {
+                let parent = physical_path.parent().unwrap_or(Utf8Path::new(""));
+                normalize_path(&parent.join(target))
+            };
+        }
+    }
+
+    aliases
+        .iter()
+        .flat_map(|(physical_root, logical_roots)| {
+            logical_roots.iter().filter_map(move |logical_root| {
+                logical_path
+                    .strip_prefix(logical_root)
+                    .ok()
+                    .map(|relative| {
+                        (
+                            logical_root.components().count(),
+                            physical_root.join(relative),
+                        )
+                    })
+            })
+        })
+        .max_by_key(|(depth, _)| *depth)
+        .map_or_else(|| logical_path.to_path_buf(), |(_, path)| path)
+}
+
+/// Removes the aliases at or below the retargeted symbolic link `logical_path` from physical
+/// folders outside its new target `physical_path`.
+///
+/// Physical folders left without an alias are removed and collected into `unused_folders`.
+fn remove_retargeted_aliases(
+    aliases: &mut FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
+    logical_path: &Utf8Path,
+    physical_path: &Utf8Path,
+    unused_folders: &mut FxHashSet<Utf8PathBuf>,
+) {
+    aliases.retain(|physical_root, logical_roots| {
+        if physical_root.starts_with(physical_path) {
+            return true;
+        }
+        logical_roots.retain(|logical_root| !logical_root.starts_with(logical_path));
+        if logical_roots.is_empty() {
+            unused_folders.insert(physical_root.clone());
+            false
+        } else {
+            true
+        }
+    });
+}
+
+/// Returns every logical alias of a physical watcher folder.
+fn logical_watch_paths(
+    physical_path: &Utf8Path,
+    aliases: &FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
+) -> FxHashSet<Utf8PathBuf> {
+    // Look up the ancestors of `physical_path` instead of iterating over every
+    // alias, which made watching thousands of folders quadratic.
+    physical_path
+        .ancestors()
+        .filter_map(|physical_root| {
+            let logical_roots = aliases.get(physical_root)?;
+            let relative = physical_path.strip_prefix(physical_root).ok()?;
+            Some(
+                logical_roots
+                    .iter()
+                    .map(move |logical_root| logical_root.join(relative)),
+            )
+        })
+        .flatten()
+        .collect()
+}
+
 #[instrument(level = "debug", skip(ctx))]
 fn scan_dependencies<W: WorkspaceScannerBridge>(
     project_path: &Utf8Path,
@@ -746,36 +1437,43 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
         .filter(|dependency_path| dependency_path.starts_with(project_path))
         .collect();
 
-    // First collect all the folders of the given dependencies.
-    let mut folders: FxHashSet<_> = {
-        let mut folders = FxHashSet::default();
-        for dependency_path in &dependencies {
-            for ancestor in dependency_path.ancestors().skip(1) {
-                if ancestor == project_path {
-                    break;
-                }
-
-                if !folders.insert(ancestor) {
-                    // If an ancestor was already in the set, its parents must
-                    // be too.
-                    break;
-                }
-            }
+    // A scan that watches the folders that it traverses already watches
+    // `project_path`. The other scans watch it for the dependencies that it
+    // holds.
+    let includes_project_path = !ctx.scan_kind.watches_traversed_folders();
+    let collect_folders = |folders: &mut FxHashSet<Utf8PathBuf>, dependency_path: &Utf8Path| {
+        if includes_project_path && dependency_path.parent() == Some(project_path) {
+            folders.insert(project_path.to_path_buf());
         }
-        folders.into_iter().map(Utf8Path::to_path_buf).collect()
+        for ancestor in dependency_path.ancestors().skip(1) {
+            // If an ancestor was already in the set, its parents must be too.
+            if ancestor == project_path || folders.contains(ancestor) {
+                break;
+            }
+
+            folders.insert(ancestor.to_path_buf());
+        }
     };
+
+    // First collect all the folders of the given dependencies.
+    let mut folders = FxHashSet::default();
+    for dependency_path in &dependencies {
+        collect_folders(&mut folders, dependency_path);
+    }
+
+    let scheduled = HashSet::new();
 
     rayon::scope(|s| {
         fn index_dependency<'a, W: WorkspaceScannerBridge>(
             s: &Scope<'a>,
             ctx: &'a ScanContext<'a, W>,
+            scheduled: &'a HashSet<Utf8PathBuf>,
             dependency_path: Utf8PathBuf,
         ) {
-            let dependencies = open_file(ctx, BiomePath::new(dependency_path), ctx.trigger);
-            ctx.dependencies
-                .lock()
-                .unwrap()
-                .extend(dependencies.clone());
+            let path = ctx.workspace.fs().biome_path(&dependency_path);
+            let dependencies = open_file(ctx, path, ctx.trigger);
+            ctx.record_indexed();
+            ctx.dependencies.lock().extend(dependencies.clone());
 
             for dependency_path in dependencies {
                 let is_ignored = ctx
@@ -786,10 +1484,12 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
                         &dependency_path,
                         IndexRequestKind::Dependency(ctx.trigger),
                         None,
+                        false,
                     )
                     .unwrap_or(true);
-                if !is_ignored {
-                    s.spawn(move |s| index_dependency(s, ctx, dependency_path));
+                if !is_ignored && scheduled.pin().insert(dependency_path.clone()) {
+                    ctx.record_found(1);
+                    s.spawn(move |s| index_dependency(s, ctx, scheduled, dependency_path));
                 }
             }
         }
@@ -803,29 +1503,21 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
                     &dependency_path,
                     IndexRequestKind::Dependency(ctx.trigger),
                     None,
+                    false,
                 )
                 .unwrap_or(true);
-            if !is_ignored {
-                s.spawn(|s| index_dependency(s, ctx, dependency_path));
+            if !is_ignored && scheduled.pin().insert(dependency_path.clone()) {
+                ctx.record_found(1);
+                s.spawn(|s| index_dependency(s, ctx, &scheduled, dependency_path));
             }
         }
     });
 
     // Extend the folders with those of the transitive dependencies.
     let dependencies_mutex = mem::take(&mut ctx.dependencies);
-    let dependencies = dependencies_mutex.into_inner().unwrap();
+    let dependencies = dependencies_mutex.into_inner();
     for dependency_path in dependencies {
-        for ancestor in dependency_path.ancestors().skip(1) {
-            if ancestor == project_path {
-                break;
-            }
-
-            if !folders.insert(ancestor.to_path_buf()) {
-                // If an ancestor was already in the set, its parents must
-                // be too.
-                break;
-            }
-        }
+        collect_folders(&mut folders, &dependency_path);
     }
 
     (start.elapsed(), folders)
@@ -873,7 +1565,7 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
     /// Key of the project within which this scanner is active.
     project_key: ProjectKey,
 
-    /// File paths interner cache used by the filesystem traversal.
+    /// Logical path interner used by the filesystem traversal.
     interner: PathInterner,
 
     /// Channel for reporting diagnostics during scanning.
@@ -888,14 +1580,26 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
     /// The trigger that initiated this scan.
     trigger: IndexTrigger,
 
-    /// Whether the scanned folders need to be watched.
-    watch: bool,
+    /// The policy used to select paths during traversal.
+    request_kind: IndexRequestKind,
+
+    /// Whether the folders that the scan traverses need to be watched.
+    watch_traversed_folders: bool,
 
     /// Dependencies discovered during scanning.
     dependencies: Mutex<Vec<Utf8PathBuf>>,
+
+    /// Counts the files that a project scan finds and indexes.
+    tracker: Option<Arc<ScanTracker>>,
 }
 
-#[derive(Debug, Clone, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+// The kinds compare in the order of their declaration, from the kind that
+// indexes the least to the kind that indexes the most. A targeted kind comes
+// right after the kind that it narrows, so that a comparison such as
+// `kind >= ScanKind::ReferencedFiles` also holds for the targeted kind.
+#[derive(
+    Debug, Clone, Default, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ScanKind {
@@ -908,6 +1612,34 @@ pub enum ScanKind {
     /// paths.
     #[serde(rename_all = "camelCase")]
     TargetedKnownFiles {
+        /// The paths to target by the scanner.
+        ///
+        /// If a target path indicates a folder, all files within are scanned as well.
+        ///
+        /// Target paths must be absolute.
+        target_paths: Vec<BiomePath>,
+
+        /// Determines whether the file scanner should descend into
+        /// subdirectories of the target paths.
+        descend_from_targets: bool,
+    },
+    /// Scans for the same files as `knownFiles`. It also indexes the files
+    /// that the configuration refers to by path, and the files that those
+    /// files import.
+    ///
+    /// A file that the configuration references isn't indexed when it is
+    /// outside the project folder. WebAssembly builds don't index referenced
+    /// files or their imports: there, this kind scans like `knownFiles`.
+    ReferencedFiles,
+    /// Scans for the same files as `targetedKnownFiles`. It also indexes the
+    /// files that the configuration refers to by path, and the files that
+    /// those files import, even outside the target paths.
+    ///
+    /// A file that the configuration references isn't indexed when it is
+    /// outside the project folder. WebAssembly builds don't index referenced
+    /// files or their imports: there, this kind scans like `targetedKnownFiles`.
+    #[serde(rename_all = "camelCase")]
+    TargetedReferencedFiles {
         /// The paths to target by the scanner.
         ///
         /// If a target path indicates a folder, all files within are scanned as well.
@@ -937,6 +1669,7 @@ impl ScanKind {
             Self::KnownFiles => Self::KnownFiles,
             Self::Project => Self::Project,
             Self::TargetedKnownFiles { .. } => Self::KnownFiles,
+            Self::ReferencedFiles | Self::TargetedReferencedFiles { .. } => Self::ReferencedFiles,
             Self::TypeAware => Self::TypeAware,
         }
     }
@@ -956,6 +1689,65 @@ impl ScanKind {
     pub const fn is_none(&self) -> bool {
         matches!(self, Self::NoScanner)
     }
+
+    /// Returns whether a scan of this kind indexes the files that the
+    /// configuration references, and the files that those import.
+    pub fn indexes_referenced_files(&self) -> bool {
+        *self >= Self::ReferencedFiles
+    }
+
+    /// Returns whether a client that outlives the scan, such as an editor,
+    /// must ask for the scan to be watched.
+    pub fn needs_watching(&self) -> bool {
+        self.indexes_referenced_files()
+    }
+
+    /// Returns the target paths of a targeted kind, and whether its scan
+    /// descends into the folders among them.
+    fn targets(&self) -> Option<(&[BiomePath], bool)> {
+        match self {
+            Self::TargetedKnownFiles {
+                target_paths,
+                descend_from_targets,
+            }
+            | Self::TargetedReferencedFiles {
+                target_paths,
+                descend_from_targets,
+            } => Some((target_paths, *descend_from_targets)),
+            Self::NoScanner
+            | Self::KnownFiles
+            | Self::ReferencedFiles
+            | Self::Project
+            | Self::TypeAware => None,
+        }
+    }
+
+    /// Returns whether a scan of this kind traverses `folder`. A targeted
+    /// kind only traverses the folders that lead to a target path or, when it
+    /// descends from its targets, the folders inside one.
+    pub(crate) fn targets_folder(&self, folder: &Utf8Path) -> bool {
+        self.targets()
+            .is_none_or(|(target_paths, descend_from_targets)| {
+                target_paths.iter().any(|target_path| {
+                    target_path.starts_with(folder)
+                        || (descend_from_targets && folder.starts_with(target_path.as_path()))
+                })
+            })
+    }
+
+    /// Returns whether a watched scan of this kind watches every folder that
+    /// it traverses, with the VCS ignore files of the project.
+    ///
+    /// Editors ask for [`Self::ReferencedFiles`] scans to be watched in every
+    /// project. Those scans watch only the folders of the dependencies that
+    /// they index, so that a project whose configuration references no file
+    /// is not watched at all.
+    const fn watches_traversed_folders(&self) -> bool {
+        !matches!(
+            self,
+            Self::ReferencedFiles | Self::TargetedReferencedFiles { .. }
+        )
+    }
 }
 
 impl<W: WorkspaceScannerBridge> ScanContext<'_, W> {
@@ -964,14 +1756,31 @@ impl<W: WorkspaceScannerBridge> ScanContext<'_, W> {
         self.diagnostics_sender.send(diagnostic.into()).ok();
     }
 
+    /// Counts `count` files that the scan found and will index.
+    fn record_found(&self, count: usize) {
+        if let Some(tracker) = &self.tracker {
+            tracker.found.fetch_add(count, Ordering::Relaxed);
+        }
+    }
+
+    /// Counts a file that the scan indexed.
+    fn record_indexed(&self) {
+        if let Some(tracker) = &self.tracker {
+            tracker.indexed.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
     /// Indexes the files at `paths` in parallel, and adds their dependencies
     /// to [Self::dependencies].
+    ///
+    /// The files are indexed again, so the scan doesn't count them.
     fn index_files_in_parallel(&self, paths: Vec<Utf8PathBuf>) {
         rayon::scope(|scope| {
             for path in paths {
                 scope.spawn(move |_| {
-                    let dependencies = open_file(self, BiomePath::new(path), self.trigger);
-                    self.dependencies.lock().unwrap().extend(dependencies);
+                    let path = self.workspace.fs().biome_path(&path);
+                    let dependencies = open_file(self, path, self.trigger);
+                    self.dependencies.lock().extend(dependencies);
                 });
             }
         });
@@ -998,13 +1807,19 @@ impl<W: WorkspaceScannerBridge> TraversalContext for ScanContext<'_, W> {
     //   the path belongs to a dependency.
     // - The kind of file system entry the path points to.
     // - The kind of scan we are performing.
-    fn can_handle(&self, path: &BiomePath) -> bool {
+    fn can_handle_with_kind(
+        &self,
+        path: &BiomePath,
+        path_kind: PathKind,
+        ancestors_checked: bool,
+    ) -> bool {
         match self.workspace.is_ignored(
             self.project_key,
             &self.scan_kind,
-            path,
-            IndexRequestKind::Explicit(self.trigger),
-            Some(path.path_kind()),
+            path.as_path(),
+            self.request_kind,
+            Some(path_kind),
+            ancestors_checked,
         ) {
             Ok(is_ignored) => !is_ignored,
             Err(_) => {
@@ -1017,7 +1832,8 @@ impl<W: WorkspaceScannerBridge> TraversalContext for ScanContext<'_, W> {
 
     fn handle_path(&self, path: BiomePath) {
         let dependencies = open_file(self, path, self.trigger);
-        self.dependencies.lock().unwrap().extend(dependencies);
+        self.record_indexed();
+        self.dependencies.lock().extend(dependencies);
     }
 
     fn store_path(&self, path: BiomePath) {
@@ -1025,7 +1841,7 @@ impl<W: WorkspaceScannerBridge> TraversalContext for ScanContext<'_, W> {
     }
 
     fn should_store_dirs(&self) -> bool {
-        self.watch
+        self.watch_traversed_folders
     }
 }
 
@@ -1039,10 +1855,12 @@ fn open_file<W: WorkspaceScannerBridge>(
     path: BiomePath,
     trigger: IndexTrigger,
 ) -> ModuleDependencies {
-    match catch_unwind(|| {
+    // Indexing the file doesn't take the locks of `ctx`, so a panic can't
+    // leave the values that they guard inconsistent.
+    match catch_unwind(AssertUnwindSafe(|| {
         ctx.workspace
             .index_file(ctx.project_key, path.clone(), trigger)
-    }) {
+    })) {
         Ok(Ok((dependencies, diagnostics))) => {
             for diagnostic in diagnostics {
                 ctx.push_diagnostic(diagnostic.with_file_path(path.as_str()));
@@ -1062,10 +1880,10 @@ fn open_file<W: WorkspaceScannerBridge>(
         }
         Err(err) => {
             let error = match err.downcast::<String>() {
-                Ok(description) => Panic::with_file_and_message(&path, *description),
+                Ok(description) => Panic::with_file_and_message(path.as_path(), *description),
                 Err(err) => match err.downcast::<&'static str>() {
-                    Ok(description) => Panic::with_file_and_message(&path, *description),
-                    Err(_) => Panic::with_file(&path),
+                    Ok(description) => Panic::with_file_and_message(path.as_path(), *description),
+                    Err(_) => Panic::with_file(path.as_path()),
                 },
             };
 
@@ -1079,3 +1897,7 @@ fn open_file<W: WorkspaceScannerBridge>(
 #[cfg(test)]
 #[path = "scanner.tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "scanner/referenced_files.tests.rs"]
+mod referenced_files_tests;

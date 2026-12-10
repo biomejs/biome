@@ -1,0 +1,283 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid_issue_13563.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+
+const ternary = (ok) => (ok ? console.log("x") : 1);
+const and = (ok) => ok && console.log("x");
+const or = (ok) => ok || console.log("x");
+const initializer = console.log("x");
+foo(console.log("x"));
+
+const parenthesizedBody = () => (console.log("x"));
+const object = { a: console.log("x") };
+const template = `${console.log("x")}`;
+const element = <div>{console.log("x")}</div>;
+
+function returned() {
+    return console.log("x");
+}
+
+async function awaited() {
+    await console.log("x");
+}
+
+console.log("x"), foo();
+console.log("x").foo;
+void console.log("x");
+for (console.log("x"); ; ) {}
+
+```
+
+# Diagnostics
+```
+invalid_issue_13563.jsx:3:31 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ const ternary = (ok) => (ok ? console.log("x") : 1);
+      │                               ^^^^^^^^^^^
+    4 │ const and = (ok) => ok && console.log("x");
+    5 │ const or = (ok) => ok || console.log("x");
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:4:27 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    3 │ const ternary = (ok) => (ok ? console.log("x") : 1);
+  > 4 │ const and = (ok) => ok && console.log("x");
+      │                           ^^^^^^^^^^^
+    5 │ const or = (ok) => ok || console.log("x");
+    6 │ const initializer = console.log("x");
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:5:26 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    3 │ const ternary = (ok) => (ok ? console.log("x") : 1);
+    4 │ const and = (ok) => ok && console.log("x");
+  > 5 │ const or = (ok) => ok || console.log("x");
+      │                          ^^^^^^^^^^^
+    6 │ const initializer = console.log("x");
+    7 │ foo(console.log("x"));
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:6:21 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    4 │ const and = (ok) => ok && console.log("x");
+    5 │ const or = (ok) => ok || console.log("x");
+  > 6 │ const initializer = console.log("x");
+      │                     ^^^^^^^^^^^
+    7 │ foo(console.log("x"));
+    8 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:7:5 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    5 │ const or = (ok) => ok || console.log("x");
+    6 │ const initializer = console.log("x");
+  > 7 │ foo(console.log("x"));
+      │     ^^^^^^^^^^^
+    8 │ 
+    9 │ const parenthesizedBody = () => (console.log("x"));
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:9:34 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+     7 │ foo(console.log("x"));
+     8 │ 
+   > 9 │ const parenthesizedBody = () => (console.log("x"));
+       │                                  ^^^^^^^^^^^
+    10 │ const object = { a: console.log("x") };
+    11 │ const template = `${console.log("x")}`;
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:10:21 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+     9 │ const parenthesizedBody = () => (console.log("x"));
+  > 10 │ const object = { a: console.log("x") };
+       │                     ^^^^^^^^^^^
+    11 │ const template = `${console.log("x")}`;
+    12 │ const element = <div>{console.log("x")}</div>;
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:11:21 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+     9 │ const parenthesizedBody = () => (console.log("x"));
+    10 │ const object = { a: console.log("x") };
+  > 11 │ const template = `${console.log("x")}`;
+       │                     ^^^^^^^^^^^
+    12 │ const element = <div>{console.log("x")}</div>;
+    13 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:12:23 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    10 │ const object = { a: console.log("x") };
+    11 │ const template = `${console.log("x")}`;
+  > 12 │ const element = <div>{console.log("x")}</div>;
+       │                       ^^^^^^^^^^^
+    13 │ 
+    14 │ function returned() {
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:15:12 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    14 │ function returned() {
+  > 15 │     return console.log("x");
+       │            ^^^^^^^^^^^
+    16 │ }
+    17 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:19:11 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    18 │ async function awaited() {
+  > 19 │     await console.log("x");
+       │           ^^^^^^^^^^^
+    20 │ }
+    21 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:22:1 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    20 │ }
+    21 │ 
+  > 22 │ console.log("x"), foo();
+       │ ^^^^^^^^^^^
+    23 │ console.log("x").foo;
+    24 │ void console.log("x");
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:23:1 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    22 │ console.log("x"), foo();
+  > 23 │ console.log("x").foo;
+       │ ^^^^^^^^^^^
+    24 │ void console.log("x");
+    25 │ for (console.log("x"); ; ) {}
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:24:6 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    22 │ console.log("x"), foo();
+    23 │ console.log("x").foo;
+  > 24 │ void console.log("x");
+       │      ^^^^^^^^^^^
+    25 │ for (console.log("x"); ; ) {}
+    26 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```
+
+```
+invalid_issue_13563.jsx:25:6 lint/suspicious/noConsole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't use console.
+  
+    23 │ console.log("x").foo;
+    24 │ void console.log("x");
+  > 25 │ for (console.log("x"); ; ) {}
+       │      ^^^^^^^^^^^
+    26 │ 
+  
+  i The use of console is often reserved for debugging.
+  
+
+```

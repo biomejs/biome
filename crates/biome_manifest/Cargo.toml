@@ -1,6 +1,6 @@
 [package]
 name                 = "biome_manifest"
-version              = "0.0.1"
+version.workspace    = true
 authors.workspace    = true
 edition.workspace    = true
 description          = "Biome manifest model and loader"
@@ -10,6 +10,9 @@ license.workspace    = true
 keywords.workspace   = true
 categories.workspace = true
 publish              = true
+
+[features]
+schema = ["dep:schemars"]
 
 [dependencies]
 biome_console            = { workspace = true }
@@ -26,9 +29,6 @@ serde                    = { workspace = true }
 
 [dev-dependencies]
 insta = { workspace = true }
-
-[features]
-schema = ["dep:schemars"]
 
 [lints]
 workspace = true

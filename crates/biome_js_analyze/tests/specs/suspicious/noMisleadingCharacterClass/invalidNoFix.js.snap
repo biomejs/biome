@@ -1,0 +1,519 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidNoFix.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+// Lone quantifier brackets and braces
+/[👍]{$/;
+/[👍]{/;
+/[👍]}/;
+/[👍]]/;
+/[👍]a{,5}/;
+/[\uD83D\uDC4D]{/;
+/{[👍]/g;
+
+// Escapes that Unicode mode doesn't allow
+/[👍]\a/;
+/[👍]\-/;
+/[👍]\k/;
+/[👍]\c1/;
+/[👍]\1/;
+/[👍]\00/;
+/[👍\a]/;
+/[👍\1]/;
+/[👍\B]/;
+/[👍]\u{110000}/;
+
+// Quantified lookaheads
+/[👍](?=a)*/;
+/(?=[👍])+/;
+
+// Character class escapes used as range endpoints
+/[👍\d-z]/;
+/[👍a-\d]/;
+/[👍]|[\w-.]/;
+
+// Ranges whose endpoints are out of order once surrogate pairs are combined
+/[👍-\uFFFF]/;
+/[\uD83D\uDC4D-\uFFFF]/;
+/[👍]|[\u{1F44D}-~]/;
+
+// Syntax whose validity in Unicode mode isn't checked
+/[👍]\p{L}/;
+/[👍]\p{Unknown}/;
+/(?<é>[👍])/;
+
+```
+
+# Diagnostics
+```
+invalidNoFix.js:4:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    3 │ // Lone quantifier brackets and braces
+  > 4 │ /[👍]{$/;
+      │   ^^
+    5 │ /[👍]{/;
+    6 │ /[👍]}/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:5:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    3 │ // Lone quantifier brackets and braces
+    4 │ /[👍]{$/;
+  > 5 │ /[👍]{/;
+      │   ^^
+    6 │ /[👍]}/;
+    7 │ /[👍]]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:6:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    4 │ /[👍]{$/;
+    5 │ /[👍]{/;
+  > 6 │ /[👍]}/;
+      │   ^^
+    7 │ /[👍]]/;
+    8 │ /[👍]a{,5}/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:7:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    5 │ /[👍]{/;
+    6 │ /[👍]}/;
+  > 7 │ /[👍]]/;
+      │   ^^
+    8 │ /[👍]a{,5}/;
+    9 │ /[\uD83D\uDC4D]{/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:8:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     6 │ /[👍]}/;
+     7 │ /[👍]]/;
+   > 8 │ /[👍]a{,5}/;
+       │   ^^
+     9 │ /[\uD83D\uDC4D]{/;
+    10 │ /{[👍]/g;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:9:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     7 │ /[👍]]/;
+     8 │ /[👍]a{,5}/;
+   > 9 │ /[\uD83D\uDC4D]{/;
+       │   ^^^^^^^^^^^^
+    10 │ /{[👍]/g;
+    11 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:10:4 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     8 │ /[👍]a{,5}/;
+     9 │ /[\uD83D\uDC4D]{/;
+  > 10 │ /{[👍]/g;
+       │    ^^
+    11 │ 
+    12 │ // Escapes that Unicode mode doesn't allow
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:13:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    12 │ // Escapes that Unicode mode doesn't allow
+  > 13 │ /[👍]\a/;
+       │   ^^
+    14 │ /[👍]\-/;
+    15 │ /[👍]\k/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:14:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    12 │ // Escapes that Unicode mode doesn't allow
+    13 │ /[👍]\a/;
+  > 14 │ /[👍]\-/;
+       │   ^^
+    15 │ /[👍]\k/;
+    16 │ /[👍]\c1/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:15:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    13 │ /[👍]\a/;
+    14 │ /[👍]\-/;
+  > 15 │ /[👍]\k/;
+       │   ^^
+    16 │ /[👍]\c1/;
+    17 │ /[👍]\1/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:16:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    14 │ /[👍]\-/;
+    15 │ /[👍]\k/;
+  > 16 │ /[👍]\c1/;
+       │   ^^
+    17 │ /[👍]\1/;
+    18 │ /[👍]\00/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:17:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    15 │ /[👍]\k/;
+    16 │ /[👍]\c1/;
+  > 17 │ /[👍]\1/;
+       │   ^^
+    18 │ /[👍]\00/;
+    19 │ /[👍\a]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:18:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    16 │ /[👍]\c1/;
+    17 │ /[👍]\1/;
+  > 18 │ /[👍]\00/;
+       │   ^^
+    19 │ /[👍\a]/;
+    20 │ /[👍\1]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:19:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    17 │ /[👍]\1/;
+    18 │ /[👍]\00/;
+  > 19 │ /[👍\a]/;
+       │   ^^
+    20 │ /[👍\1]/;
+    21 │ /[👍\B]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:20:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    18 │ /[👍]\00/;
+    19 │ /[👍\a]/;
+  > 20 │ /[👍\1]/;
+       │   ^^
+    21 │ /[👍\B]/;
+    22 │ /[👍]\u{110000}/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:21:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    19 │ /[👍\a]/;
+    20 │ /[👍\1]/;
+  > 21 │ /[👍\B]/;
+       │   ^^
+    22 │ /[👍]\u{110000}/;
+    23 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:22:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    20 │ /[👍\1]/;
+    21 │ /[👍\B]/;
+  > 22 │ /[👍]\u{110000}/;
+       │   ^^
+    23 │ 
+    24 │ // Quantified lookaheads
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:25:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    24 │ // Quantified lookaheads
+  > 25 │ /[👍](?=a)*/;
+       │   ^^
+    26 │ /(?=[👍])+/;
+    27 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:26:6 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    24 │ // Quantified lookaheads
+    25 │ /[👍](?=a)*/;
+  > 26 │ /(?=[👍])+/;
+       │      ^^
+    27 │ 
+    28 │ // Character class escapes used as range endpoints
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:29:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    28 │ // Character class escapes used as range endpoints
+  > 29 │ /[👍\d-z]/;
+       │   ^^
+    30 │ /[👍a-\d]/;
+    31 │ /[👍]|[\w-.]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:30:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    28 │ // Character class escapes used as range endpoints
+    29 │ /[👍\d-z]/;
+  > 30 │ /[👍a-\d]/;
+       │   ^^
+    31 │ /[👍]|[\w-.]/;
+    32 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:31:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    29 │ /[👍\d-z]/;
+    30 │ /[👍a-\d]/;
+  > 31 │ /[👍]|[\w-.]/;
+       │   ^^
+    32 │ 
+    33 │ // Ranges whose endpoints are out of order once surrogate pairs are combined
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:34:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    33 │ // Ranges whose endpoints are out of order once surrogate pairs are combined
+  > 34 │ /[👍-\uFFFF]/;
+       │   ^^
+    35 │ /[\uD83D\uDC4D-\uFFFF]/;
+    36 │ /[👍]|[\u{1F44D}-~]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:35:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    33 │ // Ranges whose endpoints are out of order once surrogate pairs are combined
+    34 │ /[👍-\uFFFF]/;
+  > 35 │ /[\uD83D\uDC4D-\uFFFF]/;
+       │   ^^^^^^^^^^^^
+    36 │ /[👍]|[\u{1F44D}-~]/;
+    37 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:36:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    34 │ /[👍-\uFFFF]/;
+    35 │ /[\uD83D\uDC4D-\uFFFF]/;
+  > 36 │ /[👍]|[\u{1F44D}-~]/;
+       │   ^^
+    37 │ 
+    38 │ // Syntax whose validity in Unicode mode isn't checked
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:39:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    38 │ // Syntax whose validity in Unicode mode isn't checked
+  > 39 │ /[👍]\p{L}/;
+       │   ^^
+    40 │ /[👍]\p{Unknown}/;
+    41 │ /(?<é>[👍])/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:40:3 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    38 │ // Syntax whose validity in Unicode mode isn't checked
+    39 │ /[👍]\p{L}/;
+  > 40 │ /[👍]\p{Unknown}/;
+       │   ^^
+    41 │ /(?<é>[👍])/;
+    42 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```
+
+```
+invalidNoFix.js:41:8 lint/suspicious/noMisleadingCharacterClass ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    39 │ /[👍]\p{L}/;
+    40 │ /[👍]\p{Unknown}/;
+  > 41 │ /(?<é>[👍])/;
+       │        ^^
+    42 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+
+```

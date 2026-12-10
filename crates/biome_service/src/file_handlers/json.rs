@@ -202,10 +202,33 @@ impl ServiceLanguage for JsonLanguage {
                 ),
             };
 
-            overrides.apply_override_json_parser_options(path, &mut options);
+            overrides.apply_override_json_parser_options(path.as_path(), &mut options);
 
             options
         }
+    }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let optional_json_file_source = file_source.to_json_file_source();
+        let mut options = JsonParserOptions {
+            allow_comments: language.allow_comments.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_comments()),
+                |value| value.value(),
+            ),
+            allow_trailing_commas: language.allow_trailing_commas.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_trailing_commas()),
+                |value| value.value(),
+            ),
+        };
+
+        overrides.apply_override_json_parser_options_by_indices(override_indices, &mut options);
+
+        options
     }
 
     fn resolve_format_options(
@@ -344,6 +367,27 @@ impl ServiceLanguage for JsonLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.json.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.json.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -432,6 +476,9 @@ impl ExtensionHandler for JsonFileHandler {
                 search: Some(search_enabled),
                 assist: Some(assist_enabled),
                 linter: Some(linter_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -517,7 +564,6 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
@@ -534,7 +580,6 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -552,7 +597,6 @@ fn format(
 }
 
 fn format_range(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
@@ -567,7 +611,6 @@ fn format_range(
 }
 
 fn format_on_type(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,

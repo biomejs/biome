@@ -1,6 +1,7 @@
 mod builder;
 mod component;
 mod db;
+mod embedded_model;
 mod layout;
 mod model;
 mod nodes;
@@ -10,7 +11,8 @@ mod snippets;
 pub use db::vue_model_from_source;
 pub use model::*;
 pub use nodes::{
-    AnalyzedVueModel, AnyVueElementNode, AnyVuePropNode, HtmlNodeId, JsNodeId, NodeId, VueRow,
+    AnalyzedVueModel, AnyVueElementNode, AnyVuePropNode, HtmlNodeId, JsNodeId, NodeId,
+    VueModelForTree, VueRow,
 };
 pub use references::is_template_global;
 pub use snippets::SfcSnippet;

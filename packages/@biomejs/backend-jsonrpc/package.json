@@ -1,6 +1,6 @@
 {
   "name": "@biomejs/backend-jsonrpc",
-  "version": "2.0.76",
+  "version": "2.0.80",
   "main": "dist/index.js",
   "scripts": {
     "test": "vitest",
@@ -36,22 +36,22 @@
   },
   "license": "MIT OR Apache-2.0",
   "devDependencies": {
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.4",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vitest": "4.1.11"
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
   },
   "publishConfig": {
     "provenance": true
   },
   "optionalDependencies": {
-    "@biomejs/cli-win32-x64": "2.6.6",
-    "@biomejs/cli-win32-arm64": "2.6.6",
-    "@biomejs/cli-darwin-x64": "2.6.6",
-    "@biomejs/cli-darwin-arm64": "2.6.6",
-    "@biomejs/cli-linux-x64": "2.6.6",
-    "@biomejs/cli-linux-arm64": "2.6.6",
-    "@biomejs/cli-linux-x64-musl": "2.6.6",
-    "@biomejs/cli-linux-arm64-musl": "2.6.6"
+    "@biomejs/cli-win32-x64": "2.6.10",
+    "@biomejs/cli-win32-arm64": "2.6.10",
+    "@biomejs/cli-darwin-x64": "2.6.10",
+    "@biomejs/cli-darwin-arm64": "2.6.10",
+    "@biomejs/cli-linux-x64": "2.6.10",
+    "@biomejs/cli-linux-arm64": "2.6.10",
+    "@biomejs/cli-linux-x64-musl": "2.6.10",
+    "@biomejs/cli-linux-arm64-musl": "2.6.10"
   }
 }

@@ -287,7 +287,25 @@ impl ServiceLanguage for JsLanguage {
                 .into(),
         };
 
-        overrides.apply_override_js_parser_options(path, &mut options);
+        overrides.apply_override_js_parser_options(path.as_path(), &mut options);
+
+        options
+    }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        _file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let mut options = JsParserOptions {
+            parse_class_parameter_decorators: language
+                .parse_class_parameter_decorators
+                .unwrap_or_default()
+                .into(),
+        };
+
+        overrides.apply_override_js_parser_options_by_indices(override_indices, &mut options);
 
         options
     }
@@ -379,21 +397,19 @@ impl ServiceLanguage for JsLanguage {
             .javascript
             .formatter
             .quote_style
-            .map(|quote_style: QuoteStyle| match quote_style {
+            .map_or_default(|quote_style: QuoteStyle| match quote_style {
                 QuoteStyle::Single => PreferredQuote::Single,
                 QuoteStyle::Double => PreferredQuote::Double,
-            })
-            .unwrap_or_default();
+            });
         let preferred_jsx_quote = global
             .languages
             .javascript
             .formatter
             .jsx_quote_style
-            .map(|quote_style: QuoteStyle| match quote_style {
+            .map_or_default(|quote_style: QuoteStyle| match quote_style {
                 QuoteStyle::Single => PreferredQuote::Single,
                 QuoteStyle::Double => PreferredQuote::Double,
-            })
-            .unwrap_or_default();
+            });
         let preferred_indentation = {
             let indent_style = global
                 .languages
@@ -540,6 +556,27 @@ impl ServiceLanguage for JsLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.javascript.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.javascript.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -605,7 +642,6 @@ fn resolved_js_analyzer_options<'db>(
 }
 
 pub(crate) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -665,6 +701,9 @@ impl ExtensionHandler for JsFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -749,6 +788,7 @@ fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedResult {
         file_source,
         settings,
         node_cache,
+        ..
     } = params;
     if !settings
         .as_ref()
@@ -1063,18 +1103,16 @@ fn debug_control_flow(
                 std::cmp::Reverse(graph.node.ancestors().count()),
             )
         })
-        .map(|graph| graph.to_string())
-        .unwrap_or_default()
+        .map_or_default(|graph| graph.to_string())
 }
 
 fn debug_formatter_ir(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -1272,6 +1310,7 @@ fn js_analyzer_services_for_fix(
     parsed_source: Option<&AnalyzedSource>,
     params: &FixAllParams,
     source_type: JsFileSource,
+    tree_is_edited: bool,
 ) -> JsAnalyzerServices {
     let services = js_analyzer_services(
         root,
@@ -1282,7 +1321,8 @@ fn js_analyzer_services_for_fix(
         params.project_layout.clone(),
         source_type,
     )
-    .with_snippet_offset(params.parsed_source.diagnostic_offset());
+    .with_snippet_offset(params.parsed_source.diagnostic_offset())
+    .with_tree_edited(tree_is_edited);
     // The fixes change the analyzed tree but not its host document, so the
     // services keep reading the embedded content of the document.
     let services = match params.parsed_source.document() {
@@ -1350,8 +1390,7 @@ pub(super) fn lint_with_inspector(
             .for_analysis(
                 &params.parsed_source,
                 params.language,
-                params.settings.as_ref(),
-                params.path,
+                params.analyze_embeds,
                 &params.workspace_db,
             )
         {
@@ -1395,7 +1434,8 @@ pub(super) fn lint_with_inspector(
         params.project_layout.clone(),
         files_source,
     )
-    .with_snippet_offset(params.parsed_source.diagnostic_offset());
+    .with_snippet_offset(params.parsed_source.diagnostic_offset())
+    .with_rule_execution(params.rule_execution);
     #[cfg(feature = "html_embeds")]
     let services = services.with_embedded_data(params.embedded_data.clone());
 
@@ -1575,6 +1615,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         super::ParsedOrigin::Workspace(source) => Some(source),
         super::ParsedOrigin::Interned { .. } => None,
     };
+    let mut tree_is_edited = false;
 
     let analyzer_options = resolve_analyzer_options(
         params.biome_path,
@@ -1619,7 +1660,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         // Suppressions apply to all rules -- keep original single-phase loop
         loop {
-            let services = js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source);
+            let services = js_analyzer_services_for_fix(
+                &tree,
+                parsed_source,
+                &params,
+                file_source,
+                tree_is_edited,
+            );
 
             let mut pending_actions = Vec::new();
 
@@ -1644,6 +1691,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                     None => return None,
                 };
                 parsed_source = None;
+                tree_is_edited = true;
                 Some(tree.syntax().text_range_with_trivia().len().into())
             })?;
 
@@ -1665,7 +1713,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         range: None,
     };
     loop {
-        let services = js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source);
+        let services = js_analyzer_services_for_fix(
+            &tree,
+            parsed_source,
+            &params,
+            file_source,
+            tree_is_edited,
+        );
 
         let mut pending_actions = Vec::new();
 
@@ -1693,6 +1747,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 None => return None,
             };
             parsed_source = None;
+            tree_is_edited = true;
             Some(tree.syntax().text_range_with_trivia().len().into())
         })?;
 
@@ -1710,6 +1765,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                     let parse = biome_js_parser::parse(&new_text, file_source, options);
                     tree = parse.tree();
                     parsed_source = None;
+                    tree_is_edited = true;
                     continue;
                 }
             }
@@ -1720,7 +1776,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     // Phase 2: run all rules on the fixed tree for final diagnostics
     if params.collect_final_diagnostics {
-        let services = js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source);
+        let services = js_analyzer_services_for_fix(
+            &tree,
+            parsed_source,
+            &params,
+            file_source,
+            tree_is_edited,
+        );
 
         let (_, _) = analyze(
             &tree,
@@ -1738,20 +1800,19 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 }
 
 pub(crate) fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
     match formatted.print() {
         Ok(printed) => Ok(printed),
         Err(error) => {
-            error!("The file {} couldn't be formatted", biome_path.as_str());
+            error!("The file couldn't be formatted");
             Err(WorkspaceError::FormatError(error.into()))
         }
     }
@@ -1762,14 +1823,13 @@ pub(crate) fn format(
     skip(parse, settings, document_file_source, workspace_db)
 )]
 pub(crate) fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let printed = biome_js_formatter::format_range(options, &tree, range)?;
@@ -1781,14 +1841,13 @@ pub(crate) fn format_range(
     skip(parse, settings, document_file_source, workspace_db)
 )]
 pub(crate) fn format_on_type(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
 
@@ -1834,7 +1893,6 @@ pub(crate) fn format_on_type(
 }
 
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -1844,8 +1902,7 @@ fn format_embedded(
     #[cfg(feature = "js_embeds")]
     {
         let tree = parse.syntax(&workspace_db);
-        let options =
-            resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+        let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
         // Hand the snippet ranges to the formatter, so it only emits embedded
         // tags for chunks that were actually parsed as embedded languages.
@@ -1860,7 +1917,6 @@ fn format_embedded(
         host_ranges.sort_unstable_by_key(|range| (range.start(), std::cmp::Reverse(range.end())));
 
         let embedded_formatter = EmbeddedSnippetFormatter {
-            biome_path,
             settings,
             workspace_db: &workspace_db,
             host_contents,
@@ -1882,7 +1938,6 @@ fn format_embedded(
     #[cfg(not(feature = "js_embeds"))]
     {
         let _ = (
-            biome_path,
             document_file_source,
             parse,
             settings,
@@ -1896,7 +1951,6 @@ fn format_embedded(
 /// Formats the snippets embedded in a JavaScript document.
 #[cfg(feature = "js_embeds")]
 struct EmbeddedSnippetFormatter<'a, 'settings> {
-    biome_path: &'a BiomePath,
     settings: &'a SettingsWithEditor<'settings>,
     workspace_db: &'a WorkspaceDb,
     snippets: FxHashMap<TextRange, super::ParsedSnippetOrigin>,
@@ -1916,8 +1970,7 @@ impl EmbeddedSnippetFormatter<'_, '_> {
         let snippet_file_source = snippet.file_source(self.workspace_db)?;
         let document = match snippet_file_source {
             DocumentFileSource::Css(_) => {
-                let css_options = super::css::resolve_format_options(
-                    self.biome_path,
+                let css_options = css::resolve_format_options(
                     &snippet_file_source,
                     self.settings,
                     self.workspace_db,
@@ -1940,7 +1993,6 @@ impl EmbeddedSnippetFormatter<'_, '_> {
             #[cfg(feature = "lang_graphql")]
             DocumentFileSource::Graphql(_) => {
                 let graphql_options = super::graphql::resolve_format_options(
-                    self.biome_path,
                     &snippet_file_source,
                     self.settings,
                     self.workspace_db,
@@ -2001,7 +2053,7 @@ impl EmbeddedSnippetFormatter<'_, '_> {
     fn format_interpolation(&self, range: TextRange) -> Option<Document> {
         let content = self.host_contents.get(&range)?;
         let mut document = Document::new(content.to_vec());
-        document.replace_embedded(&mut |range| self.format(range));
+        document.replace_embedded(&mut |range, _| self.format(range));
         Some(document)
     }
 }

@@ -1,11 +1,11 @@
 use crate::services::semantic::Semantic;
+use crate::utils::regexp::GlobalFlag;
 use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, JsCallExpression,
-    JsNewOrCallExpression, binding_ext::AnyJsBindingDeclaration, global_identifier,
+    AnyJsExpression, AnyJsMemberExpression, JsCallExpression, binding_ext::AnyJsBindingDeclaration,
 };
 use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::use_global_regex_in_replace_all::UseGlobalRegexInReplaceAllOptions;
@@ -48,7 +48,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseGlobalRegexInReplaceAll {
-        version: "next",
+        version: "2.6.7",
         name: "useGlobalRegexInReplaceAll",
         language: "js",
         sources: &[RuleSource::Oxc("bad-replace-all-arg").same()],
@@ -76,7 +76,11 @@ impl Rule for UseGlobalRegexInReplaceAll {
 
         let argument = first_argument(call)?;
         let regex = resolve_variable(&argument, model).unwrap_or(argument);
-        (regex_has_global_flag(&regex, model) == Some(false)).then_some(regex)
+        matches!(
+            GlobalFlag::from_expression(&regex, model),
+            Some(GlobalFlag::Absent)
+        )
+        .then_some(regex)
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, regex: &Self::State) -> Option<RuleDiagnostic> {
@@ -128,77 +132,4 @@ fn resolve_variable(expression: &AnyJsExpression, model: &SemanticModel) -> Opti
         return None;
     };
     declarator.initializer()?.expression().ok()?.inner_expression()
-}
-
-/// Returns whether `expression` creates a regular expression with the `g` flag.
-///
-/// Returns `None` if `expression` doesn't create a regular expression, or if its flags
-/// can't be known without running the code.
-fn regex_has_global_flag(expression: &AnyJsExpression, model: &SemanticModel) -> Option<bool> {
-    if let AnyJsExpression::AnyJsLiteralExpression(literal) = expression {
-        let (_, flags) = literal.as_js_regex_literal_expression()?.decompose().ok()?;
-        return Some(flags.text().contains('g'));
-    }
-
-    let constructor = JsNewOrCallExpression::cast_ref(expression.syntax())?;
-    if !is_regexp_object(&constructor.callee().ok()?, model) {
-        return None;
-    }
-    let Some(arguments) = constructor.arguments() else {
-        // `new RegExp` without parentheses creates a regular expression without flags.
-        return Some(false);
-    };
-    let mut arguments = arguments.args().iter();
-    let Some(pattern) = arguments.next() else {
-        return Some(false);
-    };
-    // A spread pattern hides the position of the flags argument.
-    let AnyJsCallArgument::AnyJsExpression(pattern) = pattern.ok()? else {
-        return None;
-    };
-    if let Some(flags) = arguments.next() {
-        let flags = flags.ok()?;
-        let flags = flags.as_any_js_expression()?.inner_expression()?;
-        if is_tagged_template(&flags) {
-            return None;
-        }
-        return Some(flags.as_static_value()?.as_string_constant()?.contains('g'));
-    }
-
-    // Without a flags argument, `RegExp` copies the flags of a regular expression
-    // pattern, and uses no flags for a string pattern.
-    let pattern = pattern.inner_expression()?;
-    if let Some(template) = pattern.as_js_template_expression() {
-        return template.tag().is_none().then_some(false);
-    }
-    if pattern.as_static_value().is_some() {
-        Some(false)
-    } else {
-        regex_has_global_flag(&pattern, model)
-    }
-}
-
-/// Returns whether `expression` is a tagged template, such as ``tag`g` ``.
-/// The tag function decides the value, so the text of the template can't be trusted.
-fn is_tagged_template(expression: &AnyJsExpression) -> bool {
-    expression
-        .as_js_template_expression()
-        .is_some_and(|template| template.tag().is_some())
-}
-
-/// Returns whether `expression` refers to the global `RegExp`, and not to a local
-/// variable with the same name.
-fn is_regexp_object(expression: &AnyJsExpression, model: &SemanticModel) -> bool {
-    match expression
-        .clone()
-        .omit_parentheses()
-        .as_any_global_identifier_expression()
-        .and_then(|expression| global_identifier(&expression))
-    {
-        Some((reference, name)) => match model.binding(&reference) {
-            Some(_) if !reference.is_global_this() && !reference.has_name("window") => false,
-            _ => name.text() == "RegExp",
-        },
-        None => false,
-    }
 }

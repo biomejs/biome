@@ -13,8 +13,9 @@ mod vue;
 
 pub use crate::registry::visit_registry;
 pub use crate::services::aria::{Aria, AriaServices};
+pub use crate::services::embedded::EmbeddedService;
 pub use crate::services::module_graph::{HtmlDbService, HtmlModuleGraph};
-pub use crate::services::vue::{VueSemantic, VueSemanticServices};
+pub use crate::services::vue::VueSemantic;
 pub use crate::suppression::HtmlSuppression;
 use crate::suppression_action::HtmlSuppressionAction;
 use biome_analyze::{
@@ -32,7 +33,7 @@ use biome_module_graph::ModuleDb;
 use biome_project_layout::ProjectLayout;
 use biome_suppression::SuppressionDiagnostic;
 use biome_tailwind_logic::syntax_service::TwSyntaxService;
-use biome_tailwind_logic::use_tailwind_sorted_classes::TailwindDesignSystem;
+use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
@@ -47,6 +48,7 @@ pub struct HtmlAnalyzerServices {
     /// The analyzed document, which the embedded queries of `language_db`
     /// read.
     pub document: Option<Source>,
+    pub tree_is_edited: bool,
 }
 
 impl HtmlAnalyzerServices {
@@ -74,6 +76,12 @@ impl HtmlAnalyzerServices {
         self.embedded_data = embedded_data;
         self
     }
+
+    /// Marks whether the analyzed tree differs from the stored host document.
+    pub fn with_tree_edited(mut self, tree_is_edited: bool) -> Self {
+        self.tree_is_edited = tree_is_edited;
+        self
+    }
 }
 
 impl std::fmt::Debug for HtmlAnalyzerServices {
@@ -84,6 +92,7 @@ impl std::fmt::Debug for HtmlAnalyzerServices {
             .field("embedded_data", &self.embedded_data.as_ref().map(|_| "..."))
             .field("project_layout", &self.project_layout)
             .field("document", &self.document)
+            .field("tree_is_edited", &self.tree_is_edited)
             .finish()
     }
 }
@@ -278,25 +287,32 @@ where
         return (None, diagnostics);
     }
 
+    let HtmlAnalyzerServices {
+        module_db,
+        language_db: embedded_db,
+        embedded_data,
+        project_layout,
+        document,
+        tree_is_edited,
+    } = html_services;
+
     services.insert_service(source_type);
     services.insert_service(TwSyntaxService::default());
     services.insert_service(Arc::new(AriaRoles));
-    services.insert_service(html_services.module_db.as_deref().map_or_else(
+    services.insert_service(module_db.as_deref().map_or_else(
         || Arc::new(TailwindDesignSystem::default()),
         |module_db| TailwindDesignSystem::from_module_graph(module_db, options.tailwind()),
     ));
-    if let Some(module_db) = html_services.module_db {
+    if let Some(module_db) = module_db {
         services.insert_service(module_db);
     }
-    if let Some(language_db) = html_services.language_db {
-        services.insert_service(language_db);
-        services.insert_service(options.file_path.clone());
-    }
-    if let Some(document) = html_services.document {
-        services.insert_service(document);
-    }
-    if let Some(project_layout) = html_services.project_layout {
+    if let Some(project_layout) = project_layout {
         services.insert_service(project_layout);
+    }
+    if let Some(embedded_data) = embedded_data {
+        services.insert_service(EmbeddedService::from_data(embedded_data, tree_is_edited));
+    } else if let Some(embedded_db) = embedded_db {
+        services.insert_service(EmbeddedService::new(embedded_db, document, tree_is_edited));
     }
 
     let mut analyzer = biome_analyze::Analyzer::new(
