@@ -27,3 +27,8 @@ setTimeout((
 foo(<T,>(
 // foo
 ) => {});
+setTimeout(function (
+  // first argument
+) {
+  x();
+}, 500);
