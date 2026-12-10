@@ -14,12 +14,12 @@ use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
     JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement,
-    JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression,
-    JsIfStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers,
-    JsParameters, JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression,
-    JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText,
-    TsConstructSignatureTypeMember, TsFunctionType, TsInterfaceDeclaration, TsMappedType,
-    TsReturnTypeAnnotation, TsTypeAnnotation,
+    JsExpressionStatement, JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody,
+    JsIdentifierExpression, JsIfStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
+    JsNamedImportSpecifiers, JsParameters, JsSequenceExpression, JsSyntaxKind, JsSyntaxNode,
+    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement,
+    JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType, TsInterfaceDeclaration,
+    TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -108,6 +108,7 @@ impl CommentStyle for JsCommentStyle {
     ) -> CommentPlacement<Self::Language> {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
@@ -139,6 +140,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments)
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
@@ -163,6 +165,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
@@ -285,6 +288,85 @@ fn handle_statement_list_comment(
     }
 }
 
+/// Makes the comments on their own line before a statement's `;`, or before an empty statement,
+/// leading comments of the next statement if it is an expression statement:
+///
+/// ```javascript
+/// a
+/// /* leads b */ ;b
+/// ```
+fn handle_comment_before_semicolon(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let (statement, semicolon) = match comment.following_node() {
+        Some(following) if JsEmptyStatement::can_cast(following.kind()) => {
+            let Some(semicolon) = following.first_token() else {
+                return CommentPlacement::Default(comment);
+            };
+            (following.clone(), semicolon)
+        }
+        None => {
+            let enclosing = comment.enclosing_node();
+            let Some(semicolon) = comment
+                .following_token()
+                .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
+                .filter(|token| enclosing.last_token().as_ref() == Some(*token))
+            else {
+                return CommentPlacement::Default(comment);
+            };
+            // A suppressed statement prints the comment as part of its source text.
+            let is_suppressed = enclosing.first_token().is_some_and(|token| {
+                token
+                    .leading_trivia()
+                    .pieces()
+                    .filter_map(|piece| piece.as_comments())
+                    .any(|comment| JsCommentStyle::is_suppression(comment.text()))
+            });
+            if is_suppressed {
+                return CommentPlacement::Default(comment);
+            }
+            (enclosing.clone(), semicolon.clone())
+        }
+        Some(_) => return CommentPlacement::Default(comment),
+    };
+
+    // All comments in front of the `;` move together, and only if they start their line.
+    let trivia = semicolon.leading_trivia();
+    let starts_line = trivia
+        .pieces()
+        .take_while(|piece| !piece.is_comments())
+        .any(|piece| piece.is_newline())
+        || (comment.preceding_node().is_none() && JsEmptyStatement::can_cast(statement.kind()));
+    if !starts_line
+        || !trivia
+            .text_range()
+            .contains_range(comment.piece().text_range())
+    {
+        return CommentPlacement::Default(comment);
+    }
+
+    if !matches!(
+        statement.parent().kind(),
+        Some(JsSyntaxKind::JS_STATEMENT_LIST | JsSyntaxKind::JS_MODULE_ITEM_LIST)
+    ) {
+        return CommentPlacement::Default(comment);
+    }
+
+    let next = statement.siblings(Direction::Next).skip(1).find(|sibling| {
+        !JsEmptyStatement::can_cast(sibling.kind())
+            || sibling
+                .first_token()
+                .is_some_and(|token| token.has_leading_comments())
+    });
+    // Only expression statements keep the empty line before the `;` of the previous statement.
+    match next {
+        Some(next) if JsExpressionStatement::can_cast(next.kind()) => {
+            CommentPlacement::leading(next, comment)
+        }
+        _ => CommentPlacement::Default(comment),
+    }
+}
+
 /// Returns `statement`, or the closest statement before it if it's an empty statement, as long as
 /// no comment precedes the skipped empty statements.
 fn statement_before_empty_statements(statement: &JsSyntaxNode) -> Option<JsSyntaxNode> {
@@ -307,7 +389,7 @@ fn statement_before_empty_statements(statement: &JsSyntaxNode) -> Option<JsSynta
 fn handle_nullish_type_cast_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    if !is_type_comment(comment.piece())
+    if !(is_type_comment(comment.piece()) || follows_type_comment(&comment))
         || comment.enclosing_node().kind() != JsSyntaxKind::JS_CONDITIONAL_EXPRESSION
     {
         return CommentPlacement::Default(comment);
@@ -327,6 +409,23 @@ fn handle_nullish_type_cast_comment(
     };
 
     CommentPlacement::leading(leftmost, comment)
+}
+
+/// Returns `true` if a type cast comment precedes `comment` in the same gap before the following
+/// node, so that the comments after a cast move with it.
+fn follows_type_comment(comment: &DecoratedComment<JsLanguage>) -> bool {
+    let Some(first_token) = comment.following_node().and_then(JsSyntaxNode::first_token) else {
+        return false;
+    };
+    let start = comment.piece().text_range().start();
+    first_token
+        .prev_token()
+        .iter()
+        .flat_map(|token| token.trailing_trivia().pieces())
+        .chain(first_token.leading_trivia().pieces())
+        .filter_map(|piece| piece.as_comments())
+        .take_while(|piece| piece.text_range().start() < start)
+        .any(|piece| is_type_comment(&piece))
 }
 
 fn as_nullish_coalescing(node: &JsSyntaxNode) -> Option<JsLogicalExpression> {
