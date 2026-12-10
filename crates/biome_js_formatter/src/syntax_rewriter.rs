@@ -262,6 +262,14 @@ impl JsFormatSyntaxRewriter {
                     .peek()
                     .is_some_and(|piece| piece.is_skipped() || piece.is_comments());
 
+                let l_paren_starts_line = !l_paren_trailing_non_whitespace_trivia
+                    && l_paren
+                        .leading_trivia()
+                        .pieces()
+                        .rev()
+                        .find(|piece| !piece.is_whitespace())
+                        .is_some_and(|piece| piece.is_newline());
+
                 let l_paren_trivia =
                     chain_trivia_pieces(l_paren.leading_trivia().pieces(), l_paren_trailing);
 
@@ -295,8 +303,9 @@ impl JsFormatSyntaxRewriter {
                 }
 
                 // Remove all leading new lines directly in front of the token but keep the leading new-line if it precedes a skipped token trivia or a comment.
-                if !l_paren_trailing_non_whitespace_trivia
-                    && leading_trivia.peek().is_none()
+                // The line break before a `(` that starts a line already separates the comment.
+                if (l_paren_starts_line
+                    || (!l_paren_trailing_non_whitespace_trivia && leading_trivia.peek().is_none()))
                     && first_new_line.is_some()
                 {
                     let (inner_offset, _) = first_new_line.take().unwrap();
