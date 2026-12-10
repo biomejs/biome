@@ -51,3 +51,31 @@ interface /* c */ I13 extends J {}
 
 class /* c */
 A14 extends J {}
+
+class A16 implements
+  // c16
+  I {}
+
+class A17<T> implements
+  // c17
+  I {}
+
+interface I18 extends
+  // c18
+  B {}
+
+class A19 implements // a19
+  // b19
+  I {}
+
+class A20 implements
+  // c20
+  I, J {}
+
+class A21 extends B implements
+  // c21
+  I {}
+
+x = class implements
+  // c22
+  I {};

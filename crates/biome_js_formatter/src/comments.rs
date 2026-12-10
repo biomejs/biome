@@ -19,8 +19,9 @@ use biome_js_syntax::{
     JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
     JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator,
     JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText,
-    TsConstructSignatureTypeMember, TsEnumDeclaration, TsFunctionType, TsInterfaceDeclaration,
-    TsMappedType, TsModuleBlock, TsReturnTypeAnnotation, TsTypeAnnotation,
+    TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
+    TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
+    TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -929,8 +930,8 @@ fn handle_declare_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlace
 
 fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
     // Make the comments after the `extends` or `implements` keyword trailing comments of the
-    // preceding clause, type parameters, or id. Own line comments after the keyword of a
-    // type list lead the first type instead.
+    // preceding clause, type parameters, or id. Own line comments before an indented type list
+    // lead the first type instead.
     // ```javascript
     // class a9 extends
     //   /* comment */
@@ -946,9 +947,7 @@ fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlaceme
     ) {
         let moves_before_keyword = match comment.text_position() {
             CommentTextPosition::EndOfLine => true,
-            CommentTextPosition::OwnLine => {
-                comment.enclosing_node().kind() == JsSyntaxKind::JS_EXTENDS_CLAUSE
-            }
+            CommentTextPosition::OwnLine => !has_indented_heritage_types(comment.enclosing_node()),
             CommentTextPosition::SameLine => false,
         };
 
@@ -1055,6 +1054,22 @@ fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlaceme
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Returns `true` if the heritage `clause` prints its types on indented lines when they break,
+/// which is the case when the declaration inherits from more than one type.
+fn has_indented_heritage_types(clause: &JsSyntaxNode) -> bool {
+    if let Some(clause) = TsImplementsClause::cast_ref(clause) {
+        clause.types().len() > 1
+            || clause
+                .syntax()
+                .prev_sibling()
+                .is_some_and(|sibling| sibling.kind() == JsSyntaxKind::JS_EXTENDS_CLAUSE)
+    } else if let Some(clause) = TsExtendsClause::cast_ref(clause) {
+        clause.types().len() > 1
+    } else {
+        false
+    }
 }
 
 /// Moves the comments before the `{` of an enum, namespace, or module into the body,
