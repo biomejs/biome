@@ -1276,8 +1276,9 @@ fn parse_modifier(
     constructor_parameter: bool,
     seen: ModifierFlags,
 ) -> Option<ClassMemberModifier> {
-    // A member has a single `static` position, so a second `static` is the member name.
-    if p.at(T![static]) && seen.contains(ModifierFlags::STATIC) {
+    // A second `static` followed by a line break is the member name: `static static\n a() {}`.
+    if p.at(T![static]) && seen.contains(ModifierFlags::STATIC) && p.has_nth_preceding_line_break(1)
+    {
         return None;
     }
 

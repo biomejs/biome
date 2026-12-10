@@ -11,3 +11,7 @@ class B {
   static async static() {}
   static *static() {}
 }
+class C {
+  static static
+  *a() {}
+}

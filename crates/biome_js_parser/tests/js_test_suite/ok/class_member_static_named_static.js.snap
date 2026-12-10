@@ -19,6 +19,10 @@ class B {
   static async static() {}
   static *static() {}
 }
+class C {
+  static static
+  *a() {}
+}
 
 ```
 
@@ -209,19 +213,69 @@ JsModule {
             ],
             r_curly_token: R_CURLY@165..167 "}" [Newline("\n")] [],
         },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@167..174 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@174..176 "C" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@176..177 "{" [] [],
+            members: JsClassMemberList [
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [
+                        JsStaticModifier {
+                            modifier_token: STATIC_KW@177..187 "static" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                        },
+                    ],
+                    name: JsLiteralMemberName {
+                        value: IDENT@187..193 "static" [] [],
+                    },
+                    property_annotation: missing (optional),
+                    value: missing (optional),
+                    semicolon_token: missing (optional),
+                },
+                JsMethodClassMember {
+                    modifiers: JsMethodModifierList [],
+                    async_token: missing (optional),
+                    star_token: STAR@193..197 "*" [Newline("\n"), Whitespace("  ")] [],
+                    name: JsLiteralMemberName {
+                        value: IDENT@197..198 "a" [] [],
+                    },
+                    question_mark_token: missing (optional),
+                    type_parameters: missing (optional),
+                    parameters: JsParameters {
+                        l_paren_token: L_PAREN@198..199 "(" [] [],
+                        items: JsParameterList [],
+                        r_paren_token: R_PAREN@199..201 ")" [] [Whitespace(" ")],
+                    },
+                    return_type_annotation: missing (optional),
+                    body: JsFunctionBody {
+                        l_curly_token: L_CURLY@201..202 "{" [] [],
+                        directives: JsDirectiveList [],
+                        statements: JsStatementList [],
+                        r_curly_token: R_CURLY@202..203 "}" [] [],
+                    },
+                },
+            ],
+            r_curly_token: R_CURLY@203..205 "}" [Newline("\n")] [],
+        },
     ],
-    eof_token: EOF@167..168 "" [Newline("\n")] [],
+    eof_token: EOF@205..206 "" [Newline("\n")] [],
 }
 ```
 
 ## CST
 
 ```
-0: JS_MODULE@0..168
+0: JS_MODULE@0..206
   0: (empty)
   1: (empty)
   2: JS_DIRECTIVE_LIST@0..0
-  3: JS_MODULE_ITEM_LIST@0..167
+  3: JS_MODULE_ITEM_LIST@0..205
     0: JS_CLASS_DECLARATION@0..47
       0: JS_DECORATOR_LIST@0..0
       1: (empty)
@@ -356,6 +410,45 @@ JsModule {
             2: JS_STATEMENT_LIST@164..164
             3: R_CURLY@164..165 "}" [] []
       9: R_CURLY@165..167 "}" [Newline("\n")] []
-  4: EOF@167..168 "" [Newline("\n")] []
+    2: JS_CLASS_DECLARATION@167..205
+      0: JS_DECORATOR_LIST@167..167
+      1: (empty)
+      2: CLASS_KW@167..174 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@174..176
+        0: IDENT@174..176 "C" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@176..177 "{" [] []
+      8: JS_CLASS_MEMBER_LIST@177..203
+        0: JS_PROPERTY_CLASS_MEMBER@177..193
+          0: JS_PROPERTY_MODIFIER_LIST@177..187
+            0: JS_STATIC_MODIFIER@177..187
+              0: STATIC_KW@177..187 "static" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+          1: JS_LITERAL_MEMBER_NAME@187..193
+            0: IDENT@187..193 "static" [] []
+          2: (empty)
+          3: (empty)
+          4: (empty)
+        1: JS_METHOD_CLASS_MEMBER@193..203
+          0: JS_METHOD_MODIFIER_LIST@193..193
+          1: (empty)
+          2: STAR@193..197 "*" [Newline("\n"), Whitespace("  ")] []
+          3: JS_LITERAL_MEMBER_NAME@197..198
+            0: IDENT@197..198 "a" [] []
+          4: (empty)
+          5: (empty)
+          6: JS_PARAMETERS@198..201
+            0: L_PAREN@198..199 "(" [] []
+            1: JS_PARAMETER_LIST@199..199
+            2: R_PAREN@199..201 ")" [] [Whitespace(" ")]
+          7: (empty)
+          8: JS_FUNCTION_BODY@201..203
+            0: L_CURLY@201..202 "{" [] []
+            1: JS_DIRECTIVE_LIST@202..202
+            2: JS_STATEMENT_LIST@202..202
+            3: R_CURLY@202..203 "}" [] []
+      9: R_CURLY@203..205 "}" [Newline("\n")] []
+  4: EOF@205..206 "" [Newline("\n")] []
 
 ```
