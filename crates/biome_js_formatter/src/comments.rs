@@ -1052,17 +1052,17 @@ fn handle_conditional_comment(
         }
     };
 
-    // Make end of line comments that come after the operator leading comments of the consequent / alternate.
+    // Make end of line comments that come after an operator at the start of a line leading comments
+    // of the consequent / alternate. After an operator on the line of the preceding operand, they
+    // trail that operand.
     // ```javascript
-    // a
-    //   // becomes leading of consequent
-    //   ? { x: 5 } :
-    //   {};
-    //
     // a
     //   ? { x: 5 }
     //   : // becomes leading of alternate
     // 	{};
+    //
+    // a ? // remains trailing of `a`
+    //   { x: 5 } : {};
     //
     // a // remains trailing, because it directly follows the node
     //   ? { x: 5 }
@@ -1072,7 +1072,7 @@ fn handle_conditional_comment(
     let is_after_operator = conditional.colon_token().as_ref() == Ok(&token)
         || conditional.question_mark_token().as_ref() == Ok(&token);
 
-    if is_after_operator {
+    if is_after_operator && token.has_leading_newline() {
         return CommentPlacement::leading(following.clone(), comment);
     }
 
