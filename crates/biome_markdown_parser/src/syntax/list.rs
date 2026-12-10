@@ -766,24 +766,7 @@ fn marker_changes_after_blank_lines(
         return false;
     };
     let next = p.lookahead(|p| {
-        // Skip blank lines
-        loop {
-            if !p.at(NEWLINE) {
-                break;
-            }
-            p.bump(NEWLINE);
-            // Skip whitespace-only lines
-            while p.at(MD_TEXTUAL_LITERAL)
-                && p.cur_text().bytes().all(|b| {
-                    biome_unicode_table::lookup_byte(b) == biome_unicode_table::Dispatch::WHS
-                })
-            {
-                p.bump(MD_TEXTUAL_LITERAL);
-            }
-            if !p.at(NEWLINE) {
-                break;
-            }
-        }
+        skip_blank_lines(p);
         current_bullet_marker(p)
     });
     matches!(next, Some(next) if current != next)
@@ -795,22 +778,23 @@ fn delim_changes_after_blank_lines(p: &mut MarkdownParser, marker_delim: Option<
         return false;
     };
     let next = p.lookahead(|p| {
-        // Skip blank lines (same pattern as marker_changes_after_blank_lines)
-        loop {
-            if !p.at(NEWLINE) {
-                break;
-            }
-            p.bump(NEWLINE);
-            while p.at(MD_TEXTUAL_LITERAL) && p.cur_text().chars().all(|c| c == ' ' || c == '\t') {
-                p.bump(MD_TEXTUAL_LITERAL);
-            }
-            if !p.at(NEWLINE) {
-                break;
-            }
-        }
+        skip_blank_lines(p);
         current_ordered_delim(p)
     });
     matches!(next, Some(next) if current != next)
+}
+
+/// Advances past the blank lines at the cursor, which may sit at a line's
+/// leading whitespace or at its newline, and stops on the first line with
+/// content.
+fn skip_blank_lines(p: &mut MarkdownParser) {
+    loop {
+        skip_leading_whitespace_tokens(p);
+        if !p.at(NEWLINE) {
+            break;
+        }
+        p.bump(NEWLINE);
+    }
 }
 
 /// Error builder for bullet list recovery
@@ -3240,8 +3224,22 @@ fn classify_blank_line(
         }
 
         // If next non-blank line starts a new list item, this is a blank line between items.
-        let next_is_bullet = at_bullet_list_item_with_base_indent(p, marker_indent);
-        let next_is_ordered = at_order_list_item_with_base_indent(p, marker_indent);
+        // A sibling marker may sit left of this item's marker, down to the
+        // content column of the item enclosing the list, as `- c` does in
+        // `- a\n - # b\n- c`. Further left, the line leaves the enclosing item.
+        let parent_content_indent = p
+            .state()
+            .open_list_item
+            .as_deref()
+            .and_then(|item| item.parent.as_deref())
+            .map_or(0, |parent| parent.required_indent);
+        let sibling_base_indent = if (parent_content_indent..marker_indent).contains(&indent) {
+            parent_content_indent
+        } else {
+            marker_indent
+        };
+        let next_is_bullet = at_bullet_list_item_with_base_indent(p, sibling_base_indent);
+        let next_is_ordered = at_order_list_item_with_base_indent(p, sibling_base_indent);
         if indent <= marker_indent + MAX_BLOCK_PREFIX_INDENT && (next_is_bullet || next_is_ordered)
         {
             // Per CommonMark §5.3, a marker/type change means a new list starts.
