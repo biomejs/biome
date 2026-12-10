@@ -70,10 +70,12 @@ use biome_html_analyze::analyze_with_snippets;
 use biome_html_analyze::{HtmlAnalyzerServices, HtmlSuppression, analyze, analyze_snippet};
 use biome_html_factory::make::ident;
 use biome_html_formatter::context::SelfCloseVoidElements;
+#[cfg(feature = "html_embeds")]
+use biome_html_formatter::format_node_with_verbatim_ranges;
 use biome_html_formatter::{
     HtmlFormatOptions,
     context::{IndentScriptAndStyle, WhitespaceSensitivity},
-    format_node, format_node_with_verbatim_ranges,
+    format_node,
 };
 use biome_html_parser::{HtmlParserOptions, parse_html_with_cache};
 use biome_html_syntax::element_ext::{AnyEmbeddedContent, AnyHtmlTagElement};

@@ -1,0 +1,36 @@
+---
+source: crates/biome_service/src/workspace/server.tests.rs
+expression: result.as_code()
+---
+import { html } from "lit";
+
+const greeting = html`<div class="greeting">Bonjour, André!</div>`;
+const siblings = html`<header>Title</header>
+	<footer>Footer</footer>`;
+const nested = html`
+	<section>
+		<!-- keep this -->
+		<style>body {color: red}</style>
+		<script>const value=1;</script>
+	</section>
+`;
+const inline = html`<b>x</b>`;
+const composed = html`<p>a${inline}b</p>`;
+const leading = html` <i>one</i>`;
+const trailing = html`<i>two</i> `;
+const trailingBreak = html`<br> `;
+const ownLineComment = html`<i  >three</i>
+<!-- tail -->`;
+const inlineComment = html`<i  >four</i><!-- inline tail -->`;
+const onlyComment = html`<!-- comment only -->`;
+const suppressed = html` <!-- biome-ignore-all format: keep layout --><i  >five</i> `;
+
+const escaped = html`<p  >\`code\` and \${literal}</p  >`;
+const continued = html`<div class="a\
+b"></div>`;
+
+const dynamic = html`<div   class=${className}>${name}</div  >`;
+const invalid = html`<div  ><span></div>`;
+const unrelated = custom`<div  >Hello</div  >`;
+const empty = html``;
+const blank = html`  `;

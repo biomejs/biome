@@ -1,5 +1,5 @@
 use super::EmbedContent;
-use biome_languages::{CssFileSource, DocumentFileSource, GraphqlFileSource};
+use biome_languages::{CssFileSource, DocumentFileSource, GraphqlFileSource, HtmlFileSource};
 use biome_rowan::{TextRange, TokenText};
 
 /// Language embedded in JavaScript source.
@@ -7,6 +7,7 @@ use biome_rowan::{TextRange, TokenText};
 pub(crate) enum GuestLanguage {
     Css,
     GraphQL,
+    Html,
 }
 
 impl From<GuestLanguage> for DocumentFileSource {
@@ -14,6 +15,7 @@ impl From<GuestLanguage> for DocumentFileSource {
         match value {
             GuestLanguage::Css => CssFileSource::css().into(),
             GuestLanguage::GraphQL => GraphqlFileSource::graphql().into(),
+            GuestLanguage::Html => HtmlFileSource::html().into(),
         }
     }
 }
@@ -45,6 +47,7 @@ impl EmbedCandidate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TemplateTagKind {
     Identifier(TokenText),
+    ParenthesizedIdentifier(TokenText),
     MemberExpression {
         object: TokenText,
         property: TokenText,
@@ -104,6 +107,16 @@ impl EmbedDetector {
                     tag: TemplateTagKind::Identifier(name),
                     ..
                 },
+            )
+            | (
+                Self::TemplateTag {
+                    tag,
+                    target: target @ EmbedTarget::Static(GuestLanguage::Html),
+                },
+                EmbedCandidate::TaggedTemplate {
+                    tag: TemplateTagKind::ParenthesizedIdentifier(name),
+                    ..
+                },
             ) => {
                 if name.text() == *tag {
                     target.resolve(candidate, file_source)
@@ -152,7 +165,7 @@ impl EmbedTarget {
     }
 }
 
-static JS_DETECTORS: [EmbedDetector; 5] = [
+static JS_DETECTORS: [EmbedDetector; 6] = [
     EmbedDetector::TemplateTag {
         tag: "css",
         target: EmbedTarget::Static(GuestLanguage::Css),
@@ -172,5 +185,9 @@ static JS_DETECTORS: [EmbedDetector; 5] = [
     EmbedDetector::TemplateExpression {
         object: "graphql",
         target: EmbedTarget::Static(GuestLanguage::GraphQL),
+    },
+    EmbedDetector::TemplateTag {
+        tag: "html",
+        target: EmbedTarget::Static(GuestLanguage::Html),
     },
 ];
