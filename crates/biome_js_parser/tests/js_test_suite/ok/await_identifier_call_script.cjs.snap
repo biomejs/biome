@@ -21,6 +21,14 @@ function g() {
   await
   ++x;
 }
+// SCRIPT
+function f() {
+  await / 2;
+  await /= 2;
+  await < 2;
+  for (await of x);
+  await--;
+}
 
 ```
 
@@ -225,19 +233,108 @@ JsScript {
                 r_curly_token: R_CURLY@149..151 "}" [Newline("\n")] [],
             },
         },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@151..171 "function" [Newline("\n"), Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@171..172 "f" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@172..173 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@173..175 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@175..176 "{" [] [],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsBinaryExpression {
+                            left: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@176..185 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                                },
+                            },
+                            operator_token: SLASH@185..187 "/" [] [Whitespace(" ")],
+                            right: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@187..188 "2" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@188..189 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsAssignmentExpression {
+                            left: JsIdentifierAssignment {
+                                name_token: IDENT@189..198 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                            },
+                            operator_token: SLASHEQ@198..201 "/=" [] [Whitespace(" ")],
+                            right: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@201..202 "2" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@202..203 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsBinaryExpression {
+                            left: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@203..212 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                                },
+                            },
+                            operator_token: L_ANGLE@212..214 "<" [] [Whitespace(" ")],
+                            right: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@214..215 "2" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@215..216 ";" [] [],
+                    },
+                    JsForOfStatement {
+                        for_token: FOR_KW@216..223 "for" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                        await_token: missing (optional),
+                        l_paren_token: L_PAREN@223..224 "(" [] [],
+                        initializer: JsIdentifierAssignment {
+                            name_token: IDENT@224..230 "await" [] [Whitespace(" ")],
+                        },
+                        of_token: OF_KW@230..233 "of" [] [Whitespace(" ")],
+                        expression: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@233..234 "x" [] [],
+                            },
+                        },
+                        r_paren_token: R_PAREN@234..235 ")" [] [],
+                        body: JsEmptyStatement {
+                            semicolon_token: SEMICOLON@235..236 ";" [] [],
+                        },
+                    },
+                    JsExpressionStatement {
+                        expression: JsPostUpdateExpression {
+                            operand: JsIdentifierAssignment {
+                                name_token: IDENT@236..244 "await" [Newline("\n"), Whitespace("  ")] [],
+                            },
+                            operator_token: MINUS2@244..246 "--" [] [],
+                        },
+                        semicolon_token: SEMICOLON@246..247 ";" [] [],
+                    },
+                ],
+                r_curly_token: R_CURLY@247..249 "}" [Newline("\n")] [],
+            },
+        },
     ],
-    eof_token: EOF@151..152 "" [Newline("\n")] [],
+    eof_token: EOF@249..250 "" [Newline("\n")] [],
 }
 ```
 
 ## CST
 
 ```
-0: JS_SCRIPT@0..152
+0: JS_SCRIPT@0..250
   0: (empty)
   1: (empty)
   2: JS_DIRECTIVE_LIST@0..0
-  3: JS_STATEMENT_LIST@0..151
+  3: JS_STATEMENT_LIST@0..249
     0: JS_FUNCTION_DECLARATION@0..73
       0: (empty)
       1: FUNCTION_KW@0..19 "function" [Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")]
@@ -369,6 +466,68 @@ JsScript {
                 0: IDENT@147..148 "x" [] []
             1: SEMICOLON@148..149 ";" [] []
         3: R_CURLY@149..151 "}" [Newline("\n")] []
-  4: EOF@151..152 "" [Newline("\n")] []
+    3: JS_FUNCTION_DECLARATION@151..249
+      0: (empty)
+      1: FUNCTION_KW@151..171 "function" [Newline("\n"), Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@171..172
+        0: IDENT@171..172 "f" [] []
+      4: (empty)
+      5: JS_PARAMETERS@172..175
+        0: L_PAREN@172..173 "(" [] []
+        1: JS_PARAMETER_LIST@173..173
+        2: R_PAREN@173..175 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@175..249
+        0: L_CURLY@175..176 "{" [] []
+        1: JS_DIRECTIVE_LIST@176..176
+        2: JS_STATEMENT_LIST@176..247
+          0: JS_EXPRESSION_STATEMENT@176..189
+            0: JS_BINARY_EXPRESSION@176..188
+              0: JS_IDENTIFIER_EXPRESSION@176..185
+                0: JS_REFERENCE_IDENTIFIER@176..185
+                  0: IDENT@176..185 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: SLASH@185..187 "/" [] [Whitespace(" ")]
+              2: JS_NUMBER_LITERAL_EXPRESSION@187..188
+                0: JS_NUMBER_LITERAL@187..188 "2" [] []
+            1: SEMICOLON@188..189 ";" [] []
+          1: JS_EXPRESSION_STATEMENT@189..203
+            0: JS_ASSIGNMENT_EXPRESSION@189..202
+              0: JS_IDENTIFIER_ASSIGNMENT@189..198
+                0: IDENT@189..198 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: SLASHEQ@198..201 "/=" [] [Whitespace(" ")]
+              2: JS_NUMBER_LITERAL_EXPRESSION@201..202
+                0: JS_NUMBER_LITERAL@201..202 "2" [] []
+            1: SEMICOLON@202..203 ";" [] []
+          2: JS_EXPRESSION_STATEMENT@203..216
+            0: JS_BINARY_EXPRESSION@203..215
+              0: JS_IDENTIFIER_EXPRESSION@203..212
+                0: JS_REFERENCE_IDENTIFIER@203..212
+                  0: IDENT@203..212 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: L_ANGLE@212..214 "<" [] [Whitespace(" ")]
+              2: JS_NUMBER_LITERAL_EXPRESSION@214..215
+                0: JS_NUMBER_LITERAL@214..215 "2" [] []
+            1: SEMICOLON@215..216 ";" [] []
+          3: JS_FOR_OF_STATEMENT@216..236
+            0: FOR_KW@216..223 "for" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+            1: (empty)
+            2: L_PAREN@223..224 "(" [] []
+            3: JS_IDENTIFIER_ASSIGNMENT@224..230
+              0: IDENT@224..230 "await" [] [Whitespace(" ")]
+            4: OF_KW@230..233 "of" [] [Whitespace(" ")]
+            5: JS_IDENTIFIER_EXPRESSION@233..234
+              0: JS_REFERENCE_IDENTIFIER@233..234
+                0: IDENT@233..234 "x" [] []
+            6: R_PAREN@234..235 ")" [] []
+            7: JS_EMPTY_STATEMENT@235..236
+              0: SEMICOLON@235..236 ";" [] []
+          4: JS_EXPRESSION_STATEMENT@236..247
+            0: JS_POST_UPDATE_EXPRESSION@236..246
+              0: JS_IDENTIFIER_ASSIGNMENT@236..244
+                0: IDENT@236..244 "await" [Newline("\n"), Whitespace("  ")] []
+              1: MINUS2@244..246 "--" [] []
+            1: SEMICOLON@246..247 ";" [] []
+        3: R_CURLY@247..249 "}" [Newline("\n")] []
+  4: EOF@249..250 "" [Newline("\n")] []
 
 ```

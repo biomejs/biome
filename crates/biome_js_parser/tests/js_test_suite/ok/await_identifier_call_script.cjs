@@ -13,3 +13,11 @@ function g() {
   await
   ++x;
 }
+// SCRIPT
+function f() {
+  await / 2;
+  await /= 2;
+  await < 2;
+  for (await of x);
+  await--;
+}

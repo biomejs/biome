@@ -1501,6 +1501,29 @@ fn parse_postfix_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyn
     })
 }
 
+/// Returns `true` if the `n`th token continues an `await` identifier rather than starting the
+/// argument of an `await` expression.
+fn is_nth_at_await_identifier_continuation(
+    p: &mut JsParser,
+    n: usize,
+    context: ExpressionContext,
+) -> bool {
+    match p.nth(n) {
+        T!['('] | T!['['] | T![.] | T![?.] | T![+] | T![-] | T![/] | T![/=] | T![<] | BACKTICK => {
+            true
+        }
+        // `await++;`, but not `await ++x`, which is an error either way.
+        T![++] | T![--] => {
+            p.has_nth_preceding_line_break(n)
+                || p.has_nth_preceding_line_break(n + 1)
+                || !is_nth_at_expression(p, n + 1)
+        }
+        // `for (await of x);`
+        T![of] => !context.is_in_included(),
+        _ => false,
+    }
+}
+
 /// A unary expression such as `!foo` or `++bar`
 pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     const UNARY_SINGLE: TokenSet<JsSyntaxKind> =
@@ -1510,10 +1533,7 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
     if p.at(T![await])
         && !p.state().in_async()
         && !p.source_type().is_module()
-        && matches!(
-            p.nth(1),
-            T!['('] | T!['['] | T![.] | T![?.] | T![+] | T![-] | T![++] | T![--] | BACKTICK
-        )
+        && is_nth_at_await_identifier_continuation(p, 1, context)
     {
         return parse_postfix_expr(p, context);
     }
