@@ -1,4 +1,7 @@
-use crate::{prelude::*, ts::bindings::type_parameters::FormatTsTypeParametersOptions};
+use crate::prelude::*;
+use crate::utils::format_class::{
+    FormatHeritageClause, FormatHeritageTypeParameters, starts_with_qualified_name,
+};
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::{TsInterfaceDeclaration, TsInterfaceDeclarationFields};
@@ -18,94 +21,71 @@ impl FormatNodeRule<TsInterfaceDeclaration> for FormatTsInterfaceDeclaration {
             r_curly_token,
         } = node.as_fields();
 
-        let l_curly_token = l_curly_token?;
-        let r_curly_token = r_curly_token?;
         let id = id?;
-
-        let should_indent_extends_only = type_parameters
+        let comments = f.comments();
+        let has_multiple_heritage = extends_clause
             .as_ref()
-            .is_some_and(|params| !f.comments().has_trailing_line_comment(params.syntax()));
+            .is_some_and(|clause| clause.types().len() > 1);
+        let group_mode = comments.has_trailing_comments(id.syntax())
+            || type_parameters
+                .as_ref()
+                .is_some_and(|parameters| comments.has_trailing_comments(parameters.syntax()))
+            || has_multiple_heritage
+            || extends_clause
+                .as_ref()
+                .is_some_and(|clause| starts_with_qualified_name(&clause.types()));
 
-        let type_parameter_group = if should_indent_extends_only && extends_clause.is_some() {
-            Some(f.group_id("type_parameters"))
-        } else {
-            None
-        };
-
-        let format_id = format_with(|f| {
-            write!(f, [id.format(),])?;
+        let head = format_with(|f| {
+            write!(f, [space(), indent(&id.format())])?;
 
             if let Some(type_parameters) = &type_parameters {
                 write!(
                     f,
-                    [type_parameters
-                        .format()
-                        .with_options(FormatTsTypeParametersOptions {
-                            group_id: type_parameter_group,
-                            is_type_or_interface_decl: true
-                        })]
+                    [FormatHeritageTypeParameters {
+                        type_parameters,
+                        is_interface: true
+                    }]
                 )?;
             }
 
             Ok(())
         });
 
-        let format_extends = format_with(|f| {
+        let heritage_clause = format_with(|f| {
             if let Some(extends_clause) = &extends_clause {
-                if should_indent_extends_only {
-                    write!(
-                        f,
-                        [
-                            if_group_breaks(&space()).with_group_id(type_parameter_group),
-                            if_group_fits_on_line(&soft_line_break_or_space())
-                                .with_group_id(type_parameter_group),
-                        ]
-                    )?;
-                } else {
-                    write!(f, [soft_line_break_or_space()])?;
-                }
-
-                write!(f, [extends_clause.format(), space()])?;
-            }
-
-            Ok(())
-        });
-
-        let content = format_with(|f| {
-            write![f, [interface_token.format(), space()]]?;
-
-            let id_has_trailing_comments = f.comments().has_trailing_comments(id.syntax());
-            if id_has_trailing_comments || extends_clause.is_some() {
-                if should_indent_extends_only {
-                    write!(
-                        f,
-                        [group(&format_args!(format_id, indent(&format_extends)))]
-                    )?;
-                } else {
-                    write!(
-                        f,
-                        [group(&indent(&format_args!(format_id, format_extends)))]
-                    )?;
-                }
-            } else {
-                write!(f, [format_id, format_extends])?;
-            }
-
-            write!(f, [space(), l_curly_token.format()])?;
-
-            if members.is_empty() {
                 write!(
                     f,
-                    [format_dangling_comments(node.syntax()).with_block_indent()]
+                    [FormatHeritageClause::new(
+                        extends_clause,
+                        group_mode,
+                        has_multiple_heritage
+                    )]
                 )?;
-            } else {
-                write!(f, [block_indent(&members.format())])?;
             }
 
-            write!(f, [r_curly_token.format()])
+            Ok(())
         });
 
-        write![f, [group(&content)]]
+        write!(f, [interface_token.format()])?;
+
+        if group_mode {
+            write!(f, [group(&format_args![head, indent(&heritage_clause)])])?;
+        } else {
+            write!(f, [head, heritage_clause])?;
+        }
+
+        write!(f, [space(), l_curly_token.format()])?;
+
+        if members.is_empty() {
+            write!(
+                f,
+                [format_dangling_comments(node.syntax()).with_block_indent()]
+            )?;
+        } else {
+            write!(f, [block_indent(&members.format())])?;
+        }
+
+        write!(f, [r_curly_token.format()])
     }
 
     fn fmt_dangling_comments(

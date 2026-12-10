@@ -928,8 +928,9 @@ fn handle_declare_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlace
 }
 
 fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
-    // Make comments following after the `extends` or `implements` keyword trailing comments
-    // of the preceding extends, type parameters, or id.
+    // Make the comments after the `extends` or `implements` keyword trailing comments of the
+    // preceding clause, type parameters, or id. Own line comments after the keyword of a
+    // type list lead the first type instead.
     // ```javascript
     // class a9 extends
     //   /* comment */
@@ -943,9 +944,22 @@ fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlaceme
             | JsSyntaxKind::TS_IMPLEMENTS_CLAUSE
             | JsSyntaxKind::TS_EXTENDS_CLAUSE
     ) {
-        if comment.preceding_node().is_none()
-            && !comment.text_position().is_same_line()
-            && let Some(sibling) = comment.enclosing_node().prev_sibling()
+        let moves_before_keyword = match comment.text_position() {
+            CommentTextPosition::EndOfLine => true,
+            CommentTextPosition::OwnLine => {
+                comment.enclosing_node().kind() == JsSyntaxKind::JS_EXTENDS_CLAUSE
+            }
+            CommentTextPosition::SameLine => false,
+        };
+
+        // An anonymous class without type parameters has only its decorators before the
+        // clause, so the comment stays after the keyword.
+        if moves_before_keyword
+            && comment.preceding_node().is_none()
+            && let Some(sibling) = comment
+                .enclosing_node()
+                .prev_sibling()
+                .filter(|sibling| sibling.kind() != JsSyntaxKind::JS_DECORATOR_LIST)
         {
             return CommentPlacement::trailing(sibling, comment);
         }
