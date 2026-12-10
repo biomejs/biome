@@ -126,17 +126,7 @@ type Ctor = (new () => X) | Y;
 ```diff
 --- Prettier
 +++ Biome
-@@ -37,7 +37,8 @@
- );
- 
- const foo1 = [abc, def, ghi, jkl, mno, pqr, stu, vwx, yz] as (
--  string | undefined
-+  | string
-+  | undefined
- )[];
- 
- const foo2: (
-@@ -77,7 +78,7 @@
+@@ -77,7 +77,7 @@
  
  let aa1: /*1*/ /*2*/ C | D;
  let aa2: /*1*/ /*2*/ C | /*3*/ D;
@@ -189,8 +179,7 @@ type State = {
 );
 
 const foo1 = [abc, def, ghi, jkl, mno, pqr, stu, vwx, yz] as (
-  | string
-  | undefined
+  string | undefined
 )[];
 
 const foo2: (

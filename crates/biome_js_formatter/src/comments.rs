@@ -11,8 +11,9 @@ use biome_formatter::{
 };
 use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
+use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole,
+    AnyJsClass, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType, JsArrayHole,
     JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement, JsCallArguments,
     JsCatchClause, JsEmptyStatement, JsExpressionStatement, JsFinallyClause, JsForStatement,
     JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsLanguage,
@@ -21,7 +22,7 @@ use biome_js_syntax::{
     JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText,
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
-    TsReturnTypeAnnotation, TsTypeAnnotation,
+    TsReturnTypeAnnotation, TsTypeAliasDeclaration, TsTypeAnnotation, TsUnionType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -112,6 +113,8 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_statement_list_comment)
+                .or_else(handle_type_alias_comment)
+                .or_else(handle_type_leading_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
@@ -144,6 +147,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_type_alias_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
@@ -165,12 +169,15 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_mapped_type_comment)
                 .or_else(handle_continue_break_comment)
                 .or_else(handle_union_type_comment)
+                .or_else(handle_type_leading_comment)
                 .or_else(handle_import_export_specifier_comment)
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_statement_list_comment)
+                .or_else(handle_type_alias_comment)
+                .or_else(handle_type_leading_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
@@ -1934,6 +1941,138 @@ fn handle_mapped_type_comment(
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Makes a comment before a type a leading comment of the node that prints it: the member of a
+/// union or intersection with a single member, or the first member of a union for a single-line
+/// block comment on the same line as the union:
+///
+/// ```typescript
+/// type A =
+///   | /* leads B */ B
+///   | C;
+/// ```
+fn handle_type_leading_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(ty) = comment.following_node().and_then(AnyTsType::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
+    // Only comments that lead the following node by default.
+    let leads_following = match comment.text_position() {
+        CommentTextPosition::OwnLine => true,
+        CommentTextPosition::EndOfLine => comment.preceding_node().is_none(),
+        CommentTextPosition::SameLine => comment.preceding_node().is_none_or(|preceding| {
+            preceding.text_range_with_trivia().end()
+                != comment.piece().as_piece().token().text_range().end()
+        }),
+    };
+    if !leads_following {
+        return CommentPlacement::Default(comment);
+    }
+    let target = type_leading_comment_target(ty.clone(), &comment);
+    if target == ty {
+        CommentPlacement::Default(comment)
+    } else {
+        CommentPlacement::leading(target.into_syntax(), comment)
+    }
+}
+
+/// Makes a comment after the `=` of a type alias a leading comment of the type, so that the type
+/// moves to the next line after a line comment:
+///
+/// ```typescript
+/// type A =
+///   // comment
+///   B;
+/// ```
+fn handle_type_alias_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(alias) = TsTypeAliasDeclaration::cast_ref(comment.enclosing_node()) else {
+        return CommentPlacement::Default(comment);
+    };
+    let (Ok(eq_token), Ok(ty)) = (alias.eq_token(), alias.ty()) else {
+        return CommentPlacement::Default(comment);
+    };
+    if comment.following_node() != Some(ty.syntax())
+        || comment.piece().text_range().start() < eq_token.text_trimmed_range().end()
+    {
+        return CommentPlacement::Default(comment);
+    }
+    let target = type_leading_comment_target(ty, &comment);
+    CommentPlacement::leading(target.into_syntax(), comment)
+}
+
+/// Returns the type that prints a comment placed directly before `ty`.
+fn type_leading_comment_target(ty: AnyTsType, comment: &DecoratedComment<JsLanguage>) -> AnyTsType {
+    let ty = single_member_type_inner(ty);
+    let AnyTsType::TsUnionType(union) = &ty else {
+        return ty;
+    };
+    if comment.kind() != CommentKind::InlineBlock
+        || JsCommentStyle::is_suppression(comment.piece().text())
+    {
+        return ty;
+    }
+    let Some(following) = comment.following_node() else {
+        return ty;
+    };
+
+    // Single-member unions print only their member.
+    let mut top = following.clone();
+    while let Some(parent) = top.grand_parent().and_then(TsUnionType::cast)
+        && parent.types().len() == 1
+    {
+        top = parent.into_syntax();
+    }
+    // A member of a union or intersection, or a parenthesized union, prints the comment outside
+    // of the leading `|` or the parentheses.
+    if matches!(
+        top.parent().kind(),
+        Some(
+            JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST
+                | JsSyntaxKind::TS_INTERSECTION_TYPE_ELEMENT_LIST
+        )
+    ) || TsUnionType::cast(top).is_some_and(|top| top.needs_parentheses())
+    {
+        return ty;
+    }
+
+    let Some(first_token) = following.first_token() else {
+        return ty;
+    };
+    let prev_token = first_token.prev_token();
+    let mut gap = prev_token
+        .iter()
+        .flat_map(|token| token.trailing_trivia().pieces())
+        .chain(first_token.leading_trivia().pieces())
+        .skip_while(|piece| piece.text_range() != comment.piece().text_range());
+    let is_directly_before = gap.next().is_some() && gap.all(|piece| !piece.is_newline());
+
+    match union.types().first() {
+        Some(Ok(first)) if is_directly_before => single_member_type_inner(first),
+        _ => ty,
+    }
+}
+
+/// Returns the member of a union or intersection that has a single member, recursively. Returns
+/// `ty` for other types.
+pub(crate) fn single_member_type_inner(ty: AnyTsType) -> AnyTsType {
+    let mut ty = ty;
+    loop {
+        let member = match &ty {
+            AnyTsType::TsUnionType(union) if union.types().len() == 1 => union.types().first(),
+            AnyTsType::TsIntersectionType(intersection) if intersection.types().len() == 1 => {
+                intersection.types().first()
+            }
+            _ => return ty,
+        };
+        match member {
+            Some(Ok(member)) => ty = member,
+            _ => return ty,
+        }
+    }
 }
 
 fn handle_union_type_comment(

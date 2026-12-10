@@ -83,7 +83,7 @@ type l= {
 ```diff
 --- Prettier
 +++ Biome
-@@ -11,15 +11,12 @@
+@@ -11,9 +11,7 @@
    };
  
  type c = {
@@ -94,15 +94,7 @@ type l= {
  };
  
  type d = {
--  [A in B]:
--    // prettier-ignore
--    C | D;
-+  [A in B]: // prettier-ignore
-+  C | D;
- };
- 
- type e = {
-@@ -30,13 +27,12 @@
+@@ -30,7 +28,7 @@
    };
  
  type f = {
@@ -111,15 +103,7 @@ type l= {
  };
  
  type g = {
--  [A in B]:
--    /* prettier-ignore */
--    C | D;
-+  [A in B]: /* prettier-ignore */
-+  C | D;
- };
- 
- type h = {
-@@ -44,15 +40,15 @@
+@@ -44,15 +42,15 @@
    };
  
  type i = {
@@ -160,8 +144,9 @@ type c = {
 };
 
 type d = {
-  [A in B]: // prettier-ignore
-  C | D;
+  [A in B]:
+    // prettier-ignore
+    C | D;
 };
 
 type e = {
@@ -176,8 +161,9 @@ type f = {
 };
 
 type g = {
-  [A in B]: /* prettier-ignore */
-  C | D;
+  [A in B]:
+    /* prettier-ignore */
+    C | D;
 };
 
 type h = {
