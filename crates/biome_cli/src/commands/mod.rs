@@ -160,17 +160,32 @@ pub enum BiomeCommand {
         #[bpaf(long("format-with-errors"), argument("true|false"))]
         format_with_errors: Option<FormatWithErrorsEnabled>,
 
-        #[bpaf(external(json_parser_configuration), optional, hide_usage)]
-        json_parser: Option<JsonParserConfiguration>,
+        #[bpaf(
+            external(json_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_parser: Option<Box<JsonParserConfiguration>>,
 
-        #[bpaf(external(css_parser_configuration), optional, hide_usage)]
-        css_parser: Option<CssParserConfiguration>,
+        #[bpaf(
+            external(css_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        css_parser: Option<Box<CssParserConfiguration>>,
 
-        #[bpaf(external(markdown_parser_configuration), optional, hide_usage)]
-        markdown_parser: Option<MarkdownParserConfiguration>,
+        #[bpaf(
+            external(markdown_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        markdown_parser: Option<Box<MarkdownParserConfiguration>>,
 
-        #[bpaf(external(configuration), hide_usage, optional)]
-        configuration: Option<Configuration>,
+        #[bpaf(external(configuration), map(Box::new), hide_usage, optional)]
+        configuration: Option<Box<Configuration>>,
         #[bpaf(external, hide_usage)]
         cli_options: CliOptions,
 
@@ -269,38 +284,73 @@ pub enum BiomeCommand {
         #[bpaf(long("reason"), argument("STRING"))]
         suppression_reason: Option<String>,
 
-        #[bpaf(external(json_parser_configuration), optional, hide_usage)]
-        json_parser: Option<JsonParserConfiguration>,
+        #[bpaf(
+            external(json_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_parser: Option<Box<JsonParserConfiguration>>,
 
-        #[bpaf(external(css_parser_configuration), optional, hide_usage)]
-        css_parser: Option<CssParserConfiguration>,
+        #[bpaf(
+            external(css_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        css_parser: Option<Box<CssParserConfiguration>>,
 
-        #[bpaf(external(markdown_parser_configuration), optional, hide_usage)]
-        markdown_parser: Option<MarkdownParserConfiguration>,
+        #[bpaf(
+            external(markdown_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        markdown_parser: Option<Box<MarkdownParserConfiguration>>,
 
-        #[bpaf(external(linter_configuration), hide_usage, optional)]
-        linter_configuration: Option<LinterConfiguration>,
+        #[bpaf(external(linter_configuration), map(Box::new), hide_usage, optional)]
+        linter_configuration: Option<Box<LinterConfiguration>>,
 
-        #[bpaf(external(vcs_configuration), optional, hide_usage)]
-        vcs_configuration: Option<VcsConfiguration>,
+        #[bpaf(external(vcs_configuration), map(Box::new), optional, hide_usage)]
+        vcs_configuration: Option<Box<VcsConfiguration>>,
 
-        #[bpaf(external(files_configuration), optional, hide_usage)]
-        files_configuration: Option<FilesConfiguration>,
+        #[bpaf(external(files_configuration), map(Box::new), optional, hide_usage)]
+        files_configuration: Option<Box<FilesConfiguration>>,
 
-        #[bpaf(external(js_linter_configuration), optional, hide_usage)]
-        javascript_linter: Option<JsLinterConfiguration>,
+        #[bpaf(external(js_linter_configuration), map(Box::new), optional, hide_usage)]
+        javascript_linter: Option<Box<JsLinterConfiguration>>,
 
-        #[bpaf(external(json_linter_configuration), optional, hide_usage)]
-        json_linter: Option<JsonLinterConfiguration>,
+        #[bpaf(
+            external(json_linter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_linter: Option<Box<JsonLinterConfiguration>>,
 
-        #[bpaf(external(css_linter_configuration), optional, hide_usage)]
-        css_linter: Option<CssLinterConfiguration>,
+        #[bpaf(
+            external(css_linter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        css_linter: Option<Box<CssLinterConfiguration>>,
 
-        #[bpaf(external(graphql_linter_configuration), optional, hide_usage)]
-        graphql_linter: Option<GraphqlLinterConfiguration>,
+        #[bpaf(
+            external(graphql_linter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        graphql_linter: Option<Box<GraphqlLinterConfiguration>>,
 
-        #[bpaf(external(markdown_linter_configuration), optional, hide_usage)]
-        markdown_linter: Option<MarkdownLinterConfiguration>,
+        #[bpaf(
+            external(markdown_linter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        markdown_linter: Option<Box<MarkdownLinterConfiguration>>,
 
         /// Runs the linter and assist actions on the code inside the fenced code blocks,
         /// frontmatter, and HTML blocks of Markdown files. Defaults to `false`.
@@ -388,41 +438,86 @@ pub enum BiomeCommand {
     /// Formats the specified files.
     #[bpaf(command)]
     Format {
-        #[bpaf(external(formatter_configuration), optional, hide_usage)]
-        formatter_configuration: Option<FormatterConfiguration>,
+        #[bpaf(external(formatter_configuration), map(Box::new), optional, hide_usage)]
+        formatter_configuration: Option<Box<FormatterConfiguration>>,
 
-        #[bpaf(external(js_formatter_configuration), optional, hide_usage)]
-        javascript_formatter: Option<JsFormatterConfiguration>,
+        #[bpaf(
+            external(js_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        javascript_formatter: Option<Box<JsFormatterConfiguration>>,
 
-        #[bpaf(external(json_formatter_configuration), optional, hide_usage)]
-        json_formatter: Option<JsonFormatterConfiguration>,
+        #[bpaf(
+            external(json_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_formatter: Option<Box<JsonFormatterConfiguration>>,
 
-        #[bpaf(external(json_parser_configuration), optional, hide_usage)]
-        json_parser: Option<JsonParserConfiguration>,
+        #[bpaf(
+            external(json_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_parser: Option<Box<JsonParserConfiguration>>,
 
-        #[bpaf(external(css_parser_configuration), optional, hide_usage)]
-        css_parser: Option<CssParserConfiguration>,
+        #[bpaf(
+            external(css_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        css_parser: Option<Box<CssParserConfiguration>>,
 
-        #[bpaf(external(graphql_formatter_configuration), optional, hide_usage)]
-        graphql_formatter: Option<GraphqlFormatterConfiguration>,
+        #[bpaf(
+            external(graphql_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        graphql_formatter: Option<Box<GraphqlFormatterConfiguration>>,
 
-        #[bpaf(external(css_formatter_configuration), optional, hide_usage)]
-        css_formatter: Option<CssFormatterConfiguration>,
+        #[bpaf(
+            external(css_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        css_formatter: Option<Box<CssFormatterConfiguration>>,
 
-        #[bpaf(external(html_formatter_configuration), optional, hide_usage)]
-        html_formatter: Option<HtmlFormatterConfiguration>,
+        #[bpaf(
+            external(html_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        html_formatter: Option<Box<HtmlFormatterConfiguration>>,
 
-        #[bpaf(external(markdown_formatter_configuration), optional, hide_usage)]
-        markdown_formatter: Option<MarkdownFormatterConfiguration>,
+        #[bpaf(
+            external(markdown_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        markdown_formatter: Option<Box<MarkdownFormatterConfiguration>>,
 
-        #[bpaf(external(yaml_formatter_configuration), optional, hide_usage)]
-        yaml_formatter: Option<YamlFormatterConfiguration>,
+        #[bpaf(
+            external(yaml_formatter_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        yaml_formatter: Option<Box<YamlFormatterConfiguration>>,
 
-        #[bpaf(external(vcs_configuration), optional, hide_usage)]
-        vcs_configuration: Option<VcsConfiguration>,
+        #[bpaf(external(vcs_configuration), map(Box::new), optional, hide_usage)]
+        vcs_configuration: Option<Box<VcsConfiguration>>,
 
-        #[bpaf(external(files_configuration), optional, hide_usage)]
-        files_configuration: Option<FilesConfiguration>,
+        #[bpaf(external(files_configuration), map(Box::new), optional, hide_usage)]
+        files_configuration: Option<Box<FilesConfiguration>>,
         /// Reads code from standard input and writes the processed code to standard output.
         ///
         /// Biome uses `PATH` to select settings and determine the input type from its extension.
@@ -491,18 +586,29 @@ pub enum BiomeCommand {
         #[bpaf(long("format-with-errors"), argument("true|false"))]
         format_with_errors: Option<FormatWithErrorsEnabled>,
 
-        #[bpaf(external(json_parser_configuration), optional, hide_usage)]
-        json_parser: Option<JsonParserConfiguration>,
+        #[bpaf(
+            external(json_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage
+        )]
+        json_parser: Option<Box<JsonParserConfiguration>>,
 
-        #[bpaf(external(css_parser_configuration), optional, hide_usage, hide)]
-        css_parser: Option<CssParserConfiguration>,
+        #[bpaf(
+            external(css_parser_configuration),
+            map(Box::new),
+            optional,
+            hide_usage,
+            hide
+        )]
+        css_parser: Option<Box<CssParserConfiguration>>,
 
         /// Enforces assist actions and causes the command to fail if required actions are not applied. Defaults to `true`.
         #[bpaf(long("enforce-assist"), argument("true|false"), fallback(true))]
         enforce_assist: bool,
 
-        #[bpaf(external(configuration), hide_usage, optional)]
-        configuration: Option<Configuration>,
+        #[bpaf(external(configuration), map(Box::new), hide_usage, optional)]
+        configuration: Option<Box<Configuration>>,
         #[bpaf(external, hide_usage)]
         cli_options: CliOptions,
 
@@ -632,11 +738,11 @@ pub enum BiomeCommand {
         #[bpaf(external, hide_usage)]
         log_options: LogOptions,
 
-        #[bpaf(external(files_configuration), optional, hide_usage)]
-        files_configuration: Option<FilesConfiguration>,
+        #[bpaf(external(files_configuration), map(Box::new), optional, hide_usage)]
+        files_configuration: Option<Box<FilesConfiguration>>,
 
-        #[bpaf(external(vcs_configuration), optional, hide_usage)]
-        vcs_configuration: Option<VcsConfiguration>,
+        #[bpaf(external(vcs_configuration), map(Box::new), optional, hide_usage)]
+        vcs_configuration: Option<Box<VcsConfiguration>>,
 
         /// Retained for CLI compatibility; standard-input search is not supported.
         #[bpaf(long("stdin-file-path"), argument("PATH"), hide)]

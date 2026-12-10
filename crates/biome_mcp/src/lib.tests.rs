@@ -5,6 +5,7 @@ use biome_service::workspace::{NoopQueryProvider, ServiceNotification};
 use crossbeam::channel::bounded;
 use std::pin::pin;
 use std::task::{Context, Waker};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 fn new_server(tracker: &Arc<ConnectionTracker>) -> BiomeServer {
     let fs = Arc::new(MemoryFileSystem::default());
@@ -79,8 +80,6 @@ async fn the_session_stops_the_daemon_once_it_initialized() {
     let session = tokio::spawn(server.serve(read, write));
 
     let client = ().serve(client_stream).await.expect("client should connect");
-    // The client sends `notifications/initialized` without waiting for an
-    // answer, so a request makes sure the server has handled it.
     client.list_tools(None).await.expect("server should answer");
     assert!(!is_cancelled(&tracker));
 
@@ -105,4 +104,36 @@ async fn a_session_that_never_initialized_does_not_stop_the_daemon() {
     // The session can't start without the client's `initialize` request.
     assert!(session.await.expect("session task should finish").is_err());
     assert!(!is_cancelled(&tracker));
+}
+
+#[tokio::test]
+async fn a_session_that_starts_inline_stops_the_daemon() {
+    let tracker = Arc::new(ConnectionTracker::new(true));
+    let server = new_server(&tracker);
+
+    let (server_stream, client_stream) = tokio::io::duplex(4096);
+    let (read, write) = tokio::io::split(server_stream);
+    let session = tokio::spawn(server.serve(read, write));
+
+    // From protocol version `2026-07-28`, a client may skip `initialize` and
+    // send its protocol version and capabilities with its first request.
+    let (client_read, mut client_write) = tokio::io::split(client_stream);
+    let request = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#;
+    client_write
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut response = String::new();
+    BufReader::new(client_read)
+        .read_line(&mut response)
+        .await
+        .unwrap();
+    assert!(response.contains(r#""tools":[]"#), "{response}");
+
+    drop(client_write);
+    session
+        .await
+        .expect("session task should finish")
+        .expect("session should end cleanly");
+    assert!(is_cancelled(&tracker));
 }

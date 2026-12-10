@@ -928,6 +928,13 @@ impl ServerFactory {
 
     /// Creates a new [ServerConnection] from this factory.
     pub fn create(&self) -> ServerConnection {
+        self.create_with_connection(self.tracker.connect())
+    }
+
+    /// Creates a new [ServerConnection] from this factory, which `connection`
+    /// counts. The daemon counts each connection from the moment it accepts
+    /// it, before it knows the connection's protocol.
+    pub fn create_with_connection(&self, connection: TrackedConnection) -> ServerConnection {
         let workspace = self.workspace.clone();
         let db_state = self.db_state.clone();
 
@@ -935,7 +942,7 @@ impl ServerFactory {
         let lifecycle = Arc::new(SessionLifecycle {
             session_key,
             sessions: self.sessions.clone(),
-            connection: self.tracker.connect(),
+            connection,
             is_disconnected: AtomicBool::new(false),
         });
         let server_lifecycle = lifecycle.clone();

@@ -10,7 +10,7 @@
 
 use biome_lsp::ServerFactory;
 use biome_service::db::DbState;
-use biome_service::{ConnectionTracker, WorkspaceServer};
+use biome_service::{ConnectionTracker, TrackedConnection, WorkspaceServer};
 use camino::{Utf8Path, Utf8PathBuf};
 use serde::{Deserialize, Serialize};
 use std::fmt::{self, Display, Formatter};
@@ -129,7 +129,6 @@ pub(crate) struct Daemon {
     workspace: Arc<WorkspaceServer>,
     #[cfg(feature = "mcp")]
     db_state: Arc<DbState>,
-    #[cfg(feature = "mcp")]
     tracker: Arc<ConnectionTracker>,
 }
 
@@ -151,14 +150,22 @@ impl Daemon {
             workspace,
             #[cfg(feature = "mcp")]
             db_state,
-            #[cfg(feature = "mcp")]
             tracker,
         }
     }
 
+    /// Counts a connection that the daemon accepted.
+    ///
+    /// Call it before the connection's first line arrives: a daemon that stops
+    /// on disconnect must not stop while it waits for that line.
+    pub(crate) fn connect(&self) -> TrackedConnection {
+        self.tracker.connect()
+    }
+
     /// Reads the first line of a connection, and serves the connection with
-    /// the protocol that the line names until it closes.
-    pub(crate) async fn serve<R, W>(&self, read: R, mut write: W)
+    /// the protocol that the line names until it closes. The protocol takes
+    /// over `connection`, the count of the connection from [Self::connect].
+    pub(crate) async fn serve<R, W>(&self, connection: TrackedConnection, read: R, mut write: W)
     where
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
@@ -183,10 +190,13 @@ impl Daemon {
         match FirstLine::parse(&line) {
             FirstLine::LanguageServer => {
                 let read = Cursor::new(line).chain(read);
-                self.language_server.create().accept(read, write).await;
+                self.language_server
+                    .create_with_connection(connection)
+                    .accept(read, write)
+                    .await;
             }
             FirstLine::Mcp(greeting) => {
-                self.serve_mcp(greeting, read, write).await;
+                self.serve_mcp(greeting, connection, read, write).await;
             }
             FirstLine::Refused(reason) => {
                 debug!(reason, "Refused a connection");
@@ -196,8 +206,13 @@ impl Daemon {
     }
 
     #[cfg(feature = "mcp")]
-    async fn serve_mcp<R, W>(&self, greeting: McpGreeting, read: R, mut write: W)
-    where
+    async fn serve_mcp<R, W>(
+        &self,
+        greeting: McpGreeting,
+        connection: TrackedConnection,
+        read: R,
+        mut write: W,
+    ) where
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
@@ -211,7 +226,7 @@ impl Daemon {
             self.workspace.clone(),
             self.db_state.clone(),
             working_directory,
-            self.tracker.connect(),
+            connection,
         );
         if let Err(error) = server.serve(read, write).await {
             debug!(%error, "An MCP session ended with an error");
@@ -219,8 +234,13 @@ impl Daemon {
     }
 
     #[cfg(not(feature = "mcp"))]
-    async fn serve_mcp<R, W>(&self, _greeting: McpGreeting, _read: R, mut write: W)
-    where
+    async fn serve_mcp<R, W>(
+        &self,
+        _greeting: McpGreeting,
+        _connection: TrackedConnection,
+        _read: R,
+        mut write: W,
+    ) where
         W: AsyncWrite + Unpin,
     {
         refuse_mcp(&mut write).await;

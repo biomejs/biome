@@ -37,10 +37,13 @@ fn new_daemon(stop_on_disconnect: bool) -> (Arc<Daemon>, Arc<ConnectionTracker>)
 /// that serves the connection.
 fn connect(daemon: &Arc<Daemon>) -> (DuplexStream, JoinHandle<()>) {
     let (client, server) = duplex(64 * 1024);
+    // As in the daemon's accept loop, the connection is counted before the
+    // task that serves it starts.
+    let connection = daemon.connect();
     let daemon = daemon.clone();
     let task = tokio::spawn(async move {
         let (read, write) = split(server);
-        daemon.serve(read, write).await;
+        daemon.serve(connection, read, write).await;
     });
     (client, task)
 }
@@ -197,6 +200,28 @@ async fn the_daemon_stops_after_the_last_session_of_either_kind() {
     timeout(Duration::from_secs(5), tracker.cancellation().notified())
         .await
         .expect("the daemon should stop once the editor leaves");
+}
+
+#[tokio::test]
+async fn a_connection_keeps_the_daemon_running_before_its_first_line() {
+    let (daemon, tracker) = new_daemon(true);
+    let (stream, first_task) = connect(&daemon);
+    let mut first = Editor::new(stream);
+    first.initialize().await;
+
+    // The second editor connects, but sends nothing before the first leaves.
+    let (stream, second_task) = connect(&daemon);
+    drop(first);
+    first_task.await.unwrap();
+    assert!(!is_cancelled(&tracker));
+
+    let mut second = Editor::new(stream);
+    second.initialize().await;
+    drop(second);
+    second_task.await.unwrap();
+    timeout(Duration::from_secs(5), tracker.cancellation().notified())
+        .await
+        .expect("the daemon should stop once the second editor leaves");
 }
 
 #[tokio::test]

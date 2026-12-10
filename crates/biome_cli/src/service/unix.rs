@@ -1,7 +1,7 @@
 use super::Daemon;
 use crate::logging::LogOptions;
 use biome_package::node_semver::Version;
-use biome_service::WatcherOptions;
+use biome_service::{TrackedConnection, WatcherOptions};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::{
     convert::Infallible,
@@ -338,7 +338,8 @@ pub(crate) async fn run_daemon(daemon: Daemon) -> io::Result<Infallible> {
     loop {
         let (stream, _) = listener.accept().await?;
         let span = tracing::trace_span!("run_server");
-        tokio::spawn(run_server(daemon.clone(), stream).instrument(span.or_current()));
+        let connection = daemon.connect();
+        tokio::spawn(run_server(daemon.clone(), connection, stream).instrument(span.or_current()));
     }
 }
 
@@ -350,9 +351,9 @@ fn bind_socket(path: &Utf8Path) -> io::Result<UnixListener> {
 }
 
 /// Async task driving a single client connection
-async fn run_server(daemon: Arc<Daemon>, stream: UnixStream) {
+async fn run_server(daemon: Arc<Daemon>, connection: TrackedConnection, stream: UnixStream) {
     let (read, write) = stream.into_split();
-    daemon.serve(read, write).await;
+    daemon.serve(connection, read, write).await;
 }
 
 #[cfg(test)]

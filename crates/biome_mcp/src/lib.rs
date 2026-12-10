@@ -10,8 +10,8 @@ use biome_service::{TrackedConnection, WorkspaceServer};
 use camino::{Utf8Path, Utf8PathBuf};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
-use rmcp::service::{NotificationContext, QuitReason};
-use rmcp::{RoleServer, ServerHandler, ServiceExt, tool_handler, tool_router};
+use rmcp::service::QuitReason;
+use rmcp::{ServerHandler, ServiceExt, tool_handler, tool_router};
 use std::io;
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -75,9 +75,16 @@ impl BiomeServer {
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
+        let connection = self.connection.clone();
         let service = ServiceExt::serve(self, (read, write))
             .await
             .map_err(io::Error::other)?;
+        // The session is established once the client either completed the
+        // `initialize` exchange or sent a first request that carries its
+        // protocol version inline, which protocol versions from `2026-07-28`
+        // allow instead of `initialize`. Neither lifecycle needs the client's
+        // `notifications/initialized`.
+        connection.mark_initialized();
         match service.waiting().await.map_err(io::Error::other)? {
             QuitReason::JoinError(error) => Err(io::Error::other(error)),
             // The client closing the connection, or the session being
@@ -93,10 +100,6 @@ impl ServerHandler for BiomeServer {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("biome", biome_configuration::VERSION))
             .with_instructions(INSTRUCTIONS)
-    }
-
-    async fn on_initialized(&self, _context: NotificationContext<RoleServer>) {
-        self.connection.mark_initialized();
     }
 }
 
