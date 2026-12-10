@@ -6,6 +6,7 @@ use crate::utils::member_chain::is_member_call_chain;
 use crate::utils::object::write_member_name;
 use crate::utils::{FormatLiteralStringToken, StringLiteralParentKind, should_hug_type};
 use crate::verbatim::format_suppressed_node;
+use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{CstFormatContext, FormatOptions, VecBuffer, format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
@@ -997,6 +998,15 @@ pub(crate) fn should_break_after_operator(
 ) -> SyntaxResult<bool> {
     if comments.has_leading_own_line_comment(right.syntax())
         && !matches!(right, AnyJsExpression::JsxTagExpression(_))
+    {
+        return Ok(true);
+    }
+
+    // A multiline comment whose lines all start with `*` is re-indented with the value.
+    if comments
+        .leading_comments(right.syntax())
+        .iter()
+        .any(|comment| is_alignable_comment(comment.piece()))
     {
         return Ok(true);
     }
