@@ -122,6 +122,26 @@ impl AnyJsBinaryLikeExpression {
         }
     }
 
+    /// Returns `true` if every right operand of this logical chain, including the operands it
+    /// flattens with, is one that [Self::should_inline_logical_expression] accepts.
+    pub fn is_inline_logical_expression(&self) -> bool {
+        let mut current = self.clone();
+        loop {
+            if !current.should_inline_logical_expression() {
+                return false;
+            }
+            let left = current
+                .left()
+                .ok()
+                .and_then(AnyJsBinaryLikeLeftExpression::into_expression)
+                .and_then(|left| Self::cast(left.into_syntax()));
+            match left {
+                Some(left) if current.can_flatten().unwrap_or(false) => current = left,
+                _ => return true,
+            }
+        }
+    }
+
     /// This function checks whether the chain of logical/binary expressions **should not** be indented
     ///
     /// There are some cases where the indentation is done by the parent, so if the parent is already doing
