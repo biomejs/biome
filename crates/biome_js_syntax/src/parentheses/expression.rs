@@ -583,10 +583,11 @@ impl NeedsParentheses for JsSequenceExpression {
             return false;
         };
         match parent.kind() {
-            // The return and throw argument formatters add the parentheses themselves,
-            // wrapping the sequence in an indented block.
+            // The return, throw, and yield argument formatters add the parentheses
+            // themselves, wrapping the sequence in an indented block.
             JsSyntaxKind::JS_RETURN_STATEMENT
             | JsSyntaxKind::JS_THROW_STATEMENT
+            | JsSyntaxKind::JS_YIELD_ARGUMENT
             // There's a precedence for writing `x++, y++`
             | JsSyntaxKind::JS_FOR_STATEMENT
             // Handled as part of the arrow function formatting

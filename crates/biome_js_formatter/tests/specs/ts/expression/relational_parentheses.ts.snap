@@ -1,0 +1,23 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/relational_parentheses.ts
+---
+
+# Input
+
+```ts
+(a < b) > (c);
+(a < b) > `${c}`;
+a < b < c > d;
+
+```
+
+
+# Formatted
+
+```ts
+(a < b) > c;
+(a < b) > `${c}`;
+(a < b < c) > d;
+
+```
