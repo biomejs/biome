@@ -12,14 +12,15 @@ use biome_formatter::{
 use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
-    JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement,
-    JsExpressionStatement, JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody,
-    JsIdentifierExpression, JsIfStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
-    JsNamedImportSpecifiers, JsParameters, JsSequenceExpression, JsSyntaxKind, JsSyntaxNode,
-    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement,
-    JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType, TsInterfaceDeclaration,
-    TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
+    AnyJsClass, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole,
+    JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement, JsCallArguments,
+    JsCatchClause, JsEmptyStatement, JsExpressionStatement, JsFinallyClause, JsForStatement,
+    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsLanguage,
+    JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
+    JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator,
+    JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText,
+    TsConstructSignatureTypeMember, TsEnumDeclaration, TsFunctionType, TsInterfaceDeclaration,
+    TsMappedType, TsModuleBlock, TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -124,6 +125,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_while_comment)
                 .or_else(handle_try_comment)
                 .or_else(handle_class_comment)
+                .or_else(handle_declaration_body_comment)
                 .or_else(handle_method_comment)
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
@@ -152,6 +154,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_while_comment)
                 .or_else(handle_try_comment)
                 .or_else(handle_class_comment)
+                .or_else(handle_declaration_body_comment)
                 .or_else(handle_method_comment)
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
@@ -183,6 +186,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_call_expression_comment)
                 .or_else(handle_continue_break_comment)
                 .or_else(handle_class_comment)
+                .or_else(handle_declaration_body_comment)
                 .or_else(handle_declare_comment)
                 .or_else(handle_import_named_clause_comments),
         }
@@ -1037,6 +1041,67 @@ fn handle_class_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlaceme
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Moves the comments before the `{` of an enum, namespace, or module into the body,
+/// and keeps the comments of an empty enum inside its braces:
+///
+/// ```typescript
+/// enum E // leads A
+/// { A }
+/// namespace N // leads a
+/// { a }
+/// ```
+fn handle_declaration_body_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    if let Some(declaration) = TsEnumDeclaration::cast_ref(comment.enclosing_node()) {
+        let members = declaration.members();
+        let following_kind = comment.following_token().map(|token| token.kind());
+        return match members.first() {
+            None if following_kind == Some(JsSyntaxKind::R_CURLY)
+                || (following_kind == Some(JsSyntaxKind::L_CURLY)
+                    && !comment.text_position().is_same_line()) =>
+            {
+                CommentPlacement::dangling(declaration.into_syntax(), comment)
+            }
+            Some(Ok(member))
+                if !comment.text_position().is_same_line()
+                    && comment.following_node() == Some(member.syntax()) =>
+            {
+                CommentPlacement::leading(member.into_syntax(), comment)
+            }
+            _ => CommentPlacement::Default(comment),
+        };
+    }
+
+    if comment.text_position().is_same_line()
+        || !matches!(
+            comment.enclosing_node().kind(),
+            JsSyntaxKind::TS_MODULE_DECLARATION
+                | JsSyntaxKind::TS_GLOBAL_DECLARATION
+                | JsSyntaxKind::TS_EXTERNAL_MODULE_DECLARATION
+        )
+    {
+        return CommentPlacement::Default(comment);
+    }
+
+    let Some(block) = comment.following_node().and_then(TsModuleBlock::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let items = block.items();
+    let first_non_empty = items.iter().find(|item| {
+        !matches!(
+            item,
+            AnyJsModuleItem::AnyJsStatement(AnyJsStatement::JsEmptyStatement(_))
+        )
+    });
+
+    match first_non_empty.or_else(|| items.first()) {
+        Some(item) => CommentPlacement::leading(item.into_syntax(), comment),
+        None => CommentPlacement::dangling(block.into_syntax(), comment),
+    }
 }
 
 fn handle_method_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
