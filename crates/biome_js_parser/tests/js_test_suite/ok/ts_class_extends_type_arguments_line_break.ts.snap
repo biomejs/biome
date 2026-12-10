@@ -1,0 +1,380 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```ts
+class A extends B<T>
+{}
+class C extends a.b<T, U>
+{}
+class D extends (B<T>)
+{}
+class E extends B<T>
+  implements I {}
+class F extends B<T> {}
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@0..6 "class" [] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@6..8 "A" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: JsExtendsClause {
+                extends_token: EXTENDS_KW@8..16 "extends" [] [Whitespace(" ")],
+                super_class: JsIdentifierExpression {
+                    name: JsReferenceIdentifier {
+                        value_token: IDENT@16..17 "B" [] [],
+                    },
+                },
+                type_arguments: TsTypeArguments {
+                    l_angle_token: L_ANGLE@17..18 "<" [] [],
+                    ts_type_argument_list: TsTypeArgumentList [
+                        TsReferenceType {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@18..19 "T" [] [],
+                            },
+                            type_arguments: missing (optional),
+                        },
+                    ],
+                    r_angle_token: R_ANGLE@19..20 ">" [] [],
+                },
+            },
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@20..22 "{" [Newline("\n")] [],
+            members: JsClassMemberList [],
+            r_curly_token: R_CURLY@22..23 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@23..30 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@30..32 "C" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: JsExtendsClause {
+                extends_token: EXTENDS_KW@32..40 "extends" [] [Whitespace(" ")],
+                super_class: JsStaticMemberExpression {
+                    object: JsIdentifierExpression {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@40..41 "a" [] [],
+                        },
+                    },
+                    operator_token: DOT@41..42 "." [] [],
+                    member: JsName {
+                        value_token: IDENT@42..43 "b" [] [],
+                    },
+                },
+                type_arguments: TsTypeArguments {
+                    l_angle_token: L_ANGLE@43..44 "<" [] [],
+                    ts_type_argument_list: TsTypeArgumentList [
+                        TsReferenceType {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@44..45 "T" [] [],
+                            },
+                            type_arguments: missing (optional),
+                        },
+                        COMMA@45..47 "," [] [Whitespace(" ")],
+                        TsReferenceType {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@47..48 "U" [] [],
+                            },
+                            type_arguments: missing (optional),
+                        },
+                    ],
+                    r_angle_token: R_ANGLE@48..49 ">" [] [],
+                },
+            },
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@49..51 "{" [Newline("\n")] [],
+            members: JsClassMemberList [],
+            r_curly_token: R_CURLY@51..52 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@52..59 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@59..61 "D" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: JsExtendsClause {
+                extends_token: EXTENDS_KW@61..69 "extends" [] [Whitespace(" ")],
+                super_class: JsParenthesizedExpression {
+                    l_paren_token: L_PAREN@69..70 "(" [] [],
+                    expression: TsInstantiationExpression {
+                        expression: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@70..71 "B" [] [],
+                            },
+                        },
+                        arguments: TsTypeArguments {
+                            l_angle_token: L_ANGLE@71..72 "<" [] [],
+                            ts_type_argument_list: TsTypeArgumentList [
+                                TsReferenceType {
+                                    name: JsReferenceIdentifier {
+                                        value_token: IDENT@72..73 "T" [] [],
+                                    },
+                                    type_arguments: missing (optional),
+                                },
+                            ],
+                            r_angle_token: R_ANGLE@73..74 ">" [] [],
+                        },
+                    },
+                    r_paren_token: R_PAREN@74..75 ")" [] [],
+                },
+                type_arguments: missing (optional),
+            },
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@75..77 "{" [Newline("\n")] [],
+            members: JsClassMemberList [],
+            r_curly_token: R_CURLY@77..78 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@78..85 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@85..87 "E" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: JsExtendsClause {
+                extends_token: EXTENDS_KW@87..95 "extends" [] [Whitespace(" ")],
+                super_class: JsIdentifierExpression {
+                    name: JsReferenceIdentifier {
+                        value_token: IDENT@95..96 "B" [] [],
+                    },
+                },
+                type_arguments: TsTypeArguments {
+                    l_angle_token: L_ANGLE@96..97 "<" [] [],
+                    ts_type_argument_list: TsTypeArgumentList [
+                        TsReferenceType {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@97..98 "T" [] [],
+                            },
+                            type_arguments: missing (optional),
+                        },
+                    ],
+                    r_angle_token: R_ANGLE@98..99 ">" [] [],
+                },
+            },
+            implements_clause: TsImplementsClause {
+                implements_token: IMPLEMENTS_KW@99..113 "implements" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                types: TsTypeList [
+                    TsReferenceType {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@113..115 "I" [] [Whitespace(" ")],
+                        },
+                        type_arguments: missing (optional),
+                    },
+                ],
+            },
+            l_curly_token: L_CURLY@115..116 "{" [] [],
+            members: JsClassMemberList [],
+            r_curly_token: R_CURLY@116..117 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@117..124 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@124..126 "F" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: JsExtendsClause {
+                extends_token: EXTENDS_KW@126..134 "extends" [] [Whitespace(" ")],
+                super_class: JsIdentifierExpression {
+                    name: JsReferenceIdentifier {
+                        value_token: IDENT@134..135 "B" [] [],
+                    },
+                },
+                type_arguments: TsTypeArguments {
+                    l_angle_token: L_ANGLE@135..136 "<" [] [],
+                    ts_type_argument_list: TsTypeArgumentList [
+                        TsReferenceType {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@136..137 "T" [] [],
+                            },
+                            type_arguments: missing (optional),
+                        },
+                    ],
+                    r_angle_token: R_ANGLE@137..139 ">" [] [Whitespace(" ")],
+                },
+            },
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@139..140 "{" [] [],
+            members: JsClassMemberList [],
+            r_curly_token: R_CURLY@140..141 "}" [] [],
+        },
+    ],
+    eof_token: EOF@141..142 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..142
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..141
+    0: JS_CLASS_DECLARATION@0..23
+      0: JS_DECORATOR_LIST@0..0
+      1: (empty)
+      2: CLASS_KW@0..6 "class" [] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@6..8
+        0: IDENT@6..8 "A" [] [Whitespace(" ")]
+      4: (empty)
+      5: JS_EXTENDS_CLAUSE@8..20
+        0: EXTENDS_KW@8..16 "extends" [] [Whitespace(" ")]
+        1: JS_IDENTIFIER_EXPRESSION@16..17
+          0: JS_REFERENCE_IDENTIFIER@16..17
+            0: IDENT@16..17 "B" [] []
+        2: TS_TYPE_ARGUMENTS@17..20
+          0: L_ANGLE@17..18 "<" [] []
+          1: TS_TYPE_ARGUMENT_LIST@18..19
+            0: TS_REFERENCE_TYPE@18..19
+              0: JS_REFERENCE_IDENTIFIER@18..19
+                0: IDENT@18..19 "T" [] []
+              1: (empty)
+          2: R_ANGLE@19..20 ">" [] []
+      6: (empty)
+      7: L_CURLY@20..22 "{" [Newline("\n")] []
+      8: JS_CLASS_MEMBER_LIST@22..22
+      9: R_CURLY@22..23 "}" [] []
+    1: JS_CLASS_DECLARATION@23..52
+      0: JS_DECORATOR_LIST@23..23
+      1: (empty)
+      2: CLASS_KW@23..30 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@30..32
+        0: IDENT@30..32 "C" [] [Whitespace(" ")]
+      4: (empty)
+      5: JS_EXTENDS_CLAUSE@32..49
+        0: EXTENDS_KW@32..40 "extends" [] [Whitespace(" ")]
+        1: JS_STATIC_MEMBER_EXPRESSION@40..43
+          0: JS_IDENTIFIER_EXPRESSION@40..41
+            0: JS_REFERENCE_IDENTIFIER@40..41
+              0: IDENT@40..41 "a" [] []
+          1: DOT@41..42 "." [] []
+          2: JS_NAME@42..43
+            0: IDENT@42..43 "b" [] []
+        2: TS_TYPE_ARGUMENTS@43..49
+          0: L_ANGLE@43..44 "<" [] []
+          1: TS_TYPE_ARGUMENT_LIST@44..48
+            0: TS_REFERENCE_TYPE@44..45
+              0: JS_REFERENCE_IDENTIFIER@44..45
+                0: IDENT@44..45 "T" [] []
+              1: (empty)
+            1: COMMA@45..47 "," [] [Whitespace(" ")]
+            2: TS_REFERENCE_TYPE@47..48
+              0: JS_REFERENCE_IDENTIFIER@47..48
+                0: IDENT@47..48 "U" [] []
+              1: (empty)
+          2: R_ANGLE@48..49 ">" [] []
+      6: (empty)
+      7: L_CURLY@49..51 "{" [Newline("\n")] []
+      8: JS_CLASS_MEMBER_LIST@51..51
+      9: R_CURLY@51..52 "}" [] []
+    2: JS_CLASS_DECLARATION@52..78
+      0: JS_DECORATOR_LIST@52..52
+      1: (empty)
+      2: CLASS_KW@52..59 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@59..61
+        0: IDENT@59..61 "D" [] [Whitespace(" ")]
+      4: (empty)
+      5: JS_EXTENDS_CLAUSE@61..75
+        0: EXTENDS_KW@61..69 "extends" [] [Whitespace(" ")]
+        1: JS_PARENTHESIZED_EXPRESSION@69..75
+          0: L_PAREN@69..70 "(" [] []
+          1: TS_INSTANTIATION_EXPRESSION@70..74
+            0: JS_IDENTIFIER_EXPRESSION@70..71
+              0: JS_REFERENCE_IDENTIFIER@70..71
+                0: IDENT@70..71 "B" [] []
+            1: TS_TYPE_ARGUMENTS@71..74
+              0: L_ANGLE@71..72 "<" [] []
+              1: TS_TYPE_ARGUMENT_LIST@72..73
+                0: TS_REFERENCE_TYPE@72..73
+                  0: JS_REFERENCE_IDENTIFIER@72..73
+                    0: IDENT@72..73 "T" [] []
+                  1: (empty)
+              2: R_ANGLE@73..74 ">" [] []
+          2: R_PAREN@74..75 ")" [] []
+        2: (empty)
+      6: (empty)
+      7: L_CURLY@75..77 "{" [Newline("\n")] []
+      8: JS_CLASS_MEMBER_LIST@77..77
+      9: R_CURLY@77..78 "}" [] []
+    3: JS_CLASS_DECLARATION@78..117
+      0: JS_DECORATOR_LIST@78..78
+      1: (empty)
+      2: CLASS_KW@78..85 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@85..87
+        0: IDENT@85..87 "E" [] [Whitespace(" ")]
+      4: (empty)
+      5: JS_EXTENDS_CLAUSE@87..99
+        0: EXTENDS_KW@87..95 "extends" [] [Whitespace(" ")]
+        1: JS_IDENTIFIER_EXPRESSION@95..96
+          0: JS_REFERENCE_IDENTIFIER@95..96
+            0: IDENT@95..96 "B" [] []
+        2: TS_TYPE_ARGUMENTS@96..99
+          0: L_ANGLE@96..97 "<" [] []
+          1: TS_TYPE_ARGUMENT_LIST@97..98
+            0: TS_REFERENCE_TYPE@97..98
+              0: JS_REFERENCE_IDENTIFIER@97..98
+                0: IDENT@97..98 "T" [] []
+              1: (empty)
+          2: R_ANGLE@98..99 ">" [] []
+      6: TS_IMPLEMENTS_CLAUSE@99..115
+        0: IMPLEMENTS_KW@99..113 "implements" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+        1: TS_TYPE_LIST@113..115
+          0: TS_REFERENCE_TYPE@113..115
+            0: JS_REFERENCE_IDENTIFIER@113..115
+              0: IDENT@113..115 "I" [] [Whitespace(" ")]
+            1: (empty)
+      7: L_CURLY@115..116 "{" [] []
+      8: JS_CLASS_MEMBER_LIST@116..116
+      9: R_CURLY@116..117 "}" [] []
+    4: JS_CLASS_DECLARATION@117..141
+      0: JS_DECORATOR_LIST@117..117
+      1: (empty)
+      2: CLASS_KW@117..124 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@124..126
+        0: IDENT@124..126 "F" [] [Whitespace(" ")]
+      4: (empty)
+      5: JS_EXTENDS_CLAUSE@126..139
+        0: EXTENDS_KW@126..134 "extends" [] [Whitespace(" ")]
+        1: JS_IDENTIFIER_EXPRESSION@134..135
+          0: JS_REFERENCE_IDENTIFIER@134..135
+            0: IDENT@134..135 "B" [] []
+        2: TS_TYPE_ARGUMENTS@135..139
+          0: L_ANGLE@135..136 "<" [] []
+          1: TS_TYPE_ARGUMENT_LIST@136..137
+            0: TS_REFERENCE_TYPE@136..137
+              0: JS_REFERENCE_IDENTIFIER@136..137
+                0: IDENT@136..137 "T" [] []
+              1: (empty)
+          2: R_ANGLE@137..139 ">" [] [Whitespace(" ")]
+      6: (empty)
+      7: L_CURLY@139..140 "{" [] []
+      8: JS_CLASS_MEMBER_LIST@140..140
+      9: R_CURLY@140..141 "}" [] []
+  4: EOF@141..142 "" [Newline("\n")] []
+
+```

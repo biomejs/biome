@@ -1,0 +1,19 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/instantiation_expression_export_default_function.ts
+---
+
+# Input
+
+```ts
+export default (function () {}).x<string>;
+
+```
+
+
+# Formatted
+
+```ts
+export default (function () {}.x<string>);
+
+```

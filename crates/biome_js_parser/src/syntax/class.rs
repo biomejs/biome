@@ -308,16 +308,24 @@ fn parse_extends_clause(p: &mut JsParser) -> ParsedSyntax {
     let extends_end = p.cur_range().end();
     p.expect(T![extends]);
 
-    if parse_extends_expression(p).is_absent() {
-        p.error(p.err_builder("'extends' list cannot be empty.", extends_end..extends_end))
-    } else {
-        TypeScript
-            .parse_exclusive_syntax(
-                p,
-                |p| parse_ts_type_arguments(p, TypeContext::default()),
-                |p, arguments| ts_only_syntax_error(p, "type arguments", arguments.range(p)),
-            )
-            .ok();
+    match parse_extends_expression(p) {
+        Absent => {
+            p.error(p.err_builder("'extends' list cannot be empty.", extends_end..extends_end))
+        }
+        // `extends B<T>` followed by a line break parses `B<T>` as an instantiation expression.
+        // Like TypeScript, read it as the class `B` with type arguments.
+        Present(expression) if expression.kind(p) == TS_INSTANTIATION_EXPRESSION => {
+            expression.undo_completion(p).abandon(p);
+        }
+        Present(_) => {
+            TypeScript
+                .parse_exclusive_syntax(
+                    p,
+                    |p| parse_ts_type_arguments(p, TypeContext::default()),
+                    |p, arguments| ts_only_syntax_error(p, "type arguments", arguments.range(p)),
+                )
+                .ok();
+        }
     }
 
     while p.at(T![,]) {
