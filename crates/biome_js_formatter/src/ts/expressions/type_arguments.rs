@@ -72,31 +72,25 @@ impl FormatNodeRule<TsTypeArguments> for FormatTsTypeArguments {
             _ => false,
         };
 
-        let should_inline = !is_arrow_function_variables
-            && (ts_type_argument_list.len() == 0 || first_argument_can_be_hugged_or_is_null_type);
+        // A line comment, or a comment followed by a line break, can't stay inside `<>` on one line.
+        let has_breaking_comment = ts_type_argument_list.iter().flatten().any(|argument| {
+            let comments = f.comments().leading_trailing_comments(argument.syntax());
+            let mut has_line_comment = false;
+            let mut last_comment = None;
+            for comment in comments {
+                has_line_comment |= comment.kind().is_line();
+                last_comment = Some(comment);
+            }
+            has_line_comment || last_comment.is_some_and(|comment| comment.lines_after() > 0)
+        });
 
-        let first_argument_has_leading_line_comment =
-            ts_type_argument_list.first().is_some_and(|first_argument| {
-                first_argument.is_ok_and(|argument| {
-                    f.comments()
-                        .leading_comments(argument.syntax())
-                        .iter()
-                        .any(|comment| comment.kind().is_line() || comment.lines_before() > 0)
-                })
-            });
+        let should_inline = !is_arrow_function_variables
+            && !has_breaking_comment
+            && (ts_type_argument_list.len() == 0 || first_argument_can_be_hugged_or_is_null_type);
 
         let delimiter_spacing = f.options().delimiter_spacing().value();
 
-        if first_argument_has_leading_line_comment {
-            write!(
-                f,
-                [group(&format_args![
-                    l_angle_token.format(),
-                    block_indent(&ts_type_argument_list.format()),
-                    r_angle_token.format()
-                ])]
-            )
-        } else if should_inline {
+        if should_inline {
             if delimiter_spacing {
                 write!(
                     f,
