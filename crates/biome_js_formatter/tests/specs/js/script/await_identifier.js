@@ -5,3 +5,14 @@ function f() {
   x = await(a);
   await (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa && bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb || cccccc);
 }
+function g() {
+  new await(a);
+  new await.b();
+  await`x`;
+  await + 1;
+  await++;
+  await
+  ++x;
+  await = 1;
+  x = await++;
+}

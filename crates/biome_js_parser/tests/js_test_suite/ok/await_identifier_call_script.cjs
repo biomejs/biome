@@ -6,3 +6,10 @@ function f() {
   await?.b;
 }
 await(a);
+function g() {
+  await`x`;
+  await + 1;
+  await++;
+  await
+  ++x;
+}

@@ -14,6 +14,13 @@ function f() {
   await?.b;
 }
 await(a);
+function g() {
+  await`x`;
+  await + 1;
+  await++;
+  await
+  ++x;
+}
 
 ```
 
@@ -138,19 +145,99 @@ JsScript {
             },
             semicolon_token: SEMICOLON@82..83 ";" [] [],
         },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@83..93 "function" [Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@93..94 "g" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@94..95 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@95..97 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@97..98 "{" [] [],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsTemplateExpression {
+                            tag: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@98..106 "await" [Newline("\n"), Whitespace("  ")] [],
+                                },
+                            },
+                            type_arguments: missing (optional),
+                            l_tick_token: BACKTICK@106..107 "`" [] [],
+                            elements: JsTemplateElementList [
+                                JsTemplateChunkElement {
+                                    template_chunk_token: TEMPLATE_CHUNK@107..108 "x" [] [],
+                                },
+                            ],
+                            r_tick_token: BACKTICK@108..109 "`" [] [],
+                        },
+                        semicolon_token: SEMICOLON@109..110 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsBinaryExpression {
+                            left: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@110..119 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                                },
+                            },
+                            operator_token: PLUS@119..121 "+" [] [Whitespace(" ")],
+                            right: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@121..122 "1" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@122..123 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsPostUpdateExpression {
+                            operand: JsIdentifierAssignment {
+                                name_token: IDENT@123..131 "await" [Newline("\n"), Whitespace("  ")] [],
+                            },
+                            operator_token: PLUS2@131..133 "++" [] [],
+                        },
+                        semicolon_token: SEMICOLON@133..134 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@134..142 "await" [Newline("\n"), Whitespace("  ")] [],
+                            },
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                    JsExpressionStatement {
+                        expression: JsPreUpdateExpression {
+                            operator_token: PLUS2@142..147 "++" [Newline("\n"), Whitespace("  ")] [],
+                            operand: JsIdentifierAssignment {
+                                name_token: IDENT@147..148 "x" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@148..149 ";" [] [],
+                    },
+                ],
+                r_curly_token: R_CURLY@149..151 "}" [Newline("\n")] [],
+            },
+        },
     ],
-    eof_token: EOF@83..84 "" [Newline("\n")] [],
+    eof_token: EOF@151..152 "" [Newline("\n")] [],
 }
 ```
 
 ## CST
 
 ```
-0: JS_SCRIPT@0..84
+0: JS_SCRIPT@0..152
   0: (empty)
   1: (empty)
   2: JS_DIRECTIVE_LIST@0..0
-  3: JS_STATEMENT_LIST@0..83
+  3: JS_STATEMENT_LIST@0..151
     0: JS_FUNCTION_DECLARATION@0..73
       0: (empty)
       1: FUNCTION_KW@0..19 "function" [Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")]
@@ -227,6 +314,61 @@ JsScript {
                 0: IDENT@80..81 "a" [] []
           2: R_PAREN@81..82 ")" [] []
       1: SEMICOLON@82..83 ";" [] []
-  4: EOF@83..84 "" [Newline("\n")] []
+    2: JS_FUNCTION_DECLARATION@83..151
+      0: (empty)
+      1: FUNCTION_KW@83..93 "function" [Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@93..94
+        0: IDENT@93..94 "g" [] []
+      4: (empty)
+      5: JS_PARAMETERS@94..97
+        0: L_PAREN@94..95 "(" [] []
+        1: JS_PARAMETER_LIST@95..95
+        2: R_PAREN@95..97 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@97..151
+        0: L_CURLY@97..98 "{" [] []
+        1: JS_DIRECTIVE_LIST@98..98
+        2: JS_STATEMENT_LIST@98..149
+          0: JS_EXPRESSION_STATEMENT@98..110
+            0: JS_TEMPLATE_EXPRESSION@98..109
+              0: JS_IDENTIFIER_EXPRESSION@98..106
+                0: JS_REFERENCE_IDENTIFIER@98..106
+                  0: IDENT@98..106 "await" [Newline("\n"), Whitespace("  ")] []
+              1: (empty)
+              2: BACKTICK@106..107 "`" [] []
+              3: JS_TEMPLATE_ELEMENT_LIST@107..108
+                0: JS_TEMPLATE_CHUNK_ELEMENT@107..108
+                  0: TEMPLATE_CHUNK@107..108 "x" [] []
+              4: BACKTICK@108..109 "`" [] []
+            1: SEMICOLON@109..110 ";" [] []
+          1: JS_EXPRESSION_STATEMENT@110..123
+            0: JS_BINARY_EXPRESSION@110..122
+              0: JS_IDENTIFIER_EXPRESSION@110..119
+                0: JS_REFERENCE_IDENTIFIER@110..119
+                  0: IDENT@110..119 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: PLUS@119..121 "+" [] [Whitespace(" ")]
+              2: JS_NUMBER_LITERAL_EXPRESSION@121..122
+                0: JS_NUMBER_LITERAL@121..122 "1" [] []
+            1: SEMICOLON@122..123 ";" [] []
+          2: JS_EXPRESSION_STATEMENT@123..134
+            0: JS_POST_UPDATE_EXPRESSION@123..133
+              0: JS_IDENTIFIER_ASSIGNMENT@123..131
+                0: IDENT@123..131 "await" [Newline("\n"), Whitespace("  ")] []
+              1: PLUS2@131..133 "++" [] []
+            1: SEMICOLON@133..134 ";" [] []
+          3: JS_EXPRESSION_STATEMENT@134..142
+            0: JS_IDENTIFIER_EXPRESSION@134..142
+              0: JS_REFERENCE_IDENTIFIER@134..142
+                0: IDENT@134..142 "await" [Newline("\n"), Whitespace("  ")] []
+            1: (empty)
+          4: JS_EXPRESSION_STATEMENT@142..149
+            0: JS_PRE_UPDATE_EXPRESSION@142..148
+              0: PLUS2@142..147 "++" [Newline("\n"), Whitespace("  ")] []
+              1: JS_IDENTIFIER_ASSIGNMENT@147..148
+                0: IDENT@147..148 "x" [] []
+            1: SEMICOLON@148..149 ";" [] []
+        3: R_CURLY@149..151 "}" [Newline("\n")] []
+  4: EOF@151..152 "" [Newline("\n")] []
 
 ```
