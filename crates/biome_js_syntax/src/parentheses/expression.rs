@@ -1098,7 +1098,8 @@ pub(crate) fn is_first_in_statement(node: &JsSyntaxNode, mode: FirstInStatementM
             | JsSyntaxKind::JS_POST_UPDATE_EXPRESSION
             | JsSyntaxKind::TS_AS_EXPRESSION
             | JsSyntaxKind::TS_SATISFIES_EXPRESSION
-            | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION => parent,
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_ASSIGNMENT => parent,
             JsSyntaxKind::JS_SEQUENCE_EXPRESSION => {
                 let expr = JsSequenceExpression::unwrap_cast(parent);
                 let is_left = expr
