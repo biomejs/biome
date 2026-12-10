@@ -5,7 +5,7 @@ x = (a + make<T>) - y;
 x = (typeof make<T>) + y;
 x = (<any>(make<T>)) + y;
 
-// Other operators parse fine after the type arguments.
+// These parse without the parentheses, but keep them like the operands above.
 x = (make<T>) * y;
 x = (make<T>) <= y;
 x = (make<T>) === y;
