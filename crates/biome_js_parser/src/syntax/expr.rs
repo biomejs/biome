@@ -1506,6 +1506,15 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
     const UNARY_SINGLE: TokenSet<JsSyntaxKind> =
         token_set![T![delete], T![void], T![typeof], T![+], T![-], T![~], T![!]];
 
+    // Outside async functions in a script, `await` is an identifier, so `await (a)` is a call.
+    if p.at(T![await])
+        && !p.state().in_async()
+        && !p.source_type().is_module()
+        && matches!(p.nth(1), T!['('] | T!['['] | T![.] | T![?.])
+    {
+        return parse_postfix_expr(p, context);
+    }
+
     if p.at(T![await]) {
         let m = p.start();
         let checkpoint = p.checkpoint();
