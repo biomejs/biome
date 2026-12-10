@@ -6,9 +6,10 @@
 
 use crate::{
     AnyJsExpression, AnyJsInProperty, JsArrowFunctionExpression, JsBinaryExpression,
-    JsBinaryOperator, JsDoWhileStatement, JsIfStatement, JsInExpression, JsInstanceofExpression,
-    JsLogicalExpression, JsLogicalOperator, JsPrivateName, JsSwitchStatement, JsSyntaxKind,
-    JsSyntaxNode, JsSyntaxToken, JsWhileStatement, OperatorPrecedence,
+    JsBinaryOperator, JsCallArgumentList, JsCallExpression, JsDoWhileStatement, JsIfStatement,
+    JsInExpression, JsInstanceofExpression, JsLogicalExpression, JsLogicalOperator, JsPrivateName,
+    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsWhileStatement,
+    OperatorPrecedence,
 };
 
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, declare_node_union};
@@ -159,6 +160,21 @@ impl AnyJsBinaryLikeExpression {
                 JsArrowFunctionExpression::unwrap_cast(parent)
                     .body()
                     .is_ok_and(|body| body.syntax() == self.syntax())
+            }
+            // `Boolean(a && b)`
+            JsSyntaxKind::JS_CALL_ARGUMENT_LIST => {
+                JsCallArgumentList::unwrap_cast(parent.clone()).len() == 1
+                    && parent
+                        .grand_parent()
+                        .and_then(JsCallExpression::cast)
+                        .is_some_and(|call| {
+                            call.optional_chain_token().is_none()
+                                && call.callee().is_ok_and(|callee| {
+                                    callee
+                                        .as_js_reference_identifier()
+                                        .is_some_and(|name| name.has_name("Boolean"))
+                                })
+                        })
             }
             JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => {
                 parent.parent().is_some_and(|grand_parent| {
