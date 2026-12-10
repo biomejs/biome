@@ -1,3 +1,4 @@
+use crate::comments::FormatJsLeadingComment;
 use crate::context::trailing_commas::FormatTrailingCommas;
 use crate::js::bindings::parameters::has_only_simple_parameters;
 use crate::js::expressions::call_arguments::GroupedCallArgumentLayout;
@@ -6,7 +7,8 @@ use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
 
 use biome_formatter::{
-    CstFormatContext, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args, write,
+    CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args,
+    write,
 };
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
@@ -341,11 +343,36 @@ fn format_signature(
         }
 
         if f.comments().has_dangling_comments(arrow.syntax()) {
-            write!(f, [space(), format_dangling_comments(arrow.syntax())])?;
+            write!(f, [space(), FormatCommentsBeforeArrow { arrow }])?;
         }
 
         Ok(())
     })
+}
+
+/// Formats the comments between an arrow function's signature and its `=>` on one line,
+/// keeping comments that touch in the source without a space between them.
+struct FormatCommentsBeforeArrow<'a> {
+    arrow: &'a JsArrowFunctionExpression,
+}
+
+impl Format<JsFormatContext> for FormatCommentsBeforeArrow<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let comments = f.context().comments().clone();
+        let mut previous_end = None;
+
+        for comment in comments.dangling_comments(self.arrow.syntax()) {
+            let range = comment.piece().text_range();
+            if previous_end.is_some_and(|end| end != range.start()) {
+                write!(f, [space()])?;
+            }
+            write!(f, [FormatRefWithRule::new(comment, FormatJsLeadingComment)])?;
+            comment.mark_formatted();
+            previous_end = Some(range.end());
+        }
+
+        Ok(())
+    }
 }
 
 /// Returns a `true` result if the arrow function contains any elements which

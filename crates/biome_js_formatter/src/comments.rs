@@ -14,10 +14,10 @@ use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
     JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause,
-    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierBinding, JsIdentifierExpression,
-    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSyntaxKind, JsSyntaxNode,
-    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText,
-    TsFunctionType, TsInterfaceDeclaration, TsMappedType,
+    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement,
+    JsLanguage, JsNamedImportSpecifiers, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression,
+    JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText, TsFunctionType,
+    TsInterfaceDeclaration, TsMappedType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -107,6 +107,7 @@ impl CommentStyle for JsCommentStyle {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
+                .or_else(handle_getter_parens_comment)
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
                 .or_else(handle_function_comment)
@@ -131,6 +132,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
+                .or_else(handle_getter_parens_comment)
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -151,6 +153,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
+                .or_else(handle_getter_parens_comment)
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -228,7 +231,7 @@ fn handle_typecast_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlac
     }
 }
 
-/// Move the arrow function's comment to the same position as the prettier
+/// Makes comments after `=>` leading comments of the body.
 fn handle_after_arrow_fat_arrow_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
@@ -238,56 +241,18 @@ fn handle_after_arrow_fat_arrow_comment(
         }
         return CommentPlacement::Default(comment);
     }
-    if JsArrowFunctionExpression::can_cast(comment.enclosing_node().kind()) {
-        // input
-        // ```javascript
-        // num => // comment
-        // c;
-        // ```
-        // output
-        // ```javascript
-        //(
-        //   num, // comment
-        // ) => c;
-        // ```
-        if let Some(js_ident_binding) = comment
-            .preceding_node()
-            .and_then(JsIdentifierBinding::cast_ref)
-        {
-            return CommentPlacement::trailing(js_ident_binding.into_syntax(), comment);
-        }
-        // input
-        // ```javascript
-        // (num1,num2) => // comment
-        // c;
-        // ```
-        // output
-        // ```javascript
-        // (
-        //     num1,
-        //     num2, // comment
-        //  ) => c;
-        // ```
-        if let Some(js_parameters) = comment.preceding_node().and_then(JsParameters::cast_ref)
-            && let Some(Ok(last)) = js_parameters.items().last()
-        {
-            return CommentPlacement::trailing(last.into_syntax(), comment);
+
+    if let Some(arrow) = JsArrowFunctionExpression::cast_ref(comment.enclosing_node())
+        && let Ok(fat_arrow) = arrow.fat_arrow_token()
+        && comment.piece().text_range().start() >= fat_arrow.text_trimmed_range().end()
+        && let Some(following) = comment.following_node()
+    {
+        return match JsFunctionBody::cast_ref(following) {
+            Some(body) => place_function_body_comment(body, comment),
+            None => CommentPlacement::leading(following.clone(), comment),
         };
-        // input
-        // ```javascript
-        // () => // comment
-        // c;
-        // ```
-        // output
-        // ```javascript
-        // () =>
-        // // comment
-        // c;
-        // ```
-        if let Some(following_node) = comment.following_node() {
-            return CommentPlacement::leading(following_node.clone(), comment);
-        }
     }
+
     CommentPlacement::Default(comment)
 }
 
@@ -330,6 +295,29 @@ fn handle_template_tag_comment(
         && template.l_tick_token().ok().as_ref() == comment.following_token()
     {
         CommentPlacement::dangling(template.into_syntax(), comment)
+    } else {
+        CommentPlacement::Default(comment)
+    }
+}
+
+/// Makes comments inside a getter's `()` dangling comments of the getter.
+fn handle_getter_parens_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let is_getter = matches!(
+        comment.enclosing_node().kind(),
+        JsSyntaxKind::JS_GETTER_CLASS_MEMBER
+            | JsSyntaxKind::JS_GETTER_OBJECT_MEMBER
+            | JsSyntaxKind::TS_GETTER_SIGNATURE_CLASS_MEMBER
+            | JsSyntaxKind::TS_GETTER_SIGNATURE_TYPE_MEMBER
+    );
+
+    if is_getter
+        && comment
+            .following_token()
+            .is_some_and(|token| token.kind() == JsSyntaxKind::R_PAREN)
+    {
+        CommentPlacement::dangling(comment.enclosing_node().clone(), comment)
     } else {
         CommentPlacement::Default(comment)
     }
@@ -663,19 +651,7 @@ fn handle_method_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacem
     if let Some(following) = comment.following_node()
         && let Some(body) = JsFunctionBody::cast_ref(following)
     {
-        if let Some(directive) = body.directives().first() {
-            return CommentPlacement::leading(directive.into_syntax(), comment);
-        }
-
-        let first_non_empty = body
-            .statements()
-            .iter()
-            .find(|statement| !matches!(statement, AnyJsStatement::JsEmptyStatement(_)));
-
-        return match first_non_empty {
-            None => CommentPlacement::dangling(body.into_syntax(), comment),
-            Some(statement) => CommentPlacement::leading(statement.into_syntax(), comment),
-        };
+        return place_function_body_comment(body, comment);
     }
 
     CommentPlacement::Default(comment)
@@ -1550,6 +1526,27 @@ fn place_leading_statement_comment(
     match statement {
         AnyJsStatement::JsBlockStatement(block) => place_block_statement_comment(block, comment),
         statement => CommentPlacement::leading(statement.into_syntax(), comment),
+    }
+}
+
+/// Makes `comment` a leading comment of the body's first directive or statement,
+/// or a dangling comment of an empty body.
+fn place_function_body_comment(
+    body: JsFunctionBody,
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    if let Some(directive) = body.directives().first() {
+        return CommentPlacement::leading(directive.into_syntax(), comment);
+    }
+
+    let first_non_empty = body
+        .statements()
+        .iter()
+        .find(|statement| !matches!(statement, AnyJsStatement::JsEmptyStatement(_)));
+
+    match first_non_empty {
+        None => CommentPlacement::dangling(body.into_syntax(), comment),
+        Some(statement) => CommentPlacement::leading(statement.into_syntax(), comment),
     }
 }
 

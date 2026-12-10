@@ -1,0 +1,45 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/declaration/getter_parens_comments.ts
+---
+
+# Input
+
+```ts
+interface A {
+  get a(/* comment */): string;
+  get b(
+    // comment
+  ): string;
+}
+
+declare class B {
+  get a(/* comment */): string;
+}
+
+object = { get a(/* comment */): string { return "" } };
+
+```
+
+
+# Formatted
+
+```ts
+interface A {
+	get a(/* comment */): string;
+	get b(
+		// comment
+	): string;
+}
+
+declare class B {
+	get a(/* comment */): string;
+}
+
+object = {
+	get a(/* comment */): string {
+		return "";
+	},
+};
+
+```
