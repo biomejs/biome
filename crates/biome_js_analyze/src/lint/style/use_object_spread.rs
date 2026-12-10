@@ -1,4 +1,5 @@
 use crate::JsRuleAction;
+use crate::ast_utils::starts_unterminated_statement;
 use crate::services::semantic::Semantic;
 use biome_analyze::{
     FixKind, Rule, RuleAction, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
@@ -163,6 +164,13 @@ impl Rule for UseObjectSpread {
                 }
             }
         }
+        let call = AnyJsExpression::JsCallExpression(ctx.query().clone());
+        // The replacement starts with `(`, which would continue the previous statement
+        // when it isn't terminated by a semicolon. See the ASI hazard in #13382.
+        if starts_unterminated_statement(&call) {
+            return None;
+        }
+
         let mut mutation = ctx.root().begin();
         // Building the final object expression.
         // Formatter should be able to remove unnecessary trailing comma depending on configuration.
@@ -173,7 +181,7 @@ impl Rule for UseObjectSpread {
         );
 
         mutation.replace_node(
-            AnyJsExpression::JsCallExpression(ctx.query().clone()),
+            call,
             // Wrap into parens in case we are in a statement expression or arrow function body.
             // Formatter should be able to remove unnecessary parens.
             AnyJsExpression::JsParenthesizedExpression(make::js_parenthesized_expression(

@@ -1,0 +1,60 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalidStatementStart.js
+---
+# Input
+```js
+/* should generate diagnostics */
+const f = (x) => x
+const result = f
+Object.assign({}, { a: 1 });
+
+if (result) {
+    Object.assign({}, { b: 2 })
+}
+
+```
+
+# Diagnostics
+```
+invalidStatementStart.js:4:1 lint/style/useObjectSpread ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    2 │ const f = (x) => x
+    3 │ const result = f
+  > 4 │ Object.assign({}, { a: 1 });
+      │ ^^^^^^^^^^^^^
+    5 │ 
+    6 │ if (result) {
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+
+```
+
+```
+invalidStatementStart.js:7:5 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    6 │ if (result) {
+  > 7 │     Object.assign({}, { b: 2 })
+      │     ^^^^^^^^^^^^^
+    8 │ }
+    9 │ 
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    5 5 │   
+    6 6 │   if (result) {
+    7   │ - ····Object.assign({},·{·b:·2·})
+      7 │ + ····({b:·2·,})
+    8 8 │   }
+    9 9 │   
+  
+
+```
