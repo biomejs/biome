@@ -1,7 +1,7 @@
 use crate::comments::is_type_comment;
 use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType,
+    AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType, JsCallExpression,
     JsComputedMemberAssignment, JsLanguage, JsLogicalExpression, JsNewExpression,
     JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsSyntaxTrivia,
     JsTemplateExpression, misc_ext::AnyJsParenthesized,
@@ -191,6 +191,7 @@ impl JsFormatSyntaxRewriter {
                     || prev_token.is_some_and(|prev_token| has_type_cast_comment_or_skipped(&prev_token.trailing_trivia()))
                     || r_paren.leading_trivia().has_skipped()
                     || optional_chain_needs_parens(&parenthesized, &inner)
+                    || is_commented_function_callee(&parenthesized, &inner)
                 {
                     return RewriteSignal::Descend;
                 } else {
@@ -518,6 +519,48 @@ fn optional_chain_needs_parens(parenthesized: &AnyJsParenthesized, inner: &JsSyn
         chain_element = ancestor;
     }
     false
+}
+
+/// Returns `true` if `parenthesized` wraps a function or arrow function that is the callee of a call
+/// or the tag of a template, with comments inside the parentheses. Keeping the parentheses keeps
+/// the comments inside them:
+///
+/// ```javascript
+/// (
+///   // comment
+///   function () {}
+/// )();
+/// ```
+fn is_commented_function_callee(parenthesized: &AnyJsParenthesized, inner: &JsSyntaxNode) -> bool {
+    if !matches!(
+        inner.kind(),
+        JsSyntaxKind::JS_FUNCTION_EXPRESSION | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+    ) {
+        return false;
+    }
+
+    let parenthesized = parenthesized.syntax();
+    let is_parenthesized = |expression: AnyJsExpression| expression.syntax() == parenthesized;
+    let is_callee = parenthesized.parent().is_some_and(|parent| {
+        JsCallExpression::cast_ref(&parent)
+            .is_some_and(|call| call.callee().is_ok_and(is_parenthesized))
+            || JsTemplateExpression::cast_ref(&parent)
+                .is_some_and(|template| template.tag().is_some_and(is_parenthesized))
+    });
+
+    is_callee
+        && (parenthesized
+            .first_token()
+            .is_some_and(|l_paren| l_paren.has_trailing_comments())
+            || parenthesized
+                .last_token()
+                .is_some_and(|r_paren| r_paren.has_leading_comments())
+            || inner
+                .first_token()
+                .is_some_and(|token| token.has_leading_comments())
+            || inner
+                .last_token()
+                .is_some_and(|token| token.has_trailing_comments()))
 }
 
 /// Returns `true` if `parent` continues an optional chain from its child `chain_element`: as the
