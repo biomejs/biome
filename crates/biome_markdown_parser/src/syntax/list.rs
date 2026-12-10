@@ -2752,7 +2752,16 @@ fn check_continuation_indent(
         // lazy continuation emit.
     }
 
-    if indent >= state.required_indent {
+    // Inside a block quote, a line without the quote's `>` prefixes closes the
+    // quote unless it is a lazy continuation line. Lines indented by four or
+    // more columns can't start a block, so they stay on the indented path.
+    let quote_depth = p.state().block_quote_depth;
+    let line_lacks_quote_prefix = quote_depth > 0
+        && !line_started_with_quote_prefix
+        && !line_has_quote_prefix_at_current(p, quote_depth)
+        && indent < INDENT_CODE_BLOCK_SPACES;
+
+    if indent >= state.required_indent && !line_lacks_quote_prefix {
         let allow_indent_code_block = !state.last_block_was_paragraph || prev_was_blank;
         let is_indent_code_block =
             allow_indent_code_block && indent >= state.required_indent + INDENT_CODE_BLOCK_SPACES;

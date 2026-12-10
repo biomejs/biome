@@ -141,10 +141,12 @@ info: markdown/indentWidth/list_content_kept.md
 # Block on the line after a blockquote
 
 - item
+
   > quote
-  ```
-  code
-  ```
+
+    ```
+    code
+    ```
 
     paragraph
 

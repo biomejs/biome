@@ -26,15 +26,12 @@ bar
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,8 +1,6 @@
+@@ -1,5 +1,4 @@
  <!-- https://spec.commonmark.org/0.31.2/#example-215 -->
 -
  [foo]: /url1
  [foo]: /url2
--
- # bar
  
- [foo]: /url1
 ```
 
 # Output
@@ -43,6 +40,7 @@ bar
 <!-- https://spec.commonmark.org/0.31.2/#example-215 -->
 [foo]: /url1
 [foo]: /url2
+
 # bar
 
 [foo]: /url1

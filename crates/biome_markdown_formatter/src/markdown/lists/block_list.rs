@@ -1,10 +1,10 @@
-use crate::bullet_list::{FmtAnyList, list_ends_with_quote_prefix};
+use crate::bullet_list::{FmtAnyList, continues_list, list_ends_with_quote_prefix};
 use crate::context::ProseWrap;
 use crate::markdown::auxiliary::newline::FormatMdNewlineOptions;
 use crate::markdown::auxiliary::paragraph::FormatMdParagraphOptions;
 use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::prelude::*;
-use crate::quote::quote_line_prefix;
+use crate::quote::{blocks_missing_blank_line, quote_line_prefix};
 use crate::shared::{TextContext, TextPrintMode, format_removed_quote_boundary};
 use biome_formatter::FormatRuleWithOptions;
 use biome_formatter::{format_args, write};
@@ -41,6 +41,7 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
 
         if should_not_trim {
             let quote_trim_range = quote_boundary_trim_range(node, self.quote_boundary_trim);
+            let blocks_missing_blank_line = blocks_missing_blank_line(node);
             let mut prev_content = PrevContentBlock::None;
             let mut prev_list_removed_quote_prefix = false;
             let mut iter = node.iter().enumerate().peekable();
@@ -54,7 +55,17 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
                 if prev_list_removed_quote_prefix {
                     prev_list_removed_quote_prefix = false;
                     let line_prefix = quote_line_prefix(node.syntax())?;
+                    let blank_line_before = blocks_missing_blank_line.contains(&index);
                     joiner.entry(&format_with(|f| {
+                        if blank_line_before {
+                            write!(
+                                f,
+                                [dedent_to_root(&format_args![
+                                    hard_line_break(),
+                                    line_prefix.format(false)
+                                ])]
+                            )?;
+                        }
                         write!(
                             f,
                             [dedent_to_root(&format_args![
@@ -84,11 +95,38 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
                     }
 
                     node if node.is_newline() => {
-                        if prev_content == PrevContentBlock::Header
-                            && iter.peek().is_some_and(|(_, next)| !next.is_newline())
+                        let next_content = iter
+                            .clone()
+                            .find(|(_, next)| next.as_md_quote_prefix().is_none())
+                            .filter(|(_, next)| !next.is_newline())
+                            .map(|(index, _)| index);
+                        if prose_wrap != ProseWrap::Preserve
+                            && matches!(
+                                prev_content,
+                                PrevContentBlock::Header | PrevContentBlock::Other
+                            )
+                            && next_content.is_some()
                         {
-                            let entry =
-                                format_with(|f| write!(f, [node.format(), hard_line_break()]));
+                            // The newline ends the previous block's line. The
+                            // next line starts with the `align` markers, and
+                            // a blank line in between keeps the quote's own
+                            // markers.
+                            let line_prefix = quote_line_prefix(node.syntax())?;
+                            let blank_line_before = next_content
+                                .is_some_and(|index| blocks_missing_blank_line.contains(&index));
+                            let entry = format_with(move |f| {
+                                write!(f, [node.format()])?;
+                                if blank_line_before {
+                                    write!(
+                                        f,
+                                        [dedent_to_root(&format_args![
+                                            hard_line_break(),
+                                            line_prefix.format(false)
+                                        ])]
+                                    )?;
+                                }
+                                write!(f, [hard_line_break()])
+                            });
                             joiner.entry(&entry);
                         } else {
                             joiner.entry(&node.format());
@@ -100,6 +138,28 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
                         joiner.entry(&prefix.format().with_options(FormatMdQuotePrefixOptions {
                             should_remove: true,
                         }));
+
+                        // The paragraph before prints its own line break, so
+                        // the blank quote line goes right after it.
+                        if prev_content == PrevContentBlock::Paragraph
+                            && iter
+                                .peek()
+                                .is_some_and(|(index, _)| blocks_missing_blank_line.contains(index))
+                        {
+                            let line_prefix = quote_line_prefix(prefix.syntax())?;
+                            joiner.entry(&format_with(move |f| {
+                                write!(
+                                    f,
+                                    [
+                                        dedent_to_root(&format_args![
+                                            hard_line_break(),
+                                            line_prefix.format(false)
+                                        ]),
+                                        hard_line_break()
+                                    ]
+                                )
+                            }));
+                        }
 
                         // A newline printed as text skips the `align` markers, so
                         // print this quote-only line's markers explicitly.
@@ -317,6 +377,14 @@ impl PreviousBlock {
         self.0.as_ref().is_some_and(AnyMdBlock::is_paragraph)
     }
 
+    /// Whether the previous block is a list that `next` [continues](continues_list).
+    fn is_continued_by(&self, next: &AnyMdBlock) -> bool {
+        self.0
+            .as_ref()
+            .and_then(AnyMdBlock::as_any_list_item)
+            .is_some_and(|list| continues_list(&list, next))
+    }
+
     fn is_link_reference_definition(&self) -> bool {
         self.0
             .as_ref()
@@ -456,7 +524,10 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                     }
                     joiner.entry(&hard_line_break());
                 } else if ((previous_block.is_thematic_break() && !after_newline)
-                    || next_content_is_thematic_break)
+                    || next_content_is_thematic_break
+                    // Only consecutive link reference definitions stay on
+                    // adjacent lines, as in Prettier.
+                    || previous_block.is_link_reference_definition())
                     && !is_leading
                     && !is_trailing
                 {
@@ -551,7 +622,9 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                         } else {
                             1
                         };
+                        let mut has_blank_line = false;
                         for (position, blank_line) in blank_lines.enumerate() {
+                            has_blank_line = true;
                             joiner.entry(&blank_line.format().with_options(
                                 FormatMdNewlineOptions {
                                     print_mode: if position < kept {
@@ -561,6 +634,16 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                                     },
                                 },
                             ));
+                        }
+                        // A block that interrupts the list, like a header
+                        // after an item ending with a thematic break, is
+                        // separated from it by a blank line.
+                        if !has_blank_line
+                            && !iter
+                                .peek()
+                                .is_some_and(|(_, next)| previous_block.is_continued_by(next))
+                        {
+                            joiner.entry(&empty_line());
                         }
                     }
                 } else if previous_block.is_fenced_code_block()
@@ -657,8 +740,7 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
             } else {
                 let was_leading = still_leading;
                 let node_is_thematic_break = node.is_thematic_break();
-                let node_is_list = node.is_list();
-                if ((previous_block.is_list() && node_is_list)
+                if ((previous_block.is_list() && !previous_block.is_continued_by(&node))
                     || previous_block.is_thematic_break()
                     || node_is_thematic_break)
                     && !was_leading
@@ -775,9 +857,9 @@ fn next_content_block_is_link_reference_definition(
 /// Whether the list terminates its own line.
 ///
 /// This is the case when the last block of its last bullet carries the line
-/// ending: a paragraph ending with a newline or a hard line break, a table
-/// ending with a newline, a quote whose last block carries it, or a blank line
-/// swallowed by the bullet as [MdNewline]. Blocks that end with their last
+/// ending: a paragraph ending with a newline or a hard line break, an indented
+/// code block or a table ending with a newline, a quote whose last block
+/// carries it, or a blank line swallowed by the bullet as [MdNewline]. Blocks that end with their last
 /// visible character, like a thematic break, leave the line terminator to the
 /// enclosing block list.
 ///
@@ -793,7 +875,8 @@ pub(crate) fn list_ends_with_line_break(item: &AnyListItem) -> bool {
                 block @ (AnyMdBlock::AnyMdLeafBlock(
                     AnyMdLeafBlock::MdNewline(_)
                     | AnyMdLeafBlock::MdParagraph(_)
-                    | AnyMdLeafBlock::GfmTable(_),
+                    | AnyMdLeafBlock::GfmTable(_)
+                    | AnyMdLeafBlock::AnyMdCodeBlock(AnyMdCodeBlock::MdIndentCodeBlock(_)),
                 )
                 | AnyMdBlock::AnyMdContainerBlock(AnyMdContainerBlock::MdQuote(_))),
             ) => return block_ends_with_line_break(&block),
@@ -816,7 +899,7 @@ pub(crate) fn list_ends_with_line_break(item: &AnyListItem) -> bool {
 /// break in their inline content, and table rows own their newline. A quote or
 /// list delegates to its last block. Other blocks, like headers and fenced code
 /// blocks, end with their last visible character.
-fn block_ends_with_line_break(block: &AnyMdBlock) -> bool {
+pub(crate) fn block_ends_with_line_break(block: &AnyMdBlock) -> bool {
     match block {
         AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(_)) => true,
         AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdParagraph(paragraph)) => {

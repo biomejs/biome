@@ -1,0 +1,53 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_followed_by_block.md
+---
+
+# Input
+
+```md
+- c
+  ***
+# h
+
+- a
+  # b
+# h
+
+- a
+  ```
+  x
+  ```
+# h
+
+- a
+<div>
+
+```
+
+
+# Formatted
+
+```md
+- c
+  ***
+
+# h
+
+- a
+  # b
+
+# h
+
+- a
+  ```
+  x
+  ```
+
+# h
+
+- a
+
+<div>
+
+```

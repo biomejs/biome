@@ -48,7 +48,13 @@ info: markdown/list/parser-regression/issue-10063.md
 ```diff
 --- Prettier
 +++ Biome
-@@ -8,7 +8,6 @@
+@@ -2,13 +2,11 @@
+ 
+ - Sibling item before
+ - A bullet point with bare text (not in a `<p>`), followed by a code block that includes an empty line
+-
+   ```javascript
+   const foo = "bar";
  
    console.log(foo);
    ```
@@ -56,7 +62,13 @@ info: markdown/list/parser-regression/issue-10063.md
  - Sibling item after
  
  # Example 2 (compact nested list with code block)
-@@ -22,7 +21,6 @@
+@@ -16,13 +14,11 @@
+ - Parent bullet point which is not wrapped in `<p>`
+   - Sibling item before
+   - Item containing a code block that includes an empty line
+-
+     ```javascript
+     const foo = "bar";
  
      console.log(foo);
      ```
@@ -64,14 +76,6 @@ info: markdown/list/parser-regression/issue-10063.md
    - Sibling item after
  
  # Example 3 (like example 2, but doesn't trigger the bug)
-@@ -30,6 +28,7 @@
- - It works as expected
-   - If the code block
-   - Does not have a line break
-+
-     ```javascript
-     const foo = "bar";
-     console.log(foo);
 ```
 
 # Output
@@ -81,7 +85,6 @@ info: markdown/list/parser-regression/issue-10063.md
 
 - Sibling item before
 - A bullet point with bare text (not in a `<p>`), followed by a code block that includes an empty line
-
   ```javascript
   const foo = "bar";
 
@@ -94,7 +97,6 @@ info: markdown/list/parser-regression/issue-10063.md
 - Parent bullet point which is not wrapped in `<p>`
   - Sibling item before
   - Item containing a code block that includes an empty line
-
     ```javascript
     const foo = "bar";
 
@@ -107,7 +109,6 @@ info: markdown/list/parser-regression/issue-10063.md
 - It works as expected
   - If the code block
   - Does not have a line break
-
     ```javascript
     const foo = "bar";
     console.log(foo);

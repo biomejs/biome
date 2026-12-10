@@ -28,7 +28,6 @@ info: markdown/quoted_code_comments.md
 
 ```md
 > - test
->
 >   ```md
 >   <!-- biome-ignore format: literal code -->
 >   - This is a long long

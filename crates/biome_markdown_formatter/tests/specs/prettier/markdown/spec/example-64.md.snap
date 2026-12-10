@@ -22,14 +22,15 @@ Baz
 --- Prettier
 +++ Biome
 @@ -1,8 +1,7 @@
- ---
+----
 -Foo
 ----
++***
++
++## Foo
  
 -Bar
 ----
-+## Foo
-+
 +## Bar
  
  Baz
@@ -38,7 +39,7 @@ Baz
 # Output
 
 ```md
----
+***
 
 ## Foo
 

@@ -229,15 +229,14 @@ info: markdown/list/followed-by-indented-things.md
  
  ---
  
-@@ -74,22 +72,21 @@
-   naive paragraph in item 1
+@@ -75,21 +73,20 @@
  
  ---
--
+ 
 -- item 1
 -  - item 1-1
 -  - item 1-2
- 
+-
 +   -    item 1
 +        - item 1-1
 +        - item 1-2
@@ -260,7 +259,7 @@ info: markdown/list/followed-by-indented-things.md
  
  ---
  
-@@ -104,36 +101,30 @@
+@@ -104,36 +101,32 @@
  1. item 1
     1. item 1-1
     2. item 1-2
@@ -271,13 +270,13 @@ info: markdown/list/followed-by-indented-things.md
      top level indented code block
  
  ---
--
--- item 1
--
--  > quote
  
--  text
+-- item 1
 +   -    item 1
+ 
+-  > quote
+-
+-  text
 +        > quote
  
 +        text
@@ -285,19 +284,19 @@ info: markdown/list/followed-by-indented-things.md
      top level indented code block
  
  ---
- 
+-
 -- item 1
 -  - item 1-1
 -  - item 1-2
 -
--
+ 
 -      indented code block
--
 +   -    item 1
 +        -    item 1-1
 +        -    item 1-2
  
 +            indented code block
+ 
      top level indented code block
  
  ---
@@ -422,6 +421,7 @@ info: markdown/list/followed-by-indented-things.md
 ---
 
    -    item 1
+
         > quote
 
         text
@@ -435,6 +435,7 @@ info: markdown/list/followed-by-indented-things.md
         -    item 1-2
 
             indented code block
+
     top level indented code block
 
 ---

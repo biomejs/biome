@@ -38,15 +38,7 @@ info: markdown/list/tab.md
 ```diff
 --- Prettier
 +++ Biome
-@@ -3,7 +3,6 @@
-   [title](link)
- 
- - Text
--
-   - foo
-   - foo
-   - bar
-@@ -15,7 +14,7 @@
+@@ -15,7 +15,7 @@
  - Text
  
    ```
@@ -65,6 +57,7 @@ info: markdown/list/tab.md
   [title](link)
 
 - Text
+
   - foo
   - foo
   - bar

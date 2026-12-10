@@ -80,13 +80,16 @@ lazy continuation
   >     > q
 
 10. a
+
     > first line second line
 
 11. a
     > q
+
 > outside
 
 10. a
+
     > q lazy continuation
 
 11. a

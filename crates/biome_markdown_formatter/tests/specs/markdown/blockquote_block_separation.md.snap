@@ -1,0 +1,64 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/blockquote_block_separation.md
+---
+
+# Input
+
+```md
+> a
+> # h
+
+> [a]: b
+> [c]: d
+> foo
+
+> ***
+> foo
+
+> - a
+> # h
+
+> > # foo
+> > `a`
+
+> <!-- prettier-ignore -->
+> - a
+
+> a
+> <div>
+
+```
+
+
+# Formatted
+
+```md
+> a
+>
+> # h
+
+> [a]: b
+> [c]: d
+>
+> foo
+
+> ---
+>
+> foo
+
+> - a
+>
+> # h
+
+> > # foo
+> >
+> > `a`
+
+> <!-- prettier-ignore -->
+> - a
+
+> a
+> <div>
+
+```

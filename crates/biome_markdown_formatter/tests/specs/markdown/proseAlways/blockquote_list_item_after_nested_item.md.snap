@@ -47,6 +47,7 @@ info: markdown/proseAlways/blockquote_list_item_after_nested_item.md
 
 > - one
 >   - nested
+>
 > > quoted
 
 > - one
@@ -54,6 +55,7 @@ info: markdown/proseAlways/blockquote_list_item_after_nested_item.md
 >   > quoted
 
 > 1. one
+>
 > - other list
 
 ```
