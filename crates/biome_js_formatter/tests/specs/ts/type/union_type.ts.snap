@@ -295,7 +295,7 @@ type LongUnion =
 type Comments =
 	// leading separator
 	| // leading type
-	A
+	  A
 	| B; /*
 trailing type */
 
@@ -311,8 +311,7 @@ type BreakLongTypeAddedLeadingSeparator =
 	| CCCCCCCCCCCCCCCCCCCCCCCCCCC
 	| DDDDDDDDDDDDDDDDDDDDDDDDDDDDD;
 type BreakLongTypeWithLeadingComment =
-	/*leading comment*/
-	| BBBBBBBBBBBBBBBBBBBBBBBB
+	| /*leading comment*/ BBBBBBBBBBBBBBBBBBBBBBBB
 	| CCCCCCCCCCCCCCCCCCCCCCCCCCC
 	| DDDDDDDDDDDDDDDDDDDDDDDDDDDDD;
 
@@ -412,8 +411,7 @@ type State = {
 );
 
 const foo1 = [abc, def, ghi, jkl, mno, pqr, stu, vwx, yz] as (
-	| string
-	| undefined
+	string | undefined
 )[];
 
 const foo2: (
@@ -592,9 +590,8 @@ type SuperLongTypeNameLoremIpsumLoremIpsumBlaBlaBlaBlaBlaBlaBlaBlaBlaBlaBlaBla =
 	| BarLoooooooooooooooooooooooooooooooooooooooooooooooooLong;
 
 type Foo =
-	/* A */
-	| A
-	// B
+	| /* A */ A
+	  // B
 	| B;
 
 ```

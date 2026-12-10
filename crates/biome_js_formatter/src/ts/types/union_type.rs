@@ -4,14 +4,17 @@ use crate::utils::{FormatTypeMemberSeparator, should_hug_type};
 use biome_formatter::{Buffer, format_args, write};
 use biome_js_syntax::TsUnionTypeFields;
 use biome_js_syntax::parentheses::NeedsParentheses;
-use biome_js_syntax::{JsSyntaxKind, JsSyntaxToken, TsTupleTypeElementList, TsUnionType};
+use biome_js_syntax::{
+    AnyTsType, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, TsConditionalType,
+    TsTupleTypeElementList, TsUnionType,
+};
 use biome_rowan::SyntaxNodeOptionExt;
 
 #[derive(Debug, Clone, Default)]
 pub struct FormatTsUnionType;
 
 impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
-    // [Prettier applies]: https://github.com/prettier/prettier/blob/cd3e530c2e51fb8296c0fb7738a9afdd3a3a4410/src/language-js/print/type-annotation.js#L123-L202
+    // [Prettier applies]: https://github.com/prettier/prettier/blob/3.10.1/src/language-js/print/union-type.js
     fn fmt_fields(&self, node: &TsUnionType, f: &mut JsFormatter) -> FormatResult<()> {
         let TsUnionTypeFields {
             leading_separator_token,
@@ -35,43 +38,17 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
             );
         }
 
-        // Find the head of the nest union type chain
-        // ```js
-        // type Foo = | (| (A | B))
-        //                  ^^^^^
-        // ```
-        // If the current union type is `A | B`
-        // - `A | B` is the inner union type of `| (A | B)`
-        // - `| (A | B)` is the inner union type of `| (| (A | B))`
-        //
-        // So the head of the current nested union type chain is `| (| (A | B))`
-        // if we encounter a leading comment when navigating up the chain,
-        // we consider the current union type as having leading comments
-        let mut has_leading_comments = f.comments().has_leading_comments(node.syntax());
-        let mut union_type_at_top = node.clone();
-        while let Some(grand_parent) = union_type_at_top
-            .syntax()
-            .grand_parent()
-            .and_then(TsUnionType::cast)
-        {
-            if grand_parent.types().len() == 1 {
-                if f.comments().has_leading_comments(grand_parent.syntax()) {
-                    has_leading_comments = true;
-                }
-                union_type_at_top = grand_parent;
-            } else {
-                break;
-            }
-        }
+        let union_type_at_top = single_member_wrapper_top(node.syntax());
 
         let should_indent = {
-            let parent_kind = union_type_at_top.syntax().parent().kind();
+            let top = &union_type_at_top;
+            let parent = top.parent();
 
             // These parents have indent for their content, so we don't need to indent here.
             // A type alias always uses the break-after-operator layout for a union that
             // can't be hugged, and indents the union itself.
-            !matches!(
-                parent_kind,
+            let is_indented_by_parent = matches!(
+                parent.kind(),
                 Some(
                     JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION
                         | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
@@ -79,60 +56,79 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
                         | JsSyntaxKind::TS_TYPE_ASSERTION_ASSIGNMENT
                         | JsSyntaxKind::TS_TYPE_ARGUMENT_LIST
                 )
-            )
+            );
+            // A conditional type aligns its branches after `? ` and `: `.
+            let is_conditional_branch =
+                parent
+                    .and_then(TsConditionalType::cast)
+                    .is_some_and(|conditional| {
+                        conditional.true_type().is_ok_and(|ty| ty.syntax() == top)
+                            || conditional.false_type().is_ok_and(|ty| ty.syntax() == top)
+                    });
+            !is_indented_by_parent && !is_conditional_branch
         };
 
-        let types = format_with(|f| {
-            if has_leading_comments {
-                write!(f, [soft_line_break()])?;
-            }
+        let is_inside_complex_tuple_type = node
+            .parent::<TsTupleTypeElementList>()
+            .is_some_and(|tuple| tuple.len() > 1);
 
+        // Members break onto `| `-prefixed lines only when they don't fit on one line, which
+        // can be the line after the one that the union starts on.
+        let printed = format_with(|f| {
+            if self.prints_own_comments(node) {
+                write!(f, [format_leading_comments(node.syntax())])?;
+            }
             write!(
                 f,
-                [
-                    FormatTypeSetLeadingSeparator {
-                        separator: "|",
+                [group(&format_args![
+                    FormatUnionLeadingSeparator {
                         leading_separator: leading_separator_token.as_ref(),
-                        leading_soft_line_break_or_space: should_indent && !has_leading_comments,
                     },
                     types.format()
-                ]
+                ])]
             )
         });
 
-        let content = format_with(|f| {
-            // it is necessary to add parentheses for unions in intersections
-            // ```ts
-            // type Some = B & (C | A) & D
-            // ```
-            if node.needs_parentheses() {
-                return write!(f, [indent(&types), soft_line_break()]);
-            }
+        // it is necessary to add parentheses for unions in intersections
+        // ```ts
+        // type Some = B & (C | A) & D
+        // ```
+        if node.needs_parentheses() {
+            write!(
+                f,
+                [group(&format_args![
+                    indent(&format_args![soft_line_break(), printed]),
+                    soft_line_break()
+                ])]
+            )
+        } else if is_inside_complex_tuple_type {
+            write!(
+                f,
+                [group(&format_args![
+                    indent(&format_args![
+                        if_group_breaks(&format_args![token("("), soft_line_break()]),
+                        printed
+                    ]),
+                    soft_line_break(),
+                    if_group_breaks(&token(")"))
+                ])]
+            )
+        } else if should_indent {
+            write!(
+                f,
+                [group(&indent(&format_args![soft_line_break(), printed]))]
+            )
+        } else {
+            write!(f, [printed])
+        }
+    }
 
-            let is_inside_complex_tuple_type = node
-                .parent::<TsTupleTypeElementList>()
-                .is_some_and(|tuple| tuple.len() > 1);
-
-            if is_inside_complex_tuple_type {
-                write!(
-                    f,
-                    [
-                        indent(&format_args![
-                            if_group_breaks(&format_args![token("("), soft_line_break()]),
-                            types
-                        ]),
-                        soft_line_break(),
-                        if_group_breaks(&token(")"))
-                    ]
-                )
-            } else if should_indent {
-                write!(f, [indent(&types)])
-            } else {
-                write!(f, [types])
-            }
-        });
-
-        write!(f, [group(&content)])
+    fn fmt_leading_comments(&self, node: &TsUnionType, f: &mut JsFormatter) -> FormatResult<()> {
+        if self.prints_own_comments(node) && !should_hug_type(&node.clone().into(), f) {
+            Ok(())
+        } else {
+            format_leading_comments(node.syntax()).fmt(f)
+        }
     }
 
     fn needs_parentheses(&self, item: &TsUnionType) -> bool {
@@ -151,34 +147,62 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
     }
 }
 
-pub struct FormatTypeSetLeadingSeparator<'a> {
-    separator: &'static str,
-    leading_separator: Option<&'a JsSyntaxToken>,
-    leading_soft_line_break_or_space: bool,
+impl FormatTsUnionType {
+    /// Returns `true` if the union prints its leading comments after the line break that
+    /// precedes it, rather than its parent printing them before it.
+    fn prints_own_comments(&self, node: &TsUnionType) -> bool {
+        let top = single_member_wrapper_top(node.syntax());
+        !matches!(
+            top.parent().kind(),
+            Some(
+                JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST
+                    | JsSyntaxKind::TS_INTERSECTION_TYPE_ELEMENT_LIST
+            )
+        ) && !top
+            .parent()
+            .and_then(TsTupleTypeElementList::cast)
+            .is_some_and(|tuple| tuple.len() > 1)
+    }
 }
 
-impl Format<JsFormatContext> for FormatTypeSetLeadingSeparator<'_> {
-    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
-        match &self.leading_separator {
-            Some(token) => {
-                let content = format_with(|f| {
-                    if self.leading_soft_line_break_or_space {
-                        write!(f, [soft_line_break_or_space()])?;
-                    }
-                    write!(f, [token.format(), space()])
-                });
-                format_only_if_breaks(token, &content, on_skipped).fmt(f)
-            }
-            None => {
-                let content = format_with(|f| {
-                    if self.leading_soft_line_break_or_space {
-                        write!(f, [soft_line_break_or_space()])?;
-                    }
-                    write!(f, [token(self.separator), space()])
-                });
+/// Returns the outermost union or intersection with a single member that wraps `node`, or `node`
+/// itself. The formatter prints only the member of such a type:
+///
+/// ```ts
+/// type A = | (& (B | C));
+/// //       ^^^^^^^^^^^^^ the top of `B | C`
+/// ```
+fn single_member_wrapper_top(node: &JsSyntaxNode) -> JsSyntaxNode {
+    let mut top = node.clone();
+    while let Some(grand_parent) = top.grand_parent() {
+        let is_single_member = match AnyTsType::cast(grand_parent.clone()) {
+            Some(AnyTsType::TsUnionType(union)) => union.types().len() == 1,
+            Some(AnyTsType::TsIntersectionType(intersection)) => intersection.types().len() == 1,
+            _ => false,
+        };
+        if !is_single_member {
+            break;
+        }
+        top = grand_parent;
+    }
+    top
+}
 
-                write!(f, [if_group_breaks(&content)])
-            }
+/// Prints the `| ` before the first member when the members break onto separate lines.
+struct FormatUnionLeadingSeparator<'a> {
+    leading_separator: Option<&'a JsSyntaxToken>,
+}
+
+impl Format<JsFormatContext> for FormatUnionLeadingSeparator<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        match self.leading_separator {
+            Some(separator) => format_only_if_breaks(
+                separator,
+                &format_args![separator.format(), space()],
+                on_skipped,
+            )
+            .fmt(f),
+            None => write!(f, [if_group_breaks(&format_args![token("|"), space()])]),
         }
     }
 }

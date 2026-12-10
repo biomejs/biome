@@ -932,39 +932,49 @@ impl AnyJsAssignmentLike {
                 comments.has_leading_own_line_comment(initializer.syntax())
                     || should_break_after_operator(&initializer.expression()?, comments, f)?
             }
-            RightAssignmentLike::AnyTsType(AnyTsType::TsUnionType(ty)) => {
-                // Recursively checks if the union type is nested and identifies the innermost union type.
-                // If a leading comment is found while navigating to the inner union type,
-                // it is considered as having leading comments.
-                let mut union_type = ty.clone();
-                let mut has_leading_comments = comments.has_leading_comments(union_type.syntax());
-                while is_nested_union_type(&union_type)? && !has_leading_comments {
-                    if let Some(Ok(inner_union_type)) = union_type.types().last() {
-                        let inner_union_type = TsUnionType::cast(inner_union_type.into_syntax());
-                        if let Some(inner_union_type) = inner_union_type {
-                            has_leading_comments =
-                                comments.has_leading_comments(inner_union_type.syntax());
-                            union_type = inner_union_type;
-                        } else {
-                            break;
+            RightAssignmentLike::AnyTsType(ty) => {
+                // A union or intersection with a single member prints only its member.
+                let mut current = ty.clone();
+                let mut has_leading_own_line_comment =
+                    comments.has_leading_own_line_comment(current.syntax());
+                loop {
+                    let member = match &current {
+                        AnyTsType::TsUnionType(union) if union.types().len() == 1 => {
+                            union.types().first()
                         }
-                    } else {
+                        AnyTsType::TsIntersectionType(intersection)
+                            if intersection.types().len() == 1 =>
+                        {
+                            intersection.types().first()
+                        }
+                        _ => None,
+                    };
+                    let Some(Ok(member)) = member else {
                         break;
-                    }
+                    };
+                    has_leading_own_line_comment |=
+                        comments.has_leading_own_line_comment(member.syntax());
+                    current = member;
                 }
 
-                // A union that can't be hugged always breaks after the operator (Prettier 3.9+),
-                // so that it stays on one indented line when it fits there:
-                // ```ts
-                // type A =
-                //   "aaaaaaaaaaaaaaaaaaaaaaaaaaaa" | "bbbbbbbbbbbbbbbbbbbbbbbbbbbb" | "cccc";
-                // ```
-                // and breaks every member on its own `| ` line otherwise.
-                has_leading_comments || !should_hug_type(&AnyTsType::TsUnionType(union_type), f)
-            }
-            RightAssignmentLike::AnyTsType(AnyTsType::TsConditionalType(conditional_type)) => {
-                comments.has_leading_own_line_comment(conditional_type.syntax())
-                    || should_break_before_conditional_type(conditional_type)?
+                has_leading_own_line_comment
+                    || match &current {
+                        // A union that can't be hugged always breaks after the operator, so
+                        // that it stays on one indented line when it fits there:
+                        // ```ts
+                        // type A =
+                        //   "aaaaaaaaaaaaaaaaaaaaaaaaaaaa" | "bbbbbbbbbbbbbbbbbbbbbbbbbbbb" | "cccc";
+                        // ```
+                        // and breaks every member on its own `| ` line otherwise.
+                        AnyTsType::TsUnionType(union) => {
+                            comments.has_leading_comments(union.syntax())
+                                || !should_hug_type(&current, f)
+                        }
+                        AnyTsType::TsConditionalType(conditional_type) => {
+                            should_break_before_conditional_type(conditional_type)?
+                        }
+                        _ => false,
+                    }
             }
             right => comments.has_leading_own_line_comment(right.syntax()),
         };
@@ -1379,23 +1389,6 @@ fn is_complex_type_arguments(type_arguments: TsTypeArguments) -> SyntaxResult<bo
     // TODO: add here will_break logic
     // https://github.com/prettier/prettier/blob/a043ac0d733c4d53f980aa73807a63fc914f23bd/src/language-js/print/assignment.js#L454
 
-    Ok(false)
-}
-
-/// If a union type has only one type and it's a union type, then it's a nested union type
-/// ```js
-/// type A = | (A | B)
-///          ^^^^^^^^^^
-/// ```
-/// The final format will only keep the inner union type
-fn is_nested_union_type(union_type: &TsUnionType) -> SyntaxResult<bool> {
-    if union_type.types().len() == 1 {
-        let ty = union_type.types().first();
-        if let Some(ty) = ty {
-            let is_nested = TsUnionType::can_cast(ty?.syntax().kind());
-            return Ok(is_nested);
-        }
-    }
     Ok(false)
 }
 

@@ -78,20 +78,22 @@ function makeChainWalker2<
 ```diff
 --- Prettier
 +++ Biome
-@@ -40,11 +40,11 @@
- 
- function parseFunctionBodyAndFinish<
-   T extends // comment
--    N.Function | N.TSDeclareMethod | Baz,
-+  N.Function | N.TSDeclareMethod | Baz,
- >();
- function parseFunctionBodyAndFinish<
-   T = // comment
--    N.Function | N.TSDeclareMethod | Baz,
-+  N.Function | N.TSDeclareMethod | Baz,
+@@ -39,11 +39,13 @@
  >();
  
- function makeChainWalker<
+ function parseFunctionBodyAndFinish<
+-  T extends // comment
++  T extends
++    // comment
+     N.Function | N.TSDeclareMethod | Baz,
+ >();
+ function parseFunctionBodyAndFinish<
+-  T = // comment
++  T =
++    // comment
+     N.Function | N.TSDeclareMethod | Baz,
+ >();
+ 
 ```
 
 # Output
@@ -138,12 +140,14 @@ function parseFunctionBodyAndFinish<
 >();
 
 function parseFunctionBodyAndFinish<
-  T extends // comment
-  N.Function | N.TSDeclareMethod | Baz,
+  T extends
+    // comment
+    N.Function | N.TSDeclareMethod | Baz,
 >();
 function parseFunctionBodyAndFinish<
-  T = // comment
-  N.Function | N.TSDeclareMethod | Baz,
+  T =
+    // comment
+    N.Function | N.TSDeclareMethod | Baz,
 >();
 
 function makeChainWalker<

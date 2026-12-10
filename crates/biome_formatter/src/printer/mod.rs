@@ -1381,7 +1381,14 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
                     // Reachable if the restQueue contains an element with mode expanded because Expanded
                     // is what the mode's initialized to by default
                     // This means, the printer is outside of the current element at this point and any
-                    // line break should be printed as regular line break -> Fits
+                    // line break should be printed as regular line break -> Fits.
+                    // A pending space still counts toward the width, although the printer
+                    // drops it before the line break.
+                    if self.state.pending_space
+                        && self.state.line_width + 1 > self.options().print_width.into()
+                    {
+                        return Ok(Fits::No);
+                    }
                     return Ok(Fits::Yes);
                 }
             }
