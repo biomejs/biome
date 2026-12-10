@@ -1,6 +1,7 @@
 use crate::comments::FormatJsLeadingComment;
 use crate::context::trailing_commas::FormatTrailingCommas;
 use crate::js::bindings::parameters::has_only_simple_parameters;
+use crate::js::declarations::function_declaration::has_only_dangling_line_comments;
 use crate::js::expressions::call_arguments::GroupedCallArgumentLayout;
 use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
@@ -288,6 +289,16 @@ fn format_signature(
         });
 
         if is_first_or_last_call_argument {
+            let return_type = arrow.return_type_annotation();
+            let mut format_return_type = return_type.format().memoized();
+
+            let can_break_parameters = arrow.parameters().is_ok_and(|parameters| {
+                parameters
+                    .as_js_parameters()
+                    .is_some_and(|parameters| has_only_dangling_line_comments(parameters, f))
+            }) && arrow.type_parameters().is_none()
+                && !format_return_type.inspect(f)?.will_break();
+
             let mut buffer = RemoveSoftLinesBuffer::new(f);
             let mut recording = buffer.start_recording();
 
@@ -297,11 +308,11 @@ fn format_signature(
                     maybe_space(!is_first_in_chain),
                     formatted_async_token,
                     group(&formatted_parameters),
-                    group(&arrow.return_type_annotation().format())
+                    group(&format_return_type)
                 ])]
             )?;
 
-            if recording.stop().will_break() {
+            if recording.stop().will_break() && !can_break_parameters {
                 return Err(FormatError::PoorLayout);
             }
         } else {
