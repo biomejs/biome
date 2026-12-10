@@ -89,6 +89,7 @@ impl Format<JsFormatContext> for AnyTemplateElementList {
                     let options = TemplateElementOptions {
                         after_new_line,
                         indention,
+                        is_test_each_cell: false,
                     };
 
                     match &element {
