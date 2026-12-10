@@ -8,3 +8,5 @@ Fixed the JavaScript formatter's handling of operators, `yield` arguments, and t
 - a < b > c;
 + (a < b) > c;
 ```
+
+The formatter also keeps the parentheses in `({}).x++`, which it previously removed.
