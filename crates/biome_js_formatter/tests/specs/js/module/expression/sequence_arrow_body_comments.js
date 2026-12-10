@@ -31,3 +31,22 @@ const w2 = (aaaa, bbbb // line
 ), w3 = 1;
 x = (a, b // line
 );
+let lineLine = (a, b // line1
+// line2
+);
+let lineBlock = (a, b // line1
+/* block */
+);
+y = (a, b // line1
+// line2
+);
+class A {
+  p = (a, b // line
+  );
+}
+const assignmentBody = () => (a = b // line
+);
+const assignmentChain = (a) => (b) => (c = d // line
+);
+o = { k: (a, b // line
+) };
