@@ -4020,7 +4020,9 @@ export type AnyJsArrayAssignmentPatternElement =
 	| JsArrayAssignmentPatternRestElement
 	| JsArrayHole;
 export type AnyJsArrayBindingPatternElement =
-	JsArrayBindingPatternElement | JsArrayBindingPatternRestElement | JsArrayHole;
+	| JsArrayBindingPatternElement
+	| JsArrayBindingPatternRestElement
+	| JsArrayHole;
 export type AnyJsArrayElement = AnyJsExpression | JsArrayHole | JsSpread;
 export type AnyJsArrowFunctionParameters = AnyJsBinding | JsParameters;
 export type AnyJsAssignment =
@@ -4034,14 +4036,22 @@ export type AnyJsAssignment =
 	| TsSatisfiesAssignment
 	| TsTypeAssertionAssignment;
 export type AnyJsAssignmentPattern =
-	AnyJsAssignment | JsArrayAssignmentPattern | JsObjectAssignmentPattern;
+	| AnyJsAssignment
+	| JsArrayAssignmentPattern
+	| JsObjectAssignmentPattern;
 export type AnyJsBinding =
-	JsBogusBinding | JsIdentifierBinding | JsMetavariable;
+	| JsBogusBinding
+	| JsIdentifierBinding
+	| JsMetavariable;
 export type AnyJsBindingPattern =
-	AnyJsBinding | JsArrayBindingPattern | JsObjectBindingPattern;
+	| AnyJsBinding
+	| JsArrayBindingPattern
+	| JsObjectBindingPattern;
 export type AnyJsCallArgument = AnyJsExpression | JsSpread;
 export type AnyJsClass =
-	JsClassDeclaration | JsClassExportDefaultDeclaration | JsClassExpression;
+	| JsClassDeclaration
+	| JsClassExportDefaultDeclaration
+	| JsClassExpression;
 export type AnyJsClassMember =
 	| JsBogusMember
 	| JsConstructorClassMember
@@ -4065,9 +4075,12 @@ export type AnyJsClassMemberName =
 	| JsMetavariable
 	| JsPrivateClassMemberName;
 export type AnyJsCombinedSpecifier =
-	JsNamedImportSpecifiers | JsNamespaceImportSpecifier;
+	| JsNamedImportSpecifiers
+	| JsNamespaceImportSpecifier;
 export type AnyJsConstructorParameter =
-	AnyJsFormalParameter | JsRestParameter | TsPropertyParameter;
+	| AnyJsFormalParameter
+	| JsRestParameter
+	| TsPropertyParameter;
 export type AnyJsDeclaration =
 	| JsClassDeclaration
 	| JsFunctionDeclaration
@@ -4114,7 +4127,8 @@ export type AnyJsExportDefaultDeclaration =
 	| TsDeclareFunctionExportDefaultDeclaration
 	| TsInterfaceDeclaration;
 export type AnyJsExportNamedSpecifier =
-	JsExportNamedShorthandSpecifier | JsExportNamedSpecifier;
+	| JsExportNamedShorthandSpecifier
+	| JsExportNamedSpecifier;
 export type AnyJsExpression =
 	| AnyJsLiteralExpression
 	| JsArrayExpression
@@ -4155,10 +4169,13 @@ export type AnyJsExpression =
 	| TsSatisfiesExpression
 	| TsTypeAssertionExpression;
 export type AnyJsForInOrOfInitializer =
-	AnyJsAssignmentPattern | JsForVariableDeclaration;
+	| AnyJsAssignmentPattern
+	| JsForVariableDeclaration;
 export type AnyJsForInitializer = AnyJsExpression | JsVariableDeclaration;
 export type AnyJsFormalParameter =
-	JsBogusParameter | JsFormalParameter | JsMetavariable;
+	| JsBogusParameter
+	| JsFormalParameter
+	| JsMetavariable;
 export type AnyJsFunction =
 	| JsArrowFunctionExpression
 	| JsFunctionDeclaration
@@ -4166,7 +4183,8 @@ export type AnyJsFunction =
 	| JsFunctionExpression;
 export type AnyJsFunctionBody = AnyJsExpression | JsFunctionBody;
 export type AnyJsImportAssertionEntry =
-	JsBogusImportAssertionEntry | JsImportAssertionEntry;
+	| JsBogusImportAssertionEntry
+	| JsImportAssertionEntry;
 export type AnyJsImportClause =
 	| JsImportBareClause
 	| JsImportCombinedClause
@@ -4183,7 +4201,10 @@ export type AnyJsLiteralExpression =
 	| JsRegexLiteralExpression
 	| JsStringLiteralExpression;
 export type AnyJsMethodModifier =
-	JsDecorator | JsStaticModifier | TsAccessibilityModifier | TsOverrideModifier;
+	| JsDecorator
+	| JsStaticModifier
+	| TsAccessibilityModifier
+	| TsOverrideModifier;
 export type AnyJsModuleItem = AnyJsStatement | JsExport | JsImport;
 export type AnyJsModuleSource = JsMetavariable | JsModuleSource;
 export type AnyJsName = JsMetavariable | JsName | JsPrivateName;
@@ -4212,9 +4233,13 @@ export type AnyJsObjectMember =
 	| JsShorthandPropertyObjectMember
 	| JsSpread;
 export type AnyJsObjectMemberName =
-	JsComputedMemberName | JsLiteralMemberName | JsMetavariable;
+	| JsComputedMemberName
+	| JsLiteralMemberName
+	| JsMetavariable;
 export type AnyJsParameter =
-	AnyJsFormalParameter | JsRestParameter | TsThisParameter;
+	| AnyJsFormalParameter
+	| JsRestParameter
+	| TsThisParameter;
 export type AnyJsPropertyModifier =
 	| JsAccessorModifier
 	| JsDecorator
@@ -4270,17 +4295,24 @@ export type AnyJsStatement =
 	| TsModuleDeclaration
 	| TsTypeAliasDeclaration;
 export type AnyJsSvelteDeclaration =
-	JsBogusVariableDeclaration | JsVariableDeclaration;
+	| JsBogusVariableDeclaration
+	| JsVariableDeclaration;
 export type AnyJsSvelteLegacyConstDeclarator = JsBogus | JsVariableDeclarator;
 export type AnyJsSvelteSnippetParameters = JsBogus | JsParameters;
 export type AnyJsSwitchClause = JsCaseClause | JsDefaultClause;
 export type AnyJsTemplateElement = JsTemplateChunkElement | JsTemplateElement;
 export type AnyJsVueGenericTypeParameters = JsBogus | TsTypeParameterList;
 export type AnyJsxAttribute =
-	JsMetavariable | JsxAttribute | JsxShorthandAttribute | JsxSpreadAttribute;
+	| JsMetavariable
+	| JsxAttribute
+	| JsxShorthandAttribute
+	| JsxSpreadAttribute;
 export type AnyJsxAttributeName = JsxName | JsxNamespaceName;
 export type AnyJsxAttributeValue =
-	AnyJsxTag | JsTemplateExpression | JsxExpressionAttributeValue | JsxString;
+	| AnyJsxTag
+	| JsTemplateExpression
+	| JsxExpressionAttributeValue
+	| JsxString;
 export type AnyJsxChild =
 	| JsMetavariable
 	| JsxElement
@@ -4297,7 +4329,9 @@ export type AnyJsxElementName =
 	| JsxReferenceIdentifier;
 export type AnyJsxName = JsxName | JsxNamespaceName;
 export type AnyJsxObjectName =
-	JsxMemberName | JsxNamespaceName | JsxReferenceIdentifier;
+	| JsxMemberName
+	| JsxNamespaceName
+	| JsxReferenceIdentifier;
 export type AnyJsxSingleTag =
 	| JsBogus
 	| JsxClosingElement
@@ -4306,11 +4340,16 @@ export type AnyJsxSingleTag =
 	| JsxOpeningFragment
 	| JsxSelfClosingElement;
 export type AnyJsxTag =
-	AstroImplicitFragment | JsxElement | JsxFragment | JsxSelfClosingElement;
+	| AstroImplicitFragment
+	| JsxElement
+	| JsxFragment
+	| JsxSelfClosingElement;
 export type AnyTsEnumMemberName =
-	JsComputedMemberName | TsLiteralEnumMemberName;
+	| JsComputedMemberName
+	| TsLiteralEnumMemberName;
 export type AnyTsExternalModuleDeclarationBody =
-	TsEmptyExternalModuleDeclarationBody | TsModuleBlock;
+	| TsEmptyExternalModuleDeclarationBody
+	| TsModuleBlock;
 export type AnyTsIdentifierBinding = JsMetavariable | TsIdentifierBinding;
 export type AnyTsIndexSignatureModifier = JsStaticModifier | TsReadonlyModifier;
 export type AnyTsMethodSignatureModifier =
@@ -4327,9 +4366,12 @@ export type AnyTsPropertyAnnotation =
 	| TsOptionalPropertyAnnotation
 	| TsTypeAnnotation;
 export type AnyTsPropertyParameterModifier =
-	TsAccessibilityModifier | TsOverrideModifier | TsReadonlyModifier;
+	| TsAccessibilityModifier
+	| TsOverrideModifier
+	| TsReadonlyModifier;
 export type AnyTsPropertySignatureAnnotation =
-	TsOptionalPropertyAnnotation | TsTypeAnnotation;
+	| TsOptionalPropertyAnnotation
+	| TsTypeAnnotation;
 export type AnyTsPropertySignatureModifier =
 	| JsAccessorModifier
 	| JsDecorator
@@ -4340,7 +4382,9 @@ export type AnyTsPropertySignatureModifier =
 	| TsOverrideModifier
 	| TsReadonlyModifier;
 export type AnyTsReturnType =
-	AnyTsType | TsAssertsReturnType | TsPredicateReturnType;
+	| AnyTsType
+	| TsAssertsReturnType
+	| TsPredicateReturnType;
 export type AnyTsTemplateElement = TsTemplateChunkElement | TsTemplateElement;
 export type AnyTsTupleTypeElement =
 	| AnyTsType
@@ -4395,11 +4439,15 @@ export type AnyTsTypeMember =
 	| TsPropertySignatureTypeMember
 	| TsSetterSignatureTypeMember;
 export type AnyTsTypeParameterModifier =
-	TsConstModifier | TsInModifier | TsOutModifier;
+	| TsConstModifier
+	| TsInModifier
+	| TsOutModifier;
 export type AnyTsTypePredicateParameterName =
-	JsReferenceIdentifier | TsThisType;
+	| JsReferenceIdentifier
+	| TsThisType;
 export type AnyTsVariableAnnotation =
-	TsDefiniteVariableAnnotation | TsTypeAnnotation;
+	| TsDefiniteVariableAnnotation
+	| TsTypeAnnotation;
 export interface JsNodeByKind {
 	readonly ASTRO_IMPLICIT_FRAGMENT: AstroImplicitFragment;
 	readonly JS_ACCESSOR_MODIFIER: JsAccessorModifier;
