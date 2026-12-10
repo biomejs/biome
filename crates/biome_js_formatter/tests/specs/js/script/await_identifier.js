@@ -16,3 +16,9 @@ function g() {
   await = 1;
   x = await++;
 }
+function h() {
+  x = (await) / 2;
+  x = (await) < 2;
+  for ((await) of x);
+  await /= 2;
+}

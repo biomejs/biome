@@ -1,0 +1,263 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+function f() {
+  await(a);
+  await + 1;
+  await++;
+  await / 2;
+}
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@0..9 "function" [] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@9..10 "f" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@10..11 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@11..13 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@13..14 "{" [] [],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@14..22 "await" [Newline("\n"), Whitespace("  ")] [],
+                                JsParenthesizedExpression {
+                                    l_paren_token: L_PAREN@22..23 "(" [] [],
+                                    expression: JsIdentifierExpression {
+                                        name: JsReferenceIdentifier {
+                                            value_token: IDENT@23..24 "a" [] [],
+                                        },
+                                    },
+                                    r_paren_token: R_PAREN@24..25 ")" [] [],
+                                },
+                            ],
+                        },
+                        semicolon_token: SEMICOLON@25..26 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@26..35 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                                JsUnaryExpression {
+                                    operator_token: PLUS@35..37 "+" [] [Whitespace(" ")],
+                                    argument: JsNumberLiteralExpression {
+                                        value_token: JS_NUMBER_LITERAL@37..38 "1" [] [],
+                                    },
+                                },
+                            ],
+                        },
+                        semicolon_token: SEMICOLON@38..39 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@39..47 "await" [Newline("\n"), Whitespace("  ")] [],
+                                JsPreUpdateExpression {
+                                    operator_token: PLUS2@47..49 "++" [] [],
+                                    operand: missing (required),
+                                },
+                            ],
+                        },
+                        semicolon_token: SEMICOLON@49..50 ";" [] [],
+                    },
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@50..59 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                                JsRegexLiteralExpression {
+                                    value_token: JS_REGEX_LITERAL@59..63 "/ 2;" [] [],
+                                },
+                            ],
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                ],
+                r_curly_token: R_CURLY@63..65 "}" [Newline("\n")] [],
+            },
+        },
+    ],
+    eof_token: EOF@65..66 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..66
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..65
+    0: JS_FUNCTION_DECLARATION@0..65
+      0: (empty)
+      1: FUNCTION_KW@0..9 "function" [] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@9..10
+        0: IDENT@9..10 "f" [] []
+      4: (empty)
+      5: JS_PARAMETERS@10..13
+        0: L_PAREN@10..11 "(" [] []
+        1: JS_PARAMETER_LIST@11..11
+        2: R_PAREN@11..13 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@13..65
+        0: L_CURLY@13..14 "{" [] []
+        1: JS_DIRECTIVE_LIST@14..14
+        2: JS_STATEMENT_LIST@14..63
+          0: JS_EXPRESSION_STATEMENT@14..26
+            0: JS_BOGUS_EXPRESSION@14..25
+              0: AWAIT_KW@14..22 "await" [Newline("\n"), Whitespace("  ")] []
+              1: JS_PARENTHESIZED_EXPRESSION@22..25
+                0: L_PAREN@22..23 "(" [] []
+                1: JS_IDENTIFIER_EXPRESSION@23..24
+                  0: JS_REFERENCE_IDENTIFIER@23..24
+                    0: IDENT@23..24 "a" [] []
+                2: R_PAREN@24..25 ")" [] []
+            1: SEMICOLON@25..26 ";" [] []
+          1: JS_EXPRESSION_STATEMENT@26..39
+            0: JS_BOGUS_EXPRESSION@26..38
+              0: AWAIT_KW@26..35 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: JS_UNARY_EXPRESSION@35..38
+                0: PLUS@35..37 "+" [] [Whitespace(" ")]
+                1: JS_NUMBER_LITERAL_EXPRESSION@37..38
+                  0: JS_NUMBER_LITERAL@37..38 "1" [] []
+            1: SEMICOLON@38..39 ";" [] []
+          2: JS_EXPRESSION_STATEMENT@39..50
+            0: JS_BOGUS_EXPRESSION@39..49
+              0: AWAIT_KW@39..47 "await" [Newline("\n"), Whitespace("  ")] []
+              1: JS_PRE_UPDATE_EXPRESSION@47..49
+                0: PLUS2@47..49 "++" [] []
+                1: (empty)
+            1: SEMICOLON@49..50 ";" [] []
+          3: JS_EXPRESSION_STATEMENT@50..63
+            0: JS_BOGUS_EXPRESSION@50..63
+              0: AWAIT_KW@50..59 "await" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              1: JS_REGEX_LITERAL_EXPRESSION@59..63
+                0: JS_REGEX_LITERAL@59..63 "/ 2;" [] []
+            1: (empty)
+        3: R_CURLY@63..65 "}" [Newline("\n")] []
+  4: EOF@65..66 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+await_identifier_lookahead_module.js:2:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    1 │ function f() {
+  > 2 │   await(a);
+      │   ^^^^^
+    3 │   await + 1;
+    4 │   await++;
+  
+await_identifier_lookahead_module.js:3:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    1 │ function f() {
+    2 │   await(a);
+  > 3 │   await + 1;
+      │   ^^^^^
+    4 │   await++;
+    5 │   await / 2;
+  
+await_identifier_lookahead_module.js:4:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an identifier, or a member expression but instead found ';'.
+  
+    2 │   await(a);
+    3 │   await + 1;
+  > 4 │   await++;
+      │          ^
+    5 │   await / 2;
+    6 │ }
+  
+  i Expected an identifier, or a member expression here.
+  
+    2 │   await(a);
+    3 │   await + 1;
+  > 4 │   await++;
+      │          ^
+    5 │   await / 2;
+    6 │ }
+  
+await_identifier_lookahead_module.js:4:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    2 │   await(a);
+    3 │   await + 1;
+  > 4 │   await++;
+      │   ^^^^^
+    5 │   await / 2;
+    6 │ }
+  
+await_identifier_lookahead_module.js:5:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    3 │   await + 1;
+    4 │   await++;
+  > 5 │   await / 2;
+      │   ^^^^^
+    6 │ }
+    7 │ 
+  
+await_identifier_lookahead_module.js:5:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × unterminated regex literal
+  
+    3 │   await + 1;
+    4 │   await++;
+  > 5 │   await / 2;
+      │             
+    6 │ }
+    7 │ 
+  
+  i ...but the line ends here
+  
+    3 │   await + 1;
+    4 │   await++;
+  > 5 │   await / 2;
+      │             
+    6 │ }
+    7 │ 
+  
+  i a regex literal starts there...
+  
+    3 │   await + 1;
+    4 │   await++;
+  > 5 │   await / 2;
+      │         ^
+    6 │ }
+    7 │ 
+  
+```
