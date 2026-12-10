@@ -905,11 +905,9 @@ pub(crate) fn should_lowercase_html_tag(f: &HtmlFormatter, tag_name: &HtmlTagNam
 ///
 /// See [`HTML_ATTRIBUTES_BY_TAG`], [`HTML_GLOBAL_ATTRIBUTES`].
 pub(crate) fn is_canonical_html_attribute_name(tag_name: &str, attribute_name: &str) -> bool {
-    let attribute_name = attribute_name.to_ascii_lowercase_cow();
-    let is_global = match &attribute_name {
-        Cow::Owned(name) => HTML_GLOBAL_ATTRIBUTES.binary_search(&name.as_str()).is_ok(),
-        Cow::Borrowed(name) => HTML_GLOBAL_ATTRIBUTES.binary_search(name).is_ok(),
-    };
+    let is_global = HTML_GLOBAL_ATTRIBUTES
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(attribute_name))
+        .is_ok();
     if is_global {
         return true;
     }
@@ -920,10 +918,9 @@ pub(crate) fn is_canonical_html_attribute_name(tag_name: &str, attribute_name: &
     }) else {
         return false;
     };
-    match &attribute_name {
-        Cow::Owned(name) => tag_attributes.binary_search(&name.as_str()).is_ok(),
-        Cow::Borrowed(name) => tag_attributes.binary_search(name).is_ok(),
-    }
+    tag_attributes
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(attribute_name))
+        .is_ok()
 }
 
 /// Whether the given attribute name is a known HTML attribute for the given tag name.
