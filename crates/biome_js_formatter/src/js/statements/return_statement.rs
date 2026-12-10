@@ -5,7 +5,9 @@ use crate::utils::{FormatOptionalSemicolon, FormatStatementSemicolon};
 use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
-use biome_js_syntax::{AnyJsExpression, JsReturnStatement, JsSyntaxToken, JsThrowStatement};
+use biome_js_syntax::{
+    AnyJsExpression, JsReturnStatement, JsSequenceExpression, JsSyntaxToken, JsThrowStatement,
+};
 use biome_rowan::{SyntaxResult, declare_node_union};
 
 #[derive(Debug, Clone, Default)]
@@ -117,20 +119,21 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
             && !matches!(argument, AnyJsExpression::JsxTagExpression(_))
             && !is_suppressed
         {
-            write!(
-                f,
-                [
-                    token("("),
-                    &block_indent(&format_with(|f| match argument {
-                        // These parentheses replace the assignment's own.
-                        AnyJsExpression::JsAssignmentExpression(assignment) => {
-                            write!(f, [assignment.format().with_options(false)])
-                        }
-                        _ => write!(f, [argument.format()]),
-                    })),
-                    token(")")
-                ]
-            )
+            match argument {
+                // These parentheses replace the assignment's own.
+                AnyJsExpression::JsAssignmentExpression(assignment) => write!(
+                    f,
+                    [
+                        token("("),
+                        block_indent(&assignment.format().with_options(false)),
+                        token(")")
+                    ]
+                ),
+                _ => write!(
+                    f,
+                    [token("("), block_indent(&argument.format()), token(")")]
+                ),
+            }
         } else if let AnyJsExpression::JsSequenceExpression(sequence) = argument
             && !is_suppressed
         {
@@ -140,9 +143,7 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
                     format_leading_comments(sequence.syntax()),
                     group(&format_args![
                         token("("),
-                        soft_block_indent(&format_with(
-                            |f| FormatJsSequenceExpression::default().fmt_node(sequence, f)
-                        )),
+                        soft_block_indent(&FormatSequenceWithoutComments { sequence }),
                         token(")")
                     ]),
                     format_trailing_comments(sequence.syntax())
@@ -160,6 +161,17 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
         } else {
             write!(f, [argument.format()])
         }
+    }
+}
+
+/// Formats a sequence without its comments, which the caller prints outside its parentheses.
+struct FormatSequenceWithoutComments<'a> {
+    sequence: &'a JsSequenceExpression,
+}
+
+impl Format<JsFormatContext> for FormatSequenceWithoutComments<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        FormatJsSequenceExpression::default().fmt_node(self.sequence, f)
     }
 }
 
