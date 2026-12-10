@@ -165,10 +165,7 @@ impl FormatFunction {
 
         let format_parameters = format_with(|f: &mut JsFormatter| {
             if options.call_argument_layout.is_some() {
-                let can_break_parameters = matches!(
-                    options.call_argument_layout,
-                    Some(GroupedCallArgumentLayout::GroupedLastArgument)
-                ) && has_only_dangling_line_comments(&parameters, f);
+                let can_break_parameters = has_only_dangling_line_comments(&parameters, f);
 
                 let mut buffer = RemoveSoftLinesBuffer::new(f);
 

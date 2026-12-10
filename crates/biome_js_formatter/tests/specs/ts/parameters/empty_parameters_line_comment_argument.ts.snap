@@ -35,6 +35,11 @@ setTimeout((
 foo(<T,>(
 // foo
 ) => {});
+setTimeout(function (
+  // first argument
+) {
+  x();
+}, 500);
 
 ```
 
@@ -76,5 +81,13 @@ setTimeout(
 foo(<T>(
 	// foo
 ) => {});
+setTimeout(
+	function (
+		// first argument
+	) {
+		x();
+	},
+	500,
+);
 
 ```

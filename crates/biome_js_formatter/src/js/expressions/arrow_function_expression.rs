@@ -301,25 +301,13 @@ fn format_signature(
         });
 
         if is_first_or_last_call_argument && is_decorated_function(arrow) {
-            let format_return_type = format_with(|f| {
-                let mut buffer = RemoveSoftLinesBuffer::new(f);
-                let mut recording = buffer.start_recording();
-                write!(recording, [group(&arrow.return_type_annotation().format())])?;
-
-                if recording.stop().will_break() {
-                    return Err(FormatError::PoorLayout);
-                }
-
-                Ok(())
-            });
-
             write!(
                 f,
                 [group(&format_args![
                     maybe_space(!is_first_in_chain),
                     formatted_async_token,
                     group(&formatted_parameters),
-                    format_return_type
+                    FormatUnbrokenReturnType { arrow }
                 ])]
             )?;
         } else if is_first_or_last_call_argument {
@@ -453,6 +441,32 @@ fn is_decorated_function(arrow: &JsArrowFunctionExpression) -> bool {
                 })
             }),
         _ => false,
+    }
+}
+
+/// Formats an arrow's return type annotation on one line.
+///
+/// # Errors
+///
+/// Returns [`FormatError::PoorLayout`] if the return type annotation can't fit on one line.
+struct FormatUnbrokenReturnType<'a> {
+    arrow: &'a JsArrowFunctionExpression,
+}
+
+impl Format<JsFormatContext> for FormatUnbrokenReturnType<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        let mut buffer = RemoveSoftLinesBuffer::new(f);
+        let mut recording = buffer.start_recording();
+        write!(
+            recording,
+            [group(&self.arrow.return_type_annotation().format())]
+        )?;
+
+        if recording.stop().will_break() {
+            return Err(FormatError::PoorLayout);
+        }
+
+        Ok(())
     }
 }
 
