@@ -845,14 +845,51 @@ fn starts_with_unparenthesized_class_or_function(expression: AnyJsExpression) ->
 }
 
 impl NeedsParentheses for TsNonNullAssertionExpression {
-    #[inline]
     fn needs_parentheses(&self) -> bool {
         let Some(parent) = self.syntax().parent() else {
             return false;
         };
-        parent.kind() == JsSyntaxKind::JS_EXTENDS_CLAUSE
-            || (parent.kind() == JsSyntaxKind::JS_NEW_EXPRESSION
-                && member_chain_callee_needs_parens(self.clone().into()))
+        match parent.kind() {
+            JsSyntaxKind::JS_NEW_EXPRESSION => {
+                member_chain_callee_needs_parens(self.clone().into())
+            }
+            JsSyntaxKind::JS_EXTENDS_CLAUSE => {
+                asserted_expression_needs_extends_parens(self.expression())
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Returns `true` if `class A extends expression! {}` must parenthesize `expression!`,
+/// because `expression` needs parentheses when it is the super class itself: `extends ({}!)`.
+fn asserted_expression_needs_extends_parens(mut expression: SyntaxResult<AnyJsExpression>) -> bool {
+    while let Ok(AnyJsExpression::TsNonNullAssertionExpression(non_null)) = &expression {
+        expression = non_null.expression();
+    }
+
+    match expression {
+        Ok(AnyJsExpression::JsClassExpression(class)) => !class.decorators().is_empty(),
+        Ok(AnyJsExpression::JsTemplateExpression(template)) => template.tag().is_some(),
+        Ok(expression) => matches!(
+            expression,
+            AnyJsExpression::JsArrowFunctionExpression(_)
+                | AnyJsExpression::JsAssignmentExpression(_)
+                | AnyJsExpression::JsAwaitExpression(_)
+                | AnyJsExpression::JsBinaryExpression(_)
+                | AnyJsExpression::JsInExpression(_)
+                | AnyJsExpression::JsInstanceofExpression(_)
+                | AnyJsExpression::JsConditionalExpression(_)
+                | AnyJsExpression::JsLogicalExpression(_)
+                | AnyJsExpression::JsNewExpression(_)
+                | AnyJsExpression::JsObjectExpression(_)
+                | AnyJsExpression::JsSequenceExpression(_)
+                | AnyJsExpression::JsUnaryExpression(_)
+                | AnyJsExpression::JsPreUpdateExpression(_)
+                | AnyJsExpression::JsPostUpdateExpression(_)
+                | AnyJsExpression::JsYieldExpression(_)
+        ),
+        Err(_) => false,
     }
 }
 
