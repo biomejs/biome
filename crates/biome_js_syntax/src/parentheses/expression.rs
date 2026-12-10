@@ -358,6 +358,12 @@ impl NeedsParentheses for JsIdentifierExpression {
         let Ok(name) = self.name().and_then(|x| x.value_token()) else {
             return false;
         };
+        // `(await)(a);` in a script, where `await` is an identifier.
+        if name.text_trimmed() == "await"
+            && is_first_in_statement(self.syntax(), FirstInStatementMode::ExpressionOrExportDefault)
+        {
+            return true;
+        }
         // In non-strict mode (sloppy mode), `let` may be a variable name.
         // To disambiguate `let` from a let-declaration,
         // we have to enclose `let` between parentheses in some dge cases.
