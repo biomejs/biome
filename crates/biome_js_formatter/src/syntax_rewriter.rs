@@ -617,8 +617,7 @@ fn is_type_cast(l_paren: &JsSyntaxToken, prev_token: Option<&JsSyntaxToken>) -> 
         .iter()
         .flat_map(JsSyntaxTrivia::pieces)
         .chain(l_paren.leading_trivia().pieces())
-        .filter(|piece| !piece.is_whitespace() && !piece.is_newline())
-        .last()
+        .rfind(|piece| !piece.is_whitespace() && !piece.is_newline())
         .and_then(|piece| piece.as_comments())
         .is_some_and(|comment| is_type_comment(&comment))
 }
