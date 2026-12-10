@@ -39,7 +39,7 @@ impl Format<JsFormatContext> for AnyJsStatementWithArgument {
 
         if let Some(semicolon) = self.semicolon_token() {
             if let Some(argument) = argument {
-                write!(f, [space(), FormatReturnOrThrowArgument(&argument)])?;
+                write!(f, [space(), FormatReturnLikeArgument::new(&argument)])?;
             }
 
             let comments = f.context().comments();
@@ -66,7 +66,7 @@ impl Format<JsFormatContext> for AnyJsStatementWithArgument {
             Ok(())
         } else {
             if let Some(argument) = &argument {
-                write!(f, [space(), FormatReturnOrThrowArgument(argument)])?;
+                write!(f, [space(), FormatReturnLikeArgument::new(argument)])?;
             }
 
             write!(f, [FormatStatementSemicolon::new(None)])
@@ -97,11 +97,21 @@ impl AnyJsStatementWithArgument {
     }
 }
 
-pub(super) struct FormatReturnOrThrowArgument<'a>(&'a AnyJsExpression);
+/// Formats the argument of `return`, `throw`, or `yield`, wrapping it in parentheses
+/// when it has leading comments or when a sequence or binary argument breaks.
+pub(crate) struct FormatReturnLikeArgument<'a> {
+    argument: &'a AnyJsExpression,
+}
 
-impl Format<JsFormatContext> for FormatReturnOrThrowArgument<'_> {
+impl<'a> FormatReturnLikeArgument<'a> {
+    pub(crate) fn new(argument: &'a AnyJsExpression) -> Self {
+        Self { argument }
+    }
+}
+
+impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        let argument = self.0;
+        let argument = self.argument;
         let is_suppressed = f.comments().is_suppressed(argument.syntax());
 
         if has_argument_leading_comments(argument, f.context().comments())

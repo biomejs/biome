@@ -129,7 +129,9 @@ impl AnyJsBinaryLikeExpression {
     /// [Prettier applies]: <https://github.com/prettier/prettier/blob/b0201e01ef99db799eb3716f15b7dfedb0a2e62b/src/language-js/print/binaryish.js#L122-L125>
     pub fn should_not_indent_if_parent_indents(&self, parent: Option<JsSyntaxNode>) -> bool {
         parent.is_some_and(|parent| match parent.kind() {
-            JsSyntaxKind::JS_RETURN_STATEMENT | JsSyntaxKind::JS_THROW_STATEMENT => true,
+            JsSyntaxKind::JS_RETURN_STATEMENT
+            | JsSyntaxKind::JS_THROW_STATEMENT
+            | JsSyntaxKind::JS_YIELD_ARGUMENT => true,
             JsSyntaxKind::JSX_EXPRESSION_ATTRIBUTE_VALUE => true,
             JsSyntaxKind::JS_TEMPLATE_ELEMENT => true,
             JsSyntaxKind::JS_FOR_STATEMENT => true,
@@ -184,6 +186,14 @@ pub(crate) fn should_flatten(
         }
         // `a << 3 << 4` -> `(a << 3) << 4`
         (OperatorPrecedence::Shift, OperatorPrecedence::Shift) => false,
+        // `a < b > c` -> `(a < b) > c`
+        (OperatorPrecedence::Relational, OperatorPrecedence::Relational) => !matches!(
+            (parent_operator, operator),
+            (
+                BinaryLikeOperator::Binary(JsBinaryOperator::GreaterThan),
+                BinaryLikeOperator::Binary(JsBinaryOperator::LessThan)
+            )
+        ),
         _ => true,
     }
 }

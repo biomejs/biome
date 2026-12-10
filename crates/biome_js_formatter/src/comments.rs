@@ -17,7 +17,7 @@ use biome_js_syntax::{
     JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression,
     JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSequenceExpression,
     JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement,
-    JsxElement, JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType,
+    JsYieldArgument, JsxElement, JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType,
     TsInterfaceDeclaration, TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
@@ -110,6 +110,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
                 .or_else(handle_function_comment)
@@ -137,6 +138,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -159,6 +161,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -511,6 +514,21 @@ fn handle_parenthesized_trailing_comment(
             CommentPlacement::trailing(last_operand.into_syntax(), comment)
         }
         _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Makes comments after `yield` leading comments of its argument, so that the space after `yield`
+/// precedes them.
+fn handle_yield_argument_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    match comment
+        .following_node()
+        .and_then(JsYieldArgument::cast_ref)
+        .and_then(|argument| argument.expression().ok())
+    {
+        Some(expression) => CommentPlacement::leading(expression.into_syntax(), comment),
+        None => CommentPlacement::Default(comment),
     }
 }
 

@@ -149,56 +149,20 @@ const obj = {
 ```diff
 --- Prettier
 +++ Biome
-@@ -67,14 +67,12 @@
+@@ -114,12 +114,12 @@
        updatedAt: result.updatedAt,
      }
    );
--  yield (
--    shouldReturn &&
-+  yield shouldReturn &&
-     result.ok && {
-       status: "ok",
-       createdAt: result.createdAt,
-       updatedAt: result.updatedAt,
--    }
--  );
-+    };
-   throw (
-     shouldReturn &&
-     result.ok && {
-@@ -100,26 +98,24 @@
-       updatedAt: result.updatedAt,
-     }
-   );
--  yield (
-+  yield (shouldReturn && result.ok && result) || {
-+    status: "ok",
-+    createdAt: result.createdAt,
-+    updatedAt: result.updatedAt,
-+  };
-+  throw (
-     (shouldReturn && result.ok && result) || {
-       status: "ok",
-       createdAt: result.createdAt,
-       updatedAt: result.updatedAt,
-     }
-   );
--  throw (
+-  (await)(
 -    (shouldReturn && result.ok && result) || {
 +  await (
 +    shouldReturn && result.ok && result || {
        status: "ok",
        createdAt: result.createdAt,
 -      updatedAt: result.updatedAt,
-+      updatedAt: result.updatedAt
-     }
--  );
--  (await)(
--    (shouldReturn && result.ok && result) || {
--      status: "ok",
--      createdAt: result.createdAt,
--      updatedAt: result.updatedAt,
 -    },
++      updatedAt: result.updatedAt
++    }
    );
  }
  
@@ -276,12 +240,14 @@ async function* create() {
       updatedAt: result.updatedAt,
     }
   );
-  yield shouldReturn &&
+  yield (
+    shouldReturn &&
     result.ok && {
       status: "ok",
       createdAt: result.createdAt,
       updatedAt: result.updatedAt,
-    };
+    }
+  );
   throw (
     shouldReturn &&
     result.ok && {
@@ -307,11 +273,13 @@ function* create2() {
       updatedAt: result.updatedAt,
     }
   );
-  yield (shouldReturn && result.ok && result) || {
-    status: "ok",
-    createdAt: result.createdAt,
-    updatedAt: result.updatedAt,
-  };
+  yield (
+    (shouldReturn && result.ok && result) || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    }
+  );
   throw (
     (shouldReturn && result.ok && result) || {
       status: "ok",
