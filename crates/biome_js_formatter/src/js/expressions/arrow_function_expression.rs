@@ -784,12 +784,15 @@ impl Format<JsFormatContext> for ArrowChain {
 
         let group_id = f.group_id("arrow-chain");
 
+        // The head's leading comments already end with a line break.
+        let has_head_comments = f.context().comments().has_comments(head.syntax());
+
         let format_inner = format_once(|f| {
             if has_initial_indent {
                 write!(
                     f,
                     [group(&indent(&format_args![
-                        soft_line_break(),
+                        (!has_head_comments).then_some(soft_line_break()),
                         format_arrow_signatures
                     ]))
                     .with_group_id(Some(group_id))
