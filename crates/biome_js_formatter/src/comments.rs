@@ -23,7 +23,7 @@ use biome_js_syntax::{
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
     TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
-    TsTypeAliasDeclaration, TsTypeAnnotation, TsUnionType,
+    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeConstraintClause, TsUnionType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -114,6 +114,7 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_property_signature_comment)
+                .or_else(handle_type_parameter_clause_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_type_alias_comment)
@@ -1855,6 +1856,41 @@ fn handle_property_signature_comment(
         }
     }
     CommentPlacement::Default(comment)
+}
+
+/// Makes an end-of-line comment after the `extends` or `=` of a type parameter a trailing comment
+/// of the name or constraint type before the keyword, so that the type breaks onto the next line after the comment:
+///
+/// ```typescript
+/// function f<
+///   T extends // comment
+///     A | B,
+/// >() {}
+/// ```
+fn handle_type_parameter_clause_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let enclosing = comment.enclosing_node();
+    if comment.preceding_node().is_some()
+        || !matches!(
+            enclosing.kind(),
+            JsSyntaxKind::TS_TYPE_CONSTRAINT_CLAUSE | JsSyntaxKind::TS_DEFAULT_TYPE_CLAUSE
+        )
+        || enclosing.parent().kind() != Some(JsSyntaxKind::TS_TYPE_PARAMETER)
+    {
+        return CommentPlacement::Default(comment);
+    }
+    let preceding = match enclosing.prev_sibling() {
+        Some(preceding) => match TsTypeConstraintClause::cast(preceding) {
+            Some(constraint) => constraint.ty().ok().map(AstNode::into_syntax),
+            None => enclosing.prev_sibling(),
+        },
+        None => None,
+    };
+    match preceding {
+        Some(preceding) => CommentPlacement::trailing(preceding, comment),
+        None => CommentPlacement::Default(comment),
+    }
 }
 
 /// Makes a comment between a destructuring pattern and its type annotation a leading comment of
