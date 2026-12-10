@@ -165,13 +165,18 @@ impl FormatFunction {
 
         let format_parameters = format_with(|f: &mut JsFormatter| {
             if options.call_argument_layout.is_some() {
+                let can_break_parameters = matches!(
+                    options.call_argument_layout,
+                    Some(GroupedCallArgumentLayout::GroupedLastArgument)
+                ) && has_only_dangling_line_comments(&parameters, f);
+
                 let mut buffer = RemoveSoftLinesBuffer::new(f);
 
                 let mut recording = buffer.start_recording();
                 write!(recording, [parameters.format()])?;
                 let recorded = recording.stop();
 
-                if recorded.will_break() && !has_only_dangling_line_comments(&parameters, f) {
+                if recorded.will_break() && !can_break_parameters {
                     return Err(FormatError::PoorLayout);
                 }
             } else {

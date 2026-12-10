@@ -68,7 +68,7 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     write!(
                         f,
                         [
-                            format_signature(&arrow, self.options.call_arg_layout.is_some(), true),
+                            format_signature(&arrow, self.options.call_arg_layout, true),
                             space(),
                             arrow.fat_arrow_token().format()
                         ]
@@ -222,21 +222,31 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
 
 /// Writes the arrow function type parameters, parameters, and return type annotation.
 ///
-/// Formats the parameters and return type annotation without any soft line breaks if `is_first_or_last_call_argument` is `true`
-/// so that the parameters and return type are kept on the same line.
+/// Formats the parameters and return type annotation without any soft line breaks if the arrow is
+/// a grouped call argument (`call_arg_layout` is set), so that they are kept on the same line.
 ///
 /// # Errors
 ///
-/// Returns [`FormatError::PoorLayout`] if `is_first_or_last_call_argument` is `true` but the parameters
+/// Returns [`FormatError::PoorLayout`] if the arrow is a grouped call argument but the parameters
 /// or return type annotation contain any content that forces a [*group to break](FormatElements::will_break).
 ///
 /// This error gets captured by [FormatJsCallArguments].
 fn format_signature(
     arrow: &JsArrowFunctionExpression,
-    is_first_or_last_call_argument: bool,
+    call_arg_layout: Option<GroupedCallArgumentLayout>,
     is_first_in_chain: bool,
 ) -> impl Format<JsFormatContext> + '_ {
     format_with(move |f| {
+        let is_first_or_last_call_argument = call_arg_layout.is_some();
+        let is_last_call_argument = matches!(
+            call_arg_layout,
+            Some(GroupedCallArgumentLayout::GroupedLastArgument)
+        );
+        let type_parameters = arrow.type_parameters();
+        let mut format_type_parameters = type_parameters.format().memoized();
+        let type_parameters_will_break =
+            is_last_call_argument && format_type_parameters.inspect(f)?.will_break();
+
         let formatted_async_token = format_with(|f: &mut JsFormatter| {
             if let Some(async_token) = arrow.async_token() {
                 write!(f, [async_token.format(), space()])?;
@@ -247,7 +257,7 @@ fn format_signature(
         });
 
         let formatted_parameters = format_with(|f: &mut JsFormatter| {
-            write!(f, [arrow.type_parameters().format()])?;
+            write!(f, [format_type_parameters])?;
 
             match arrow.parameters()? {
                 AnyJsArrowFunctionParameters::AnyJsBinding(binding) => {
@@ -291,24 +301,38 @@ fn format_signature(
         });
 
         if is_first_or_last_call_argument && is_decorated_function(arrow) {
+            let format_return_type = format_with(|f| {
+                let mut buffer = RemoveSoftLinesBuffer::new(f);
+                let mut recording = buffer.start_recording();
+                write!(recording, [group(&arrow.return_type_annotation().format())])?;
+
+                if recording.stop().will_break() {
+                    return Err(FormatError::PoorLayout);
+                }
+
+                Ok(())
+            });
+
             write!(
                 f,
                 [group(&format_args![
                     maybe_space(!is_first_in_chain),
                     formatted_async_token,
                     group(&formatted_parameters),
-                    group(&arrow.return_type_annotation().format())
+                    format_return_type
                 ])]
             )?;
         } else if is_first_or_last_call_argument {
             let return_type = arrow.return_type_annotation();
             let mut format_return_type = return_type.format().memoized();
 
-            let can_break_parameters = arrow.parameters().is_ok_and(|parameters| {
-                parameters
-                    .as_js_parameters()
-                    .is_some_and(|parameters| has_only_dangling_line_comments(parameters, f))
-            }) && arrow.type_parameters().is_none()
+            let can_break_parameters = is_last_call_argument
+                && arrow.parameters().is_ok_and(|parameters| {
+                    parameters
+                        .as_js_parameters()
+                        .is_some_and(|parameters| has_only_dangling_line_comments(parameters, f))
+                })
+                && !type_parameters_will_break
                 && !format_return_type.inspect(f)?.will_break();
 
             let mut buffer = RemoveSoftLinesBuffer::new(f);
@@ -780,7 +804,7 @@ impl Format<JsFormatContext> for ArrowChain {
                             f,
                             [format_signature(
                                 arrow,
-                                is_grouped_call_arg_layout,
+                                self.options.call_arg_layout,
                                 is_first
                             )]
                         )
@@ -878,7 +902,7 @@ impl Format<JsFormatContext> for ArrowChain {
 
         let group_id = f.group_id("arrow-chain");
 
-        // The head's leading comments already end with a line break.
+        // As in Prettier, a chain whose head has comments doesn't start with a line break.
         let has_head_comments = f.context().comments().has_comments(head.syntax());
 
         let format_inner = format_once(|f| {

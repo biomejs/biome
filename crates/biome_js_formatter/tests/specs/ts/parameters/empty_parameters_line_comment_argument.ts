@@ -19,3 +19,11 @@ foo(function (
 foo(async (
 // foo
 ) => {});
+setTimeout((
+  // first argument
+) => {
+  x();
+}, 500);
+foo(<T,>(
+// foo
+) => {});

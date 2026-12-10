@@ -29,3 +29,5 @@ const Two = decorator("my-counter")((props: { initialCount?: number; label?: str
 export default decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
   return null;
 });
+
+const ReturnType = decorator("my-counter")((a): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => { return 1; });

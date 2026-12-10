@@ -27,6 +27,14 @@ foo(function (
 foo(async (
 // foo
 ) => {});
+setTimeout((
+  // first argument
+) => {
+  x();
+}, 500);
+foo(<T,>(
+// foo
+) => {});
 
 ```
 
@@ -55,6 +63,17 @@ foo(function (
 	// foo
 ): string {});
 foo(async (
+	// foo
+) => {});
+setTimeout(
+	(
+		// first argument
+	) => {
+		x();
+	},
+	500,
+);
+foo(<T>(
 	// foo
 ) => {});
 

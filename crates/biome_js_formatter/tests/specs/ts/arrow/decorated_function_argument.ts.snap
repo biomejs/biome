@@ -1,6 +1,5 @@
 ---
 source: crates/biome_formatter_test/src/snapshot_builder.rs
-assertion_line: 249
 info: ts/arrow/decorated_function_argument.ts
 ---
 
@@ -38,6 +37,8 @@ const Two = decorator("my-counter")((props: { initialCount?: number; label?: str
 export default decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
   return null;
 });
+
+const ReturnType = decorator("my-counter")((a): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => { return 1; });
 
 ```
 
@@ -112,4 +113,15 @@ export default decorator("my-counter")((props: {
 	return null;
 });
 
+const ReturnType = decorator("my-counter")((
+	a,
+): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => {
+	return 1;
+});
+
+```
+
+# Lines exceeding max width of 80 characters
+```
+   57: ): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => {
 ```
