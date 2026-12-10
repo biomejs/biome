@@ -3,8 +3,13 @@ use crate::prelude::*;
 use biome_formatter::QuoteStyle;
 use biome_formatter::token::string::normalize_string;
 use biome_js_syntax::JsSyntaxKind::{JS_STRING_LITERAL, JSX_STRING_LITERAL};
-use biome_js_syntax::JsSyntaxToken;
+use biome_js_syntax::{
+    AnyJsPropertyModifier, AnyTsPropertySignatureModifier, JsLiteralMemberName,
+    JsPropertyClassMember, JsSyntaxToken, TsInitializedPropertySignatureClassMember,
+    TsPropertySignatureClassMember,
+};
 use biome_languages::JsFileSource;
+use biome_rowan::AstNode;
 use biome_unicode_table::is_js_ident;
 use std::borrow::Cow;
 use unicode_width::UnicodeWidthStr;
@@ -31,6 +36,49 @@ pub(crate) enum StringLiteralParentKind {
     /// Variant used when the string literal is inside a directive. This will apply
     /// a simplified logic of normalisation
     Directive,
+}
+
+impl StringLiteralParentKind {
+    /// Returns the kind for the string literal `name` of an object or class member.
+    ///
+    /// Returns [Self::Expression], which keeps the quotes, for TypeScript class
+    /// properties that are neither abstract nor `accessor` properties, because
+    /// `strictPropertyInitialization` treats quoted property names differently.
+    pub(crate) fn from_member_name(name: &JsLiteralMemberName, source_type: JsFileSource) -> Self {
+        if !source_type.language().is_typescript() {
+            return Self::Member;
+        }
+
+        let keeps_quotes = name.syntax().parent().is_some_and(|member| {
+            if let Some(property) = JsPropertyClassMember::cast_ref(&member) {
+                !property.modifiers().iter().any(|modifier| {
+                    matches!(modifier, AnyJsPropertyModifier::JsAccessorModifier(_))
+                })
+            } else if let Some(modifiers) = TsPropertySignatureClassMember::cast_ref(&member)
+                .map(|property| property.modifiers())
+                .or_else(|| {
+                    TsInitializedPropertySignatureClassMember::cast_ref(&member)
+                        .map(|property| property.modifiers())
+                })
+            {
+                !modifiers.iter().any(|modifier| {
+                    matches!(
+                        modifier,
+                        AnyTsPropertySignatureModifier::JsAccessorModifier(_)
+                            | AnyTsPropertySignatureModifier::TsAbstractModifier(_)
+                    )
+                })
+            } else {
+                false
+            }
+        });
+
+        if keeps_quotes {
+            Self::Expression
+        } else {
+            Self::Member
+        }
+    }
 }
 
 /// Data structure of convenience to format string literals
