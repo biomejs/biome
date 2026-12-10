@@ -12,11 +12,11 @@ use crate::utils::{is_long_curried_call, write_arguments_multi_line};
 use biome_formatter::rowan::BestFittingVariants;
 use biome_formatter::{VecBuffer, format_args, write};
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsStatement,
-    AnyTsReturnType, AnyTsType, JsBinaryExpressionFields, JsCallArgumentList, JsCallArguments,
-    JsCallArgumentsFields, JsCallExpression, JsExpressionStatement, JsFunctionExpression,
-    JsImportCallExpression, JsLanguage, JsLogicalExpressionFields, JsSyntaxKind,
-    TsAsExpressionFields, TsSatisfiesExpressionFields,
+    AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody, AnyJsLiteralExpression, AnyTsType,
+    JsBinaryExpressionFields, JsCallArgumentList, JsCallArguments, JsCallArgumentsFields,
+    JsCallExpression, JsExpressionStatement, JsFunctionExpression, JsImportCallExpression,
+    JsLanguage, JsLogicalExpressionFields, JsSyntaxKind, TsAsExpressionFields,
+    TsSatisfiesExpressionFields,
 };
 use biome_rowan::{AstSeparatedElement, AstSeparatedList, SyntaxResult};
 
@@ -1205,60 +1205,19 @@ fn can_group_expression_argument(
             can_group_expression_argument(&satisfies_expression.expression()?, false, comments)?
         }
 
-        JsArrowFunctionExpression(arrow_function) => {
-            let body = arrow_function.body()?;
-            let return_type_annotation = arrow_function.return_type_annotation();
-
-            // Handles cases like:
-            //
-            // app.get("/", (req, res): void => {
-            //     res.send("Hello World!");
-            // });
-            //
-            // export class Thing implements OtherThing {
-            //   do: (type: Type) => Provider<Prop> = memoize(
-            //     (type: ObjectType): Provider<Opts> => {}
-            //   );
-            // }
-            let can_group_type = return_type_annotation
-                .and_then(|rty| rty.ty().ok())
-                .is_none_or(|any_type| match any_type {
-                    AnyTsReturnType::AnyTsType(AnyTsType::TsReferenceType(_)) => match &body {
-                        AnyJsFunctionBody::JsFunctionBody(body) => {
-                            body.statements().iter().any(|statement| match statement {
-                                AnyJsStatement::JsEmptyStatement(s) => {
-                                    // When the body contains an empty statement, comments in
-                                    // the body will get attached to that statement rather than
-                                    // the body itself, so they need to be checked for comments
-                                    // as well to ensure that the body is still considered
-                                    // groupable when those empty statements are removed by the
-                                    // printer.
-                                    comments.has_comments(s.syntax())
-                                }
-                                _ => true,
-                            }) || comments.has_dangling_comments(body.syntax())
-                        }
-                        _ => false,
-                    },
-                    _ => true,
-                });
-
-            let can_group_body = match &body {
-                AnyJsFunctionBody::JsFunctionBody(_)
-                | AnyJsFunctionBody::AnyJsExpression(
-                    JsObjectExpression(_) | JsArrayExpression(_) | JsxTagExpression(_),
-                ) => true,
-                AnyJsFunctionBody::AnyJsExpression(arrow @ JsArrowFunctionExpression(_)) => {
-                    can_group_expression_argument(arrow, true, comments)?
-                }
-                AnyJsFunctionBody::AnyJsExpression(
-                    JsCallExpression(_) | JsConditionalExpression(_),
-                ) if !is_arrow_recursion => true,
-                _ => false,
-            };
-
-            can_group_body && can_group_type
-        }
+        JsArrowFunctionExpression(arrow_function) => match arrow_function.body()? {
+            AnyJsFunctionBody::JsFunctionBody(_)
+            | AnyJsFunctionBody::AnyJsExpression(
+                JsObjectExpression(_) | JsArrayExpression(_) | JsxTagExpression(_),
+            ) => true,
+            AnyJsFunctionBody::AnyJsExpression(arrow @ JsArrowFunctionExpression(_)) => {
+                can_group_expression_argument(&arrow, true, comments)?
+            }
+            AnyJsFunctionBody::AnyJsExpression(
+                JsCallExpression(_) | JsConditionalExpression(_),
+            ) if !is_arrow_recursion => true,
+            _ => false,
+        },
 
         JsFunctionExpression(_) => true,
         _ => false,
