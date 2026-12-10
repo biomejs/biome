@@ -16,8 +16,8 @@ use biome_js_syntax::{
     JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause,
     JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierBinding, JsIdentifierExpression,
     JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSyntaxKind, JsSyntaxNode,
-    JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText, TsFunctionType,
-    TsInterfaceDeclaration, TsMappedType,
+    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText,
+    TsFunctionType, TsInterfaceDeclaration, TsMappedType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -106,6 +106,7 @@ impl CommentStyle for JsCommentStyle {
     ) -> CommentPlacement<Self::Language> {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_template_tag_comment)
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
                 .or_else(handle_function_comment)
@@ -129,6 +130,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments)
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_template_tag_comment)
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -148,6 +150,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_template_tag_comment)
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -313,6 +316,20 @@ fn handle_array_hole_comment(
 ) -> CommentPlacement<JsLanguage> {
     if let Some(array_hole) = comment.preceding_node().and_then(JsArrayHole::cast_ref) {
         CommentPlacement::leading(array_hole.into_syntax(), comment)
+    } else {
+        CommentPlacement::Default(comment)
+    }
+}
+
+/// Makes comments between a template's tag and its opening backtick dangling
+/// comments of the template, so they print before the backtick.
+fn handle_template_tag_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    if let Some(template) = JsTemplateExpression::cast_ref(comment.enclosing_node())
+        && template.l_tick_token().ok().as_ref() == comment.following_token()
+    {
+        CommentPlacement::dangling(template.into_syntax(), comment)
     } else {
         CommentPlacement::Default(comment)
     }

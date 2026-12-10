@@ -1,11 +1,12 @@
 use crate::js::lists::template_element_list::FormatJsTemplateElementListOptions;
 use crate::prelude::*;
 
+use biome_formatter::trivia::format_leading_comments_from_slice;
 use biome_formatter::write;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{AnyJsExpression, JsTemplateExpression, TsTemplateLiteralType};
 use biome_js_syntax::{JsSyntaxToken, TsTypeArguments};
-use biome_rowan::{SyntaxResult, declare_node_union};
+use biome_rowan::{AstNode, SyntaxResult, declare_node_union};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsTemplateExpression;
@@ -17,6 +18,15 @@ impl FormatNodeRule<JsTemplateExpression> for FormatJsTemplateExpression {
 
     fn needs_parentheses(&self, item: &JsTemplateExpression) -> bool {
         item.needs_parentheses()
+    }
+
+    fn fmt_dangling_comments(
+        &self,
+        _: &JsTemplateExpression,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted inside of `fmt_fields`
+        Ok(())
     }
 }
 
@@ -31,6 +41,7 @@ impl Format<JsFormatContext> for AnyJsTemplate {
             [
                 self.tag().format(),
                 self.type_arguments().format(),
+                FormatTemplateTagComments(self),
                 line_suffix_boundary(),
                 self.l_tick_token().format(),
             ]
@@ -39,6 +50,27 @@ impl Format<JsFormatContext> for AnyJsTemplate {
         self.write_elements(f)?;
 
         write!(f, [self.r_tick_token().format()])
+    }
+}
+
+/// Formats the comments between a template's tag and its opening backtick.
+struct FormatTemplateTagComments<'a>(&'a AnyJsTemplate);
+
+impl Format<JsFormatContext> for FormatTemplateTagComments<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let comments = f.comments().clone();
+        let dangling = comments.dangling_comments(self.0.syntax());
+        let Some(first) = dangling.first() else {
+            return Ok(());
+        };
+
+        if first.lines_before() > 0 {
+            write!(f, [soft_line_break()])?;
+        } else {
+            write!(f, [space()])?;
+        }
+
+        write!(f, [format_leading_comments_from_slice(dangling)])
     }
 }
 
