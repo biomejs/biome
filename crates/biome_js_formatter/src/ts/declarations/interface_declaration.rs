@@ -1,6 +1,7 @@
 use crate::prelude::*;
 use crate::utils::format_class::{
-    FormatHeritageClause, FormatHeritageTypeParameters, starts_with_qualified_name,
+    FormatHeritageClause, FormatHeritageId, FormatHeritageTypeParameters,
+    starts_with_qualified_name,
 };
 
 use biome_formatter::{format_args, write};
@@ -36,7 +37,7 @@ impl FormatNodeRule<TsInterfaceDeclaration> for FormatTsInterfaceDeclaration {
                 .is_some_and(|clause| starts_with_qualified_name(&clause.types()));
 
         let head = format_with(|f| {
-            write!(f, [space(), indent(&id.format())])?;
+            write!(f, [space(), FormatHeritageId { id: &id }])?;
 
             if let Some(type_parameters) = &type_parameters {
                 write!(
