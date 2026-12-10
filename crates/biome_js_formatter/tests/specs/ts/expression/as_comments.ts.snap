@@ -1,0 +1,83 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/as_comments.ts
+---
+
+# Input
+
+```ts
+// A comment after `as` never moves before the keyword
+1 as /*
+comment
+*/const;
+1 as /*
+comment
+*/
+Foo;
+1 satisfies /*
+comment
+*/
+Foo;
+1 as
+/*
+comment
+*/
+const;
+
+// `const` doesn't print comments: they trail the expression before `as`
+1 as /* comment */ const;
+1 as // comment
+const;
+let w = a /* c1 */ as /* c2 */ const;
+
+// The comment stays outside the arrow body
+const y = () => a as /*
+c
+*/
+const;
+foo(1 as /*
+comment
+*/ const, 2);
+
+```
+
+
+# Formatted
+
+```ts
+// A comment after `as` never moves before the keyword
+1 as const /*
+comment
+*/;
+1 as
+	/*
+comment
+*/
+	Foo;
+1 satisfies
+	/*
+comment
+*/
+	Foo;
+1 as const;
+/*
+comment
+*/
+
+// `const` doesn't print comments: they trail the expression before `as`
+1 /* comment */ as const;
+1 as const; // comment
+let w = a /* c1 */ /* c2 */ as const;
+
+// The comment stays outside the arrow body
+const y = () => a as const /*
+c
+*/;
+foo(
+	1 as const /*
+comment
+*/,
+	2,
+);
+
+```
