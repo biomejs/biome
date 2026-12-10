@@ -1799,10 +1799,9 @@ fn handle_type_cast_expression_comment(
     }
 }
 
-/// Moves a line comment after the `:` of a property signature or mapped type behind the key, so
-/// that it prints at the end of the line. A property signature prints it as a dangling comment
-/// after the member, a mapped type as a trailing comment of the key type or `as` clause. A union or
-/// intersection keeps the comment on its own line before the type.
+/// Moves line comments after the `:` of a property signature or mapped type to the end of the
+/// line: dangling comments of a property signature, or trailing comments of a mapped type's key
+/// type or `as` clause. A union or intersection keeps them on their own line before it.
 ///
 /// ```typescript
 /// interface A {
@@ -1859,7 +1858,7 @@ fn handle_property_signature_comment(
 }
 
 /// Makes an end-of-line comment after the `extends` or `=` of a type parameter a trailing comment
-/// of the name or constraint type before the keyword, so that the type breaks onto the next line after the comment:
+/// of the name or constraint type before it, so that the type moves to the next line:
 ///
 /// ```typescript
 /// function f<
@@ -2089,11 +2088,11 @@ fn handle_parameter_comment(comment: DecoratedComment<JsLanguage>) -> CommentPla
 }
 
 /// Places comments in mapped types:
-/// - comments before `[` become dangling comments of the mapped type, printed before the member;
-/// - a suppression comment before the key, or on another line than the key type before it,
-///   becomes a dangling comment, suppressing the mapped type;
-/// - a comment on its own line before the key type becomes a trailing comment of the key type;
-/// - comments after the key type or `as` clause become trailing comments of it, also after `]`.
+/// - before `[`: dangling comments of the mapped type, printed before the member;
+/// - suppressions before the key, or before a key type on a later line: dangling comments, which
+///   suppress the whole mapped type;
+/// - other comments on their own line before the key type: trailing comments of the key type;
+/// - after the key type or `as` clause, including after `]`: trailing comments of it.
 ///
 /// ```typescript
 /// type A = {
