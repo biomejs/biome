@@ -15,9 +15,10 @@ use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
     JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement,
     JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression,
-    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsSequenceExpression, JsSyntaxKind,
-    JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsxElement,
-    JsxFragment, JsxText, TsFunctionType, TsInterfaceDeclaration, TsMappedType,
+    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSequenceExpression,
+    JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement,
+    JsxElement, JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType,
+    TsInterfaceDeclaration, TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -122,6 +123,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_root_comments)
                 .or_else(handle_variable_declarator_comment)
                 .or_else(handle_parameter_comment)
+                .or_else(handle_return_type_annotation_comment)
                 .or_else(handle_labelled_statement_comment)
                 .or_else(handle_call_expression_comment)
                 .or_else(handle_continue_break_comment)
@@ -161,6 +163,8 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
                 .or_else(handle_after_arrow_param_comment)
+                .or_else(handle_signature_parameters_comment)
+                .or_else(handle_return_type_annotation_comment)
                 .or_else(handle_array_hole_comment)
                 .or_else(handle_call_expression_comment)
                 .or_else(handle_continue_break_comment)
@@ -299,6 +303,81 @@ fn handle_template_tag_comment(
         CommentPlacement::dangling(template.into_syntax(), comment)
     } else {
         CommentPlacement::Default(comment)
+    }
+}
+
+/// Places comments between a signature's name, `?` or `new` and its `(`.
+///
+/// ```typescript
+/// interface A {
+///   m /* a */ ?(/* b */ x): string;
+///   new /* c */ (): string; // printed as `new () /* c */ : string`
+/// }
+/// ```
+fn handle_signature_parameters_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let enclosing = comment.enclosing_node();
+
+    if !matches!(
+        enclosing.kind(),
+        JsSyntaxKind::TS_METHOD_SIGNATURE_TYPE_MEMBER
+            | JsSyntaxKind::TS_CONSTRUCT_SIGNATURE_TYPE_MEMBER
+            | JsSyntaxKind::TS_CONSTRUCTOR_TYPE
+    ) || comment
+        .following_token()
+        .is_none_or(|token| token.kind() != JsSyntaxKind::L_PAREN)
+    {
+        return CommentPlacement::Default(comment);
+    }
+
+    let Some(parameters) = comment.following_node().and_then(JsParameters::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    if let Some(first) = parameters.items().iter().next() {
+        return match first {
+            Ok(first) => CommentPlacement::leading(first.into_syntax(), comment),
+            Err(_) => CommentPlacement::Default(comment),
+        };
+    }
+
+    if let Some(preceding) = comment.preceding_node() {
+        return CommentPlacement::trailing(preceding.clone(), comment);
+    }
+
+    let parameters = parameters.into_syntax();
+
+    if let Some(annotation) = TsConstructSignatureTypeMember::cast_ref(enclosing)
+        .and_then(|signature| signature.type_annotation())
+    {
+        CommentPlacement::leading(annotation.into_syntax(), comment)
+    } else if enclosing.kind() == JsSyntaxKind::TS_CONSTRUCTOR_TYPE {
+        CommentPlacement::trailing(parameters, comment)
+    } else {
+        CommentPlacement::dangling(parameters, comment)
+    }
+}
+
+/// Makes a block comment between the parameters and the return type annotation a leading
+/// comment of the annotation, printed as `(a) /* c */ : string`.
+fn handle_return_type_annotation_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let is_after_parameters = comment
+        .preceding_node()
+        .is_some_and(|preceding| JsParameters::can_cast(preceding.kind()));
+
+    match comment.following_node() {
+        Some(following)
+            if is_after_parameters
+                && !comment.kind().is_line()
+                && (TsReturnTypeAnnotation::can_cast(following.kind())
+                    || TsTypeAnnotation::can_cast(following.kind())) =>
+        {
+            CommentPlacement::leading(following.clone(), comment)
+        }
+        _ => CommentPlacement::Default(comment),
     }
 }
 
