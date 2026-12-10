@@ -609,8 +609,6 @@ async fn range_and_on_type_formatting_return_no_edits_without_handler_support() 
             "astro",
             "---\nstatement()\n---\n<div>{value}</div>\n",
         ),
-        (uri!("document.md"), "markdown", "# title\n\ntext\n"),
-        (uri!("document.yaml"), "yaml", "key:   value\n"),
     ];
     let options = FormattingOptions {
         tab_size: 4,

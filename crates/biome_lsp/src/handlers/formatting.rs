@@ -339,7 +339,7 @@ fn embedded_format_range(
 }
 
 /// Turns the error that a file handler returns when it formats whole documents
-/// only, such as the HTML, Markdown, and YAML handlers, into an empty result.
+/// only, such as the HTML handler, into an empty result.
 ///
 /// The caller has already checked that the file supports formatting, so a
 /// `SourceFileNotSupported` error from a range or on-type request means the
