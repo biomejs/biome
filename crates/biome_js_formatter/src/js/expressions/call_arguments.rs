@@ -938,8 +938,8 @@ fn should_group_first_argument(
             Some(Ok(AnyJsCallArgument::AnyJsExpression(first))),
             Some(Ok(AnyJsCallArgument::AnyJsExpression(second))),
         ) if iter.next().is_none() => {
-            match &first {
-                JsFunctionExpression(_) => {}
+            let parameters = match &first {
+                JsFunctionExpression(function) => function.parameters().ok(),
                 // Arrow expressions that are a plain expression or are a chain
                 // don't get grouped as the first argument, since they'll either
                 // fit entirely on the line or break fully. Only a single arrow
@@ -948,9 +948,18 @@ fn should_group_first_argument(
                     if !matches!(arrow.body(), Ok(AnyJsFunctionBody::JsFunctionBody(_))) {
                         return Ok(false);
                     }
+                    arrow
+                        .parameters()
+                        .ok()
+                        .and_then(|parameters| parameters.as_js_parameters().cloned())
                 }
                 _ => return Ok(false),
             };
+
+            // Comments inside empty parameters count as comments of the function.
+            let has_parameter_comments = parameters.is_some_and(|parameters| {
+                parameters.items().is_empty() && comments.has_dangling_comments(parameters.syntax())
+            });
 
             if matches!(
                 second,
@@ -960,6 +969,7 @@ fn should_group_first_argument(
             }
 
             Ok(!comments.has_comments(first.syntax())
+                && !has_parameter_comments
                 && !can_group_expression_argument(&second, false, comments)?
                 && is_relatively_short_argument(second))
         }
