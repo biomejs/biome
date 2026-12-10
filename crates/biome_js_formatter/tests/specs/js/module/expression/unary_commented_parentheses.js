@@ -151,3 +151,10 @@ typeof (
   a || // first
   b /* trailing */
 );
+!(// first
+/* second */ a || b);
+!(a || b /* first */ /* second */);
+!(a || b /* first */ // second
+);
+const x = !(a || b /* first */);
+call(!(/* first */ a + b), other);

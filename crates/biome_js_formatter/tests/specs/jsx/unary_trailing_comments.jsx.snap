@@ -17,8 +17,7 @@ info: jsx/unary_trailing_comments.jsx
 
 ```jsx
 !(
-	a ||
-	(
+	a || (
 		<Component /> // trailing
 	)
 );
