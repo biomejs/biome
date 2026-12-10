@@ -29,10 +29,20 @@ impl FormatNodeRule<TsGetterSignatureTypeMember> for FormatTsGetterSignatureType
                 space(),
                 name.format(),
                 l_paren_token.format(),
+                format_dangling_comments(node.syntax()).with_soft_block_indent(),
                 r_paren_token.format(),
                 type_annotation.format(),
                 FormatTypeMemberSeparator::new(separator_token.as_ref())
             ]
         ]
+    }
+
+    fn fmt_dangling_comments(
+        &self,
+        _: &TsGetterSignatureTypeMember,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted inside of `fmt_fields`
+        Ok(())
     }
 }
