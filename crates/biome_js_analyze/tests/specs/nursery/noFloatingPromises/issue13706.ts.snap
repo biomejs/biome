@@ -1,0 +1,70 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue13706.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+// https://github.com/biomejs/biome/issues/13706
+interface PrismaPromise<T> extends Promise<T> {
+	[Symbol.toStringTag]: "PrismaPromise";
+}
+
+interface UserClient<T> extends PrismaPromise<T> {}
+
+interface UserDelegate {
+	findMany(): PrismaPromise<{ id: string }[]>;
+	update(args: { id: string }): UserClient<{ id: string }>;
+}
+
+interface Client {
+	get user(): UserDelegate;
+}
+
+declare const prisma: Client;
+
+export function run(): void {
+	prisma.user.findMany();
+	prisma.user.update({ id: "1" });
+}
+
+```
+
+# Diagnostics
+```
+issue13706.ts:22:2 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    21 │ export function run(): void {
+  > 22 │ 	prisma.user.findMany();
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ 	prisma.user.update({ id: "1" });
+    24 │ }
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13706.ts:23:2 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    21 │ export function run(): void {
+    22 │ 	prisma.user.findMany();
+  > 23 │ 	prisma.user.update({ id: "1" });
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ }
+    25 │ 
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
