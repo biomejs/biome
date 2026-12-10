@@ -326,8 +326,8 @@ impl<L: Language> DecoratedComment<L> {
         self.preceding.as_ref()
     }
 
-    /// Returns `true` if the comment is inside parentheses that the syntax rewriter removed,
-    /// right before their `)`: `(a /* comment */)`.
+    /// Returns `true` if the comment is right before the `)` of parentheses removed by a syntax
+    /// transform: `(a /* comment */)`.
     pub fn is_before_removed_r_paren(&self) -> bool {
         self.is_before_removed_r_paren
     }
