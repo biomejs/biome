@@ -117,7 +117,7 @@ impl Format<JsFormatContext> for AnyJsBinaryLikeExpression {
             }
         }
 
-        let inline_logical_expression = self.should_inline_logical_expression();
+        let should_inline_logical_expression = self.should_inline_logical_expression();
         let should_indent_if_inlines = should_indent_if_parent_inlines(parent.as_ref());
         // Like Prettier, a chain that is a whole Vue template expression, such
         // as the value of `v-if`, keeps its operands at the same indentation.
@@ -130,11 +130,9 @@ impl Format<JsFormatContext> for AnyJsBinaryLikeExpression {
         let should_not_indent =
             is_vue_template_expression || self.should_not_indent_if_parent_indents(parent);
 
-        let flattened = parts.len() > 2;
-
         if should_not_indent
-            || (inline_logical_expression && !flattened)
-            || (!inline_logical_expression && should_indent_if_inlines)
+            || self.is_inline_logical_expression()
+            || (!should_inline_logical_expression && should_indent_if_inlines)
         {
             return write!(
                 f,
