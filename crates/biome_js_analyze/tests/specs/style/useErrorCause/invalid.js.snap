@@ -113,7 +113,7 @@ invalid.js:13:3 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━�
 ```
 
 ```
-invalid.js:27:2 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:27:2 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is discarded because the `catch` clause has no parameter.
   
@@ -127,6 +127,17 @@ invalid.js:27:2 lint/style/useErrorCause ━━━━━━━━━━━━━
   i Without a parameter, the code cannot access the original error, so its details are lost.
   
   i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    24 24 │   try {
+    25 25 │     doSomething();
+    26    │ - }·catch·{
+    27    │ - → throw·new·TypeError("Something·went·wrong");
+       26 │ + }·catch·(err)·{
+       27 │ + → throw·new·TypeError("Something·went·wrong",·{·cause:·err·});
+    28 28 │   }
+    29 29 │   
   
 
 ```
