@@ -4,7 +4,7 @@ use biome_formatter::{Expand, write};
 use biome_formatter::{Format, FormatResult};
 use biome_js_syntax::{
     JsFormalParameter, JsObjectExpression, JsParameterList, JsSyntaxToken, TsObjectType,
-    TsTypeAnnotation,
+    TsThisParameter, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, SyntaxResult, declare_node_union};
 
@@ -76,12 +76,16 @@ impl Format<JsFormatContext> for JsObjectLike {
             // const fn = ({ foo }: { foo: string }) => { ... };
             //                      ^ do not break properties here
             // ```
-            let should_hug = self.parent::<TsTypeAnnotation>().is_some_and(|node| {
-                node.parent::<JsFormalParameter>().is_some_and(|node| {
-                    node.parent::<JsParameterList>()
-                        .is_some_and(|node| node.len() == 1)
+            let should_hug = self
+                .parent::<TsTypeAnnotation>()
+                .and_then(|node| node.syntax().parent())
+                .filter(|node| {
+                    JsFormalParameter::can_cast(node.kind())
+                        || TsThisParameter::can_cast(node.kind())
                 })
-            });
+                .and_then(|node| node.parent())
+                .and_then(JsParameterList::cast)
+                .is_some_and(|node| node.len() == 1);
 
             let inner =
                 &soft_block_indent_with_maybe_space(&members, should_insert_space_around_brackets);
