@@ -285,9 +285,9 @@ function bothDisabledViaSameCommentInJsx2() {
   </>)
 }
 
-// Four examples below are still imperfect - the whole comment is reported unused.
-// That is probably good enough - suppression still works as intended, but we
-// don't have access to precise ranges of each part.
+// These examples mix a used suppression with one for an inactive rule in one
+// comment. The comment is kept as a whole, so the inactive suppression cannot
+// be removed independently while its rule is not being analyzed.
 
 function unusedCaughtWithinSameComment() {
   return (
@@ -964,96 +964,6 @@ suppressions.jsx:79:5 suppressions/unused ━━━━━━━━━━━━�
 ```
 
 ```
-suppressions.jsx:93:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    91 │     // biome-ignore lint/a11y/useKeyWithClickEvents: ...
-    92 │     // biome-ignore lint/a11y/useSemanticElements: ...
-  > 93 │     // biome-ignore lint/a11y/noRedundantAlt: ...
-       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    94 │     // biome-ignore lint/security/noBlankTarget: ...
-    95 │     <span
-  
-
-```
-
-```
-suppressions.jsx:94:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    92 │     // biome-ignore lint/a11y/useSemanticElements: ...
-    93 │     // biome-ignore lint/a11y/noRedundantAlt: ...
-  > 94 │     // biome-ignore lint/security/noBlankTarget: ...
-       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    95 │     <span
-    96 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:105:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    103 │   return (
-    104 │     // biome-ignore lint/a11y/useKeyWithClickEvents: ...
-  > 105 │     // biome-ignore lint/a11y/noRedundantAlt: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    106 │     <span
-    107 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:116:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    114 │   return (
-    115 │     // biome-ignore lint/a11y/useKeyWithClickEvents: ...
-  > 116 │     // biome-ignore lint/security/noBlankTarget: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    117 │     <span
-    118 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:126:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    124 │ function unused3() {
-    125 │   return (
-  > 126 │     // biome-ignore lint/style/noImplicitBoolean: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    127 │     // biome-ignore lint/security/noBlankTarget: ...
-    128 │     <span
-  
-
-```
-
-```
-suppressions.jsx:127:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    125 │   return (
-    126 │     // biome-ignore lint/style/noImplicitBoolean: ...
-  > 127 │     // biome-ignore lint/security/noBlankTarget: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    128 │     <span
-    129 │       role="button"
-  
-
-```
-
-```
 suppressions.jsx:138:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
@@ -1064,21 +974,6 @@ suppressions.jsx:138:5 suppressions/unused ━━━━━━━━━━━━�
         │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     139 │     <span
     140 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:149:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    147 │   return (
-    148 │     // biome-ignore lint: ...
-  > 149 │     // biome-ignore lint/security/noBlankTarget: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    150 │     <span
-    151 │       role="button"
   
 
 ```
@@ -1099,21 +994,6 @@ suppressions.jsx:172:5 suppressions/unused ━━━━━━━━━━━━�
 ```
 
 ```
-suppressions.jsx:182:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    180 │ function narrowUnusedThenWide() {
-    181 │   return (
-  > 182 │     // biome-ignore lint/security/noBlankTarget: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    183 │     // biome-ignore lint: ...
-    184 │     <span
-  
-
-```
-
-```
 suppressions.jsx:205:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
@@ -1124,78 +1004,6 @@ suppressions.jsx:205:5 suppressions/unused ━━━━━━━━━━━━�
         │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     206 │     <span
     207 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:288:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    286 │ function unusedCaughtWithinSameComment() {
-    287 │   return (
-  > 288 │     /*
-        │     ^^
-  > 289 │     biome-ignore lint/a11y/useKeyWithClickEvents: ...
-  > 290 │     biome-ignore lint/security/noBlankTarget: ...
-  > 291 │     */
-        │     ^^
-    292 │     <span
-    293 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:301:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    299 │ function unusedCaughtWithinSameComment2() {
-    300 │   return (
-  > 301 │     /*
-        │     ^^
-  > 302 │     biome-ignore lint/security/noBlankTarget: ...
-  > 303 │     biome-ignore lint/a11y/useKeyWithClickEvents: ...
-  > 304 │     */
-        │     ^^
-    305 │     <span
-    306 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:314:5 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    312 │ function unusedCaughtWithinSameComment3() {
-    313 │   return (
-  > 314 │     /* biome-ignore lint/security/noBlankTarget: ...
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  > 315 │     biome-ignore lint/a11y/useKeyWithClickEvents: ... */
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    316 │     <span
-    317 │       role="button"
-  
-
-```
-
-```
-suppressions.jsx:325:6 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
-  
-    323 │ function unusedCaughtWithinSameCommentInJsx() {
-    324 │   return (<>
-  > 325 │     {/* biome-ignore lint/security/noBlankTarget: ...
-        │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  > 326 │     biome-ignore lint/a11y/useKeyWithClickEvents: ... */}
-        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    327 │     <span
-    328 │       role="button"
   
 
 ```
