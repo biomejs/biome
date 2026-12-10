@@ -433,7 +433,18 @@ impl Format<JsFormatContext> for FormatBinaryLikeOperatorAndRight<'_> {
         }
 
         if should_inline {
-            write!(f, [space(), operator_token.format(), space()])?;
+            write!(f, [space(), operator_token.format()])?;
+            // An own-line comment before an inlined operand keeps its line.
+            if f.comments().has_leading_own_line_comment(right.syntax()) {
+                return write!(
+                    f,
+                    [indent(&format_args![
+                        soft_line_break_or_space(),
+                        right.format()
+                    ])]
+                );
+            }
+            write!(f, [space()])?;
         } else if let OperatorLinebreak::Before = op_linebreak {
             write!(
                 f,
