@@ -36,3 +36,7 @@ interface EndOfLine {
   m2() /* end of line */
   : string;
 }
+abstract class AbstractEndOfLine {
+  abstract m() /* end of line */
+  : string;
+}

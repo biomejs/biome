@@ -136,6 +136,7 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
+                .or_else(handle_parenthesized_trailing_comment)
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -401,6 +402,7 @@ fn handle_return_type_annotation_comment(
                 | JsSyntaxKind::TS_DECLARE_FUNCTION_DECLARATION
                 | JsSyntaxKind::TS_DECLARE_FUNCTION_EXPORT_DEFAULT_DECLARATION
                 | JsSyntaxKind::TS_METHOD_SIGNATURE_TYPE_MEMBER
+                | JsSyntaxKind::TS_METHOD_SIGNATURE_CLASS_MEMBER
         );
 
         if has_name_before_parameters && let Some(name) = parameters.syntax().prev_sibling() {
@@ -460,41 +462,55 @@ fn handle_parenthesized_trailing_comment(
     };
 
     let enclosing = comment.enclosing_node();
+    let is_last_child = enclosing.last_child().as_ref() == Some(preceding);
+
+    // A line comment and the comments after it can't stay before the `)` when the parentheses
+    // don't break around their content. Trailing the parent keeps them in order and stable:
+    // `a = (b, c); // comment`.
+    if comment.kind().is_line() || comment.text_position().is_own_line() {
+        let parent = match enclosing.kind() {
+            JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION | JsSyntaxKind::JS_PROPERTY_OBJECT_MEMBER
+                if is_last_child =>
+            {
+                Some(enclosing.clone())
+            }
+            // The head of an arrow chain, so that the chain stays on one line.
+            JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+                if is_last_child && JsAssignmentExpression::can_cast(preceding.kind()) =>
+            {
+                enclosing
+                    .ancestors()
+                    .take_while(|node| node.kind() == JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION)
+                    .last()
+            }
+            JsSyntaxKind::JS_INITIALIZER_CLAUSE => enclosing.parent(),
+            _ => None,
+        };
+
+        if let Some(parent) = parent {
+            return CommentPlacement::trailing(parent, comment);
+        }
+
+        if comment.text_position().is_own_line() {
+            return CommentPlacement::Default(comment);
+        }
+    }
+
     let is_parenthesized_child = match enclosing.kind() {
         JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
         | JsSyntaxKind::JS_RETURN_STATEMENT
-        | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
-            enclosing.last_child().as_ref() == Some(preceding)
-        }
+        | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => is_last_child,
         JsSyntaxKind::JS_INITIALIZER_CLAUSE => enclosing
             .parent()
             .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_VARIABLE_DECLARATOR),
         _ => false,
     };
 
-    if !is_parenthesized_child {
-        return CommentPlacement::Default(comment);
-    }
-
-    // The parentheses of an assignment's right side don't break, so a line comment trails the
-    // assignment or declarator: `a = (b, c); // comment`.
-    if comment.kind().is_line() {
-        match enclosing.kind() {
-            JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
-                return CommentPlacement::trailing(enclosing.clone(), comment);
-            }
-            JsSyntaxKind::JS_INITIALIZER_CLAUSE => {
-                if let Some(declarator) = enclosing.parent() {
-                    return CommentPlacement::trailing(declarator, comment);
-                }
-            }
-            _ => {}
-        }
-    }
-
     match last_operand {
-        Ok(last_operand) => CommentPlacement::trailing(last_operand.into_syntax(), comment),
-        Err(_) => CommentPlacement::Default(comment),
+        Ok(last_operand) if is_parenthesized_child => {
+            CommentPlacement::trailing(last_operand.into_syntax(), comment)
+        }
+        _ => CommentPlacement::Default(comment),
     }
 }
 
