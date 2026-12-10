@@ -365,11 +365,13 @@ const fooo: SomeThingWithShortMappedType<{
 }> = {};
 
 const fooo: SomeThingWithLongMappedType<{
-	[P in
-		| AAAAAAAAAAAAAAAAA
-		| BBBBBBBBBBBB
-		| CCCCCCCCCCCCCCCCCCCCC
-		| DDDDDDDDDDDDDDDDDDDDDDDDDDDDD]: number;
+	[
+		P in
+			| AAAAAAAAAAAAAAAAA
+			| BBBBBBBBBBBB
+			| CCCCCCCCCCCCCCCCCCCCC
+			| DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+	]: number;
 }> = {};
 
 export type A =

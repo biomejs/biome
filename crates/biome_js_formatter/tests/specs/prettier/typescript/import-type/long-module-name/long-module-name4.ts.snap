@@ -45,7 +45,7 @@ typeof import(
 ```diff
 --- Prettier
 +++ Biome
-@@ -19,10 +19,9 @@
+@@ -19,10 +19,8 @@
    "no-useless-constructor": typeof import("./long/long/long/long/long/path/to/rules/no-useless-constructor");
    "prefer-const": typeof import("./long/long/long/long/long/path/to/rules/prefer-const");
    "prefer-destructuring": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
@@ -53,11 +53,9 @@ typeof import(
 -    // comment
 -    "./long/long/long/long/long/path/to/rules/prefer-destructuring"
 -  );
--  "prefer-destructuring3": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring"); // comment
 +  "prefer-destructuring2": typeof import(// comment
 +  "./long/long/long/long/long/path/to/rules/prefer-destructuring");
-+  "prefer-destructuring3": // comment
-+  typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
+   "prefer-destructuring3": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring"); // comment
    strict: typeof import("./long/long/long/long/long/path/to/rules/strict");
  }
 ```
@@ -88,8 +86,7 @@ interface RuleMap {
   "prefer-destructuring": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
   "prefer-destructuring2": typeof import(// comment
   "./long/long/long/long/long/path/to/rules/prefer-destructuring");
-  "prefer-destructuring3": // comment
-  typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
+  "prefer-destructuring3": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring"); // comment
   strict: typeof import("./long/long/long/long/long/path/to/rules/strict");
 }
 ```
@@ -116,5 +113,5 @@ interface RuleMap {
    19:   "no-useless-constructor": typeof import("./long/long/long/long/long/path/to/rules/no-useless-constructor");
    20:   "prefer-const": typeof import("./long/long/long/long/long/path/to/rules/prefer-const");
    21:   "prefer-destructuring": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
-   25:   typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring");
+   24:   "prefer-destructuring3": typeof import("./long/long/long/long/long/path/to/rules/prefer-destructuring"); // comment
 ```
