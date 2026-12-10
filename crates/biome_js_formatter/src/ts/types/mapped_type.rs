@@ -1,10 +1,9 @@
+use crate::comments::FormatJsLeadingComment;
 use crate::prelude::*;
 use crate::utils::FormatOptionalSemicolon;
 
-use biome_formatter::trivia::format_leading_comments_from_slice;
-use biome_formatter::{format_args, write};
-use biome_js_syntax::{TsMappedType, TsMappedTypeFields};
-use biome_rowan::Direction;
+use biome_formatter::{FormatRefWithRule, format_args, write};
+use biome_js_syntax::{JsSyntaxToken, TsMappedType, TsMappedTypeFields};
 
 #[derive(Debug, Clone, Default)]
 pub struct FormatTsMappedType;
@@ -26,8 +25,8 @@ impl FormatNodeRule<TsMappedType> for FormatTsMappedType {
             r_curly_token,
         } = node.as_fields();
 
-        let property_name = property_name?;
-        let should_expand = has_line_break_before_property_name(node)?;
+        let l_curly_token = l_curly_token?;
+        let should_expand = has_line_break_after_l_curly(&l_curly_token);
 
         let comments = f.comments().clone();
         let type_annotation_has_leading_comment = mapped_type
@@ -36,20 +35,8 @@ impl FormatNodeRule<TsMappedType> for FormatTsMappedType {
 
         let delimiter_spacing = f.options().delimiter_spacing().value();
 
-        let format_inner = format_with(|f| {
-            write!(
-                f,
-                [format_leading_comments_from_slice(
-                    comments.dangling_comments(node.syntax())
-                )]
-            )?;
-
-            if let Some(readonly_modifier) = &readonly_modifier {
-                write!(f, [readonly_modifier.format(), space()])?;
-            }
-
-            // Format the bracket content with optional delimiter spacing
-            let format_bracket_content = format_with(|f| {
+        let format_brackets = format_with(|f| {
+            let format_key = format_with(|f| {
                 write!(
                     f,
                     [
@@ -58,52 +45,68 @@ impl FormatNodeRule<TsMappedType> for FormatTsMappedType {
                         in_token.format(),
                         space(),
                         keys_type.format(),
-                        as_clause.as_ref().map(|_| space()),
-                        as_clause.format(),
                     ]
-                )
+                )?;
+                if let Some(as_clause) = &as_clause {
+                    write!(f, [space(), as_clause.format()])?;
+                }
+                Ok(())
             });
 
             if delimiter_spacing {
                 write!(
                     f,
-                    [
-                        group(&format_args![
-                            l_brack_token.format(),
-                            space(),
-                            format_bracket_content,
-                            space(),
-                            r_brack_token.format(),
-                        ]),
-                        optional_modifier.format(),
-                        type_annotation_has_leading_comment.then_some(space()),
-                        mapped_type.format(),
-                        if_group_breaks(&FormatOptionalSemicolon::new(semicolon_token.as_ref()))
-                    ]
+                    [group(&format_args![
+                        l_brack_token.format(),
+                        indent(&format_args![soft_line_break_or_space(), format_key]),
+                        soft_line_break_or_space(),
+                        r_brack_token.format(),
+                    ])]
                 )
             } else {
                 write!(
                     f,
+                    [group(&format_args![
+                        l_brack_token.format(),
+                        soft_block_indent(&format_key),
+                        r_brack_token.format(),
+                    ])]
+                )
+            }
+        });
+
+        let format_inner = format_with(|f| {
+            write!(f, [FormatMappedTypeDanglingComments { node }])?;
+
+            let format_member = format_with(|f| {
+                if let Some(readonly_modifier) = &readonly_modifier {
+                    write!(f, [readonly_modifier.format(), space()])?;
+                }
+                write!(
+                    f,
                     [
-                        group(&format_args![
-                            l_brack_token.format(),
-                            format_bracket_content,
-                            r_brack_token.format(),
-                        ]),
+                        format_brackets,
                         optional_modifier.format(),
                         type_annotation_has_leading_comment.then_some(space()),
                         mapped_type.format(),
-                        if_group_breaks(&FormatOptionalSemicolon::new(semicolon_token.as_ref()))
                     ]
                 )
-            }
+            });
+
+            write!(
+                f,
+                [
+                    group(&format_member),
+                    if_group_breaks(&FormatOptionalSemicolon::new(semicolon_token.as_ref()))
+                ]
+            )
         });
 
         let should_insert_space_around_brackets = f.options().bracket_spacing().value();
         write!(
             f,
             [
-                &l_curly_token.format(),
+                l_curly_token.format(),
                 group(&soft_block_indent_with_maybe_space(
                     &format_inner,
                     should_insert_space_around_brackets
@@ -120,44 +123,61 @@ impl FormatNodeRule<TsMappedType> for FormatTsMappedType {
     }
 }
 
-/// Check if the user introduced a new line inside the node, but only if
-/// that new line occurs at or before the property name. For example,
-/// this would break:
-///   { [
-///     A in B]: T}
-/// Because the line break occurs before `A`, the property name. But this
-/// would _not_ break:
-///   { [A
-///     in B]: T}
-/// Because the break is _after_ the `A`.
-fn has_line_break_before_property_name(node: &TsMappedType) -> FormatResult<bool> {
-    let property_name = node.property_name()?;
-    let first_property_name_token = match property_name.syntax().first_token() {
-        Some(first_token) => first_token,
-        None => return Err(FormatError::SyntaxError),
-    };
+/// Formats the comments before `[` on their own lines. The last one stays on the line of the
+/// member if it is a block comment without a line break after it and the member fits.
+struct FormatMappedTypeDanglingComments<'a> {
+    node: &'a TsMappedType,
+}
 
-    let result = node
-        .syntax()
-        .descendants_tokens(Direction::Next)
-        // Skip the first token to avoid formatter instability. See #4165.
-        // This also makes sense since leading trivia of the first token
-        // are not part of the interior of the node.
-        .skip(1)
-        // Only process up until the first token of the property name
-        .take_while(|token| first_property_name_token != *token)
-        .flat_map(|token| {
-            token
-                .leading_trivia()
-                .pieces()
-                .chain(token.trailing_trivia().pieces())
+impl Format<JsFormatContext> for FormatMappedTypeDanglingComments<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        let comments = f.comments().clone();
+        let mut dangling = comments
+            .dangling_comments(self.node.syntax())
+            .iter()
+            .peekable();
+
+        while let Some(comment) = dangling.next() {
+            let format_comment = FormatRefWithRule::new(comment, FormatJsLeadingComment);
+            comment.mark_formatted();
+
+            match dangling.peek() {
+                Some(next) if next.lines_before() > 1 => {
+                    write!(f, [format_comment, empty_line()])?;
+                }
+                Some(_) => write!(f, [format_comment, hard_line_break()])?,
+                None if comment.kind().is_line() || comment.lines_after() > 0 => {
+                    write!(f, [format_comment, hard_line_break()])?;
+                }
+                None => write!(
+                    f,
+                    [group(&format_args![
+                        format_comment,
+                        soft_line_break_or_space()
+                    ])]
+                )?,
+            }
+        }
+
+        Ok(())
+    }
+}
+
+/// Returns `true` if there is a line break between `{` and the next token.
+fn has_line_break_after_l_curly(l_curly: &JsSyntaxToken) -> bool {
+    let next_leading_trivia = l_curly.next_token().map(|token| token.leading_trivia());
+    l_curly
+        .trailing_trivia()
+        .pieces()
+        .chain(
+            next_leading_trivia
+                .iter()
+                .flat_map(|trivia| trivia.pieces()),
+        )
+        .any(|piece| {
+            piece.is_newline()
+                || piece
+                    .as_comments()
+                    .is_some_and(|comment| comment.has_newline())
         })
-        // Add only the leading trivia of the first property name token to
-        // ensure that any newline in front of it is included. Otherwise
-        // the `take_while` stops at the previous token, and the trailing
-        // trivia won't include the newline.
-        .chain(first_property_name_token.leading_trivia().pieces())
-        .any(|piece| piece.is_newline());
-
-    Ok(result)
 }

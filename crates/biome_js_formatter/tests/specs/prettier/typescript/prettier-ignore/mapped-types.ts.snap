@@ -83,37 +83,39 @@ type l= {
 ```diff
 --- Prettier
 +++ Biome
-@@ -11,9 +11,7 @@
+@@ -11,10 +11,12 @@
    };
  
  type c = {
 -  [
 -    A in B // prettier-ignore
 -  ]: C | D;
-+  [A in B]: C | D;
- };
+-};
++    [
++      A in
++      // prettier-ignore
++      B
++    ]: C  |  D
++  };
  
  type d = {
-@@ -30,7 +28,7 @@
+   [A in B]:
+@@ -30,8 +32,12 @@
    };
  
  type f = {
 -  [A /* prettier-ignore */ in B]: C | D;
-+  [A in B]: C | D;
- };
+-};
++    [
++      A in
++      /* prettier-ignore */
++      B
++    ]: C  |  D
++  };
  
  type g = {
-@@ -44,15 +42,15 @@
-   };
- 
- type i = {
--    [/* prettier-ignore */ A in B ]: C  |  D
--  };
-+  [/* prettier-ignore */ A in B]: C | D;
-+};
- 
- type j = {
-   [A in /* prettier-ignore */ B]: C | D;
+   [A in B]:
+@@ -52,7 +58,7 @@
  };
  
  type k = {
@@ -140,8 +142,12 @@ type b = {
   };
 
 type c = {
-  [A in B]: C | D;
-};
+    [
+      A in
+      // prettier-ignore
+      B
+    ]: C  |  D
+  };
 
 type d = {
   [A in B]:
@@ -157,8 +163,12 @@ type e = {
   };
 
 type f = {
-  [A in B]: C | D;
-};
+    [
+      A in
+      /* prettier-ignore */
+      B
+    ]: C  |  D
+  };
 
 type g = {
   [A in B]:
@@ -171,8 +181,8 @@ type h = {
   };
 
 type i = {
-  [/* prettier-ignore */ A in B]: C | D;
-};
+    [/* prettier-ignore */ A in B ]: C  |  D
+  };
 
 type j = {
   [A in /* prettier-ignore */ B]: C | D;

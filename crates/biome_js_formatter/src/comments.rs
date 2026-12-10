@@ -22,8 +22,8 @@ use biome_js_syntax::{
     JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText, TsAsExpression,
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
-    TsReturnTypeAnnotation, TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation,
-    TsUnionType,
+    TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
+    TsTypeAliasDeclaration, TsTypeAnnotation, TsUnionType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -113,6 +113,7 @@ impl CommentStyle for JsCommentStyle {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_property_signature_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_type_alias_comment)
@@ -150,6 +151,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_property_signature_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_type_alias_comment)
                 .or_else(handle_nullish_type_cast_comment)
@@ -180,6 +182,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_mapped_type_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_type_alias_comment)
@@ -1795,6 +1798,65 @@ fn handle_type_cast_expression_comment(
     }
 }
 
+/// Moves a line comment after the `:` of a property signature or mapped type behind the key, so
+/// that it prints at the end of the line. A property signature prints it as a dangling comment
+/// after the member, a mapped type as a trailing comment of the key type or `as` clause. A union or
+/// intersection keeps the comment on its own line before the type.
+///
+/// ```typescript
+/// interface A {
+///   property: B; // comment
+/// }
+/// ```
+fn handle_property_signature_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    // Moving only some comments of the gap would reorder them, and moving a suppression comment
+    // would change what it suppresses.
+    let has_only_line_comments_before_type = comment.following_token().is_some_and(|token| {
+        let prev_token = token.prev_token();
+        prev_token
+            .iter()
+            .flat_map(|prev| prev.trailing_trivia().pieces())
+            .chain(token.leading_trivia().pieces())
+            .filter_map(|piece| piece.as_comments())
+            .all(|comment| {
+                comment.text().starts_with("//") && !JsCommentStyle::is_suppression(comment.text())
+            })
+    });
+    if !comment.kind().is_line()
+        || comment.preceding_node().is_some()
+        || !has_only_line_comments_before_type
+    {
+        return CommentPlacement::Default(comment);
+    }
+    let Some(annotation) = TsTypeAnnotation::cast_ref(comment.enclosing_node()) else {
+        return CommentPlacement::Default(comment);
+    };
+    let Some(ty) = comment.following_node().and_then(AnyTsType::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
+    if matches!(
+        single_member_type_inner(ty),
+        AnyTsType::TsUnionType(_) | AnyTsType::TsIntersectionType(_)
+    ) {
+        return CommentPlacement::Default(comment);
+    }
+    if let Some(member) = annotation.parent::<TsPropertySignatureTypeMember>() {
+        return CommentPlacement::dangling(member.into_syntax(), comment);
+    }
+    if let Some(mapped_type) = annotation.parent::<TsMappedType>() {
+        let key = match mapped_type.as_clause() {
+            Some(as_clause) => Some(as_clause.into_syntax()),
+            None => mapped_type.keys_type().ok().map(AstNode::into_syntax),
+        };
+        if let Some(key) = key {
+            return CommentPlacement::trailing(key, comment);
+        }
+    }
+    CommentPlacement::Default(comment)
+}
+
 /// Makes a comment between a destructuring pattern and its type annotation a leading comment of
 /// the annotation, so that it stays before the `:`:
 ///
@@ -1990,43 +2052,56 @@ fn handle_parameter_comment(comment: DecoratedComment<JsLanguage>) -> CommentPla
     CommentPlacement::Default(comment)
 }
 
-/// Format comments preceding the type parameter name in mapped types on the line above.
+/// Places comments in mapped types:
+/// - comments before `[` become dangling comments of the mapped type, printed before the member;
+/// - a suppression comment before the key, or on another line than the key type before it,
+///   becomes a dangling comment, suppressing the mapped type;
+/// - a comment on its own line before the key type becomes a trailing comment of the key type;
+/// - comments after the key type or `as` clause become trailing comments of it, also after `]`.
 ///
-/// This is achieved by making them dangling comments of the mapped type.
-///
-/// ```javascript
+/// ```typescript
 /// type A = {
 ///   /* comment */
-///   [a in A]: string;
+///   [a in A /* comment */]: string;
 /// }
 /// ```
 fn handle_mapped_type_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    if !matches!(
-        comment.enclosing_node().kind(),
-        JsSyntaxKind::TS_MAPPED_TYPE
-    ) {
+    let Some(mapped_type) = TsMappedType::cast_ref(comment.enclosing_node()) else {
         return CommentPlacement::Default(comment);
-    }
+    };
 
-    if matches!(
-        comment.following_node().kind(),
-        Some(
-            JsSyntaxKind::TS_TYPE_PARAMETER_NAME
-                | JsSyntaxKind::TS_MAPPED_TYPE_READONLY_MODIFIER_CLAUSE,
-        )
-    ) {
+    let is_before_l_brack = mapped_type.l_brack_token().is_ok_and(|l_brack| {
+        comment.piece().text_range().end() <= l_brack.text_trimmed_range().start()
+    });
+    let is_suppression_before_key = comment.following_node().kind()
+        == Some(JsSyntaxKind::TS_TYPE_PARAMETER_NAME)
+        && JsCommentStyle::is_suppression(comment.piece().text());
+    if is_before_l_brack || is_suppression_before_key {
         return CommentPlacement::dangling(comment.enclosing_node().clone(), comment);
     }
 
-    if matches!(
-        comment.preceding_node().kind(),
-        Some(JsSyntaxKind::TS_TYPE_PARAMETER_NAME)
-    ) && let Some(enclosing) = TsMappedType::cast_ref(comment.enclosing_node())
-        && let Ok(keys_type) = enclosing.keys_type()
+    if !comment.text_position().is_same_line()
+        && comment.preceding_node().kind() == Some(JsSyntaxKind::TS_TYPE_PARAMETER_NAME)
+        && let Ok(keys_type) = mapped_type.keys_type()
+        && comment.following_node() == Some(keys_type.syntax())
     {
-        return CommentPlacement::trailing(keys_type.into_syntax(), comment);
+        if JsCommentStyle::is_suppression(comment.piece().text()) {
+            return CommentPlacement::dangling(comment.enclosing_node().clone(), comment);
+        }
+        if comment.text_position().is_own_line() {
+            return CommentPlacement::trailing(keys_type.into_syntax(), comment);
+        }
+    }
+
+    if let Some(preceding) = comment.preceding_node()
+        && (preceding.kind() == JsSyntaxKind::TS_MAPPED_TYPE_AS_CLAUSE
+            || mapped_type
+                .keys_type()
+                .is_ok_and(|keys_type| keys_type.syntax() == preceding))
+    {
+        return CommentPlacement::trailing(preceding.clone(), comment);
     }
 
     CommentPlacement::Default(comment)

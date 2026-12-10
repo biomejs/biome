@@ -19,7 +19,7 @@ use biome_js_syntax::{
     JsPropertyClassMemberFields, JsPropertyObjectMember, JsSyntaxKind, JsVariableDeclarator,
     TsConditionalType, TsInitializedPropertySignatureClassMember,
     TsInitializedPropertySignatureClassMemberFields, TsPropertySignatureClassMember,
-    TsPropertySignatureClassMemberFields, TsTypeAliasDeclaration, TsTypeArguments, TsUnionType,
+    TsPropertySignatureClassMemberFields, TsTypeAliasDeclaration, TsTypeArguments,
 };
 use biome_js_syntax::{AnyJsLiteralExpression, JsUnaryExpression};
 use biome_rowan::{AstNode, SyntaxNodeOptionExt, SyntaxResult, declare_node_union};

@@ -1,0 +1,67 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/type/property_signature_comments.ts
+---
+
+# Input
+
+```ts
+interface A {
+  a: // a
+    B;
+  b?: // b
+    B;
+  c:
+    // c
+    B;
+  d: // d1
+    // d2
+    B;
+  e: /* e1 */ // e2
+    B;
+  f: // f1
+    /* f2 */ B;
+  g: // g
+    B | C;
+  h: // h
+    B<C>;
+}
+type T = { a: // a
+  B; b: number };
+const v: { a: // a
+  B } = {};
+f<{ a: // a
+  B }>();
+
+```
+
+
+# Formatted
+
+```ts
+interface A {
+	a: B; // a
+	b?: B; // b
+	c: B; // c
+	d: B; // d1 // d2
+	e: /* e1 */ // e2
+	B;
+	f: // f1
+	/* f2 */ B;
+	g:
+		// g
+		B | C;
+	h: B<C>; // h
+}
+type T = {
+	a: B; // a
+	b: number;
+};
+const v: {
+	a: B; // a
+} = {};
+f<{
+	a: B; // a
+}>();
+
+```
