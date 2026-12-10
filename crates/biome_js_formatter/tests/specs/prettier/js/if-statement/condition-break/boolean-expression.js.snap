@@ -58,67 +58,7 @@ if (Boolean?.
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,32 +1,32 @@
- if (
-   Boolean(
-     node.type === "ImportExpression" ||
--    node.type === "TSImportType" ||
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" ||
-+      node.type === "TSExternalModuleReference",
-   )
- );
- 
- while (
-   Boolean(
-     node.type === "ImportExpression" &&
--    node.type === "TSImportType" &&
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" &&
-+      node.type === "TSExternalModuleReference",
-   )
- );
- 
- do {} while (
-   Boolean(
-     node.type === "ImportExpression" ??
--    node.type === "TSImportType" ??
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" ??
-+      node.type === "TSExternalModuleReference",
-   )
- );
- 
- if (
-   !!!Boolean(
-     node.type === "ImportExpression" ||
--    node.type === "TSImportType" ||
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" ||
-+      node.type === "TSExternalModuleReference",
-   )
- );
- 
-@@ -34,8 +34,8 @@
-   !Boolean(
-     !!Boolean(
-       node.type === "ImportExpression" ||
--      node.type === "TSImportType" ||
--      node.type === "TSExternalModuleReference",
-+        node.type === "TSImportType" ||
-+        node.type === "TSExternalModuleReference",
-     ),
-   )
- );
-@@ -44,17 +44,17 @@
-   // comment
-   Boolean(
-     node.type === "ImportExpression" ||
--    node.type === "TSImportType" ||
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" ||
-+      node.type === "TSExternalModuleReference",
-   )
+@@ -50,8 +50,8 @@
  );
  
  if (
@@ -127,13 +67,8 @@ if (Boolean?.
 +  Boolean(
 +    // comment
      node.type === "ImportExpression" ||
--    node.type === "TSImportType" ||
--    node.type === "TSExternalModuleReference",
-+      node.type === "TSImportType" ||
-+      node.type === "TSExternalModuleReference",
-   )
- );
- 
+     node.type === "TSImportType" ||
+     node.type === "TSExternalModuleReference",
 ```
 
 # Output
@@ -142,32 +77,32 @@ if (Boolean?.
 if (
   Boolean(
     node.type === "ImportExpression" ||
-      node.type === "TSImportType" ||
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" ||
+    node.type === "TSExternalModuleReference",
   )
 );
 
 while (
   Boolean(
     node.type === "ImportExpression" &&
-      node.type === "TSImportType" &&
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" &&
+    node.type === "TSExternalModuleReference",
   )
 );
 
 do {} while (
   Boolean(
     node.type === "ImportExpression" ??
-      node.type === "TSImportType" ??
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" ??
+    node.type === "TSExternalModuleReference",
   )
 );
 
 if (
   !!!Boolean(
     node.type === "ImportExpression" ||
-      node.type === "TSImportType" ||
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" ||
+    node.type === "TSExternalModuleReference",
   )
 );
 
@@ -175,8 +110,8 @@ if (
   !Boolean(
     !!Boolean(
       node.type === "ImportExpression" ||
-        node.type === "TSImportType" ||
-        node.type === "TSExternalModuleReference",
+      node.type === "TSImportType" ||
+      node.type === "TSExternalModuleReference",
     ),
   )
 );
@@ -185,8 +120,8 @@ if (
   // comment
   Boolean(
     node.type === "ImportExpression" ||
-      node.type === "TSImportType" ||
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" ||
+    node.type === "TSExternalModuleReference",
   )
 );
 
@@ -194,8 +129,8 @@ if (
   Boolean(
     // comment
     node.type === "ImportExpression" ||
-      node.type === "TSImportType" ||
-      node.type === "TSExternalModuleReference",
+    node.type === "TSImportType" ||
+    node.type === "TSExternalModuleReference",
   )
 );
 
