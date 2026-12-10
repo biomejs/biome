@@ -71,31 +71,40 @@ JsModule {
             implements_clause: missing (optional),
             l_curly_token: L_CURLY@36..38 "{" [] [Whitespace(" ")],
             members: JsClassMemberList [
-                JsBogusMember {
-                    items: [
-                        JsMethodModifierList [
-                            JsStaticModifier {
-                                modifier_token: STATIC_KW@38..45 "static" [] [Whitespace(" ")],
-                            },
-                            JsStaticModifier {
-                                modifier_token: STATIC_KW@45..52 "static" [] [Whitespace(" ")],
-                            },
-                        ],
-                        JsLiteralMemberName {
-                            value: IDENT@52..55 "foo" [] [],
-                        },
-                        JsParameters {
-                            l_paren_token: L_PAREN@55..56 "(" [] [],
-                            items: JsParameterList [],
-                            r_paren_token: R_PAREN@56..58 ")" [] [Whitespace(" ")],
-                        },
-                        JsFunctionBody {
-                            l_curly_token: L_CURLY@58..59 "{" [] [],
-                            directives: JsDirectiveList [],
-                            statements: JsStatementList [],
-                            r_curly_token: R_CURLY@59..61 "}" [] [Whitespace(" ")],
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [
+                        JsStaticModifier {
+                            modifier_token: STATIC_KW@38..45 "static" [] [Whitespace(" ")],
                         },
                     ],
+                    name: JsLiteralMemberName {
+                        value: IDENT@45..52 "static" [] [Whitespace(" ")],
+                    },
+                    property_annotation: missing (optional),
+                    value: missing (optional),
+                    semicolon_token: missing (optional),
+                },
+                JsMethodClassMember {
+                    modifiers: JsMethodModifierList [],
+                    async_token: missing (optional),
+                    star_token: missing (optional),
+                    name: JsLiteralMemberName {
+                        value: IDENT@52..55 "foo" [] [],
+                    },
+                    question_mark_token: missing (optional),
+                    type_parameters: missing (optional),
+                    parameters: JsParameters {
+                        l_paren_token: L_PAREN@55..56 "(" [] [],
+                        items: JsParameterList [],
+                        r_paren_token: R_PAREN@56..58 ")" [] [Whitespace(" ")],
+                    },
+                    return_type_annotation: missing (optional),
+                    body: JsFunctionBody {
+                        l_curly_token: L_CURLY@58..59 "{" [] [],
+                        directives: JsDirectiveList [],
+                        statements: JsStatementList [],
+                        r_curly_token: R_CURLY@59..61 "}" [] [Whitespace(" ")],
+                    },
                 },
             ],
             r_curly_token: R_CURLY@61..62 "}" [] [],
@@ -191,19 +200,29 @@ JsModule {
       6: (empty)
       7: L_CURLY@36..38 "{" [] [Whitespace(" ")]
       8: JS_CLASS_MEMBER_LIST@38..61
-        0: JS_BOGUS_MEMBER@38..61
-          0: JS_METHOD_MODIFIER_LIST@38..52
+        0: JS_PROPERTY_CLASS_MEMBER@38..52
+          0: JS_PROPERTY_MODIFIER_LIST@38..45
             0: JS_STATIC_MODIFIER@38..45
               0: STATIC_KW@38..45 "static" [] [Whitespace(" ")]
-            1: JS_STATIC_MODIFIER@45..52
-              0: STATIC_KW@45..52 "static" [] [Whitespace(" ")]
-          1: JS_LITERAL_MEMBER_NAME@52..55
+          1: JS_LITERAL_MEMBER_NAME@45..52
+            0: IDENT@45..52 "static" [] [Whitespace(" ")]
+          2: (empty)
+          3: (empty)
+          4: (empty)
+        1: JS_METHOD_CLASS_MEMBER@52..61
+          0: JS_METHOD_MODIFIER_LIST@52..52
+          1: (empty)
+          2: (empty)
+          3: JS_LITERAL_MEMBER_NAME@52..55
             0: IDENT@52..55 "foo" [] []
-          2: JS_PARAMETERS@55..58
+          4: (empty)
+          5: (empty)
+          6: JS_PARAMETERS@55..58
             0: L_PAREN@55..56 "(" [] []
             1: JS_PARAMETER_LIST@56..56
             2: R_PAREN@56..58 ")" [] [Whitespace(" ")]
-          3: JS_FUNCTION_BODY@58..61
+          7: (empty)
+          8: JS_FUNCTION_BODY@58..61
             0: L_CURLY@58..59 "{" [] []
             1: JS_DIRECTIVE_LIST@59..59
             2: JS_STATEMENT_LIST@59..59
@@ -252,29 +271,13 @@ class_invalid_modifiers.js:1:11 parse ━━━━━━━━━━━━━━
     2 │ class B { static static foo() {} }
     3 │ class C { accessor foo() {} }
   
-class_invalid_modifiers.js:2:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+class_invalid_modifiers.js:2:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × 'static' already seen
+  × expected a semicolon to end the class property, but found none
   
     1 │ class A { public foo() {} }
   > 2 │ class B { static static foo() {} }
-      │                  ^^^^^^
-    3 │ class C { accessor foo() {} }
-    4 │ 
-  
-  i duplicate modifier
-  
-    1 │ class A { public foo() {} }
-  > 2 │ class B { static static foo() {} }
-      │                  ^^^^^^
-    3 │ class C { accessor foo() {} }
-    4 │ 
-  
-  i first seen here
-  
-    1 │ class A { public foo() {} }
-  > 2 │ class B { static static foo() {} }
-      │           ^^^^^^
+      │           ^^^^^^^^^^^^^
     3 │ class C { accessor foo() {} }
     4 │ 
   

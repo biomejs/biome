@@ -1250,7 +1250,7 @@ fn parse_class_member_modifiers(
     let mut progress = ParserProgress::default();
     let mut flags = ModifierFlags::empty();
 
-    while let Some(modifier) = parse_modifier(p, constructor_parameter) {
+    while let Some(modifier) = parse_modifier(p, constructor_parameter, flags) {
         progress.assert_progressing(p);
         flags |= modifier.kind.as_flags();
         modifiers.add_modifier(modifier);
@@ -1263,7 +1263,16 @@ fn parse_class_member_modifiers(
     ClassMemberModifiers::new(modifiers, list, flags)
 }
 
-fn parse_modifier(p: &mut JsParser, constructor_parameter: bool) -> Option<ClassMemberModifier> {
+fn parse_modifier(
+    p: &mut JsParser,
+    constructor_parameter: bool,
+    seen: ModifierFlags,
+) -> Option<ClassMemberModifier> {
+    // A member has a single `static` position, so a second `static` is the member name.
+    if p.at(T![static]) && seen.contains(ModifierFlags::STATIC) {
+        return None;
+    }
+
     // decorator modifiers can't be valid member names.
     let is_at_decorator_modifier = p.cur() == T![@] || p.nth_at(1, T![@]);
 
