@@ -33,3 +33,9 @@ call(
   // a
   `x`,
 );
+
+call(foo
+/* a */ `x`);
+
+const x = foo
+/* a */ `x`;

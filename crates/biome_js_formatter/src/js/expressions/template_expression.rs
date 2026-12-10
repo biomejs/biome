@@ -65,7 +65,7 @@ impl Format<JsFormatContext> for FormatTemplateTagComments<'_> {
         };
 
         if first.lines_before() > 0 {
-            write!(f, [soft_line_break()])?;
+            write!(f, [soft_line_break_or_space()])?;
         } else {
             write!(f, [space()])?;
         }
