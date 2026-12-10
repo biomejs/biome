@@ -16,8 +16,10 @@ use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsExpression, AnyJsFormalParameter,
-    AnyJsFunctionBody, AnyJsParameter, AnyJsTemplateElement, JsArrowFunctionExpression,
-    JsFormalParameter, JsSyntaxKind, JsTemplateExpression, is_test_call_argument,
+    AnyJsFunctionBody, AnyJsName, AnyJsParameter, AnyJsTemplateElement, JsArrowFunctionExpression,
+    JsAssignmentExpression, JsCallArguments, JsCallExpression, JsFormalParameter, JsSyntaxKind,
+    JsTemplateExpression, JsVariableDeclaration, JsVariableDeclarator, JsVariableDeclaratorList,
+    is_test_call_argument,
 };
 use biome_rowan::{SyntaxNodeOptionExt, SyntaxResult};
 use std::iter::once;
@@ -288,7 +290,17 @@ fn format_signature(
             Ok(())
         });
 
-        if is_first_or_last_call_argument {
+        if is_first_or_last_call_argument && is_decorated_function(arrow) {
+            write!(
+                f,
+                [group(&format_args![
+                    maybe_space(!is_first_in_chain),
+                    formatted_async_token,
+                    group(&formatted_parameters),
+                    group(&arrow.return_type_annotation().format())
+                ])]
+            )?;
+        } else if is_first_or_last_call_argument {
             let return_type = arrow.return_type_annotation();
             let mut format_return_type = return_type.format().memoized();
 
@@ -339,6 +351,85 @@ fn format_signature(
 
         Ok(())
     })
+}
+
+/// Returns `true` for an arrow function with a block body that is the only argument of a curried
+/// call assigned to a constant or exported. Its parameters may break while it stays grouped:
+///
+/// ```javascript
+/// const Counter = decorator("my-counter")((props: {
+///   initialCount?: number;
+/// }) => {});
+/// ```
+fn is_decorated_function(arrow: &JsArrowFunctionExpression) -> bool {
+    if !matches!(arrow.body(), Ok(AnyJsFunctionBody::JsFunctionBody(_))) {
+        return false;
+    }
+
+    let Some(call) = arrow
+        .syntax()
+        .grand_parent()
+        .and_then(JsCallArguments::cast)
+        .filter(|arguments| arguments.args().len() == 1)
+        .and_then(|arguments| arguments.parent::<JsCallExpression>())
+    else {
+        return false;
+    };
+
+    let is_decorator = match call.callee() {
+        Ok(AnyJsExpression::JsCallExpression(decorator_call)) => match decorator_call.callee() {
+            Ok(AnyJsExpression::JsIdentifierExpression(_)) => true,
+            Ok(AnyJsExpression::JsStaticMemberExpression(member)) => {
+                matches!(
+                    member.object(),
+                    Ok(AnyJsExpression::JsIdentifierExpression(_))
+                ) && matches!(member.member(), Ok(AnyJsName::JsName(_)))
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+
+    if !is_decorator {
+        return false;
+    }
+
+    let Some(parent) = call.syntax().parent() else {
+        return false;
+    };
+
+    match parent.kind() {
+        JsSyntaxKind::JS_INITIALIZER_CLAUSE => parent
+            .parent()
+            .and_then(JsVariableDeclarator::cast)
+            .and_then(|declarator| declarator.parent::<JsVariableDeclaratorList>())
+            .filter(|declarators| declarators.len() == 1)
+            .and_then(|declarators| declarators.parent::<JsVariableDeclaration>())
+            .is_some_and(|declaration| declaration.is_const()),
+        JsSyntaxKind::JS_EXPORT_DEFAULT_EXPRESSION_CLAUSE
+        | JsSyntaxKind::TS_EXPORT_ASSIGNMENT_CLAUSE => true,
+        JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => JsAssignmentExpression::cast(parent)
+            .and_then(|assignment| assignment.left().ok())
+            .and_then(|left| {
+                left.as_any_js_assignment()?
+                    .as_js_static_member_assignment()
+                    .cloned()
+            })
+            .is_some_and(|left| {
+                left.object().is_ok_and(|object| {
+                    object
+                        .as_js_reference_identifier()
+                        .is_some_and(|object| object.has_name("module"))
+                }) && left.member().is_ok_and(|member| {
+                    member.as_js_name().is_some_and(|member| {
+                        member
+                            .value_token()
+                            .is_ok_and(|token| token.text_trimmed() == "exports")
+                    })
+                })
+            }),
+        _ => false,
+    }
 }
 
 /// Formats the comments between an arrow function's signature and its `=>` on one line,
