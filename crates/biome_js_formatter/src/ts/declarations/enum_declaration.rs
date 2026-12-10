@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use biome_formatter::{format_args, write};
+use biome_formatter::write;
 
 use biome_js_syntax::{TsEnumDeclaration, TsEnumDeclarationFields};
 
@@ -35,10 +35,7 @@ impl FormatNodeRule<TsEnumDeclaration> for FormatTsEnumDeclaration {
         if members.is_empty() {
             write!(
                 f,
-                [group(&format_args![
-                    format_dangling_comments(node.syntax()),
-                    soft_line_break()
-                ])]
+                [format_dangling_comments(node.syntax()).with_block_indent()]
             )?;
         } else {
             write!(f, [block_indent(&members.format())])?;
