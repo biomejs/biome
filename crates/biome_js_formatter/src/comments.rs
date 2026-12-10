@@ -375,10 +375,15 @@ fn handle_call_expression_comment(
     // a /* comment */ (call)
     // ```
     if let Some(arguments) = comment.following_node().and_then(JsCallArguments::cast_ref) {
-        return if let Some(Ok(first)) = arguments.args().first() {
-            CommentPlacement::leading(first.into_syntax(), comment)
-        } else {
-            CommentPlacement::dangling(arguments.into_syntax(), comment)
+        return match (arguments.args().first(), comment.preceding_node()) {
+            (Some(Ok(first)), _) => CommentPlacement::leading(first.into_syntax(), comment),
+            // Keeps `a /* comment */()` stable instead of moving the comment into the arguments.
+            (None, Some(callee))
+                if !comment.kind().is_line() && !comment.text_position().is_own_line() =>
+            {
+                CommentPlacement::trailing(callee.clone(), comment)
+            }
+            _ => CommentPlacement::dangling(arguments.into_syntax(), comment),
         };
     }
 

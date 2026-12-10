@@ -98,7 +98,7 @@ reformat: output mismatch
 +foo/* 42 */
 +<string>();
  foo /* 43 */<string>();
- foo<string>(/* 44 */);
+ foo<string> /* 44 */();
  foo<string>(/* 45 */);
 
 IR differences:
@@ -158,7 +158,7 @@ IR differences:
    "foo",
    source_position(47),
    "<",
-@@ -50,341 +49,319 @@
+@@ -50,339 +49,317 @@
    source_position(54),
    ">",
    group(expand: propagated, [
@@ -586,45 +586,43 @@ IR differences:
    "string",
 -  source_position(409),
 +  source_position(374),
-   ">",
--  source_position(410),
+   "> ",
+-  source_position(411),
++  source_position(375),
+   "/* 44 */",
+-  source_position(419),
 +  source_position(383),
    "(",
-   group([
--    indent([soft_line_break, source_position(411), "/* 44 */"]),
-+    indent([soft_line_break, source_position(375), "/* 44 */"]),
-     soft_line_break
-   ]),
--  source_position(419),
--  ")",
 -  source_position(420),
+-  ")",
+-  source_position(421),
 -  ";",
 +  source_position(384),
 +  ");",
    hard_line_break,
--  source_position(422),
+-  source_position(423),
 +  source_position(386),
    "foo",
--  source_position(425),
+-  source_position(426),
 +  source_position(389),
    "<",
--  source_position(426),
+-  source_position(427),
 +  source_position(390),
    "string",
--  source_position(432),
+-  source_position(433),
 +  source_position(396),
    ">",
--  source_position(433),
+-  source_position(434),
 +  source_position(407),
    "(",
    group([
--    indent([soft_line_break, source_position(434), "/* 45 */"]),
+-    indent([soft_line_break, source_position(435), "/* 45 */"]),
 +    indent([soft_line_break, source_position(398), "/* 45 */"]),
      soft_line_break
    ]),
--  source_position(442),
--  ")",
 -  source_position(443),
+-  ")",
+-  source_position(444),
 -  ";",
 +  source_position(408),
 +  ");",
