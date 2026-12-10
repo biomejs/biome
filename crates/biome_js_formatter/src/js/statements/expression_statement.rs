@@ -50,6 +50,14 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
             && !is_vue_event_handler_statement(node, f)
             && (needs_parentheses || needs_semicolon(node))
         {
+            // A `;` after a comment on the same line would end the previous statement instead.
+            if f.comments()
+                .leading_comments(node.syntax())
+                .last()
+                .is_some_and(|comment| comment.lines_after() == 0)
+            {
+                write!(f, [hard_line_break()])?;
+            }
             write!(f, [token(";")])?;
         }
 

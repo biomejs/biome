@@ -31,3 +31,9 @@ class Test {
 	= // 2
 		{ object: 3}
 }
+
+class B {
+	a
+	= // c
+		{b: 1}
+}

@@ -239,8 +239,8 @@ fn handle_jsx_closing_tag_comment(
 }
 
 /// Places a comment between two statements of a list. A comment followed by a statement on the
-/// same line leads that statement. A comment at the end of the line after an empty statement
-/// trails the closest preceding statement that isn't empty.
+/// same line leads that statement. A comment after an empty statement trails the closest preceding
+/// statement that isn't empty, unless other comments sit between them.
 ///
 /// ```javascript
 /// a; /* leads b */ b;
@@ -262,18 +262,21 @@ fn handle_statement_list_comment(
         return CommentPlacement::Default(comment);
     };
 
+    let following_empty = comment
+        .following_node()
+        .is_some_and(|following| JsEmptyStatement::can_cast(following.kind()));
+
     match comment.text_position() {
-        CommentTextPosition::SameLine => match comment.following_node() {
+        CommentTextPosition::SameLine if !following_empty => match comment.following_node() {
             Some(following) if following.parent().as_ref() == Some(&list) => {
                 CommentPlacement::leading(following.clone(), comment)
             }
             _ => CommentPlacement::Default(comment),
         },
-        CommentTextPosition::EndOfLine if JsEmptyStatement::can_cast(preceding.kind()) => {
-            let statement = preceding
-                .siblings(Direction::Prev)
-                .find(|sibling| !JsEmptyStatement::can_cast(sibling.kind()));
-            match statement {
+        CommentTextPosition::SameLine | CommentTextPosition::EndOfLine
+            if following_empty || JsEmptyStatement::can_cast(preceding.kind()) =>
+        {
+            match statement_before_empty_statements(preceding) {
                 Some(statement) => CommentPlacement::trailing(statement, comment),
                 None => CommentPlacement::Default(comment),
             }
@@ -282,8 +285,24 @@ fn handle_statement_list_comment(
     }
 }
 
-/// Makes a type cast comment before a `??` operand of a conditional a leading comment of the
-/// operand, so that it stays inside the parentheses that the conditional adds around `??`:
+/// Returns `statement`, or the closest statement before it if it's an empty statement, as long as
+/// no comment precedes the skipped empty statements.
+fn statement_before_empty_statements(statement: &JsSyntaxNode) -> Option<JsSyntaxNode> {
+    let mut current = statement.clone();
+    while JsEmptyStatement::can_cast(current.kind()) {
+        if current
+            .first_token()
+            .is_some_and(|token| token.has_leading_comments())
+        {
+            return None;
+        }
+        current = current.prev_sibling()?;
+    }
+    Some(current)
+}
+
+/// Makes a type cast comment before a `??` chain in a conditional a leading comment of the
+/// chain's first operand, so that it stays inside the parentheses that the conditional adds around `??`:
 /// `a ? b : (/** @type {A} */ (c) ?? d)`.
 fn handle_nullish_type_cast_comment(
     comment: DecoratedComment<JsLanguage>,
@@ -294,16 +313,25 @@ fn handle_nullish_type_cast_comment(
         return CommentPlacement::Default(comment);
     }
 
-    let left = comment
-        .following_node()
-        .and_then(JsLogicalExpression::cast_ref)
-        .filter(|logical| logical.operator() == Ok(JsLogicalOperator::NullishCoalescing))
-        .and_then(|logical| logical.left().ok());
+    let Some(mut chain) = comment.following_node().and_then(as_nullish_coalescing) else {
+        return CommentPlacement::Default(comment);
+    };
+    let leftmost = loop {
+        let Ok(left) = chain.left() else {
+            return CommentPlacement::Default(comment);
+        };
+        match as_nullish_coalescing(left.syntax()) {
+            Some(logical) => chain = logical,
+            None => break left.into_syntax(),
+        }
+    };
 
-    match left {
-        Some(left) => CommentPlacement::leading(left.into_syntax(), comment),
-        None => CommentPlacement::Default(comment),
-    }
+    CommentPlacement::leading(leftmost, comment)
+}
+
+fn as_nullish_coalescing(node: &JsSyntaxNode) -> Option<JsLogicalExpression> {
+    JsLogicalExpression::cast_ref(node)
+        .filter(|logical| logical.operator() == Ok(JsLogicalOperator::NullishCoalescing))
 }
 
 /// Force end of line type cast comments to remain leading comments of the next node, if any
@@ -1572,13 +1600,19 @@ fn handle_variable_declarator_comment(
                 parent_kind,
                 Some(JsSyntaxKind::JS_VARIABLE_DECLARATOR | JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
             ) {
-                // When a line break precedes `=`, a comment after `=` leads a complex class
-                // property value, so that it prints on its own line before the value.
+                // When a line comment ends the line before `=`, a comment after `=` leads a
+                // complex class property value, so that it prints on its own line before the value.
                 let not_complex = !is_complex_value(following)
                     || (parent_kind == Some(JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
                         && !enclosing
                             .first_token()
-                            .is_some_and(|eq| eq.has_leading_newline()));
+                            .and_then(|eq| eq.prev_token())
+                            .is_some_and(|token| {
+                                token
+                                    .trailing_trivia()
+                                    .pieces()
+                                    .any(|piece| piece.text().starts_with("//"))
+                            }));
 
                 // Keep trailing comments with the id for variable declarators. Necessary because the value is wrapped
                 // inside of an initializer clause.

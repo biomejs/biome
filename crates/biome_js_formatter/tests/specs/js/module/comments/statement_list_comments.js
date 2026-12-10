@@ -11,3 +11,14 @@ function g() {
 ; // second
 h
 ;/* leads i */ i();
+j; /* j */ ;
+k;
+function l() {
+  a; /* a */ ;
+  b;
+}
+m; /* m */ ; /* leads n */ n;
+function o() { a;
+// own line
+; // end of line
+}
