@@ -4,7 +4,9 @@ use crate::{
     AnyJsAssignment, AnyJsAssignmentPattern, JsArrayAssignmentPattern, JsComputedMemberAssignment,
     JsForOfStatement, JsIdentifierAssignment, JsObjectAssignmentPattern, JsStaticMemberAssignment,
     JsSyntaxKind, JsSyntaxNode, TsAsAssignment, TsNonNullAssertionAssignment,
-    TsSatisfiesAssignment, TsTypeAssertionAssignment, parentheses::NeedsParentheses,
+    TsSatisfiesAssignment, TsTypeAssertionAssignment,
+    parentheses::NeedsParentheses,
+    parentheses::expression::{FirstInStatementMode, is_first_in_statement},
 };
 
 impl NeedsParentheses for AnyJsAssignment {
@@ -62,6 +64,11 @@ impl NeedsParentheses for JsIdentifierAssignment {
                 .syntax()
                 .parent()
                 .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_FOR_OF_STATEMENT),
+            // `(await) = a;` in a script, where `await` is an identifier.
+            "await" => is_first_in_statement(
+                self.syntax(),
+                FirstInStatementMode::ExpressionOrExportDefault,
+            ),
             _ => false,
         }
     }
