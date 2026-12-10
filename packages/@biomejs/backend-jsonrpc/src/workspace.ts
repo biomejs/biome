@@ -1418,7 +1418,7 @@ export interface MarkdownParserConfiguration {
 	 */
 	cjkFriendlyEmphasis?: Bool;
 	/**
-	 * Enables parsing frontmatter at the start of the file. Defaults to `false`.
+	 * Enables parsing frontmatter at the start of the file. Defaults to `true`.
 	 */
 	frontmatter?: Bool;
 	/**

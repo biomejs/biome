@@ -55,6 +55,8 @@ use crate::javascript::{JsFormatterConfiguration, JsLinterConfiguration};
 use crate::json::{JsonFormatterConfiguration, JsonLinterConfiguration};
 #[cfg(feature = "lang_md")]
 pub use crate::markdown::MarkdownConfiguration;
+#[cfg(feature = "lang_md")]
+use crate::markdown::MarkdownParserConfiguration;
 #[cfg(all(feature = "cli", feature = "lang_md"))]
 pub use crate::markdown::markdown_configuration;
 use crate::max_size::MaxSize;
@@ -330,6 +332,14 @@ impl Configuration {
                 enabled: Some(true.into()),
                 rules: Some(Rules {
                     preset: Some(PresetConfig::default()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            #[cfg(feature = "lang_md")]
+            markdown: Some(MarkdownConfiguration {
+                parser: Some(MarkdownParserConfiguration {
+                    frontmatter: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()

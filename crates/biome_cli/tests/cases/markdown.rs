@@ -1417,3 +1417,28 @@ fn check_markdown_with_frontmatter_ignored_by_formatter_includes() {
         result,
     ));
 }
+
+#[test]
+fn format_markdown_parses_frontmatter_by_default() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let file_path = Utf8Path::new("file.md");
+    fs.insert(file_path.into(), UNFORMATTED_FRONTMATTER.as_bytes());
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", "--write", file_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "format_markdown_parses_frontmatter_by_default",
+        fs,
+        console,
+        result,
+    ));
+}

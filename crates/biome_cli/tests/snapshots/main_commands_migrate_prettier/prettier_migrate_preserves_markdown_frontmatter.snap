@@ -39,7 +39,6 @@ biome format --write SKILL.md
       "bracketSpacing": true
     }
   },
-  "markdown": { "parser": { "frontmatter": true } },
   "html": {
     "formatter": {
       "indentScriptAndStyle": false,

@@ -51,7 +51,7 @@ pub struct MarkdownConfiguration {
 pub type MarkdownFormatterEnabled = Bool<true>;
 pub type MarkdownLinterEnabled = Bool<true>;
 pub type MarkdownAssistEnabled = Bool<true>;
-pub type MarkdownParseFrontmatter = Bool<false>;
+pub type MarkdownParseFrontmatter = Bool<true>;
 pub type MarkdownParseGfm = Bool<true>;
 pub type MarkdownParseCjkFriendlyEmphasis = Bool<false>;
 pub type MarkdownFormatEmbeds = Bool<true>;
@@ -63,7 +63,7 @@ pub type MarkdownAnalyzeEmbeds = Bool<false>;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct MarkdownParserConfiguration {
-    /// Enables parsing frontmatter at the start of the file. Defaults to `false`.
+    /// Enables parsing frontmatter at the start of the file. Defaults to `true`.
     #[cfg_attr(all(feature = "cli", feature = "lang_md"), bpaf(hide))]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(

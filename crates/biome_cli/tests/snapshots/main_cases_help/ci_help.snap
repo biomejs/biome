@@ -245,7 +245,7 @@ The configuration contained in `biome.json` or `biome.jsonc`.
         --css-linter-enabled=<true|false>  Enables or disables the linter for CSS.
         --css-assist-enabled=<true|false>  Enables or disables assist actions for CSS.
         --md-parse-frontmatter=<true|false>  Enables parsing frontmatter at the start of the file.
-                              Defaults to `false`.
+                              Defaults to `true`.
         --md-formatter-enabled=<true|false>  Control the formatter for Markdown (and its super
                               languages) files.
         --md-formatter-indent-style=<tab|space>  The indent style applied to Markdown files.

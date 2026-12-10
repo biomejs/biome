@@ -38,7 +38,6 @@ biome migrate prettier --write
       "bracketSpacing": true
     }
   },
-  "markdown": { "parser": { "frontmatter": true } },
   "html": {
     "formatter": {
       "indentScriptAndStyle": false,
