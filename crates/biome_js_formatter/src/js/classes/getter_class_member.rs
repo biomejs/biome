@@ -28,11 +28,21 @@ impl FormatNodeRule<JsGetterClassMember> for FormatJsGetterClassMember {
                 space(),
                 name.format(),
                 l_paren_token.format(),
+                format_dangling_comments(node.syntax()).with_soft_block_indent(),
                 r_paren_token.format(),
                 return_type.format(),
                 space(),
                 body.format()
             ]
         ]
+    }
+
+    fn fmt_dangling_comments(
+        &self,
+        _: &JsGetterClassMember,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted inside of `fmt_fields`
+        Ok(())
     }
 }
