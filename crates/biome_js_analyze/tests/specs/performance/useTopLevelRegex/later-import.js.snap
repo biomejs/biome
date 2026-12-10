@@ -1,0 +1,48 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: later-import.js
+---
+# Input
+```js
+import { first } from "first";
+
+export function matches(value) {
+	return /example/.test(value);
+}
+
+export const result = matches(first);
+
+import { later } from "later";
+
+export const second = matches(later);
+
+```
+
+# Diagnostics
+```
+later-import.js:4:9 lint/performance/useTopLevelRegex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This regex literal is not defined in the top level scope. This can lead to performance issues if this function is called frequently.
+  
+    3 │ export function matches(value) {
+  > 4 │ 	return /example/.test(value);
+      │ 	       ^^^^^^^^^
+    5 │ }
+    6 │ 
+  
+  i Move the regex literal outside of this scope, and place it at the top level of this module, as a constant.
+  
+  i Unsafe fix: Extract the regex literal into MATCHES_REGEX.
+  
+     1    │ - import·{·first·}·from·"first";
+        1 │ + import·{·first·}·from·"first";
+        2 │ + const·MATCHES_REGEX·=·/example/;
+     2  3 │   
+     3  4 │   export function matches(value) {
+     4    │ - → return·/example/.test(value);
+        5 │ + → return·MATCHES_REGEX.test(value);
+     5  6 │   }
+     6  7 │   
+  
+
+```

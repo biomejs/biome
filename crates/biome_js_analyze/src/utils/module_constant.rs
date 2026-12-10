@@ -925,19 +925,16 @@ fn find_first_blank_line_index(pieces: &[SyntaxTriviaPiece<JsLanguage>]) -> Opti
     None
 }
 
-/// Computes the earliest declaration slot after imports and leading directives but before `target`.
+/// Computes the declaration slot after leading imports and directives but before `target`.
 ///
 /// Returns `None` when inserting there would place initialization after the target's top-level item.
 fn insertion_slot(list: &JsSyntaxNode, target_index: usize) -> Option<usize> {
     let mut slot = 0;
-    let mut in_directive_prologue = true;
-
     for child in list.children() {
-        if is_import_like(&child) || in_directive_prologue && is_directive_statement(&child) {
+        if is_import_like(&child) || is_directive_statement(&child) {
             slot = child.index() + 1;
         } else {
-            // A non-leading statement ends the prologue, so later string expressions are ordinary code.
-            in_directive_prologue = false;
+            break;
         }
     }
 
@@ -1218,6 +1215,35 @@ function read(input) {
     }
 
     #[test]
+    fn extracts_before_later_imports() {
+        let source = "\"use strict\";\nimport first from \"first\";\nconst result = 37 + first;\nimport later from \"later\";\n";
+        let parsed = parse(
+            source,
+            JsFileSource::js_module(),
+            JsParserOptions::default(),
+        );
+        let model = semantic_model(&parsed.tree(), SemanticModelOptions::default());
+        let target = parsed
+            .syntax()
+            .descendants()
+            .find_map(JsNumberLiteralExpression::cast)
+            .expect("number literal");
+        let value = AnyJsExpression::cast(target.syntax().clone()).expect("number expression");
+        let (mutation, _) =
+            extract_module_constant(&parsed.tree(), &model, target.syntax(), value, "NUMBER")
+                .expect("extraction before later import");
+        let output = mutation.commit().to_string();
+        assert!(output.find("import first").unwrap() < output.find("const NUMBER = 37").unwrap());
+        assert!(
+            output.find("const NUMBER = 37").unwrap()
+                < output.find("const result = NUMBER").unwrap()
+        );
+        assert!(
+            output.find("const result = NUMBER").unwrap() < output.find("import later").unwrap()
+        );
+    }
+
+    #[test]
     fn merges_expressions_after_semicolonless_import_and_directive() {
         let parsed = parse(
             r#""use strict"
@@ -1404,6 +1430,33 @@ function read(input) {
         let output = mutation.commit().to_string();
         assert_eq!(output.matches("const NUMBER = 5;").count(), 1);
         assert!(output.contains("return input + NUMBER + NUMBER;"));
+    }
+
+    #[test]
+    fn deduplicates_extractions_around_later_import() {
+        let source = "import first from \"first\";\nconsole.log(37);\nimport later from \"later\";\nconsole.log(37);\n";
+        let parsed = parse(
+            source,
+            JsFileSource::js_module(),
+            JsParserOptions::default(),
+        );
+        let model = semantic_model(&parsed.tree(), SemanticModelOptions::default());
+        let mut mutations = parsed
+            .syntax()
+            .descendants()
+            .filter_map(JsNumberLiteralExpression::cast)
+            .map(|target| {
+                let value =
+                    AnyJsExpression::cast(target.syntax().clone()).expect("number expression");
+                extract_module_constant(&parsed.tree(), &model, target.syntax(), value, "NUMBER")
+                    .expect("expected extraction")
+                    .0
+            });
+        let mut mutation = mutations.next().expect("first extraction");
+        mutation.merge_actions(mutations.next().expect("second extraction"));
+        let output = mutation.commit().to_string();
+        assert_eq!(output.matches("const NUMBER = 37;").count(), 1);
+        assert_eq!(output.matches("console.log(NUMBER)").count(), 2);
     }
 
     #[test]
@@ -1773,7 +1826,7 @@ function read(input) {
     }
 
     #[test]
-    fn rejects_target_before_later_import() {
+    fn extracts_target_before_later_import() {
         let parsed = parse(
             r#"function read(input) {
     return /x/.test(input);
@@ -1791,10 +1844,12 @@ import value from "module";
             .expect("expected a regex literal");
         let value = AnyJsExpression::cast(target.syntax().clone()).expect("regex expression");
 
-        assert!(
+        let (mutation, _) =
             extract_module_constant(&parsed.tree(), &model, target.syntax(), value, "REGEX")
-                .is_none()
-        );
+                .expect("expected extraction before later import");
+        let output = mutation.commit().to_string();
+        assert!(output.starts_with("const REGEX = /x/;"));
+        assert!(output.contains("return REGEX.test(input);"));
     }
 
     #[test]

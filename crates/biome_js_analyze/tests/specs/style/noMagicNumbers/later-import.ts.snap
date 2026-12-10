@@ -1,0 +1,135 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: later-import.ts
+---
+# Input
+```ts
+import { first } from "first";
+
+export const result = first + 37;
+console.log(43);
+
+import { later } from "later";
+
+export const second = later + 37;
+console.log(43);
+
+```
+
+# Diagnostics
+```
+later-import.ts:3:31 lint/style/noMagicNumbers  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Magic number detected. Extract it to a constant with a meaningful name.
+  
+    1 │ import { first } from "first";
+    2 │ 
+  > 3 │ export const result = first + 37;
+      │                               ^^
+    4 │ console.log(43);
+    5 │ 
+  
+  i Code is more readable and refactoring easier when special numbers are declared as constants as it makes their meaning explicit.
+  
+  i Unsafe fix: Extract the magic number into RESULT_ADDEND.
+  
+     1    │ - import·{·first·}·from·"first";
+        1 │ + import·{·first·}·from·"first";
+        2 │ + const·RESULT_ADDEND·=·37;
+     2  3 │   
+     3    │ - export·const·result·=·first·+·37;
+        4 │ + export·const·result·=·first·+·RESULT_ADDEND;
+     4  5 │   console.log(43);
+     5  6 │   
+  
+
+```
+
+```
+later-import.ts:4:13 lint/style/noMagicNumbers  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Magic number detected. Extract it to a constant with a meaningful name.
+  
+    3 │ export const result = first + 37;
+  > 4 │ console.log(43);
+      │             ^^
+    5 │ 
+    6 │ import { later } from "later";
+  
+  i Code is more readable and refactoring easier when special numbers are declared as constants as it makes their meaning explicit.
+  
+  i Unsafe fix: Extract the magic number into LOG.
+  
+     1    │ - import·{·first·}·from·"first";
+        1 │ + import·{·first·}·from·"first";
+        2 │ + const·LOG·=·43;
+     2  3 │   
+     3  4 │   export const result = first + 37;
+     4    │ - console.log(43);
+        5 │ + console.log(LOG);
+     5  6 │   
+     6  7 │   import { later } from "later";
+  
+
+```
+
+```
+later-import.ts:8:31 lint/style/noMagicNumbers  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Magic number detected. Extract it to a constant with a meaningful name.
+  
+     6 │ import { later } from "later";
+     7 │ 
+   > 8 │ export const second = later + 37;
+       │                               ^^
+     9 │ console.log(43);
+    10 │ 
+  
+  i Code is more readable and refactoring easier when special numbers are declared as constants as it makes their meaning explicit.
+  
+  i Unsafe fix: Extract the magic number into SECOND_ADDEND.
+  
+     1    │ - import·{·first·}·from·"first";
+        1 │ + import·{·first·}·from·"first";
+        2 │ + const·SECOND_ADDEND·=·37;
+     2  3 │   
+     3  4 │   export const result = first + 37;
+    ····· │ 
+     6  7 │   import { later } from "later";
+     7  8 │   
+     8    │ - export·const·second·=·later·+·37;
+        9 │ + export·const·second·=·later·+·SECOND_ADDEND;
+     9 10 │   console.log(43);
+    10 11 │   
+  
+
+```
+
+```
+later-import.ts:9:13 lint/style/noMagicNumbers  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Magic number detected. Extract it to a constant with a meaningful name.
+  
+     8 │ export const second = later + 37;
+   > 9 │ console.log(43);
+       │             ^^
+    10 │ 
+  
+  i Code is more readable and refactoring easier when special numbers are declared as constants as it makes their meaning explicit.
+  
+  i Unsafe fix: Extract the magic number into LOG.
+  
+     1    │ - import·{·first·}·from·"first";
+        1 │ + import·{·first·}·from·"first";
+        2 │ + const·LOG·=·43;
+     2  3 │   
+     3  4 │   export const result = first + 37;
+    ····· │ 
+     7  8 │   
+     8  9 │   export const second = later + 37;
+     9    │ - console.log(43);
+       10 │ + console.log(LOG);
+    10 11 │   
+  
+
+```
