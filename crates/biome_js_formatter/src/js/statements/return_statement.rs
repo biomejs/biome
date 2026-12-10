@@ -1,12 +1,11 @@
+use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::{FormatOptionalSemicolon, FormatStatementSemicolon};
 
 use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
-use biome_js_syntax::{
-    AnyJsExpression, JsReturnStatement, JsSequenceExpression, JsSyntaxToken, JsThrowStatement,
-};
+use biome_js_syntax::{AnyJsExpression, JsReturnStatement, JsSyntaxToken, JsThrowStatement};
 use biome_rowan::{SyntaxResult, declare_node_union};
 
 #[derive(Debug, Clone, Default)]
@@ -120,16 +119,34 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
         {
             write!(
                 f,
-                [token("("), &block_indent(&argument.format()), token(")")]
+                [
+                    token("("),
+                    &block_indent(&format_with(|f| match argument {
+                        // These parentheses replace the assignment's own.
+                        AnyJsExpression::JsAssignmentExpression(assignment) => {
+                            write!(f, [assignment.format().with_options(false)])
+                        }
+                        _ => write!(f, [argument.format()]),
+                    })),
+                    token(")")
+                ]
             )
-        } else if JsSequenceExpression::can_cast(argument.syntax().kind()) && !is_suppressed {
+        } else if let AnyJsExpression::JsSequenceExpression(sequence) = argument
+            && !is_suppressed
+        {
             write!(
                 f,
-                [group(&format_args![
-                    token("("),
-                    soft_block_indent(&argument.format()),
-                    token(")")
-                ])]
+                [
+                    format_leading_comments(sequence.syntax()),
+                    group(&format_args![
+                        token("("),
+                        soft_block_indent(&format_with(
+                            |f| FormatJsSequenceExpression::default().fmt_node(sequence, f)
+                        )),
+                        token(")")
+                    ]),
+                    format_trailing_comments(sequence.syntax())
+                ]
             )
         } else if AnyJsBinaryLikeExpression::can_cast(argument.syntax().kind()) && !is_suppressed {
             write!(

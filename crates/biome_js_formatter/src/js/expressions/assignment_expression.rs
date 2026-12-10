@@ -8,12 +8,12 @@ use biome_js_syntax::{JsAssignmentExpression, JsSequenceExpression};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsAssignmentExpression {
-    /// Whether the assignment needs parentheses, if the enclosing sequence already decided.
+    /// Whether the assignment needs parentheses, if its parent already decided.
     sequence_operand_needs_parentheses: Option<bool>,
 }
 
 impl FormatRuleWithOptions<JsAssignmentExpression> for FormatJsAssignmentExpression {
-    /// Whether the assignment, an operand of a sequence, needs parentheses.
+    /// Whether the assignment needs parentheses.
     type Options = bool;
 
     fn with_options(mut self, options: Self::Options) -> Self {
