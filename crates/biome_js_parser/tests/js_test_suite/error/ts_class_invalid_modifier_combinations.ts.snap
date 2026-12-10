@@ -207,21 +207,27 @@ JsModule {
                         SEMICOLON@242..243 ";" [] [],
                     ],
                 },
-                JsBogusMember {
-                    items: [
-                        JsPropertyModifierList [
-                            JsStaticModifier {
-                                modifier_token: STATIC_KW@243..255 "static" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")],
-                            },
-                            JsStaticModifier {
-                                modifier_token: STATIC_KW@255..262 "static" [] [Whitespace(" ")],
-                            },
-                        ],
-                        JsLiteralMemberName {
-                            value: IDENT@262..263 "h" [] [],
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [
+                        JsStaticModifier {
+                            modifier_token: STATIC_KW@243..255 "static" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")],
                         },
-                        SEMICOLON@263..264 ";" [] [],
                     ],
+                    name: JsLiteralMemberName {
+                        value: IDENT@255..262 "static" [] [Whitespace(" ")],
+                    },
+                    property_annotation: missing (optional),
+                    value: missing (optional),
+                    semicolon_token: missing (optional),
+                },
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [],
+                    name: JsLiteralMemberName {
+                        value: IDENT@262..263 "h" [] [],
+                    },
+                    property_annotation: missing (optional),
+                    value: missing (optional),
+                    semicolon_token: SEMICOLON@263..264 ";" [] [],
                 },
                 JsBogusMember {
                     items: [
@@ -508,16 +514,23 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@241..242
             0: IDENT@241..242 "g" [] []
           2: SEMICOLON@242..243 ";" [] []
-        7: JS_BOGUS_MEMBER@243..264
-          0: JS_PROPERTY_MODIFIER_LIST@243..262
+        7: JS_PROPERTY_CLASS_MEMBER@243..262
+          0: JS_PROPERTY_MODIFIER_LIST@243..255
             0: JS_STATIC_MODIFIER@243..255
               0: STATIC_KW@243..255 "static" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
-            1: JS_STATIC_MODIFIER@255..262
-              0: STATIC_KW@255..262 "static" [] [Whitespace(" ")]
+          1: JS_LITERAL_MEMBER_NAME@255..262
+            0: IDENT@255..262 "static" [] [Whitespace(" ")]
+          2: (empty)
+          3: (empty)
+          4: (empty)
+        8: JS_PROPERTY_CLASS_MEMBER@262..264
+          0: JS_PROPERTY_MODIFIER_LIST@262..262
           1: JS_LITERAL_MEMBER_NAME@262..263
             0: IDENT@262..263 "h" [] []
-          2: SEMICOLON@263..264 ";" [] []
-        8: JS_BOGUS_MEMBER@264..289
+          2: (empty)
+          3: (empty)
+          4: SEMICOLON@263..264 ";" [] []
+        9: JS_BOGUS_MEMBER@264..289
           0: JS_PROPERTY_MODIFIER_LIST@264..287
             0: TS_READONLY_MODIFIER@264..278
               0: READONLY_KW@264..278 "readonly" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -526,7 +539,7 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@287..288
             0: IDENT@287..288 "i" [] []
           2: SEMICOLON@288..289 ";" [] []
-        9: JS_BOGUS_MEMBER@289..317
+        10: JS_BOGUS_MEMBER@289..317
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@289..311
             0: TS_OVERRIDE_MODIFIER@289..303
               0: OVERRIDE_KW@289..303 "override" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -535,7 +548,7 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@311..316
             0: IDENT@311..316 "base2" [] []
           2: SEMICOLON@316..317 ";" [] []
-        10: JS_BOGUS_MEMBER@317..341
+        11: JS_BOGUS_MEMBER@317..341
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@317..339
             0: TS_ACCESSIBILITY_MODIFIER@317..330
               0: PRIVATE_KW@317..330 "private" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -544,7 +557,7 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@339..340
             0: IDENT@339..340 "j" [] []
           2: SEMICOLON@340..341 ";" [] []
-        11: JS_BOGUS_MEMBER@341..358
+        12: JS_BOGUS_MEMBER@341..358
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@341..355
             0: TS_ABSTRACT_MODIFIER@341..355
               0: ABSTRACT_KW@341..355 "abstract" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -552,7 +565,7 @@ JsModule {
             0: HASH@355..356 "#" [] []
             1: IDENT@356..357 "j" [] []
           2: SEMICOLON@357..358 ";" [] []
-        12: JS_BOGUS_MEMBER@358..381
+        13: JS_BOGUS_MEMBER@358..381
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@358..379
             0: TS_ABSTRACT_MODIFIER@358..372
               0: ABSTRACT_KW@358..372 "abstract" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -561,7 +574,7 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@379..380
             0: IDENT@379..380 "k" [] []
           2: SEMICOLON@380..381 ";" [] []
-        13: JS_BOGUS_MEMBER@381..405
+        14: JS_BOGUS_MEMBER@381..405
           0: TS_ABSTRACT_MODIFIER@381..395
             0: ABSTRACT_KW@381..395 "abstract" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
           1: ASYNC_KW@395..401 "async" [] [Whitespace(" ")]
@@ -572,7 +585,7 @@ JsModule {
             1: JS_PARAMETER_LIST@403..403
             2: R_PAREN@403..404 ")" [] []
           4: SEMICOLON@404..405 ";" [] []
-        14: JS_BOGUS_MEMBER@405..428
+        15: JS_BOGUS_MEMBER@405..428
           0: JS_BOGUS@405..418
             0: TS_DECLARE_MODIFIER@405..418
               0: DECLARE_KW@405..418 "declare" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -584,7 +597,7 @@ JsModule {
             1: JS_PARAMETER_LIST@426..426
             2: R_PAREN@426..427 ")" [] []
           4: SEMICOLON@427..428 ";" [] []
-        15: JS_BOGUS_MEMBER@428..444
+        16: JS_BOGUS_MEMBER@428..444
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@428..441
             0: TS_DECLARE_MODIFIER@428..441
               0: DECLARE_KW@428..441 "declare" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -592,7 +605,7 @@ JsModule {
             0: HASH@441..442 "#" [] []
             1: IDENT@442..443 "l" [] []
           2: SEMICOLON@443..444 ";" [] []
-        16: JS_BOGUS_MEMBER@444..468
+        17: JS_BOGUS_MEMBER@444..468
           0: TS_PROPERTY_SIGNATURE_MODIFIER_LIST@444..466
             0: TS_DECLARE_MODIFIER@444..457
               0: DECLARE_KW@444..457 "declare" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -601,7 +614,7 @@ JsModule {
           1: JS_LITERAL_MEMBER_NAME@466..467
             0: IDENT@466..467 "p" [] []
           2: SEMICOLON@467..468 ";" [] []
-        17: JS_BOGUS_MEMBER@468..493
+        18: JS_BOGUS_MEMBER@468..493
           0: JS_PROPERTY_MODIFIER_LIST@468..491
             0: JS_ACCESSOR_MODIFIER@468..482
               0: ACCESSOR_KW@468..482 "accessor" [Newline("\n"), Whitespace("    ")] [Whitespace(" ")]
@@ -850,32 +863,14 @@ ts_class_invalid_modifier_combinations.ts:9:14 parse ━━━━━━━━━
     10 │     static static h;
     11 │     readonly readonly i;
   
-ts_class_invalid_modifier_combinations.ts:10:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ts_class_invalid_modifier_combinations.ts:10:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × 'static' already seen
+  × expected a semicolon to end the class property, but found none
   
      8 │     public public f;
      9 │     abstract abstract g;
   > 10 │     static static h;
-       │            ^^^^^^
-    11 │     readonly readonly i;
-    12 │     override declare base2;
-  
-  i duplicate modifier
-  
-     8 │     public public f;
-     9 │     abstract abstract g;
-  > 10 │     static static h;
-       │            ^^^^^^
-    11 │     readonly readonly i;
-    12 │     override declare base2;
-  
-  i first seen here
-  
-     8 │     public public f;
-     9 │     abstract abstract g;
-  > 10 │     static static h;
-       │     ^^^^^^
+       │     ^^^^^^^^^^^^^
     11 │     readonly readonly i;
     12 │     override declare base2;
   

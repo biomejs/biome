@@ -1,0 +1,32 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/class/static_named_static.js
+---
+
+# Input
+
+```js
+class C {
+  static
+  static
+  static
+  a() {}
+}
+class D { static static = 1; static static() {} }
+
+```
+
+
+# Formatted
+
+```js
+class C {
+	static static;
+	static a() {}
+}
+class D {
+	static static = 1;
+	static static() {}
+}
+
+```
