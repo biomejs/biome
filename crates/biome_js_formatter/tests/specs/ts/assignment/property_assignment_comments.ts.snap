@@ -40,6 +40,12 @@ class Test {
 		{ object: 3}
 }
 
+class B {
+	a
+	= // c
+		{b: 1}
+}
+
 ```
 
 
@@ -73,6 +79,11 @@ class Test {
 	prop10: any = // 1
 		// 2
 		{ object: 3 };
+}
+
+class B {
+	a = // c
+		{ b: 1 };
 }
 
 ```
