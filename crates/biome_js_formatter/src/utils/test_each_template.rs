@@ -243,6 +243,7 @@ impl EachTemplateTable {
                     let options = TemplateElementOptions {
                         after_new_line: false,
                         indention: TemplateElementIndention::default(),
+                        is_test_each_cell: true,
                     };
 
                     // print the current column with infinite print width

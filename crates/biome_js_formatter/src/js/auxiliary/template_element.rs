@@ -78,6 +78,9 @@ pub struct TemplateElementOptions {
 
     /// Does the last template chunk (text element) end with a new line?
     pub(crate) after_new_line: bool,
+
+    /// Keeps arrays on one line, as in the cells of a `test.each` table.
+    pub(crate) is_test_each_cell: bool,
 }
 
 pub(crate) struct FormatTemplateElement {
@@ -106,7 +109,9 @@ impl Format<JsFormatContext> for FormatTemplateElement {
     fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
         let format_expression = format_with(|f| match &self.element {
             AnyTemplateElement::JsTemplateElement(template) => match template.expression()? {
-                AnyJsExpression::JsArrayExpression(expression) => {
+                AnyJsExpression::JsArrayExpression(expression)
+                    if self.options.is_test_each_cell =>
+                {
                     let option = FormatJsArrayExpressionOptions {
                         is_force_flat_mode: true,
                     };
@@ -153,6 +158,12 @@ impl Format<JsFormatContext> for FormatTemplateElement {
 
                 let expression = self.element.expression();
 
+                // `a.b!` breaks like the member expression it wraps.
+                let mut member = expression.clone();
+                while let Some(TsNonNullAssertionExpression(non_null)) = &member {
+                    member = non_null.expression().ok();
+                }
+
                 // It's preferred to break after/before `${` and `}` rather than breaking in the
                 // middle of some expressions.
                 let indent = f
@@ -160,11 +171,13 @@ impl Format<JsFormatContext> for FormatTemplateElement {
                     .comments()
                     .has_comments(&self.element.inner_syntax()?)
                     || matches!(
+                        member,
+                        Some(JsStaticMemberExpression(_) | JsComputedMemberExpression(_))
+                    )
+                    || matches!(
                         expression,
                         Some(
-                            JsStaticMemberExpression(_)
-                                | JsComputedMemberExpression(_)
-                                | JsConditionalExpression(_)
+                            JsConditionalExpression(_)
                                 | JsSequenceExpression(_)
                                 | TsAsExpression(_)
                                 | TsSatisfiesExpression(_)

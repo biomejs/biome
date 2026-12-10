@@ -1,4 +1,5 @@
 use crate::JsLabels;
+use crate::js::expressions::computed_member_expression::FormatObjectCommentBoundary;
 use crate::prelude::*;
 
 use biome_formatter::{format_args, write};
@@ -46,6 +47,8 @@ impl Format<JsFormatContext> for AnyJsStaticMemberLike {
                 .stop()
                 .has_label(LabelId::of(JsLabels::MemberChain))
         };
+
+        write!(f, [FormatObjectCommentBoundary(&self.object()?)])?;
 
         let layout = self.layout(is_member_chain)?;
 
