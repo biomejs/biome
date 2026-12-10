@@ -609,7 +609,7 @@ fn is_optional_chain_through_non_null(expression: AnyJsExpression) -> bool {
     .any(|chain| chain.is_optional())
 }
 
-/// Returns `true` if a type cast comment precedes `l_paren` with only whitespace between them,
+/// Returns `true` if a type cast comment precedes `l_paren` with no line comment between them,
 /// as in `/** @type {T} */ (value)`.
 fn is_type_cast(l_paren: &JsSyntaxToken, prev_token: Option<&JsSyntaxToken>) -> bool {
     let prev_trailing = prev_token.map(JsSyntaxToken::trailing_trivia);
@@ -617,9 +617,10 @@ fn is_type_cast(l_paren: &JsSyntaxToken, prev_token: Option<&JsSyntaxToken>) -> 
         .iter()
         .flat_map(JsSyntaxTrivia::pieces)
         .chain(l_paren.leading_trivia().pieces())
-        .rfind(|piece| !piece.is_whitespace() && !piece.is_newline())
-        .and_then(|piece| piece.as_comments())
-        .is_some_and(|comment| is_type_comment(&comment))
+        .filter_map(|piece| piece.as_comments())
+        .rev()
+        .take_while(|comment| !comment.text().starts_with("//"))
+        .any(|comment| is_type_comment(&comment))
 }
 
 #[cfg(test)]
