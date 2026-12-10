@@ -13,11 +13,11 @@ use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
-    JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause,
-    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement,
-    JsLanguage, JsNamedImportSpecifiers, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression,
-    JsVariableDeclarator, JsWhileStatement, JsxElement, JsxFragment, JsxText, TsFunctionType,
-    TsInterfaceDeclaration, TsMappedType,
+    JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement,
+    JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression,
+    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsSequenceExpression, JsSyntaxKind,
+    JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsxElement,
+    JsxFragment, JsxText, TsFunctionType, TsInterfaceDeclaration, TsMappedType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -108,6 +108,7 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
+                .or_else(handle_parenthesized_trailing_comment)
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
                 .or_else(handle_function_comment)
@@ -154,6 +155,7 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
+                .or_else(handle_parenthesized_trailing_comment)
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -320,6 +322,48 @@ fn handle_getter_parens_comment(
         CommentPlacement::dangling(comment.enclosing_node().clone(), comment)
     } else {
         CommentPlacement::Default(comment)
+    }
+}
+
+/// Makes a comment at the end of a parenthesized sequence or assignment a trailing comment
+/// of its last operand, so that it stays inside the parentheses:
+///
+/// ```javascript
+/// fn = () => (a, b /* comment */);
+/// ```
+fn handle_parenthesized_trailing_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let (Some(preceding), None) = (comment.preceding_node(), comment.following_node()) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let last_operand = if let Some(sequence) = JsSequenceExpression::cast_ref(preceding) {
+        sequence.right()
+    } else if let Some(assignment) = JsAssignmentExpression::cast_ref(preceding) {
+        assignment.right()
+    } else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let enclosing = comment.enclosing_node();
+    let is_parenthesized_child = match enclosing.kind() {
+        JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+        | JsSyntaxKind::JS_RETURN_STATEMENT
+        | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
+            enclosing.last_child().as_ref() == Some(preceding)
+        }
+        JsSyntaxKind::JS_INITIALIZER_CLAUSE => enclosing
+            .parent()
+            .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_VARIABLE_DECLARATOR),
+        _ => false,
+    };
+
+    match last_operand {
+        Ok(last_operand) if is_parenthesized_child => {
+            CommentPlacement::trailing(last_operand.into_syntax(), comment)
+        }
+        _ => CommentPlacement::Default(comment),
     }
 }
 
