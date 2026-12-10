@@ -92,12 +92,12 @@ struct S26 extends  /* comment */ S{property}
 +}
 +struct;
 +S14;
-+extends S /* comment */
-+{
++extends S
++/* comment */ {
 +}
 +struct;
-+S15; /* comment */
-+extends S
++S15;
++/* comment */ extends S
 +{
 +}
 +struct;
@@ -147,14 +147,14 @@ struct S26 extends  /* comment */ S{property}
 -struct S24 extends S /* comment */ {
 +struct;
 +S24;
-+extends S /* comment */
-+{
++extends S
++/* comment */ {
    property;
  }
 -struct S25 /* comment */ extends S {
 +struct;
-+S25; /* comment */
-+extends S
++S25;
++/* comment */ extends S
 +{
    property;
  }
@@ -196,12 +196,12 @@ extends S
 }
 struct;
 S14;
-extends S /* comment */
-{
+extends S
+/* comment */ {
 }
 struct;
-S15; /* comment */
-extends S
+S15;
+/* comment */ extends S
 {
 }
 struct;
@@ -240,13 +240,13 @@ extends S
 }
 struct;
 S24;
-extends S /* comment */
-{
+extends S
+/* comment */ {
   property;
 }
 struct;
-S25; /* comment */
-extends S
+S25;
+/* comment */ extends S
 {
   property;
 }

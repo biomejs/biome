@@ -1,0 +1,13 @@
+a; /* leads b */ b;
+c; /* first */ /* second */ d;
+foo(); /** @type {X} */ (y).z();
+e; /* e */ // e
+; /* after empty statement */
+f; // first
+;// second
+;// third
+function g() {
+} // first
+; // second
+h
+;/* leads i */ i();
