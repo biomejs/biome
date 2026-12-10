@@ -19,10 +19,11 @@ use biome_js_syntax::{
     JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsLanguage,
     JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
     JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator,
-    JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText,
+    JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText, TsAsExpression,
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
-    TsReturnTypeAnnotation, TsTypeAliasDeclaration, TsTypeAnnotation, TsUnionType,
+    TsReturnTypeAnnotation, TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation,
+    TsUnionType,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -112,6 +113,7 @@ impl CommentStyle for JsCommentStyle {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_type_alias_comment)
                 .or_else(handle_type_leading_comment)
@@ -133,6 +135,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_method_comment)
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
+                .or_else(handle_binding_pattern_annotation_comment)
                 .or_else(handle_variable_declarator_comment)
                 .or_else(handle_parameter_comment)
                 .or_else(handle_return_type_annotation_comment)
@@ -147,6 +150,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_type_alias_comment)
                 .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
@@ -163,6 +167,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_method_comment)
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
+                .or_else(handle_binding_pattern_annotation_comment)
                 .or_else(handle_parameter_comment)
                 .or_else(handle_labelled_statement_comment)
                 .or_else(handle_call_expression_comment)
@@ -175,6 +180,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_comment_before_semicolon)
+                .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
                 .or_else(handle_type_alias_comment)
                 .or_else(handle_type_leading_comment)
@@ -188,6 +194,7 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_for_comment)
                 .or_else(handle_root_comments)
                 .or_else(handle_after_arrow_param_comment)
+                .or_else(handle_binding_pattern_annotation_comment)
                 .or_else(handle_signature_parameters_comment)
                 .or_else(handle_return_type_annotation_comment)
                 .or_else(handle_array_hole_comment)
@@ -1729,6 +1736,88 @@ fn handle_for_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement
         CommentPlacement::trailing(preceding.clone(), comment)
     } else {
         CommentPlacement::Default(comment)
+    }
+}
+
+/// Keeps comments after the expression of an `as` or `satisfies` expression from breaking the
+/// line before the keyword, which would end the statement. A multi-line block comment leads the
+/// type, or trails the whole expression when the type is `const`, which doesn't print comments.
+/// Other comments before `const` trail the expression before `as`:
+///
+/// ```typescript
+/// a as
+///   /*
+///    * comment
+///    */
+///   Type;
+/// a as const /*
+///  * comment
+///  */;
+/// a /* comment */ as const;
+/// ```
+fn handle_type_cast_expression_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let enclosing = comment.enclosing_node();
+    let (expression, ty) = if let Some(as_expression) = TsAsExpression::cast_ref(enclosing) {
+        (as_expression.expression(), as_expression.ty())
+    } else if let Some(satisfies) = TsSatisfiesExpression::cast_ref(enclosing) {
+        (satisfies.expression(), satisfies.ty())
+    } else {
+        return CommentPlacement::Default(comment);
+    };
+    let (Ok(expression), Ok(ty)) = (expression, ty) else {
+        return CommentPlacement::Default(comment);
+    };
+    if comment.preceding_node() != Some(expression.syntax()) {
+        return CommentPlacement::Default(comment);
+    }
+
+    let is_const = TsAsExpression::can_cast(enclosing.kind())
+        && matches!(&ty, AnyTsType::TsReferenceType(reference)
+            if reference.syntax().text_trimmed() == "const");
+    match (comment.kind(), is_const) {
+        (CommentKind::Block, true) => {
+            // The outermost node that ends with `const` is where the comment lands when
+            // formatted again.
+            let last_token = enclosing.last_token();
+            let target = enclosing
+                .ancestors()
+                .take_while(|node| node.last_token() == last_token)
+                .filter(|node| !node.kind().is_list())
+                .last()
+                .unwrap_or_else(|| enclosing.clone());
+            CommentPlacement::trailing(target, comment)
+        }
+        (CommentKind::Block, false) => CommentPlacement::leading(ty.into_syntax(), comment),
+        (_, true) => CommentPlacement::trailing(expression.into_syntax(), comment),
+        (_, false) => CommentPlacement::Default(comment),
+    }
+}
+
+/// Makes a comment between a destructuring pattern and its type annotation a leading comment of
+/// the annotation, so that it stays before the `:`:
+///
+/// ```typescript
+/// const [] // comment
+/// : Foo = expr;
+/// ```
+fn handle_binding_pattern_annotation_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    match (comment.preceding_node(), comment.following_node()) {
+        (Some(preceding), Some(following))
+            if matches!(
+                preceding.kind(),
+                JsSyntaxKind::JS_OBJECT_BINDING_PATTERN | JsSyntaxKind::JS_ARRAY_BINDING_PATTERN
+            ) && matches!(
+                following.kind(),
+                JsSyntaxKind::TS_TYPE_ANNOTATION | JsSyntaxKind::TS_DEFINITE_VARIABLE_ANNOTATION
+            ) =>
+        {
+            CommentPlacement::leading(following.clone(), comment)
+        }
+        _ => CommentPlacement::Default(comment),
     }
 }
 
