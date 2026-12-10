@@ -41,3 +41,13 @@ class G4<
 > extends U implements IPoly<T> {
   method() {}
 }
+
+class // c
+A11 {}
+
+class /* c */ A12 extends B {}
+
+interface /* c */ I13 extends J {}
+
+class /* c */
+A14 extends J {}

@@ -1,8 +1,9 @@
 use crate::{prelude::*, ts::bindings::type_parameters::FormatTsTypeParametersOptions};
 use biome_formatter::{format_args, write};
 use biome_js_syntax::{
-    AnyJsClass, AnyJsExpression, AnyTsName, JsSyntaxKind, TsTypeList, TsTypeParameters,
+    AnyJsClass, AnyJsExpression, AnyTsName, JsLanguage, JsSyntaxKind, TsTypeList, TsTypeParameters,
 };
+use biome_rowan::AstNode;
 
 pub struct FormatClass<'a> {
     class: &'a AnyJsClass,
@@ -93,7 +94,7 @@ impl Format<JsFormatContext> for FormatClass<'_> {
 
         let head = format_with(|f| {
             if let Some(id) = &id {
-                write!(f, [space(), indent(&id.format())])?;
+                write!(f, [space(), FormatHeritageId { id }])?;
             }
 
             if let Some(type_parameters) = &type_parameters {
@@ -169,6 +170,25 @@ impl Format<JsFormatContext> for FormatClass<'_> {
                     self.class.r_curly_token().format()
                 ]
             ]
+        }
+    }
+}
+
+/// Formats the name of a class or interface, indented like the heritage clauses so that its
+/// trailing comments line up with them. A name after a leading comment isn't indented.
+pub(crate) struct FormatHeritageId<'a, N> {
+    pub(crate) id: &'a N,
+}
+
+impl<N> Format<JsFormatContext> for FormatHeritageId<'_, N>
+where
+    N: AstNode<Language = JsLanguage> + crate::AsFormat<JsFormatContext>,
+{
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        if f.comments().has_leading_comments(self.id.syntax()) {
+            write!(f, [self.id.format()])
+        } else {
+            write!(f, [indent(&self.id.format())])
         }
     }
 }
