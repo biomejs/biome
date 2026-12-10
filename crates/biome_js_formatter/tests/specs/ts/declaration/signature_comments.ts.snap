@@ -34,6 +34,17 @@ class C {
 call(function (x) /* c */ : string {}, (x) /* c */ : string => x);
 let v: { new /* a */ (x: string): string } = value;
 
+function g(x) /* end of line */
+: string {}
+function h() /* end of line */
+: string {}
+const i = () /* end of line */
+: string => x;
+interface EndOfLine {
+  m2() /* end of line */
+  : string;
+}
+
 ```
 
 
@@ -46,7 +57,7 @@ interface Methods {
 	m /* a */ /* b */?(): string;
 	m /* a */?(/* b */ x: string): string;
 	m(x) /* c */ : string;
-	m(x) /* c */ : string;
+	m(x /* c */): string;
 }
 
 interface Constructs {
@@ -69,5 +80,12 @@ call(
 	(x) /* c */ : string => x,
 );
 let v: { new (/* a */ x: string): string } = value;
+
+function g(x /* end of line */): string {}
+function h /* end of line */(): string {}
+const i = () /* end of line */ : string => x;
+interface EndOfLine {
+	m2 /* end of line */(): string;
+}
 
 ```

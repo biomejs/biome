@@ -20,3 +20,14 @@ f((a) => (
    (c) => (1, 2, 3) /* c */
   ) /* b */
 ) /* a */);
+function g() {
+  return (a = b /* inside */);
+  return (a = b) /* outside */;
+  return a = b /* unparenthesized */;
+}
+let w = (a, b // line
+);
+const w2 = (aaaa, bbbb // line
+), w3 = 1;
+x = (a, b // line
+);

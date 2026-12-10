@@ -258,6 +258,7 @@ where
                     text_position: position,
                     kind,
                     suppression_kind: None,
+                    is_before_removed_r_paren: false,
                     comment,
                 });
 
@@ -502,6 +503,7 @@ where
                     text_position: position,
                     kind: Style::get_comment_kind(&comment),
                     suppression_kind: None,
+                    is_before_removed_r_paren: false,
                     comment,
                 });
 
@@ -569,6 +571,7 @@ where
 
             comment.preceding = Some(preceding.clone());
             comment.enclosing = enclosing.clone();
+            comment.is_before_removed_r_paren = true;
             comment.lines_after = comments
                 .peek()
                 .map_or(lines_before, |(_, next)| next.lines_before);
