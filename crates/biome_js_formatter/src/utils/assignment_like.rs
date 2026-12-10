@@ -987,6 +987,7 @@ fn is_generic(ty: &AnyTsType) -> bool {
     match ty {
         AnyTsType::TsReferenceType(reference) => reference.type_arguments().is_some(),
         AnyTsType::TsFunctionType(function) => function.type_parameters().is_some(),
+        AnyTsType::TsConstructorType(constructor) => constructor.type_parameters().is_some(),
         _ => false,
     }
 }
