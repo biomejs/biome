@@ -6,7 +6,7 @@ use biome_js_syntax::TsUnionTypeFields;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, TsConditionalType, TsTupleTypeElementList,
-    TsUnionType,
+    TsUnionType, TsUnionTypeVariantList,
 };
 use biome_rowan::SyntaxNodeOptionExt;
 
@@ -46,22 +46,11 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
             .parent::<TsTupleTypeElementList>()
             .is_some_and(|tuple| tuple.len() > 1);
 
-        // Members break onto `| `-prefixed lines only when they don't fit on one line, which
-        // can be the line after the one that the union starts on.
-        let printed = format_with(|f| {
-            if self.prints_own_comments(node) {
-                write!(f, [format_leading_comments(node.syntax())])?;
-            }
-            write!(
-                f,
-                [group(&format_args![
-                    FormatUnionLeadingSeparator {
-                        leading_separator: leading_separator_token.as_ref(),
-                    },
-                    types.format()
-                ])]
-            )
-        });
+        let printed = FormatUnionMembers {
+            node,
+            leading_separator: leading_separator_token.as_ref(),
+            types: &types,
+        };
 
         // it is necessary to add parentheses for unions in intersections
         // ```ts
@@ -89,17 +78,13 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
             )
         } else if should_indent {
             // Own trailing line comments break the group, moving the union to the next line.
-            let format_trailing = format_with(|f| {
-                if self.prints_own_trailing_comments(node, f) {
-                    write!(f, [format_trailing_comments(node.syntax())])?;
-                }
-                Ok(())
-            });
+            let trailing_comments = Self::prints_own_trailing_comments(node, f)
+                .then(|| format_trailing_comments(node.syntax()));
             write!(
                 f,
                 [group(&indent(&format_args![
                     soft_line_break(),
-                    printed, format_trailing
+                    printed, trailing_comments
                 ]))]
             )
         } else {
@@ -108,7 +93,7 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
     }
 
     fn fmt_leading_comments(&self, node: &TsUnionType, f: &mut JsFormatter) -> FormatResult<()> {
-        if self.prints_own_comments(node) && !should_hug_type(&node.clone().into(), f) {
+        if Self::prints_own_leading_comments(node, f) {
             Ok(())
         } else {
             format_leading_comments(node.syntax()).fmt(f)
@@ -116,7 +101,7 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
     }
 
     fn fmt_trailing_comments(&self, node: &TsUnionType, f: &mut JsFormatter) -> FormatResult<()> {
-        if self.prints_own_trailing_comments(node, f) {
+        if Self::prints_own_trailing_comments(node, f) {
             Ok(())
         } else {
             format_trailing_comments(node.syntax()).fmt(f)
@@ -141,28 +126,55 @@ impl FormatNodeRule<TsUnionType> for FormatTsUnionType {
 
 impl FormatTsUnionType {
     /// Returns `true` if the union prints its leading comments after the line break that
-    /// precedes it, rather than its parent printing them before it.
-    fn prints_own_comments(&self, node: &TsUnionType) -> bool {
+    /// precedes it, rather than before it. The union then prints them in its fields, also when
+    /// it is the member of a single-member union.
+    pub(crate) fn prints_own_leading_comments(node: &TsUnionType, f: &JsFormatter) -> bool {
         let top = single_member_wrapper_top(node.syntax());
-        !matches!(
+        let is_member = matches!(
             top.parent().kind(),
             Some(
                 JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST
                     | JsSyntaxKind::TS_INTERSECTION_TYPE_ELEMENT_LIST
             )
-        ) && !top
+        ) || top
             .parent()
             .and_then(TsTupleTypeElementList::cast)
-            .is_some_and(|tuple| tuple.len() > 1)
+            .is_some_and(|tuple| tuple.len() > 1);
+        // Comments before the parentheses stay outside of them.
+        !is_member && !node.needs_parentheses() && !should_hug_type(&node.clone().into(), f)
     }
 
     /// Returns `true` if the union prints its trailing comments inside the indented group that
     /// starts with the line break before it.
-    fn prints_own_trailing_comments(&self, node: &TsUnionType, f: &JsFormatter) -> bool {
-        self.prints_own_comments(node)
-            && !node.needs_parentheses()
+    pub(crate) fn prints_own_trailing_comments(node: &TsUnionType, f: &JsFormatter) -> bool {
+        Self::prints_own_leading_comments(node, f)
             && should_indent(&single_member_wrapper_top(node.syntax()))
-            && !should_hug_type(&node.clone().into(), f)
+    }
+}
+
+/// Prints the members of a union, after the union's own leading comments. The members break onto
+/// `| `-prefixed lines only when they don't fit on one line, which can be the line after the one
+/// that the union starts on.
+struct FormatUnionMembers<'a> {
+    node: &'a TsUnionType,
+    leading_separator: Option<&'a JsSyntaxToken>,
+    types: &'a TsUnionTypeVariantList,
+}
+
+impl Format<JsFormatContext> for FormatUnionMembers<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        if FormatTsUnionType::prints_own_leading_comments(self.node, f) {
+            write!(f, [format_leading_comments(self.node.syntax())])?;
+        }
+        write!(
+            f,
+            [group(&format_args![
+                FormatUnionLeadingSeparator {
+                    leading_separator: self.leading_separator,
+                },
+                self.types.format()
+            ])]
+        )
     }
 }
 
