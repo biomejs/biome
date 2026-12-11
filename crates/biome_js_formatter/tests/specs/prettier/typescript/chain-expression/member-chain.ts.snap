@@ -66,36 +66,7 @@ bifornCringerMoshedPerplexSawder = (
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,16 +1,19 @@
--bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
--  ?.averredBathersBoxroomBuggyNurl
--  ?.anodyneCondosMalateOverateRetinol!).annularCooeedSplicesWalksWayWay
-+bifornCringerMoshedPerplexSawder = (
-+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-+    ?.anodyneCondosMalateOverateRetinol!
-+).annularCooeedSplicesWalksWayWay
-   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
-   .annularCooeedSplicesWalksWayWay();
--bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
--  ?.averredBathersBoxroomBuggyNurl
--  ?.anodyneCondosMalateOverateRetinol)!.annularCooeedSplicesWalksWayWay
-+bifornCringerMoshedPerplexSawder = (
-+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-+    ?.anodyneCondosMalateOverateRetinol
-+)!.annularCooeedSplicesWalksWayWay
-   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
-   .annularCooeedSplicesWalksWayWay();
--bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
--  ?.averredBathersBoxroomBuggyNurl
--  ?.anodyneCondosMalateOverateRetinol).annularCooeedSplicesWalksWayWay
-+bifornCringerMoshedPerplexSawder = (
-+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-+    ?.anodyneCondosMalateOverateRetinol
-+).annularCooeedSplicesWalksWayWay
-   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
-   .annularCooeedSplicesWalksWayWay()!;
- 
-@@ -21,11 +24,12 @@
+@@ -21,11 +21,12 @@
      )
      .annularCooeedSplicesWalksWayWay();
  
@@ -118,22 +89,19 @@ bifornCringerMoshedPerplexSawder = (
 # Output
 
 ```ts
-bifornCringerMoshedPerplexSawder = (
-  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-    ?.anodyneCondosMalateOverateRetinol!
-).annularCooeedSplicesWalksWayWay
+bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+  ?.averredBathersBoxroomBuggyNurl
+  ?.anodyneCondosMalateOverateRetinol!).annularCooeedSplicesWalksWayWay
   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
   .annularCooeedSplicesWalksWayWay();
-bifornCringerMoshedPerplexSawder = (
-  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-    ?.anodyneCondosMalateOverateRetinol
-)!.annularCooeedSplicesWalksWayWay
+bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+  ?.averredBathersBoxroomBuggyNurl
+  ?.anodyneCondosMalateOverateRetinol)!.annularCooeedSplicesWalksWayWay
   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
   .annularCooeedSplicesWalksWayWay();
-bifornCringerMoshedPerplexSawder = (
-  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
-    ?.anodyneCondosMalateOverateRetinol
-).annularCooeedSplicesWalksWayWay
+bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+  ?.averredBathersBoxroomBuggyNurl
+  ?.anodyneCondosMalateOverateRetinol).annularCooeedSplicesWalksWayWay
   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
   .annularCooeedSplicesWalksWayWay()!;
 
@@ -159,7 +127,7 @@ bifornCringerMoshedPerplexSawder =
 
 # Lines exceeding max width of 80 characters
 ```
-   22:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
-   29:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
-   35:   glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol?.annularCooeedSplicesWalksWayWay
+   19:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+   26:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+   32:   glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol?.annularCooeedSplicesWalksWayWay
 ```
