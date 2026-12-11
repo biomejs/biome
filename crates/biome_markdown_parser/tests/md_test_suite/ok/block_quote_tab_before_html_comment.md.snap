@@ -1,0 +1,114 @@
+---
+source: crates/biome_markdown_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```
+> 	<!-- -->
+
+> 	<div>
+
+```
+
+
+## AST
+
+```
+MdRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    value: MdBlockList [
+        MdQuote {
+            prefix: MdQuotePrefix {
+                pre_marker_indent: MdQuoteIndentList [],
+                marker_token: R_ANGLE@0..1 ">" [] [],
+                post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@1..2 " " [] [],
+            },
+            content: MdBlockList [
+                MdHtmlBlock {
+                    indent: MdIndentTokenList [
+                        MdIndentToken {
+                            md_indent_char_token: MD_INDENT_CHAR@2..3 "\t" [] [],
+                        },
+                    ],
+                    content: MdHtmlContent {
+                        value_token: MD_HTML_LITERAL@3..11 "" [Comments("<!-- -->")] [],
+                    },
+                },
+                MdNewline {
+                    value_token: NEWLINE@11..12 "\n" [] [],
+                },
+            ],
+        },
+        MdNewline {
+            value_token: NEWLINE@12..13 "\n" [] [],
+        },
+        MdQuote {
+            prefix: MdQuotePrefix {
+                pre_marker_indent: MdQuoteIndentList [],
+                marker_token: R_ANGLE@13..14 ">" [] [],
+                post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@14..15 " " [] [],
+            },
+            content: MdBlockList [
+                MdHtmlBlock {
+                    indent: MdIndentTokenList [
+                        MdIndentToken {
+                            md_indent_char_token: MD_INDENT_CHAR@15..16 "\t" [] [],
+                        },
+                    ],
+                    content: MdHtmlContent {
+                        value_token: MD_HTML_LITERAL@16..21 "<div>" [] [],
+                    },
+                },
+                MdNewline {
+                    value_token: NEWLINE@21..22 "\n" [] [],
+                },
+            ],
+        },
+    ],
+    eof_token: EOF@22..22 "" [] [],
+}
+```
+
+## CST
+
+```
+0: MD_ROOT@0..22
+  0: (empty)
+  1: (empty)
+  2: MD_BLOCK_LIST@0..22
+    0: MD_QUOTE@0..12
+      0: MD_QUOTE_PREFIX@0..2
+        0: MD_QUOTE_INDENT_LIST@0..0
+        1: R_ANGLE@0..1 ">" [] []
+        2: MD_QUOTE_POST_MARKER_SPACE@1..2 " " [] []
+      1: MD_BLOCK_LIST@2..12
+        0: MD_HTML_BLOCK@2..11
+          0: MD_INDENT_TOKEN_LIST@2..3
+            0: MD_INDENT_TOKEN@2..3
+              0: MD_INDENT_CHAR@2..3 "\t" [] []
+          1: MD_HTML_CONTENT@3..11
+            0: MD_HTML_LITERAL@3..11 "" [Comments("<!-- -->")] []
+        1: MD_NEWLINE@11..12
+          0: NEWLINE@11..12 "\n" [] []
+    1: MD_NEWLINE@12..13
+      0: NEWLINE@12..13 "\n" [] []
+    2: MD_QUOTE@13..22
+      0: MD_QUOTE_PREFIX@13..15
+        0: MD_QUOTE_INDENT_LIST@13..13
+        1: R_ANGLE@13..14 ">" [] []
+        2: MD_QUOTE_POST_MARKER_SPACE@14..15 " " [] []
+      1: MD_BLOCK_LIST@15..22
+        0: MD_HTML_BLOCK@15..21
+          0: MD_INDENT_TOKEN_LIST@15..16
+            0: MD_INDENT_TOKEN@15..16
+              0: MD_INDENT_CHAR@15..16 "\t" [] []
+          1: MD_HTML_CONTENT@16..21
+            0: MD_HTML_LITERAL@16..21 "<div>" [] []
+        1: MD_NEWLINE@21..22
+          0: NEWLINE@21..22 "\n" [] []
+  3: EOF@22..22 "" [] []
+
+```
