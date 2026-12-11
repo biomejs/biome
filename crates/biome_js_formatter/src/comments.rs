@@ -1154,8 +1154,12 @@ fn handle_after_arrow_param_comment(
 /// A hole has no tokens: its empty range sits right after the `,` before it, so every comment
 /// up to the next element follows the hole.
 /// - A comment after the hole's own `,` leads the next element, so it stays after that `,`.
+///   When no element follows, an own-line comment gets the default placement and any other
+///   comment leads the hole, so it prints before that `,`.
 /// - An end-of-line comment before the hole's `,` trails the element before the hole, like
-///   Prettier: `[a, // comment` followed by `, b]` keeps the comment after `a,`.
+///   Prettier: `[a, // comment` followed by `, b]` keeps the comment after `a,`. When that
+///   element is a hole too, a block comment leads the hole instead, so it stays between the
+///   two commas.
 /// - Otherwise, an end-of-line or own-line comment before the hole's `,` leads the first
 ///   element after the holes, like Prettier.
 /// - A same-line comment before the hole's `,` leads the hole and stays before that `,`.
@@ -1188,7 +1192,11 @@ fn handle_array_hole_comment(
             if text_position.is_end_of_line()
                 && let Some(previous) = hole.prev_sibling()
             {
-                return CommentPlacement::trailing(previous, comment);
+                // A block comment trailing a hole would print before that hole's `,`.
+                if comment.kind().is_line() || !JsArrayHole::can_cast(previous.kind()) {
+                    return CommentPlacement::trailing(previous, comment);
+                }
+                return CommentPlacement::leading(hole.clone(), comment);
             }
 
             let next_element = hole

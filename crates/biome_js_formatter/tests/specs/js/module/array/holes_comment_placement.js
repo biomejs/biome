@@ -7,12 +7,6 @@ a = [
   , // after the hole
   2,
 ];
-a = [
-  1,
-  /* c */ ,
-
-  2,
-];
 
 // A comment before a hole's comma stays before it
 a = [1, /* c */ , 2];
@@ -30,7 +24,23 @@ const [
   y,
 ] = q;
 
+// An end-of-line comment between two holes stays between their commas
+a = [1, , /* c */
+  , 2];
+const [x, , /* c */
+  , y] = q;
+[x, , /* c */
+  , y] = q;
+a = [1, , // c
+  , 2];
+
 // An own-line comment before holes moves after them
+a = [
+  1,
+  /* c */ ,
+
+  2,
+];
 a = [1,
   // c
   , , 2];
