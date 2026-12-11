@@ -1,6 +1,7 @@
 use crate::prelude::*;
 
 use biome_formatter::write;
+use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{AnyJsComputedMember, JsAwaitExpression};
 use biome_js_syntax::{JsAwaitExpressionFields, JsSyntaxKind};
@@ -45,13 +46,15 @@ impl FormatNodeRule<JsAwaitExpression> for FormatJsAwaitExpression {
 
                 let indented = format_with(|f| write!(f, [soft_block_indent(&format_inner)]));
 
-                return if let Some(parent_js_await_expression) =
-                    ancestor_await_or_block.and_then(JsAwaitExpression::cast)
-                {
-                    if !parent_js_await_expression.needs_parentheses() {
-                        return write!(f, [group(&indented)]);
-                    }
+                // Leaves the soft lines to the enclosing await so `await (await` breaks with it.
+                let starts_ancestor_await = ancestor_await_or_block
+                    .and_then(JsAwaitExpression::cast)
+                    .and_then(|ancestor| ancestor.argument().ok())
+                    .is_some_and(|argument| {
+                        AnyJsExpressionLeftSide::leftmost(argument).syntax() == node.syntax()
+                    });
 
+                return if starts_ancestor_await {
                     write!(f, [indented])
                 } else {
                     write!(f, [group(&indented)])
