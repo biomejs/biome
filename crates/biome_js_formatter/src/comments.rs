@@ -861,8 +861,9 @@ fn has_suppression_comment(node: &JsSyntaxNode) -> bool {
 
 /// Places the comments around the `with` of import attributes. The comments before `with`, and
 /// the comments after it when they're all block comments on its line, print before `with` as
-/// trailing comments of the module source. Other comments in empty attributes print after the
-/// statement, and other comments before the `{` of non-empty attributes lead the first entry.
+/// trailing comments of the module source. The other comments after `with` print after the
+/// statement, except that block comments before the `{` of non-empty attributes lead the first
+/// entry.
 fn handle_import_attributes_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
@@ -889,64 +890,77 @@ fn handle_import_attributes_comment(
     if !is_empty && start >= l_curly.text_trimmed_range().end() {
         return CommentPlacement::Default(comment);
     }
-
-    if start < with_token.text_trimmed_range().start()
-        || comments_after_with_fit_on_line(&attributes, &with_token, &l_curly)
-    {
+    if start < with_token.text_trimmed_range().start() {
         return CommentPlacement::trailing(source, comment);
     }
 
-    if !is_empty {
-        return CommentPlacement::Default(comment);
-    }
-    match attributes.syntax().ancestors().find(|node| {
-        matches!(
-            node.kind(),
-            JsSyntaxKind::JS_IMPORT | JsSyntaxKind::JS_EXPORT
-        )
-    }) {
-        Some(statement) => CommentPlacement::trailing(statement, comment),
-        None => CommentPlacement::Default(comment),
+    match CommentsAfterWith::new(&attributes, &with_token, &l_curly) {
+        CommentsAfterWith::OnLine => CommentPlacement::trailing(source, comment),
+        CommentsAfterWith::BlockComments if !is_empty => CommentPlacement::Default(comment),
+        CommentsAfterWith::BlockComments | CommentsAfterWith::LineComments => {
+            match attributes.syntax().ancestors().find(|node| {
+                matches!(
+                    node.kind(),
+                    JsSyntaxKind::JS_IMPORT | JsSyntaxKind::JS_EXPORT
+                )
+            }) {
+                Some(statement) => CommentPlacement::trailing(statement, comment),
+                None => CommentPlacement::Default(comment),
+            }
+        }
     }
 }
 
-/// Returns `true` if the comments after the `with` of `attributes`, up to its `{` or, for empty
-/// attributes, its `}`, are single-line block comments that start on the line of `with`. Those
-/// comments can move before `with`, which can't follow a line break.
-fn comments_after_with_fit_on_line(
-    attributes: &JsImportAssertion,
-    with_token: &JsSyntaxToken,
-    l_curly: &JsSyntaxToken,
-) -> bool {
-    let r_curly = attributes
-        .assertions()
-        .is_empty()
-        .then(|| attributes.r_curly_token().ok())
-        .flatten();
-    let inside_braces = r_curly.iter().flat_map(|r_curly| {
-        l_curly
+/// The comments after the `with` of import attributes, up to its `{` or, for empty attributes, its
+/// `}`.
+enum CommentsAfterWith {
+    /// Single-line block comments without a line break before them. They can move before `with`,
+    /// which can't follow a line break.
+    OnLine,
+    /// Block comments, some after a line break or spanning lines.
+    BlockComments,
+    /// Comments that include a line comment.
+    LineComments,
+}
+
+impl CommentsAfterWith {
+    fn new(
+        attributes: &JsImportAssertion,
+        with_token: &JsSyntaxToken,
+        l_curly: &JsSyntaxToken,
+    ) -> Self {
+        let r_curly = attributes
+            .assertions()
+            .is_empty()
+            .then(|| attributes.r_curly_token().ok())
+            .flatten();
+        let inside_braces = r_curly.iter().flat_map(|r_curly| {
+            l_curly
+                .trailing_trivia()
+                .pieces()
+                .chain(r_curly.leading_trivia().pieces())
+        });
+
+        let mut result = Self::OnLine;
+        let mut has_newline = false;
+        for piece in with_token
             .trailing_trivia()
             .pieces()
-            .chain(r_curly.leading_trivia().pieces())
-    });
-
-    let mut has_newline = false;
-    for piece in with_token
-        .trailing_trivia()
-        .pieces()
-        .chain(l_curly.leading_trivia().pieces())
-        .chain(inside_braces)
-    {
-        if piece.is_newline() {
-            has_newline = true;
-        } else if let Some(comment) = piece.as_comments()
-            && (has_newline
-                || JsCommentStyle::get_comment_kind(&comment) != CommentKind::InlineBlock)
+            .chain(l_curly.leading_trivia().pieces())
+            .chain(inside_braces)
         {
-            return false;
+            if piece.is_newline() {
+                has_newline = true;
+            } else if let Some(comment) = piece.as_comments() {
+                match JsCommentStyle::get_comment_kind(&comment) {
+                    CommentKind::Line => return Self::LineComments,
+                    CommentKind::InlineBlock if !has_newline => {}
+                    CommentKind::InlineBlock | CommentKind::Block => result = Self::BlockComments,
+                }
+            }
         }
+        result
     }
-    true
 }
 
 /// Returns `statement`, or the closest statement before it if it's an empty statement, as long as
