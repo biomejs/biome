@@ -2169,11 +2169,15 @@ pub fn format_range<Language: FormatLanguage>(
             .last()
             .unwrap_or(end_node);
 
+        // Only range-formatting nodes can replace the start node. Otherwise
+        // a list that ends with the end node would become the start node,
+        // and the list items before the range would be reformatted.
         let result_start_node = start_node
             .ancestors()
             .take_while(|start_parent| {
                 start_parent.text_range_with_trivia().end() <= end_node_range.end()
             })
+            .filter(|start_parent| language.is_range_formatting_node(start_parent))
             .last()
             .unwrap_or(start_node);
 
