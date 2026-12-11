@@ -340,13 +340,17 @@ fn parenthesized_suppression(
     }
 
     // The comments print before the statement, unless they print in the node's parentheses.
-    let placement =
-        match SuppressedNodeParentheses::new(&target, SuppressedParentheses::Source, source_map)
-            .opening_comments()
-        {
-            OpeningComments::Before => following.clone(),
-            OpeningComments::Inside | OpeningComments::Block => target.clone(),
-        };
+    let placement = match SuppressedNodeParentheses::new(
+        &target,
+        SuppressedParentheses::Source,
+        true,
+        source_map,
+    )
+    .opening_comments()
+    {
+        OpeningComments::Before => following.clone(),
+        OpeningComments::Inside | OpeningComments::Block => target.clone(),
+    };
     Some(ParenthesizedSuppression { target, placement })
 }
 

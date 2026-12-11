@@ -384,9 +384,12 @@ pub(crate) struct SuppressedNodeParentheses {
 }
 
 impl SuppressedNodeParentheses {
+    /// `prints_own_comments` is `false` if the caller prints the node's comments outside of it,
+    /// so that the comments after the node don't keep its parentheses.
     pub(crate) fn new(
         node: &JsSyntaxNode,
         parentheses: SuppressedParentheses,
+        prints_own_comments: bool,
         source_map: Option<&TransformSourceMap>,
     ) -> Self {
         let prints_parentheses = match parentheses {
@@ -456,7 +459,9 @@ impl SuppressedNodeParentheses {
         }
 
         let prints_parentheses = prints_parentheses
-            || (parentheses == SuppressedParentheses::Source && has_closing_comments);
+            || (parentheses == SuppressedParentheses::Source
+                && prints_own_comments
+                && has_closing_comments);
         let opening_comments = if parentheses == SuppressedParentheses::Source
             && (comment_ends_line || closing_comment_starts_line)
             && keeps_leading_comments_in_parentheses(node)
@@ -537,7 +542,11 @@ fn keeps_leading_comments_in_parentheses(node: &JsSyntaxNode) -> bool {
     is_default_value(node)
         || matches!(
             node.parent().kind(),
-            Some(JsSyntaxKind::JS_EXTENDS_CLAUSE | JsSyntaxKind::JS_AWAIT_EXPRESSION)
+            Some(
+                JsSyntaxKind::JS_EXTENDS_CLAUSE
+                    | JsSyntaxKind::JS_AWAIT_EXPRESSION
+                    | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
+            )
         )
 }
 
@@ -569,8 +578,12 @@ impl SuppressedNodeComments {
         include_own_comments: bool,
         f: &Formatter<JsFormatContext>,
     ) -> Self {
-        let parentheses =
-            SuppressedNodeParentheses::new(node, parentheses, f.context().source_map());
+        let parentheses = SuppressedNodeParentheses::new(
+            node,
+            parentheses,
+            include_own_comments,
+            f.context().source_map(),
+        );
         let SuppressedNodeParentheses {
             outer_range,
             text_range,
@@ -743,7 +756,8 @@ impl<'a> FormatInParentParentheses<'a> {
         }
     }
 
-    /// Never prints the expression's own parentheses, because the caller's replace them.
+    /// Never prints the expression's own parentheses, because the caller's parentheses replace
+    /// them.
     pub(crate) fn replacing_own_parentheses(mut self) -> Self {
         self.replaces_own_parentheses = true;
         self
