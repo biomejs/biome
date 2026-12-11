@@ -1,0 +1,81 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/export/specifier_comments.js
+---
+
+# Input
+
+```js
+// A blank line before an own-line comment between specifiers is kept
+export {
+	foo1,
+
+	// comment
+	bar1,
+} from "mod";
+import {
+	foo2,
+
+	// comment
+	bar2,
+} from "mod";
+export {
+	foo3,
+
+	/* comment */
+	bar3,
+};
+export {
+	foo4,
+
+	/* comment */ bar4,
+};
+export {
+	foo5,
+	/* a */ // b
+	bar5,
+};
+export {
+	foo6,
+
+	// last
+};
+
+```
+
+
+# Formatted
+
+```js
+// A blank line before an own-line comment between specifiers is kept
+export {
+	foo1,
+
+	// comment
+	bar1,
+} from "mod";
+import {
+	foo2,
+
+	// comment
+	bar2,
+} from "mod";
+export {
+	foo3,
+
+	/* comment */
+	bar3,
+};
+export { foo4, /* comment */ bar4 };
+export {
+	foo5,
+	/* a */ // b
+	bar5,
+};
+export {
+	foo6,
+
+	// last
+};
+
+```

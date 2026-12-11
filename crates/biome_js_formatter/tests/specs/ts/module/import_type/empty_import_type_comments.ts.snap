@@ -1,0 +1,47 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/module/import_type/empty_import_type_comments.ts
+---
+
+# Input
+
+```ts
+import type { /* inside */ } from "a";
+import /* before type */ type {} from "a";
+import type /* before braces */ {} from "a";
+import type {} /* before from */ from "a";
+import // before type
+type {} from "a";
+import type {
+	// inside
+} from "a";
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "bracketSpacing": false
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+import type {} from /* inside */ "a";
+import type {} from /* before type */ "a";
+import type {} from /* before braces */ "a";
+import type {} from /* before from */ "a";
+import type {} from // before type
+"a";
+import type {} from // inside
+"a";
+
+```

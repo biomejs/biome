@@ -48,7 +48,10 @@ impl FormatNodeRule<JsImportNamedClause> for FormatJsImportNamedClause {
             if let (Ok(specifier), Ok(separator)) =
                 (first_specifier.node(), first_specifier.trailing_separator())
             {
-                if f.comments().has_comments(specifier.syntax()) {
+                // The braces below don't print the comments of `named_specifiers`.
+                if f.comments().has_comments(specifier.syntax())
+                    || f.comments().has_comments(named_specifiers.syntax())
+                {
                     write!(f, [named_specifiers.format()])
                 } else {
                     let JsNamedImportSpecifiersFields {

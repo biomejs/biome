@@ -26,7 +26,7 @@ use biome_js_syntax::{
     JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause,
     JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement,
     JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
-    JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
+    JsImportNamedClause, JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
     JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember, JsSequenceExpression,
     JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
     JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument, JsxElement,
@@ -233,6 +233,7 @@ impl CommentStyle for JsCommentStyle<'_> {
                 .or_else(handle_union_type_comment)
                 .or_else(handle_type_leading_comment)
                 .or_else(handle_import_export_specifier_comment)
+                .or_else(handle_specifier_list_comment)
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
@@ -3043,6 +3044,39 @@ fn handle_import_export_specifier_comment(
     }
 }
 
+/// Makes the comments after an import or export specifier trailing comments of the specifier when
+/// a line break follows them before the next specifier or `}`. Trailing comments on their own line
+/// keep the blank line before them.
+fn handle_specifier_list_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(preceding) = comment.preceding_node().filter(|preceding| {
+        matches!(
+            preceding.kind(),
+            JsSyntaxKind::JS_SHORTHAND_NAMED_IMPORT_SPECIFIER
+                | JsSyntaxKind::JS_NAMED_IMPORT_SPECIFIER
+                | JsSyntaxKind::JS_EXPORT_NAMED_SHORTHAND_SPECIFIER
+                | JsSyntaxKind::JS_EXPORT_NAMED_SPECIFIER
+                | JsSyntaxKind::JS_EXPORT_NAMED_FROM_SPECIFIER
+        )
+    }) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let end = comment.piece().text_range().end();
+    let has_line_break_after = comment.following_token().is_some_and(|token| {
+        token
+            .leading_trivia()
+            .pieces()
+            .any(|piece| piece.is_newline() && piece.text_range().start() >= end)
+    });
+    if has_line_break_after {
+        CommentPlacement::trailing(preceding.clone(), comment)
+    } else {
+        CommentPlacement::Default(comment)
+    }
+}
+
 /// Attach comments before the `async` keyword or `*` token to the preceding node if it exists
 /// to ensure these comments are placed before the `async` keyword or `*` token.
 /// ```javascript
@@ -3075,44 +3109,70 @@ fn handle_class_method_comment(
 fn handle_import_named_clause_comments(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let enclosing_node = comment.enclosing_node();
-    match enclosing_node.kind() {
-        JsSyntaxKind::JS_IMPORT_NAMED_CLAUSE => {
-            if let Some(import_specifiers) = comment
-                .preceding_node()
-                .and_then(JsNamedImportSpecifiers::cast_ref)
-            {
-                let specifier_list = import_specifiers.specifiers();
-                // attach comments to the last specifier as trailing comments if comments are at the end of the line
-                // ```javascript
-                // import { a } from // comment
-                // "foo"
-                // ```
-                if specifier_list.len() != 0
-                    && comment.text_position() == CommentTextPosition::EndOfLine
-                {
-                    if let Some(Ok(last_specifier)) = specifier_list.last() {
-                        return CommentPlacement::trailing(last_specifier.into_syntax(), comment);
-                    }
-                } else {
-                    // attach comments to the import specifier as leading comments if comments are placed after the from keyword
-                    // ```javascript
-                    // import {} from // comment
-                    // "foo"
-                    // ```
-                    let is_after_from_keyword = comment
-                        .following_token()
-                        .is_none_or(|token| token.kind() != JsSyntaxKind::FROM_KW);
-                    if is_after_from_keyword && let Some(following_node) = comment.following_node()
-                    {
-                        return CommentPlacement::leading(following_node.clone(), comment);
-                    }
-                }
-            }
-            CommentPlacement::Default(comment)
-        }
-        _ => CommentPlacement::Default(comment),
+    if let Some(source) = source_after_empty_named_specifiers(&comment) {
+        return CommentPlacement::leading(source.into_syntax(), comment);
     }
+
+    if comment.enclosing_node().kind() != JsSyntaxKind::JS_IMPORT_NAMED_CLAUSE {
+        return CommentPlacement::Default(comment);
+    }
+    let Some(import_specifiers) = comment
+        .preceding_node()
+        .and_then(JsNamedImportSpecifiers::cast_ref)
+    else {
+        return CommentPlacement::Default(comment);
+    };
+
+    if comment.text_position() == CommentTextPosition::EndOfLine {
+        // attach comments to the last specifier as trailing comments if comments are at the end of the line
+        // ```javascript
+        // import { a } from // comment
+        // "foo"
+        // ```
+        if let Some(Ok(last_specifier)) = import_specifiers.specifiers().last() {
+            return CommentPlacement::trailing(last_specifier.into_syntax(), comment);
+        }
+    } else {
+        // attach comments to the import specifier as leading comments if comments are placed after the from keyword
+        // ```javascript
+        // import { a } from /* comment */
+        // "foo"
+        // ```
+        let is_after_from_keyword = comment
+            .following_token()
+            .is_none_or(|token| token.kind() != JsSyntaxKind::FROM_KW);
+        if is_after_from_keyword && let Some(following_node) = comment.following_node() {
+            return CommentPlacement::leading(following_node.clone(), comment);
+        }
+    }
+    CommentPlacement::Default(comment)
+}
+
+/// Returns the source of `import {} from "a"` or `import type {} from "a"` if `comment` is before
+/// it, after `import`. Those comments lead the source: `import {} from /* comment */ "a"`.
+fn source_after_empty_named_specifiers(
+    comment: &DecoratedComment<JsLanguage>,
+) -> Option<AnyJsModuleSource> {
+    let enclosing = comment.enclosing_node();
+    let clause = JsImportNamedClause::cast_ref(enclosing)
+        .or_else(|| {
+            comment
+                .following_node()
+                .and_then(JsImportNamedClause::cast_ref)
+        })
+        .or_else(|| {
+            JsNamedImportSpecifiers::can_cast(enclosing.kind())
+                .then(|| enclosing.parent().and_then(JsImportNamedClause::cast))
+                .flatten()
+        })?;
+
+    let source = clause.source().ok()?;
+    let is_empty = clause
+        .named_specifiers()
+        .is_ok_and(|specifiers| specifiers.specifiers().is_empty());
+    let is_before_source =
+        comment.piece().text_range().end() <= source.syntax().text_trimmed_range().start();
+    (is_empty && is_before_source).then_some(source)
 }
 
 fn handle_array_expression(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
