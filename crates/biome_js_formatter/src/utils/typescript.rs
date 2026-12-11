@@ -1,7 +1,58 @@
 use crate::prelude::*;
 use biome_formatter::CstFormatContext;
-use biome_js_syntax::AnyTsType;
+use biome_js_syntax::{AnyTsType, JsSyntaxNode};
 use biome_rowan::AstSeparatedList;
+
+/// Returns the member of a union or intersection that has a single member. The formatter prints
+/// only the member of such a type:
+///
+/// ```ts
+/// type A = | B;
+/// type C = & D;
+/// ```
+pub(crate) fn single_member(ty: &AnyTsType) -> Option<AnyTsType> {
+    let member = match ty {
+        AnyTsType::TsUnionType(union) if union.types().len() == 1 => union.types().first(),
+        AnyTsType::TsIntersectionType(intersection) if intersection.types().len() == 1 => {
+            intersection.types().first()
+        }
+        _ => None,
+    };
+    member?.ok()
+}
+
+/// Returns `ty` followed by the types that it wraps with single-member unions and intersections,
+/// from the outermost to the innermost.
+pub(crate) fn single_member_chain(ty: AnyTsType) -> impl Iterator<Item = AnyTsType> {
+    std::iter::successors(Some(ty), single_member)
+}
+
+/// Returns the innermost type that `ty` wraps with single-member unions and intersections, or
+/// `ty` itself.
+pub(crate) fn single_member_type_inner(ty: AnyTsType) -> AnyTsType {
+    let mut inner = ty.clone();
+    for member in single_member_chain(ty) {
+        inner = member;
+    }
+    inner
+}
+
+/// Returns the outermost single-member union or intersection that wraps `node`, or `node`
+/// itself.
+///
+/// ```ts
+/// type A = | (& (B | C));
+/// //       ^^^^^^^^^^^^^ the top of `B | C`
+/// ```
+pub(crate) fn single_member_wrapper_top(node: &JsSyntaxNode) -> JsSyntaxNode {
+    let mut top = node.clone();
+    while let Some(wrapper) = top.grand_parent().and_then(AnyTsType::cast)
+        && single_member(&wrapper).is_some()
+    {
+        top = wrapper.into_syntax();
+    }
+    top
+}
 
 /// Utility function that checks if the current type is object like type
 /// ```ts

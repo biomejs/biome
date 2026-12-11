@@ -1,12 +1,12 @@
 use crate::prelude::*;
-use crate::utils::{FormatTypeMemberSeparator, should_hug_type};
+use crate::utils::{FormatTypeMemberSeparator, should_hug_type, single_member_wrapper_top};
 
 use biome_formatter::{Buffer, format_args, write};
 use biome_js_syntax::TsUnionTypeFields;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyTsType, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, TsConditionalType,
-    TsTupleTypeElementList, TsUnionType,
+    JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, TsConditionalType, TsTupleTypeElementList,
+    TsUnionType,
 };
 use biome_rowan::SyntaxNodeOptionExt;
 
@@ -193,29 +193,6 @@ fn should_indent(top: &JsSyntaxNode) -> bool {
                     || conditional.false_type().is_ok_and(|ty| ty.syntax() == top)
             });
     !is_indented_by_parent && !is_conditional_branch
-}
-
-/// Returns the outermost union or intersection with a single member that wraps `node`, or `node`
-/// itself. The formatter prints only the member of such a type:
-///
-/// ```ts
-/// type A = | (& (B | C));
-/// //       ^^^^^^^^^^^^^ the top of `B | C`
-/// ```
-fn single_member_wrapper_top(node: &JsSyntaxNode) -> JsSyntaxNode {
-    let mut top = node.clone();
-    while let Some(grand_parent) = top.grand_parent() {
-        let is_single_member = match AnyTsType::cast(grand_parent.clone()) {
-            Some(AnyTsType::TsUnionType(union)) => union.types().len() == 1,
-            Some(AnyTsType::TsIntersectionType(intersection)) => intersection.types().len() == 1,
-            _ => false,
-        };
-        if !is_single_member {
-            break;
-        }
-        top = grand_parent;
-    }
-    top
 }
 
 /// Prints the `| ` before the first member when the members break onto separate lines.
