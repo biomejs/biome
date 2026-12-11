@@ -60,7 +60,7 @@ impl Format<JsFormatContext> for JsObjectLike {
         if self.members_are_empty() {
             write!(
                 f,
-                [format_dangling_comments(self.syntax()).with_block_indent(),]
+                [format_dangling_comments(self.syntax()).with_soft_block_indent(),]
             )?;
         } else {
             let should_insert_space_around_brackets = f.options().bracket_spacing().value();
