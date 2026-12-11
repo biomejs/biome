@@ -9,3 +9,5 @@ const theValue3 = Object.entries(someLongObjectName).filter(([listingId]) => som
 bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol).annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay).annularCooeedSplicesWalksWayWay();
 foo((glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol).annular);
 const value = { key: (glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalate).annular };
+const x = isEqual((aaaaaaaaaaaaa?.map((x) => x + 1))!, (bbbbbbbbbbbbbb?.map((x) => x + 1))!);
+foo((x) => (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb(x))!);

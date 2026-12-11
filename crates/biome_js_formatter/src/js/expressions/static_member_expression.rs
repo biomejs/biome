@@ -1,6 +1,7 @@
 use crate::JsLabels;
 use crate::js::expressions::computed_member_expression::FormatObjectCommentBoundary;
 use crate::prelude::*;
+use crate::utils::omit_non_null_and_parentheses;
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
@@ -166,19 +167,6 @@ impl AnyJsStaticMemberLike {
         };
 
         Ok(layout)
-    }
-}
-
-/// Returns the expression inside any non-null assertions and parentheses.
-fn omit_non_null_and_parentheses(mut expression: AnyJsExpression) -> SyntaxResult<AnyJsExpression> {
-    loop {
-        expression = match expression {
-            AnyJsExpression::TsNonNullAssertionExpression(non_null) => non_null.expression()?,
-            AnyJsExpression::JsParenthesizedExpression(parenthesized) => {
-                parenthesized.expression()?
-            }
-            expression => return Ok(expression),
-        };
     }
 }
 
