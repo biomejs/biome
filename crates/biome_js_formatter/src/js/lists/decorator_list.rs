@@ -2,7 +2,8 @@ use crate::prelude::*;
 use crate::utils::format_modifiers::should_expand_decorators;
 use biome_formatter::write;
 use biome_js_syntax::JsSyntaxKind::{
-    JS_CLASS_EXPRESSION, JS_FORMAL_PARAMETER, JS_REST_PARAMETER, TS_PROPERTY_PARAMETER,
+    JS_CLASS_EXPRESSION, JS_EXPORT, JS_EXPORT_DEFAULT_DECLARATION_CLAUSE, JS_FORMAL_PARAMETER,
+    JS_REST_PARAMETER, TS_PROPERTY_PARAMETER,
 };
 use biome_js_syntax::{
     AnyJsDeclarationClause, AnyJsExportClause, AnyJsExportDefaultDeclaration, JsDecoratorList,
@@ -95,13 +96,7 @@ impl FormatRule<JsDecoratorList> for FormatJsDecoratorList {
                 }
 
                 if is_export {
-                    // After a comment, `export /* comment */ @dec class A {}` stays on one line
-                    // when it fits.
-                    let follows_comment = node
-                        .syntax()
-                        .parent()
-                        .is_some_and(|class| f.comments().has_leading_comments(&class));
-                    if !follows_comment {
+                    if !decorators_follow_export_comment(node, f.comments()) {
                         write!(f, [hard_line_break()])?;
                     }
                 } else {
@@ -116,4 +111,23 @@ impl FormatRule<JsDecoratorList> for FormatJsDecoratorList {
             write!(f, [soft_line_break_or_space()])
         }
     }
+}
+
+/// Returns `true` if `decorators` belong to an exported class that a comment after `export`
+/// precedes. Those decorators stay on the line of `class` when the class fits:
+/// `export /* comment */ @dec class A {}`.
+pub(crate) fn decorators_follow_export_comment(
+    decorators: &JsDecoratorList,
+    comments: &JsComments,
+) -> bool {
+    !decorators.is_empty()
+        && decorators.syntax().parent().is_some_and(|class| {
+            comments.has_leading_comments(&class)
+                && class.parent().is_some_and(|parent| {
+                    matches!(
+                        parent.kind(),
+                        JS_EXPORT | JS_EXPORT_DEFAULT_DECLARATION_CLAUSE
+                    )
+                })
+        })
 }

@@ -1,3 +1,4 @@
+use crate::js::lists::decorator_list::decorators_follow_export_comment;
 use crate::{prelude::*, ts::bindings::type_parameters::FormatTsTypeParametersOptions};
 use biome_formatter::{format_args, write};
 use biome_js_syntax::{
@@ -72,18 +73,8 @@ impl<'a> From<&'a AnyJsClass> for FormatClass<'a> {
 
 impl Format<JsFormatContext> for FormatClass<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        // The decorators after `export /* comment */` stay on the line of `class` when the whole
-        // class fits on one line.
-        let decorators_follow_export_comment = !self.class.decorators().is_empty()
-            && f.comments().has_leading_comments(self.class.syntax())
-            && self.class.syntax().parent().is_some_and(|parent| {
-                matches!(
-                    parent.kind(),
-                    JsSyntaxKind::JS_EXPORT | JsSyntaxKind::JS_EXPORT_DEFAULT_DECLARATION_CLAUSE
-                )
-            });
-
-        if decorators_follow_export_comment {
+        // The group lets the decorators share the line of `class` when the whole class fits.
+        if decorators_follow_export_comment(&self.class.decorators(), f.comments()) {
             write!(f, [group(&format_with(|f| self.fmt_class(f)))])
         } else {
             self.fmt_class(f)
