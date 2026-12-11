@@ -22,18 +22,19 @@ use super::imports::{ExportOriginResult, find_export_origin};
 use super::{ImportResolution, ResolutionCtx, resolve_local_type_on_demand};
 use crate::db::queries::{
     BindingTypeInput, CallableFunctionInput, FlowAssignedTypes, FlowCallEffect, FlowCallEffects,
-    FlowCallInput, FlowCallParameter, FlowReachability, FlowSubjectRootInput, FlowSubjectTypeInput,
-    FlowSubjectWritesInput, FlowSwitchInput, LocalTypeInput, global_contributions,
-    infer_flow_assigned_types, infer_flow_binding_baseline, infer_flow_call_effect,
-    infer_flow_subject_states, infer_flow_subject_type, infer_flow_switch_exhaustive,
-    infer_local_type, resolve_callable_function,
+    FlowCallInput, FlowCallParameter, FlowReachability, FlowReachabilityInput,
+    FlowSubjectRootInput, FlowSubjectTypeInput, FlowSubjectWritesInput, FlowSwitchInput,
+    LocalTypeInput, global_contributions, infer_flow_assigned_types, infer_flow_binding_baseline,
+    infer_flow_call_effect, infer_flow_reachability, infer_flow_subject_states,
+    infer_flow_subject_type, infer_flow_switch_exhaustive, infer_local_type,
+    resolve_callable_function,
 };
 use crate::js_module_info::flow::{
     AnyMemberDeclaration, CalleeReturn, FlowAssigned, FlowAssignedValue, FlowCall, FlowCallKind,
     FlowCallRoot, FlowCallee, FlowCapture, FlowEvolving, FlowGuard, FlowNode, FlowNodeId, FlowRead,
     FlowSubject, FlowSubjectId, FlowSwitch, FlowTest, FlowWriteEffect, PropertyKey,
     ReachabilityGraph, RootFlow, UnitValue, binding_unit_value, build_reachability,
-    declaration_return, guard_signature, member_explicitness, member_return,
+    declaration_return, guard_signature, member_explicitness, member_return, reaches_end_by_syntax,
 };
 use crate::module_graph::ModuleInfoKind;
 use crate::{
@@ -51,10 +52,11 @@ use biome_js_type_info::interned_types::{
 };
 use biome_js_type_info::{
     ImportSymbol, Literal as RawLiteral, NarrowingPredicate, ObjectKind, PropertyTest, RawTypeData,
-    RawTypeId, TypeId, TypeReference, TypeofExpression, base_literal_type, evolving_array_element,
-    evolving_assigned_type, has_readonly_property, is_narrowing_invariant,
-    may_narrow_by_instanceof, may_narrow_by_property, narrow_by_assignment, narrow_by_in_operator,
-    narrow_by_instanceof, narrow_by_property, narrow_by_type_predicate, narrow_type,
+    RawTypeId, TypeId, TypeReference, TypeofExpression, TypeofImplicitReturnExpression,
+    base_literal_type, evolving_array_element, evolving_assigned_type, has_readonly_property,
+    is_narrowing_invariant, may_narrow_by_instanceof, may_narrow_by_property, narrow_by_assignment,
+    narrow_by_in_operator, narrow_by_instanceof, narrow_by_property, narrow_by_type_predicate,
+    narrow_type,
 };
 use biome_rowan::{AstNode, NodeOrToken, Text, TextRange, TextSize};
 use rustc_hash::FxHashMap;
@@ -253,15 +255,7 @@ pub(in crate::db) fn flow_reachability(
     info: &JsModuleInfo,
     root: TextRange,
 ) -> Option<FlowReachability> {
-    let tree = info.semantic_model.root();
-    let start = match tree.syntax().covering_element(root) {
-        NodeOrToken::Node(node) => node,
-        NodeOrToken::Token(token) => token.parent()?,
-    };
-    let root = start
-        .ancestors()
-        .filter_map(AnyJsControlFlowRoot::cast)
-        .find(|candidate| candidate.syntax().text_trimmed_range() == root)?;
+    let root = control_flow_root(info, root)?;
     let graph = build_reachability(
         &root,
         &info.semantic_model,
@@ -270,6 +264,19 @@ pub(in crate::db) fn flow_reachability(
     )?;
     let mut ctx = ResolutionCtx::new(db, module, info, ImportResolution::on_demand());
     ctx.reachability(&graph)
+}
+
+/// Returns the execution root of the module whose trimmed range is `range`.
+fn control_flow_root(info: &JsModuleInfo, range: TextRange) -> Option<AnyJsControlFlowRoot> {
+    let tree = info.semantic_model.root();
+    let start = match tree.syntax().covering_element(range) {
+        NodeOrToken::Node(node) => node,
+        NodeOrToken::Token(token) => token.parent()?,
+    };
+    start
+        .ancestors()
+        .filter_map(AnyJsControlFlowRoot::cast)
+        .find(|candidate| candidate.syntax().text_trimmed_range() == range)
 }
 
 pub(in crate::db) fn flow_switch_exhaustive(
@@ -1672,6 +1679,53 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
         }
         true
+    }
+
+    /// Returns `undefined` when a path reaches the end of the body of the
+    /// function that `expression` names, and `never` when no path does. A
+    /// union drops `never`, so when no path reaches the end, the function's
+    /// return type holds only the values of its `return` statements.
+    ///
+    /// When a `return` statement of the function has no value, the answer is
+    /// `undefined` without asking whether a path reaches the end. That
+    /// `return` already adds `undefined` to the union, so the union is the
+    /// same either way. The answer is also `undefined` without the module's
+    /// flow when the syntax of the function shows a path to the end (see
+    /// [`reaches_end_by_syntax`]).
+    ///
+    /// Otherwise the answer comes from [`infer_flow_reachability`], so every
+    /// resolution context shares it. The end counts as reachable when that
+    /// query has no answer, such as at a work limit or in a query cycle. A
+    /// query cycle occurs when a statement call or a `switch` statement of the
+    /// function needs the function's own return type. Counting the end as
+    /// reachable keeps `undefined`, which can widen the return type but never
+    /// narrows it.
+    pub(super) fn resolve_implicit_return(
+        &self,
+        expression: &TypeofImplicitReturnExpression,
+    ) -> TypeData<'db> {
+        if expression.has_bare_return || self.reaches_end_by_syntax(expression.function) {
+            return TypeData::Undefined;
+        }
+        let input = FlowReachabilityInput::new(self.db, self.module, expression.function);
+        match infer_flow_reachability(self.db, input) {
+            Some(reachability) if !reachability.end => TypeData::NeverKeyword,
+            Some(_) | None => TypeData::Undefined,
+        }
+    }
+
+    /// Returns whether the syntax of the function whose trimmed range is
+    /// `function` shows a path to the end of its body.
+    fn reaches_end_by_syntax(&self, function: TextRange) -> bool {
+        let info = self.js_info;
+        control_flow_root(info, function).is_some_and(|root| {
+            reaches_end_by_syntax(
+                &root,
+                &info.semantic_model,
+                &info.raw_types,
+                &info.raw_binding_types,
+            )
+        })
     }
 
     /// Returns which statements of the root that `graph` holds some path
