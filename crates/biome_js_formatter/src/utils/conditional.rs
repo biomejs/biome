@@ -6,7 +6,7 @@ use biome_formatter::{
 
 use crate::{AsFormat, IntoFormat};
 use biome_js_syntax::{
-    AnyJsExpression, AnyTsType, JsAssignmentExpression, JsConditionalExpression,
+    AnyJsExpression, AnyTsType, JsAssignmentExpression, JsAwaitExpression, JsConditionalExpression,
     JsInitializerClause, JsReturnStatement, JsStaticMemberExpression, JsSyntaxKind, JsSyntaxNode,
     JsSyntaxToken, JsThrowStatement, JsUnaryExpression, JsYieldArgument, TsConditionalType,
 };
@@ -429,6 +429,10 @@ impl FormatJsAnyConditionalRule {
                     JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
                         let assignment_expression = JsAssignmentExpression::unwrap_cast(parent);
                         assignment_expression.right().ok()
+                    }
+                    JsSyntaxKind::JS_AWAIT_EXPRESSION => {
+                        let await_expression = JsAwaitExpression::unwrap_cast(parent);
+                        await_expression.argument().ok()
                     }
                     _ => None,
                 };
