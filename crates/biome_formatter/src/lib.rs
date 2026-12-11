@@ -1406,6 +1406,20 @@ impl<S: Source> Printed<S> {
     }
 }
 
+#[cfg(feature = "rowan")]
+impl Printed<RowanSource> {
+    /// Returns a range formatting result that leaves the source unchanged:
+    /// empty code that replaces the empty range at `offset`.
+    pub fn new_unchanged(offset: TextSize) -> Self {
+        Self::new(
+            String::new(),
+            Some(TextRange::empty(offset)),
+            Vec::new(),
+            Vec::new(),
+        )
+    }
+}
+
 /// Public return type of the formatter
 pub type FormatResult<F> = Result<F, FormatError>;
 
@@ -2031,39 +2045,35 @@ where
 }
 
 #[cfg(feature = "rowan")]
-/// Formats a range within a file, supported by Biome
-///
-/// This runs a simple heuristic to determine the initial indentation
-/// level of the node based on the provided [FormatContext], which
-/// must match currently the current initial of the file. Additionally,
-/// because the reformatting happens only locally the resulting code
-/// will be indented with the same level as the original selection,
-/// even if it's a mismatch from the rest of the block the selection is in
-///
-/// It returns a [Formatted] result with a range corresponding to the
-/// range of the input that was effectively overwritten by the formatter
-pub fn format_range<Language: FormatLanguage>(
-    root: &SyntaxNode<Language::SyntaxLanguage>,
-    mut range: TextRange,
-    language: Language,
-) -> FormatResult<Printed<RowanSource>> {
-    if range.is_empty() {
-        return Ok(Printed::new(
-            String::new(),
-            Some(range),
-            Vec::new(),
-            Vec::new(),
-        ));
-    }
+/// Returns the innermost node accepted by
+/// [FormatLanguage::is_range_formatting_node] whose trimmed range contains
+/// `offset`, or `None` when no such node exists. A node that ends at `offset`
+/// doesn't contain it.
+fn enclosing_range_formatting_node<L: Language>(
+    root: &SyntaxNode<L>,
+    offset: TextSize,
+    language: &impl FormatLanguage<SyntaxLanguage = L>,
+) -> Option<SyntaxNode<L>> {
+    root.token_at_offset(offset)
+        .right_biased()?
+        .ancestors()
+        .find(|node| {
+            let range = node.text_trimmed_range();
+            range.start() <= offset
+                && offset < range.end()
+                && language.is_range_formatting_node(node)
+        })
+}
 
-    let root_range = root.text_range_with_trivia();
-    if range.start() < root_range.start() || range.end() > root_range.end() {
-        return Err(FormatError::RangeError {
-            input: range,
-            tree: root_range,
-        });
-    }
-
+#[cfg(feature = "rowan")]
+/// Returns the innermost range-formatting nodes around the first and the last
+/// token of `range`, ignoring the whitespace at its edges, or `None` when
+/// `root` has no tokens.
+fn range_edge_nodes<L: Language>(
+    root: &SyntaxNode<L>,
+    range: TextRange,
+    language: &impl FormatLanguage<SyntaxLanguage = L>,
+) -> Option<(SyntaxNode<L>, SyntaxNode<L>)> {
     // Find the tokens corresponding to the start and end of the range
     let start_token = root.token_at_offset(range.start());
     let end_token = root.token_at_offset(range.end());
@@ -2078,22 +2088,16 @@ pub fn format_range<Language: FormatLanguage>(
         // start at the rightmost one
         TokenAtOffset::Between(_, token) => token,
         TokenAtOffset::Single(token) => token,
-        TokenAtOffset::None => match root.first_token() {
-            Some(token) => token,
-            // root node is empty
-            None => return Ok(Printed::new_empty()),
-        },
+        // `None` when the root node is empty
+        TokenAtOffset::None => root.first_token()?,
     };
     let mut end_token = match end_token {
         // If the end of the range lies between two tokens,
         // end at the leftmost one
         TokenAtOffset::Between(token, _) => token,
         TokenAtOffset::Single(token) => token,
-        TokenAtOffset::None => match root.last_token() {
-            Some(token) => token,
-            // root node is empty
-            None => return Ok(Printed::new_empty()),
-        },
+        // `None` when the root node is empty
+        TokenAtOffset::None => root.last_token()?,
     };
 
     // Trim leading and trailing whitespace off from the formatting range
@@ -2143,6 +2147,69 @@ pub fn format_range<Language: FormatLanguage>(
         .ancestors()
         .find(|node| language.is_range_formatting_node(node))
         .unwrap_or_else(|| root.clone());
+
+    Some((start_node, end_node))
+}
+
+#[cfg(feature = "rowan")]
+/// Formats a range within a file, supported by Biome
+///
+/// This runs a simple heuristic to determine the initial indentation
+/// level of the node based on the provided [FormatContext], which
+/// must match currently the current initial of the file. Additionally,
+/// because the reformatting happens only locally the resulting code
+/// will be indented with the same level as the original selection,
+/// even if it's a mismatch from the rest of the block the selection is in
+///
+/// It returns a [Formatted] result with a range corresponding to the
+/// range of the input that was effectively overwritten by the formatter
+///
+/// A range that contains only whitespace formats the innermost
+/// range-formatting node that encloses it, or leaves the source unchanged
+/// when no such node exists.
+pub fn format_range<Language: FormatLanguage>(
+    root: &SyntaxNode<Language::SyntaxLanguage>,
+    mut range: TextRange,
+    language: Language,
+) -> FormatResult<Printed<RowanSource>> {
+    if range.is_empty() {
+        return Ok(Printed::new_unchanged(range.start()));
+    }
+
+    let root_range = root.text_range_with_trivia();
+    if range.start() < root_range.start() || range.end() > root_range.end() {
+        return Err(FormatError::RangeError {
+            input: range,
+            tree: root_range,
+        });
+    }
+
+    let is_whitespace_only = root
+        .text_with_trivia()
+        .slice(range - root_range.start())
+        .try_for_each_chunk(|chunk| {
+            if chunk.chars().all(char::is_whitespace) {
+                Ok(())
+            } else {
+                Err(())
+            }
+        })
+        .is_ok();
+
+    let (start_node, end_node) = if is_whitespace_only {
+        // The tokens next to a whitespace-only range belong to the code
+        // around the range, which the range doesn't select.
+        match enclosing_range_formatting_node(root, range.start(), &language) {
+            Some(node) => (node.clone(), node),
+            None => return Ok(Printed::new_unchanged(range.start())),
+        }
+    } else {
+        match range_edge_nodes(root, range, &language) {
+            Some(nodes) => nodes,
+            // root node is empty
+            None => return Ok(Printed::new_empty()),
+        }
+    };
 
     let common_root = if start_node == end_node {
         range = text_non_whitespace_range(&start_node);
