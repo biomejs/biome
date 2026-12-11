@@ -1,4 +1,6 @@
+use crate::js::statements::empty_statement::is_empty_statement_body;
 use crate::prelude::*;
+use crate::utils::jsx::{WrapState, get_wrap_state};
 use crate::utils::{
     AnyJsConditional, single_member, single_member_type_inner, single_member_wrapper_top,
 };
@@ -17,12 +19,12 @@ use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
     JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
-    JsCallArguments, JsCatchClause, JsEmptyStatement, JsExpressionStatement, JsFinallyClause,
-    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement,
-    JsImportAssertion, JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers,
-    JsParameters, JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
-    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement,
-    JsxFragment, JsxText, TsAsExpression, TsConstructSignatureTypeMember, TsEnumDeclaration,
+    JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause, JsForStatement,
+    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
+    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
+    JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
+    JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment,
+    JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember, TsEnumDeclaration,
     TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration, TsMappedType,
     TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
     TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
@@ -379,6 +381,9 @@ fn handle_comment_before_semicolon(
         if JsEmptyStatement::can_cast(statement.kind()) {
             return CommentPlacement::Default(comment);
         }
+        if let Some(jsx) = comment.preceding_node().and_then(wrapped_jsx_ending) {
+            return CommentPlacement::trailing(jsx.into_syntax(), comment);
+        }
         return match statement_with_comments_after_semicolon(&semicolon, comment.preceding_node()) {
             Some(statement) => place_comment_after_semicolon(statement, comment),
             None => CommentPlacement::Default(comment),
@@ -429,7 +434,33 @@ fn statement_with_comments_after_semicolon(
     let statement = outermost_ending_with(&parent, token);
     let is_exported = statement.kind() == JsSyntaxKind::JS_EXPORT;
 
-    let prints_after_semicolon = |node: &JsSyntaxNode| match node.kind() {
+    let prints = if token.kind() == JsSyntaxKind::SEMICOLON {
+        prints_comments_after_semicolon(&parent, preceding, is_exported)
+    } else {
+        ancestors_ending_with(&parent, token)
+            .any(|node| prints_comments_after_semicolon(&node, preceding, is_exported))
+    };
+    prints.then_some(statement)
+}
+
+/// Returns the statement or class member that `node` ends, if the comments after `node` print
+/// after the statement's `;`.
+fn statement_ending_with(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
+    let last = node.last_token()?;
+    let token = last
+        .next_token()
+        .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
+        .unwrap_or(last);
+    statement_with_comments_after_semicolon(&token, Some(node))
+}
+
+/// Returns `true` if the comments before the `;` of `node` print after the `;`.
+fn prints_comments_after_semicolon(
+    node: &JsSyntaxNode,
+    preceding: Option<&JsSyntaxNode>,
+    is_exported: bool,
+) -> bool {
+    match node.kind() {
         JsSyntaxKind::JS_EXPRESSION_STATEMENT
         | JsSyntaxKind::JS_DIRECTIVE
         | JsSyntaxKind::JS_VARIABLE_STATEMENT
@@ -462,14 +493,17 @@ fn statement_with_comments_after_semicolon(
         }
         JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION => is_exported,
         _ => false,
-    };
+    }
+}
 
-    let prints = if token.kind() == JsSyntaxKind::SEMICOLON {
-        prints_after_semicolon(&parent)
-    } else {
-        ancestors_ending_with(&parent, token).any(|node| prints_after_semicolon(&node))
-    };
-    prints.then_some(statement)
+/// Returns the JSX element that `node` ends with, if the formatter wraps it in parentheses when it
+/// breaks. These parentheses contain its trailing comments.
+fn wrapped_jsx_ending(node: &JsSyntaxNode) -> Option<JsxTagExpression> {
+    let last_token = node.last_token();
+    std::iter::successors(Some(node.clone()), JsSyntaxNode::last_child)
+        .take_while(|descendant| descendant.last_token() == last_token)
+        .find_map(JsxTagExpression::cast)
+        .filter(|jsx| matches!(get_wrap_state(jsx), WrapState::WrapOnBreak))
 }
 
 /// Makes `comment` a trailing comment of `statement`, which prints it after the statement's `;`.
@@ -530,12 +564,16 @@ fn has_suppression_comment(node: &JsSyntaxNode) -> bool {
     })
 }
 
-/// Makes the comments inside an empty `with {}` trailing comments of the import or export, because
-/// the formatter removes the empty attributes and the comments would end up before the `;`.
+/// Makes the comments before or inside an empty `with {}` trailing comments of the import or
+/// export, because the formatter removes the empty attributes and the comments would end up before
+/// the `;`.
 fn handle_empty_import_attributes_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let Some(attributes) = JsImportAssertion::cast_ref(comment.enclosing_node())
+    let Some(attributes) = comment
+        .following_node()
+        .and_then(JsImportAssertion::cast_ref)
+        .or_else(|| JsImportAssertion::cast_ref(comment.enclosing_node()))
         .filter(|attributes| attributes.assertions().is_empty())
     else {
         return CommentPlacement::Default(comment);
@@ -566,15 +604,7 @@ fn handle_empty_body_comment(
     let is_body = match comment.enclosing_node().kind() {
         // An own-line or end-of-line comment after a label leads the labeled statement.
         JsSyntaxKind::JS_LABELED_STATEMENT => comment.text_position().is_same_line(),
-        JsSyntaxKind::JS_IF_STATEMENT
-        | JsSyntaxKind::JS_ELSE_CLAUSE
-        | JsSyntaxKind::JS_FOR_STATEMENT
-        | JsSyntaxKind::JS_FOR_IN_STATEMENT
-        | JsSyntaxKind::JS_FOR_OF_STATEMENT
-        | JsSyntaxKind::JS_WHILE_STATEMENT
-        | JsSyntaxKind::JS_DO_WHILE_STATEMENT
-        | JsSyntaxKind::JS_WITH_STATEMENT => true,
-        _ => false,
+        _ => is_empty_statement_body(body),
     };
 
     let follows_head = body
@@ -590,27 +620,7 @@ fn handle_empty_body_comment(
             ) && comment.piece().text_range().start() >= token.text_trimmed_range().end()
         });
 
-    // A line comment in the head prints at the end of the line, which would move it after this
-    // comment.
-    let enclosing = comment.enclosing_node();
-    let comment_start = comment.piece().text_range().start();
-    let follows_line_comment = enclosing
-        .descendants_tokens(Direction::Next)
-        .take_while(|token| token.text_range().start() < comment_start)
-        .flat_map(|token| {
-            token
-                .leading_trivia()
-                .pieces()
-                .chain(token.trailing_trivia().pieces())
-        })
-        .filter_map(|piece| piece.as_comments())
-        .any(|piece| {
-            piece.text_range().start() >= enclosing.text_trimmed_range().start()
-                && piece.text_range().end() <= comment_start
-                && JsCommentStyle::get_comment_kind(&piece).is_line()
-        });
-
-    if is_body && follows_head && !follows_line_comment {
+    if is_body && follows_head {
         CommentPlacement::leading(body.clone(), comment)
     } else {
         CommentPlacement::Default(comment)
@@ -913,32 +923,30 @@ fn handle_parenthesized_trailing_comment(
     let enclosing = comment.enclosing_node();
     let is_last_child = enclosing.last_child().as_ref() == Some(preceding);
 
-    // `a = (b = c /* comment */);` and `a = () => (() => c /* comment */);` drop the parentheses,
-    // so the comment ends the statement.
-    if is_last_child
-        && matches!(
-            (preceding.kind(), enclosing.kind()),
-            (
-                JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION,
-                JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
-            ) | (
-                JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION,
-                JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
-            )
-        )
-        && let Some(statement) = enclosing
+    // The formatter drops the parentheses in `a = (b /* comment */);`, so the comment ends the
+    // statement. Own-line comments already print after the `;`, unless they follow a moved
+    // comment. Other parentheses that the formatter adds around `preceding` don't contain its
+    // trailing comments.
+    let keeps_own_parentheses = match preceding.kind() {
+        JsSyntaxKind::JS_SEQUENCE_EXPRESSION | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => {
+            keeps_parentheses(preceding)
+        }
+        _ => preceding.parent().kind() == Some(JsSyntaxKind::JS_UNARY_EXPRESSION),
+    };
+    if (!comment.text_position().is_own_line()
+        || preceding
+            .last_token()
+            .is_some_and(|token| token.has_trailing_comments()))
+        && !keeps_own_parentheses
+        && wrapped_jsx_ending(preceding).is_none()
+        && let Some(statement) = statement_ending_with(preceding)
+        && !preceding
             .ancestors()
             .skip(1)
-            .find(|ancestor| {
-                !matches!(
-                    ancestor.kind(),
-                    JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
-                        | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
-                )
-            })
-            .filter(|ancestor| JsExpressionStatement::can_cast(ancestor.kind()))
+            .take_while(|ancestor| ancestor != &statement)
+            .any(|ancestor| keeps_parentheses(&ancestor))
     {
-        return CommentPlacement::trailing(statement, comment);
+        return place_comment_after_semicolon(statement, comment);
     }
 
     let last_operand = if let Some(sequence) = JsSequenceExpression::cast_ref(preceding) {
@@ -996,6 +1004,41 @@ fn handle_parenthesized_trailing_comment(
             CommentPlacement::trailing(last_operand.into_syntax(), comment)
         }
         _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Returns `true` if the formatter prints parentheses around `node`. The argument of a unary
+/// expression keeps them when it has comments.
+fn keeps_parentheses(node: &JsSyntaxNode) -> bool {
+    if node.parent().kind() == Some(JsSyntaxKind::JS_UNARY_EXPRESSION) {
+        return true;
+    }
+    if JsSequenceExpression::can_cast(node.kind())
+        && node.parent().kind().is_some_and(|kind| {
+            matches!(
+                kind,
+                JsSyntaxKind::JS_RETURN_STATEMENT
+                    | JsSyntaxKind::JS_THROW_STATEMENT
+                    | JsSyntaxKind::JS_YIELD_ARGUMENT
+                    | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+            )
+        })
+    {
+        return true;
+    }
+    match AnyTsType::cast_ref(node) {
+        Some(AnyTsType::TsConditionalType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsConstructorType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsFunctionType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsInferType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsIntersectionType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsTypeOperatorType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsTypeofType(ty)) => ty.needs_parentheses(),
+        Some(AnyTsType::TsUnionType(ty)) => ty.needs_parentheses(),
+        Some(_) => false,
+        None => {
+            AnyJsExpression::cast_ref(node).is_some_and(|expression| expression.needs_parentheses())
+        }
     }
 }
 
@@ -2072,8 +2115,9 @@ fn handle_for_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement
 
 /// Keeps comments after the expression of an `as` or `satisfies` expression from breaking the
 /// line before the keyword, which would end the statement. A multi-line block comment leads the
-/// type, or trails the whole expression when the type is `const`, which doesn't print comments.
-/// Other comments before `const` trail the expression before `as`:
+/// type. When the type is `const`, which doesn't print comments, it trails the whole expression,
+/// or prints after the `;` of the statement that the expression ends. Other comments before
+/// `const` trail the expression before `as`:
 ///
 /// ```typescript
 /// a as
@@ -2081,9 +2125,9 @@ fn handle_for_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement
 ///    * comment
 ///    */
 ///   Type;
-/// a as const /*
+/// a as const; /*
 ///  * comment
-///  */;
+///  */
 /// a /* comment */ as const;
 /// ```
 fn handle_type_cast_expression_comment(
@@ -2119,15 +2163,7 @@ fn handle_type_cast_expression_comment(
                 })
                 .last()
                 .unwrap_or_else(|| enclosing.clone());
-            // The comment ends a statement, which prints it after the `;`.
-            let statement = target.last_token().and_then(|last| {
-                let token = last
-                    .next_token()
-                    .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
-                    .unwrap_or(last);
-                statement_with_comments_after_semicolon(&token, Some(&target))
-            });
-            match statement {
+            match statement_ending_with(&target) {
                 Some(statement) => place_comment_after_semicolon(statement, comment),
                 None => CommentPlacement::trailing(target, comment),
             }

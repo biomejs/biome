@@ -1,7 +1,8 @@
 use crate::context::Semicolons;
 use crate::prelude::*;
 use crate::utils::{AnyJsAssignmentLike, FormatSemicolon};
-use biome_formatter::write;
+use biome_formatter::trivia::format_trailing_comments_from_slice;
+use biome_formatter::{CstFormatContext, write};
 use biome_js_syntax::{
     AnyJsClassMember, AnyJsClassMemberName, JsInitializerClause, JsPropertyClassMember,
     JsSyntaxToken, TsInitializedPropertySignatureClassMember, TsPropertySignatureClassMember,
@@ -24,6 +25,15 @@ impl FormatNodeRule<JsPropertyClassMember> for FormatJsPropertyClassMember {
                 }
             ]
         )
+    }
+
+    fn fmt_trailing_comments(
+        &self,
+        node: &JsPropertyClassMember,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatClassPropertyTrailingComments::new(&AnyJsPropertyClassMember::from(node.clone()))
+            .fmt(f)
     }
 }
 
@@ -57,6 +67,69 @@ impl AnyJsPropertyClassMember {
             Self::TsInitializedPropertySignatureClassMember(_) => false,
         }
     }
+
+    fn semicolon_token(&self) -> Option<JsSyntaxToken> {
+        match self {
+            Self::JsPropertyClassMember(property) => property.semicolon_token(),
+            Self::TsPropertySignatureClassMember(property) => property.semicolon_token(),
+            Self::TsInitializedPropertySignatureClassMember(property) => property.semicolon_token(),
+        }
+    }
+
+    /// Returns how many of the property's trailing comments print before the `;` that separates
+    /// it from the next member: `x /* comment */; [y]() {}`. That's only with
+    /// `semicolons: asNeeded`, like Prettier.
+    fn trailing_comments_before_semicolon(&self, f: &JsFormatter) -> SyntaxResult<usize> {
+        if f.options().semicolons() != Semicolons::AsNeeded || !needs_semicolon(self)? {
+            return Ok(0);
+        }
+        let comments = f.context().comments().trailing_comments(self.syntax());
+        Ok(match self.semicolon_token() {
+            Some(semicolon) => comments
+                .iter()
+                .take_while(|comment| {
+                    comment.piece().text_range().end() <= semicolon.text_trimmed_range().start()
+                })
+                .count(),
+            None => comments.len(),
+        })
+    }
+}
+
+/// Formats the trailing comments of a class property that print before or after its `;`.
+pub(crate) struct FormatClassPropertyTrailingComments<'a> {
+    property: &'a AnyJsPropertyClassMember,
+    before_semicolon: bool,
+}
+
+impl<'a> FormatClassPropertyTrailingComments<'a> {
+    /// Formats the comments that print after the `;`.
+    pub(crate) fn new(property: &'a AnyJsPropertyClassMember) -> Self {
+        Self {
+            property,
+            before_semicolon: false,
+        }
+    }
+
+    /// Formats the comments that print before the `;`.
+    fn new_before_semicolon(property: &'a AnyJsPropertyClassMember) -> Self {
+        Self {
+            property,
+            before_semicolon: true,
+        }
+    }
+}
+
+impl Format<JsFormatContext> for FormatClassPropertyTrailingComments<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let split = self.property.trailing_comments_before_semicolon(f)?;
+        let comments = f.context().comments().clone();
+        let (before, after) = comments
+            .trailing_comments(self.property.syntax())
+            .split_at(split);
+        let comments = if self.before_semicolon { before } else { after };
+        format_trailing_comments_from_slice(comments).fmt(f)
+    }
 }
 
 pub(crate) struct FormatClassPropertySemicolon<'a> {
@@ -82,10 +155,26 @@ impl Format<JsFormatContext> for FormatClassPropertySemicolon<'_> {
             Semicolons::Always => FormatSemicolon::new(self.semicolon).fmt(f),
             Semicolons::AsNeeded => match (self.semicolon, needs_semicolon(self.property)?) {
                 (None, false) => Ok(()),
-                (Some(semicolon), true) => semicolon.format().fmt(f),
+                (Some(semicolon), true) => {
+                    write!(
+                        f,
+                        [FormatClassPropertyTrailingComments::new_before_semicolon(
+                            self.property
+                        )]
+                    )?;
+                    semicolon.format().fmt(f)
+                }
 
                 (Some(semicolon), false) => format_removed(semicolon).fmt(f),
-                (None, true) => FormatSemicolon::new(self.semicolon).fmt(f),
+                (None, true) => {
+                    write!(
+                        f,
+                        [FormatClassPropertyTrailingComments::new_before_semicolon(
+                            self.property
+                        )]
+                    )?;
+                    FormatSemicolon::new(self.semicolon).fmt(f)
+                }
             },
         }
     }

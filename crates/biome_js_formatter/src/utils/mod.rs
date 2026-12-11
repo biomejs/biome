@@ -31,7 +31,7 @@ use biome_js_syntax::{
 };
 use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxResult};
-use biome_text_size::{TextRange, TextSize};
+use biome_text_size::TextSize;
 pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
 pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
@@ -229,15 +229,13 @@ impl LinesBefore for StatementLinesBefore<'_> {
             return lines_before;
         };
 
-        let leads_statement = |range: TextRange| {
-            self.comments
-                .leading_comments(self.statement)
-                .first()
-                .is_some_and(|comment| range.contains_range(comment.piece().text_range()))
-        };
-        if semicolon.has_leading_comments()
-            && !leads_statement(semicolon.leading_trivia().text_range())
-        {
+        let semicolon_trivia = semicolon.leading_trivia().text_range();
+        let comments_lead_statement = self
+            .comments
+            .leading_comments(self.statement)
+            .first()
+            .is_some_and(|comment| semicolon_trivia.contains_range(comment.piece().text_range()));
+        if semicolon.has_leading_comments() && !comments_lead_statement {
             return lines_before;
         }
 

@@ -1,0 +1,48 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/no-semi/class_semicolon_comments.ts
+---
+
+# Input
+
+```ts
+// A comment before the `;` that separates a property from the next member
+class A {
+	x: string /* typed */;
+	["y"]() {}
+	declare z: number /* declared */;
+	[key: string]: any;
+	p: (A /* parenthesized type */);
+	["q"]: string;
+}
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+// A comment before the `;` that separates a property from the next member
+class A {
+	x: string /* typed */;
+	["y"]() {}
+	declare z: number /* declared */;
+	[key: string]: any
+	p: A /* parenthesized type */;
+	["q"]: string
+}
+
+```
