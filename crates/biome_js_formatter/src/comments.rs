@@ -88,6 +88,11 @@ impl FormatRule<SourceComment<JsLanguage>> for FormatJsLeadingComment {
                 })]
             )
         } else {
+            // `-->` starts a comment only at the start of a line. After other code on the same
+            // line, it reads as `--` followed by `>`.
+            if comment.piece().text().starts_with("-->") {
+                write!(f, [hard_line_break()])?;
+            }
             write!(f, [comment.piece().as_piece()])
         }
     }

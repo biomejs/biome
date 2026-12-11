@@ -56,6 +56,7 @@ fn is_non_strict_mode(root_path: &Utf8Path, file_path: &Utf8Path) -> bool {
         "js/sloppy-mode/",
         "js/identifier/",
         "js/binary-expression/inline-object-array.js",
+        "js/comments/html-like/",
         "js/comments/between-head-and-body/between-head-and-body.js",
         "js/comments/between-head-and-body/empty-statement.js",
         "js/comments/between-head-and-body/non-block.js",
