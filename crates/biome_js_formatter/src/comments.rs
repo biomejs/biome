@@ -21,19 +21,20 @@ use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
-    JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
-    JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause, JsEmptyStatement,
-    JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
-    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
-    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
-    JsPropertyObjectMember, JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode,
-    JsSyntaxToken, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement,
-    JsYieldArgument, JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
-    TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
-    TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
-    TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
-    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
+    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsModuleSource, AnyJsName, AnyJsRoot,
+    AnyJsStatement, AnyTsType, JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression,
+    JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause,
+    JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement,
+    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
+    JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
+    JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember, JsSequenceExpression,
+    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
+    JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument, JsxElement,
+    JsxFragment, JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember,
+    TsEnumDeclaration, TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration,
+    TsMappedType, TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation,
+    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments,
+    TsTypeConstraintClause, TsUnionType,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -161,7 +162,7 @@ impl CommentStyle for JsCommentStyle<'_> {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
-                .or_else(handle_empty_import_attributes_comment)
+                .or_else(handle_import_attributes_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
@@ -203,7 +204,7 @@ impl CommentStyle for JsCommentStyle<'_> {
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
-                .or_else(handle_empty_import_attributes_comment)
+                .or_else(handle_import_attributes_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
@@ -237,7 +238,7 @@ impl CommentStyle for JsCommentStyle<'_> {
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
-                .or_else(handle_empty_import_attributes_comment)
+                .or_else(handle_import_attributes_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_mapped_type_comment)
@@ -857,20 +858,46 @@ fn has_suppression_comment(node: &JsSyntaxNode) -> bool {
     })
 }
 
-/// Makes the comments before or inside an empty `with {}` trailing comments of the import or
-/// export, because the formatter removes the empty attributes and the comments would end up before
-/// the `;`.
-fn handle_empty_import_attributes_comment(
+/// Places the comments around the `with` of import attributes. The comments before `with`, and
+/// the comments after it when they're all block comments on its line, print before `with` as
+/// trailing comments of the module source. Other comments in empty attributes print after the
+/// statement, and other comments before the `{` of non-empty attributes lead the first entry.
+fn handle_import_attributes_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
     let Some(attributes) = comment
         .following_node()
         .and_then(JsImportAssertion::cast_ref)
         .or_else(|| JsImportAssertion::cast_ref(comment.enclosing_node()))
-        .filter(|attributes| attributes.assertions().is_empty())
     else {
         return CommentPlacement::Default(comment);
     };
+    let (Some(source), Ok(with_token), Ok(l_curly)) = (
+        attributes
+            .syntax()
+            .prev_sibling()
+            .filter(|node| AnyJsModuleSource::can_cast(node.kind())),
+        attributes.with_token(),
+        attributes.l_curly_token(),
+    ) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let start = comment.piece().text_range().start();
+    let is_empty = attributes.assertions().is_empty();
+    if !is_empty && start >= l_curly.text_trimmed_range().end() {
+        return CommentPlacement::Default(comment);
+    }
+
+    if start < with_token.text_trimmed_range().start()
+        || comments_after_with_fit_on_line(&attributes, &with_token, &l_curly)
+    {
+        return CommentPlacement::trailing(source, comment);
+    }
+
+    if !is_empty {
+        return CommentPlacement::Default(comment);
+    }
     match attributes.syntax().ancestors().find(|node| {
         matches!(
             node.kind(),
@@ -880,6 +907,45 @@ fn handle_empty_import_attributes_comment(
         Some(statement) => CommentPlacement::trailing(statement, comment),
         None => CommentPlacement::Default(comment),
     }
+}
+
+/// Returns `true` if the comments after the `with` of `attributes`, up to its `{` or, for empty
+/// attributes, its `}`, are single-line block comments that start on the line of `with`. Those
+/// comments can move before `with`, which can't follow a line break.
+fn comments_after_with_fit_on_line(
+    attributes: &JsImportAssertion,
+    with_token: &JsSyntaxToken,
+    l_curly: &JsSyntaxToken,
+) -> bool {
+    let r_curly = attributes
+        .assertions()
+        .is_empty()
+        .then(|| attributes.r_curly_token().ok())
+        .flatten();
+    let inside_braces = r_curly.iter().flat_map(|r_curly| {
+        l_curly
+            .trailing_trivia()
+            .pieces()
+            .chain(r_curly.leading_trivia().pieces())
+    });
+
+    let mut has_newline = false;
+    for piece in with_token
+        .trailing_trivia()
+        .pieces()
+        .chain(l_curly.leading_trivia().pieces())
+        .chain(inside_braces)
+    {
+        if piece.is_newline() {
+            has_newline = true;
+        } else if let Some(comment) = piece.as_comments()
+            && (has_newline
+                || JsCommentStyle::get_comment_kind(&comment) != CommentKind::InlineBlock)
+        {
+            return false;
+        }
+    }
+    true
 }
 
 /// Returns `statement`, or the closest statement before it if it's an empty statement, as long as
@@ -2944,11 +3010,6 @@ fn handle_import_export_specifier_comment(
         | JsSyntaxKind::JS_EXPORT_NAMED_FROM_SPECIFIER => {
             CommentPlacement::leading(enclosing_node.clone(), comment)
         }
-        // Make end of line or own line comments in the middle of an import assertion a leading comment of the assertion
-        JsSyntaxKind::JS_IMPORT_ASSERTION_ENTRY => {
-            CommentPlacement::leading(enclosing_node.clone(), comment)
-        }
-
         JsSyntaxKind::JS_EXPORT_AS_CLAUSE => {
             if let Some(parent) = enclosing_node.parent() {
                 CommentPlacement::leading(parent, comment)
