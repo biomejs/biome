@@ -765,8 +765,8 @@ fn handle_call_expression_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
     // Comments between the callee and `(` stay before `(` when the call has no
-    // arguments or when they share the callee's line with a line comment. The call
-    // prints a line break after them.
+    // arguments or when they share the callee's line with a line comment, which the
+    // call follows with a line break.
     // ```javascript
     // a /* first */ // second
     // (b);
@@ -798,7 +798,10 @@ fn handle_call_expression_comment(
     // <T>()
     // ```
     if comment.text_position().is_own_line()
-        && comment.enclosing_node().kind() == JsSyntaxKind::JS_CALL_EXPRESSION
+        && matches!(
+            comment.enclosing_node().kind(),
+            JsSyntaxKind::JS_CALL_EXPRESSION | JsSyntaxKind::JS_NEW_EXPRESSION
+        )
         && comment
             .following_node()
             .is_some_and(|following| TsTypeArguments::can_cast(following.kind()))
