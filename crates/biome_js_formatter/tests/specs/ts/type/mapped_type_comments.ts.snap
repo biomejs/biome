@@ -68,6 +68,15 @@ type S = { [
 type U = {
   [K in T]: V };
 
+// Comments on their own line between `]` and `:` stay outside of the brackets
+type V = {
+  [K in T]
+  // v
+  : V;
+};
+type W = { [K in T]: | // w
+  "A" };
+
 ```
 
 
@@ -96,15 +105,12 @@ type D = {
 type E = { [K in T /* e */]: V };
 type F = { [K in T as `get${K}` /* f */]: V };
 type G = {
-	[
-		K in T // g
-	]: V;
+	[K in T]: // g
+	V;
 };
 type H = {
-	[
-		K in T
-		// h
-	]: V;
+	[K in T]: // h
+	V;
 };
 type I = { [K in T]: /* i */ V };
 
@@ -127,9 +133,8 @@ call<{ [K in T /* n */]: V }>();
 const o: Record<
 	string,
 	{
-		[
-			K in T // o
-		]: V;
+		[K in T]: // o
+		V;
 	}
 > = {};
 
@@ -155,6 +160,16 @@ type R = { readonly [K in T]: V };
 type S = { [K in T]: V };
 type U = {
 	[K in T]: V;
+};
+
+// Comments on their own line between `]` and `:` stay outside of the brackets
+type V = {
+	[K in T]: // v
+	V;
+};
+type W = {
+	[K in T]: // w
+	"A";
 };
 
 ```
