@@ -14,7 +14,7 @@ use biome_formatter::{VecBuffer, format_args, write};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody, AnyJsLiteralExpression,
     AnyJsMemberExpression, AnyTsType, JsBinaryExpressionFields, JsCallArgumentList,
-    JsCallArguments, JsCallArgumentsFields, JsCallExpression, JsExpressionStatement,
+    JsCallArguments, JsCallArgumentsFields, JsCallExpression, JsDecorator, JsExpressionStatement,
     JsFunctionExpression, JsImportCallExpression, JsLanguage, JsLogicalExpressionFields,
     JsSyntaxKind, T, TsAsExpressionFields, TsSatisfiesExpressionFields,
 };
@@ -128,7 +128,13 @@ impl FormatNodeRule<JsCallArguments> for FormatJsCallArguments {
 
         let should_insert_space = f.options().delimiter_spacing().value();
 
-        if has_empty_line || is_function_composition_args(node) {
+        // Decorators such as `@OneToMany(() => A, (a) => a.b)` keep their function arguments together.
+        let is_decorator_call = call_expression
+            .as_ref()
+            .and_then(|call| call.syntax().parent())
+            .is_some_and(|parent| JsDecorator::can_cast(parent.kind()));
+
+        if has_empty_line || (!is_decorator_call && is_function_composition_args(node)) {
             return write!(
                 f,
                 [FormatAllArgsBrokenOut {
