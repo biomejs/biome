@@ -78,6 +78,10 @@ expression: invalid.html
 <div role="widget" onclick="() => {}"></div>
 <div role="window" onclick="() => {}"></div>
 
+<!-- Vue component rules do not apply outside Vue files -->
+<component onclick="() => {}"></component>
+<div is="vue:my-button" onclick="() => {}"></div>
+
 ```
 
 # Diagnostics
@@ -1103,6 +1107,39 @@ invalid.html:73:1 lint/a11y/noStaticElementInteractions ━━━━━━━━
   > 73 │ <div role="window" onclick="() => {}"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     74 │ 
+    75 │ <!-- Vue component rules do not apply outside Vue files -->
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.html:76:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    75 │ <!-- Vue component rules do not apply outside Vue files -->
+  > 76 │ <component onclick="() => {}"></component>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    77 │ <div is="vue:my-button" onclick="() => {}"></div>
+    78 │ 
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.html:77:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    75 │ <!-- Vue component rules do not apply outside Vue files -->
+    76 │ <component onclick="() => {}"></component>
+  > 77 │ <div is="vue:my-button" onclick="() => {}"></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    78 │ 
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
