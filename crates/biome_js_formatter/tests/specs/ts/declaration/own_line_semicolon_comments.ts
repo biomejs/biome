@@ -1,4 +1,4 @@
-// Own-line comments before the `;` of a member or statement keep their order and lines
+// Own-line comments before the `;` of a member keep their order and lines
 interface I {
 	a: string
 	/* y */; // z
@@ -59,7 +59,7 @@ s = 2
 // l2
 t = 3
 
-// An own-line comment after a line comment stays on its own line
+// After a line comment, the comment trails a type member and leads others
 interface K {
 	a: string // l1
 	/* b1 */;
@@ -80,3 +80,20 @@ function h() {
 	/* b1 */;
 	"b"
 }
+
+// Comments after empty members or statements keep the order
+class M {
+	a = 1
+	/* y */;
+	; // z
+	b = 2
+}
+class N {
+	a = 1
+	/* y */; ; // z
+	b = 2
+}
+c = 1
+/* y */;
+; // z
+d = 2

@@ -263,7 +263,7 @@ pub struct DecoratedComment<L: Language> {
     comment: SyntaxTriviaPieceComments<L>,
     kind: CommentKind,
     suppression_kind: Option<SuppressionKind>,
-    is_before_removed_r_paren: bool,
+    removed_r_paren_offset: Option<TextSize>,
     parenthesized_node_before: Option<SyntaxNode<L>>,
 }
 
@@ -330,7 +330,13 @@ impl<L: Language> DecoratedComment<L> {
     /// Returns `true` if the comment is right before the `)` of parentheses removed by a syntax
     /// transform: `(a /* comment */)`.
     pub fn is_before_removed_r_paren(&self) -> bool {
-        self.is_before_removed_r_paren
+        self.removed_r_paren_offset.is_some()
+    }
+
+    /// Returns where the last removed `)` after the comment, with no token in between, was in
+    /// the transformed tree. The comments before a removed `)` end at or before this offset.
+    pub fn removed_r_paren_offset(&self) -> Option<TextSize> {
+        self.removed_r_paren_offset
     }
 
     /// Returns the outermost node in the parentheses, removed by a syntax transform, whose `)`
