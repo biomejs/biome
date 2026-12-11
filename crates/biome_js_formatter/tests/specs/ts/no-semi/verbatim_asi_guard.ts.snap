@@ -33,8 +33,8 @@ foo();
 ```ts
 foo()
 ;(new FooClass<a,
->())
+>());
 ;(new FooClass<a,
->())
+>());
 
 ```

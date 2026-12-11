@@ -46,6 +46,7 @@ pub fn format_js_verbatim_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> 
         format_comments: true,
         parentheses: None,
         leading_semicolon: false,
+        attach_same_line_semicolon: true,
     }
 }
 
@@ -57,6 +58,8 @@ pub struct FormatJsVerbatimNode<'node> {
     /// Which parentheses to print in place of the node's source parentheses.
     parentheses: Option<SuppressedParentheses>,
     leading_semicolon: bool,
+    /// Whether a `;` on the same line as the node's content is printed right after the content.
+    attach_same_line_semicolon: bool,
 }
 
 impl FormatJsVerbatimNode<'_> {
@@ -71,6 +74,12 @@ impl FormatJsVerbatimNode<'_> {
     /// `leading_semicolon` is `true`.
     pub fn with_leading_semicolon(mut self, leading_semicolon: bool) -> Self {
         self.leading_semicolon = leading_semicolon;
+        self
+    }
+
+    /// Keeps the source text between the node's content and a `;` on the same line.
+    pub fn keep_same_line_semicolon(mut self) -> Self {
+        self.attach_same_line_semicolon = false;
         self
     }
 }
@@ -201,7 +210,7 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             .unwrap_or_else(|| verbatim_source_range.start());
 
         let detached_semicolon = (self.kind == VerbatimKind::Suppressed)
-            .then(|| DetachedSemicolon::new(self.node, f))
+            .then(|| DetachedSemicolon::new(self.node, self.attach_same_line_semicolon, f))
             .flatten();
 
         // The source text ends before the gap in front of a detached `;`.
@@ -663,10 +672,17 @@ struct DetachedSemicolon {
 }
 
 impl DetachedSemicolon {
-    fn new(node: &JsSyntaxNode, f: &Formatter<JsFormatContext>) -> Option<Self> {
+    fn new(
+        node: &JsSyntaxNode,
+        attach_same_line: bool,
+        f: &Formatter<JsFormatContext>,
+    ) -> Option<Self> {
         let token = node
             .last_token()
             .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)?;
+        if !attach_same_line && !token.has_leading_newline() {
+            return None;
+        }
         if token
             .prev_token()
             .is_some_and(|prev| prev.trailing_trivia().has_skipped())
@@ -738,6 +754,7 @@ pub fn format_bogus_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> {
         format_comments: true,
         parentheses: None,
         leading_semicolon: false,
+        attach_same_line_semicolon: true,
     }
 }
 
@@ -793,6 +810,7 @@ pub fn format_suppressed_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> {
         format_comments: true,
         parentheses: None,
         leading_semicolon: false,
+        attach_same_line_semicolon: true,
     }
 }
 
@@ -804,6 +822,7 @@ pub fn format_suppressed_node_skip_comments(node: &JsSyntaxNode) -> FormatJsVerb
         format_comments: false,
         parentheses: None,
         leading_semicolon: false,
+        attach_same_line_semicolon: true,
     }
 }
 
@@ -840,6 +859,7 @@ where
                     .is_some_and(|statement| needs_verbatim_asi_guard(&statement, f));
                 format_suppressed_node(node)
                     .with_leading_semicolon(needs_semicolon)
+                    .keep_same_line_semicolon()
                     .fmt(f)
             }
             Err(err) => Err(err),
