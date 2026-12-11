@@ -42,3 +42,9 @@ let optionalCall: { (): number | undefined };
 interface GenericInterface<T> {
 	(value: T): boolean;
 }
+
+// A leading comment is kept by the fix
+// docs for LeadingComment
+interface LeadingComment {
+	(): string;
+}
