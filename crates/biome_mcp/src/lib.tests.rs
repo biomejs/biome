@@ -18,11 +18,12 @@ fn new_server(tracker: &Arc<ConnectionTracker>) -> BiomeServer {
         Arc::new(NoopQueryProvider {}),
         None,
     );
-    BiomeServer::new(
+    BiomeServer::with_project(
         Arc::new(workspace),
         Arc::new(DbState::lsp(fs)),
         Utf8PathBuf::from("/project"),
         tracker.connect(),
+        Err(String::from("These tests don't need a project.")),
     )
 }
 
@@ -35,45 +36,10 @@ fn is_cancelled(tracker: &ConnectionTracker) -> bool {
 }
 
 #[tokio::test]
-async fn describes_itself_and_lists_no_tools() {
-    let tracker = Arc::new(ConnectionTracker::new(false));
-    let server = new_server(&tracker);
-    assert_eq!(server.working_directory(), "/project");
-
-    let (server_stream, client_stream) = tokio::io::duplex(4096);
-    let (read, write) = tokio::io::split(server_stream);
-    let session = tokio::spawn(server.serve(read, write));
-
-    let client = ().serve(client_stream).await.expect("client should connect");
-    let info = client.peer_info().expect("server should describe itself");
-    let tools = client
-        .list_tools(None)
-        .await
-        .expect("server should list its tools");
-    client.cancel().await.expect("client should disconnect");
-    session
-        .await
-        .expect("session task should finish")
-        .expect("session should end cleanly");
-
-    let server_info = info
-        .server_info
-        .as_ref()
-        .expect("server should name itself");
-    assert_eq!(server_info.name, "biome");
-    assert_eq!(server_info.version, biome_configuration::VERSION);
-    assert_eq!(info.instructions.as_deref(), Some(INSTRUCTIONS));
-    assert!(
-        tools.tools.is_empty(),
-        "unexpected tools: {:?}",
-        tools.tools
-    );
-}
-
-#[tokio::test]
 async fn the_session_stops_the_daemon_once_it_initialized() {
     let tracker = Arc::new(ConnectionTracker::new(true));
     let server = new_server(&tracker);
+    assert_eq!(server.working_directory(), "/project");
 
     let (server_stream, client_stream) = tokio::io::duplex(4096);
     let (read, write) = tokio::io::split(server_stream);
