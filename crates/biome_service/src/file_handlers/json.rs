@@ -1,7 +1,7 @@
 use super::{
     AnalyzerVisitorBuilder, AnalyzerVisitorResult, CodeActionsParams, DocumentFileSource,
     EditorCapabilities, EnabledForPath, ExtensionHandler, ParseResult, ProcessFixAll, ProcessLint,
-    SearchCapabilities, format_on_type_noop, matches_on_type_char,
+    SearchCapabilities, SearchParams, format_on_type_noop, matches_on_type_char,
 };
 use crate::configuration::to_analyzer_rules_by_indices;
 use crate::db::WorkspaceDb;
@@ -15,8 +15,8 @@ use crate::settings::{
     Settings, SettingsIdentity, SettingsWithEditor, check_feature_activity,
     check_override_feature_activity, finalize_analyzer_options,
 };
-use crate::workspace::{CodeAction, GetSyntaxTreeResult, PatternId, PullActionsResult};
-use crate::workspace::{FixFileMode, SearchQuery};
+use crate::workspace::{CodeAction, GetSyntaxTreeResult, PullActionsResult};
+use crate::workspace::{FixFileMode, SearchMatch};
 use crate::{WorkspaceError, extension_error};
 use biome_analyze::options::PreferredQuote;
 use biome_analyze::{
@@ -1041,16 +1041,26 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
 }
 
 fn search(
-    path: &BiomePath,
-    document: &DocumentFileSource,
-    parsed: AnalyzedSource,
-    provider: &dyn SearchQuery,
-    settings: &SettingsWithEditor,
-    pattern_id: PatternId,
-    workspace_db: WorkspaceDb,
-) -> Result<Vec<TextRange>, WorkspaceError> {
-    let any_parse = parsed.any_parse(&workspace_db);
-    provider.search(path, document, any_parse.clone(), settings, pattern_id)
+    SearchParams {
+        path,
+        file_source,
+        parsed_source,
+        provider,
+        settings,
+        pattern_id,
+        include_captures,
+        workspace_db,
+    }: SearchParams,
+) -> Result<Vec<SearchMatch>, WorkspaceError> {
+    let any_parse = parsed_source.any_parse(&workspace_db);
+    provider.search(
+        path,
+        file_source,
+        any_parse.clone(),
+        settings,
+        pattern_id,
+        include_captures,
+    )
 }
 
 #[cfg(test)]
