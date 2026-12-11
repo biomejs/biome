@@ -3,8 +3,8 @@ use crate::prelude::*;
 use biome_formatter::{FormatOptions, QuoteStyle, format_args, write};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsLiteralExpression, AnyJsxChild, AnyJsxTag, JsComputedMemberExpression,
-    JsStaticMemberExpression, JsSyntaxKind, JsxChildList, JsxExpressionChild, JsxTagExpression,
-    JsxText, TextLen,
+    JsStaticMemberExpression, JsSyntaxKind, JsSyntaxNode, JsxChildList, JsxElement,
+    JsxExpressionChild, JsxTagExpression, JsxText, TextLen,
 };
 use biome_rowan::{Direction, SyntaxResult, TextRange, TextSize, TokenText};
 use std::iter::{FusedIterator, Peekable};
@@ -79,6 +79,35 @@ pub(crate) fn is_jsx_suppressed(tag: &AnyJsxTag, comments: &JsComments) -> bool 
                     .any(|comment| JsCommentStyle::is_suppression(comment.piece().text())),
                 Some(_) | None => false,
             }
+        }
+        _ => false,
+    }
+}
+
+/// Returns `true` if a line comment at the end of the JSX element `element` can print after the
+/// element without landing in JSX text.
+pub(crate) fn can_line_comment_follow_jsx(element: &JsSyntaxNode) -> bool {
+    // As an attribute value, the comment breaks the parent tag and prints before the tag's next
+    // line break.
+    element.parent().is_some_and(|parent| {
+        matches!(
+            parent.kind(),
+            JsSyntaxKind::JSX_TAG_EXPRESSION | JsSyntaxKind::JSX_ATTRIBUTE_INITIALIZER_CLAUSE
+        )
+    })
+}
+
+/// Returns `true` if a line comment in the opening or self-closing tag `tag` can print after the
+/// tag's element without landing in JSX text.
+pub(crate) fn can_line_comment_leave_jsx_tag(tag: &JsSyntaxNode) -> bool {
+    match tag.kind() {
+        JsSyntaxKind::JSX_SELF_CLOSING_ELEMENT => can_line_comment_follow_jsx(tag),
+        JsSyntaxKind::JSX_OPENING_ELEMENT => {
+            tag.parent()
+                .and_then(JsxElement::cast)
+                .is_some_and(|element| {
+                    element.elements().is_empty() && can_line_comment_follow_jsx(element.syntax())
+                })
         }
         _ => false,
     }

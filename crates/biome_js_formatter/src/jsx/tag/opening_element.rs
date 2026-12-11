@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-use biome_formatter::{CstFormatContext, write};
+use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::{
     AnyJsxAttribute, AnyJsxAttributeValue, AnyJsxElementName, JsSyntaxToken, JsxAttributeList,
     JsxOpeningElement, JsxSelfClosingElement, JsxString, TsTypeArguments,
@@ -77,7 +77,7 @@ impl Format<JsFormatContext> for AnyJsxOpeningElement {
                         f,
                         [
                             l_angle_token.format(),
-                            name.format(),
+                            FormatJsxElementName::new(&name),
                             type_arguments.format(),
                             soft_line_indent_or_space(&attributes.format()),
                         ]
@@ -91,7 +91,8 @@ impl Format<JsFormatContext> for AnyJsxOpeningElement {
                     } else if force_bracket_same_line && last_attribute_has_comments {
                         write!(f, [soft_line_break(), format_close])
                     } else if force_bracket_same_line || wants_bracket_same_line {
-                        write!(f, [format_close])
+                        // A line comment before the `=` of the last attribute prints before the `>`.
+                        write!(f, [if_group_breaks(&line_suffix_boundary()), format_close])
                     } else {
                         write!(f, [soft_line_break(), format_close])
                     }
@@ -174,8 +175,10 @@ impl AnyJsxOpeningElement {
             OpeningElementLayout::Inline
         } else if attributes.len() == 1
             && attributes.iter().all(|attribute| {
+                // Dangling comments print between the name and `=` and don't break the tag.
                 is_single_line_string_literal_attribute(&attribute)
-                    && !comments.has_comments(attribute.syntax())
+                    && !comments.has_leading_comments(attribute.syntax())
+                    && !comments.has_trailing_comments(attribute.syntax())
             })
             && !name_has_comments
         {
@@ -188,6 +191,53 @@ impl AnyJsxOpeningElement {
         };
 
         Ok(layout)
+    }
+}
+
+/// Formats the name of a tag. A leading line comment moves the name to its own indented line.
+pub(super) struct FormatJsxElementName<'a> {
+    name: &'a AnyJsxElementName,
+    is_closing: bool,
+}
+
+impl<'a> FormatJsxElementName<'a> {
+    pub(super) fn new(name: &'a AnyJsxElementName) -> Self {
+        Self {
+            name,
+            is_closing: false,
+        }
+    }
+
+    /// Puts the `>` of a closing tag on its own line after a leading line comment.
+    pub(super) fn new_closing(name: &'a AnyJsxElementName) -> Self {
+        Self {
+            name,
+            is_closing: true,
+        }
+    }
+}
+
+impl Format<JsFormatContext> for FormatJsxElementName<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let leading_comments = f.context().comments().leading_comments(self.name.syntax());
+
+        if leading_comments
+            .iter()
+            .any(|comment| comment.kind().is_line())
+        {
+            write!(
+                f,
+                [indent(&format_args![hard_line_break(), self.name.format()])]
+            )?;
+            if self.is_closing {
+                write!(f, [hard_line_break()])?;
+            }
+            Ok(())
+        } else if leading_comments.is_empty() {
+            write!(f, [self.name.format()])
+        } else {
+            write!(f, [space(), self.name.format()])
+        }
     }
 }
 

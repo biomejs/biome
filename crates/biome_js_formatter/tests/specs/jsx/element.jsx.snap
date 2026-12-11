@@ -694,7 +694,7 @@ let b = (
 );
 
 let a = (
-	</*comment3*/ Test
+	< /*comment3*/ Test
 		// comment before attribute
 		/*comment1*/ prop /*comment2*/=/*comment3*/ {
 			/*comment4*/ value /*comment5*/
