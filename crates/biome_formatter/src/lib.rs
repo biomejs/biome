@@ -2169,17 +2169,23 @@ pub fn format_range<Language: FormatLanguage>(
             .last()
             .unwrap_or(end_node);
 
-        // Only range-formatting nodes can replace the start node. Otherwise
-        // a list that ends with the end node would become the start node,
-        // and the list items before the range would be reformatted.
-        let result_start_node = start_node
-            .ancestors()
-            .take_while(|start_parent| {
-                start_parent.text_range_with_trivia().end() <= end_node_range.end()
-            })
-            .filter(|start_parent| language.is_range_formatting_node(start_parent))
-            .last()
-            .unwrap_or(start_node);
+        let mut result_start_node = start_node.clone();
+        for start_parent in start_node.ancestors() {
+            if start_parent.text_range_with_trivia().end() > end_node_range.end() {
+                break;
+            }
+            // Only range-formatting nodes can replace the start node.
+            // Otherwise a list that ends with the end node would become the
+            // start node, and the list items before the range would be
+            // reformatted.
+            if language.is_range_formatting_node(&start_parent) {
+                result_start_node = start_parent.clone();
+            }
+            // An ancestor of the end node isn't a sibling of it.
+            if start_parent == result_end_node {
+                break;
+            }
+        }
 
         range = text_non_whitespace_range(&result_start_node)
             .cover(text_non_whitespace_range(&result_end_node));
