@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::verbatim::FormatInParentParentheses;
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
@@ -16,7 +17,7 @@ impl FormatJsUnaryExpression {
 
     /// Returns `true` if the unary expression prints `argument` in parentheses with its comments.
     /// A suppressed argument without leading comments prints its comments in its own parentheses.
-    pub(crate) fn wraps_argument(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
+    fn wraps_argument(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
         argument
             .parent()
             .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
@@ -76,7 +77,10 @@ impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
                 [group(&format_args![
                     maybe_not_space,
                     token("("),
-                    soft_block_indent_with_maybe_space(&argument.format(), add_delimiter_space),
+                    soft_block_indent_with_maybe_space(
+                        &FormatInParentParentheses::new(&argument),
+                        add_delimiter_space
+                    ),
                     token(")")
                 ])]
             )

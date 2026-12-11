@@ -12,7 +12,7 @@ use crate::utils::object::write_member_name;
 use crate::utils::{
     FormatLiteralStringToken, StringLiteralParentKind, should_hug_type, single_member_chain,
 };
-use crate::verbatim::format_suppressed_node;
+use crate::verbatim::{FormatInParentParentheses, format_suppressed_node};
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
     CstFormatContext, FormatOptions, FormatRuleWithOptions, VecBuffer, format_args, write,
@@ -1454,7 +1454,7 @@ impl Format<JsFormatContext> for FormatParenthesizedExpression<'_> {
                 f,
                 [
                     token("("),
-                    with_assignment_layout(self.expression, Some(self.layout)),
+                    FormatInParentParentheses::new(self.expression),
                     token(")")
                 ]
             );

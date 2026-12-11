@@ -189,8 +189,7 @@ use biome_formatter::rowan::prelude::*;
 use biome_formatter::trivia::{FormatToken, format_skipped_token_trivia};
 use biome_formatter::{Buffer, FormatOwnedWithRule, FormatRefWithRule, Formatted};
 use biome_formatter::{
-    CstFormatContext, Format, FormatContext, FormatLanguage, TransformSourceMap,
-    comments::Comments, write,
+    CstFormatContext, Format, FormatLanguage, TransformSourceMap, comments::Comments, write,
 };
 use biome_js_syntax::{
     AnyJsDeclaration, AnyJsStatement, JsLanguage, JsSyntaxKind, JsSyntaxNode,
@@ -205,7 +204,6 @@ use crate::cst::FormatJsSyntaxNode;
 use crate::js::expressions::unary_expression::FormatJsUnaryExpression;
 use crate::syntax_rewriter::transform;
 use crate::trivia::*;
-use crate::utils::AnyJsAssignmentLike;
 use crate::verbatim::{
     SuppressedParentheses, format_bogus_node, format_or_verbatim, format_suppressed_node,
 };
@@ -359,77 +357,6 @@ where
 
 pub(crate) type JsFormatter<'buf> = Formatter<'buf, JsFormatContext>;
 
-/// Formats a suppressed node as it is in the source, with the parentheses that `rule` decides.
-pub(crate) struct FormatSuppressedWithRule<'a, R: ?Sized, N> {
-    rule: &'a R,
-    node: &'a N,
-}
-
-impl<'a, R: ?Sized, N> FormatSuppressedWithRule<'a, R, N> {
-    pub(crate) fn new(rule: &'a R, node: &'a N) -> Self {
-        Self { rule, node }
-    }
-}
-
-impl<R, N> Format<JsFormatContext> for FormatSuppressedWithRule<'_, R, N>
-where
-    R: FormatNodeRule<N> + ?Sized,
-    N: AstNode<Language = JsLanguage> + std::fmt::Debug,
-{
-    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
-        let node = self.node.syntax();
-        // Default values don't break after the `=`, so the node keeps the comments that were in
-        // its source parentheses in parentheses.
-        if is_default_value(node)
-            && f.comments().has_leading_own_line_comment(node)
-            && has_leading_comments_in_parentheses(node, f)
-        {
-            write!(
-                f,
-                [
-                    token("("),
-                    block_indent(
-                        &format_suppressed_node(node)
-                            .with_parentheses(SuppressedParentheses::Parent)
-                    ),
-                    token(")")
-                ]
-            )
-        } else {
-            let parentheses = self.rule.suppressed_parentheses(self.node, f);
-            write!(
-                f,
-                [format_suppressed_node(node).with_parentheses(parentheses)]
-            )
-        }
-    }
-}
-
-/// Returns `true` if `node` is the default value of a parameter or a destructuring pattern.
-fn is_default_value(node: &JsSyntaxNode) -> bool {
-    node.parent()
-        .filter(|parent| parent.kind() == JsSyntaxKind::JS_INITIALIZER_CLAUSE)
-        .and_then(|initializer| initializer.parent())
-        .is_some_and(|owner| {
-            !AnyJsAssignmentLike::can_cast(owner.kind())
-                || owner.kind() == JsSyntaxKind::JS_OBJECT_ASSIGNMENT_PATTERN_PROPERTY
-        })
-}
-
-/// Returns `true` if the leading comments of `node` are in the parentheses around it in the source.
-fn has_leading_comments_in_parentheses(node: &JsSyntaxNode, f: &JsFormatter) -> bool {
-    let Some(source_map) = f.context().source_map() else {
-        return false;
-    };
-    let parentheses_start = source_map.trimmed_source_range(node).start();
-    f.comments().leading_comments(node).iter().all(|comment| {
-        source_map
-            .source_range(comment.piece().text_range())
-            .start()
-            > parentheses_start
-    })
-}
-
 /// Rule for formatting a JavaScript [AstNode].
 pub(crate) trait FormatNodeRule<N>
 where
@@ -449,22 +376,13 @@ where
     /// Formats a node with a suppression comment as it is in the source, with the parentheses
     /// that the node needs.
     fn fmt_suppressed(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
-        write!(f, [FormatSuppressedWithRule::new(self, node)])
-    }
-
-    /// Returns the parentheses that the node prints in place of its source parentheses when it's
-    /// suppressed.
-    fn suppressed_parentheses(&self, node: &N, f: &JsFormatter) -> SuppressedParentheses {
-        if FormatJsUnaryExpression::can_omit_argument_parentheses(node.syntax(), f)
-            || FormatJsUnaryExpression::wraps_argument(node.syntax(), f)
-                && !self.needs_parentheses(node)
-        {
-            SuppressedParentheses::Parent
-        } else {
-            SuppressedParentheses::new(
-                self.needs_parentheses(node) || self.needs_source_parentheses(node, f),
-            )
-        }
+        write!(
+            f,
+            [
+                format_suppressed_node(node.syntax())
+                    .with_parentheses(SuppressedParentheses::Source)
+            ]
+        )
     }
 
     /// Returns `true` if the node is printed in its own parentheses.
@@ -684,7 +602,7 @@ impl FormatLanguage for JsFormatLanguage {
     ) -> Self::Context {
         let comments = Comments::from_node(
             root,
-            &JsCommentStyle::new(self.options.source_type()),
+            &JsCommentStyle::new(self.options.source_type()).with_source_map(source_map.as_ref()),
             source_map.as_ref(),
         );
         let mut ctx = JsFormatContext::new(self.options, comments).with_source_map(source_map);

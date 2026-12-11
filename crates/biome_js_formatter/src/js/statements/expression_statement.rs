@@ -1,8 +1,6 @@
-use crate::js::expressions::assignment_expression::FormatJsAssignmentExpression;
-use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::FormatStatementSemicolon;
-use crate::verbatim::{SuppressedNodeText, SuppressedParentheses, format_suppressed_node};
+use crate::verbatim::{SuppressedNodeParentheses, SuppressedParentheses, format_suppressed_node};
 
 use biome_formatter::{CstFormatContext, FormatContext, write};
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
@@ -137,23 +135,12 @@ fn suppressed_expression_starts_with_asi_hazard(
     node: &AnyJsExpressionLeftSide,
     f: &JsFormatter,
 ) -> bool {
-    let needs_parentheses = node.needs_parentheses()
-        || match node {
-            AnyJsExpressionLeftSide::AnyJsExpression(AnyJsExpression::JsSequenceExpression(
-                sequence,
-            )) => FormatJsSequenceExpression::default().needs_source_parentheses(sequence, f),
-            AnyJsExpressionLeftSide::AnyJsExpression(AnyJsExpression::JsAssignmentExpression(
-                assignment,
-            )) => FormatJsAssignmentExpression::default().needs_source_parentheses(assignment, f),
-            _ => false,
-        };
-    let text = SuppressedNodeText::new(
+    let parentheses = SuppressedNodeParentheses::new(
         node.syntax(),
-        SuppressedParentheses::new(needs_parentheses),
-        true,
-        f,
+        SuppressedParentheses::Source,
+        f.context().source_map(),
     );
-    is_asi_hazard(text.first_char(node.syntax(), f))
+    is_asi_hazard(parentheses.first_char(node.syntax(), f))
 }
 
 fn is_asi_hazard(first_char: Option<char>) -> bool {

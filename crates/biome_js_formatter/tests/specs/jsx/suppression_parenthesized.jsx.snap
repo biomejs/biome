@@ -34,7 +34,7 @@ function returnsComment() {
 # Formatted
 
 ```jsx
-class A extends /* c */ /* biome-ignore format: test */ (<div   />) {}
+class A extends (/* c */ /* biome-ignore format: test */ <div   />) {}
 
 function returns() {
 	return (
