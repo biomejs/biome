@@ -418,24 +418,43 @@ fn handle_comment_before_semicolon(
             .first_token()
             .is_some_and(|token| token.has_leading_comments())
     });
-    match next {
-        Some(next) => CommentPlacement::leading(next, comment),
-        // A `case` clause that ends with the statement is where the comment lands when formatted
-        // again.
-        None if !JsEmptyStatement::can_cast(statement.kind()) => {
-            let clause = statement
-                .grand_parent()
-                .filter(|clause| clause.last_token().as_ref() == Some(&semicolon))
-                .filter(|clause| {
-                    matches!(
-                        clause.kind(),
-                        JsSyntaxKind::JS_CASE_CLAUSE | JsSyntaxKind::JS_DEFAULT_CLAUSE
-                    )
-                });
-            CommentPlacement::trailing(clause.unwrap_or(statement), comment)
-        }
-        None => CommentPlacement::Default(comment),
+    if JsEmptyStatement::can_cast(statement.kind()) {
+        return match next {
+            Some(next) => CommentPlacement::leading(next, comment),
+            None => CommentPlacement::Default(comment),
+        };
     }
+
+    // The comment trails the statement when other comments follow the `;` on its line or lead the
+    // next statement, which keeps all of them in order and on their own lines. Like Prettier, the
+    // comments of a type member always trail it.
+    let has_comments_after_semicolon = semicolon.next_token().is_some_and(|next_token| {
+        let next_starts_line = next_token
+            .leading_trivia()
+            .pieces()
+            .take_while(|piece| !piece.is_comments())
+            .any(|piece| piece.is_newline());
+        (semicolon.has_trailing_comments() && next_starts_line) || next_token.has_leading_comments()
+    });
+    if let Some(next) = next
+        && !has_comments_after_semicolon
+        && statement.parent().kind() != Some(JsSyntaxKind::TS_TYPE_MEMBER_LIST)
+    {
+        return CommentPlacement::leading(next, comment);
+    }
+
+    // A `case` clause that ends with the statement is where the comment lands when formatted
+    // again.
+    let clause = statement
+        .grand_parent()
+        .filter(|clause| clause.last_token().as_ref() == Some(&semicolon))
+        .filter(|clause| {
+            matches!(
+                clause.kind(),
+                JsSyntaxKind::JS_CASE_CLAUSE | JsSyntaxKind::JS_DEFAULT_CLAUSE
+            )
+        });
+    CommentPlacement::trailing(clause.unwrap_or(statement), comment)
 }
 
 /// Returns the outermost statement or class member that `token` ends, if the comments before its
