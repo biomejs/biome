@@ -1021,6 +1021,18 @@ fn handle_parenthesized_trailing_comment(
         ) && keeps_parentheses(preceding)
             && enclosing.kind() != JsSyntaxKind::JS_EXPRESSION_STATEMENT
             && comment.parenthesized_node_before() != Some(preceding));
+
+    // Like Prettier, the parentheses that `return` and `throw` print around a binary argument
+    // that breaks keep the comments when one of them is a line or own-line comment.
+    if matches!(
+        enclosing.kind(),
+        JsSyntaxKind::JS_RETURN_STATEMENT | JsSyntaxKind::JS_THROW_STATEMENT
+    ) && AnyJsBinaryLikeExpression::can_cast(preceding.kind())
+        && has_line_break_before_r_paren(&comment)
+    {
+        return CommentPlacement::trailing(preceding.clone(), comment);
+    }
+
     if (!comment.text_position().is_own_line()
         || preceding
             .last_token()

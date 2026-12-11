@@ -49,3 +49,27 @@ x || ((a = b) /* assignment in logical */);
 x || ((a, b /* inside */) /* outside */);
 x || (a, (b) /* operand */);
 f(((a, b) /* argument */), c);
+
+// Line comments stay in the parentheses of a binary return or throw argument
+function returns() {
+	return (
+		aaaaaaaa && bbbbbbbbb // line
+	);
+	return (
+		aaaaaaaa + bbbbbbbbb
+		// own line
+	);
+	return (
+		a && b /* block */ // line
+	);
+	return ((a && b) // nested
+	);
+	return (a && b /* block alone */);
+	return (foo(a, b) // call
+	);
+}
+function throws() {
+	throw (
+		a || b // line
+	);
+}
