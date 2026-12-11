@@ -6,6 +6,7 @@ use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::prelude::*;
 use crate::quote::quote_line_prefix;
 use crate::shared::{TextContext, TextPrintMode, format_removed_quote_boundary};
+use crate::words::is_block_marker_word;
 use biome_formatter::FormatRuleWithOptions;
 use biome_formatter::{format_args, write};
 use biome_markdown_syntax::list_ext::AnyListItem;
@@ -13,6 +14,7 @@ use biome_markdown_syntax::{
     AnyMdBlock, AnyMdCodeBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, GfmTable,
     MdBlockList, MdBullet, MdQuote,
 };
+use biome_rowan::Direction;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatMdBlockList {
@@ -81,6 +83,60 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
                     node if node.is_any_header() => {
                         prev_content = PrevContentBlock::Header;
                         joiner.entry(&node.format());
+                    }
+
+                    node if node.is_link_reference_definition() => {
+                        prev_content = PrevContentBlock::LinkReferenceDefinition;
+                        joiner.entry(&node.format());
+                    }
+
+                    node if node.is_newline()
+                        && prev_content == PrevContentBlock::LinkReferenceDefinition =>
+                    {
+                        prev_content = PrevContentBlock::Other;
+                        // A definition followed by another kind of block gets a
+                        // blank quote line after it.
+                        let needs_blank_line = node
+                            .syntax()
+                            .siblings(Direction::Next)
+                            .skip(1)
+                            .filter_map(AnyMdBlock::cast)
+                            .find(|next| next.as_md_quote_prefix().is_none())
+                            .is_some_and(|next| {
+                                !next.is_newline()
+                                    && !next.is_link_reference_definition()
+                                    && can_separate_definition_from(&next)
+                            });
+                        let line_prefix = quote_line_prefix(node.syntax())?;
+                        joiner.entry(&format_with(move |f| {
+                            if prose_wrap == ProseWrap::Preserve {
+                                // The next line prints its prefixes from the source.
+                                write!(f, [node.format()])?;
+                                if needs_blank_line {
+                                    write!(
+                                        f,
+                                        [
+                                            dedent_to_root(&line_prefix.format(false)),
+                                            text("\n", None)
+                                        ]
+                                    )?;
+                                }
+                                return Ok(());
+                            }
+                            // The quote's `align` prints the prefixes of the next
+                            // line, which a newline printed as text skips.
+                            format_removed_quote_boundary(node, f)?;
+                            if needs_blank_line {
+                                write!(
+                                    f,
+                                    [dedent_to_root(&format_args![
+                                        hard_line_break(),
+                                        line_prefix.format(false)
+                                    ])]
+                                )?;
+                            }
+                            write!(f, [hard_line_break()])
+                        }));
                     }
 
                     node if node.is_newline() => {
@@ -172,6 +228,7 @@ impl FormatRule<MdBlockList> for FormatMdBlockList {
 enum PrevContentBlock {
     None,
     Header,
+    LinkReferenceDefinition,
     Paragraph,
     Other,
 }
@@ -456,7 +513,15 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                     }
                     joiner.entry(&hard_line_break());
                 } else if ((previous_block.is_thematic_break() && !after_newline)
-                    || next_content_is_thematic_break)
+                    || next_content_is_thematic_break
+                    || (previous_block.is_link_reference_definition()
+                        && self
+                            .node
+                            .iter()
+                            .take(content_count)
+                            .skip(index + 1)
+                            .find(|block| !block.is_newline())
+                            .is_some_and(|next| can_separate_definition_from(&next))))
                     && !is_leading
                     && !is_trailing
                 {
@@ -696,6 +761,36 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
 
         joiner.finish()
     }
+}
+
+/// Returns whether a blank line can separate a link reference definition from
+/// `next`, the block right after it, without changing how `next` is parsed.
+fn can_separate_definition_from(next: &AnyMdBlock) -> bool {
+    // Neither an indented code block, an HTML tag such as `<span>` alone on
+    // its line, nor an empty list item can interrupt a paragraph, so CommonMark
+    // reads them as text of the definition's paragraph. After a blank line,
+    // they would start a block.
+    if next.is_indent_block() || next.is_html_block() {
+        return false;
+    }
+    if let Some(list) = next.as_any_list_item() {
+        return list
+            .list()
+            .iter()
+            .next()
+            .is_none_or(|bullet| bullet.content().iter().any(|block| !block.is_newline()));
+    }
+    let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdParagraph(paragraph)) = next else {
+        return true;
+    };
+    // A paragraph right after a definition continues the definition's
+    // paragraph. After a blank line, a first word such as `1.` or `-` would
+    // start a list.
+    let text = paragraph.syntax().text_trimmed().to_string();
+    !text
+        .split_whitespace()
+        .next()
+        .is_some_and(is_block_marker_word)
 }
 
 fn quote_ends_with_fenced_code_block(block: &AnyMdBlock) -> bool {
