@@ -25,3 +25,11 @@ function f() {
     value
   )
 }
+
+x = /** @type {T} */ <!-- closing comment before a type cast
+(y)
+
+class C {
+  p <!-- closing comment before an initializer
+  = /* d */ { a: 1, b: 2 };
+}

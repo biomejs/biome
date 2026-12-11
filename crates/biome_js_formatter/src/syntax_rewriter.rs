@@ -1,4 +1,5 @@
-use crate::comments::is_type_comment;
+use crate::comments::{JsCommentStyle, is_type_comment};
+use biome_formatter::comments::CommentStyle;
 use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType, JsCallExpression,
@@ -751,7 +752,7 @@ fn is_type_cast(l_paren: &JsSyntaxToken, prev_token: Option<&JsSyntaxToken>) -> 
         .chain(l_paren.leading_trivia().pieces())
         .filter_map(|piece| piece.as_comments())
         .rev()
-        .take_while(|comment| !comment.text().starts_with("//"))
+        .take_while(|comment| !JsCommentStyle::get_comment_kind(comment).is_line())
         .any(|comment| is_type_comment(&comment))
 }
 
