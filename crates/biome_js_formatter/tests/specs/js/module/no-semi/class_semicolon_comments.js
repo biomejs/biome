@@ -17,3 +17,13 @@ class A {
 	s /* without guard */;
 	r() {}
 }
+
+// An own-line comment before the `;` leads the next member
+class B {
+	a // one
+	// two
+	;["b"]() {}
+	c // three
+	/* four */;
+	d() {}
+}

@@ -734,7 +734,7 @@ impl AnyJsConditional {
     }
 }
 
-fn is_jsx_conditional_chain(outer_most: &JsConditionalExpression) -> bool {
+pub(crate) fn is_jsx_conditional_chain(outer_most: &JsConditionalExpression) -> bool {
     fn recurse(expression: SyntaxResult<AnyJsExpression>) -> bool {
         use AnyJsExpression::*;
 
