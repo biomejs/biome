@@ -1,4 +1,3 @@
-use crate::js::statements::empty_statement::is_empty_statement_body;
 use crate::prelude::*;
 use crate::utils::jsx::{WrapState, get_wrap_state};
 use crate::utils::{
@@ -22,8 +21,8 @@ use biome_js_syntax::{
     JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
     JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause, JsEmptyStatement,
     JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
-    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLanguage,
-    JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
+    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
+    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
     JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
     JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument,
     JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
@@ -132,7 +131,6 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
@@ -175,7 +173,6 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
@@ -210,7 +207,6 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
                 .or_else(handle_statement_body_comment)
                 .or_else(handle_empty_switch_comment)
                 .or_else(handle_mapped_type_comment)
@@ -658,44 +654,6 @@ fn handle_empty_import_attributes_comment(
     }) {
         Some(statement) => CommentPlacement::trailing(statement, comment),
         None => CommentPlacement::Default(comment),
-    }
-}
-
-/// Makes a comment between the `)`, `else`, `do`, or `:` of a statement and its empty body a
-/// leading comment of the body, which prints it before the `;`: `for (;;) /* comment */ ;`.
-fn handle_empty_body_comment(
-    comment: DecoratedComment<JsLanguage>,
-) -> CommentPlacement<JsLanguage> {
-    let Some(body) = comment
-        .following_node()
-        .filter(|following| JsEmptyStatement::can_cast(following.kind()))
-    else {
-        return CommentPlacement::Default(comment);
-    };
-
-    let is_body = match comment.enclosing_node().kind() {
-        // An own-line or end-of-line comment after a label leads the labeled statement.
-        JsSyntaxKind::JS_LABELED_STATEMENT => comment.text_position().is_same_line(),
-        _ => is_empty_statement_body(body),
-    };
-
-    let follows_head = body
-        .first_token()
-        .and_then(|semicolon| semicolon.prev_token())
-        .is_some_and(|token| {
-            matches!(
-                token.kind(),
-                JsSyntaxKind::R_PAREN
-                    | JsSyntaxKind::ELSE_KW
-                    | JsSyntaxKind::DO_KW
-                    | JsSyntaxKind::COLON
-            ) && comment.piece().text_range().start() >= token.text_trimmed_range().end()
-        });
-
-    if is_body && follows_head {
-        CommentPlacement::leading(body.clone(), comment)
-    } else {
-        CommentPlacement::Default(comment)
     }
 }
 
@@ -1993,7 +1951,8 @@ fn handle_while_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlaceme
 /// Makes a comment between the head of a control-flow statement and its body a leading comment of
 /// the body, which prints it after the head: `if (a) /* comment */ {}`. The head ends with `)`,
 /// `else`, or `do`. In a `for` statement without clauses, the comments before the `)` lead the
-/// body as well.
+/// body as well. After a label, only a comment on the line of an empty body leads it:
+/// `label: /* comment */ ;`.
 fn handle_statement_body_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
@@ -2017,6 +1976,11 @@ fn handle_statement_body_comment(
         (node.r_paren_token(), node.body())
     } else if let Some(node) = JsForOfStatement::cast_ref(enclosing) {
         (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsLabeledStatement::cast_ref(enclosing)
+        && JsEmptyStatement::can_cast(following.kind())
+        && comment.text_position().is_same_line()
+    {
+        (node.colon_token(), node.body())
     } else {
         return CommentPlacement::Default(comment);
     };
