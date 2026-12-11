@@ -5448,15 +5448,36 @@ pub fn ts_import_type_assertion_block(
     l_curly_token: SyntaxToken,
     type_assertion: TsImportTypeAssertion,
     r_curly_token: SyntaxToken,
-) -> TsImportTypeAssertionBlock {
-    TsImportTypeAssertionBlock::unwrap_cast(SyntaxNode::new_detached(
-        JsSyntaxKind::TS_IMPORT_TYPE_ASSERTION_BLOCK,
-        [
-            Some(SyntaxElement::Token(l_curly_token)),
-            Some(SyntaxElement::Node(type_assertion.into_syntax())),
-            Some(SyntaxElement::Token(r_curly_token)),
-        ],
-    ))
+) -> TsImportTypeAssertionBlockBuilder {
+    TsImportTypeAssertionBlockBuilder {
+        l_curly_token,
+        type_assertion,
+        r_curly_token,
+        comma_token: None,
+    }
+}
+pub struct TsImportTypeAssertionBlockBuilder {
+    l_curly_token: SyntaxToken,
+    type_assertion: TsImportTypeAssertion,
+    r_curly_token: SyntaxToken,
+    comma_token: Option<SyntaxToken>,
+}
+impl TsImportTypeAssertionBlockBuilder {
+    pub fn with_comma_token(mut self, comma_token: SyntaxToken) -> Self {
+        self.comma_token = Some(comma_token);
+        self
+    }
+    pub fn build(self) -> TsImportTypeAssertionBlock {
+        TsImportTypeAssertionBlock::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::TS_IMPORT_TYPE_ASSERTION_BLOCK,
+            [
+                Some(SyntaxElement::Token(self.l_curly_token)),
+                Some(SyntaxElement::Node(self.type_assertion.into_syntax())),
+                self.comma_token.map(|token| SyntaxElement::Token(token)),
+                Some(SyntaxElement::Token(self.r_curly_token)),
+            ],
+        ))
+    }
 }
 pub fn ts_import_type_qualifier(dot_token: SyntaxToken, right: AnyTsName) -> TsImportTypeQualifier {
     TsImportTypeQualifier::unwrap_cast(SyntaxNode::new_detached(

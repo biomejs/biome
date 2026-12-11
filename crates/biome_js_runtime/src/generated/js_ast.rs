@@ -9989,6 +9989,15 @@ static TS_IMPORT_TYPE_ASSERTION_BLOCK_FIELDS: JsAstNodeFields = JsAstNodeFields 
             },
         },
         JsAstField {
+            property: "commaToken",
+            updater: "withCommaToken",
+            optional: true,
+            value: JsAstFieldValue::Token {
+                kinds: &[T![,]],
+                expected: "\",\"",
+            },
+        },
+        JsAstField {
             property: "rCurlyToken",
             updater: "withRCurlyToken",
             optional: false,

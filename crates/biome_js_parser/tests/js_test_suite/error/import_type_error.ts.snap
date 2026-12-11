@@ -43,6 +43,7 @@ JsModule {
                     ts_import_type_assertion_block: TsImportTypeAssertionBlock {
                         l_curly_token: L_CURLY@32..33 "{" [] [],
                         type_assertion: missing (required),
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@33..34 "}" [] [],
                     },
                     r_paren_token: R_PAREN@34..35 ")" [] [],
@@ -87,6 +88,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@83..84 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@84..85 "}" [] [],
                     },
                     r_paren_token: R_PAREN@85..86 ")" [] [],
@@ -121,6 +123,7 @@ JsModule {
                             assertions: JsImportAssertionEntryList [],
                             r_curly_token: R_CURLY@127..128 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@128..129 "}" [] [],
                     },
                     r_paren_token: missing (required),
@@ -226,7 +229,8 @@ JsModule {
           3: TS_IMPORT_TYPE_ASSERTION_BLOCK@32..34
             0: L_CURLY@32..33 "{" [] []
             1: (empty)
-            2: R_CURLY@33..34 "}" [] []
+            2: (empty)
+            3: R_CURLY@33..34 "}" [] []
           4: R_PAREN@34..35 ")" [] []
         3: (empty)
         4: (empty)
@@ -259,7 +263,8 @@ JsModule {
                   3: COLON@79..80 ":" [] []
                   4: JS_STRING_LITERAL@80..83 "\"1\"" [] []
               4: R_CURLY@83..84 "}" [] []
-            2: R_CURLY@84..85 "}" [] []
+            2: (empty)
+            3: R_CURLY@84..85 "}" [] []
           4: R_PAREN@85..86 ")" [] []
         3: (empty)
         4: (empty)
@@ -286,7 +291,8 @@ JsModule {
               2: L_CURLY@126..127 "{" [] []
               3: JS_IMPORT_ASSERTION_ENTRY_LIST@127..127
               4: R_CURLY@127..128 "}" [] []
-            2: R_CURLY@128..129 "}" [] []
+            2: (empty)
+            3: R_CURLY@128..129 "}" [] []
           4: (empty)
         3: (empty)
         4: (empty)

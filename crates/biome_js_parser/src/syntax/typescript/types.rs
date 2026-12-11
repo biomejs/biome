@@ -1352,6 +1352,7 @@ fn parse_ts_import_type_assertion_block(p: &mut JsParser) -> ParsedSyntax {
 
     parse_ts_import_type_assertion(p).ok();
 
+    p.eat(T![,]);
     p.expect(T!['}']);
 
     Present(m.complete(p, TS_IMPORT_TYPE_ASSERTION_BLOCK))
