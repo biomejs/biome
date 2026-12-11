@@ -247,7 +247,9 @@ impl TransformSourceMap {
                         RangePosition::Start => range.source_end(),
                         // `a)`, deleted range is right after the token. That's why `source_start` is the offset
                         // that truncates the `)` and `source_end` includes it
-                        RangePosition::End => range.source_start(),
+                        RangePosition::End => {
+                            range.shortened_token_end.unwrap_or(range.source_start())
+                        }
                     }
                 }
                 // The position falls outside of a position that has a leading/trailing deleted range.
@@ -460,6 +462,10 @@ struct DeletedRange {
 
     /// The range of the first deleted `)` in `source_range`, if any.
     r_paren: Option<TextRange>,
+
+    /// The source end of the shortened token whose tail starts `source_range`, if any. A range
+    /// that ends with the token maps to this end, so that it covers the token's full source text.
+    shortened_token_end: Option<TextSize>,
 }
 
 impl DeletedRange {
@@ -480,6 +486,7 @@ impl DeletedRange {
             total_length_preceding_deleted_ranges,
             l_paren: (kind == DeletedKind::LParen).then_some(source_range),
             r_paren: (kind == DeletedKind::RParen).then_some(source_range),
+            shortened_token_end: (kind == DeletedKind::TokenTail).then_some(source_range.end()),
         }
     }
 
@@ -557,6 +564,22 @@ impl TransformSourceMapBuilder {
             .push((source_range, DeletedKind::RParen));
     }
 
+    /// Adds a mapping for a token whose text the transform replaces with a text of
+    /// `transformed_len` bytes, which must not be longer than the token's `source_range`.
+    ///
+    /// A range that starts or ends with the token maps to the token's full source text.
+    pub fn add_shortened_token(&mut self, source_range: TextRange, transformed_len: TextSize) {
+        debug_assert!(
+            transformed_len > TextSize::from(0) && transformed_len <= source_range.len(),
+            "The transformed text of a token must be non-empty and not longer than its source text."
+        );
+
+        let tail = TextRange::new(source_range.start() + transformed_len, source_range.end());
+        if !tail.is_empty() {
+            self.deleted_ranges.push((tail, DeletedKind::TokenTail));
+        }
+    }
+
     /// Adds a mapping to widen a nodes trimmed range.
     ///
     /// The formatter uses the trimmed range when formatting a node in verbatim either because the node
@@ -607,6 +630,10 @@ impl TransformSourceMapBuilder {
                     last_mapping.source_range = last_mapping.source_range.cover(range);
                     last_mapping.l_paren = mapping.l_paren.or(last_mapping.l_paren);
                     last_mapping.r_paren = last_mapping.r_paren.or(mapping.r_paren);
+                    debug_assert!(
+                        mapping.shortened_token_end.is_none(),
+                        "The tail of a shortened token can't follow another deleted range."
+                    );
                 } else {
                     merged_mappings.push(last_mapping);
 
@@ -646,6 +673,9 @@ pub struct DeletedRangeEntry {
 enum DeletedKind {
     LParen,
     RParen,
+    /// The bytes that a shortened token no longer has, see
+    /// [TransformSourceMapBuilder::add_shortened_token].
+    TokenTail,
     Other,
 }
 
@@ -910,6 +940,52 @@ mod tests {
                 l_paren: None,
                 r_paren: Some(TextRange::new(TextSize::from(19), TextSize::from(20)))
             })
+        );
+    }
+
+    #[test]
+    fn shortened_token_mapping() {
+        let mut cst_builder = RawSyntaxTreeBuilder::new();
+        cst_builder.start_node(RawLanguageKind::ROOT);
+        cst_builder.token(RawLanguageKind::STRING_TOKEN, "(abcdefg).c + d");
+        cst_builder.finish_node();
+        let root = cst_builder.finish();
+
+        let mut builder = TransformSourceMapBuilder::new(&root);
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(0), TextSize::from(1)));
+        // `abcdefg` becomes a token of two bytes
+        builder.add_shortened_token(
+            TextRange::new(TextSize::from(1), TextSize::from(8)),
+            TextSize::from(2),
+        );
+        builder.add_deleted_r_paren(TextRange::new(TextSize::from(8), TextSize::from(9)));
+
+        let source_map = builder.finish();
+
+        // The following mappings assume the transformed string to be "ab.c + d".
+
+        // The shortened token maps to its full source text, without the parentheses
+        assert_eq!(
+            source_map.source_range(TextRange::new(TextSize::from(0), TextSize::from(2))),
+            TextRange::new(TextSize::from(1), TextSize::from(8))
+        );
+
+        // `.`
+        assert_eq!(
+            source_map.source_range(TextRange::new(TextSize::from(2), TextSize::from(3))),
+            TextRange::new(TextSize::from(9), TextSize::from(10))
+        );
+
+        // `ab.c`
+        assert_eq!(
+            source_map.source_range(TextRange::new(TextSize::from(0), TextSize::from(4))),
+            TextRange::new(TextSize::from(1), TextSize::from(11))
+        );
+
+        // `d`
+        assert_eq!(
+            source_map.source_range(TextRange::new(TextSize::from(7), TextSize::from(8))),
+            TextRange::new(TextSize::from(14), TextSize::from(15))
         );
     }
 }
