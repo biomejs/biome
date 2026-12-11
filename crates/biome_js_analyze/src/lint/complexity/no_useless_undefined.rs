@@ -2,7 +2,7 @@ use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_diagnostics::Severity;
+use biome_diagnostics::{Applicability, Severity};
 use biome_js_syntax::{
     AnyJsExpression, AnyTsReturnType, AnyTsType, JsArrayBindingPatternElement, JsFormalParameter,
     JsObjectBindingPatternShorthandProperty, JsReturnStatement, JsVariableStatement,
@@ -273,9 +273,17 @@ impl Rule for NoUselessUndefined {
             }
         };
 
+        // Removing a parameter default is not safe: a default value makes the
+        // parameter list non-simple, which unmaps `arguments` in sloppy mode,
+        // and it excludes the parameter from `Function.prototype.length`.
+        let applicability = match node {
+            AnyUndefinedNode::JsFormalParameter(_) => Applicability::MaybeIncorrect,
+            _ => ctx.metadata().applicability(),
+        };
+
         Some(JsRuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
-            ctx.metadata().applicability(),
+            applicability,
             markup! { "Remove the undefined."}.to_owned(),
             mutation,
         ))
