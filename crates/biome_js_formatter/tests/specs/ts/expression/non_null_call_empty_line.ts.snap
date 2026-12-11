@@ -1,0 +1,21 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/non_null_call_empty_line.ts
+---
+
+# Input
+
+```ts
+foo!()
+
+.bar();
+
+```
+
+
+# Formatted
+
+```ts
+foo!().bar();
+
+```
