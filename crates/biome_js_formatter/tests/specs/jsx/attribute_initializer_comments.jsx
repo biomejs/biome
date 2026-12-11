@@ -57,3 +57,9 @@ call(<div attr= // line in an argument
 <div attr= // line in an attribute value
   "foo" value=<span inner= // inner
     "bar" />>text</div>;
+
+y = <div attr= // line in a logical expression operand
+  "foo" /> || fallback;
+
+y = <div attr= // line in a conditional test
+  "foo" /> ? consequent : alternate;

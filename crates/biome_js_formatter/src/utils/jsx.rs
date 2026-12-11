@@ -87,14 +87,33 @@ pub(crate) fn is_jsx_suppressed(tag: &AnyJsxTag, comments: &JsComments) -> bool 
 /// Returns `true` if a line comment at the end of the JSX element `element` can print after the
 /// element without landing in JSX text.
 pub(crate) fn can_line_comment_follow_jsx(element: &JsSyntaxNode) -> bool {
-    // As an attribute value, the comment breaks the parent tag and prints before the tag's next
-    // line break.
-    element.parent().is_some_and(|parent| {
-        matches!(
-            parent.kind(),
-            JsSyntaxKind::JSX_TAG_EXPRESSION | JsSyntaxKind::JSX_ATTRIBUTE_INITIALIZER_CLAUSE
-        )
-    })
+    let Some(parent) = element.parent() else {
+        return false;
+    };
+
+    match parent.kind() {
+        // As an attribute value, the comment breaks the parent tag and prints before the tag's
+        // next line break.
+        JsSyntaxKind::JSX_ATTRIBUTE_INITIALIZER_CLAUSE => true,
+        // The comment breaks the parent, which puts a line break right after the element. In
+        // other positions, like an operand, the comment would print after code that follows the
+        // element, or in its parentheses.
+        JsSyntaxKind::JSX_TAG_EXPRESSION => parent.parent().is_some_and(|position| {
+            matches!(
+                position.kind(),
+                JsSyntaxKind::JS_EXPRESSION_STATEMENT
+                    | JsSyntaxKind::JS_RETURN_STATEMENT
+                    | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+                    | JsSyntaxKind::JS_INITIALIZER_CLAUSE
+                    | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
+                    | JsSyntaxKind::JS_CALL_ARGUMENT_LIST
+                    | JsSyntaxKind::JS_ARRAY_ELEMENT_LIST
+                    | JsSyntaxKind::JSX_EXPRESSION_CHILD
+                    | JsSyntaxKind::JSX_EXPRESSION_ATTRIBUTE_VALUE
+            )
+        }),
+        _ => false,
+    }
 }
 
 /// Returns `true` if a line comment in the opening or self-closing tag `tag` can print after the
