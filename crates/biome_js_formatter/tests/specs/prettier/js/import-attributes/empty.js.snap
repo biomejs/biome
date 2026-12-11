@@ -27,13 +27,13 @@ import * as baz from "baz.json" with { /* comment */ }
 -export * as bar from "bar.json" with {};
 -export * as baz from "baz.json" /* comment */ with {};
 +export * as bar from "bar.json";
-+export * as baz from "baz.json" /* comment */;
++export * as baz from "baz.json"; /* comment */
  
  import * as foo from "foo.json";
 -import * as bar from "bar.json" with {};
 -import * as baz from "baz.json" /* comment */ with {};
 +import * as bar from "bar.json";
-+import * as baz from "baz.json" /* comment */;
++import * as baz from "baz.json"; /* comment */
 ```
 
 # Output
@@ -41,9 +41,9 @@ import * as baz from "baz.json" with { /* comment */ }
 ```js
 export * as foo from "foo.json";
 export * as bar from "bar.json";
-export * as baz from "baz.json" /* comment */;
+export * as baz from "baz.json"; /* comment */
 
 import * as foo from "foo.json";
 import * as bar from "bar.json";
-import * as baz from "baz.json" /* comment */;
+import * as baz from "baz.json"; /* comment */
 ```

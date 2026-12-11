@@ -115,14 +115,6 @@ if (dotPos > this.pos) /** transition forward */;
    }
  }
  
-@@ -53,5 +50,5 @@
- }
- 
- // https://github.com/prettier/prettier/issues/13079
--if (dotPos > this.pos) /** transition forward */ ;
--else /** transition backward */ ;
-+if (dotPos > this.pos /** transition forward */);
-+/** transition backward */ else;
 ```
 
 # Output
@@ -180,6 +172,6 @@ async function f5() {
 }
 
 // https://github.com/prettier/prettier/issues/13079
-if (dotPos > this.pos /** transition forward */);
-/** transition backward */ else;
+if (dotPos > this.pos) /** transition forward */ ;
+else /** transition backward */ ;
 ```
