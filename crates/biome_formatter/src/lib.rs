@@ -2311,6 +2311,12 @@ pub fn format_range<Language: FormatLanguage>(
 }
 
 #[cfg(feature = "rowan")]
+/// Returns `piece` if it's whitespace or a newline.
+fn whitespace_or_newline<L: Language>(piece: SyntaxTriviaPiece<L>) -> Option<SyntaxTriviaPiece<L>> {
+    (piece.is_whitespace() || piece.is_newline()).then_some(piece)
+}
+
+#[cfg(feature = "rowan")]
 /// Formats a single node within a file, supported by Biome.
 ///
 /// This runs a simple heuristic to determine the initial indentation
@@ -2325,38 +2331,47 @@ pub fn format_sub_tree<L: FormatLanguage>(
     root: &SyntaxNode<L::SyntaxLanguage>,
     language: L,
 ) -> FormatResult<Printed<RowanSource>> {
-    // Determine the initial indentation level for the printer by inspecting the trivia pieces
-    // of each token from the first token of the common root towards the start of the file
+    // The initial indentation is the whitespace that starts the line of the
+    // root's first token. Walking backwards from that token, `None` stands
+    // for any text other than whitespace and newlines.
     let mut tokens = std::iter::successors(root.first_token(), |token| token.prev_token());
 
-    // From the iterator of tokens, build an iterator of trivia pieces (once again the iterator is
-    // reversed, starting from the last trailing trivia towards the first leading trivia).
-    // The first token is handled specially as we only wan to consider its leading trivia pieces
-    let first_token = tokens.next();
-    let first_token_trivias = first_token
-        .into_iter()
-        .flat_map(|token| token.leading_trivia().pieces().rev());
+    // Only the leading trivia of the root's first token precedes the root.
+    let first_token_trivias = tokens.next().into_iter().flat_map(|token| {
+        token
+            .leading_trivia()
+            .pieces()
+            .rev()
+            .map(whitespace_or_newline)
+    });
 
     let next_tokens_trivias = tokens.flat_map(|token| {
+        let text = (!token.text_trimmed().is_empty()).then_some(None);
         token
             .trailing_trivia()
             .pieces()
             .rev()
-            .chain(token.leading_trivia().pieces().rev())
+            .map(whitespace_or_newline)
+            .chain(text)
+            .chain(
+                token
+                    .leading_trivia()
+                    .pieces()
+                    .rev()
+                    .map(whitespace_or_newline),
+            )
     });
 
-    let trivias = first_token_trivias
-        .chain(next_tokens_trivias)
-        .filter(|piece| {
-            // We're only interested in newline and whitespace trivias, skip over comments
-            let is_newline = piece.is_newline();
-            let is_whitespace = piece.is_whitespace();
-            is_newline || is_whitespace
-        });
+    let mut line_indent = None;
+    for piece in first_token_trivias.chain(next_tokens_trivias) {
+        match piece {
+            Some(piece) if piece.is_newline() => break,
+            Some(piece) => line_indent = Some(piece),
+            None => line_indent = None,
+        }
+    }
 
-    // Finally run the iterator until a newline trivia is found, and get the last whitespace trivia before it
-    let last_whitespace = trivias.map_while(|piece| piece.as_whitespace()).last();
-    let initial_indent = match last_whitespace {
+    let initial_indent = match line_indent {
         Some(trivia) => {
             // This logic is based on the formatting options passed in
             // the be user (or the editor) as we do not have any kind
@@ -2369,8 +2384,7 @@ pub fn format_sub_tree<L: FormatLanguage>(
                 IndentStyle::Space => length / u16::from(width),
             }
         }
-        // No whitespace was found between the start of the range
-        // and the start of the file
+        // The line doesn't start with whitespace
         None => 0,
     };
 
