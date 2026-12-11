@@ -586,7 +586,12 @@ impl FormatLanguage for JsFormatLanguage {
             || AnyJsDeclaration::can_cast(kind)
             || matches!(
                 kind,
-                JsSyntaxKind::JS_DIRECTIVE | JsSyntaxKind::JS_EXPORT | JsSyntaxKind::JS_IMPORT
+                JsSyntaxKind::JS_DIRECTIVE
+                    | JsSyntaxKind::JS_EXPORT
+                    | JsSyntaxKind::JS_IMPORT
+                    // A range inside a function body formats the body
+                    // without the function's signature.
+                    | JsSyntaxKind::JS_FUNCTION_BODY
             )
     }
 
