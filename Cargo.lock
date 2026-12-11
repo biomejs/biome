@@ -1248,6 +1248,7 @@ dependencies = [
  "codspeed-criterion-compat",
  "drop_bomb",
  "enumflags2",
+ "hashbrown 0.15.5",
  "indexmap",
  "insta",
  "mimalloc",

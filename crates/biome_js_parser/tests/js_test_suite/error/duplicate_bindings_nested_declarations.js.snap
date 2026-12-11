@@ -1,0 +1,1678 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+let [a = (() => { let a; })()] = [];
+let [b = function () { var c; }, b] = [];
+const d = () => { let d; let e, e; }, f = 1, f = 2;
+let g = 1, g = 2;
+import { h, h } from "x";
+let [i = (() => { let j; })(), i] = [];
+let [k = (k) => k, l = function (l) {}] = [];
+const m = 1, { n = (m) => m } = {}, n = 2;
+{ using o = null, o = null; }
+let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@0..4 "let" [] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsArrayBindingPattern {
+                            l_brack_token: L_BRACK@4..5 "[" [] [],
+                            elements: JsArrayBindingPatternElementList [
+                                JsArrayBindingPatternElement {
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@5..7 "a" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@7..9 "=" [] [Whitespace(" ")],
+                                        expression: JsCallExpression {
+                                            callee: JsParenthesizedExpression {
+                                                l_paren_token: L_PAREN@9..10 "(" [] [],
+                                                expression: JsArrowFunctionExpression {
+                                                    async_token: missing (optional),
+                                                    type_parameters: missing (optional),
+                                                    parameters: JsParameters {
+                                                        l_paren_token: L_PAREN@10..11 "(" [] [],
+                                                        items: JsParameterList [],
+                                                        r_paren_token: R_PAREN@11..13 ")" [] [Whitespace(" ")],
+                                                    },
+                                                    return_type_annotation: missing (optional),
+                                                    fat_arrow_token: FAT_ARROW@13..16 "=>" [] [Whitespace(" ")],
+                                                    body: JsFunctionBody {
+                                                        l_curly_token: L_CURLY@16..18 "{" [] [Whitespace(" ")],
+                                                        directives: JsDirectiveList [],
+                                                        statements: JsStatementList [
+                                                            JsVariableStatement {
+                                                                declaration: JsVariableDeclaration {
+                                                                    await_token: missing (optional),
+                                                                    kind: LET_KW@18..22 "let" [] [Whitespace(" ")],
+                                                                    declarators: JsVariableDeclaratorList [
+                                                                        JsVariableDeclarator {
+                                                                            id: JsIdentifierBinding {
+                                                                                name_token: IDENT@22..23 "a" [] [],
+                                                                            },
+                                                                            variable_annotation: missing (optional),
+                                                                            initializer: missing (optional),
+                                                                        },
+                                                                    ],
+                                                                },
+                                                                semicolon_token: SEMICOLON@23..25 ";" [] [Whitespace(" ")],
+                                                            },
+                                                        ],
+                                                        r_curly_token: R_CURLY@25..26 "}" [] [],
+                                                    },
+                                                },
+                                                r_paren_token: R_PAREN@26..27 ")" [] [],
+                                            },
+                                            optional_chain_token: missing (optional),
+                                            type_arguments: missing (optional),
+                                            arguments: JsCallArguments {
+                                                l_paren_token: L_PAREN@27..28 "(" [] [],
+                                                args: JsCallArgumentList [],
+                                                r_paren_token: R_PAREN@28..29 ")" [] [],
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                            r_brack_token: R_BRACK@29..31 "]" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@31..33 "=" [] [Whitespace(" ")],
+                            expression: JsArrayExpression {
+                                l_brack_token: L_BRACK@33..34 "[" [] [],
+                                elements: JsArrayElementList [],
+                                r_brack_token: R_BRACK@34..35 "]" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@35..36 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@36..41 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsArrayBindingPattern {
+                            l_brack_token: L_BRACK@41..42 "[" [] [],
+                            elements: JsArrayBindingPatternElementList [
+                                JsArrayBindingPatternElement {
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@42..44 "b" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@44..46 "=" [] [Whitespace(" ")],
+                                        expression: JsFunctionExpression {
+                                            async_token: missing (optional),
+                                            function_token: FUNCTION_KW@46..55 "function" [] [Whitespace(" ")],
+                                            star_token: missing (optional),
+                                            id: missing (optional),
+                                            type_parameters: missing (optional),
+                                            parameters: JsParameters {
+                                                l_paren_token: L_PAREN@55..56 "(" [] [],
+                                                items: JsParameterList [],
+                                                r_paren_token: R_PAREN@56..58 ")" [] [Whitespace(" ")],
+                                            },
+                                            return_type_annotation: missing (optional),
+                                            body: JsFunctionBody {
+                                                l_curly_token: L_CURLY@58..60 "{" [] [Whitespace(" ")],
+                                                directives: JsDirectiveList [],
+                                                statements: JsStatementList [
+                                                    JsVariableStatement {
+                                                        declaration: JsVariableDeclaration {
+                                                            await_token: missing (optional),
+                                                            kind: VAR_KW@60..64 "var" [] [Whitespace(" ")],
+                                                            declarators: JsVariableDeclaratorList [
+                                                                JsVariableDeclarator {
+                                                                    id: JsIdentifierBinding {
+                                                                        name_token: IDENT@64..65 "c" [] [],
+                                                                    },
+                                                                    variable_annotation: missing (optional),
+                                                                    initializer: missing (optional),
+                                                                },
+                                                            ],
+                                                        },
+                                                        semicolon_token: SEMICOLON@65..67 ";" [] [Whitespace(" ")],
+                                                    },
+                                                ],
+                                                r_curly_token: R_CURLY@67..68 "}" [] [],
+                                            },
+                                        },
+                                    },
+                                },
+                                COMMA@68..70 "," [] [Whitespace(" ")],
+                                JsArrayBindingPatternElement {
+                                    pattern: JsBogusBinding {
+                                        items: [
+                                            IDENT@70..71 "b" [] [],
+                                        ],
+                                    },
+                                    init: missing (optional),
+                                },
+                            ],
+                            r_brack_token: R_BRACK@71..73 "]" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@73..75 "=" [] [Whitespace(" ")],
+                            expression: JsArrayExpression {
+                                l_brack_token: L_BRACK@75..76 "[" [] [],
+                                elements: JsArrayElementList [],
+                                r_brack_token: R_BRACK@76..77 "]" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@77..78 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: CONST_KW@78..85 "const" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsIdentifierBinding {
+                            name_token: IDENT@85..87 "d" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@87..89 "=" [] [Whitespace(" ")],
+                            expression: JsArrowFunctionExpression {
+                                async_token: missing (optional),
+                                type_parameters: missing (optional),
+                                parameters: JsParameters {
+                                    l_paren_token: L_PAREN@89..90 "(" [] [],
+                                    items: JsParameterList [],
+                                    r_paren_token: R_PAREN@90..92 ")" [] [Whitespace(" ")],
+                                },
+                                return_type_annotation: missing (optional),
+                                fat_arrow_token: FAT_ARROW@92..95 "=>" [] [Whitespace(" ")],
+                                body: JsFunctionBody {
+                                    l_curly_token: L_CURLY@95..97 "{" [] [Whitespace(" ")],
+                                    directives: JsDirectiveList [],
+                                    statements: JsStatementList [
+                                        JsVariableStatement {
+                                            declaration: JsVariableDeclaration {
+                                                await_token: missing (optional),
+                                                kind: LET_KW@97..101 "let" [] [Whitespace(" ")],
+                                                declarators: JsVariableDeclaratorList [
+                                                    JsVariableDeclarator {
+                                                        id: JsIdentifierBinding {
+                                                            name_token: IDENT@101..102 "d" [] [],
+                                                        },
+                                                        variable_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                ],
+                                            },
+                                            semicolon_token: SEMICOLON@102..104 ";" [] [Whitespace(" ")],
+                                        },
+                                        JsVariableStatement {
+                                            declaration: JsVariableDeclaration {
+                                                await_token: missing (optional),
+                                                kind: LET_KW@104..108 "let" [] [Whitespace(" ")],
+                                                declarators: JsVariableDeclaratorList [
+                                                    JsVariableDeclarator {
+                                                        id: JsIdentifierBinding {
+                                                            name_token: IDENT@108..109 "e" [] [],
+                                                        },
+                                                        variable_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                    COMMA@109..111 "," [] [Whitespace(" ")],
+                                                    JsVariableDeclarator {
+                                                        id: JsBogusBinding {
+                                                            items: [
+                                                                IDENT@111..112 "e" [] [],
+                                                            ],
+                                                        },
+                                                        variable_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                ],
+                                            },
+                                            semicolon_token: SEMICOLON@112..114 ";" [] [Whitespace(" ")],
+                                        },
+                                    ],
+                                    r_curly_token: R_CURLY@114..115 "}" [] [],
+                                },
+                            },
+                        },
+                    },
+                    COMMA@115..117 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsIdentifierBinding {
+                            name_token: IDENT@117..119 "f" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@119..121 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@121..122 "1" [] [],
+                            },
+                        },
+                    },
+                    COMMA@122..124 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@124..126 "f" [] [Whitespace(" ")],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@126..128 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@128..129 "2" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@129..130 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@130..135 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsIdentifierBinding {
+                            name_token: IDENT@135..137 "g" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@137..139 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@139..140 "1" [] [],
+                            },
+                        },
+                    },
+                    COMMA@140..142 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@142..144 "g" [] [Whitespace(" ")],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@144..146 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@146..147 "2" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@147..148 ";" [] [],
+        },
+        JsImport {
+            import_token: IMPORT_KW@148..156 "import" [Newline("\n")] [Whitespace(" ")],
+            import_clause: JsImportNamedClause {
+                type_token: missing (optional),
+                named_specifiers: JsNamedImportSpecifiers {
+                    l_curly_token: L_CURLY@156..158 "{" [] [Whitespace(" ")],
+                    specifiers: JsNamedImportSpecifierList [
+                        JsShorthandNamedImportSpecifier {
+                            type_token: missing (optional),
+                            local_name: JsIdentifierBinding {
+                                name_token: IDENT@158..159 "h" [] [],
+                            },
+                        },
+                        COMMA@159..161 "," [] [Whitespace(" ")],
+                        JsShorthandNamedImportSpecifier {
+                            type_token: missing (optional),
+                            local_name: JsBogusBinding {
+                                items: [
+                                    IDENT@161..163 "h" [] [Whitespace(" ")],
+                                ],
+                            },
+                        },
+                    ],
+                    r_curly_token: R_CURLY@163..165 "}" [] [Whitespace(" ")],
+                },
+                from_token: FROM_KW@165..170 "from" [] [Whitespace(" ")],
+                source: JsModuleSource {
+                    value_token: JS_STRING_LITERAL@170..173 "\"x\"" [] [],
+                },
+                assertion: missing (optional),
+            },
+            semicolon_token: SEMICOLON@173..174 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@174..179 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsArrayBindingPattern {
+                            l_brack_token: L_BRACK@179..180 "[" [] [],
+                            elements: JsArrayBindingPatternElementList [
+                                JsArrayBindingPatternElement {
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@180..182 "i" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@182..184 "=" [] [Whitespace(" ")],
+                                        expression: JsCallExpression {
+                                            callee: JsParenthesizedExpression {
+                                                l_paren_token: L_PAREN@184..185 "(" [] [],
+                                                expression: JsArrowFunctionExpression {
+                                                    async_token: missing (optional),
+                                                    type_parameters: missing (optional),
+                                                    parameters: JsParameters {
+                                                        l_paren_token: L_PAREN@185..186 "(" [] [],
+                                                        items: JsParameterList [],
+                                                        r_paren_token: R_PAREN@186..188 ")" [] [Whitespace(" ")],
+                                                    },
+                                                    return_type_annotation: missing (optional),
+                                                    fat_arrow_token: FAT_ARROW@188..191 "=>" [] [Whitespace(" ")],
+                                                    body: JsFunctionBody {
+                                                        l_curly_token: L_CURLY@191..193 "{" [] [Whitespace(" ")],
+                                                        directives: JsDirectiveList [],
+                                                        statements: JsStatementList [
+                                                            JsVariableStatement {
+                                                                declaration: JsVariableDeclaration {
+                                                                    await_token: missing (optional),
+                                                                    kind: LET_KW@193..197 "let" [] [Whitespace(" ")],
+                                                                    declarators: JsVariableDeclaratorList [
+                                                                        JsVariableDeclarator {
+                                                                            id: JsIdentifierBinding {
+                                                                                name_token: IDENT@197..198 "j" [] [],
+                                                                            },
+                                                                            variable_annotation: missing (optional),
+                                                                            initializer: missing (optional),
+                                                                        },
+                                                                    ],
+                                                                },
+                                                                semicolon_token: SEMICOLON@198..200 ";" [] [Whitespace(" ")],
+                                                            },
+                                                        ],
+                                                        r_curly_token: R_CURLY@200..201 "}" [] [],
+                                                    },
+                                                },
+                                                r_paren_token: R_PAREN@201..202 ")" [] [],
+                                            },
+                                            optional_chain_token: missing (optional),
+                                            type_arguments: missing (optional),
+                                            arguments: JsCallArguments {
+                                                l_paren_token: L_PAREN@202..203 "(" [] [],
+                                                args: JsCallArgumentList [],
+                                                r_paren_token: R_PAREN@203..204 ")" [] [],
+                                            },
+                                        },
+                                    },
+                                },
+                                COMMA@204..206 "," [] [Whitespace(" ")],
+                                JsArrayBindingPatternElement {
+                                    pattern: JsBogusBinding {
+                                        items: [
+                                            IDENT@206..207 "i" [] [],
+                                        ],
+                                    },
+                                    init: missing (optional),
+                                },
+                            ],
+                            r_brack_token: R_BRACK@207..209 "]" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@209..211 "=" [] [Whitespace(" ")],
+                            expression: JsArrayExpression {
+                                l_brack_token: L_BRACK@211..212 "[" [] [],
+                                elements: JsArrayElementList [],
+                                r_brack_token: R_BRACK@212..213 "]" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@213..214 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@214..219 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsArrayBindingPattern {
+                            l_brack_token: L_BRACK@219..220 "[" [] [],
+                            elements: JsArrayBindingPatternElementList [
+                                JsArrayBindingPatternElement {
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@220..222 "k" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@222..224 "=" [] [Whitespace(" ")],
+                                        expression: JsArrowFunctionExpression {
+                                            async_token: missing (optional),
+                                            type_parameters: missing (optional),
+                                            parameters: JsParameters {
+                                                l_paren_token: L_PAREN@224..225 "(" [] [],
+                                                items: JsParameterList [
+                                                    JsFormalParameter {
+                                                        decorators: JsDecoratorList [],
+                                                        binding: JsIdentifierBinding {
+                                                            name_token: IDENT@225..226 "k" [] [],
+                                                        },
+                                                        question_mark_token: missing (optional),
+                                                        type_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@226..228 ")" [] [Whitespace(" ")],
+                                            },
+                                            return_type_annotation: missing (optional),
+                                            fat_arrow_token: FAT_ARROW@228..231 "=>" [] [Whitespace(" ")],
+                                            body: JsIdentifierExpression {
+                                                name: JsReferenceIdentifier {
+                                                    value_token: IDENT@231..232 "k" [] [],
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                                COMMA@232..234 "," [] [Whitespace(" ")],
+                                JsArrayBindingPatternElement {
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@234..236 "l" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@236..238 "=" [] [Whitespace(" ")],
+                                        expression: JsFunctionExpression {
+                                            async_token: missing (optional),
+                                            function_token: FUNCTION_KW@238..247 "function" [] [Whitespace(" ")],
+                                            star_token: missing (optional),
+                                            id: missing (optional),
+                                            type_parameters: missing (optional),
+                                            parameters: JsParameters {
+                                                l_paren_token: L_PAREN@247..248 "(" [] [],
+                                                items: JsParameterList [
+                                                    JsFormalParameter {
+                                                        decorators: JsDecoratorList [],
+                                                        binding: JsIdentifierBinding {
+                                                            name_token: IDENT@248..249 "l" [] [],
+                                                        },
+                                                        question_mark_token: missing (optional),
+                                                        type_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@249..251 ")" [] [Whitespace(" ")],
+                                            },
+                                            return_type_annotation: missing (optional),
+                                            body: JsFunctionBody {
+                                                l_curly_token: L_CURLY@251..252 "{" [] [],
+                                                directives: JsDirectiveList [],
+                                                statements: JsStatementList [],
+                                                r_curly_token: R_CURLY@252..253 "}" [] [],
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                            r_brack_token: R_BRACK@253..255 "]" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@255..257 "=" [] [Whitespace(" ")],
+                            expression: JsArrayExpression {
+                                l_brack_token: L_BRACK@257..258 "[" [] [],
+                                elements: JsArrayElementList [],
+                                r_brack_token: R_BRACK@258..259 "]" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@259..260 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: CONST_KW@260..267 "const" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsIdentifierBinding {
+                            name_token: IDENT@267..269 "m" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@269..271 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@271..272 "1" [] [],
+                            },
+                        },
+                    },
+                    COMMA@272..274 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsObjectBindingPattern {
+                            l_curly_token: L_CURLY@274..276 "{" [] [Whitespace(" ")],
+                            properties: JsObjectBindingPatternPropertyList [
+                                JsObjectBindingPatternShorthandProperty {
+                                    identifier: JsIdentifierBinding {
+                                        name_token: IDENT@276..278 "n" [] [Whitespace(" ")],
+                                    },
+                                    init: JsInitializerClause {
+                                        eq_token: EQ@278..280 "=" [] [Whitespace(" ")],
+                                        expression: JsArrowFunctionExpression {
+                                            async_token: missing (optional),
+                                            type_parameters: missing (optional),
+                                            parameters: JsParameters {
+                                                l_paren_token: L_PAREN@280..281 "(" [] [],
+                                                items: JsParameterList [
+                                                    JsFormalParameter {
+                                                        decorators: JsDecoratorList [],
+                                                        binding: JsIdentifierBinding {
+                                                            name_token: IDENT@281..282 "m" [] [],
+                                                        },
+                                                        question_mark_token: missing (optional),
+                                                        type_annotation: missing (optional),
+                                                        initializer: missing (optional),
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@282..284 ")" [] [Whitespace(" ")],
+                                            },
+                                            return_type_annotation: missing (optional),
+                                            fat_arrow_token: FAT_ARROW@284..287 "=>" [] [Whitespace(" ")],
+                                            body: JsIdentifierExpression {
+                                                name: JsReferenceIdentifier {
+                                                    value_token: IDENT@287..289 "m" [] [Whitespace(" ")],
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                            r_curly_token: R_CURLY@289..291 "}" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@291..293 "=" [] [Whitespace(" ")],
+                            expression: JsObjectExpression {
+                                l_curly_token: L_CURLY@293..294 "{" [] [],
+                                members: JsObjectMemberList [],
+                                r_curly_token: R_CURLY@294..295 "}" [] [],
+                            },
+                        },
+                    },
+                    COMMA@295..297 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@297..299 "n" [] [Whitespace(" ")],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@299..301 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@301..302 "2" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@302..303 ";" [] [],
+        },
+        JsBlockStatement {
+            l_curly_token: L_CURLY@303..306 "{" [Newline("\n")] [Whitespace(" ")],
+            statements: JsStatementList [
+                JsVariableStatement {
+                    declaration: JsVariableDeclaration {
+                        await_token: missing (optional),
+                        kind: USING_KW@306..312 "using" [] [Whitespace(" ")],
+                        declarators: JsVariableDeclaratorList [
+                            JsVariableDeclarator {
+                                id: JsIdentifierBinding {
+                                    name_token: IDENT@312..314 "o" [] [Whitespace(" ")],
+                                },
+                                variable_annotation: missing (optional),
+                                initializer: JsInitializerClause {
+                                    eq_token: EQ@314..316 "=" [] [Whitespace(" ")],
+                                    expression: JsNullLiteralExpression {
+                                        value_token: NULL_KW@316..320 "null" [] [],
+                                    },
+                                },
+                            },
+                            COMMA@320..322 "," [] [Whitespace(" ")],
+                            JsVariableDeclarator {
+                                id: JsBogusBinding {
+                                    items: [
+                                        IDENT@322..324 "o" [] [Whitespace(" ")],
+                                    ],
+                                },
+                                variable_annotation: missing (optional),
+                                initializer: JsInitializerClause {
+                                    eq_token: EQ@324..326 "=" [] [Whitespace(" ")],
+                                    expression: JsNullLiteralExpression {
+                                        value_token: NULL_KW@326..330 "null" [] [],
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                    semicolon_token: SEMICOLON@330..332 ";" [] [Whitespace(" ")],
+                },
+            ],
+            r_curly_token: R_CURLY@332..333 "}" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@333..338 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsObjectBindingPattern {
+                            l_curly_token: L_CURLY@338..340 "{" [] [Whitespace(" ")],
+                            properties: JsObjectBindingPatternPropertyList [
+                                JsObjectBindingPatternProperty {
+                                    member: JsComputedMemberName {
+                                        l_brack_token: L_BRACK@340..341 "[" [] [],
+                                        expression: JsCallExpression {
+                                            callee: JsParenthesizedExpression {
+                                                l_paren_token: L_PAREN@341..342 "(" [] [],
+                                                expression: JsArrowFunctionExpression {
+                                                    async_token: missing (optional),
+                                                    type_parameters: missing (optional),
+                                                    parameters: JsParameters {
+                                                        l_paren_token: L_PAREN@342..343 "(" [] [],
+                                                        items: JsParameterList [
+                                                            JsFormalParameter {
+                                                                decorators: JsDecoratorList [],
+                                                                binding: JsIdentifierBinding {
+                                                                    name_token: IDENT@343..344 "p" [] [],
+                                                                },
+                                                                question_mark_token: missing (optional),
+                                                                type_annotation: missing (optional),
+                                                                initializer: missing (optional),
+                                                            },
+                                                        ],
+                                                        r_paren_token: R_PAREN@344..346 ")" [] [Whitespace(" ")],
+                                                    },
+                                                    return_type_annotation: missing (optional),
+                                                    fat_arrow_token: FAT_ARROW@346..349 "=>" [] [Whitespace(" ")],
+                                                    body: JsIdentifierExpression {
+                                                        name: JsReferenceIdentifier {
+                                                            value_token: IDENT@349..350 "p" [] [],
+                                                        },
+                                                    },
+                                                },
+                                                r_paren_token: R_PAREN@350..351 ")" [] [],
+                                            },
+                                            optional_chain_token: missing (optional),
+                                            type_arguments: missing (optional),
+                                            arguments: JsCallArguments {
+                                                l_paren_token: L_PAREN@351..352 "(" [] [],
+                                                args: JsCallArgumentList [
+                                                    JsNumberLiteralExpression {
+                                                        value_token: JS_NUMBER_LITERAL@352..353 "1" [] [],
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@353..354 ")" [] [],
+                                            },
+                                        },
+                                        r_brack_token: R_BRACK@354..355 "]" [] [],
+                                    },
+                                    colon_token: COLON@355..357 ":" [] [Whitespace(" ")],
+                                    pattern: JsIdentifierBinding {
+                                        name_token: IDENT@357..358 "p" [] [],
+                                    },
+                                    init: missing (optional),
+                                },
+                                COMMA@358..360 "," [] [Whitespace(" ")],
+                                JsObjectBindingPatternProperty {
+                                    member: JsLiteralMemberName {
+                                        value: IDENT@360..361 "q" [] [],
+                                    },
+                                    colon_token: COLON@361..363 ":" [] [Whitespace(" ")],
+                                    pattern: JsObjectBindingPattern {
+                                        l_curly_token: L_CURLY@363..365 "{" [] [Whitespace(" ")],
+                                        properties: JsObjectBindingPatternPropertyList [
+                                            JsObjectBindingPatternProperty {
+                                                member: JsComputedMemberName {
+                                                    l_brack_token: L_BRACK@365..366 "[" [] [],
+                                                    expression: JsCallExpression {
+                                                        callee: JsParenthesizedExpression {
+                                                            l_paren_token: L_PAREN@366..367 "(" [] [],
+                                                            expression: JsArrowFunctionExpression {
+                                                                async_token: missing (optional),
+                                                                type_parameters: missing (optional),
+                                                                parameters: JsParameters {
+                                                                    l_paren_token: L_PAREN@367..368 "(" [] [],
+                                                                    items: JsParameterList [
+                                                                        JsFormalParameter {
+                                                                            decorators: JsDecoratorList [],
+                                                                            binding: JsIdentifierBinding {
+                                                                                name_token: IDENT@368..369 "r" [] [],
+                                                                            },
+                                                                            question_mark_token: missing (optional),
+                                                                            type_annotation: missing (optional),
+                                                                            initializer: missing (optional),
+                                                                        },
+                                                                    ],
+                                                                    r_paren_token: R_PAREN@369..371 ")" [] [Whitespace(" ")],
+                                                                },
+                                                                return_type_annotation: missing (optional),
+                                                                fat_arrow_token: FAT_ARROW@371..374 "=>" [] [Whitespace(" ")],
+                                                                body: JsIdentifierExpression {
+                                                                    name: JsReferenceIdentifier {
+                                                                        value_token: IDENT@374..375 "r" [] [],
+                                                                    },
+                                                                },
+                                                            },
+                                                            r_paren_token: R_PAREN@375..376 ")" [] [],
+                                                        },
+                                                        optional_chain_token: missing (optional),
+                                                        type_arguments: missing (optional),
+                                                        arguments: JsCallArguments {
+                                                            l_paren_token: L_PAREN@376..377 "(" [] [],
+                                                            args: JsCallArgumentList [
+                                                                JsNumberLiteralExpression {
+                                                                    value_token: JS_NUMBER_LITERAL@377..378 "1" [] [],
+                                                                },
+                                                            ],
+                                                            r_paren_token: R_PAREN@378..379 ")" [] [],
+                                                        },
+                                                    },
+                                                    r_brack_token: R_BRACK@379..380 "]" [] [],
+                                                },
+                                                colon_token: COLON@380..382 ":" [] [Whitespace(" ")],
+                                                pattern: JsIdentifierBinding {
+                                                    name_token: IDENT@382..384 "r" [] [Whitespace(" ")],
+                                                },
+                                                init: missing (optional),
+                                            },
+                                        ],
+                                        r_curly_token: R_CURLY@384..385 "}" [] [],
+                                    },
+                                    init: missing (optional),
+                                },
+                                COMMA@385..387 "," [] [Whitespace(" ")],
+                                JsObjectBindingPatternShorthandProperty {
+                                    identifier: JsBogusBinding {
+                                        items: [
+                                            IDENT@387..389 "r" [] [Whitespace(" ")],
+                                        ],
+                                    },
+                                    init: missing (optional),
+                                },
+                            ],
+                            r_curly_token: R_CURLY@389..391 "}" [] [Whitespace(" ")],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@391..393 "=" [] [Whitespace(" ")],
+                            expression: JsObjectExpression {
+                                l_curly_token: L_CURLY@393..394 "{" [] [],
+                                members: JsObjectMemberList [],
+                                r_curly_token: R_CURLY@394..395 "}" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@395..396 ";" [] [],
+        },
+    ],
+    eof_token: EOF@396..397 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..397
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..396
+    0: JS_VARIABLE_STATEMENT@0..36
+      0: JS_VARIABLE_DECLARATION@0..35
+        0: (empty)
+        1: LET_KW@0..4 "let" [] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@4..35
+          0: JS_VARIABLE_DECLARATOR@4..35
+            0: JS_ARRAY_BINDING_PATTERN@4..31
+              0: L_BRACK@4..5 "[" [] []
+              1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@5..29
+                0: JS_ARRAY_BINDING_PATTERN_ELEMENT@5..29
+                  0: JS_IDENTIFIER_BINDING@5..7
+                    0: IDENT@5..7 "a" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@7..29
+                    0: EQ@7..9 "=" [] [Whitespace(" ")]
+                    1: JS_CALL_EXPRESSION@9..29
+                      0: JS_PARENTHESIZED_EXPRESSION@9..27
+                        0: L_PAREN@9..10 "(" [] []
+                        1: JS_ARROW_FUNCTION_EXPRESSION@10..26
+                          0: (empty)
+                          1: (empty)
+                          2: JS_PARAMETERS@10..13
+                            0: L_PAREN@10..11 "(" [] []
+                            1: JS_PARAMETER_LIST@11..11
+                            2: R_PAREN@11..13 ")" [] [Whitespace(" ")]
+                          3: (empty)
+                          4: FAT_ARROW@13..16 "=>" [] [Whitespace(" ")]
+                          5: JS_FUNCTION_BODY@16..26
+                            0: L_CURLY@16..18 "{" [] [Whitespace(" ")]
+                            1: JS_DIRECTIVE_LIST@18..18
+                            2: JS_STATEMENT_LIST@18..25
+                              0: JS_VARIABLE_STATEMENT@18..25
+                                0: JS_VARIABLE_DECLARATION@18..23
+                                  0: (empty)
+                                  1: LET_KW@18..22 "let" [] [Whitespace(" ")]
+                                  2: JS_VARIABLE_DECLARATOR_LIST@22..23
+                                    0: JS_VARIABLE_DECLARATOR@22..23
+                                      0: JS_IDENTIFIER_BINDING@22..23
+                                        0: IDENT@22..23 "a" [] []
+                                      1: (empty)
+                                      2: (empty)
+                                1: SEMICOLON@23..25 ";" [] [Whitespace(" ")]
+                            3: R_CURLY@25..26 "}" [] []
+                        2: R_PAREN@26..27 ")" [] []
+                      1: (empty)
+                      2: (empty)
+                      3: JS_CALL_ARGUMENTS@27..29
+                        0: L_PAREN@27..28 "(" [] []
+                        1: JS_CALL_ARGUMENT_LIST@28..28
+                        2: R_PAREN@28..29 ")" [] []
+              2: R_BRACK@29..31 "]" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@31..35
+              0: EQ@31..33 "=" [] [Whitespace(" ")]
+              1: JS_ARRAY_EXPRESSION@33..35
+                0: L_BRACK@33..34 "[" [] []
+                1: JS_ARRAY_ELEMENT_LIST@34..34
+                2: R_BRACK@34..35 "]" [] []
+      1: SEMICOLON@35..36 ";" [] []
+    1: JS_VARIABLE_STATEMENT@36..78
+      0: JS_VARIABLE_DECLARATION@36..77
+        0: (empty)
+        1: LET_KW@36..41 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@41..77
+          0: JS_VARIABLE_DECLARATOR@41..77
+            0: JS_ARRAY_BINDING_PATTERN@41..73
+              0: L_BRACK@41..42 "[" [] []
+              1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@42..71
+                0: JS_ARRAY_BINDING_PATTERN_ELEMENT@42..68
+                  0: JS_IDENTIFIER_BINDING@42..44
+                    0: IDENT@42..44 "b" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@44..68
+                    0: EQ@44..46 "=" [] [Whitespace(" ")]
+                    1: JS_FUNCTION_EXPRESSION@46..68
+                      0: (empty)
+                      1: FUNCTION_KW@46..55 "function" [] [Whitespace(" ")]
+                      2: (empty)
+                      3: (empty)
+                      4: (empty)
+                      5: JS_PARAMETERS@55..58
+                        0: L_PAREN@55..56 "(" [] []
+                        1: JS_PARAMETER_LIST@56..56
+                        2: R_PAREN@56..58 ")" [] [Whitespace(" ")]
+                      6: (empty)
+                      7: JS_FUNCTION_BODY@58..68
+                        0: L_CURLY@58..60 "{" [] [Whitespace(" ")]
+                        1: JS_DIRECTIVE_LIST@60..60
+                        2: JS_STATEMENT_LIST@60..67
+                          0: JS_VARIABLE_STATEMENT@60..67
+                            0: JS_VARIABLE_DECLARATION@60..65
+                              0: (empty)
+                              1: VAR_KW@60..64 "var" [] [Whitespace(" ")]
+                              2: JS_VARIABLE_DECLARATOR_LIST@64..65
+                                0: JS_VARIABLE_DECLARATOR@64..65
+                                  0: JS_IDENTIFIER_BINDING@64..65
+                                    0: IDENT@64..65 "c" [] []
+                                  1: (empty)
+                                  2: (empty)
+                            1: SEMICOLON@65..67 ";" [] [Whitespace(" ")]
+                        3: R_CURLY@67..68 "}" [] []
+                1: COMMA@68..70 "," [] [Whitespace(" ")]
+                2: JS_ARRAY_BINDING_PATTERN_ELEMENT@70..71
+                  0: JS_BOGUS_BINDING@70..71
+                    0: IDENT@70..71 "b" [] []
+                  1: (empty)
+              2: R_BRACK@71..73 "]" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@73..77
+              0: EQ@73..75 "=" [] [Whitespace(" ")]
+              1: JS_ARRAY_EXPRESSION@75..77
+                0: L_BRACK@75..76 "[" [] []
+                1: JS_ARRAY_ELEMENT_LIST@76..76
+                2: R_BRACK@76..77 "]" [] []
+      1: SEMICOLON@77..78 ";" [] []
+    2: JS_VARIABLE_STATEMENT@78..130
+      0: JS_VARIABLE_DECLARATION@78..129
+        0: (empty)
+        1: CONST_KW@78..85 "const" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@85..129
+          0: JS_VARIABLE_DECLARATOR@85..115
+            0: JS_IDENTIFIER_BINDING@85..87
+              0: IDENT@85..87 "d" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@87..115
+              0: EQ@87..89 "=" [] [Whitespace(" ")]
+              1: JS_ARROW_FUNCTION_EXPRESSION@89..115
+                0: (empty)
+                1: (empty)
+                2: JS_PARAMETERS@89..92
+                  0: L_PAREN@89..90 "(" [] []
+                  1: JS_PARAMETER_LIST@90..90
+                  2: R_PAREN@90..92 ")" [] [Whitespace(" ")]
+                3: (empty)
+                4: FAT_ARROW@92..95 "=>" [] [Whitespace(" ")]
+                5: JS_FUNCTION_BODY@95..115
+                  0: L_CURLY@95..97 "{" [] [Whitespace(" ")]
+                  1: JS_DIRECTIVE_LIST@97..97
+                  2: JS_STATEMENT_LIST@97..114
+                    0: JS_VARIABLE_STATEMENT@97..104
+                      0: JS_VARIABLE_DECLARATION@97..102
+                        0: (empty)
+                        1: LET_KW@97..101 "let" [] [Whitespace(" ")]
+                        2: JS_VARIABLE_DECLARATOR_LIST@101..102
+                          0: JS_VARIABLE_DECLARATOR@101..102
+                            0: JS_IDENTIFIER_BINDING@101..102
+                              0: IDENT@101..102 "d" [] []
+                            1: (empty)
+                            2: (empty)
+                      1: SEMICOLON@102..104 ";" [] [Whitespace(" ")]
+                    1: JS_VARIABLE_STATEMENT@104..114
+                      0: JS_VARIABLE_DECLARATION@104..112
+                        0: (empty)
+                        1: LET_KW@104..108 "let" [] [Whitespace(" ")]
+                        2: JS_VARIABLE_DECLARATOR_LIST@108..112
+                          0: JS_VARIABLE_DECLARATOR@108..109
+                            0: JS_IDENTIFIER_BINDING@108..109
+                              0: IDENT@108..109 "e" [] []
+                            1: (empty)
+                            2: (empty)
+                          1: COMMA@109..111 "," [] [Whitespace(" ")]
+                          2: JS_VARIABLE_DECLARATOR@111..112
+                            0: JS_BOGUS_BINDING@111..112
+                              0: IDENT@111..112 "e" [] []
+                            1: (empty)
+                            2: (empty)
+                      1: SEMICOLON@112..114 ";" [] [Whitespace(" ")]
+                  3: R_CURLY@114..115 "}" [] []
+          1: COMMA@115..117 "," [] [Whitespace(" ")]
+          2: JS_VARIABLE_DECLARATOR@117..122
+            0: JS_IDENTIFIER_BINDING@117..119
+              0: IDENT@117..119 "f" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@119..122
+              0: EQ@119..121 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@121..122
+                0: JS_NUMBER_LITERAL@121..122 "1" [] []
+          3: COMMA@122..124 "," [] [Whitespace(" ")]
+          4: JS_VARIABLE_DECLARATOR@124..129
+            0: JS_BOGUS_BINDING@124..126
+              0: IDENT@124..126 "f" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@126..129
+              0: EQ@126..128 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@128..129
+                0: JS_NUMBER_LITERAL@128..129 "2" [] []
+      1: SEMICOLON@129..130 ";" [] []
+    3: JS_VARIABLE_STATEMENT@130..148
+      0: JS_VARIABLE_DECLARATION@130..147
+        0: (empty)
+        1: LET_KW@130..135 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@135..147
+          0: JS_VARIABLE_DECLARATOR@135..140
+            0: JS_IDENTIFIER_BINDING@135..137
+              0: IDENT@135..137 "g" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@137..140
+              0: EQ@137..139 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@139..140
+                0: JS_NUMBER_LITERAL@139..140 "1" [] []
+          1: COMMA@140..142 "," [] [Whitespace(" ")]
+          2: JS_VARIABLE_DECLARATOR@142..147
+            0: JS_BOGUS_BINDING@142..144
+              0: IDENT@142..144 "g" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@144..147
+              0: EQ@144..146 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@146..147
+                0: JS_NUMBER_LITERAL@146..147 "2" [] []
+      1: SEMICOLON@147..148 ";" [] []
+    4: JS_IMPORT@148..174
+      0: IMPORT_KW@148..156 "import" [Newline("\n")] [Whitespace(" ")]
+      1: JS_IMPORT_NAMED_CLAUSE@156..173
+        0: (empty)
+        1: JS_NAMED_IMPORT_SPECIFIERS@156..165
+          0: L_CURLY@156..158 "{" [] [Whitespace(" ")]
+          1: JS_NAMED_IMPORT_SPECIFIER_LIST@158..163
+            0: JS_SHORTHAND_NAMED_IMPORT_SPECIFIER@158..159
+              0: (empty)
+              1: JS_IDENTIFIER_BINDING@158..159
+                0: IDENT@158..159 "h" [] []
+            1: COMMA@159..161 "," [] [Whitespace(" ")]
+            2: JS_SHORTHAND_NAMED_IMPORT_SPECIFIER@161..163
+              0: (empty)
+              1: JS_BOGUS_BINDING@161..163
+                0: IDENT@161..163 "h" [] [Whitespace(" ")]
+          2: R_CURLY@163..165 "}" [] [Whitespace(" ")]
+        2: FROM_KW@165..170 "from" [] [Whitespace(" ")]
+        3: JS_MODULE_SOURCE@170..173
+          0: JS_STRING_LITERAL@170..173 "\"x\"" [] []
+        4: (empty)
+      2: SEMICOLON@173..174 ";" [] []
+    5: JS_VARIABLE_STATEMENT@174..214
+      0: JS_VARIABLE_DECLARATION@174..213
+        0: (empty)
+        1: LET_KW@174..179 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@179..213
+          0: JS_VARIABLE_DECLARATOR@179..213
+            0: JS_ARRAY_BINDING_PATTERN@179..209
+              0: L_BRACK@179..180 "[" [] []
+              1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@180..207
+                0: JS_ARRAY_BINDING_PATTERN_ELEMENT@180..204
+                  0: JS_IDENTIFIER_BINDING@180..182
+                    0: IDENT@180..182 "i" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@182..204
+                    0: EQ@182..184 "=" [] [Whitespace(" ")]
+                    1: JS_CALL_EXPRESSION@184..204
+                      0: JS_PARENTHESIZED_EXPRESSION@184..202
+                        0: L_PAREN@184..185 "(" [] []
+                        1: JS_ARROW_FUNCTION_EXPRESSION@185..201
+                          0: (empty)
+                          1: (empty)
+                          2: JS_PARAMETERS@185..188
+                            0: L_PAREN@185..186 "(" [] []
+                            1: JS_PARAMETER_LIST@186..186
+                            2: R_PAREN@186..188 ")" [] [Whitespace(" ")]
+                          3: (empty)
+                          4: FAT_ARROW@188..191 "=>" [] [Whitespace(" ")]
+                          5: JS_FUNCTION_BODY@191..201
+                            0: L_CURLY@191..193 "{" [] [Whitespace(" ")]
+                            1: JS_DIRECTIVE_LIST@193..193
+                            2: JS_STATEMENT_LIST@193..200
+                              0: JS_VARIABLE_STATEMENT@193..200
+                                0: JS_VARIABLE_DECLARATION@193..198
+                                  0: (empty)
+                                  1: LET_KW@193..197 "let" [] [Whitespace(" ")]
+                                  2: JS_VARIABLE_DECLARATOR_LIST@197..198
+                                    0: JS_VARIABLE_DECLARATOR@197..198
+                                      0: JS_IDENTIFIER_BINDING@197..198
+                                        0: IDENT@197..198 "j" [] []
+                                      1: (empty)
+                                      2: (empty)
+                                1: SEMICOLON@198..200 ";" [] [Whitespace(" ")]
+                            3: R_CURLY@200..201 "}" [] []
+                        2: R_PAREN@201..202 ")" [] []
+                      1: (empty)
+                      2: (empty)
+                      3: JS_CALL_ARGUMENTS@202..204
+                        0: L_PAREN@202..203 "(" [] []
+                        1: JS_CALL_ARGUMENT_LIST@203..203
+                        2: R_PAREN@203..204 ")" [] []
+                1: COMMA@204..206 "," [] [Whitespace(" ")]
+                2: JS_ARRAY_BINDING_PATTERN_ELEMENT@206..207
+                  0: JS_BOGUS_BINDING@206..207
+                    0: IDENT@206..207 "i" [] []
+                  1: (empty)
+              2: R_BRACK@207..209 "]" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@209..213
+              0: EQ@209..211 "=" [] [Whitespace(" ")]
+              1: JS_ARRAY_EXPRESSION@211..213
+                0: L_BRACK@211..212 "[" [] []
+                1: JS_ARRAY_ELEMENT_LIST@212..212
+                2: R_BRACK@212..213 "]" [] []
+      1: SEMICOLON@213..214 ";" [] []
+    6: JS_VARIABLE_STATEMENT@214..260
+      0: JS_VARIABLE_DECLARATION@214..259
+        0: (empty)
+        1: LET_KW@214..219 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@219..259
+          0: JS_VARIABLE_DECLARATOR@219..259
+            0: JS_ARRAY_BINDING_PATTERN@219..255
+              0: L_BRACK@219..220 "[" [] []
+              1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@220..253
+                0: JS_ARRAY_BINDING_PATTERN_ELEMENT@220..232
+                  0: JS_IDENTIFIER_BINDING@220..222
+                    0: IDENT@220..222 "k" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@222..232
+                    0: EQ@222..224 "=" [] [Whitespace(" ")]
+                    1: JS_ARROW_FUNCTION_EXPRESSION@224..232
+                      0: (empty)
+                      1: (empty)
+                      2: JS_PARAMETERS@224..228
+                        0: L_PAREN@224..225 "(" [] []
+                        1: JS_PARAMETER_LIST@225..226
+                          0: JS_FORMAL_PARAMETER@225..226
+                            0: JS_DECORATOR_LIST@225..225
+                            1: JS_IDENTIFIER_BINDING@225..226
+                              0: IDENT@225..226 "k" [] []
+                            2: (empty)
+                            3: (empty)
+                            4: (empty)
+                        2: R_PAREN@226..228 ")" [] [Whitespace(" ")]
+                      3: (empty)
+                      4: FAT_ARROW@228..231 "=>" [] [Whitespace(" ")]
+                      5: JS_IDENTIFIER_EXPRESSION@231..232
+                        0: JS_REFERENCE_IDENTIFIER@231..232
+                          0: IDENT@231..232 "k" [] []
+                1: COMMA@232..234 "," [] [Whitespace(" ")]
+                2: JS_ARRAY_BINDING_PATTERN_ELEMENT@234..253
+                  0: JS_IDENTIFIER_BINDING@234..236
+                    0: IDENT@234..236 "l" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@236..253
+                    0: EQ@236..238 "=" [] [Whitespace(" ")]
+                    1: JS_FUNCTION_EXPRESSION@238..253
+                      0: (empty)
+                      1: FUNCTION_KW@238..247 "function" [] [Whitespace(" ")]
+                      2: (empty)
+                      3: (empty)
+                      4: (empty)
+                      5: JS_PARAMETERS@247..251
+                        0: L_PAREN@247..248 "(" [] []
+                        1: JS_PARAMETER_LIST@248..249
+                          0: JS_FORMAL_PARAMETER@248..249
+                            0: JS_DECORATOR_LIST@248..248
+                            1: JS_IDENTIFIER_BINDING@248..249
+                              0: IDENT@248..249 "l" [] []
+                            2: (empty)
+                            3: (empty)
+                            4: (empty)
+                        2: R_PAREN@249..251 ")" [] [Whitespace(" ")]
+                      6: (empty)
+                      7: JS_FUNCTION_BODY@251..253
+                        0: L_CURLY@251..252 "{" [] []
+                        1: JS_DIRECTIVE_LIST@252..252
+                        2: JS_STATEMENT_LIST@252..252
+                        3: R_CURLY@252..253 "}" [] []
+              2: R_BRACK@253..255 "]" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@255..259
+              0: EQ@255..257 "=" [] [Whitespace(" ")]
+              1: JS_ARRAY_EXPRESSION@257..259
+                0: L_BRACK@257..258 "[" [] []
+                1: JS_ARRAY_ELEMENT_LIST@258..258
+                2: R_BRACK@258..259 "]" [] []
+      1: SEMICOLON@259..260 ";" [] []
+    7: JS_VARIABLE_STATEMENT@260..303
+      0: JS_VARIABLE_DECLARATION@260..302
+        0: (empty)
+        1: CONST_KW@260..267 "const" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@267..302
+          0: JS_VARIABLE_DECLARATOR@267..272
+            0: JS_IDENTIFIER_BINDING@267..269
+              0: IDENT@267..269 "m" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@269..272
+              0: EQ@269..271 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@271..272
+                0: JS_NUMBER_LITERAL@271..272 "1" [] []
+          1: COMMA@272..274 "," [] [Whitespace(" ")]
+          2: JS_VARIABLE_DECLARATOR@274..295
+            0: JS_OBJECT_BINDING_PATTERN@274..291
+              0: L_CURLY@274..276 "{" [] [Whitespace(" ")]
+              1: JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST@276..289
+                0: JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY@276..289
+                  0: JS_IDENTIFIER_BINDING@276..278
+                    0: IDENT@276..278 "n" [] [Whitespace(" ")]
+                  1: JS_INITIALIZER_CLAUSE@278..289
+                    0: EQ@278..280 "=" [] [Whitespace(" ")]
+                    1: JS_ARROW_FUNCTION_EXPRESSION@280..289
+                      0: (empty)
+                      1: (empty)
+                      2: JS_PARAMETERS@280..284
+                        0: L_PAREN@280..281 "(" [] []
+                        1: JS_PARAMETER_LIST@281..282
+                          0: JS_FORMAL_PARAMETER@281..282
+                            0: JS_DECORATOR_LIST@281..281
+                            1: JS_IDENTIFIER_BINDING@281..282
+                              0: IDENT@281..282 "m" [] []
+                            2: (empty)
+                            3: (empty)
+                            4: (empty)
+                        2: R_PAREN@282..284 ")" [] [Whitespace(" ")]
+                      3: (empty)
+                      4: FAT_ARROW@284..287 "=>" [] [Whitespace(" ")]
+                      5: JS_IDENTIFIER_EXPRESSION@287..289
+                        0: JS_REFERENCE_IDENTIFIER@287..289
+                          0: IDENT@287..289 "m" [] [Whitespace(" ")]
+              2: R_CURLY@289..291 "}" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@291..295
+              0: EQ@291..293 "=" [] [Whitespace(" ")]
+              1: JS_OBJECT_EXPRESSION@293..295
+                0: L_CURLY@293..294 "{" [] []
+                1: JS_OBJECT_MEMBER_LIST@294..294
+                2: R_CURLY@294..295 "}" [] []
+          3: COMMA@295..297 "," [] [Whitespace(" ")]
+          4: JS_VARIABLE_DECLARATOR@297..302
+            0: JS_BOGUS_BINDING@297..299
+              0: IDENT@297..299 "n" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@299..302
+              0: EQ@299..301 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@301..302
+                0: JS_NUMBER_LITERAL@301..302 "2" [] []
+      1: SEMICOLON@302..303 ";" [] []
+    8: JS_BLOCK_STATEMENT@303..333
+      0: L_CURLY@303..306 "{" [Newline("\n")] [Whitespace(" ")]
+      1: JS_STATEMENT_LIST@306..332
+        0: JS_VARIABLE_STATEMENT@306..332
+          0: JS_VARIABLE_DECLARATION@306..330
+            0: (empty)
+            1: USING_KW@306..312 "using" [] [Whitespace(" ")]
+            2: JS_VARIABLE_DECLARATOR_LIST@312..330
+              0: JS_VARIABLE_DECLARATOR@312..320
+                0: JS_IDENTIFIER_BINDING@312..314
+                  0: IDENT@312..314 "o" [] [Whitespace(" ")]
+                1: (empty)
+                2: JS_INITIALIZER_CLAUSE@314..320
+                  0: EQ@314..316 "=" [] [Whitespace(" ")]
+                  1: JS_NULL_LITERAL_EXPRESSION@316..320
+                    0: NULL_KW@316..320 "null" [] []
+              1: COMMA@320..322 "," [] [Whitespace(" ")]
+              2: JS_VARIABLE_DECLARATOR@322..330
+                0: JS_BOGUS_BINDING@322..324
+                  0: IDENT@322..324 "o" [] [Whitespace(" ")]
+                1: (empty)
+                2: JS_INITIALIZER_CLAUSE@324..330
+                  0: EQ@324..326 "=" [] [Whitespace(" ")]
+                  1: JS_NULL_LITERAL_EXPRESSION@326..330
+                    0: NULL_KW@326..330 "null" [] []
+          1: SEMICOLON@330..332 ";" [] [Whitespace(" ")]
+      2: R_CURLY@332..333 "}" [] []
+    9: JS_VARIABLE_STATEMENT@333..396
+      0: JS_VARIABLE_DECLARATION@333..395
+        0: (empty)
+        1: LET_KW@333..338 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@338..395
+          0: JS_VARIABLE_DECLARATOR@338..395
+            0: JS_OBJECT_BINDING_PATTERN@338..391
+              0: L_CURLY@338..340 "{" [] [Whitespace(" ")]
+              1: JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST@340..389
+                0: JS_OBJECT_BINDING_PATTERN_PROPERTY@340..358
+                  0: JS_COMPUTED_MEMBER_NAME@340..355
+                    0: L_BRACK@340..341 "[" [] []
+                    1: JS_CALL_EXPRESSION@341..354
+                      0: JS_PARENTHESIZED_EXPRESSION@341..351
+                        0: L_PAREN@341..342 "(" [] []
+                        1: JS_ARROW_FUNCTION_EXPRESSION@342..350
+                          0: (empty)
+                          1: (empty)
+                          2: JS_PARAMETERS@342..346
+                            0: L_PAREN@342..343 "(" [] []
+                            1: JS_PARAMETER_LIST@343..344
+                              0: JS_FORMAL_PARAMETER@343..344
+                                0: JS_DECORATOR_LIST@343..343
+                                1: JS_IDENTIFIER_BINDING@343..344
+                                  0: IDENT@343..344 "p" [] []
+                                2: (empty)
+                                3: (empty)
+                                4: (empty)
+                            2: R_PAREN@344..346 ")" [] [Whitespace(" ")]
+                          3: (empty)
+                          4: FAT_ARROW@346..349 "=>" [] [Whitespace(" ")]
+                          5: JS_IDENTIFIER_EXPRESSION@349..350
+                            0: JS_REFERENCE_IDENTIFIER@349..350
+                              0: IDENT@349..350 "p" [] []
+                        2: R_PAREN@350..351 ")" [] []
+                      1: (empty)
+                      2: (empty)
+                      3: JS_CALL_ARGUMENTS@351..354
+                        0: L_PAREN@351..352 "(" [] []
+                        1: JS_CALL_ARGUMENT_LIST@352..353
+                          0: JS_NUMBER_LITERAL_EXPRESSION@352..353
+                            0: JS_NUMBER_LITERAL@352..353 "1" [] []
+                        2: R_PAREN@353..354 ")" [] []
+                    2: R_BRACK@354..355 "]" [] []
+                  1: COLON@355..357 ":" [] [Whitespace(" ")]
+                  2: JS_IDENTIFIER_BINDING@357..358
+                    0: IDENT@357..358 "p" [] []
+                  3: (empty)
+                1: COMMA@358..360 "," [] [Whitespace(" ")]
+                2: JS_OBJECT_BINDING_PATTERN_PROPERTY@360..385
+                  0: JS_LITERAL_MEMBER_NAME@360..361
+                    0: IDENT@360..361 "q" [] []
+                  1: COLON@361..363 ":" [] [Whitespace(" ")]
+                  2: JS_OBJECT_BINDING_PATTERN@363..385
+                    0: L_CURLY@363..365 "{" [] [Whitespace(" ")]
+                    1: JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST@365..384
+                      0: JS_OBJECT_BINDING_PATTERN_PROPERTY@365..384
+                        0: JS_COMPUTED_MEMBER_NAME@365..380
+                          0: L_BRACK@365..366 "[" [] []
+                          1: JS_CALL_EXPRESSION@366..379
+                            0: JS_PARENTHESIZED_EXPRESSION@366..376
+                              0: L_PAREN@366..367 "(" [] []
+                              1: JS_ARROW_FUNCTION_EXPRESSION@367..375
+                                0: (empty)
+                                1: (empty)
+                                2: JS_PARAMETERS@367..371
+                                  0: L_PAREN@367..368 "(" [] []
+                                  1: JS_PARAMETER_LIST@368..369
+                                    0: JS_FORMAL_PARAMETER@368..369
+                                      0: JS_DECORATOR_LIST@368..368
+                                      1: JS_IDENTIFIER_BINDING@368..369
+                                        0: IDENT@368..369 "r" [] []
+                                      2: (empty)
+                                      3: (empty)
+                                      4: (empty)
+                                  2: R_PAREN@369..371 ")" [] [Whitespace(" ")]
+                                3: (empty)
+                                4: FAT_ARROW@371..374 "=>" [] [Whitespace(" ")]
+                                5: JS_IDENTIFIER_EXPRESSION@374..375
+                                  0: JS_REFERENCE_IDENTIFIER@374..375
+                                    0: IDENT@374..375 "r" [] []
+                              2: R_PAREN@375..376 ")" [] []
+                            1: (empty)
+                            2: (empty)
+                            3: JS_CALL_ARGUMENTS@376..379
+                              0: L_PAREN@376..377 "(" [] []
+                              1: JS_CALL_ARGUMENT_LIST@377..378
+                                0: JS_NUMBER_LITERAL_EXPRESSION@377..378
+                                  0: JS_NUMBER_LITERAL@377..378 "1" [] []
+                              2: R_PAREN@378..379 ")" [] []
+                          2: R_BRACK@379..380 "]" [] []
+                        1: COLON@380..382 ":" [] [Whitespace(" ")]
+                        2: JS_IDENTIFIER_BINDING@382..384
+                          0: IDENT@382..384 "r" [] [Whitespace(" ")]
+                        3: (empty)
+                    2: R_CURLY@384..385 "}" [] []
+                  3: (empty)
+                3: COMMA@385..387 "," [] [Whitespace(" ")]
+                4: JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY@387..389
+                  0: JS_BOGUS_BINDING@387..389
+                    0: IDENT@387..389 "r" [] [Whitespace(" ")]
+                  1: (empty)
+              2: R_CURLY@389..391 "}" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@391..395
+              0: EQ@391..393 "=" [] [Whitespace(" ")]
+              1: JS_OBJECT_EXPRESSION@393..395
+                0: L_CURLY@393..394 "{" [] []
+                1: JS_OBJECT_MEMBER_LIST@394..394
+                2: R_CURLY@394..395 "}" [] []
+      1: SEMICOLON@395..396 ";" [] []
+  4: EOF@396..397 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+duplicate_bindings_nested_declarations.js:2:34 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+    1 │ let [a = (() => { let a; })()] = [];
+  > 2 │ let [b = function () { var c; }, b] = [];
+      │                                  ^
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  
+  i a second declaration of `b` is not allowed
+  
+    1 │ let [a = (() => { let a; })()] = [];
+  > 2 │ let [b = function () { var c; }, b] = [];
+      │                                  ^
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  
+  i `b` is first declared here
+  
+    1 │ let [a = (() => { let a; })()] = [];
+  > 2 │ let [b = function () { var c; }, b] = [];
+      │      ^
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  
+duplicate_bindings_nested_declarations.js:3:33 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                                 ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+  i a second declaration of `e` is not allowed
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                                 ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+  i `e` is first declared here
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                              ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+duplicate_bindings_nested_declarations.js:3:46 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `const` declaration may not have duplicates
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                                              ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+  i a second declaration of `f` is not allowed
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                                              ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+  i `f` is first declared here
+  
+    1 │ let [a = (() => { let a; })()] = [];
+    2 │ let [b = function () { var c; }, b] = [];
+  > 3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+      │                                       ^
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  
+duplicate_bindings_nested_declarations.js:4:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+    2 │ let [b = function () { var c; }, b] = [];
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+  > 4 │ let g = 1, g = 2;
+      │            ^
+    5 │ import { h, h } from "x";
+    6 │ let [i = (() => { let j; })(), i] = [];
+  
+  i a second declaration of `g` is not allowed
+  
+    2 │ let [b = function () { var c; }, b] = [];
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+  > 4 │ let g = 1, g = 2;
+      │            ^
+    5 │ import { h, h } from "x";
+    6 │ let [i = (() => { let j; })(), i] = [];
+  
+  i `g` is first declared here
+  
+    2 │ let [b = function () { var c; }, b] = [];
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+  > 4 │ let g = 1, g = 2;
+      │     ^
+    5 │ import { h, h } from "x";
+    6 │ let [i = (() => { let j; })(), i] = [];
+  
+duplicate_bindings_nested_declarations.js:5:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `import` declaration may not have duplicates
+  
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  > 5 │ import { h, h } from "x";
+      │             ^
+    6 │ let [i = (() => { let j; })(), i] = [];
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+  
+  i a second declaration of `h` is not allowed
+  
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  > 5 │ import { h, h } from "x";
+      │             ^
+    6 │ let [i = (() => { let j; })(), i] = [];
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+  
+  i `h` is first declared here
+  
+    3 │ const d = () => { let d; let e, e; }, f = 1, f = 2;
+    4 │ let g = 1, g = 2;
+  > 5 │ import { h, h } from "x";
+      │          ^
+    6 │ let [i = (() => { let j; })(), i] = [];
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+  
+duplicate_bindings_nested_declarations.js:6:32 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  > 6 │ let [i = (() => { let j; })(), i] = [];
+      │                                ^
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+    8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+  
+  i a second declaration of `i` is not allowed
+  
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  > 6 │ let [i = (() => { let j; })(), i] = [];
+      │                                ^
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+    8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+  
+  i `i` is first declared here
+  
+    4 │ let g = 1, g = 2;
+    5 │ import { h, h } from "x";
+  > 6 │ let [i = (() => { let j; })(), i] = [];
+      │      ^
+    7 │ let [k = (k) => k, l = function (l) {}] = [];
+    8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+  
+duplicate_bindings_nested_declarations.js:8:37 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `const` declaration may not have duplicates
+  
+     6 │ let [i = (() => { let j; })(), i] = [];
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+   > 8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+       │                                     ^
+     9 │ { using o = null, o = null; }
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+  
+  i a second declaration of `n` is not allowed
+  
+     6 │ let [i = (() => { let j; })(), i] = [];
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+   > 8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+       │                                     ^
+     9 │ { using o = null, o = null; }
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+  
+  i `n` is first declared here
+  
+     6 │ let [i = (() => { let j; })(), i] = [];
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+   > 8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+       │                ^
+     9 │ { using o = null, o = null; }
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+  
+duplicate_bindings_nested_declarations.js:9:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `using` declaration may not have duplicates
+  
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+   > 9 │ { using o = null, o = null; }
+       │                   ^
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+    11 │ 
+  
+  i a second declaration of `o` is not allowed
+  
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+   > 9 │ { using o = null, o = null; }
+       │                   ^
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+    11 │ 
+  
+  i `o` is first declared here
+  
+     7 │ let [k = (k) => k, l = function (l) {}] = [];
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+   > 9 │ { using o = null, o = null; }
+       │         ^
+    10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+    11 │ 
+  
+duplicate_bindings_nested_declarations.js:10:54 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+     9 │ { using o = null, o = null; }
+  > 10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+       │                                                      ^
+    11 │ 
+  
+  i a second declaration of `r` is not allowed
+  
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+     9 │ { using o = null, o = null; }
+  > 10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+       │                                                      ^
+    11 │ 
+  
+  i `r` is first declared here
+  
+     8 │ const m = 1, { n = (m) => m } = {}, n = 2;
+     9 │ { using o = null, o = null; }
+  > 10 │ let { [((p) => p)(1)]: p, q: { [((r) => r)(1)]: r }, r } = {};
+       │                                                 ^
+    11 │ 
+  
+```

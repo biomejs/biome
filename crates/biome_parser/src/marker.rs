@@ -311,6 +311,66 @@ impl CompletedMarker {
         new_pos.old_start(self.old_start_pos())
     }
 
+    /// Returns the events between this node's start and finish events: its tokens and the
+    /// children it started itself. Children that this node was created around with
+    /// [CompletedMarker::precede] come before its start event and aren't included.
+    pub fn own_events<'p, P>(&self, p: &'p P) -> &'p [Event<P::Kind>]
+    where
+        P: Parser,
+    {
+        &p.context().events[self.start_pos() as usize + 1..self.finish_pos() as usize]
+    }
+
+    /// Returns this node's only child, when this node was created around that child with
+    /// [CompletedMarker::precede] and contains nothing else.
+    pub fn preceded_child<P>(&self, p: &P) -> Option<Self>
+    where
+        P: Parser,
+    {
+        let start = self.start_pos();
+        let child_start = self.old_start_pos();
+        let events = &p.context().events;
+
+        // The child finished right before this node started, and this node finishes right away.
+        let only_child = child_start < start
+            && self.finish_pos() == start + 1
+            && matches!(
+                events[start as usize],
+                Event::Start {
+                    forward_parent: None,
+                    ..
+                }
+            )
+            && matches!(
+                events[child_start as usize],
+                Event::Start {
+                    forward_parent: Some(distance),
+                    ..
+                } if child_start + distance.get() == start
+            )
+            && finishes_last(&events[child_start as usize..start as usize]);
+
+        only_child.then(|| Self::new(child_start, start - 1, self.offset()))
+    }
+
+    /// Replaces this node with its only child and returns the child. Returns `None` and
+    /// changes nothing unless [CompletedMarker::preceded_child] finds the child.
+    pub fn replace_with_preceded_child<P>(self, p: &mut P) -> Option<Self>
+    where
+        P: Parser,
+    {
+        let child = self.preceded_child(p)?;
+        let events = &mut p.context_mut().events;
+
+        if let Event::Start { forward_parent, .. } = &mut events[child.start_pos() as usize] {
+            *forward_parent = None;
+        }
+        events[self.start_pos() as usize] = Event::tombstone();
+        events[self.finish_pos() as usize] = Event::tombstone();
+
+        Some(child)
+    }
+
     /// Undo this completion and turns into a `Marker`
     pub fn undo_completion<P>(self, p: &mut P) -> Marker
     where
@@ -355,6 +415,27 @@ impl fmt::Debug for CompletedMarker {
             .field("finish_pos", &self.finish_pos())
             .finish()
     }
+}
+
+/// Returns whether the node that starts at the first of `events` finishes at the last of them.
+fn finishes_last<K: SyntaxKind>(events: &[Event<K>]) -> bool {
+    let mut depth = 0usize;
+    for (position, event) in events.iter().enumerate() {
+        match event {
+            Event::Start { kind, .. } if *kind != K::TOMBSTONE => depth += 1,
+            Event::Finish => {
+                let Some(remaining) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = remaining;
+                if depth == 0 {
+                    return position == events.len() - 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -422,6 +503,51 @@ mod tests {
         assert_eq!(marker.pos(), u32::MAX);
         assert_eq!(marker.child_idx(), None);
         marker.defuse();
+    }
+
+    #[test]
+    fn finishes_last_rejects_a_sibling_after_the_node() {
+        use biome_rowan::raw_language::RawLanguageKind::{
+            LITERAL_EXPRESSION, NUMBER_TOKEN, TOMBSTONE,
+        };
+
+        let start = || Event::Start {
+            kind: LITERAL_EXPRESSION,
+            forward_parent: None,
+        };
+        let token = || Event::Token {
+            kind: NUMBER_TOKEN,
+            end: TextSize::from(1),
+        };
+
+        // A node with a nested child and an abandoned marker.
+        let node = [
+            start(),
+            Event::tombstone(),
+            start(),
+            token(),
+            Event::Finish,
+            Event::Finish,
+        ];
+        assert!(finishes_last(&node));
+
+        // The node, then a sibling that finishes last.
+        let node_then_sibling = [
+            start(),
+            token(),
+            Event::Finish,
+            start(),
+            token(),
+            Event::Finish,
+        ];
+        assert!(!finishes_last(&node_then_sibling));
+
+        assert!(
+            !finishes_last::<biome_rowan::raw_language::RawLanguageKind>(&[Event::Start {
+                kind: TOMBSTONE,
+                forward_parent: None,
+            }])
+        );
     }
 
     #[test]
