@@ -10,14 +10,17 @@ impl FormatRule<JsxAttributeList> for FormatJsxAttributeList {
     type Context = JsFormatContext;
 
     fn fmt(&self, node: &JsxAttributeList, f: &mut JsFormatter) -> FormatResult<()> {
-        let line_break = if f.options().attribute_position() == AttributePosition::Multiline {
-            hard_line_break()
+        // A blank line between two attributes is kept and breaks the tag.
+        let mut join = if f.options().attribute_position() == AttributePosition::Multiline {
+            f.join_nodes_with_hardline()
         } else {
-            soft_line_break_or_space()
+            f.join_nodes_with_soft_line()
         };
 
-        f.join_with(&line_break)
-            .entries(node.iter().formatted())
-            .finish()
+        for attribute in node {
+            join.entry(attribute.syntax(), &attribute.format());
+        }
+
+        join.finish()
     }
 }
