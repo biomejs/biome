@@ -3,8 +3,11 @@ use crate::prelude::*;
 use crate::utils::format_node_without_comments::{
     FormatAnyJsExpressionWithoutComments, formats_own_dangling_comments,
 };
+use crate::verbatim::{SuppressedParentheses, format_suppressed_node_skip_comments};
 use biome_formatter::write;
-use biome_js_syntax::{JsxSpreadAttribute, JsxSpreadAttributeFields};
+use biome_js_syntax::{
+    AnyJsExpression, JsSyntaxToken, JsxSpreadAttribute, JsxSpreadAttributeFields,
+};
 
 #[derive(Debug, Clone, Default)]
 pub struct FormatJsxSpreadAttribute;
@@ -18,49 +21,72 @@ impl FormatNodeRule<JsxSpreadAttribute> for FormatJsxSpreadAttribute {
             r_curly_token,
         } = node.as_fields();
 
-        let argument = argument?;
+        write!(
+            f,
+            [FormatJsxSpread {
+                l_curly_token: l_curly_token?,
+                dotdotdot_token: dotdotdot_token?,
+                argument: argument?,
+                r_curly_token: r_curly_token?,
+            }]
+        )
+    }
+}
+
+/// Formats the `{...argument}` of a JSX spread attribute or spread child. The comments of the
+/// argument print before the `...`.
+pub(crate) struct FormatJsxSpread {
+    pub(crate) l_curly_token: JsSyntaxToken,
+    pub(crate) dotdotdot_token: JsSyntaxToken,
+    pub(crate) argument: AnyJsExpression,
+    pub(crate) r_curly_token: JsSyntaxToken,
+}
+
+impl Format<JsFormatContext> for FormatJsxSpread {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let Self {
+            l_curly_token,
+            dotdotdot_token,
+            argument,
+            r_curly_token,
+        } = self;
         let delimiter_spacing = f.options().delimiter_spacing().value();
 
         let format_inner = format_with(|f| {
+            write!(
+                f,
+                [
+                    format_leading_comments(argument.syntax()),
+                    dotdotdot_token.format(),
+                ]
+            )?;
             if f.comments().is_suppressed(argument.syntax()) {
                 write!(
                     f,
-                    [
-                        dotdotdot_token.format(),
-                        argument.format(),
-                        line_suffix_boundary()
-                    ]
-                )
-            } else {
-                write!(
-                    f,
-                    [
-                        format_leading_comments(argument.syntax()),
-                        dotdotdot_token.format(),
-                    ]
+                    [format_suppressed_node_skip_comments(argument.syntax())
+                        .with_parentheses(SuppressedParentheses::Source)]
                 )?;
-                FormatAnyJsExpressionWithoutComments.fmt(&argument, f)?;
-                if !formats_own_dangling_comments(&argument) {
+            } else {
+                FormatAnyJsExpressionWithoutComments.fmt(argument, f)?;
+                if !formats_own_dangling_comments(argument) {
                     write!(
                         f,
                         [format_dangling_comments(argument.syntax()).with_soft_block_indent()]
                     )?;
                 }
-                write!(
-                    f,
-                    [
-                        format_trailing_comments(argument.syntax()),
-                        line_suffix_boundary()
-                    ]
-                )
             }
+            write!(
+                f,
+                [
+                    format_trailing_comments(argument.syntax()),
+                    line_suffix_boundary()
+                ]
+            )
         });
 
         write!(f, [l_curly_token.format()])?;
 
-        if f.comments().has_comments(argument.syntax())
-            && !f.comments().is_suppressed(argument.syntax())
-        {
+        if f.comments().has_comments(argument.syntax()) {
             if delimiter_spacing {
                 // With delimiter spacing, try to fit on one line with spaces
                 write!(
@@ -71,7 +97,6 @@ impl FormatNodeRule<JsxSpreadAttribute> for FormatJsxSpreadAttribute {
                     ))]
                 )?;
             } else {
-                // Without delimiter spacing, always break to multiple lines
                 write!(f, [soft_block_indent(&format_inner)])?;
             }
         } else if delimiter_spacing {
