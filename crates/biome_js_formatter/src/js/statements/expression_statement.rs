@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::utils::FormatStatementSemicolon;
+use crate::utils::{FormatSemicolon, FormatStatementSemicolon};
 use crate::verbatim::{SuppressedNodeParentheses, SuppressedParentheses, format_suppressed_node};
 
 use biome_formatter::{CstFormatContext, FormatContext, write};
@@ -9,7 +9,7 @@ use biome_js_syntax::{
     AnyJsAssignment, AnyJsAssignmentPattern, AnyJsExpression, AnyJsLiteralExpression,
     JsExpressionStatement, JsExpressionStatementFields, JsScript, JsSyntaxKind, JsUnaryOperator,
 };
-use biome_rowan::{AstNode, AstNodeList, SyntaxNodeOptionExt};
+use biome_rowan::{AstNode, AstNodeList, SyntaxNodeOptionExt, SyntaxResult};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsExpressionStatement;
@@ -55,6 +55,10 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
                 Some(semicolon_token) => write!(f, [format_removed(semicolon_token)])?,
                 None => {}
             }
+        } else if is_let_identifier(&expression) {
+            // In a statement list, `let` followed by a line break and a binding name is a
+            // declaration. The semicolon keeps `let;\nfoo` from becoming `let foo`.
+            write!(f, [FormatSemicolon::new(semicolon_token.as_ref())])?;
         } else {
             write!(f, [FormatStatementSemicolon::new(semicolon_token.as_ref())])?;
         }
@@ -146,6 +150,18 @@ fn suppressed_expression_starts_with_asi_hazard(
 
 fn is_asi_hazard(first_char: Option<char>) -> bool {
     first_char.is_some_and(|char| matches!(char, '[' | '(' | '`' | '+' | '-' | '/' | '<' | ':'))
+}
+
+/// Returns `true` if `expression` is the identifier `let`, which a script can use as a name.
+fn is_let_identifier(expression: &SyntaxResult<AnyJsExpression>) -> bool {
+    matches!(
+        expression,
+        Ok(AnyJsExpression::JsIdentifierExpression(identifier))
+            if identifier
+                .name()
+                .and_then(|name| name.value_token())
+                .is_ok_and(|token| token.text_trimmed() == "let")
+    )
 }
 
 /// Returns `true` if the statement is the only content of a Vue event handler,
