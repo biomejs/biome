@@ -80,13 +80,16 @@ mod tests {
             JsInExpression
         );
 
+        assert_needs_parentheses!("for (function () { (a in b) }();;);", JsInExpression);
+        assert_needs_parentheses!("for (var a = () => { (b in c) };;);", JsInExpression);
+
         assert_not_needs_parentheses!("for (;a in b;);", JsInExpression);
         assert_not_needs_parentheses!("for (;;a in b);", JsInExpression);
         assert_not_needs_parentheses!(
-            r#"
-        for (function () { a in b }();;);
-        "#,
-            JsInExpression
+            "for (var a = (b in c) in d);",
+            JsInExpression,
+            JsFileSource::js_script()
         );
+        assert_not_needs_parentheses!("for (a in b in c);", JsInExpression);
     }
 }
