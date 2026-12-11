@@ -15,11 +15,11 @@ use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType, JsArrayHole,
-    JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement, JsCallArguments,
-    JsCatchClause, JsEmptyStatement, JsExpressionStatement, JsFinallyClause, JsForStatement,
-    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsLanguage,
-    JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
+    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
+    JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
+    JsCallArguments, JsCatchClause, JsEmptyStatement, JsExpressionStatement, JsFinallyClause,
+    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement,
+    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
     JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator,
     JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment, JsxText, TsAsExpression,
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
@@ -1786,13 +1786,14 @@ fn handle_type_cast_expression_comment(
             if reference.syntax().text_trimmed() == "const");
     match (comment.kind(), is_const) {
         (CommentKind::Block, true) => {
-            // The outermost node that ends with `const` is where the comment lands when
+            // The outermost expression that ends with `const` is where the comment lands when
             // formatted again.
             let last_token = enclosing.last_token();
             let target = enclosing
                 .ancestors()
-                .take_while(|node| node.last_token() == last_token)
-                .filter(|node| !node.kind().is_list())
+                .take_while(|node| {
+                    node.last_token() == last_token && AnyJsExpression::can_cast(node.kind())
+                })
                 .last()
                 .unwrap_or_else(|| enclosing.clone());
             CommentPlacement::trailing(target, comment)
