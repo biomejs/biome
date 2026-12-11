@@ -1,0 +1,329 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidAsi.js
+---
+# Input
+```js
+// should generate diagnostics
+"use strict"
+Object.assign({}, afterDirective)
+
+const f = (x) => x
+const result = f
+Object.assign({}, { a: 1 });
+
+const fn = function () {}
+globalThis.Object.assign({}, afterFunctionExpression)
+
+foo
+// comment
+Object.assign({}, afterComment)
+
+foo
+Object.assign({}, memberObject).bar()
+
+foo
+Object.assign({}, sequence), 2
+
+if (cond) foo
+Object.assign({}, afterUnbracedIf)
+
+function nested() {
+	foo
+	Object.assign({}, insideFunction)
+}
+
+foo
+Object.assign({}, trailingComment) // comment
+
+foo /* multiline
+*/ Object.assign({}, afterMultilineComment)
+
+switch (value) {
+	case 1:
+		foo
+		Object.assign({}, insideCase)
+}
+
+```
+
+# Diagnostics
+```
+invalidAsi.js:3:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    1 │ // should generate diagnostics
+    2 │ "use strict"
+  > 3 │ Object.assign({}, afterDirective)
+      │ ^^^^^^^^^^^^^
+    4 │ 
+    5 │ const f = (x) => x
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     1  1 │   // should generate diagnostics
+     2  2 │   "use strict"
+     3    │ - Object.assign({},·afterDirective)
+        3 │ + ;({...afterDirective,})
+     4  4 │   
+     5  5 │   const f = (x) => x
+  
+
+```
+
+```
+invalidAsi.js:7:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    5 │ const f = (x) => x
+    6 │ const result = f
+  > 7 │ Object.assign({}, { a: 1 });
+      │ ^^^^^^^^^^^^^
+    8 │ 
+    9 │ const fn = function () {}
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     5  5 │   const f = (x) => x
+     6  6 │   const result = f
+     7    │ - Object.assign({},·{·a:·1·});
+        7 │ + ;({a:·1·,});
+     8  8 │   
+     9  9 │   const fn = function () {}
+  
+
+```
+
+```
+invalidAsi.js:10:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+     9 │ const fn = function () {}
+  > 10 │ globalThis.Object.assign({}, afterFunctionExpression)
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ 
+    12 │ foo
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     8  8 │   
+     9  9 │   const fn = function () {}
+    10    │ - globalThis.Object.assign({},·afterFunctionExpression)
+       10 │ + ;({...afterFunctionExpression,})
+    11 11 │   
+    12 12 │   foo
+  
+
+```
+
+```
+invalidAsi.js:14:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    12 │ foo
+    13 │ // comment
+  > 14 │ Object.assign({}, afterComment)
+       │ ^^^^^^^^^^^^^
+    15 │ 
+    16 │ foo
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    12 12 │   foo
+    13 13 │   // comment
+    14    │ - Object.assign({},·afterComment)
+       14 │ + ;({...afterComment,})
+    15 15 │   
+    16 16 │   foo
+  
+
+```
+
+```
+invalidAsi.js:17:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    16 │ foo
+  > 17 │ Object.assign({}, memberObject).bar()
+       │ ^^^^^^^^^^^^^
+    18 │ 
+    19 │ foo
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    15 15 │   
+    16 16 │   foo
+    17    │ - Object.assign({},·memberObject).bar()
+       17 │ + ;({...memberObject,}).bar()
+    18 18 │   
+    19 19 │   foo
+  
+
+```
+
+```
+invalidAsi.js:20:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    19 │ foo
+  > 20 │ Object.assign({}, sequence), 2
+       │ ^^^^^^^^^^^^^
+    21 │ 
+    22 │ if (cond) foo
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    18 18 │   
+    19 19 │   foo
+    20    │ - Object.assign({},·sequence),·2
+       20 │ + ;({...sequence,}),·2
+    21 21 │   
+    22 22 │   if (cond) foo
+  
+
+```
+
+```
+invalidAsi.js:23:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    22 │ if (cond) foo
+  > 23 │ Object.assign({}, afterUnbracedIf)
+       │ ^^^^^^^^^^^^^
+    24 │ 
+    25 │ function nested() {
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    21 21 │   
+    22 22 │   if (cond) foo
+    23    │ - Object.assign({},·afterUnbracedIf)
+       23 │ + ;({...afterUnbracedIf,})
+    24 24 │   
+    25 25 │   function nested() {
+  
+
+```
+
+```
+invalidAsi.js:27:2 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    25 │ function nested() {
+    26 │ 	foo
+  > 27 │ 	Object.assign({}, insideFunction)
+       │ 	^^^^^^^^^^^^^
+    28 │ }
+    29 │ 
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    25 25 │   function nested() {
+    26 26 │     foo
+    27    │ - → Object.assign({},·insideFunction)
+       27 │ + → ;({...insideFunction,})
+    28 28 │   }
+    29 29 │   
+  
+
+```
+
+```
+invalidAsi.js:31:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    30 │ foo
+  > 31 │ Object.assign({}, trailingComment) // comment
+       │ ^^^^^^^^^^^^^
+    32 │ 
+    33 │ foo /* multiline
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    29 29 │   
+    30 30 │   foo
+    31    │ - Object.assign({},·trailingComment)·//·comment
+       31 │ + ;({...trailingComment,})·//·comment
+    32 32 │   
+    33 33 │   foo /* multiline
+  
+
+```
+
+```
+invalidAsi.js:34:4 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    33 │ foo /* multiline
+  > 34 │ */ Object.assign({}, afterMultilineComment)
+       │    ^^^^^^^^^^^^^
+    35 │ 
+    36 │ switch (value) {
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    32 32 │   
+    33 33 │   foo /* multiline
+    34    │ - */·Object.assign({},·afterMultilineComment)
+       34 │ + */·;({...afterMultilineComment,})
+    35 35 │   
+    36 36 │   switch (value) {
+  
+
+```
+
+```
+invalidAsi.js:39:3 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    37 │ 	case 1:
+    38 │ 		foo
+  > 39 │ 		Object.assign({}, insideCase)
+       │ 		^^^^^^^^^^^^^
+    40 │ }
+    41 │ 
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    37 37 │     case 1:
+    38 38 │       foo
+    39    │ - → → Object.assign({},·insideCase)
+       39 │ + → → ;({...insideCase,})
+    40 40 │   }
+    41 41 │   
+  
+
+```
