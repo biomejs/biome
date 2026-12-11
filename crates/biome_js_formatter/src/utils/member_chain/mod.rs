@@ -307,14 +307,12 @@ impl MemberChain {
         Ok(has_empty_line_inside_tail || self.has_empty_line_after_call())
     }
 
-    /// Returns `true` if an empty line separates a call from the next group. The chain
-    /// then breaks to keep the empty line.
+    /// Returns `true` if an empty line separates a call on a member or call, as in
+    /// `a.b()` or `a()()`, from the next group. The chain then breaks to keep the empty line.
     fn has_empty_line_after_call(&self) -> bool {
         let mut previous = self.head.members().last();
         for group in self.tail.iter() {
-            if group.needs_empty_line_before()
-                && previous.is_some_and(ChainMember::is_call_expression)
-            {
+            if group.needs_empty_line_before() && previous.is_some_and(is_call_on_member_or_call) {
                 return true;
             }
             previous = group.members().last();
@@ -564,6 +562,18 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
     }
 
     groups_builder.finish()
+}
+
+fn is_call_on_member_or_call(member: &ChainMember) -> bool {
+    let ChainMember::CallExpression { expression, .. } = member else {
+        return false;
+    };
+    matches!(
+        expression.callee(),
+        Ok(AnyJsExpression::JsStaticMemberExpression(_)
+            | AnyJsExpression::JsComputedMemberExpression(_)
+            | AnyJsExpression::JsCallExpression(_))
+    )
 }
 
 fn is_computed_array_member_access(member: &ChainMember) -> bool {

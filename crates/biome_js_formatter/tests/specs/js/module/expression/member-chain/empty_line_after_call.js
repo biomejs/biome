@@ -27,3 +27,27 @@ const x = this.fetch("/foo")
 foo(Object.entries(obj)
 
   .forEach((e) => console.log(e)));
+foo()
+
+  .bar();
+$(el)
+
+.addClass("a");
+const v = $(el)
+
+.addClass("a");
+expect(screen.getByRole("button", { name: "Submit the form now" }))
+
+.toBeInTheDocument();
+(a || b)()
+
+.c();
+foo()()
+
+.bar();
+this.x()
+
+.y();
+foo()
+
+.bar().baz().qux();
