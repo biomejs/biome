@@ -26,6 +26,14 @@ yield;
 let;
 `template`;
 let;
+(a, b);
+let;
+({});
+let;
+await;
+let;
+async () => {};
+let;
 if (a) b;
 { let; }
 if (a) let;
@@ -59,8 +67,8 @@ let;
 bar
 if (a) let
 baz
-let;
-[a] = b
+let
+;[a] = b
 let;
 qux
 let;
@@ -72,6 +80,14 @@ let;
 yield
 let
 ;`template`
+let
+;(a, b)
+let
+;({})
+let
+;(await)
+let
+;async () => {}
 let
 if (a) b
 {
