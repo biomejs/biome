@@ -1,0 +1,5 @@
+outer:
+    untouched:    1
+    inner:
+        <<<ROME_RANGE_START>>>key:    [ a,   b ]<<<ROME_RANGE_END>>>
+    other:    2

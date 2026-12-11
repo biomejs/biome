@@ -7815,6 +7815,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnknownAtRuleDescriptorConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnknownAtRuleDescriptorOptions" }
+			]
+		},
+		"NoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoUnknownAtRulesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10756,6 +10766,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noUnknownAtRuleDescriptor": {
+					"description": "Disallow unknown descriptors in at-rules.\nSee https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnknownAtRuleDescriptorConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noUnmodifiedLoopCondition": {
 					"description": "Disallow loop conditions whose variables are never modified in the loop.\nSee https://biomejs.dev/linter/rules/no-unmodified-loop-condition",
 					"anyOf": [
@@ -13359,6 +13376,7 @@
 				"biomePlugin": { "$ref": "#/$defs/RuleDomainValue" },
 				"convex": { "$ref": "#/$defs/RuleDomainValue" },
 				"drizzle": { "$ref": "#/$defs/RuleDomainValue" },
+				"github": { "$ref": "#/$defs/RuleDomainValue" },
 				"next": { "$ref": "#/$defs/RuleDomainValue" },
 				"playwright": { "$ref": "#/$defs/RuleDomainValue" },
 				"project": { "$ref": "#/$defs/RuleDomainValue" },
@@ -17354,6 +17372,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUninvokedArrayCallbackOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnknownAtRuleDescriptorOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

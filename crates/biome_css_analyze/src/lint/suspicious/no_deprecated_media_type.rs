@@ -93,10 +93,8 @@ impl Rule for NoDeprecatedMediaType {
             }
         }
 
-        // FIXME: Optimize to avoid allocation
-        let media_type = media_type.to_ascii_lowercase_cow();
         if DEPRECATED_MEDIA_TYPES
-            .binary_search(&media_type.as_ref())
+            .binary_search_by(|item| item.cmp_ignore_ascii_case(media_type))
             .is_ok()
         {
             return Some(());

@@ -8632,3 +8632,187 @@ export const reportArguments = defineRule({
         assert_eq!(diagnostic.location().span, Some(range));
     }
 }
+
+mod scan_progress {
+    use super::*;
+    use crate::{ScanProgress, ScanWait};
+
+    const TIMEOUT: Duration = Duration::from_secs(5);
+
+    fn project_with_files() -> (LocalWorkspace, ProjectKey) {
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/package.json"), "{}");
+        for name in ["a", "b", "c"] {
+            fs.insert(
+                Utf8PathBuf::from(format!("/project/{name}.js")),
+                "statement();",
+            );
+        }
+        setup_workspace_and_open_project(fs, "/project")
+    }
+
+    fn scan_params(project_key: ProjectKey) -> ScanProjectParams {
+        ScanProjectParams {
+            project_key,
+            watch: false,
+            force: true,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+        }
+    }
+
+    /// Runs a scan on another thread, and calls `while_paused` once the scan
+    /// has paused while it indexes its first file.
+    fn while_scan_is_paused<T>(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        while_paused: impl FnOnce() -> T,
+    ) -> T {
+        let test_state = &workspace.server.scanner_test_state;
+        test_state
+            .pause_file_settings_read
+            .store(true, Ordering::Release);
+        std::thread::scope(|scope| {
+            let scan = scope.spawn(|| workspace.scan_project(scan_params(project_key)));
+            assert!(
+                wait_until(TIMEOUT, || {
+                    test_state
+                        .file_settings_read_attempts
+                        .load(Ordering::Acquire)
+                        >= 1
+                }),
+                "the scan did not reach file indexing"
+            );
+            let result = while_paused();
+            test_state
+                .pause_file_settings_read
+                .store(false, Ordering::Release);
+            scan.join().unwrap().unwrap();
+            result
+        })
+    }
+
+    #[test]
+    fn running_scan_is_visible_until_it_ends() {
+        let (workspace, project_key) = project_with_files();
+
+        let progress = while_scan_is_paused(&workspace, project_key, || {
+            workspace.scan_progress(project_key)
+        });
+
+        assert!(progress.is_some_and(|progress| progress.running));
+        assert!(
+            workspace
+                .scan_progress(project_key)
+                .is_some_and(|progress| !progress.running)
+        );
+    }
+
+    #[test]
+    fn running_state_is_cleared_when_a_scan_fails() {
+        let (workspace, project_key) = project_with_files();
+        workspace
+            .server
+            .scanner_test_state
+            .cancel_first_scan_attempt
+            .store(true, Ordering::Release);
+
+        let result = salsa::Cancelled::catch(AssertUnwindSafe(|| {
+            workspace.scan_project(scan_params(project_key))
+        }));
+
+        assert!(result.is_err());
+        assert!(
+            workspace
+                .scan_progress(project_key)
+                .is_some_and(|progress| !progress.running)
+        );
+    }
+
+    #[test]
+    fn scan_of_a_closed_project_leaves_no_progress() {
+        let (workspace, project_key) = project_with_files();
+        workspace
+            .close_project(CloseProjectParams { project_key })
+            .unwrap();
+
+        let result = workspace.scan_project(scan_params(project_key));
+
+        assert!(result.is_err());
+        assert_eq!(workspace.scan_progress(project_key), None);
+    }
+
+    #[test]
+    fn counts_grow_during_a_scan_and_are_final_when_it_ends() {
+        let (workspace, project_key) = project_with_files();
+
+        let during = while_scan_is_paused(&workspace, project_key, || {
+            workspace.scan_progress(project_key)
+        })
+        .unwrap();
+        let after = workspace.scan_progress(project_key).unwrap();
+
+        assert!(during.found > 0);
+        assert!(during.indexed < during.found);
+        assert_eq!(
+            after,
+            ScanProgress {
+                running: false,
+                found: 4,
+                indexed: 4,
+            }
+        );
+    }
+
+    #[test]
+    fn waiting_returns_when_the_scan_ends() {
+        let (workspace, project_key) = project_with_files();
+        let test_state = &workspace.server.scanner_test_state;
+        test_state
+            .pause_file_settings_read
+            .store(true, Ordering::Release);
+
+        let (blocked_while_paused, waited) = std::thread::scope(|scope| {
+            let scan = scope.spawn(|| workspace.scan_project(scan_params(project_key)));
+            assert!(wait_until(TIMEOUT, || {
+                test_state
+                    .file_settings_read_attempts
+                    .load(Ordering::Acquire)
+                    >= 1
+            }));
+            let wait = scope.spawn(|| workspace.wait_for_scan(project_key, TIMEOUT));
+            std::thread::sleep(Duration::from_millis(50));
+            let blocked_while_paused = !wait.is_finished();
+            test_state
+                .pause_file_settings_read
+                .store(false, Ordering::Release);
+            scan.join().unwrap().unwrap();
+            (blocked_while_paused, wait.join().unwrap())
+        });
+
+        assert!(blocked_while_paused);
+        assert_eq!(waited, ScanWait::Finished);
+    }
+
+    #[test]
+    fn waiting_returns_when_the_time_limit_passes() {
+        let (workspace, project_key) = project_with_files();
+
+        let waited = while_scan_is_paused(&workspace, project_key, || {
+            workspace.wait_for_scan(project_key, Duration::from_millis(10))
+        });
+
+        assert_eq!(waited, ScanWait::TimedOut);
+    }
+
+    #[test]
+    fn waiting_without_a_running_scan_returns_at_once() {
+        let (workspace, project_key) = project_with_files();
+
+        let start = Instant::now();
+        let waited = workspace.wait_for_scan(project_key, TIMEOUT);
+
+        assert_eq!(waited, ScanWait::NotRunning);
+        assert!(start.elapsed() < TIMEOUT);
+    }
+}

@@ -16,6 +16,8 @@ pub mod function_return;
 pub mod import;
 pub mod indexed_collection;
 pub mod module_exports;
+pub mod property_key;
+pub mod regexp;
 pub mod rename;
 pub mod same_reference;
 #[cfg(test)]

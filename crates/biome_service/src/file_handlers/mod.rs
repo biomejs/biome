@@ -439,29 +439,24 @@ impl<'a> SnippetsIterator<'a> {
 
     /// Excludes host-owned template comments, such as Astro template comments
     /// and comment-only MDX expressions, and MDX JavaScript that spans lines
-    /// inside a block quote from guest analysis, and every
-    /// snippet of a Markdown file whose `markdown.analyzeEmbeds` is disabled. The unfiltered iterator remains available for formatting and
-    /// host suppression extraction.
+    /// inside a block quote from guest analysis. When `analyze_embeds` is
+    /// `false`, it also excludes every snippet except the JavaScript of MDX
+    /// constructs. The unfiltered iterator remains available for formatting
+    /// and host suppression extraction.
     ///
     /// The JavaScript of MDX constructs is analyzed regardless of
-    /// `markdown.analyzeEmbeds`: MDX compiles it into the document's module, so
-    /// its mistakes break the document, unlike the examples in code blocks.
+    /// `analyze_embeds`, because MDX compiles it into the document's module.
+    /// Its mistakes break the document, unlike the examples in code blocks.
     pub(crate) fn for_analysis(
         self,
         host: &'a ParsedOrigin,
         source: DocumentFileSource,
-        settings: &Settings,
-        path: &Utf8Path,
+        analyze_embeds: bool,
         db: &'a WorkspaceDb,
     ) -> impl Iterator<Item = ParsedSnippetOrigin> + 'a {
-        let _ = (settings, path);
-        #[cfg(feature = "md_embeds")]
-        let skips_markdown_snippets = source.to_markdown_file_source().is_some()
-            && !md::analyze_embeds_enabled(settings, path);
         self.filter(move |snippet| {
-            let _ = (host, source, snippet, db);
-            #[cfg(feature = "md_embeds")]
-            if skips_markdown_snippets && !is_mdx_snippet(snippet, db) {
+            let _ = (host, source);
+            if !analyze_embeds && !is_mdx_snippet(snippet, db) {
                 return false;
             }
             #[cfg(feature = "html_embeds")]
@@ -476,6 +471,20 @@ impl<'a> SnippetsIterator<'a> {
             }
             true
         })
+    }
+
+    /// Excludes every snippet except the JavaScript of MDX constructs when
+    /// `format_embeds` is `false`, so the formatter keeps those snippets as
+    /// written.
+    ///
+    /// The JavaScript of MDX constructs is formatted regardless of
+    /// `format_embeds`, because MDX compiles it into the document's module.
+    pub(crate) fn for_formatting(
+        self,
+        format_embeds: bool,
+        db: &'a WorkspaceDb,
+    ) -> impl Iterator<Item = ParsedSnippetOrigin> + 'a {
+        self.filter(move |snippet| format_embeds || is_mdx_snippet(snippet, db))
     }
 
     /// Excludes the snippets whose syntax errors don't stop formatting the
@@ -557,6 +566,9 @@ pub(crate) struct ParseEmbeddedParams<'a, 'settings> {
     pub(crate) file_source: &'a DocumentFileSource,
     pub(crate) settings: &'a SettingsWithEditor<'settings>,
     pub(crate) node_cache: &'a mut NodeCache,
+    /// Whether the formatter, lint rules, or assist actions process the
+    /// snippets of the file. When `false`, a handler can skip parsing them.
+    pub(crate) process_embeds: bool,
 }
 
 pub(crate) type Parse =
@@ -574,7 +586,6 @@ pub struct ParserCapabilities {
 type DebugSyntaxTree = fn(&BiomePath, AnalyzedSource, WorkspaceDb) -> GetSyntaxTreeResult;
 type DebugControlFlow = fn(AnalyzedSource, TextSize, WorkspaceDb) -> String;
 type DebugFormatterIR = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -630,6 +641,9 @@ pub(crate) struct LintParams<'a> {
     pub(crate) diagnostic_level: Severity,
     /// When true, promote assist diagnostics (`assist/*`) to error severity.
     pub(crate) enforce_assist: bool,
+    /// Whether the analysis runs on the snippets of `parsed_source`. The
+    /// JavaScript of MDX constructs is analyzed either way.
+    pub(crate) analyze_embeds: bool,
 }
 
 impl<'a> LintParams<'a> {
@@ -662,6 +676,7 @@ impl<'a> LintParams<'a> {
             max_diagnostics: self.max_diagnostics,
             diagnostic_level: self.diagnostic_level,
             enforce_assist: self.enforce_assist,
+            analyze_embeds: self.analyze_embeds,
         }
     }
 
@@ -700,6 +715,7 @@ impl<'a> LintParams<'a> {
             max_diagnostics: self.max_diagnostics,
             diagnostic_level: self.diagnostic_level,
             enforce_assist: self.enforce_assist,
+            analyze_embeds: self.analyze_embeds,
         }
     }
 
@@ -1335,14 +1351,12 @@ pub struct AnalyzerCapabilities {
 }
 
 type Format = fn(
-    &BiomePath,
     &DocumentFileSource,
     ParsedOrigin,
     &SettingsWithEditor,
     WorkspaceDb,
 ) -> Result<Printed, WorkspaceError>;
 type FormatRange = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -1350,7 +1364,6 @@ type FormatRange = fn(
     WorkspaceDb,
 ) -> Result<Printed, WorkspaceError>;
 type FormatOnType = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -1369,7 +1382,6 @@ pub(crate) fn format_on_type_noop(offset: TextSize) -> Printed {
 }
 
 type FormatEmbedded = fn(
-    &BiomePath,
     &DocumentFileSource,
     ParsedOrigin,
     &SettingsWithEditor,
@@ -1413,6 +1425,56 @@ pub(crate) struct EnabledForPath {
     pub(crate) linter: Option<Enabled>,
     pub(crate) assist: Option<Enabled>,
     pub(crate) search: Option<Enabled>,
+    /// Whether the formatter formats the snippets of a file, such as the
+    /// fenced code blocks of a Markdown file. `None` formats them.
+    pub(crate) embedded_formatter: Option<Enabled>,
+    /// Whether lint rules analyze the snippets of a file. `None` analyzes them.
+    pub(crate) embedded_linter: Option<Enabled>,
+    /// Whether assist actions analyze the snippets of a file. `None` analyzes
+    /// them.
+    pub(crate) embedded_assist: Option<Enabled>,
+}
+
+impl EnabledForPath {
+    /// Whether the formatter formats the snippets of the file at `path`.
+    pub(crate) fn formats_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_formatter
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether lint rules analyze the snippets of the file at `path`.
+    pub(crate) fn lints_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_linter
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether assist actions analyze the snippets of the file at `path`.
+    pub(crate) fn assists_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_assist
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether an analysis of `categories` runs on the snippets of the file at
+    /// `path`. Analyzing a snippet runs every requested category, so the
+    /// snippets are analyzed when any requested category processes them.
+    pub(crate) fn analyzes_embeds(
+        &self,
+        categories: RuleCategories,
+        path: &Utf8Path,
+        settings: &SettingsWithEditor,
+    ) -> bool {
+        (categories.is_lint() && self.lints_embeds(path, settings))
+            || (categories.is_assist() && self.assists_embeds(path, settings))
+    }
+
+    /// Whether the formatter, lint rules, or assist actions process the
+    /// snippets of the file at `path`. Snippets that none of them process
+    /// don't need to be parsed.
+    pub(crate) fn processes_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.formats_embeds(path, settings)
+            || self.lints_embeds(path, settings)
+            || self.assists_embeds(path, settings)
+    }
 }
 
 #[derive(Default)]

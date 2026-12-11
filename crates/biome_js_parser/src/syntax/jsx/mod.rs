@@ -25,31 +25,6 @@ use crate::{JsParser, ParseRecoveryTokenSet, ParsedSyntax, parser::RecoveryResul
 use super::metavariable::{is_at_metavariable, is_nth_at_metavariable, parse_metavariable};
 use super::typescript::parse_ts_type_arguments;
 
-// test jsx jsx_element_on_return
-// function f() {
-//     return <div></div>
-// }
-
-// test jsx jsx_element_on_arrow_function
-// const f = () => <div></div>;
-// const f = () => (<div></div>);
-
-// test jsx jsx_element_as_statements
-// <div />
-
-// test_err js jsx_or_type_assertion
-// // SCRIPT
-// function f() {
-//     let a = <div>a</div>; // JSX
-//     let b = <string>b; // type assertion
-//     let c = <string>b<a>d; // type assertion
-//     let d = <div>a</div>/; // ambiguous: JSX or "type assertion a less than regex /div>/". Probably JSX.
-//     let d = <string>a</string>/;
-// }
-
-// test jsx jsx_equal_content
-// <span></span>;
-// <span>=</span>;
 pub(crate) fn parse_jsx_tag_expression(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![<]) {
         return Absent;
@@ -186,25 +161,6 @@ fn parse_astro_implicit_fragment(p: &mut JsParser) -> ParsedSyntax {
 // <a ...> or <a ... />
 // ^          ^
 
-// test jsx jsx_element_open_close
-// function f() {
-//     return <div></div>
-// }
-
-// test jsx jsx_element_self_close
-// function f() {
-//     return <div />
-// }
-
-// test jsx jsx_closing_token_trivia
-// <closing / /* some comment */ >;
-// <open><
-// /* some comment */ / open>;
-
-// test_err jsx jsx_invalid_text
-// <a> test ></a>;
-// <b> invalid }</b>;
-
 /// Parses a JSX tag (fragment or element)
 ///
 /// `in_expression` must be `true` if this element is a direct child of the `JsxElementExpression` (root of an expression).
@@ -258,17 +214,6 @@ fn parse_any_jsx_opening_tag(p: &mut JsParser, in_expression: bool) -> Option<Op
     p.bump(T![<]);
 
     if p.at(T![>]) {
-        // test jsx jsx_fragments
-        // <></>;
-        // <>abcd</>;
-        // <>   whitespace
-        // </>;
-        // <
-        //   /*comment */
-        //   >
-        //   <
-        //   /
-        // >;
         p.bump_with_context(
             T![>],
             JsLexContext::JsxChild {
@@ -287,25 +232,13 @@ fn parse_any_jsx_opening_tag(p: &mut JsParser, in_expression: bool) -> Option<Op
     // `>` token of the opening element is missing:
     // `<test <inner></test>` The `inner` is it's own element and not the type arguments
     if TypeScript.is_supported(p) {
-        // test tsx tsx_element_generics_type
-        // <NonGeneric />;
-        // <Generic<true> />;
-        // <Generic<true>></Generic>;
         let _ = parse_ts_type_arguments(p, TypeContext::default());
     }
 
     let mut attributes = JsxAttributeList::default();
     attributes.parse_list(p);
 
-    if p.eat(T![/]) {
-        // test_err jsx jsx_self_closing_element_missing_r_angle
-        // <><test / some test followed by<a /></>;
-        expect_jsx_token(p, T![>], !in_expression);
-
-        Some(OpeningElement::SelfClosing(
-            m.complete(p, JSX_SELF_CLOSING_ELEMENT),
-        ))
-    } else if is_at_astro_void_element(p, name.as_ref()) {
+    if p.eat(T![/]) || is_at_astro_void_element(p, name.as_ref()) {
         expect_jsx_token(p, T![>], !in_expression);
 
         Some(OpeningElement::SelfClosing(
@@ -314,8 +247,6 @@ fn parse_any_jsx_opening_tag(p: &mut JsParser, in_expression: bool) -> Option<Op
     } else {
         let raw_text = astro_raw_text_element(p, name.as_ref(), attributes.saw_astro_is_raw);
 
-        // test_err jsx jsx_opening_element_missing_r_angle
-        // <><test <inner> some content</inner></test></>
         match raw_text {
             Some(element) => expect_jsx_raw_text_token(p, T![>], element),
             None => expect_jsx_token(p, T![>], true),
@@ -365,9 +296,6 @@ fn expect_closing_fragment(
     p.expect(T![<]);
     p.expect(T![/]);
 
-    // test_err jsx jsx_missing_closing_fragment
-    // <>test</test>;
-    // <>test<inner> some text</inner>;
     if let Present(name) = parse_jsx_any_element_name(p) {
         p.error(
             p.err_builder(
@@ -379,8 +307,6 @@ fn expect_closing_fragment(
         );
     }
 
-    // test_err jsx jsx_fragment_closing_missing_r_angle
-    // <div><>test</ 5 more content</div>
     expect_jsx_token(p, T![>], !in_expression);
 
     m.complete(p, JSX_CLOSING_FRAGMENT)
@@ -399,11 +325,6 @@ fn expect_closing_element(
 
     let name_marker = parse_jsx_any_element_name(p);
 
-    // test_err jsx jsx_closing_element_mismatch
-    // <test></>;
-    // <test></text>;
-    // <some><nested></some></nested>;
-    // <><5></test></>;
     if let Some(opening_name_marker) = opening_name_marker {
         let opening_name = opening_name_marker.text(p);
 
@@ -446,8 +367,6 @@ fn expect_closing_element(
         }
     }
 
-    // test_err jsx jsx_closing_missing_r_angle
-    // <><test>abcd</test more content follows here</>
     expect_jsx_token(p, T![>], !in_expression);
 
     m.complete(p, JSX_CLOSING_ELEMENT)
@@ -486,25 +405,9 @@ impl ParseNodeList for JsxChildrenList {
 
     fn parse_element(&mut self, p: &mut JsParser) -> ParsedSyntax {
         match p.cur() {
-            // test jsx jsx_element_children
-            // <a>
-            //     <b>
-            //        <d></d>
-            //        <e></e>
-            //     </b>
-            //     <c></c>
-            // </a>
             T![<] => parse_any_jsx_tag(p, false),
             T!['{'] => parse_jsx_expression_child(p),
             JsSyntaxKind::GRIT_METAVARIABLE => parse_metavariable(p),
-            // test jsx jsx_text
-            // <a>test</a>;
-            // <a>   whitespace handling </a>;
-            // <a> multi
-            //    line
-            //          node
-            // </a>;
-            // <test>\u3333</test> // no error for invalid unicode escape
             JsSyntaxKind::JSX_TEXT_LITERAL => {
                 let m = p.start();
                 if Astro.is_supported(p) {
@@ -566,31 +469,14 @@ fn parse_jsx_expression_child(p: &mut JsParser) -> ParsedSyntax {
         skip_astro_html_comments(p);
     }
 
-    // test jsx jsx_children_spread
-    // <div>{...a}</div>;
-    // <div>{...a}After</div>;
     let is_spread = p.eat(T![...]);
 
     let expr = parse_jsx_assignment_expression(p, is_spread);
 
     if is_spread {
-        // test_err jsx jsx_spread_no_expression
-        // <test>{...}</test>
         expr.or_add_diagnostic(p, expected_expression);
     }
 
-    // test jsx jsx_children_expression_then_text
-    // <test>
-    //     {/* comment */}
-    //      some
-    //      text
-    // </test>
-
-    // test_err jsx jsx_children_expression_missing_r_curly
-    // <test>
-    //   { 5 + 3
-    //   some text
-    // </test>
     expect_jsx_token(p, T!['}'], true);
 
     let kind = if is_spread {
@@ -602,14 +488,6 @@ fn parse_jsx_expression_child(p: &mut JsParser) -> ParsedSyntax {
     ParsedSyntax::Present(m.complete(p, kind))
 }
 
-// test jsx jsx_member_element_name
-// <a.b.c.d></a.b.c.d>;
-// <a-b.c></a-b.c>;
-// <Abcd></Abcd>;
-//
-// test_err jsx jsx_namespace_member_element_name
-// <namespace:a></namespace:a>;
-// <namespace:a.b></namespace:a.b>;
 fn parse_jsx_any_element_name(p: &mut JsParser) -> ParsedSyntax {
     let name = parse_jsx_name_or_namespace(p);
     name.map(|mut name| {
@@ -649,12 +527,6 @@ fn is_intrinsic_element(element_name: &str) -> bool {
     }
 }
 
-// test jsx jsx_any_name
-// <a-b-c-d-e></a-b-c-d-e>;
-// <a-b-c-d-e />;
-// <if />;
-// <namespace:name></namespace:name>;
-// <dashed-namespaced:dashed-name />;
 fn parse_jsx_name_or_namespace(p: &mut JsParser) -> ParsedSyntax {
     parse_jsx_name(p).map(|identifier| {
         if p.at(T![:]) {
@@ -686,15 +558,6 @@ fn parse_jsx_name(p: &mut JsParser) -> ParsedSyntax {
 struct JsxAttributeList {
     saw_astro_is_raw: bool,
 }
-// test jsx jsx_element_attributes
-// function f() {
-//     return <div string_literal="a" expression={1} novalue el=<a/>></div>;
-// }
-// <div dashed-name='test' use:validate="abcd" />;
-// <div use-dashed_underscore:validate="ahaha" />;
-// <div multiline-string='test
-//   continues here' />;
-// <div invalid-unicode-escape="\u10000\u20000" />;
 impl ParseNodeList for JsxAttributeList {
     type Kind = JsSyntaxKind;
     type Parser<'source> = JsParser<'source>;
@@ -776,20 +639,6 @@ fn parse_astro_jsx_attribute(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JsSyntaxKind::JSX_ATTRIBUTE))
 }
 
-// test jsx jsx_spread_attribute
-// let obj = {};
-// <a {...obj} />;
-//
-// test_err jsx jsx_spread_attribute_error
-// let obj = {};
-// <a {...obj, other} />;
-// <a ...obj} />;
-// <a {obj} />;
-// <div
-//       {...{} /*
-//       // @ts-ignore */ /* prettier-ignore */
-//       invalidProp="HelloWorld"
-//     />;
 fn parse_jsx_spread_attribute(p: &mut JsParser) -> ParsedSyntax {
     if !matches!(p.cur(), T![...] | T!['{']) {
         return Absent;
@@ -859,10 +708,6 @@ fn parse_jsx_attribute_initializer_clause(p: &mut JsParser) -> ParsedSyntax {
         },
     );
 
-    // test_err jsx jsx_element_attribute_missing_value
-    // function f() {
-    //     return <div string_literal= ></div>;
-    // }
     parse_jsx_attribute_value(p).or_add_diagnostic(p, jsx_expected_attribute_value);
 
     ParsedSyntax::Present(m.complete(p, JsSyntaxKind::JSX_ATTRIBUTE_INITIALIZER_CLAUSE))
@@ -870,15 +715,8 @@ fn parse_jsx_attribute_initializer_clause(p: &mut JsParser) -> ParsedSyntax {
 
 fn parse_jsx_attribute_value(p: &mut JsParser) -> ParsedSyntax {
     match p.cur() {
-        // test jsx jsx_element_attribute_expression
-        // <div id={1} />;
-        // <div className={prefix`none`} />;
         T!['{'] => parse_jsx_expression_attribute_value(p),
-        // test jsx jsx_element_attribute_element
-        // <div id=<a/> />;
         T![<] => parse_any_jsx_tag(p, true),
-        // test jsx jsx_element_attribute_string_literal
-        // <div id="a" />;
         JsSyntaxKind::JSX_STRING_LITERAL => {
             let m = p.start();
             p.bump(JSX_STRING_LITERAL);
@@ -891,8 +729,6 @@ fn parse_jsx_attribute_value(p: &mut JsParser) -> ParsedSyntax {
         _ => ParsedSyntax::Absent,
     }
 }
-// test_err jsx jsx_element_attribute_expression_error
-// <div className={asdf asdf} />;
 fn parse_jsx_expression_attribute_value(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T!['{']) {
         return ParsedSyntax::Absent;
@@ -911,71 +747,6 @@ fn parse_jsx_expression_attribute_value(p: &mut JsParser) -> ParsedSyntax {
     ParsedSyntax::Present(m.complete(p, JSX_EXPRESSION_ATTRIBUTE_VALUE))
 }
 
-// test jsx jsx_children_expression
-// let x;
-// let a;
-// let b;
-// let key;
-// let f = () => {};
-// <div>
-//   {1}
-//   {9007199254740991n}
-//   {""}
-//   {true}
-//   {null}
-//   {undefined}
-//   {/a/}
-//   {[]}
-//   {x => console.log(x)}
-//   {x = 1}
-//   {await x}
-//   {1 + 1}
-//   {f()}
-//   {a[b]}
-//   {a?1:2}
-//   {function f() {}}
-//   {function () {}}
-//   {a}
-//   {import("a.js")}
-//   {key in a}
-//   {a instanceof Object}
-//   {a && b}
-//   {new f()}
-//   {{}}
-//   {(a)}
-//   {a++}
-//   {++a}
-//   {a,b}
-//   {a.b}
-//   {super.a()}
-//   {this}
-//   {delete a.a}
-//   {void a}
-//   {typeof a}
-//   {+a}
-//   {-a}
-//   {!a}
-//   {~a}
-//   {``}
-//   {/* A JSX comment */}
-//   {/* Multi
-//       line
-//   */}
-//   {}
-// </div>
-// function *f() {
-//     return <div>
-//         {yield a}
-//     </div>;
-// }
-
-// test_err jsx jsx_children_expressions_not_accepted
-// <div>
-//   {import.meta}
-//   {class A{}}
-//   {super()}
-//   {new.target}
-// </div>
 fn parse_jsx_assignment_expression(p: &mut JsParser, is_spread: bool) -> ParsedSyntax {
     let expr = parse_expression(p, ExpressionContext::default());
 

@@ -300,6 +300,7 @@ pub trait ProjectDb: biome_db::Db {
         {
             file_features.set_ignored_for_all_features();
         } else if !skip_ignore_check {
+            let project_path = project_data.path(self);
             let is_ignored = {
                 let is_ignored_by_top_level_config = self.is_ignored_by_top_level_config_inner(
                     &project_data,
@@ -315,7 +316,7 @@ pub trait ProjectDb: biome_db::Db {
                         project_data
                             .root_settings(self)
                             .as_ref()
-                            .is_path_ignored_for_feature(path, false, feature)
+                            .is_file_ignored_for_feature(path, project_path, feature)
                     });
 
                 is_ignored_by_top_level_config || is_ignored_by_features
@@ -328,8 +329,8 @@ pub trait ProjectDb: biome_db::Db {
                     if project_data
                         .root_settings(self)
                         .as_ref()
-                        .is_path_ignored_for_feature(path, false, feature)
-                        || settings.is_path_ignored_for_feature(path, false, feature)
+                        .is_file_ignored_for_feature(path, project_path, feature)
+                        || settings.is_file_ignored_for_feature(path, project_path, feature)
                     {
                         file_features.set_ignored(feature);
                     }

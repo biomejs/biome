@@ -32,8 +32,8 @@ use crate::module_graph::resolve_js_module;
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
 use crate::scanner::{
-    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, Scanner, ScannerWatcherBridge,
-    WatcherInstruction, WorkspaceScannerBridge,
+    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
+    ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
 };
 use crate::settings::{
     EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
@@ -367,8 +367,10 @@ impl ProcessFileState {
 
     /// Counts the syntax errors of the document and of the snippets whose errors
     /// count for it: the snippets that stop formatting the document, and when
-    /// `analyzed` is `true`, the snippets that the linter analyzes.
-    fn error_count(&self, settings: &Settings, path: &BiomePath, analyzed: bool) -> usize {
+    /// `analyzed` is `true`, the snippets that the linter analyzes. When
+    /// `analyze_embeds` is `false`, the linter analyzes only the JavaScript of
+    /// MDX constructs.
+    fn error_count(&self, analyzed: bool, analyze_embeds: bool) -> usize {
         let mut counted: FxHashSet<_> = self
             .iter_snippets()
             .blocking_formatting(self.file_source, &self.db)
@@ -377,13 +379,7 @@ impl ProcessFileState {
         if analyzed {
             counted.extend(
                 self.iter_snippets()
-                    .for_analysis(
-                        &self.parsed,
-                        self.file_source,
-                        settings,
-                        path.as_path(),
-                        &self.db,
-                    )
+                    .for_analysis(&self.parsed, self.file_source, analyze_embeds, &self.db)
                     .map(|snippet| snippet.content_range()),
             );
         }
@@ -694,6 +690,17 @@ impl WorkspaceServer {
     /// This method will not return until the watcher stops.
     pub fn start_watcher(&self, db_state: &DbState, watcher: Watcher) {
         self.with_db_state(db_state).start_watcher(watcher);
+    }
+
+    /// Returns the progress of the latest scans of the project, or `None` if
+    /// no scan of the project started since it opened.
+    pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
+        self.scanner.scan_progress(project_key)
+    }
+
+    /// Blocks until no scan of the project runs, or until `timeout` passes.
+    pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
+        self.scanner.wait_for_scan(project_key, timeout)
     }
 }
 
@@ -1487,6 +1494,9 @@ impl WorkspaceServerWithDb<'_> {
             file_source,
             settings,
             node_cache,
+            process_embeds: capabilities
+                .enabled_for_path
+                .processes_embeds(path.as_path(), settings),
         });
 
         Ok(result.nodes)
@@ -1686,15 +1696,14 @@ impl WorkspaceServerWithDb<'_> {
             #[cfg(feature = "lang_md")]
             let should_format =
                 should_format && state.file_source.to_markdown_file_source().is_none();
+            let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+                rule_categories,
+                path.as_path(),
+                &settings,
+            );
             let embedded_snippets: Vec<_> = state
                 .iter_snippets()
-                .for_analysis(
-                    &state.parsed,
-                    state.file_source,
-                    settings.as_ref(),
-                    path.as_path(),
-                    &state.db,
-                )
+                .for_analysis(&state.parsed, state.file_source, analyze_embeds, &state.db)
                 .collect();
             let mut new_snippets = Vec::new();
             for embedded_snippet in embedded_snippets {
@@ -1750,7 +1759,6 @@ impl WorkspaceServerWithDb<'_> {
                             .format
                             .ok_or_else(self.build_capability_error(&path))?;
                         format(
-                            &path,
                             &document_file_source,
                             fixed_snippet,
                             &settings,
@@ -1888,10 +1896,17 @@ impl WorkspaceServerWithDb<'_> {
             .ok_or_else(self.build_capability_error(path))?;
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
-        let embedded_nodes: Vec<_> = state.iter_snippets().collect();
+        let embedded_nodes: Vec<_> = state
+            .iter_snippets()
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &state.db,
+            )
+            .collect();
         let printed = if embedded_nodes.is_empty() {
             format(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -1903,7 +1918,6 @@ impl WorkspaceServerWithDb<'_> {
                 .format_embedded
                 .ok_or_else(self.build_capability_error(path))?;
             format_embedded(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -1938,10 +1952,16 @@ impl WorkspaceServerWithDb<'_> {
             .project_get_settings_query(&state.db, project_key, &path, inline_config)
             .ok_or_else(WorkspaceError::no_project)?;
         let capabilities = self.features.get_deprecated_capabilities(state.file_source);
+        let settings_handle =
+            self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+            categories,
+            path.as_path(),
+            &settings_handle,
+        );
         let parse_errors = state.error_count(
-            &settings,
-            &path,
             categories.is_lint() || categories.is_assist(),
+            analyze_embeds,
         );
 
         let (diagnostics, errors, warnings, infos, skipped_diagnostics) = if (categories.is_lint()
@@ -1964,11 +1984,6 @@ impl WorkspaceServerWithDb<'_> {
                 }
                 _ => Vec::new(),
             };
-            let settings = self.settings_handle_with_query(
-                &settings,
-                EditorFeatures::default(),
-                query_context,
-            );
             let LintResults {
                 diagnostics,
                 errors,
@@ -1977,7 +1992,7 @@ impl WorkspaceServerWithDb<'_> {
                 infos,
             } = lint(LintParams {
                 parsed_source: state.parsed.clone(),
-                settings: &settings,
+                settings: &settings_handle,
                 path: &path,
                 only: &only,
                 skip: &skip,
@@ -1998,6 +2013,7 @@ impl WorkspaceServerWithDb<'_> {
                 max_diagnostics,
                 diagnostic_level,
                 enforce_assist,
+                analyze_embeds,
             });
             (diagnostics, errors, warnings, infos, skipped_diagnostics)
         } else {
@@ -3440,6 +3456,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        // A scan of a project that isn't open fails, and closing the project
+        // already removed what the scanner tracks for it.
+        let _running_scan = self
+            .project_get_path(params.project_key)
+            .map(|_| self.scanner.start_scan(params.project_key));
         #[cfg(test)]
         self.scanner_test_state.enter_project_scan();
 
@@ -3901,7 +3922,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         debug_formatter_ir(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4202,9 +4222,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             let mut fixed_source = None;
             let can_transform = !(skip_parse_errors
                 && state.error_count(
-                    &settings,
-                    &path,
                     categories.is_lint() || categories.is_assist(),
+                    self.features
+                        .get_deprecated_capabilities(state.file_source)
+                        .enabled_for_path
+                        .analyzes_embeds(categories, path.as_path(), &settings_handle),
                 ) > 0);
             let format_with_errors_disabled = can_transform
                 && format
@@ -4472,11 +4494,14 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 working_directory: Some(working_directory.as_path()),
             });
 
+            let analyze_embeds =
+                capabilities
+                    .enabled_for_path
+                    .analyzes_embeds(categories, path.as_path(), &handle);
             for embedded_node in SnippetsIterator::from_source(parse, &workspace_db).for_analysis(
                 &parse.into(),
                 language,
-                handle.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             ) {
                 let ParsedSnippetOrigin::Workspace(embedded_node) = embedded_node else {
@@ -4622,12 +4647,15 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             }
         }
 
+        let analyze_embeds =
+            capabilities
+                .enabled_for_path
+                .analyzes_embeds(categories, path.as_path(), &settings);
         for embedded_snippet in SnippetsIterator::from_source(parsed_source, &workspace_db)
             .for_analysis(
                 &parsed_source.into(),
                 language,
-                settings.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             )
         {
@@ -4730,15 +4758,18 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let embedded_nodes: Vec<_> = SnippetsIterator::Workspace(embedded_nodes.into_iter())
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &workspace_db,
+            )
+            .collect();
 
         if !embedded_nodes.is_empty() {
             let format_embedded = format_embedded.ok_or_else(self.build_capability_error(&path))?;
-            let embedded_nodes = embedded_nodes
-                .into_iter()
-                .map(ParsedSnippetOrigin::Workspace)
-                .collect();
             return format_embedded(
-                &path,
                 &document_file_source,
                 parse.into(),
                 &settings,
@@ -4747,7 +4778,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             );
         }
         format(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4790,7 +4820,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_range(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4835,7 +4864,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_on_type(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,

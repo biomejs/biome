@@ -1,6 +1,7 @@
 use super::{
     AnalyzerCapabilities, AnalyzerVisitorBuilder, AnalyzerVisitorResult, CodeActionsParams,
     FixAllParams, FixedFileResult, LintParams, LintResults, ProcessFixAll, ProcessLint,
+    format_on_type_noop, matches_on_type_char,
 };
 use crate::WorkspaceError;
 use crate::configuration::to_analyzer_rules_by_indices;
@@ -25,13 +26,14 @@ use biome_configuration::yaml::YamlLinterEnabled;
 use biome_configuration::yaml::{YamlFormatterConfiguration, YamlFormatterEnabled};
 use biome_formatter::rowan::Printed;
 use biome_formatter::{
-    BracketSpacing, IndentStyle, IndentWidth, LineEnding, LineWidth, QuoteStyle, TrailingNewline,
+    BracketSpacing, FormatError, IndentStyle, IndentWidth, LineEnding, LineWidth, QuoteStyle,
+    TrailingNewline,
 };
 use biome_fs::BiomePath;
 use biome_languages::DocumentFileSource;
 use biome_parser::NodeParse;
 use biome_parser::db::AnalyzedSource;
-use biome_rowan::{AstNode, NodeCache};
+use biome_rowan::{AstNode, NodeCache, SyntaxKind, TextRange, TextSize, TokenAtOffset};
 use biome_yaml_analyze::{analyze, analyze_snippet};
 use biome_yaml_formatter::{YamlFormatOptions, format_node};
 use biome_yaml_parser::parse_yaml_with_cache;
@@ -101,6 +103,14 @@ impl ServiceLanguage for YamlLanguage {
         _overrides: &OverrideSettings,
         _language: &Self::ParserSettings,
         _path: &BiomePath,
+        _file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+    }
+
+    fn resolve_parse_options_by_indices(
+        _overrides: &OverrideSettings,
+        _language: &Self::ParserSettings,
+        _override_indices: &[usize],
         _file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
     }
@@ -213,6 +223,27 @@ impl ServiceLanguage for YamlLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.yaml.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.yaml.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -260,7 +291,6 @@ fn resolved_yaml_format_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -341,6 +371,9 @@ impl ExtensionHandler for YamlFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: None,
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -364,8 +397,8 @@ impl ExtensionHandler for YamlFileHandler {
             },
             formatter: FormatterCapabilities {
                 format: Some(format),
-                format_range: None,
-                format_on_type: None,
+                format_range: Some(format_range),
+                format_on_type: Some(format_on_type),
                 format_embedded: None,
             },
             search: SearchCapabilities { search: None },
@@ -420,13 +453,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -436,23 +468,89 @@ fn debug_formatter_ir(
 }
 
 pub(crate) fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
     match formatted.print() {
         Ok(printed) => Ok(printed),
         Err(error) => {
-            error!("The file {} couldn't be formatted", biome_path.as_str());
+            error!("The file couldn't be formatted");
             Err(WorkspaceError::FormatError(error.into()))
         }
     }
+}
+
+fn format_range(
+    document_file_source: &DocumentFileSource,
+    parse: AnalyzedSource,
+    settings: &SettingsWithEditor,
+    range: TextRange,
+    workspace_db: WorkspaceDb,
+) -> Result<Printed, WorkspaceError> {
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
+
+    let tree = parse.syntax(&workspace_db);
+    let printed = biome_yaml_formatter::format_range(options, &tree, range)?;
+    Ok(printed)
+}
+
+fn format_on_type(
+    document_file_source: &DocumentFileSource,
+    parse: AnalyzedSource,
+    settings: &SettingsWithEditor,
+    offset: TextSize,
+    workspace_db: WorkspaceDb,
+) -> Result<Printed, WorkspaceError> {
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
+
+    let tree = parse.syntax(&workspace_db);
+
+    let range = tree.text_range_with_trivia();
+    if offset < range.start() || offset > range.end() {
+        return Err(WorkspaceError::FormatError(FormatError::RangeError {
+            input: TextRange::at(offset, TextSize::from(0)),
+            tree: range,
+        }));
+    }
+
+    let token = match tree.token_at_offset(offset) {
+        // File is empty, do nothing
+        TokenAtOffset::None => panic!("empty file"),
+        TokenAtOffset::Single(token) => token,
+        // The cursor should be right after the closing character that was just typed,
+        // select the previous token as the correct one
+        TokenAtOffset::Between(token, _) => token,
+    };
+
+    if token.text_trimmed_range().end() != offset {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    if !matches_on_type_char(token.text_trimmed()) {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    let root_node = match token.parent() {
+        Some(node) => node,
+        None => panic!("found a token with no parent"),
+    };
+
+    if root_node
+        .ancestors()
+        .any(|node: YamlSyntaxNode| node.kind().is_bogus())
+    {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    let printed =
+        biome_yaml_formatter::format_range(options, &tree, root_node.text_trimmed_range())?;
+    Ok(printed)
 }
 
 fn lint(params: LintParams) -> LintResults {

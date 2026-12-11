@@ -445,6 +445,6 @@ pub fn is_font_shorthand_keyword(value: &str) -> bool {
 /// Check if the value is a known CSS value function.
 pub fn is_function_keyword(value: &str) -> bool {
     FUNCTION_KEYWORDS
-        .binary_search(&value.to_ascii_lowercase_cow().as_ref())
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(value))
         .is_ok()
 }

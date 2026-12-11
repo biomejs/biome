@@ -144,6 +144,10 @@ impl ParseDb for WorkspaceDb {
                 file_source: &file_source,
                 settings: &settings,
                 node_cache: &mut NodeCache::default(),
+                process_embeds: features
+                    .get_deprecated_capabilities(file_source)
+                    .enabled_for_path
+                    .processes_embeds(path.as_path(), &settings),
             })
             .nodes
             .into_iter()

@@ -704,6 +704,24 @@ impl Settings {
             !feature_includes_files.is_file_included(path)
         }
     }
+
+    /// Returns whether `feature` ignores the file at `path`, matching the file
+    /// itself and each of its directories below `project_path`.
+    pub fn is_file_ignored_for_feature(
+        &self,
+        path: &Utf8Path,
+        project_path: &Utf8Path,
+        feature: FeatureKind,
+    ) -> bool {
+        self.is_path_ignored_for_feature(path, false, feature)
+            || path
+                .ancestors()
+                .skip(1)
+                .take_while(|ancestor| {
+                    *ancestor != project_path && ancestor.starts_with(project_path)
+                })
+                .any(|ancestor| self.is_path_ignored_for_feature(ancestor, true, feature))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -853,7 +871,9 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         self.as_ref().configuration_provider.clone()
     }
 
-    fn effective_settings(&self) -> &Settings {
+    /// Returns the settings that the query's override indices refer to: the
+    /// inline settings when the query has them, the project settings otherwise.
+    pub(crate) fn effective_settings(&self) -> &Settings {
         self.query().effective_settings(self.as_ref())
     }
 
@@ -879,6 +899,21 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         let language_settings = &L::lookup_settings(&settings.languages).parser;
 
         L::resolve_parse_options(overrides, language_settings, path, file_source)
+    }
+
+    /// Resolves the parser options of `L` with the overrides that match the
+    /// file this handle was queried for.
+    pub fn parse_options_by_query<L>(&self, file_source: &DocumentFileSource) -> L::ParserOptions
+    where
+        L: ServiceLanguage,
+    {
+        let settings = self.effective_settings();
+        L::resolve_parse_options_by_indices(
+            &settings.override_settings,
+            &L::lookup_settings(&settings.languages).parser,
+            self.query().override_indices(),
+            file_source,
+        )
     }
 
     pub fn analyzer_options<L>(&self, file_source: &DocumentFileSource) -> AnalyzerOptions
@@ -908,6 +943,15 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         L: ServiceLanguage,
     {
         L::formatter_enabled_for_file_path(self.effective_settings(), path)
+    }
+
+    /// Whether the formatter of `L` is enabled for the file this handle was
+    /// queried for.
+    pub fn formatter_enabled<L>(&self) -> bool
+    where
+        L: ServiceLanguage,
+    {
+        L::formatter_enabled_by_indices(self.effective_settings(), self.query().override_indices())
     }
 
     /// Whether the assist is enabled for this file path
@@ -1333,6 +1377,15 @@ pub trait ServiceLanguage: biome_rowan::Language {
         file_source: &DocumentFileSource,
     ) -> Self::ParserOptions;
 
+    /// Returns the parser options of this language, with the overrides at
+    /// `override_indices` applied.
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions;
+
     /// Resolve the formatter options from the global (workspace level),
     /// per-language and editor provided formatter settings
     fn resolve_format_options(
@@ -1360,6 +1413,10 @@ pub trait ServiceLanguage: biome_rowan::Language {
 
     /// Responsible to check whether this file has formatter enabled. The language is responsible to check this
     fn formatter_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool;
+
+    /// Whether the formatter of this language is enabled, given the overrides
+    /// at `override_indices`.
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool;
 
     /// Responsible to check whether this file has assist enabled. The language is responsible to check this
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool;
@@ -1868,6 +1925,14 @@ pub struct OverrideSettings {
 }
 
 impl OverrideSettings {
+    /// Returns the override patterns at `indices`, in the order of `indices`.
+    pub(crate) fn patterns_by_indices<'a>(
+        &'a self,
+        indices: &'a [usize],
+    ) -> impl DoubleEndedIterator<Item = &'a OverrideSettingPattern> + 'a {
+        indices.iter().filter_map(|&index| self.patterns.get(index))
+    }
+
     /// Returns the declaration indices of overrides matching `path`.
     pub fn matching_indices<'a>(&'a self, path: &'a Utf8Path) -> impl Iterator<Item = usize> + 'a {
         self.patterns
@@ -1991,6 +2056,49 @@ impl OverrideSettings {
             if pattern.is_file_included(path) {
                 pattern.apply_overrides_to_css_parser_options(options);
             }
+        }
+    }
+
+    #[cfg(feature = "lang_js")]
+    pub(crate) fn apply_override_js_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut JsParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_js_parser_options(options);
+        }
+    }
+
+    pub(crate) fn apply_override_json_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut JsonParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_json_parser_options(options);
+        }
+    }
+
+    #[cfg(feature = "lang_html")]
+    pub(crate) fn apply_override_html_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut HtmlParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_html_parser_options(options);
+        }
+    }
+
+    #[cfg(feature = "lang_css")]
+    pub(crate) fn apply_override_css_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut CssParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_css_parser_options(options);
         }
     }
 
