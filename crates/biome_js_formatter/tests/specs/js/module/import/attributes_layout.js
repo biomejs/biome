@@ -40,3 +40,7 @@ import d5 from "a" with { type // comment
 	: "json" };
 import d6 from "a" with { type:
 	/* comment */ "json" };
+import d7 from "a" with { type: "json", foo: /* comment */
+	"bar" };
+import d8 from "a" with { type: /* a */
+	/* b */ "json" };

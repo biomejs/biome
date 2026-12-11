@@ -46,7 +46,7 @@ impl FormatNodeRule<JsImportAssertionEntry> for FormatJsImportAssertionEntry {
         );
 
         // Block comments stay before the `:`. A line comment there moves after the `:` with the
-        // comments that follow it, because the `:` can't start a line.
+        // comments that follow it, so that the line break it needs goes before the value.
         let after_colon = if before_colon.iter().any(|comment| comment.kind().is_line()) {
             dangling
         } else {
@@ -79,7 +79,7 @@ impl FormatNodeRule<JsImportAssertionEntry> for FormatJsImportAssertionEntry {
 }
 
 /// Formats the value of an import attribute after its `:`, preceded by `comments`. The value
-/// moves to its own indented line when a comment ends a line.
+/// moves to its own indented line after a line comment or a comment on its own line.
 struct FormatAttributeValue<'a> {
     comments: &'a [SourceComment<JsLanguage>],
     value: &'a JsSyntaxToken,
@@ -92,11 +92,10 @@ impl Format<JsFormatContext> for FormatAttributeValue<'_> {
             return write!(f, [space(), value]);
         };
 
-        let ends_line = self
-            .comments
-            .iter()
-            .any(|comment| comment.kind().is_line() || comment.lines_after() > 0);
-        if !ends_line {
+        let breaks = self.comments.iter().any(|comment| {
+            comment.kind().is_line() || (comment.lines_before() > 0 && comment.lines_after() > 0)
+        });
+        if !breaks {
             for comment in self.comments {
                 write!(f, [space(), format_dangling_comment(comment)])?;
             }
