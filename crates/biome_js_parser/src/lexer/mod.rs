@@ -175,6 +175,9 @@ pub(crate) struct JsLexer<'src> {
     /// `true` if `<!--` and `-->` start single-line comments, as Annex B of ECMAScript allows in
     /// scripts but not in modules.
     html_like_comments: bool,
+
+    /// The start of the first token that isn't trivia or a byte order mark, once lexed.
+    first_token_start: Option<TextSize>,
 }
 
 impl<'src> Lexer<'src> for JsLexer<'src> {
@@ -234,6 +237,9 @@ impl<'src> Lexer<'src> for JsLexer<'src> {
 
         if !kind.is_trivia() {
             self.after_newline = false;
+            if kind != UNICODE_BOM && self.first_token_start.is_none() {
+                self.first_token_start = Some(self.current_start);
+            }
         }
 
         kind
@@ -363,6 +369,7 @@ impl<'src> JsLexer<'src> {
             diagnostics: vec![],
             metavariables: &[],
             html_like_comments: false,
+            first_token_start: None,
         }
     }
 
@@ -1584,6 +1591,12 @@ impl<'src> JsLexer<'src> {
         }
     }
 
+    /// Returns `true` if only trivia and a byte order mark precede the current position.
+    fn is_before_first_token(&self) -> bool {
+        self.first_token_start
+            .is_none_or(|start| self.position <= usize::from(start))
+    }
+
     /// Consumes a single-line comment whose opening delimiter is `opening_len` bytes long, up to
     /// but excluding the line break that ends it.
     fn consume_single_line_comment(&mut self, opening_len: usize) -> JsSyntaxKind {
@@ -1897,9 +1910,10 @@ impl<'src> JsLexer<'src> {
     #[inline]
     fn resolve_minus(&mut self) -> JsSyntaxKind {
         // `-->` is a comment only when nothing but whitespace and comments precede it on its
-        // line. `after_newline` also covers a block comment that contains a line break.
+        // line or at the start of the input. `after_newline` also covers a block comment that
+        // contains a line break.
         if self.html_like_comments
-            && self.after_newline
+            && (self.after_newline || self.is_before_first_token())
             && self.source.as_bytes()[self.position..].starts_with(b"-->")
         {
             return self.consume_single_line_comment(3);
