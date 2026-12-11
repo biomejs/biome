@@ -1640,7 +1640,11 @@ fn handle_call_expression_comment(
 
 /// Returns `true` if no line break separates `preceding` from `comment`, and the
 /// last comment before the next line break, up to the `(` of `arguments`, is a
-/// line comment. A comment that must start a line counts as a line break.
+/// line comment.
+///
+/// A line break followed by a comment that must start a line doesn't end the line when
+/// comments precede it, because the formatter moves such a comment to its own line:
+/// `a /* b */ --> c` prints as `a /* b */` followed by `--> c` on the next line.
 fn is_on_line_ending_with_line_comment(
     comment: &DecoratedComment<JsLanguage>,
     preceding: &JsSyntaxNode,
@@ -1663,17 +1667,24 @@ fn is_on_line_ending_with_line_comment(
     }
 
     let comment_range = comment.piece().text_range();
+    let mut has_comment = false;
     let mut is_after_comment = false;
     let mut last_comment_is_line = false;
 
-    for piece in pieces {
+    for (index, piece) in pieces.iter().enumerate() {
         if piece.is_newline() {
+            let is_before_line_start_comment = pieces[index + 1..]
+                .iter()
+                .find(|next| !next.is_whitespace())
+                .and_then(|next| next.as_comments())
+                .is_some_and(|next| JsCommentStyle::is_line_start_comment(&next));
+            if has_comment && is_before_line_start_comment {
+                continue;
+            }
             break;
         }
         if let Some(piece_comment) = piece.as_comments() {
-            if JsCommentStyle::is_line_start_comment(&piece_comment) {
-                break;
-            }
+            has_comment = true;
             is_after_comment |= piece_comment.text_range() == comment_range;
             last_comment_is_line = JsCommentStyle::get_comment_kind(&piece_comment).is_line();
         }

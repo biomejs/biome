@@ -64,12 +64,11 @@ y = a /*
 		b
 	: d;
 
-z = a(
-	/* inline */ /*
+z =
+	a /* inline */ /*
 	 */
 	--> closing comment before arguments
-	b,
-);
+	(b);
 
 w =
 	/*
