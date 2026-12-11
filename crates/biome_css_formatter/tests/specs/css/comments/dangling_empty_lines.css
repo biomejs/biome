@@ -1,0 +1,20 @@
+/* Dangling comments keep one empty line between them */
+a {
+  /* a */
+
+  /* b */
+
+
+  /* c */
+}
+
+@media screen {
+  /* a */
+
+  /* b */
+}
+
+@font-face {
+  /* a */
+  /* b */
+}

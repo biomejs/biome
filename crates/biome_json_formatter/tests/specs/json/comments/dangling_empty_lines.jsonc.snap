@@ -1,0 +1,56 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: json/comments/dangling_empty_lines.jsonc
+---
+
+# Input
+
+```jsonc
+// Dangling comments keep one empty line between them
+{
+  "object": {
+    // a
+
+    // b
+
+
+    /* c */
+  },
+  "array": [
+    /* a */
+
+    // b
+  ],
+  "together": {
+    // a
+    // b
+  }
+}
+
+```
+
+
+# Formatted
+
+```jsonc
+// Dangling comments keep one empty line between them
+{
+	"object": {
+		// a
+
+		// b
+
+		/* c */
+	},
+	"array": [
+		/* a */
+
+		// b
+	],
+	"together": {
+		// a
+		// b
+	}
+}
+
+```
