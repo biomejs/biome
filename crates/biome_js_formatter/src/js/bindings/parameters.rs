@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::test_call::is_test_call_argument;
 use biome_formatter::{CstFormatContext, write};
 
 use crate::js::expressions::arrow_function_expression::can_avoid_parentheses;
@@ -7,7 +8,7 @@ use biome_js_syntax::parameter_ext::{AnyJsParameterList, AnyParameter};
 use biome_js_syntax::{
     AnyJsBinding, AnyJsBindingPattern, AnyJsConstructorParameter, AnyJsExpression,
     AnyJsFormalParameter, AnyJsParameter, AnyTsType, JsArrowFunctionExpression,
-    JsConstructorParameters, JsParameters, JsSyntaxNode, JsSyntaxToken, is_test_call_argument,
+    JsConstructorParameters, JsParameters, JsSyntaxNode, JsSyntaxToken,
 };
 use biome_rowan::{AstNode, SyntaxResult, declare_node_union};
 

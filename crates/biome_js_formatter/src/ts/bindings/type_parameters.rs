@@ -1,7 +1,8 @@
 use crate::prelude::*;
+use crate::utils::test_call::is_test_call_argument;
 use biome_formatter::FormatError::SyntaxError;
 use biome_formatter::{FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args, write};
-use biome_js_syntax::{TsTypeParameters, TsTypeParametersFields, is_test_call_argument};
+use biome_js_syntax::{TsTypeParameters, TsTypeParametersFields};
 use biome_rowan::SyntaxResult;
 
 #[derive(Debug, Copy, Clone, Default)]

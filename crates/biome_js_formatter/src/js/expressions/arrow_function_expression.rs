@@ -7,6 +7,7 @@ use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
+use crate::utils::test_call::is_test_call_argument;
 
 use biome_formatter::{
     CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args,
@@ -19,7 +20,6 @@ use biome_js_syntax::{
     AnyJsFunctionBody, AnyJsName, AnyJsParameter, AnyJsTemplateElement, JsArrowFunctionExpression,
     JsAssignmentExpression, JsCallArguments, JsCallExpression, JsFormalParameter, JsSyntaxKind,
     JsTemplateExpression, JsVariableDeclaration, JsVariableDeclarator, JsVariableDeclaratorList,
-    is_test_call_argument,
 };
 use biome_rowan::{SyntaxNodeOptionExt, SyntaxResult};
 use std::iter::once;

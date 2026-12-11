@@ -112,6 +112,7 @@ use crate::utils::member_chain::groups::{
     MemberChainGroup, MemberChainGroupsBuilder, TailChainGroups,
 };
 pub use crate::utils::member_chain::simple_argument::SimpleArgument;
+use crate::utils::test_call::is_test_call;
 use biome_formatter::{Buffer, write};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, JsCallExpression,
@@ -382,7 +383,7 @@ impl Format<JsFormatContext> for MemberChain {
         if self.tail.len() <= 1 && !has_comments && !self.has_empty_line_after_call() {
             return if is_long_curried_call(Some(&self.root)) {
                 write!(f, [format_one_line])
-            } else if self.root.is_test_call_expression()? && self.head.members().len() >= 2 {
+            } else if is_test_call(&self.root)? && self.head.members().len() >= 2 {
                 write!(f, [self.head, soft_line_indent_or_space(&self.tail)])
             } else {
                 write!(f, [group(&format_one_line)])

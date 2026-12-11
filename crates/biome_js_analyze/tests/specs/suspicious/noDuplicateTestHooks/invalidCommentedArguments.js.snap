@@ -1,0 +1,32 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidCommentedArguments.js
+---
+# Input
+```js
+/* should generate diagnostics */
+describe("suite", // c
+  () => {
+    beforeEach(() => {});
+    beforeEach(() => {});
+  });
+
+```
+
+# Diagnostics
+```
+invalidCommentedArguments.js:5:5 lint/suspicious/noDuplicateTestHooks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate beforeEach hook found.
+  
+    3 │   () => {
+    4 │     beforeEach(() => {});
+  > 5 │     beforeEach(() => {});
+      │     ^^^^^^^^^^^^^^^^^^^^
+    6 │   });
+    7 │ 
+  
+  i Remove this duplicate hook or consolidate the logic into a single hook.
+  
+
+```
