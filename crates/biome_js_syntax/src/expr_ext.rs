@@ -2167,8 +2167,6 @@ impl JsCallExpression {
     ///    - The callback function when the second argument is TestOptions
     /// 6. Function expressions in 3-argument patterns must have zero or one parameters
     ///
-    /// Optional calls and calls with comments around their arguments are never test calls.
-    ///
     /// [call expression]: crate::JsCallExpression
     /// [callee]: crate::AnyJsExpression
     /// [arguments]: crate::JsCallArgumentList
@@ -2177,16 +2175,8 @@ impl JsCallExpression {
     pub fn is_test_call_expression(&self) -> SyntaxResult<bool> {
         use AnyJsExpression::*;
 
-        if self.is_optional() {
-            return Ok(false);
-        }
-
         let callee = self.callee()?;
         let arguments = self.arguments()?;
-
-        if has_comments_around_arguments(&arguments) {
-            return Ok(false);
-        }
 
         let mut args = arguments.args().iter();
 
@@ -2266,37 +2256,6 @@ impl JsCallExpression {
             _ => Ok(false),
         }
     }
-}
-
-/// Returns `true` if a comment sits directly before, between, or after the arguments.
-/// Comments nested inside an argument don't count.
-fn has_comments_around_arguments(arguments: &JsCallArguments) -> bool {
-    if arguments
-        .l_paren_token()
-        .is_ok_and(|token| token.has_trailing_comments())
-        || arguments
-            .r_paren_token()
-            .is_ok_and(|token| token.has_leading_comments())
-    {
-        return true;
-    }
-
-    arguments.args().elements().any(|element| {
-        let node_has_comments = element.node().is_ok_and(|node| {
-            let node = node.syntax();
-            node.first_token()
-                .is_some_and(|token| token.has_leading_comments())
-                || node
-                    .last_token()
-                    .is_some_and(|token| token.has_trailing_comments())
-        });
-        let separator_has_comments = element.trailing_separator().is_ok_and(|separator| {
-            separator.is_some_and(|separator| {
-                separator.has_leading_comments() || separator.has_trailing_comments()
-            })
-        });
-        node_has_comments || separator_has_comments
-    })
 }
 
 /// Note: `inject` is used in AngularJS 1.x, `async` and `fakeAsync` in

@@ -8,6 +8,7 @@ use crate::js::lists::array_element_list::can_concisely_print_array_list;
 use crate::prelude::*;
 use crate::utils::function_body::FunctionBodyCacheMode;
 use crate::utils::member_chain::SimpleArgument;
+use crate::utils::test_call::is_test_call;
 use crate::utils::{is_long_curried_call, write_arguments_multi_line};
 use biome_formatter::rowan::BestFittingVariants;
 use biome_formatter::{VecBuffer, format_args, write};
@@ -49,7 +50,7 @@ impl FormatNodeRule<JsCallArguments> for FormatJsCallArguments {
             .map_or((Ok(false), Ok(false), Ok(false)), |call| {
                 (
                     is_commonjs_or_amd_call(node, call, f.comments()),
-                    call.is_test_call_expression(),
+                    is_test_call(call),
                     is_curried_test_each_call(call),
                 )
             });
