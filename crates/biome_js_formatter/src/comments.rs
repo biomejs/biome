@@ -3045,8 +3045,8 @@ fn handle_import_export_specifier_comment(
 }
 
 /// Makes the comments after an import or export specifier trailing comments of the specifier when
-/// a line break follows them before the next specifier or `}`. Trailing comments on their own line
-/// keep the blank line before them.
+/// a line break, but no blank line, follows them before the next specifier or `}`. Trailing
+/// comments on their own line keep the blank line before them.
 fn handle_specifier_list_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
@@ -3063,14 +3063,27 @@ fn handle_specifier_list_comment(
         return CommentPlacement::Default(comment);
     };
 
+    let Some(following_token) = comment.following_token() else {
+        return CommentPlacement::Default(comment);
+    };
     let end = comment.piece().text_range().end();
-    let has_line_break_after = comment.following_token().is_some_and(|token| {
-        token
-            .leading_trivia()
-            .pieces()
-            .any(|piece| piece.is_newline() && piece.text_range().start() >= end)
-    });
-    if has_line_break_after {
+    let mut has_line_break_after = false;
+    let mut lines_before_token = 0;
+    for piece in following_token
+        .leading_trivia()
+        .pieces()
+        .filter(|piece| piece.text_range().start() >= end)
+    {
+        if piece.is_newline() {
+            has_line_break_after = true;
+            lines_before_token += 1;
+        } else if piece.is_comments() {
+            lines_before_token = 0;
+        }
+    }
+
+    // Leading comments keep a blank line between the comments and the next specifier.
+    if has_line_break_after && lines_before_token < 2 {
         CommentPlacement::trailing(preceding.clone(), comment)
     } else {
         CommentPlacement::Default(comment)

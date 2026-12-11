@@ -32,3 +32,9 @@ export {
 
 	// last
 };
+export {
+	foo7,
+	// blank line after
+
+	bar7,
+};
