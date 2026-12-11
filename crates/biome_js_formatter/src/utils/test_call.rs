@@ -1,14 +1,49 @@
-use biome_js_syntax::{JsCallArgumentList, JsCallArguments, JsCallExpression, JsSyntaxNode};
+use biome_js_syntax::{
+    AnyJsCallArgument, AnyJsExpression, JsCallArgumentList, JsCallArguments, JsCallExpression,
+    JsSyntaxNode,
+};
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
 
 /// Returns `Ok(true)` if `call` gets the test-call layout: a [test call](JsCallExpression::is_test_call_expression)
 /// that isn't optional and has no comments around its arguments.
 pub(crate) fn is_test_call(call: &JsCallExpression) -> SyntaxResult<bool> {
-    if call.is_optional() || has_comments_around_arguments(&call.arguments()?) {
+    let arguments = call.arguments()?;
+    if call.is_optional() || has_comments_around_arguments(&arguments) {
         return Ok(false);
     }
 
+    // A wrapper such as `inject(() => {})` is only a test call inside one, so the
+    // enclosing call must pass the same checks.
+    if let Some(parent) = wrapper_parent(call, &arguments) {
+        return Ok(is_test_call(&parent)? && call.is_test_call_expression()?);
+    }
+
     call.is_test_call_expression()
+}
+
+/// Returns the call that `call` is an argument of if `call` has a single function argument.
+fn wrapper_parent(
+    call: &JsCallExpression,
+    arguments: &JsCallArguments,
+) -> Option<JsCallExpression> {
+    let mut args = arguments.args().iter();
+    let is_function = matches!(
+        (args.next(), args.next()),
+        (
+            Some(Ok(AnyJsCallArgument::AnyJsExpression(
+                AnyJsExpression::JsArrowFunctionExpression(_)
+                    | AnyJsExpression::JsFunctionExpression(_)
+            ))),
+            None
+        )
+    );
+    if !is_function {
+        return None;
+    }
+
+    call.parent::<JsCallArgumentList>()?
+        .parent::<JsCallArguments>()?
+        .parent::<JsCallExpression>()
 }
 
 /// Returns `Ok(true)` if `maybe_argument` is an argument of a [test call](is_test_call) with a
