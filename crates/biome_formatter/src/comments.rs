@@ -265,6 +265,8 @@ pub struct DecoratedComment<L: Language> {
     suppression_kind: Option<SuppressionKind>,
     removed_r_paren_offset: Option<TextSize>,
     parenthesized_node_before: Option<SyntaxNode<L>>,
+    removed_l_paren_offset: Option<TextSize>,
+    parenthesized_node_after: Option<SyntaxNode<L>>,
 }
 
 impl<L: Language> DecoratedComment<L> {
@@ -343,6 +345,18 @@ impl<L: Language> DecoratedComment<L> {
     /// precedes the comment with no token in between: `node` in `(node) /* comment */`.
     pub fn parenthesized_node_before(&self) -> Option<&SyntaxNode<L>> {
         self.parenthesized_node_before.as_ref()
+    }
+
+    /// Returns where the last removed `(` before the comment, with no token in between, was in the
+    /// transformed tree. The comments after a removed `(` start at or after this offset.
+    pub fn removed_l_paren_offset(&self) -> Option<TextSize> {
+        self.removed_l_paren_offset
+    }
+
+    /// Returns the innermost node in the parentheses, removed by a syntax transform, whose `(`
+    /// precedes the comment with no token in between: `node` in `(/* comment */ node)`.
+    pub fn parenthesized_node_after(&self) -> Option<&SyntaxNode<L>> {
+        self.parenthesized_node_after.as_ref()
     }
 
     /// Takes the [`preceding_node`](DecoratedComment::preceding_node) and replaces it with [None].

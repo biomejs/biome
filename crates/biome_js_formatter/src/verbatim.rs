@@ -1,8 +1,9 @@
 use crate::context::JsFormatContext;
+use crate::js::statements::expression_statement::needs_verbatim_asi_guard;
 use biome_formatter::format_element::tag::VerbatimKind;
 use biome_formatter::formatter::Formatter;
 use biome_formatter::rowan::FormatElement;
-use biome_formatter::rowan::prelude::{Tag, text};
+use biome_formatter::rowan::prelude::{Tag, space, text, token};
 use biome_formatter::trivia::{
     format_leading_comments_from_slice, format_trailing_comments_from_slice,
 };
@@ -10,7 +11,10 @@ use biome_formatter::{
     Buffer, CstFormatContext, Format, FormatContext, FormatError, FormatResult, FormatWithRule,
     LINE_TERMINATORS, normalize_newlines,
 };
-use biome_js_syntax::{JsLanguage, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
+use biome_js_syntax::{
+    AnyJsAssignment, AnyJsExpression, AnyJsModuleItem, AnyTsType, JsExpressionStatement,
+    JsLanguage, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+};
 use biome_rowan::{AstNode, Direction, SyntaxElement};
 use biome_text_size::{TextRange, TextSize};
 
@@ -31,6 +35,8 @@ pub fn format_js_verbatim_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> 
             length: node.text_range_with_trivia().len(),
         },
         format_comments: true,
+        parentheses: None,
+        leading_semicolon: false,
     }
 }
 
@@ -39,6 +45,26 @@ pub struct FormatJsVerbatimNode<'node> {
     node: &'node JsSyntaxNode,
     kind: VerbatimKind,
     format_comments: bool,
+    /// Whether to print parentheses around the node instead of its source parentheses.
+    parentheses: Option<bool>,
+    leading_semicolon: bool,
+}
+
+impl FormatJsVerbatimNode<'_> {
+    /// Prints parentheses around the node if `needs_parentheses` is `true`, instead of the
+    /// parentheses around the node in the source. The leading and trailing comments print outside
+    /// of the parentheses.
+    pub fn with_parentheses(mut self, needs_parentheses: bool) -> Self {
+        self.parentheses = Some(needs_parentheses);
+        self
+    }
+
+    /// Prints a `;` between the node's leading comments and its source text if
+    /// `leading_semicolon` is `true`.
+    pub fn with_leading_semicolon(mut self, leading_semicolon: bool) -> Self {
+        self.leading_semicolon = leading_semicolon;
+        self
+    }
 }
 
 impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
@@ -62,12 +88,22 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
         // The trimmed range of a node is its range without any of its leading or trailing trivia.
         // Except for nodes that used to be parenthesized, the range than covers the source from the
         // `(` to the `)` (the trimmed range of the parenthesized expression, not the inner expression)
+        let replaces_parentheses = self.parentheses.is_some()
+            && (AnyJsExpression::can_cast(self.node.kind())
+                || AnyJsAssignment::can_cast(self.node.kind())
+                || AnyTsType::can_cast(self.node.kind()));
         let verbatim_source_range = if preserve_outer_trivia {
             source_range(f, self.node.text_range_with_trivia())
         } else {
             f.context().source_map().map_or_else(
                 || self.node.text_trimmed_range(),
-                |source_map| source_map.trimmed_source_range(self.node),
+                |source_map| {
+                    if replaces_parentheses {
+                        source_map.trimmed_source_range_without_parentheses(self.node)
+                    } else {
+                        source_map.trimmed_source_range(self.node)
+                    }
+                },
             )
         };
 
@@ -85,7 +121,7 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             let leading_comments = comments.leading_comments(self.node);
 
             let outside_trimmed_range = leading_comments.partition_point(|comment| {
-                comment.piece().text_range().end() <= verbatim_source_range.start()
+                source_range(f, comment.piece().text_range()).end() <= verbatim_source_range.start()
             });
 
             let (outside_trimmed_range, in_trimmed_range) =
@@ -147,14 +183,39 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             &original_source
         };
 
+        if self.leading_semicolon {
+            token(";").fmt(f)?;
+        }
+
+        let needs_parentheses = replaces_parentheses && self.parentheses == Some(true);
+        let delimiter_space = needs_parentheses && f.options().delimiter_spacing().value();
+        if needs_parentheses {
+            token("(").fmt(f)?;
+            if delimiter_space {
+                space().fmt(f)?;
+            }
+        }
+
         text(
             &normalize_newlines(original_source, LINE_TERMINATORS),
             Some(verbatim_text_start),
         )
         .fmt(f)?;
 
-        if let Some(semicolon) = &detached_semicolon {
+        // A statement without semicolons can omit the `;`, because the next statement starts
+        // with a `;` where it needs one.
+        if let Some(semicolon) = &detached_semicolon
+            && !(f.options().semicolons().is_as_needed()
+                && AnyJsModuleItem::can_cast(self.node.kind()))
+        {
             text(";", Some(semicolon.token.text_trimmed_range().start())).fmt(f)?;
+        }
+
+        if needs_parentheses {
+            if delimiter_space {
+                space().fmt(f)?;
+            }
+            token(")").fmt(f)?;
         }
 
         for comment in f.context().comments().dangling_comments(self.node) {
@@ -236,10 +297,6 @@ impl DetachedSemicolon {
             content_end,
             source_range(f, token.text_trimmed_range()).start(),
         );
-        if gap.is_empty() {
-            return None;
-        }
-
         let gap_comments: Vec<_> = token
             .prev_token()
             .into_iter()
@@ -282,6 +339,8 @@ pub fn format_bogus_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> {
         node,
         kind: VerbatimKind::Bogus,
         format_comments: true,
+        parentheses: None,
+        leading_semicolon: false,
     }
 }
 
@@ -291,6 +350,8 @@ pub fn format_suppressed_node(node: &JsSyntaxNode) -> FormatJsVerbatimNode<'_> {
         node,
         kind: VerbatimKind::Suppressed,
         format_comments: true,
+        parentheses: None,
+        leading_semicolon: false,
     }
 }
 
@@ -300,6 +361,8 @@ pub fn format_suppressed_node_skip_comments(node: &JsSyntaxNode) -> FormatJsVerb
         node,
         kind: VerbatimKind::Suppressed,
         format_comments: false,
+        parentheses: None,
+        leading_semicolon: false,
     }
 }
 
@@ -331,7 +394,12 @@ where
 
                 // Lists that yield errors are formatted as they were suppressed nodes.
                 // Doing so, the formatter formats the nodes/tokens as is.
-                format_suppressed_node(self.inner.item().syntax()).fmt(f)
+                let node = self.inner.item().syntax();
+                let needs_semicolon = JsExpressionStatement::cast_ref(node)
+                    .is_some_and(|statement| needs_verbatim_asi_guard(&statement, f));
+                format_suppressed_node(node)
+                    .with_leading_semicolon(needs_semicolon)
+                    .fmt(f)
             }
             Err(err) => Err(err),
         }

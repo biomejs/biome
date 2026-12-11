@@ -16,7 +16,6 @@ impl FormatJsUnaryExpression {
                 .parent()
                 .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
             && f.comments().has_comments(argument)
-            && !f.comments().is_suppressed(argument)
     }
 }
 
@@ -64,9 +63,7 @@ impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
             }
         });
 
-        if f.comments().has_comments(argument.syntax())
-            && !f.comments().is_suppressed(argument.syntax())
-        {
+        if f.comments().has_comments(argument.syntax()) {
             write!(
                 f,
                 [group(&format_args![
