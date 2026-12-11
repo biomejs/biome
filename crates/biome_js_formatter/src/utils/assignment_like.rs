@@ -594,12 +594,16 @@ impl AnyJsAssignmentLike {
             Self::JsVariableDeclarator(variable_declarator) => {
                 if let Some(initializer) = variable_declarator.initializer() {
                     let expression = initializer.expression()?;
+                    let should_parenthesize =
+                        is_for_in_initializer_with_in_expression(variable_declarator, &initializer);
                     write!(
                         f,
                         [
                             space(),
                             format_leading_comments(initializer.syntax()),
+                            should_parenthesize.then_some(token("(")),
                             with_assignment_layout(&expression, Some(layout)),
+                            should_parenthesize.then_some(token(")")),
                             format_trailing_comments(initializer.syntax())
                         ]
                     )?;
@@ -1392,6 +1396,23 @@ fn is_annotation_breakable(annotation: AnyTsVariableAnnotation) -> SyntaxResult<
         });
 
     Ok(is_breakable)
+}
+
+/// Returns `true` for the initializer of a variable in a `for...in` head that contains an `in`
+/// expression. The whole initializer is parenthesized, like `(1 || b in c)` in
+/// `for (var a = (1 || b in c) in d);`, because an `in` there would end it.
+fn is_for_in_initializer_with_in_expression(
+    declarator: &JsVariableDeclarator,
+    initializer: &JsInitializerClause,
+) -> bool {
+    declarator
+        .syntax()
+        .grand_parent()
+        .is_some_and(|node| node.kind() == JsSyntaxKind::JS_FOR_IN_STATEMENT)
+        && initializer
+            .syntax()
+            .descendants()
+            .any(|node| node.kind() == JsSyntaxKind::JS_IN_EXPRESSION)
 }
 
 /// Formats an expression and passes the assignment layout to its formatting function if the expressions

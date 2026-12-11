@@ -56,6 +56,7 @@ fn is_non_strict_mode(root_path: &Utf8Path, file_path: &Utf8Path) -> bool {
         "js/sloppy-mode/",
         "js/identifier/",
         "js/binary-expression/inline-object-array.js",
+        "js/for-statement/for-in-with-initializer.js",
     ];
 
     test_cases_paths.iter().any(|path| {

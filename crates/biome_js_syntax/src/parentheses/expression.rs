@@ -3,15 +3,15 @@ use std::borrow::Cow;
 use biome_rowan::{AstNode, AstNodeList, SyntaxResult, match_ast};
 
 use crate::{
-    AnyJsAssignmentPattern, AnyJsComputedMember, AnyJsExpression, AnyJsForInitializer,
-    AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsMemberExpression, AnyJsStatement,
+    AnyJsAssignmentPattern, AnyJsComputedMember, AnyJsExpression, AnyJsForInOrOfInitializer,
+    AnyJsForInitializer, AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsMemberExpression,
     JsArrayExpression, JsArrowFunctionExpression, JsAssignmentExpression, JsAwaitExpression,
     JsBigintLiteralExpression, JsBinaryExpression, JsBinaryOperator, JsBooleanLiteralExpression,
     JsCallExpression, JsClassExpression, JsComputedMemberAssignment, JsComputedMemberExpression,
     JsComputedMemberName, JsConditionalExpression, JsExpressionStatement, JsExpressionTemplateRoot,
-    JsForStatement, JsFunctionExpression, JsIdentifierExpression, JsImportCallExpression,
-    JsImportMetaExpression, JsInExpression, JsInstanceofExpression, JsLogicalExpression,
-    JsLogicalOperator, JsMetavariable, JsNewExpression, JsNewTargetExpression,
+    JsForInStatement, JsForStatement, JsFunctionExpression, JsIdentifierExpression,
+    JsImportCallExpression, JsImportMetaExpression, JsInExpression, JsInstanceofExpression,
+    JsLogicalExpression, JsLogicalOperator, JsMetavariable, JsNewExpression, JsNewTargetExpression,
     JsNullLiteralExpression, JsNumberLiteralExpression, JsObjectExpression,
     JsParenthesizedExpression, JsPostUpdateExpression, JsPreUpdateExpression, JsPreUpdateOperator,
     JsRegexLiteralExpression, JsSequenceExpression, JsStaticMemberExpression,
@@ -405,6 +405,7 @@ impl NeedsParentheses for JsIdentifierExpression {
             | JsSyntaxKind::JS_STATIC_MEMBER_EXPRESSION
             | JsSyntaxKind::JS_STATIC_MEMBER_ASSIGNMENT => {
                 // for ( (let).a of [] ) {}
+                // for ( (let).a in [] ) {}
                 name.text_trimmed() == "let"
                     && parent
                         .ancestors()
@@ -412,7 +413,13 @@ impl NeedsParentheses for JsIdentifierExpression {
                             !AnyJsExpression::can_cast(x.kind())
                                 && !AnyJsMemberAssignment::can_cast(x.kind())
                         })
-                        .filter(|x| x.kind() == JsSyntaxKind::JS_FOR_OF_STATEMENT)
+                        .filter(|x| {
+                            matches!(
+                                x.kind(),
+                                JsSyntaxKind::JS_FOR_OF_STATEMENT
+                                    | JsSyntaxKind::JS_FOR_IN_STATEMENT
+                            )
+                        })
                         .and_then(|x| x.first_child()?.first_token())
                         .is_some_and(|token| token == name)
             }
@@ -460,22 +467,30 @@ impl NeedsParentheses for JsInExpression {
         is_in_for_initializer(self) || binary_like_needs_parens(self.syntax())
     }
 }
-/// Add parentheses if the `in` is inside of a `for` initializer (see tests).
+/// Returns `true` if `expression` is inside the initializer of a `for` statement, including in
+/// nested functions, or inside the left side of a `for...in` statement that doesn't declare a
+/// variable. The formatter wraps a whole variable initializer in a `for...in` head instead.
 fn is_in_for_initializer(expression: &JsInExpression) -> bool {
-    let statement = expression
-        .syntax()
-        .ancestors()
-        .skip(1)
-        .find_map(AnyJsStatement::cast);
-    match statement {
-        Some(AnyJsStatement::JsForInStatement(for_in_statement)) => for_in_statement
-            .initializer()
-            .is_ok_and(|initializer| initializer.range().contains(expression.range().start())),
-        Some(AnyJsStatement::JsForStatement(for_statement)) => for_statement
-            .initializer()
-            .is_some_and(|initializer| initializer.range().contains(expression.range().start())),
-        _ => false,
-    }
+    expression.syntax().ancestors().any(|node| {
+        let Some(parent) = node.parent() else {
+            return false;
+        };
+        if let Some(for_statement) = JsForStatement::cast_ref(&parent) {
+            for_statement
+                .initializer()
+                .is_some_and(|initializer| initializer.syntax() == &node)
+        } else if let Some(for_in_statement) = JsForInStatement::cast(parent) {
+            for_in_statement.initializer().is_ok_and(|initializer| {
+                initializer.syntax() == &node
+                    && !matches!(
+                        initializer,
+                        AnyJsForInOrOfInitializer::JsForVariableDeclaration(_)
+                    )
+            })
+        } else {
+            false
+        }
+    })
 }
 
 impl NeedsParentheses for JsInstanceofExpression {
