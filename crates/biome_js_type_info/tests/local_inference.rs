@@ -804,3 +804,22 @@ fn infer_type_of_mapped_type_with_parenthesized_keys() {
         "infer_type_of_mapped_type_with_parenthesized_keys",
     );
 }
+
+#[test]
+fn infer_type_of_interface_with_getter_signature() {
+    const CODE: &str = r#"interface Box {
+    get value(): Promise<void>;
+    get maybe(): Promise<void> | undefined;
+}"#;
+    let root = parse_ts(CODE);
+    let decl = get_interface_declaration(&root);
+    let mut collector = TestTypeCollector::default();
+    let ty =
+        TypeData::from_ts_interface_declaration(&mut collector, ScopeId::GLOBAL, &decl).unwrap();
+    assert_type_data_snapshot(
+        CODE,
+        &ty,
+        &collector,
+        "infer_type_of_interface_with_getter_signature",
+    );
+}

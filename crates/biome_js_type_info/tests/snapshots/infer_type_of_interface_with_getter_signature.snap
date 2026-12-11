@@ -1,0 +1,51 @@
+---
+source: crates/biome_js_type_info/tests/utils.rs
+expression: content
+---
+## Input
+
+```ts
+interface Box {
+	get value(): Promise<void>;
+	get maybe(): Promise<void> | undefined;
+}
+
+```
+
+## Result
+
+```
+interface "Box" {
+  extends: []
+  type_args: []
+  members: [get "value": Local TypeId(2), get "maybe": Local TypeId(5)]
+}
+```
+
+## Registered types
+
+```
+Module TypeId(0) => void
+
+Module TypeId(1) => instanceof unresolved reference "Promise"<Local TypeId(0)> (scope ID: 0)
+
+Module TypeId(2) => sync Function "value" {
+  accepts: {
+    params: []
+    type_args: []
+  }
+  returns: Local TypeId(1)
+}
+
+Module TypeId(3) => undefined
+
+Module TypeId(4) => Local TypeId(1) | Local TypeId(3)
+
+Module TypeId(5) => sync Function "maybe" {
+  accepts: {
+    params: []
+    type_args: []
+  }
+  returns: Local TypeId(4)
+}
+```
