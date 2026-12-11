@@ -1,0 +1,341 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+var \u0065val = 1;
+\u0061rguments = 1;
+let a, \u0061;
+import { b, \u0062 } from "x";
+c: { \u0063: ; }
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: VAR_KW@0..4 "var" [] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@4..14 "\\u0065val" [] [Whitespace(" ")],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@14..16 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@16..17 "1" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@17..18 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsBogusAssignment {
+                    items: [
+                        IDENT@18..34 "\\u0061rguments" [Newline("\n")] [Whitespace(" ")],
+                    ],
+                },
+                operator_token: EQ@34..36 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@36..37 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@37..38 ";" [] [],
+        },
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@38..43 "let" [Newline("\n")] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsIdentifierBinding {
+                            name_token: IDENT@43..44 "a" [] [],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: missing (optional),
+                    },
+                    COMMA@44..46 "," [] [Whitespace(" ")],
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@46..52 "\\u0061" [] [],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: missing (optional),
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@52..53 ";" [] [],
+        },
+        JsImport {
+            import_token: IMPORT_KW@53..61 "import" [Newline("\n")] [Whitespace(" ")],
+            import_clause: JsImportNamedClause {
+                type_token: missing (optional),
+                named_specifiers: JsNamedImportSpecifiers {
+                    l_curly_token: L_CURLY@61..63 "{" [] [Whitespace(" ")],
+                    specifiers: JsNamedImportSpecifierList [
+                        JsShorthandNamedImportSpecifier {
+                            type_token: missing (optional),
+                            local_name: JsIdentifierBinding {
+                                name_token: IDENT@63..64 "b" [] [],
+                            },
+                        },
+                        COMMA@64..66 "," [] [Whitespace(" ")],
+                        JsShorthandNamedImportSpecifier {
+                            type_token: missing (optional),
+                            local_name: JsBogusBinding {
+                                items: [
+                                    IDENT@66..73 "\\u0062" [] [Whitespace(" ")],
+                                ],
+                            },
+                        },
+                    ],
+                    r_curly_token: R_CURLY@73..75 "}" [] [Whitespace(" ")],
+                },
+                from_token: FROM_KW@75..80 "from" [] [Whitespace(" ")],
+                source: JsModuleSource {
+                    value_token: JS_STRING_LITERAL@80..83 "\"x\"" [] [],
+                },
+                assertion: missing (optional),
+            },
+            semicolon_token: SEMICOLON@83..84 ";" [] [],
+        },
+        JsLabeledStatement {
+            label: JsLabel {
+                value_token: IDENT@84..86 "c" [Newline("\n")] [],
+            },
+            colon_token: COLON@86..88 ":" [] [Whitespace(" ")],
+            body: JsBlockStatement {
+                l_curly_token: L_CURLY@88..90 "{" [] [Whitespace(" ")],
+                statements: JsStatementList [
+                    JsLabeledStatement {
+                        label: JsLabel {
+                            value_token: IDENT@90..96 "\\u0063" [] [],
+                        },
+                        colon_token: COLON@96..98 ":" [] [Whitespace(" ")],
+                        body: JsEmptyStatement {
+                            semicolon_token: SEMICOLON@98..100 ";" [] [Whitespace(" ")],
+                        },
+                    },
+                ],
+                r_curly_token: R_CURLY@100..101 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@101..102 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..102
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..101
+    0: JS_VARIABLE_STATEMENT@0..18
+      0: JS_VARIABLE_DECLARATION@0..17
+        0: (empty)
+        1: VAR_KW@0..4 "var" [] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@4..17
+          0: JS_VARIABLE_DECLARATOR@4..17
+            0: JS_BOGUS_BINDING@4..14
+              0: IDENT@4..14 "\\u0065val" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@14..17
+              0: EQ@14..16 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@16..17
+                0: JS_NUMBER_LITERAL@16..17 "1" [] []
+      1: SEMICOLON@17..18 ";" [] []
+    1: JS_EXPRESSION_STATEMENT@18..38
+      0: JS_ASSIGNMENT_EXPRESSION@18..37
+        0: JS_BOGUS_ASSIGNMENT@18..34
+          0: IDENT@18..34 "\\u0061rguments" [Newline("\n")] [Whitespace(" ")]
+        1: EQ@34..36 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@36..37
+          0: JS_NUMBER_LITERAL@36..37 "1" [] []
+      1: SEMICOLON@37..38 ";" [] []
+    2: JS_VARIABLE_STATEMENT@38..53
+      0: JS_VARIABLE_DECLARATION@38..52
+        0: (empty)
+        1: LET_KW@38..43 "let" [Newline("\n")] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@43..52
+          0: JS_VARIABLE_DECLARATOR@43..44
+            0: JS_IDENTIFIER_BINDING@43..44
+              0: IDENT@43..44 "a" [] []
+            1: (empty)
+            2: (empty)
+          1: COMMA@44..46 "," [] [Whitespace(" ")]
+          2: JS_VARIABLE_DECLARATOR@46..52
+            0: JS_BOGUS_BINDING@46..52
+              0: IDENT@46..52 "\\u0061" [] []
+            1: (empty)
+            2: (empty)
+      1: SEMICOLON@52..53 ";" [] []
+    3: JS_IMPORT@53..84
+      0: IMPORT_KW@53..61 "import" [Newline("\n")] [Whitespace(" ")]
+      1: JS_IMPORT_NAMED_CLAUSE@61..83
+        0: (empty)
+        1: JS_NAMED_IMPORT_SPECIFIERS@61..75
+          0: L_CURLY@61..63 "{" [] [Whitespace(" ")]
+          1: JS_NAMED_IMPORT_SPECIFIER_LIST@63..73
+            0: JS_SHORTHAND_NAMED_IMPORT_SPECIFIER@63..64
+              0: (empty)
+              1: JS_IDENTIFIER_BINDING@63..64
+                0: IDENT@63..64 "b" [] []
+            1: COMMA@64..66 "," [] [Whitespace(" ")]
+            2: JS_SHORTHAND_NAMED_IMPORT_SPECIFIER@66..73
+              0: (empty)
+              1: JS_BOGUS_BINDING@66..73
+                0: IDENT@66..73 "\\u0062" [] [Whitespace(" ")]
+          2: R_CURLY@73..75 "}" [] [Whitespace(" ")]
+        2: FROM_KW@75..80 "from" [] [Whitespace(" ")]
+        3: JS_MODULE_SOURCE@80..83
+          0: JS_STRING_LITERAL@80..83 "\"x\"" [] []
+        4: (empty)
+      2: SEMICOLON@83..84 ";" [] []
+    4: JS_LABELED_STATEMENT@84..101
+      0: JS_LABEL@84..86
+        0: IDENT@84..86 "c" [Newline("\n")] []
+      1: COLON@86..88 ":" [] [Whitespace(" ")]
+      2: JS_BLOCK_STATEMENT@88..101
+        0: L_CURLY@88..90 "{" [] [Whitespace(" ")]
+        1: JS_STATEMENT_LIST@90..100
+          0: JS_LABELED_STATEMENT@90..100
+            0: JS_LABEL@90..96
+              0: IDENT@90..96 "\\u0063" [] []
+            1: COLON@96..98 ":" [] [Whitespace(" ")]
+            2: JS_EMPTY_STATEMENT@98..100
+              0: SEMICOLON@98..100 ";" [] [Whitespace(" ")]
+        2: R_CURLY@100..101 "}" [] []
+  4: EOF@101..102 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+escaped_identifier_early_errors.js:1:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of `eval` as an identifier in strict mode
+  
+  > 1 │ var \u0065val = 1;
+      │     ^^^^^^^^^
+    2 │ \u0061rguments = 1;
+    3 │ let a, \u0061;
+  
+escaped_identifier_early_errors.js:2:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of `arguments` as an identifier in strict mode
+  
+    1 │ var \u0065val = 1;
+  > 2 │ \u0061rguments = 1;
+      │ ^^^^^^^^^^^^^^
+    3 │ let a, \u0061;
+    4 │ import { b, \u0062 } from "x";
+  
+escaped_identifier_early_errors.js:3:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `let` declaration may not have duplicates
+  
+    1 │ var \u0065val = 1;
+    2 │ \u0061rguments = 1;
+  > 3 │ let a, \u0061;
+      │        ^^^^^^
+    4 │ import { b, \u0062 } from "x";
+    5 │ c: { \u0063: ; }
+  
+  i a second declaration of `a` is not allowed
+  
+    1 │ var \u0065val = 1;
+    2 │ \u0061rguments = 1;
+  > 3 │ let a, \u0061;
+      │        ^^^^^^
+    4 │ import { b, \u0062 } from "x";
+    5 │ c: { \u0063: ; }
+  
+  i `a` is first declared here
+  
+    1 │ var \u0065val = 1;
+    2 │ \u0061rguments = 1;
+  > 3 │ let a, \u0061;
+      │     ^
+    4 │ import { b, \u0062 } from "x";
+    5 │ c: { \u0063: ; }
+  
+escaped_identifier_early_errors.js:4:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Declarations inside of a `import` declaration may not have duplicates
+  
+    2 │ \u0061rguments = 1;
+    3 │ let a, \u0061;
+  > 4 │ import { b, \u0062 } from "x";
+      │             ^^^^^^
+    5 │ c: { \u0063: ; }
+    6 │ 
+  
+  i a second declaration of `b` is not allowed
+  
+    2 │ \u0061rguments = 1;
+    3 │ let a, \u0061;
+  > 4 │ import { b, \u0062 } from "x";
+      │             ^^^^^^
+    5 │ c: { \u0063: ; }
+    6 │ 
+  
+  i `b` is first declared here
+  
+    2 │ \u0061rguments = 1;
+    3 │ let a, \u0061;
+  > 4 │ import { b, \u0062 } from "x";
+      │          ^
+    5 │ c: { \u0063: ; }
+    6 │ 
+  
+escaped_identifier_early_errors.js:5:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate statement labels are not allowed
+  
+    3 │ let a, \u0061;
+    4 │ import { b, \u0062 } from "x";
+  > 5 │ c: { \u0063: ; }
+      │      ^^^^^^
+    6 │ 
+  
+  i a second use of `c` here is not allowed
+  
+    3 │ let a, \u0061;
+    4 │ import { b, \u0062 } from "x";
+  > 5 │ c: { \u0063: ; }
+      │      ^^^^^^
+    6 │ 
+  
+  i `c` is first used as a label here
+  
+    3 │ let a, \u0061;
+    4 │ import { b, \u0062 } from "x";
+  > 5 │ c: { \u0063: ; }
+      │ ^
+    6 │ 
+  
+```

@@ -1,0 +1,89 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```cjs
+let l\u0065t = 1;
+
+```
+
+
+## AST
+
+```
+JsScript {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    statements: JsStatementList [
+        JsVariableStatement {
+            declaration: JsVariableDeclaration {
+                await_token: missing (optional),
+                kind: LET_KW@0..4 "let" [] [Whitespace(" ")],
+                declarators: JsVariableDeclaratorList [
+                    JsVariableDeclarator {
+                        id: JsBogusBinding {
+                            items: [
+                                IDENT@4..13 "l\\u0065t" [] [Whitespace(" ")],
+                            ],
+                        },
+                        variable_annotation: missing (optional),
+                        initializer: JsInitializerClause {
+                            eq_token: EQ@13..15 "=" [] [Whitespace(" ")],
+                            expression: JsNumberLiteralExpression {
+                                value_token: JS_NUMBER_LITERAL@15..16 "1" [] [],
+                            },
+                        },
+                    },
+                ],
+            },
+            semicolon_token: SEMICOLON@16..17 ";" [] [],
+        },
+    ],
+    eof_token: EOF@17..18 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SCRIPT@0..18
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_STATEMENT_LIST@0..17
+    0: JS_VARIABLE_STATEMENT@0..17
+      0: JS_VARIABLE_DECLARATION@0..16
+        0: (empty)
+        1: LET_KW@0..4 "let" [] [Whitespace(" ")]
+        2: JS_VARIABLE_DECLARATOR_LIST@4..16
+          0: JS_VARIABLE_DECLARATOR@4..16
+            0: JS_BOGUS_BINDING@4..13
+              0: IDENT@4..13 "l\\u0065t" [] [Whitespace(" ")]
+            1: (empty)
+            2: JS_INITIALIZER_CLAUSE@13..16
+              0: EQ@13..15 "=" [] [Whitespace(" ")]
+              1: JS_NUMBER_LITERAL_EXPRESSION@15..16
+                0: JS_NUMBER_LITERAL@15..16 "1" [] []
+      1: SEMICOLON@16..17 ";" [] []
+  4: EOF@17..18 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+escaped_let_binding_in_let_script.cjs:1:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `let` cannot be declared as a variable name inside of a `let` declaration
+  
+  > 1 │ let l\u0065t = 1;
+      │     ^^^^^^^^
+    2 │ 
+  
+  i Rename the let identifier here
+  
+```
