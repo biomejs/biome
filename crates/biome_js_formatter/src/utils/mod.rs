@@ -25,7 +25,8 @@ use crate::prelude::*;
 pub(crate) use assignment_like::{
     AnyJsAssignmentLike, AssignmentLikeLayout, with_assignment_layout,
 };
-use biome_formatter::{Buffer, format_args, write};
+use biome_formatter::trivia::FormatDanglingComments;
+use biome_formatter::{Buffer, Expand, format_args, write};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage,
     JsUnaryExpression, JsUnaryOperator, Modifier,
@@ -41,6 +42,24 @@ pub(crate) use typescript::{
     is_object_like_type, should_hug_type, single_member, single_member_chain,
     single_member_type_inner, single_member_wrapper_top,
 };
+
+/// Formats the dangling comments of an empty array, array pattern, object, tuple or type
+/// literal.
+///
+/// Like Prettier, a single block comment stays between the brackets, as in `[/* comment */]`,
+/// while line comments, several comments, or a multi-line comment break the container. When
+/// `expand` is `always`, any comment breaks the container.
+pub(crate) fn format_empty_container_comments<'a>(
+    node: &'a JsSyntaxNode,
+    f: &JsFormatter,
+) -> FormatDanglingComments<'a, JsLanguage> {
+    let comments = format_dangling_comments(node);
+    if f.options().expand() == Expand::Always {
+        comments.with_block_indent()
+    } else {
+        comments.with_soft_block_indent()
+    }
+}
 
 /// Tests if expression is a long curried call
 ///
