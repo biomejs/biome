@@ -110,23 +110,6 @@ fn expect_ts_type_list(p: &mut JsParser, clause_name: &str) -> CompletedMarker {
     list.complete(p, TS_TYPE_LIST)
 }
 
-pub(crate) fn try_parse<T, E>(
-    p: &mut JsParser,
-    func: impl FnOnce(&mut JsParser) -> Result<T, E>,
-) -> Result<T, E> {
-    let checkpoint = p.checkpoint();
-
-    let old_value = std::mem::replace(&mut p.state_mut().speculative_parsing, true);
-    let res = func(p);
-    p.state_mut().speculative_parsing = old_value;
-
-    if res.is_err() {
-        p.rewind(checkpoint);
-    }
-
-    res
-}
-
 /// Must be at `[ident:` or `<modifiers> [ident:`
 pub(crate) fn is_at_ts_index_signature_member(p: &mut JsParser) -> bool {
     let mut offset = 0;

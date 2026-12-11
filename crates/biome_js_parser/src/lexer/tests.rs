@@ -1599,3 +1599,127 @@ fn unterminated_regex_error() {
         "Unterminated regex should return ERROR_TOKEN"
     );
 }
+
+/// Lexes `source` up to its first token and fills the lookahead with every following token.
+/// While lookahead is buffered, the inner lexer sits at the end of the source.
+fn buffered_with_full_lookahead(source: &str) -> BufferedLexer<JsSyntaxKind, JsLexer<'_>> {
+    let mut buffered = BufferedLexer::new(JsLexer::from_str(source));
+    buffered.next_token(JsLexContext::default());
+    buffered.lookahead_iter().for_each(drop);
+    assert_eq!(buffered.lexer().position(), source.len());
+    buffered
+}
+
+#[test]
+fn re_lex_binary_operator_keeps_lookahead_for_other_tokens() {
+    let mut buffered = buffered_with_full_lookahead("+ b > c");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), T![+]);
+    assert_eq!(buffered.lexer().position(), "+ b > c".len());
+    assert_eq!(
+        buffered.nth_non_trivia(1).map(|t| t.kind()),
+        Some(T![ident])
+    );
+}
+
+#[test]
+fn re_lex_binary_operator_keeps_lookahead_for_a_lone_greater_than() {
+    let mut buffered = buffered_with_full_lookahead("> b");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), T![>]);
+    assert_eq!(buffered.lexer().position(), "> b".len());
+}
+
+#[test]
+fn re_lex_binary_operator_merges_adjacent_greater_than() {
+    for (source, expected) in [(">> b", T![>>]), (">= b", T![>=]), (">>>= b", T![>>>=])] {
+        let mut buffered = buffered_with_full_lookahead(source);
+
+        assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), expected);
+        assert_eq!(buffered.next_token(JsLexContext::default()), WHITESPACE);
+        assert_eq!(buffered.next_token(JsLexContext::default()), T![ident]);
+    }
+}
+
+#[test]
+fn re_lex_regex_keeps_lookahead_for_non_slash_tokens() {
+    let mut buffered = buffered_with_full_lookahead("a / b");
+
+    assert_eq!(buffered.re_lex(JsReLexContext::Regex), T![ident]);
+    assert_eq!(buffered.lexer().position(), "a / b".len());
+}
+
+/// Consumes every remaining token in the regular context and returns their kinds.
+fn remaining_kinds(buffered: &mut BufferedLexer<JsSyntaxKind, JsLexer<'_>>) -> Vec<JsSyntaxKind> {
+    let mut kinds = vec![];
+    while buffered.current() != EOF {
+        kinds.push(buffered.next_token(JsLexContext::default()));
+    }
+    kinds
+}
+
+#[test]
+fn rewind_inside_speculation_replays_lexed_tokens() {
+    let source = "(a, b) + c";
+    let mut buffered = BufferedLexer::new(JsLexer::from_str(source));
+    buffered.next_token(JsLexContext::default());
+    let start = buffered.checkpoint();
+
+    buffered.begin_speculation();
+    let first_pass = remaining_kinds(&mut buffered);
+    buffered.rewind(start);
+
+    // The inner lexer stays at the end of the source because the tokens are replayed.
+    assert_eq!(buffered.lexer().position(), source.len());
+    assert_eq!(buffered.current(), T!['(']);
+    assert_eq!(remaining_kinds(&mut buffered), first_pass);
+    buffered.end_speculation();
+}
+
+#[test]
+fn rewind_inside_speculation_keeps_lexer_diagnostics() {
+    let mut buffered = BufferedLexer::new(JsLexer::from_str("(a, 0b2) + c"));
+    buffered.next_token(JsLexContext::default());
+    let start = buffered.checkpoint();
+
+    buffered.begin_speculation();
+    remaining_kinds(&mut buffered);
+    buffered.rewind(start);
+    buffered.end_speculation();
+    remaining_kinds(&mut buffered);
+
+    assert_eq!(buffered.finish().len(), 1);
+}
+
+#[test]
+fn rewind_inside_speculation_relexes_tokens_that_were_re_lexed() {
+    let mut buffered = BufferedLexer::new(JsLexer::from_str("a >> b"));
+    buffered.next_token(JsLexContext::default());
+    let start = buffered.checkpoint();
+
+    buffered.begin_speculation();
+    buffered.next_token(JsLexContext::default());
+    assert_eq!(buffered.next_token(JsLexContext::default()), T![>]);
+    assert_eq!(buffered.re_lex(JsReLexContext::BinaryOperator), T![>>]);
+    remaining_kinds(&mut buffered);
+    buffered.rewind(start);
+
+    // A fresh lex in the regular context returns `>` twice, not the re-lexed `>>`.
+    assert_eq!(
+        remaining_kinds(&mut buffered),
+        vec![WHITESPACE, T![>], T![>], WHITESPACE, T![ident], EOF]
+    );
+    buffered.end_speculation();
+}
+
+#[test]
+fn rewind_outside_speculation_lexes_again() {
+    let mut buffered = BufferedLexer::new(JsLexer::from_str("a + b"));
+    buffered.next_token(JsLexContext::default());
+    let start = buffered.checkpoint();
+
+    remaining_kinds(&mut buffered);
+    buffered.rewind(start);
+
+    assert_eq!(buffered.lexer().position(), 1);
+}

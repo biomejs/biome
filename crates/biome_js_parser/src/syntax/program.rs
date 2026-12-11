@@ -325,6 +325,7 @@ fn parse_mdx_tag(p: &mut JsParser, m: Marker) -> CompletedMarker {
 }
 
 fn parse_vue_event_handler(p: &mut JsParser, m: Marker) -> CompletedMarker {
+    // Not `try_parse`: the result is almost always kept, and it needs error recovery.
     let checkpoint = p.checkpoint();
     let expr_marker = p.start();
     let expr_result = parse_expression(p, ExpressionContext::default());

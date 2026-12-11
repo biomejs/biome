@@ -328,6 +328,30 @@ impl<'src> ReLexer<'src> for JsLexer<'src> {
 
         re_lexed_kind
     }
+
+    fn re_lex_may_change(
+        &self,
+        kind: Self::Kind,
+        range: TextRange,
+        context: &Self::ReLexContext,
+    ) -> bool {
+        match context {
+            JsReLexContext::Regex => matches!(kind, T![/] | T![/=]),
+            // `>` only merges with an adjacent `>` or `=`.
+            JsReLexContext::BinaryOperator => {
+                kind == T![>]
+                    && matches!(
+                        self.source.as_bytes().get(usize::from(range.end())),
+                        Some(b'>' | b'=')
+                    )
+            }
+            JsReLexContext::TypeArgumentLessThan => kind == T![<<],
+            JsReLexContext::JsxIdentifier => kind.is_keyword() || kind == T![ident],
+            JsReLexContext::JsxChild { .. }
+            | JsReLexContext::AstroHtmlComment
+            | JsReLexContext::AstroJsxAttributeName => true,
+        }
+    }
 }
 
 impl<'src> LexerWithCheckpoint<'src> for JsLexer<'src> {

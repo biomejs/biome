@@ -85,6 +85,13 @@ pub trait TokenSource {
 
     /// Ends this token source and returns the source text's trivia
     fn finish(self) -> (Vec<Trivia>, Vec<ParseDiagnostic>);
+
+    /// Called when a speculative attempt starts. A token source can record the tokens it lexes
+    /// so that rewinding inside the attempt doesn't lex them again.
+    fn begin_speculation(&mut self) {}
+
+    /// Called when a speculative attempt ends, after any rewind it caused.
+    fn end_speculation(&mut self) {}
 }
 
 pub trait BumpWithContext: TokenSource {
