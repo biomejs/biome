@@ -389,13 +389,15 @@ impl Format<JsFormatContext> for MemberChain {
         }
 
         let format_tail = format_with(|f| {
-            for group in self.tail.iter() {
-                if group.needs_empty_line_before() {
+            let mut previous = self.head.members().last();
+            for (index, group) in self.tail.iter().enumerate() {
+                if group.needs_empty_line_before() && keeps_empty_line_after(previous, index == 0) {
                     write!(f, [empty_line()])?;
                 } else {
                     write!(f, [hard_line_break()])?;
                 }
                 write!(f, [group])?;
+                previous = group.members().last();
             }
             Ok(())
         });
@@ -562,6 +564,16 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
     }
 
     groups_builder.finish()
+}
+
+/// Returns `true` if an empty line after `previous` is kept: after a call on a member or call,
+/// or after a head that doesn't end in a call.
+fn keeps_empty_line_after(previous: Option<&ChainMember>, is_head: bool) -> bool {
+    match previous {
+        Some(member) if member.is_call_expression() => is_call_on_member_or_call(member),
+        Some(_) => is_head,
+        None => false,
+    }
 }
 
 fn is_call_on_member_or_call(member: &ChainMember) -> bool {
