@@ -1920,8 +1920,7 @@ impl<'src> JsLexer<'src> {
 
     #[inline]
     fn resolve_less_than(&mut self) -> JsSyntaxKind {
-        if self.html_like_comments && self.source.as_bytes()[self.position..].starts_with(b"<!--")
-        {
+        if self.html_like_comments && self.source.as_bytes()[self.position..].starts_with(b"<!--") {
             return self.consume_single_line_comment(4);
         }
 
