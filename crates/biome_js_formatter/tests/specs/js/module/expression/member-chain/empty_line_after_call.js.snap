@@ -1,0 +1,80 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/expression/member-chain/empty_line_after_call.js
+---
+
+# Input
+
+```js
+Object.entries(obj)
+
+  .forEach((e) => console.log(e));
+
+this.fetch("/foo")
+
+  .then((response) => response.json());
+
+foo.bar()
+
+  .baz();
+foo.bar().baz()
+
+  .qux();
+wrapper.find("x")
+
+  .prop("y").map(x => x);
+z.object({ a: 1 })
+
+  .strict();
+this.items
+
+  .map(x => x);
+const x = this.fetch("/foo")
+
+  .then((response) => response.json());
+foo(Object.entries(obj)
+
+  .forEach((e) => console.log(e)));
+
+```
+
+
+# Formatted
+
+```js
+Object.entries(obj)
+
+	.forEach((e) => console.log(e));
+
+this.fetch("/foo")
+
+	.then((response) => response.json());
+
+foo
+	.bar()
+
+	.baz();
+foo
+	.bar()
+	.baz()
+
+	.qux();
+wrapper
+	.find("x")
+
+	.prop("y")
+	.map((x) => x);
+z.object({ a: 1 })
+
+	.strict();
+this.items.map((x) => x);
+const x = this.fetch("/foo")
+
+	.then((response) => response.json());
+foo(
+	Object.entries(obj)
+
+		.forEach((e) => console.log(e)),
+);
+
+```
