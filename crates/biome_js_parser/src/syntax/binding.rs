@@ -59,9 +59,10 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
             return identifier;
         }
 
-        let identifier_name = identifier.text(p);
+        // Early errors compare names without their escapes: `l\u0065t` is the name `let`.
+        let identifier_name = unescape_js_identifier(identifier.text(p));
 
-        if StrictMode.is_supported(p) && matches!(identifier_name, "eval" | "arguments") {
+        if StrictMode.is_supported(p) && matches!(identifier_name.as_ref(), "eval" | "arguments") {
             let err = p.err_builder(
                 format!(
                     "Illegal use of `{identifier_name}` as an identifier in strict mode"
@@ -91,7 +92,7 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            if let Some(existing) = p.state().name_map.get(identifier_name) {
+            if let Some(existing) = p.state().name_map.get(identifier_name.as_ref()) {
                 let err = p
                     .err_builder(
                         format!(
@@ -114,7 +115,7 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
                 return identifier;
             }
 
-            let identifier_name = String::from(identifier_name);
+            let identifier_name = identifier_name.into_owned();
             let identifier_range = identifier.range(p);
             p.state_mut()
                 .name_map
