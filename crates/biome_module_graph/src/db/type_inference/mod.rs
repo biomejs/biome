@@ -24,7 +24,7 @@ pub(in crate::db) use flow::{
 };
 pub(in crate::db) use imports::{
     ExportOriginResult, collect_namespace_export_names, find_export_origin,
-    resolve_export_type_on_demand,
+    find_export_origin_and_skips, module_for_import, resolve_export_type_on_demand,
 };
 pub(in crate::db) use lookup::{
     apply_substitutions_to_root_body, find_member_type_on_demand, find_value_member_type_on_demand,
