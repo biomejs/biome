@@ -138,6 +138,7 @@ fn suppressed_expression_starts_with_asi_hazard(
     let parentheses = SuppressedNodeParentheses::new(
         node.syntax(),
         SuppressedParentheses::Source,
+        true,
         f.context().source_map(),
     );
     is_asi_hazard(parentheses.first_char(node.syntax(), f))

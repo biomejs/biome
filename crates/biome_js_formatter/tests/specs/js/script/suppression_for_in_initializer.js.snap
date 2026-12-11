@@ -1,0 +1,37 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/script/suppression_for_in_initializer.js
+---
+
+# Input
+
+```js
+// A `for...in` initializer keeps the parentheses around an `in` expression.
+for (var a = (
+	// biome-ignore format: test
+	b  in  c
+	// trailing
+) in d);
+for (var a = (
+	// biome-ignore format: test
+	b   in   c) in d);
+for (var a = (/* biome-ignore format: test */ b   in   c /* trailing */) in d);
+
+```
+
+
+# Formatted
+
+```js
+// A `for...in` initializer keeps the parentheses around an `in` expression.
+for (var a =
+	// biome-ignore format: test
+	(b  in  c
+	// trailing
+	) in d);
+for (var a =
+	// biome-ignore format: test
+	(b   in   c) in d);
+for (var a = (/* biome-ignore format: test */ b   in   c /* trailing */) in d);
+
+```

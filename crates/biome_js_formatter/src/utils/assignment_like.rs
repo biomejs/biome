@@ -12,7 +12,7 @@ use crate::utils::object::write_member_name;
 use crate::utils::{
     FormatLiteralStringToken, StringLiteralParentKind, should_hug_type, single_member_chain,
 };
-use crate::verbatim::{FormatInParentParentheses, format_suppressed_node};
+use crate::verbatim::{SuppressedParentheses, format_suppressed_node};
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
     CstFormatContext, FormatOptions, FormatRuleWithOptions, VecBuffer, format_args, write,
@@ -1452,11 +1452,7 @@ impl Format<JsFormatContext> for FormatParenthesizedExpression<'_> {
         if f.comments().is_suppressed(node) {
             return write!(
                 f,
-                [
-                    token("("),
-                    FormatInParentParentheses::new(self.expression),
-                    token(")")
-                ]
+                [format_suppressed_node(node).with_parentheses(SuppressedParentheses::Needed)]
             );
         }
 
