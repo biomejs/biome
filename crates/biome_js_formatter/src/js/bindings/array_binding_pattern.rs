@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::format_empty_container_comments;
 
 use biome_formatter::write;
 use biome_js_syntax::JsArrayBindingPattern;
@@ -18,10 +19,7 @@ impl FormatNodeRule<JsArrayBindingPattern> for FormatJsArrayBindingPattern {
         write!(f, [l_brack_token.format(),])?;
 
         if elements.is_empty() {
-            write!(
-                f,
-                [format_dangling_comments(node.syntax()).with_soft_block_indent()]
-            )?;
+            write!(f, [format_empty_container_comments(node.syntax(), f)])?;
         } else {
             let should_insert_space_around_brackets = f.options().delimiter_spacing().value();
             write!(

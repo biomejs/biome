@@ -1,0 +1,65 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/array/expand/empty-comments.ts
+---
+
+# Input
+
+```ts
+// With `expand: always`, a block comment in an empty container breaks it
+a = [/* comment */];
+o = {/* comment */};
+type T = {/* comment */};
+type U = [/* comment */];
+const [/* comment */] = b;
+[/* comment */] = b;
+foo([/* comment */], {/* comment */});
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "expand": "always"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+// With `expand: always`, a block comment in an empty container breaks it
+a = [
+	/* comment */
+];
+o = {
+	/* comment */
+};
+type T = {
+	/* comment */
+};
+type U = [
+	/* comment */
+];
+const [
+	/* comment */
+] = b;
+[
+	/* comment */
+] = b;
+foo(
+	[
+		/* comment */
+	],
+	{
+		/* comment */
+	},
+);
+
+```

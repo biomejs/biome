@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::format_empty_container_comments;
 
 use biome_formatter::{Expand, write};
 use biome_js_syntax::{TsTupleType, TsTupleTypeFields};
@@ -19,10 +20,7 @@ impl FormatNodeRule<TsTupleType> for FormatTsTupleType {
         write!(f, [l_brack_token.format(),])?;
 
         if elements.is_empty() {
-            write!(
-                f,
-                [format_dangling_comments(node.syntax()).with_soft_block_indent()]
-            )?;
+            write!(f, [format_empty_container_comments(node.syntax(), f)])?;
         } else {
             let should_expand = f.options().expand() == Expand::Always;
 
