@@ -52,3 +52,17 @@ const { q = (
 	// biome-ignore format: test
 	f( a )
 ) } = o);
+
+// Comments after the source `)` don't keep the parentheses.
+(
+	// biome-ignore format: test
+	a  +  b
+) /* other */ .c();
+
+// Comments after a `(` that the suppressed expression prints print once.
+x = ( // other
+	/* biome-ignore format: test */ a  +  b) ?? y;
+let w = (( // other
+	/* biome-ignore format: test */ a  +  b), d);
+x = ( // other
+	/* biome-ignore format: test */ a  +  b).c;

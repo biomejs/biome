@@ -37,7 +37,6 @@ use crate::ts::types::void_type::FormatTsVoidType;
 use crate::verbatim::{SuppressedParentheses, format_suppressed_node_skip_comments};
 use crate::{js::auxiliary::metavariable::FormatJsMetavariable, prelude::*};
 use biome_formatter::{FormatRuleWithOptions, format_args, write};
-use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{AnyTsType, JsLanguage, TsUnionType, TsUnionTypeVariantList};
 use biome_rowan::{AstSeparatedElement, AstSeparatedList};
 
@@ -97,7 +96,7 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
                 write!(
                     f,
                     [format_suppressed_node_skip_comments(node.syntax())
-                        .with_parentheses(SuppressedParentheses::new(node.needs_parentheses()))]
+                        .with_parentheses(SuppressedParentheses::Source)]
                 )
             } else {
                 match node {

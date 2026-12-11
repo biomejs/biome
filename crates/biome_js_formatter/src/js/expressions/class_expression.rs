@@ -1,7 +1,8 @@
-use crate::FormatSuppressedWithRule;
 use crate::prelude::*;
 use crate::utils::format_class::FormatClass;
-use crate::verbatim::{SuppressedParentheses, format_suppressed_node_skip_comments};
+use crate::verbatim::{
+    SuppressedParentheses, format_suppressed_node, format_suppressed_node_skip_comments,
+};
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::JsClassExpression;
@@ -30,7 +31,11 @@ impl FormatNodeRule<JsClassExpression> for FormatJsClassExpression {
 
     fn fmt_suppressed(&self, node: &JsClassExpression, f: &mut JsFormatter) -> FormatResult<()> {
         if node.decorators().is_empty() || !self.needs_parentheses(node) {
-            return write!(f, [FormatSuppressedWithRule::new(self, node)]);
+            return write!(
+                f,
+                [format_suppressed_node(node.syntax())
+                    .with_parentheses(SuppressedParentheses::Source)]
+            );
         }
 
         // Like `fmt_fields`, the decorated class goes on its own lines in the parentheses.
