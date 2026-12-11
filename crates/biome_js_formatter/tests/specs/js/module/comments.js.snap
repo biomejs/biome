@@ -164,7 +164,7 @@ function name(
 	group,
 ) /* comment */ {}
 
-4 + /* plus trailing */ 3 * 2 /* 2 trailing */;
+4 + /* plus trailing */ 3 * 2; /* 2 trailing */
 
 /* leading of opening */ /* trailing of opening */ 4 + 3;
 
@@ -175,12 +175,12 @@ function name(
 function test /* spacing before parentheses*/() {}
 
 a /* before member */.test;
-statement /* comment */;
+statement; /* comment */
 
-/* leading */ ("test") /*trailing*/;
+/* leading */ ("test"); /*trailing*/
 
 /* leading */
-("test") /*trailing*/;
+("test"); /*trailing*/
 
 /* EOF comment */
 

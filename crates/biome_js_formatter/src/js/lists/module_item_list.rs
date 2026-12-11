@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::StatementLinesBefore;
 use biome_js_syntax::{AnyJsModuleItem, AnyJsStatement, JsModuleItemList};
 
 #[derive(Debug, Clone, Default)]
@@ -8,6 +9,7 @@ impl FormatRule<JsModuleItemList> for FormatJsModuleItemList {
     type Context = JsFormatContext;
 
     fn fmt(&self, node: &JsModuleItemList, f: &mut JsFormatter) -> FormatResult<()> {
+        let comments = f.comments().clone();
         let mut join = f.join_nodes_with_hardline();
 
         for module_item in node {
@@ -17,7 +19,7 @@ impl FormatRule<JsModuleItemList> for FormatJsModuleItemList {
                 }
                 _ => {
                     join.entry(
-                        module_item.syntax(),
+                        &StatementLinesBefore::new(module_item.syntax(), &comments),
                         &format_or_verbatim(module_item.format()),
                     );
                 }

@@ -50,6 +50,6 @@ x2 =
 		askTrovenaBeenaDependsRowans3,
 	) => {
 		c();
-	} /* ! */; // KABOOM
+	}; /* ! */ // KABOOM
 
 ```

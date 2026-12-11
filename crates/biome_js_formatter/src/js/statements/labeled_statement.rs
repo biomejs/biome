@@ -18,10 +18,7 @@ impl FormatNodeRule<JsLabeledStatement> for FormatJsLabeledStatement {
         write!(f, [label.format(), colon_token.format()])?;
 
         match body? {
-            AnyJsStatement::JsEmptyStatement(empty) => {
-                // If the body is an empty statement, force semicolon insertion
-                write!(f, [empty.format(), token(";")])
-            }
+            AnyJsStatement::JsEmptyStatement(empty) => write!(f, [empty.format()]),
             body => {
                 write!(f, [space(), body.format()])
             }

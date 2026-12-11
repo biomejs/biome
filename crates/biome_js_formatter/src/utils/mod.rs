@@ -29,9 +29,9 @@ use biome_formatter::{Buffer, format_args, write};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage, Modifier,
 };
-use biome_js_syntax::{JsSyntaxKind, JsSyntaxToken};
-use biome_rowan::{AstNode, AstNodeList, SyntaxResult};
-use biome_text_size::TextSize;
+use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
+use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxResult};
+use biome_text_size::{TextRange, TextSize};
 pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
 pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
@@ -153,6 +153,95 @@ impl Format<JsFormatContext> for FormatInterpreterToken<'_> {
         } else {
             Ok(())
         }
+    }
+}
+
+/// A statement in a list, with the empty line before it that Prettier keeps. That's an empty line
+/// right after the previous statement that isn't empty, including one in front of its `;` unless
+/// comments there stay with it: `a\n\n;b` formats as `a;\n\nb;`.
+pub(crate) struct StatementLinesBefore<'a> {
+    statement: &'a JsSyntaxNode,
+    comments: &'a JsComments,
+}
+
+impl<'a> StatementLinesBefore<'a> {
+    pub(crate) fn new(statement: &'a JsSyntaxNode, comments: &'a JsComments) -> Self {
+        Self {
+            statement,
+            comments,
+        }
+    }
+
+    /// Returns the line breaks from the end of `previous`'s line to the next content, skipping
+    /// the empty statements between `previous` and this statement.
+    fn lines_after(&self, previous: &JsSyntaxNode) -> usize {
+        let (Some(mut token), Some(first_token)) =
+            (previous.last_token(), self.statement.first_token())
+        else {
+            return 0;
+        };
+
+        let mut lines = 0;
+        while token != first_token {
+            let Some(next) = token.next_token() else {
+                break;
+            };
+            token = next;
+            for piece in token.leading_trivia().pieces() {
+                if piece.is_newline() {
+                    lines += 1;
+                    if lines == 2 {
+                        return lines;
+                    }
+                } else if lines > 0 && !piece.is_whitespace() {
+                    return lines;
+                }
+            }
+            if lines > 0 {
+                return lines;
+            }
+        }
+        lines
+    }
+}
+
+impl LinesBefore for StatementLinesBefore<'_> {
+    fn lines_before(&self) -> usize {
+        let lines_before = get_lines_before(self.statement);
+        let Some(previous) = self.statement.prev_sibling() else {
+            return lines_before;
+        };
+
+        if previous.kind() == JsSyntaxKind::JS_EMPTY_STATEMENT {
+            return match previous
+                .siblings(Direction::Prev)
+                .find(|sibling| sibling.kind() != JsSyntaxKind::JS_EMPTY_STATEMENT)
+            {
+                Some(statement) => self.lines_after(&statement),
+                None => lines_before,
+            };
+        }
+
+        let Some(semicolon) = previous
+            .last_token()
+            .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
+        else {
+            return lines_before;
+        };
+
+        let leads_statement = |range: TextRange| {
+            self.comments
+                .leading_comments(self.statement)
+                .first()
+                .is_some_and(|comment| range.contains_range(comment.piece().text_range()))
+        };
+        if semicolon.has_leading_comments()
+            && !leads_statement(semicolon.leading_trivia().text_range())
+        {
+            return lines_before;
+        }
+
+        lines_before.max(get_lines_before_token(&semicolon))
     }
 }
 
