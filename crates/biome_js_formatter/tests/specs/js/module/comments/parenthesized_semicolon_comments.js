@@ -40,3 +40,12 @@ function r() {
 	return (a, b /* return sequence */);
 }
 !(a || b /* unary */);
+
+// A comment after the `)` of kept parentheses doesn't move into them
+x || ((a, b) /* logical */);
+x = a + ((b, c) /* binary */);
+x = ((a, b) /* assignment */);
+x || ((a = b) /* assignment in logical */);
+x || ((a, b /* inside */) /* outside */);
+x || (a, (b) /* operand */);
+f(((a, b) /* argument */), c);
