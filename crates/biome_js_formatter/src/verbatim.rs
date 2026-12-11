@@ -12,7 +12,7 @@ use biome_formatter::{
 };
 use biome_js_syntax::{JsLanguage, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, Direction, SyntaxElement};
-use biome_text_size::TextRange;
+use biome_text_size::{TextRange, TextSize};
 
 /// "Formats" a node according to its original formatting in the source text. Being able to format
 /// a node "as is" is useful if a node contains syntax errors. Formatting a node with syntax errors
@@ -43,15 +43,6 @@ pub struct FormatJsVerbatimNode<'node> {
 
 impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        fn source_range<Context>(f: &Formatter<Context>, range: TextRange) -> TextRange
-        where
-            Context: CstFormatContext,
-        {
-            f.context()
-                .source_map()
-                .map_or_else(|| range, |source_map| source_map.source_range(range))
-        }
-
         let preserve_outer_trivia = self.node.parent().is_none();
 
         for element in self.node.descendants_with_tokens(Direction::Next) {
@@ -124,16 +115,15 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             .unwrap_or_else(|| verbatim_source_range.start());
 
         let detached_semicolon = (self.kind == VerbatimKind::Suppressed)
-            .then(|| detached_semicolon(self.node))
+            .then(|| DetachedSemicolon::new(self.node, f))
             .flatten();
 
-        let mut original_range = verbatim_source_range.cover_offset(start_source);
-        if let Some(semicolon) = &detached_semicolon {
-            original_range = TextRange::new(
-                original_range.start(),
-                source_range(f, semicolon.text_trimmed_range()).start(),
-            );
-        }
+        // The source text ends before the gap in front of a detached `;`.
+        let text_end = match &detached_semicolon {
+            Some(semicolon) => semicolon.text_end,
+            None => verbatim_source_range.end(),
+        };
+        let original_range = TextRange::new(start_source, text_end);
         let original_source = match f.context().source_map() {
             Some(source_map) => source_map.source().text_slice(original_range).to_string(),
             // Without a source map, the tree is the source. Read the same range as the source map
@@ -164,7 +154,7 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
         .fmt(f)?;
 
         if let Some(semicolon) = &detached_semicolon {
-            text(";", Some(semicolon.text_trimmed_range().start())).fmt(f)?;
+            text(";", Some(semicolon.token.text_trimmed_range().start())).fmt(f)?;
         }
 
         for comment in f.context().comments().dangling_comments(self.node) {
@@ -178,7 +168,7 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             let trailing_comments = comments.trailing_comments(self.node);
 
             let outside_trimmed_range_start = trailing_comments.partition_point(|comment| {
-                source_range(f, comment.piece().text_range()).end() <= verbatim_source_range.end()
+                source_range(f, comment.piece().text_range()).end() <= text_end
             });
 
             let (in_trimmed_range, outside_trimmed_range) =
@@ -198,23 +188,91 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
     }
 }
 
-/// Returns the `;` that ends `node` if only whitespace with a line break separates it from the
-/// content before it. A suppressed node prints that `;` right after its content.
-fn detached_semicolon(node: &JsSyntaxNode) -> Option<JsSyntaxToken> {
-    let semicolon = node
-        .last_token()
-        .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)?;
-    let content_end = semicolon.prev_token().filter(|token| {
-        node.text_trimmed_range()
-            .contains(token.text_trimmed_range().start())
-    })?;
-    let is_detached = semicolon.has_leading_newline()
-        && content_end
-            .trailing_trivia()
-            .pieces()
-            .chain(semicolon.leading_trivia().pieces())
-            .all(|piece| piece.is_whitespace() || piece.is_newline());
-    is_detached.then_some(semicolon)
+/// Maps `range` in the formatted tree to the range in the source document.
+fn source_range(f: &Formatter<JsFormatContext>, range: TextRange) -> TextRange {
+    f.context()
+        .source_map()
+        .map_or_else(|| range, |source_map| source_map.source_range(range))
+}
+
+/// The `;` that ends a suppressed node and is separated from the node's content by only
+/// whitespace and comments that the node doesn't print. The node prints that `;` right after its
+/// content.
+struct DetachedSemicolon {
+    token: JsSyntaxToken,
+    /// Where the node's source text ends: before the first comment in the gap, or before the `;`.
+    text_end: TextSize,
+}
+
+impl DetachedSemicolon {
+    fn new(node: &JsSyntaxNode, f: &Formatter<JsFormatContext>) -> Option<Self> {
+        let token = node
+            .last_token()
+            .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)?;
+        if token
+            .prev_token()
+            .is_some_and(|prev| prev.trailing_trivia().has_skipped())
+            || token.leading_trivia().has_skipped()
+        {
+            return None;
+        }
+
+        let source_map = f.context().source_map();
+
+        // The content's range includes the parentheses that the transform removed around it.
+        let content_end = std::iter::successors(token.prev_sibling_or_token(), |element| {
+            element.prev_sibling_or_token()
+        })
+        .find(|element| !element.text_trimmed_range().is_empty())
+        .map(|element| match element {
+            SyntaxElement::Node(content) => source_map.map_or_else(
+                || content.text_trimmed_range(),
+                |source_map| source_map.trimmed_source_range(&content),
+            ),
+            SyntaxElement::Token(content) => source_range(f, content.text_trimmed_range()),
+        })?
+        .end();
+        let gap = TextRange::new(
+            content_end,
+            source_range(f, token.text_trimmed_range()).start(),
+        );
+        if gap.is_empty() {
+            return None;
+        }
+
+        let gap_comments: Vec<_> = token
+            .prev_token()
+            .into_iter()
+            .flat_map(|prev| prev.trailing_trivia().pieces())
+            .chain(token.leading_trivia().pieces())
+            .filter(|piece| {
+                piece.is_comments() && gap.contains(source_range(f, piece.text_range()).start())
+            })
+            .map(|piece| piece.text_range())
+            .collect();
+
+        // The source text of `node` includes the comments of its descendants and its dangling
+        // comments, so the `;` stays where it is when one of them is in the gap.
+        let comments = f.context().comments();
+        if comments
+            .dangling_comments(node)
+            .iter()
+            .any(|comment| gap_comments.contains(&comment.piece().text_range()))
+            || node.descendants().skip(1).any(|descendant| {
+                comments
+                    .leading_dangling_trailing_comments(&descendant)
+                    .any(|comment| gap_comments.contains(&comment.piece().text_range()))
+            })
+        {
+            return None;
+        }
+
+        let text_end = gap_comments
+            .first()
+            .map_or(gap.end(), |comment| source_range(f, *comment).start());
+
+        Some(Self { token, text_end })
+    }
 }
 
 /// Formats bogus nodes. The difference between this method  and `format_verbatim` is that this method

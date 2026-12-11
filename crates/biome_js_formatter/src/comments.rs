@@ -377,10 +377,17 @@ fn handle_comment_before_semicolon(
             else {
                 return CommentPlacement::Default(comment);
             };
-            // A suppressed or bogus statement prints the comment as part of its source text.
-            if ancestors_ending_with(enclosing, semicolon)
-                .any(|node| node.kind().is_bogus() || has_suppression_comment(&node))
-            {
+            // A bogus statement prints the comment as part of its source text. So does a suppressed
+            // statement, unless its comments before the `;` print after the `;`.
+            if ancestors_ending_with(enclosing, semicolon).any(|node| {
+                node.kind().is_bogus()
+                    || (has_suppression_comment(&node)
+                        && statement_with_comments_after_semicolon(
+                            semicolon,
+                            comment.preceding_node(),
+                        )
+                        .is_none())
+            }) {
                 return CommentPlacement::Default(comment);
             }
             (
