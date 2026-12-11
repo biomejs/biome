@@ -31,3 +31,5 @@ it("does something really long and complicated so I have to write a very long na
 beforeEach(inject(($fooService, $barService) => {
   // code
 }));
+it?.("does something really long", inject((aVeryLongParameterName, anotherVeryLongParameterName, thirdParamXYZ) => { foo(); }));
+it("does something really long", /* c */ inject((aVeryLongParameterName, anotherVeryLongParameterName, third) => { foo(); }));
