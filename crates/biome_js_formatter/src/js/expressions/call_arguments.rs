@@ -1230,9 +1230,17 @@ fn can_group_expression_argument(
             AnyJsFunctionBody::AnyJsExpression(arrow @ JsArrowFunctionExpression(_)) => {
                 can_group_expression_argument(&arrow, true, comments)?
             }
-            AnyJsFunctionBody::AnyJsExpression(
-                JsCallExpression(_) | JsConditionalExpression(_),
-            ) if !is_arrow_recursion => true,
+            AnyJsFunctionBody::AnyJsExpression(JsConditionalExpression(_))
+                if !is_arrow_recursion =>
+            {
+                true
+            }
+            AnyJsFunctionBody::AnyJsExpression(body)
+                if !is_arrow_recursion
+                    && matches!(omit_non_null_assertions(&body), Some(JsCallExpression(_))) =>
+            {
+                true
+            }
             _ => false,
         },
 
@@ -1241,6 +1249,15 @@ fn can_group_expression_argument(
     };
 
     Ok(result)
+}
+
+/// Returns the expression inside any non-null assertions, as `a` in `a!!`.
+fn omit_non_null_assertions(expression: &AnyJsExpression) -> Option<AnyJsExpression> {
+    let mut expression = expression.clone();
+    while let AnyJsExpression::TsNonNullAssertionExpression(non_null) = expression {
+        expression = non_null.expression().ok()?;
+    }
+    Some(expression)
 }
 
 fn is_curried_test_each_call(call: &JsCallExpression) -> SyntaxResult<bool> {
@@ -1509,17 +1526,18 @@ fn is_function_composition_args(arguments: &JsCallArguments) -> bool {
                 }
                 has_seen_function_like = true;
             }
-            AnyJsCallArgument::AnyJsExpression(JsCallExpression(call))
-                if call.arguments().is_ok_and(|call_arguments| {
-                    call_arguments.args().iter().flatten().any(|arg| {
-                        matches!(
-                            arg,
-                            AnyJsCallArgument::AnyJsExpression(
-                                JsFunctionExpression(_) | JsArrowFunctionExpression(_)
+            AnyJsCallArgument::AnyJsExpression(argument)
+                if let Some(JsCallExpression(call)) = omit_non_null_assertions(&argument)
+                    && call.arguments().is_ok_and(|call_arguments| {
+                        call_arguments.args().iter().flatten().any(|arg| {
+                            matches!(
+                                arg,
+                                AnyJsCallArgument::AnyJsExpression(
+                                    JsFunctionExpression(_) | JsArrowFunctionExpression(_)
+                                )
                             )
-                        )
-                    })
-                }) =>
+                        })
+                    }) =>
             {
                 return true;
             }

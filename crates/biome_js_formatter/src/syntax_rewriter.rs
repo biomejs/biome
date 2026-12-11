@@ -3,8 +3,8 @@ use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType, JsCallExpression,
     JsComputedMemberAssignment, JsLanguage, JsLogicalExpression, JsNewExpression,
-    JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsSyntaxTrivia,
-    JsTemplateExpression, misc_ext::AnyJsParenthesized,
+    JsParenthesizedExpression, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+    JsSyntaxTrivia, JsTemplateExpression, misc_ext::AnyJsParenthesized,
 };
 use biome_rowan::{
     AstNode, RewriteSignal, SyntaxKind, TextSize, chain_trivia_pieces, declare_node_union,
@@ -492,6 +492,13 @@ fn decorator_expression_needs_parens(inner: &JsSyntaxNode) -> bool {
         Some(AnyJsExpression::JsIdentifierExpression(_)) => false,
         _ => true,
     }
+}
+
+/// Returns `true` if `parenthesized` must stay because it ends an optional chain, as in `(a?.b).c`.
+pub(crate) fn is_optional_chain_parentheses(parenthesized: &JsParenthesizedExpression) -> bool {
+    parenthesized.expression().is_ok_and(|inner| {
+        optional_chain_needs_parens(&parenthesized.clone().into(), inner.syntax())
+    })
 }
 
 /// Returns `true` if `inner` is an optional chain and removing the parentheses around it would
