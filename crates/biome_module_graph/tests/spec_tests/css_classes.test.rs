@@ -1,16 +1,18 @@
 use biome_db::testing::{assert_function_query_was_not_run, assert_function_query_was_run};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_module_graph::{
-    ModuleDb, ModuleInfo, ModuleInfoKind, SymbolFromModuleInfo, build_import_tree_for_js,
-    css_classes_for_module, is_class_referenced_by_importers, resolve_css_module,
-    transitive_importers_of, traverse_import_tree_for_classes,
+    ModuleDb, ModuleInfo, SymbolFromModuleInfo, build_import_tree_for_js, css_classes_for_module,
+    is_class_referenced_by_importers, transitive_importers_of, traverse_import_tree_for_classes,
 };
 use biome_service::db::WorkspaceDb;
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashSet;
 
 use super::support::{TestFs, add_css_modules, add_js_modules};
-use super::{TestModuleDb, build_js_test_module_db, resolve_js_module_kind_for_test};
+use super::{
+    TestModuleDb, build_js_test_module_db, resolve_css_module_kind_for_test,
+    resolve_js_module_kind_for_test,
+};
 
 fn graph(css: &[(&str, &str)], js: &[(&str, &str)]) -> (MemoryFileSystem, WorkspaceDb) {
     let fs = MemoryFileSystem::default();
@@ -409,15 +411,6 @@ fn css_importers_and_parent_nodes_are_sorted_and_deduplicated() {
             .collect::<Vec<_>>(),
         [Utf8Path::new("/a-parent.js"), Utf8Path::new("/z-parent.js")]
     );
-}
-
-fn resolve_css_module_kind_for_test(fs: &MemoryFileSystem, path: &str) -> ModuleInfoKind {
-    let paths = [BiomePath::new(path)];
-    let (_, root) = biome_test_utils::get_css_added_paths(fs, &paths)
-        .pop()
-        .unwrap();
-    let (info, _, _) = resolve_css_module(&TestModuleDb::with_fs(fs), root, &paths[0]);
-    ModuleInfoKind::Css(info)
 }
 
 #[test]

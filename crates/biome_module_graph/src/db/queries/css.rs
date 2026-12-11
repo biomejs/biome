@@ -2,15 +2,16 @@ use super::js_scc::compute_sccs;
 use super::{SymbolFromModuleInfo, module_importers};
 use crate::css_module_info::TailwindPosition;
 use crate::css_module_info::traverse::{
-    CssClassStep, CssPropertyBranch, CssPropertyTraversal, css_class_import_paths,
-    provided_css_class_steps, provides_css_classes,
+    CssClassStep, CssPropertyBranch, CssPropertyDeclarations, CssPropertyImportPaths,
+    CssPropertyTraversal, css_class_import_paths, css_property_declarations,
+    css_property_import_paths, provided_css_class_steps, provides_css_classes,
 };
 use crate::traverse::UpwardTraversalVisitor;
 use crate::{
     CssPropertyDefinition, ImportTreeNode, ModuleDb, ModuleGraphGeneration, ModuleInfo,
     ModuleInfoKind, TailwindStylesheet,
 };
-use biome_css_syntax::{TextRange, TextSize};
+use biome_css_syntax::{TextRange, TextSize, decode_css_identifier};
 use camino::{Utf8Path, Utf8PathBuf};
 use indexmap::IndexMap;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -315,6 +316,35 @@ pub fn css_property_definitions<'db>(
         .collect()
 }
 
+/// Returns whether a custom property is declared where a CSS, JavaScript, or
+/// HTML-like module sees it.
+///
+/// A module sees the declarations of the modules that it reaches through
+/// imports, of the modules that reach it, and of the modules that those reach.
+/// Component-scoped styles of an HTML-like module, and the modules that they
+/// import, are seen only by that module. The result equals whether
+/// [css_property_definitions] returns a definition, at a cost independent of
+/// the number of import chains.
+#[salsa::tracked(returns(copy))]
+pub fn is_css_property_declared<'db>(
+    db: &'db dyn ModuleDb,
+    property: SymbolFromModuleInfo<'db>,
+) -> bool {
+    let module = *property.module(db);
+    let name = property.name(db);
+    let name = decode_css_identifier(&name);
+    if css_property_declarations_of(db, module)
+        .scoped
+        .contains(&name)
+    {
+        return true;
+    }
+    let index = css_property_index(db, ModuleGraphGeneration::get(db));
+    index
+        .declarers_of(&name)
+        .any(|declarer| index.sees(module, declarer))
+}
+
 /// Returns `true` if the given CSS `class_name` is referenced in any
 /// JS or HTML file that transitively imports `css_path`.
 #[salsa::tracked(returns(copy))]
@@ -609,6 +639,216 @@ fn css_class_imports(db: &dyn ModuleDb, module: ModuleInfo) -> CssClassImports {
         imported_paths: css_class_import_paths(db, module).into_boxed_slice(),
         provides_classes: provides_css_classes(db, module),
     }
+}
+
+/// Indexes the custom properties that modules declare for their importers and
+/// the modules that see them.
+///
+/// Modules that import each other through a cycle form one component. Two
+/// components see each other's declarations when a common root reaches both,
+/// where a root is a component that no other component imports.
+#[derive(Debug, Default, Eq, PartialEq)]
+struct CssPropertyIndex {
+    component_by_module: FxHashMap<ModuleInfo, u32>,
+
+    /// The roots, in ascending order, that reach each component, including the
+    /// component itself when it's a root.
+    roots_by_component: Box<[Box<[u32]>]>,
+
+    /// The components, in ascending order, that each module reaches through
+    /// its scoped imports.
+    scoped_components_by_module: FxHashMap<ModuleInfo, Box<[u32]>>,
+
+    /// The declaring modules in path order, by name with escapes decoded.
+    modules_by_name: FxHashMap<Box<str>, Box<[ModuleInfo]>>,
+
+    /// The modules, in path order, that declare every custom property.
+    modules_declaring_every_name: Box<[ModuleInfo]>,
+}
+
+impl CssPropertyIndex {
+    /// Returns whether `module` sees the custom properties that `declarer`
+    /// declares for its importers.
+    fn sees(&self, module: ModuleInfo, declarer: ModuleInfo) -> bool {
+        let (Some(component), Some(declarer_component)) = (
+            self.component_by_module.get(&module),
+            self.component_by_module.get(&declarer),
+        ) else {
+            return false;
+        };
+        have_common_element(
+            &self.roots_by_component[*component as usize],
+            &self.roots_by_component[*declarer_component as usize],
+        ) || self
+            .scoped_components_by_module
+            .get(&module)
+            .is_some_and(|components| components.binary_search(declarer_component).is_ok())
+    }
+
+    /// Returns the modules that declare `name`, with escapes decoded, for
+    /// their importers.
+    fn declarers_of<'a>(&'a self, name: &str) -> impl Iterator<Item = ModuleInfo> + 'a {
+        let every_name: &[_] = if name.starts_with("--") {
+            &self.modules_declaring_every_name
+        } else {
+            &[]
+        };
+        self.modules_by_name
+            .get(name)
+            .into_iter()
+            .flat_map(|modules| modules.iter())
+            .chain(every_name)
+            .copied()
+    }
+}
+
+/// Returns whether two lists in ascending order have a common element.
+fn have_common_element(left: &[u32], right: &[u32]) -> bool {
+    let (mut left, mut right) = (left.iter().peekable(), right.iter().peekable());
+    while let (Some(l), Some(r)) = (left.peek(), right.peek()) {
+        match l.cmp(r) {
+            std::cmp::Ordering::Less => {
+                left.next();
+            }
+            std::cmp::Ordering::Greater => {
+                right.next();
+            }
+            std::cmp::Ordering::Equal => return true,
+        }
+    }
+    false
+}
+
+/// Builds the [CssPropertyIndex] of the current module graph.
+#[salsa::tracked(returns(ref))]
+fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> CssPropertyIndex {
+    let _ = generation.value(db);
+
+    let mut modules = Vec::new();
+    db.for_each_module(&mut |module| modules.push(module));
+    // Path order makes the IDs independent of the enumeration order, so an
+    // unchanged graph produces an equal index and dependent queries are reused.
+    modules.sort_unstable_by(|left, right| left.path(db).cmp(right.path(db)));
+    let id_by_path: FxHashMap<_, _> = modules
+        .iter()
+        .enumerate()
+        .map(|(id, module)| (module.path(db).as_path(), id as u32))
+        .collect();
+
+    let imports: Vec<_> = modules
+        .iter()
+        .map(|module| css_property_imports(db, *module))
+        .collect();
+    let ids_of = |paths: &[Utf8PathBuf]| -> Vec<u32> {
+        paths
+            .iter()
+            .filter_map(|path| id_by_path.get(path.as_path()).copied())
+            .collect()
+    };
+    let edges: Vec<_> = imports
+        .iter()
+        .map(|imports| ids_of(&imports.global))
+        .collect();
+    let (component_by_id, component_sizes) = compute_sccs(&edges);
+
+    let component_count = component_sizes.len();
+    let mut importer_components = vec![Vec::new(); component_count];
+    let mut imported_components = vec![Vec::new(); component_count];
+    for (id, imported_ids) in edges.iter().enumerate() {
+        let component = component_by_id[id];
+        for imported_id in imported_ids {
+            let imported_component = component_by_id[*imported_id as usize];
+            if imported_component != component {
+                importer_components[imported_component as usize].push(component);
+                imported_components[component as usize].push(imported_component);
+            }
+        }
+    }
+
+    // `compute_sccs` numbers an importing component before the components it
+    // imports, so the lists of all importing components are already complete.
+    let mut roots_by_component: Vec<Box<[u32]>> = Vec::with_capacity(component_count);
+    for (component, importers) in importer_components.into_iter().enumerate() {
+        let mut roots: Vec<_> = importers
+            .iter()
+            .flat_map(|importer| roots_by_component[*importer as usize].iter().copied())
+            .collect();
+        if importers.is_empty() {
+            roots.push(component as u32);
+        }
+        roots.sort_unstable();
+        roots.dedup();
+        roots_by_component.push(roots.into_boxed_slice());
+    }
+
+    let scoped_components_by_module = modules
+        .iter()
+        .zip(&imports)
+        .filter(|(_, imports)| !imports.scoped.is_empty())
+        .map(|(module, imports)| {
+            let mut stack: Vec<_> = ids_of(&imports.scoped)
+                .into_iter()
+                .map(|id| component_by_id[id as usize])
+                .collect();
+            let mut reached = FxHashSet::default();
+            while let Some(component) = stack.pop() {
+                if reached.insert(component) {
+                    stack.extend(imported_components[component as usize].iter().copied());
+                }
+            }
+            let mut reached: Vec<_> = reached.into_iter().collect();
+            reached.sort_unstable();
+            (*module, reached.into_boxed_slice())
+        })
+        .collect();
+
+    let mut modules_by_name: FxHashMap<_, Vec<_>> = FxHashMap::default();
+    let mut modules_declaring_every_name = Vec::new();
+    for module in &modules {
+        let declarations = &css_property_declarations_of(db, *module).global;
+        for name in &declarations.names {
+            modules_by_name
+                .entry(name.clone())
+                .or_default()
+                .push(*module);
+        }
+        if declarations.declares_every_name {
+            modules_declaring_every_name.push(*module);
+        }
+    }
+
+    CssPropertyIndex {
+        component_by_module: modules.iter().copied().zip(component_by_id).collect(),
+        roots_by_component: roots_by_component.into_boxed_slice(),
+        scoped_components_by_module,
+        modules_by_name: modules_by_name
+            .into_iter()
+            .map(|(name, modules)| (name, modules.into_boxed_slice()))
+            .collect(),
+        modules_declaring_every_name: modules_declaring_every_name.into_boxed_slice(),
+    }
+}
+
+/// Returns [css_property_import_paths] of `module`.
+///
+/// An edit that keeps the imports returns an equal value, so it doesn't
+/// recompute [css_property_index].
+#[salsa::tracked(returns(ref))]
+fn css_property_imports(db: &dyn ModuleDb, module: ModuleInfo) -> CssPropertyImportPaths {
+    css_property_import_paths(db, module)
+}
+
+/// Returns [css_property_declarations] of `module`.
+///
+/// An edit that keeps the declarations returns an equal value, so it doesn't
+/// recompute [css_property_index].
+#[salsa::tracked(returns(ref))]
+fn css_property_declarations_of(db: &dyn ModuleDb, module: ModuleInfo) -> CssPropertyDeclarations {
+    // The source of a path is looked up outside Salsa, so a source published
+    // after the module isn't tracked. Reading the generation reruns this query
+    // when the modules change, as a lookup through `module_for_path` does.
+    let _ = ModuleGraphGeneration::get(db).value(db);
+    css_property_declarations(db, module)
 }
 
 /// Checks if a class is used in a file or any of its imported components (transitively).
