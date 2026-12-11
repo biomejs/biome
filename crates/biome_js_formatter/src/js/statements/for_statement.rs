@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use biome_formatter::{CstFormatContext, format_args, write};
+use biome_formatter::{format_args, write};
 
 use crate::utils::FormatStatementBody;
 use biome_js_syntax::{
@@ -28,20 +28,6 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
         let l_paren_token = l_paren_token?;
 
         let format_body = FormatStatementBody::new(&body);
-
-        // Move dangling trivia between the `for /* this */ (` to the top of the `for` and
-        // add a line break after.
-        let comments = f.context().comments();
-        let dangling_comments = comments.dangling_comments(node.syntax());
-        if !dangling_comments.is_empty() {
-            write!(
-                f,
-                [
-                    format_dangling_comments(node.syntax()),
-                    soft_line_break_or_space()
-                ]
-            )?;
-        }
 
         if initializer.is_none() && test.is_none() && update.is_none() {
             return write!(
@@ -86,11 +72,6 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
         });
 
         write!(f, [group(&format_inner)])
-    }
-
-    fn fmt_dangling_comments(&self, _: &JsForStatement, _: &mut JsFormatter) -> FormatResult<()> {
-        // Formatted inside of `fmt_fields`
-        Ok(())
     }
 }
 
