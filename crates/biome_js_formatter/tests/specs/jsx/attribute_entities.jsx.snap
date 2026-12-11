@@ -1,0 +1,37 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/attribute_entities.jsx
+---
+
+# Input
+
+```jsx
+<div
+  a='&apos;'
+  b="&quot;"
+  c='&apos;&quot;'
+  d="it&apos;s"
+  e='say &quot;hi&quot;'
+  f="&quot; &apos; &apos;"
+  g='&#39;&quot;'
+  h="&amp;quot;"
+/>;
+
+```
+
+
+# Formatted
+
+```jsx
+<div
+	a="'"
+	b='"'
+	c="'&quot;"
+	d="it's"
+	e='say "hi"'
+	f="&quot; ' '"
+	g='&#39;"'
+	h="&amp;quot;"
+/>;
+
+```
