@@ -259,12 +259,10 @@ impl FormatJsAnyConditionalRule {
             }
             parent => {
                 let is_jsx_chain = match conditional {
-                    AnyJsConditional::JsConditionalExpression(conditional)
-                        if source_type.variant().is_jsx() =>
-                    {
-                        is_jsx_conditional_chain(conditional)
+                    AnyJsConditional::JsConditionalExpression(conditional) => {
+                        is_jsx_chain_root(conditional, source_type)
                     }
-                    _ => false,
+                    AnyJsConditional::TsConditionalType(_) => false,
                 };
 
                 ConditionalLayout::Root {
@@ -734,7 +732,61 @@ impl AnyJsConditional {
     }
 }
 
-pub(crate) fn is_jsx_conditional_chain(outer_most: &JsConditionalExpression) -> bool {
+/// Returns `true` if the root conditional `conditional` formats its branches as a JSX chain.
+fn is_jsx_chain_root(conditional: &JsConditionalExpression, source_type: JsFileSource) -> bool {
+    source_type.variant().is_jsx() && is_jsx_conditional_chain(conditional)
+}
+
+/// Returns `true` if `conditional` formats its branches as a JSX chain.
+fn is_jsx_chain(conditional: &JsConditionalExpression, source_type: JsFileSource) -> bool {
+    match conditional.parent::<JsConditionalExpression>() {
+        // A conditional in a test isn't part of the chain.
+        Some(parent) => {
+            parent
+                .test()
+                .is_ok_and(|test| test.syntax() != conditional.syntax())
+                && is_jsx_chain(&parent, source_type)
+        }
+        None => is_jsx_chain_root(conditional, source_type),
+    }
+}
+
+/// Returns `true` if `expression` is a branch of a JSX chain that the formatter wraps in
+/// parentheses when it breaks.
+pub(crate) fn is_wrapped_jsx_chain_branch(
+    expression: &AnyJsExpression,
+    source_type: JsFileSource,
+) -> bool {
+    let Some(conditional) = expression.parent::<JsConditionalExpression>() else {
+        return false;
+    };
+    let is_alternate = conditional
+        .alternate()
+        .is_ok_and(|alternate| &alternate == expression);
+    let is_consequent = conditional
+        .consequent()
+        .is_ok_and(|consequent| &consequent == expression);
+    (is_consequent || is_alternate)
+        && !is_unwrapped_jsx_chain_branch(expression, is_alternate)
+        && is_jsx_chain(&conditional, source_type)
+}
+
+/// Returns `true` if a JSX chain doesn't wrap its branch `expression` in parentheses: `null`,
+/// `undefined`, and a nested conditional in the alternate.
+fn is_unwrapped_jsx_chain_branch(expression: &AnyJsExpression, is_alternate: bool) -> bool {
+    match expression {
+        AnyJsExpression::JsIdentifierExpression(identifier) => {
+            identifier.name().is_ok_and(|name| name.is_undefined())
+        }
+        AnyJsExpression::AnyJsLiteralExpression(
+            biome_js_syntax::AnyJsLiteralExpression::JsNullLiteralExpression(_),
+        ) => true,
+        AnyJsExpression::JsConditionalExpression(_) => is_alternate,
+        _ => false,
+    }
+}
+
+fn is_jsx_conditional_chain(outer_most: &JsConditionalExpression) -> bool {
     fn recurse(expression: SyntaxResult<AnyJsExpression>) -> bool {
         use AnyJsExpression::*;
 
@@ -764,10 +816,8 @@ fn format_jsx_chain_alternate(alternate: &AnyJsExpression) -> FormatJsxChainExpr
     }
 }
 
-/// Wraps all expressions in parentheses if they break EXCEPT
-/// * Nested conditionals in the alternate
-/// * `null`
-/// * `undefined`
+/// Wraps the branch of a JSX chain in parentheses if it breaks, unless
+/// [is_unwrapped_jsx_chain_branch] holds.
 struct FormatJsxChainExpression<'a> {
     expression: &'a AnyJsExpression,
     alternate: bool,
@@ -777,14 +827,7 @@ impl Format<JsFormatContext> for FormatJsxChainExpression<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
         use AnyJsExpression::*;
 
-        let no_wrap = match self.expression {
-            JsIdentifierExpression(identifier) if identifier.name()?.is_undefined() => true,
-            AnyJsLiteralExpression(
-                biome_js_syntax::AnyJsLiteralExpression::JsNullLiteralExpression(_),
-            ) => true,
-            JsConditionalExpression(_) if self.alternate => true,
-            _ => false,
-        };
+        let no_wrap = is_unwrapped_jsx_chain_branch(self.expression, self.alternate);
 
         let format_expression = format_with(|f| match self.expression {
             JsConditionalExpression(conditional) => {

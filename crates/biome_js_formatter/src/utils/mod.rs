@@ -32,7 +32,7 @@ use biome_js_syntax::{
 use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxResult};
 use biome_text_size::TextSize;
-pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain, is_jsx_conditional_chain};
+pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain, is_wrapped_jsx_chain_branch};
 pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
 pub(crate) use string_utils::*;

@@ -23,6 +23,8 @@ pub(super) struct CommentsBuilderVisitor<'a, Style: CommentStyle> {
     following_node_index: Option<usize>,
     parents: Vec<SyntaxNode<Style::Language>>,
     last_token: Option<SyntaxToken<Style::Language>>,
+    /// The outermost node in removed parentheses whose `)` precedes the next comment.
+    parenthesized_before: Option<SyntaxNode<Style::Language>>,
     root: Option<SyntaxNode<Style::Language>>,
     /// Whether the formatted root has a parent, which is the case when only a
     /// part of a document is formatted (range and on-type formatting).
@@ -49,6 +51,7 @@ where
             following_node_index: Default::default(),
             parents: Default::default(),
             last_token: Default::default(),
+            parenthesized_before: None,
             root: Default::default(),
             is_sub_tree: false,
             is_list_root: false,
@@ -127,7 +130,7 @@ where
         // last token is an EOF token.
         if let Some(last_token) = self.last_token.take() {
             self.parents.push(root.clone());
-            let (comments_start, lines_before, position, trailing_end, _) =
+            let (comments_start, lines_before, position, trailing_end) =
                 self.visit_trailing_comments(last_token, None);
             Self::update_comments(
                 &mut self.pending_comments[comments_start..],
@@ -218,16 +221,16 @@ where
 
     fn visit_token(&mut self, token: SyntaxToken<Style::Language>) {
         // Process the trailing trivia of the last token
-        let (comments_start, mut lines_before, mut position, mut trailing_end, after_r_paren) =
+        let (comments_start, mut lines_before, mut position, mut trailing_end) =
             if let Some(last_token) = self.last_token.take() {
                 self.visit_trailing_comments(last_token, Some(&token))
             } else {
+                self.parenthesized_before = None;
                 (
                     self.pending_comments.len(),
                     0,
                     CommentTextPosition::SameLine,
                     None,
-                    false,
                 )
             };
 
@@ -260,7 +263,7 @@ where
                     kind,
                     suppression_kind: None,
                     is_before_removed_r_paren: false,
-                    is_after_removed_r_paren: after_r_paren,
+                    parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
 
@@ -471,14 +474,16 @@ where
         &mut self,
         token: SyntaxToken<Style::Language>,
         following_token: Option<&SyntaxToken<Style::Language>>,
-    ) -> (usize, u32, CommentTextPosition, Option<usize>, bool) {
+    ) -> (usize, u32, CommentTextPosition, Option<usize>) {
         let mut comments_start = 0;
 
-        // Whether a removed `)` precedes the next comment.
-        let mut after_r_paren = self
+        self.parenthesized_before = self
             .parentheses
             .r_paren_source_range(token.text_trimmed_range().end())
-            .is_some();
+            .map(|range| {
+                self.parentheses
+                    .outer_most_parenthesized_node(&token, range)
+            });
 
         // The index of the last trailing comment in `pending_comments`.
         let mut trailing_end: Option<usize> = None;
@@ -512,7 +517,7 @@ where
                     kind: Style::get_comment_kind(&comment),
                     suppression_kind: None,
                     is_before_removed_r_paren: false,
-                    is_after_removed_r_paren: after_r_paren,
+                    parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
 
@@ -523,6 +528,10 @@ where
                 .parentheses
                 .r_paren_source_range(piece.text_range().end())
             {
+                self.parenthesized_before = Some(
+                    self.parentheses
+                        .outer_most_parenthesized_node(&token, parens_source_range),
+                );
                 self.flush_before_r_paren_comments(
                     parens_source_range,
                     &token,
@@ -536,17 +545,10 @@ where
                 position = CommentTextPosition::SameLine;
                 comments_start = 0;
                 trailing_end = None;
-                after_r_paren = true;
             }
         }
 
-        (
-            comments_start,
-            lines_before,
-            position,
-            trailing_end,
-            after_r_paren,
-        )
+        (comments_start, lines_before, position, trailing_end)
     }
 
     /// Processes comments appearing right before a `)` of a parenthesized expressions.

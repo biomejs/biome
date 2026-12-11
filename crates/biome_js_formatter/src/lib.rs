@@ -582,7 +582,11 @@ impl FormatLanguage for JsFormatLanguage {
         source_map: Option<TransformSourceMap>,
         delegate_fmt_embedded_nodes: bool,
     ) -> Self::Context {
-        let comments = Comments::from_node(root, &JsCommentStyle, source_map.as_ref());
+        let comments = Comments::from_node(
+            root,
+            &JsCommentStyle::new(self.options.source_type()),
+            source_map.as_ref(),
+        );
         let mut ctx = JsFormatContext::new(self.options, comments).with_source_map(source_map);
         if delegate_fmt_embedded_nodes {
             ctx = ctx.with_embedded_node_ranges(self.embedded_node_ranges);
