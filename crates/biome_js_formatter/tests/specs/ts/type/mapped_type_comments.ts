@@ -59,3 +59,12 @@ type S = { [
   K in T]: V };
 type U = {
   [K in T]: V };
+
+// Comments on their own line between `]` and `:` stay outside of the brackets
+type V = {
+  [K in T]
+  // v
+  : V;
+};
+type W = { [K in T]: | // w
+  "A" };

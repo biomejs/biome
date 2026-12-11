@@ -46,3 +46,9 @@ interface K<
 > {}
 const l = <T extends // comment
   A,>() => {};
+
+// After the `|` or `&` of a single-member type
+type X<T extends | // c
+  A> = T;
+type Y<T = & // c
+  A> = T;

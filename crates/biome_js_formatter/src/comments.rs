@@ -1,5 +1,7 @@
 use crate::prelude::*;
-use crate::utils::{AnyJsConditional, single_member_type_inner, single_member_wrapper_top};
+use crate::utils::{
+    AnyJsConditional, single_member, single_member_type_inner, single_member_wrapper_top,
+};
 use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
@@ -25,7 +27,9 @@ use biome_js_syntax::{
     TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
     TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeConstraintClause, TsUnionType,
 };
-use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
+use biome_rowan::{
+    AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen, TextRange,
+};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
 
 pub type JsComments = Comments<JsLanguage>;
@@ -1799,9 +1803,29 @@ fn handle_type_cast_expression_comment(
     }
 }
 
-/// Moves line comments after the `:` of a property signature or mapped type to the end of the
-/// line: dangling comments of a property signature, or trailing comments of a mapped type's key
-/// type or `as` clause. A union or intersection keeps them on their own line before it.
+/// Returns the node that holds the type a comment comes before, and that type. A comment after
+/// the `|` or `&` of a single-member union or intersection comes before the outermost such
+/// wrapper, which prints only its member.
+fn type_comment_container(
+    comment: &DecoratedComment<JsLanguage>,
+) -> Option<(JsSyntaxNode, AnyTsType)> {
+    if comment.preceding_node().is_some() {
+        return None;
+    }
+    let enclosing = comment.enclosing_node();
+    if let Some(wrapper) = AnyTsType::cast_ref(enclosing)
+        && single_member(&wrapper).is_some()
+    {
+        let top = single_member_wrapper_top(enclosing);
+        return Some((top.parent()?, AnyTsType::cast(top)?));
+    }
+    let ty = comment.following_node().and_then(AnyTsType::cast_ref)?;
+    Some((enclosing.clone(), ty))
+}
+
+/// Moves a line comment after the `:` of a property signature to the end of the member's line,
+/// as a dangling comment of the member. This applies only to the single comment before a type that
+/// has no comments after it; a union or intersection keeps the comment on its own line before it.
 ///
 /// ```typescript
 /// interface A {
@@ -1811,50 +1835,56 @@ fn handle_type_cast_expression_comment(
 fn handle_property_signature_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    // Moving only some comments of the gap would reorder them, and moving a suppression comment
-    // would change what it suppresses.
-    let has_only_line_comments_before_type = comment.following_token().is_some_and(|token| {
-        let prev_token = token.prev_token();
-        prev_token
-            .iter()
-            .flat_map(|prev| prev.trailing_trivia().pieces())
-            .chain(token.leading_trivia().pieces())
-            .filter_map(|piece| piece.as_comments())
-            .all(|comment| {
-                comment.text().starts_with("//") && !JsCommentStyle::is_suppression(comment.text())
-            })
-    });
-    if !comment.kind().is_line()
-        || comment.preceding_node().is_some()
-        || !has_only_line_comments_before_type
-    {
+    if !comment.kind().is_line() || JsCommentStyle::is_suppression(comment.piece().text()) {
         return CommentPlacement::Default(comment);
     }
-    let Some(annotation) = TsTypeAnnotation::cast_ref(comment.enclosing_node()) else {
+    let Some((container, ty)) = type_comment_container(&comment) else {
         return CommentPlacement::Default(comment);
     };
-    let Some(ty) = comment.following_node().and_then(AnyTsType::cast_ref) else {
+    let Some(annotation) = TsTypeAnnotation::cast(container) else {
         return CommentPlacement::Default(comment);
     };
+    let (Some(member), Ok(colon)) = (
+        annotation.parent::<TsPropertySignatureTypeMember>(),
+        annotation.colon_token(),
+    ) else {
+        return CommentPlacement::Default(comment);
+    };
+    let inner = single_member_type_inner(ty);
     if matches!(
-        single_member_type_inner(ty),
+        inner,
         AnyTsType::TsUnionType(_) | AnyTsType::TsIntersectionType(_)
     ) {
         return CommentPlacement::Default(comment);
     }
-    if let Some(member) = annotation.parent::<TsPropertySignatureTypeMember>() {
-        return CommentPlacement::dangling(member.into_syntax(), comment);
+
+    // Moving one of several comments would reorder them, and printing it at the end of the line
+    // would merge it with a line comment that the type or member ends with.
+    let gap = TextRange::new(
+        colon.text_trimmed_range().end(),
+        inner.syntax().text_trimmed_range().start(),
+    );
+    let comment_start = comment.piece().text_range().start();
+    let has_other_comments = member
+        .syntax()
+        .descendants_tokens(Direction::Next)
+        .flat_map(|token| {
+            token
+                .leading_trivia()
+                .pieces()
+                .chain(token.trailing_trivia().pieces())
+        })
+        .filter_map(|piece| piece.as_comments())
+        .any(|other| {
+            let range = other.text_range();
+            range.start() != comment_start
+                && (gap.contains_range(range) || range.start() > comment_start)
+        });
+    if has_other_comments {
+        return CommentPlacement::Default(comment);
     }
-    if let Some(mapped_type) = annotation.parent::<TsMappedType>() {
-        let key = match mapped_type.as_clause() {
-            Some(as_clause) => Some(as_clause.into_syntax()),
-            None => mapped_type.keys_type().ok().map(AstNode::into_syntax),
-        };
-        if let Some(key) = key {
-            return CommentPlacement::trailing(key, comment);
-        }
-    }
-    CommentPlacement::Default(comment)
+
+    CommentPlacement::dangling(member.into_syntax(), comment)
 }
 
 /// Makes an end-of-line comment after the `extends` or `=` of a type parameter a trailing comment
@@ -1869,20 +1899,20 @@ fn handle_property_signature_comment(
 fn handle_type_parameter_clause_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let enclosing = comment.enclosing_node();
-    if comment.preceding_node().is_some()
-        || !matches!(
-            enclosing.kind(),
-            JsSyntaxKind::TS_TYPE_CONSTRAINT_CLAUSE | JsSyntaxKind::TS_DEFAULT_TYPE_CLAUSE
-        )
-        || enclosing.parent().kind() != Some(JsSyntaxKind::TS_TYPE_PARAMETER)
+    let Some((clause, _)) = type_comment_container(&comment) else {
+        return CommentPlacement::Default(comment);
+    };
+    if !matches!(
+        clause.kind(),
+        JsSyntaxKind::TS_TYPE_CONSTRAINT_CLAUSE | JsSyntaxKind::TS_DEFAULT_TYPE_CLAUSE
+    ) || clause.parent().kind() != Some(JsSyntaxKind::TS_TYPE_PARAMETER)
     {
         return CommentPlacement::Default(comment);
     }
-    let preceding = match enclosing.prev_sibling() {
+    let preceding = match clause.prev_sibling() {
         Some(preceding) => match TsTypeConstraintClause::cast(preceding) {
             Some(constraint) => constraint.ty().ok().map(AstNode::into_syntax),
-            None => enclosing.prev_sibling(),
+            None => clause.prev_sibling(),
         },
         None => None,
     };
@@ -2092,7 +2122,9 @@ fn handle_parameter_comment(comment: DecoratedComment<JsLanguage>) -> CommentPla
 /// - suppressions before the key, or before a key type on a later line: dangling comments, which
 ///   suppress the whole mapped type;
 /// - other comments on their own line before the key type: trailing comments of the key type;
-/// - after the key type or `as` clause, including after `]`: trailing comments of it.
+/// - after the key type or `as` clause, including after `]` on the same line: trailing comments
+///   of it;
+/// - on their own line between `]` and `:`: leading comments of the type after `:`.
 ///
 /// ```typescript
 /// type A = {
@@ -2136,6 +2168,17 @@ fn handle_mapped_type_comment(
                 .keys_type()
                 .is_ok_and(|keys_type| keys_type.syntax() == preceding))
     {
+        let is_after_r_brack = mapped_type.r_brack_token().is_ok_and(|r_brack| {
+            comment.piece().text_range().start() >= r_brack.text_trimmed_range().end()
+        });
+        if is_after_r_brack
+            && comment.text_position().is_own_line()
+            && let Some(ty) = mapped_type
+                .mapped_type()
+                .and_then(|annotation| annotation.ty().ok())
+        {
+            return CommentPlacement::leading(single_member_type_inner(ty).into_syntax(), comment);
+        }
         return CommentPlacement::trailing(preceding.clone(), comment);
     }
 
