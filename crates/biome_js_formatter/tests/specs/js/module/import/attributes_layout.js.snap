@@ -29,6 +29,10 @@ import c3 from "a" with // line
 { type: "json" };
 import c4 from "a" with
 /* own line */ { type: "json" };
+export * as c5 from "a" with // line
+{ type: "json" };
+import c6 from "a" with /* a */
+/* b */ { type: "json" };
 
 // Comments between a key and its value
 import d1 from "a" with { type /* before */ : /* after */ "json" };
@@ -70,11 +74,10 @@ import b4 from "a" with { type: "json" /* comment */ };
 // Comments between `with` and `{`
 import c1 from "a" /* before */ /* after */ with { type: "json" };
 import c2 from "a" /* after */ with { type: "json" };
-import c3 from "a" with {
-	// line
-	type: "json",
-};
+import c3 from "a" with { type: "json" }; // line
 import c4 from "a" with { /* own line */ type: "json" };
+export * as c5 from "a" with { type: "json" }; // line
+import c6 from "a" with { /* a */ /* b */ type: "json" };
 
 // Comments between a key and its value
 import d1 from "a" with { type /* before */: /* after */ "json" };
