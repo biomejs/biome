@@ -208,6 +208,11 @@ impl TemplateElementIndention {
         (self.0 % u32::from(u8::from(tab_width))) as u8
     }
 
+    /// Returns an indention of one indent level.
+    pub(crate) fn new_one_level(tab_width: TabWidth) -> Self {
+        Self(u8::from(tab_width).into())
+    }
+
     /// Computes the indention after the last new line character.
     fn after_last_new_line(text: &str, tab_width: TabWidth, previous_indention: Self) -> Self {
         let by_new_line = text.rsplit_once('\n');

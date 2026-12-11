@@ -232,6 +232,7 @@ impl EachTemplateTable {
                     }
                 }
                 AnyJsTemplateElement::JsTemplateElement(element) => {
+                    let tab_width = f.options().tab_width();
                     let mut vec_buffer = VecBuffer::new(f.state_mut());
 
                     // The softline buffer replaces all softline breaks with a space or removes it entirely
@@ -242,7 +243,8 @@ impl EachTemplateTable {
 
                     let options = TemplateElementOptions {
                         after_new_line: false,
-                        indention: TemplateElementIndention::default(),
+                        // A fixed level rather than the source indentation keeps the output stable.
+                        indention: TemplateElementIndention::new_one_level(tab_width),
                         is_test_each_cell: true,
                     };
 
