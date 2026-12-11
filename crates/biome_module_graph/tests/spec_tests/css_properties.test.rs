@@ -135,6 +135,22 @@ fn css_property_query_continues_through_empty_parents() {
 }
 
 #[test]
+fn css_property_query_sees_declarations_through_any_root_of_a_shared_chain() {
+    let files = [
+        ("/first.css", "@import 'theme.css'; @import 'chain-0.css';"),
+        ("/second.css", "@import 'chain-0.css';"),
+        ("/theme.css", PROPERTY),
+        ("/chain-0.css", "@import 'chain-1.css';"),
+        ("/chain-1.css", "@import 'chain-2.css';"),
+        ("/chain-2.css", ".leaf{}"),
+        ("/unrelated.css", "@import 'unrelated-leaf.css';"),
+        ("/unrelated-leaf.css", ".leaf{}"),
+    ];
+    assert_eq!(definitions(&files, "/chain-2.css"), ["/theme.css"]);
+    assert!(definitions(&files, "/unrelated-leaf.css").is_empty());
+}
+
+#[test]
 fn css_property_query_deduplicates_diamonds_and_stops_cycles() {
     assert_eq!(
         definitions(
@@ -371,14 +387,14 @@ fn css_property_declarations_are_indexed_once_for_every_name_and_module() {
         }
     }
 
-    // The index enumerates the modules once, and no query looks a module up
-    // by its path.
+    // Both indexes read one enumeration of the modules, and no query looks a
+    // module up by its path.
     assert_eq!(db.take_module_lookup_count(), 0);
     assert_eq!(db.take_module_enumeration_count(), 1);
 }
 
 #[test]
-fn css_property_index_is_recomputed_only_for_name_and_import_edits() {
+fn css_property_index_is_recomputed_only_for_import_edits() {
     let fs = MemoryFileSystem::default();
     fs.insert("/theme.css".into(), ":root { --value: red; }");
     fs.insert("/leaf.css".into(), ".leaf{}");
@@ -394,36 +410,42 @@ fn css_property_index_is_recomputed_only_for_name_and_import_edits() {
     let is_declared = |db: &TestModuleDb| {
         is_css_property_declared(db, SymbolFromModuleInfo::new(db, "--value", leaf))
     };
+    // Returns how many times the import index and the declarer index ran.
     let execution_counts = |db: &TestModuleDb| {
         let events = db.take_salsa_events();
-        function_query_will_execute_count_by_name(db, "css_property_index", &events)
+        (
+            function_query_will_execute_count_by_name(db, "css_property_index", &events),
+            function_query_will_execute_count_by_name(db, "css_property_declarers", &events),
+        )
     };
-    let set_text = |db: &mut TestModuleDb, path: &str, text: &str| {
+    // Edits a file the way the workspace does: it publishes the text, then
+    // sets the module kind again, even when the kind is equal.
+    let edit = |db: &mut TestModuleDb, path: &str, text: &str| {
+        db.fs.insert(path.into(), text);
         let source = db.files[Utf8Path::new(path)];
         salsa::Setter::to(source.set_text(db), text.into());
+        let module = db.module_for_path(Utf8Path::new(path)).unwrap();
+        let kind = super::resolve_css_module_kind_for_test(&db.fs, path);
+        salsa::Setter::to(module.set_kind(db), kind);
     };
     assert!(is_declared(&db));
 
-    set_text(&mut db, "/theme.css", ":root { --value: blue; }");
+    edit(&mut db, "/theme.css", ":root { --value: blue; }");
     db.clear_salsa_events();
     assert!(is_declared(&db));
-    assert_eq!(execution_counts(&db), 0, "edit of a declared value");
+    assert_eq!(execution_counts(&db), (0, 0), "edit of a declared value");
 
-    set_text(&mut db, "/theme.css", ":root { --other: blue; }");
+    edit(&mut db, "/theme.css", ":root { --other: blue; }");
     db.clear_salsa_events();
     assert!(!is_declared(&db));
-    assert_eq!(execution_counts(&db), 1, "edit of a declared name");
+    assert_eq!(execution_counts(&db), (0, 1), "edit of a declared name");
 
-    set_text(&mut db, "/theme.css", ":root { --value: blue; }");
+    edit(&mut db, "/theme.css", ":root { --value: blue; }");
     assert!(is_declared(&db));
-    db.fs.insert("/app.css".into(), "@import './leaf.css';");
-    set_text(&mut db, "/app.css", "@import './leaf.css';");
-    let app = db.module_for_path(Utf8Path::new("/app.css")).unwrap();
-    let kind = super::resolve_css_module_kind_for_test(&db.fs, "/app.css");
-    salsa::Setter::to(app.set_kind(&mut db), kind);
+    edit(&mut db, "/app.css", "@import './leaf.css';");
     db.clear_salsa_events();
     assert!(!is_declared(&db));
-    assert_eq!(execution_counts(&db), 1, "edit of an import");
+    assert_eq!(execution_counts(&db), (1, 0), "edit of an import");
 }
 
 #[test]

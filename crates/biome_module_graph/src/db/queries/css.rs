@@ -339,8 +339,9 @@ pub fn is_css_property_declared<'db>(
     {
         return true;
     }
-    let index = css_property_index(db, ModuleGraphGeneration::get(db));
-    index
+    let generation = ModuleGraphGeneration::get(db);
+    let index = css_property_index(db, generation);
+    css_property_declarers(db, generation)
         .declarers_of(&name)
         .any(|declarer| index.sees(module, declarer))
 }
@@ -641,8 +642,8 @@ fn css_class_imports(db: &dyn ModuleDb, module: ModuleInfo) -> CssClassImports {
     }
 }
 
-/// Indexes the custom properties that modules declare for their importers and
-/// the modules that see them.
+/// Indexes which modules see the custom properties that other modules declare
+/// for their importers.
 ///
 /// Modules that import each other through a cycle form one component. Two
 /// components see each other's declarations when a common root reaches both,
@@ -653,17 +654,11 @@ struct CssPropertyIndex {
 
     /// The roots, in ascending order, that reach each component, including the
     /// component itself when it's a root.
-    roots_by_component: Box<[Box<[u32]>]>,
+    roots_by_component: Box<[Arc<[u32]>]>,
 
     /// The components, in ascending order, that each module reaches through
     /// its scoped imports.
     scoped_components_by_module: FxHashMap<ModuleInfo, Box<[u32]>>,
-
-    /// The declaring modules in path order, by name with escapes decoded.
-    modules_by_name: FxHashMap<Box<str>, Box<[ModuleInfo]>>,
-
-    /// The modules, in path order, that declare every custom property.
-    modules_declaring_every_name: Box<[ModuleInfo]>,
 }
 
 impl CssPropertyIndex {
@@ -684,7 +679,19 @@ impl CssPropertyIndex {
             .get(&module)
             .is_some_and(|components| components.binary_search(declarer_component).is_ok())
     }
+}
 
+/// Indexes the modules that declare each custom property for their importers.
+#[derive(Debug, Default, Eq, PartialEq)]
+struct CssPropertyDeclarers {
+    /// The declaring modules in path order, by name with escapes decoded.
+    modules_by_name: FxHashMap<Box<str>, Box<[ModuleInfo]>>,
+
+    /// The modules, in path order, that declare every custom property.
+    modules_declaring_every_name: Box<[ModuleInfo]>,
+}
+
+impl CssPropertyDeclarers {
     /// Returns the modules that declare `name`, with escapes decoded, for
     /// their importers.
     fn declarers_of<'a>(&'a self, name: &str) -> impl Iterator<Item = ModuleInfo> + 'a {
@@ -719,16 +726,25 @@ fn have_common_element(left: &[u32], right: &[u32]) -> bool {
     false
 }
 
-/// Builds the [CssPropertyIndex] of the current module graph.
-#[salsa::tracked(returns(ref))]
-fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> CssPropertyIndex {
+/// Returns the modules of the current module graph in path order.
+///
+/// Path order makes positions in the list independent of the enumeration
+/// order, so an unchanged graph produces equal indexes and the queries that
+/// read them are reused.
+#[salsa::tracked(returns(deref))]
+fn css_property_modules(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> Vec<ModuleInfo> {
     let _ = generation.value(db);
 
     let mut modules = Vec::new();
     db.for_each_module(&mut |module| modules.push(module));
-    // Path order makes the IDs independent of the enumeration order, so an
-    // unchanged graph produces an equal index and dependent queries are reused.
     modules.sort_unstable_by(|left, right| left.path(db).cmp(right.path(db)));
+    modules
+}
+
+/// Builds the [CssPropertyIndex] of the current module graph.
+#[salsa::tracked(returns(ref))]
+fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> CssPropertyIndex {
+    let modules = css_property_modules(db, generation);
     let id_by_path: FxHashMap<_, _> = modules
         .iter()
         .enumerate()
@@ -765,22 +781,6 @@ fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> C
         }
     }
 
-    // `compute_sccs` numbers an importing component before the components it
-    // imports, so the lists of all importing components are already complete.
-    let mut roots_by_component: Vec<Box<[u32]>> = Vec::with_capacity(component_count);
-    for (component, importers) in importer_components.into_iter().enumerate() {
-        let mut roots: Vec<_> = importers
-            .iter()
-            .flat_map(|importer| roots_by_component[*importer as usize].iter().copied())
-            .collect();
-        if importers.is_empty() {
-            roots.push(component as u32);
-        }
-        roots.sort_unstable();
-        roots.dedup();
-        roots_by_component.push(roots.into_boxed_slice());
-    }
-
     let scoped_components_by_module = modules
         .iter()
         .zip(&imports)
@@ -802,9 +802,52 @@ fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> C
         })
         .collect();
 
+    CssPropertyIndex {
+        component_by_module: modules.iter().copied().zip(component_by_id).collect(),
+        roots_by_component: component_roots(importer_components),
+        scoped_components_by_module,
+    }
+}
+
+/// Returns the roots, in ascending order, that reach each component.
+///
+/// `importer_components` lists the components that import each component. An
+/// importing component must be numbered before the components it imports, as
+/// [compute_sccs] numbers them. A component without importers is its own root.
+/// A component with a single importing component shares that component's
+/// list, so a long import chain stores one list.
+fn component_roots(importer_components: Vec<Vec<u32>>) -> Box<[Arc<[u32]>]> {
+    let mut roots_by_component: Vec<Arc<[_]>> = Vec::with_capacity(importer_components.len());
+    for (component, mut importers) in importer_components.into_iter().enumerate() {
+        importers.sort_unstable();
+        importers.dedup();
+        let roots = match importers.as_slice() {
+            [] => Arc::from([component as u32]),
+            [importer] => Arc::clone(&roots_by_component[*importer as usize]),
+            _ => {
+                let mut roots: Vec<_> = importers
+                    .iter()
+                    .flat_map(|importer| roots_by_component[*importer as usize].iter().copied())
+                    .collect();
+                roots.sort_unstable();
+                roots.dedup();
+                Arc::from(roots)
+            }
+        };
+        roots_by_component.push(roots);
+    }
+    roots_by_component.into_boxed_slice()
+}
+
+/// Builds the [CssPropertyDeclarers] of the current module graph.
+#[salsa::tracked(returns(ref))]
+fn css_property_declarers(
+    db: &dyn ModuleDb,
+    generation: ModuleGraphGeneration,
+) -> CssPropertyDeclarers {
     let mut modules_by_name: FxHashMap<_, Vec<_>> = FxHashMap::default();
     let mut modules_declaring_every_name = Vec::new();
-    for module in &modules {
+    for module in css_property_modules(db, generation) {
         let declarations = &css_property_declarations_of(db, *module).global;
         for name in &declarations.names {
             modules_by_name
@@ -817,10 +860,7 @@ fn css_property_index(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> C
         }
     }
 
-    CssPropertyIndex {
-        component_by_module: modules.iter().copied().zip(component_by_id).collect(),
-        roots_by_component: roots_by_component.into_boxed_slice(),
-        scoped_components_by_module,
+    CssPropertyDeclarers {
         modules_by_name: modules_by_name
             .into_iter()
             .map(|(name, modules)| (name, modules.into_boxed_slice()))
@@ -841,7 +881,7 @@ fn css_property_imports(db: &dyn ModuleDb, module: ModuleInfo) -> CssPropertyImp
 /// Returns [css_property_declarations] of `module`.
 ///
 /// An edit that keeps the declarations returns an equal value, so it doesn't
-/// recompute [css_property_index].
+/// recompute [css_property_declarers].
 #[salsa::tracked(returns(ref))]
 fn css_property_declarations_of(db: &dyn ModuleDb, module: ModuleInfo) -> CssPropertyDeclarations {
     // The source of a path is looked up outside Salsa, so a source published
@@ -1006,3 +1046,37 @@ fn build_parent_nodes(
 // #region INTERNED TYPES
 
 // #endregion
+
+#[cfg(test)]
+mod tests {
+    use super::component_roots;
+    use std::sync::Arc;
+
+    #[test]
+    fn components_without_importers_are_their_own_roots() {
+        let roots = component_roots(vec![vec![], vec![]]);
+
+        assert_eq!(*roots[0], [0]);
+        assert_eq!(*roots[1], [1]);
+    }
+
+    #[test]
+    fn components_with_several_importers_merge_their_roots() {
+        // 0 imports 2 and 3, 1 imports 3, and 2 and 3 import 4.
+        let roots = component_roots(vec![vec![], vec![], vec![0], vec![1, 0], vec![3, 2, 3]]);
+
+        assert_eq!(*roots[2], [0]);
+        assert_eq!(*roots[3], [0, 1]);
+        assert_eq!(*roots[4], [0, 1]);
+    }
+
+    #[test]
+    fn components_with_one_importer_share_its_roots() {
+        // 0 and 1 import 2, which imports 3 twice, which imports 4.
+        let roots = component_roots(vec![vec![], vec![], vec![0, 1], vec![2, 2], vec![3]]);
+
+        assert_eq!(*roots[2], [0, 1]);
+        assert!(Arc::ptr_eq(&roots[2], &roots[3]));
+        assert!(Arc::ptr_eq(&roots[3], &roots[4]));
+    }
+}
