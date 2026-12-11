@@ -9,7 +9,7 @@ use crate::markdown::auxiliary::newline::FormatMdNewlineOptions;
 use crate::markdown::auxiliary::paragraph::{FormatMdParagraph, FormatMdParagraphOptions};
 use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::markdown::auxiliary::setext_header::setext_header_keeps_underline;
-use crate::markdown::lists::block_list::list_ends_with_line_break;
+use crate::markdown::lists::block_list::{block_ends_with_line_break, list_ends_with_line_break};
 use crate::quote::quote_line_prefix;
 use crate::shared::{TextContext, TextPrintMode};
 use crate::words::is_block_marker_word;
@@ -761,7 +761,6 @@ impl ListBlockList {
     ) -> FormatResult<()> {
         let breaks = if pending_breaks > 0
             && (previous_content_was_fenced_code_block
-                || content.is_thematic_break()
                 || (content.is_fenced_block()
                     && previous_content_needs_blank_before_fenced_code_block))
         {
@@ -963,10 +962,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         let iter = BlockListIterator::new(self.content.iter());
         let mut pending_breaks: u8 = 0;
         let mut pending_quote_continuation = false;
-        let mut last_content_was_thematic_break = false;
         let mut last_content_was_fenced_code_block = false;
         let mut last_content_needs_blank_before_fenced_code_block = false;
-        let mut last_content_has_trailing_newline = false;
         let mut at_line_terminator = false;
         for item in iter {
             match item {
@@ -995,15 +992,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
 
-                        if pending_breaks > 0 {
-                            last_content_has_trailing_newline = true;
-                        }
                         pending_breaks += 1;
 
                         write!(
@@ -1059,8 +1050,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
                     }
 
-                    let middle_is_terminator = middle_block.is_newline()
-                        && (content.is_html_block() || content.is_fenced_block());
+                    let middle_is_terminator =
+                        middle_block.is_newline() && !block_ends_with_line_break(&content);
                     if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) =
                         &middle_block
                     {
@@ -1089,11 +1080,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         1
                     };
                     at_line_terminator = false;
-                    last_content_was_thematic_break = content.is_thematic_break();
                     last_content_was_fenced_code_block = content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
                         content_needs_blank_before_fenced_code_block(&content);
-                    last_content_has_trailing_newline = middle_block.is_newline();
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
 
@@ -1142,9 +1131,6 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
 
@@ -1183,15 +1169,11 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 should_remove: true
                             })]
                     )?;
-                    pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                    last_content_was_thematic_break = content.is_thematic_break();
+                    pending_breaks = 1;
                     last_content_was_fenced_code_block = content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
                         content_needs_blank_before_fenced_code_block(&content);
-                    last_content_has_trailing_newline = false;
-                    at_line_terminator = content.is_html_block()
-                        || content.is_fenced_block()
-                        || content.is_mdx_block();
+                    at_line_terminator = !block_ends_with_line_break(&content);
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
 
@@ -1229,9 +1211,6 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
                         write!(
@@ -1255,28 +1234,20 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                             )?;
                         }
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
-                        pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                        last_content_was_thematic_break = content.is_thematic_break();
+                        pending_breaks = 1;
                         last_content_was_fenced_code_block = content.is_fenced_block();
                         last_content_needs_blank_before_fenced_code_block =
                             content_needs_blank_before_fenced_code_block(&content);
-                        last_content_has_trailing_newline = false;
-                        at_line_terminator = content.is_html_block()
-                            || content.is_fenced_block()
-                            || content.is_mdx_block();
+                        at_line_terminator = !block_ends_with_line_break(&content);
                     }
                 }
             }
         }
 
         if pending_breaks > 0 {
-            match (
-                pending_breaks,
-                last_content_was_thematic_break && !last_content_has_trailing_newline,
-            ) {
-                (_, true) => write!(f, [hard_line_break()])?,
-                (1, false) => write!(f, [hard_line_break()])?,
-                (_, false) => match self.content.syntax().ancestors().find_map(MdQuote::cast) {
+            match pending_breaks {
+                1 => write!(f, [hard_line_break()])?,
+                _ => match self.content.syntax().ancestors().find_map(MdQuote::cast) {
                     // A blank line without `>` ends a blockquote, so trailing
                     // blank lines of an item inside a blockquote keep the
                     // quote's markers.

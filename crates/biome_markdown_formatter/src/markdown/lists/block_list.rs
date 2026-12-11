@@ -816,7 +816,7 @@ pub(crate) fn list_ends_with_line_break(item: &AnyListItem) -> bool {
 /// break in their inline content, and table rows own their newline. A quote or
 /// list delegates to its last block. Other blocks, like headers and fenced code
 /// blocks, end with their last visible character.
-fn block_ends_with_line_break(block: &AnyMdBlock) -> bool {
+pub(crate) fn block_ends_with_line_break(block: &AnyMdBlock) -> bool {
     match block {
         AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(_)) => true,
         AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdParagraph(paragraph)) => {
