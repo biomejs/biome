@@ -1,3 +1,4 @@
+use crate::js::expressions::call_arguments::is_simple_module_import;
 use crate::prelude::*;
 use crate::utils::member_chain::MemberChain;
 
@@ -18,12 +19,14 @@ impl FormatNodeRule<JsCallExpression> for FormatJsCallExpression {
         } = node.as_fields();
 
         let callee = callee?;
+        let arguments = arguments?;
 
         if matches!(
             callee,
             AnyJsExpression::JsStaticMemberExpression(_)
                 | AnyJsExpression::JsComputedMemberExpression(_)
         ) && !callee.needs_parentheses()
+            && !is_simple_module_import(&arguments, f.comments())
         {
             let member_chain = MemberChain::from_call_expression(
                 node.clone(),

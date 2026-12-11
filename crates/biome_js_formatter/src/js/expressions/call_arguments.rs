@@ -12,11 +12,11 @@ use crate::utils::{is_long_curried_call, write_arguments_multi_line};
 use biome_formatter::rowan::BestFittingVariants;
 use biome_formatter::{VecBuffer, format_args, write};
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody, AnyJsLiteralExpression, AnyTsType,
-    JsBinaryExpressionFields, JsCallArgumentList, JsCallArguments, JsCallArgumentsFields,
-    JsCallExpression, JsExpressionStatement, JsFunctionExpression, JsImportCallExpression,
-    JsLanguage, JsLogicalExpressionFields, JsSyntaxKind, TsAsExpressionFields,
-    TsSatisfiesExpressionFields,
+    AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody, AnyJsLiteralExpression,
+    AnyJsMemberExpression, AnyTsType, JsBinaryExpressionFields, JsCallArgumentList,
+    JsCallArguments, JsCallArgumentsFields, JsCallExpression, JsExpressionStatement,
+    JsFunctionExpression, JsImportCallExpression, JsLanguage, JsLogicalExpressionFields,
+    JsSyntaxKind, T, TsAsExpressionFields, TsSatisfiesExpressionFields,
 };
 use biome_rowan::{AstSeparatedElement, AstSeparatedList, SyntaxResult};
 
@@ -48,7 +48,7 @@ impl FormatNodeRule<JsCallArguments> for FormatJsCallArguments {
             .as_ref()
             .map_or((Ok(false), Ok(false), Ok(false)), |call| {
                 (
-                    is_commonjs_or_amd_call(node, call),
+                    is_commonjs_or_amd_call(node, call, f.comments()),
                     call.is_test_call_expression(),
                     is_curried_test_each_call(call),
                 )
@@ -68,6 +68,7 @@ impl FormatNodeRule<JsCallArguments> for FormatJsCallArguments {
         };
 
         if is_commonjs_or_amd_call?
+            || is_simple_module_import(node, f.comments())
             || is_multiline_template_only_args(node)
             || is_react_hook_with_deps_array(node, f.comments())
             || (is_test_call?
@@ -1252,13 +1253,24 @@ fn is_curried_test_each_call(call: &JsCallExpression) -> SyntaxResult<bool> {
 fn is_commonjs_or_amd_call(
     arguments: &JsCallArguments,
     call: &JsCallExpression,
+    comments: &JsComments,
 ) -> SyntaxResult<bool> {
+    if call.is_optional() {
+        return Ok(false);
+    }
     let Some(reference) = call.callee()?.as_js_reference_identifier() else {
         return Ok(false);
     };
     let result = match reference.name()?.text() {
         "require" => {
             let args = arguments.args();
+            if args
+                .first()
+                .and_then(Result::ok)
+                .is_some_and(|first| comments.has_comments(first.syntax()))
+            {
+                return Ok(false);
+            }
             match args.len() {
                 0 => false,
                 // `require` can be called with any expression that resolves to a
@@ -1324,6 +1336,94 @@ fn is_commonjs_or_amd_call(
         _ => false,
     };
     Ok(result)
+}
+
+/// Returns `true` if `arguments` belong to a module-loading call whose only
+/// argument is a string literal without comments, such as `import("a")` or
+/// `require.resolve("a")`. These arguments never break.
+pub(crate) fn is_simple_module_import(arguments: &JsCallArguments, comments: &JsComments) -> bool {
+    let is_module_call = match arguments.syntax().parent() {
+        Some(parent) if JsImportCallExpression::can_cast(parent.kind()) => true,
+        Some(parent) => JsCallExpression::cast(parent).is_some_and(|call| {
+            !call.is_optional()
+                && !is_member_chain_link(&call)
+                && call.callee().is_ok_and(|callee| {
+                    is_module_loader_callee(&callee, &["require"])
+                        || is_module_loader_callee(&callee, &["require", "resolve"])
+                        || is_module_loader_callee(&callee, &["require", "resolve", "paths"])
+                        || is_module_loader_callee(&callee, &["import.meta", "resolve"])
+                })
+        }),
+        None => false,
+    };
+
+    let args = arguments.args();
+    is_module_call
+        && args.len() == 1
+        && matches!(
+            args.first(),
+            Some(Ok(AnyJsCallArgument::AnyJsExpression(
+                AnyJsExpression::AnyJsLiteralExpression(
+                    AnyJsLiteralExpression::JsStringLiteralExpression(string)
+                )
+            ))) if !comments.has_comments(string.syntax())
+        )
+}
+
+/// Returns `true` if `call` is the object of a member access that is called
+/// later, as in `a().b.c()`. The enclosing member chain prints its arguments.
+fn is_member_chain_link(call: &JsCallExpression) -> bool {
+    let mut current = call.syntax().clone();
+    while let Some(parent) = current.parent() {
+        match parent.kind() {
+            JsSyntaxKind::JS_STATIC_MEMBER_EXPRESSION
+            | JsSyntaxKind::JS_COMPUTED_MEMBER_EXPRESSION => {
+                let is_object = AnyJsMemberExpression::cast_ref(&parent)
+                    .and_then(|member| member.object().ok())
+                    .is_some_and(|object| object.syntax() == &current);
+                if !is_object {
+                    return false;
+                }
+            }
+            JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION => {}
+            JsSyntaxKind::JS_CALL_EXPRESSION => {
+                return current.kind() != JsSyntaxKind::JS_CALL_EXPRESSION
+                    && JsCallExpression::cast(parent)
+                        .and_then(|call| call.callee().ok())
+                        .is_some_and(|callee| callee.syntax() == &current);
+            }
+            _ => return false,
+        }
+        current = parent;
+    }
+    false
+}
+
+/// Returns `true` if `callee` is the non-optional member path `path`, where
+/// `import.meta` stands for the `import.meta` expression.
+fn is_module_loader_callee(callee: &AnyJsExpression, path: &[&str]) -> bool {
+    let Some((last, rest)) = path.split_last() else {
+        return false;
+    };
+
+    match callee {
+        AnyJsExpression::JsStaticMemberExpression(member) if !rest.is_empty() => {
+            member
+                .operator_token()
+                .is_ok_and(|token| token.kind() == T![.])
+                && member
+                    .member()
+                    .is_ok_and(|name| name.syntax().text_trimmed() == *last)
+                && member
+                    .object()
+                    .is_ok_and(|object| is_module_loader_callee(&object, rest))
+        }
+        AnyJsExpression::JsIdentifierExpression(identifier) if rest.is_empty() => {
+            identifier.name().is_ok_and(|name| name.has_name(last))
+        }
+        AnyJsExpression::JsImportMetaExpression(_) => rest.is_empty() && *last == "import.meta",
+        _ => false,
+    }
 }
 
 /// Returns `true` if `arguments` contains a single [multiline template literal argument that starts on its own ](is_multiline_template_starting_on_same_line).
