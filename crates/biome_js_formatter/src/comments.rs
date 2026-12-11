@@ -2851,17 +2851,19 @@ fn handle_variable_declarator_comment(
             ) {
                 // When a line comment ends the line before `=`, a comment after `=` leads a
                 // complex class property value, so that it prints on its own line before the value.
+                let has_line_comment_before_eq = enclosing
+                    .first_token()
+                    .and_then(|eq| eq.prev_token())
+                    .is_some_and(|token| {
+                        token
+                            .trailing_trivia()
+                            .pieces()
+                            .filter_map(|piece| piece.as_comments())
+                            .any(|comment| JsCommentStyle::get_comment_kind(&comment).is_line())
+                    });
                 let not_complex = !is_complex_value(following)
                     || (parent_kind == Some(JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
-                        && !enclosing
-                            .first_token()
-                            .and_then(|eq| eq.prev_token())
-                            .is_some_and(|token| {
-                                token
-                                    .trailing_trivia()
-                                    .pieces()
-                                    .any(|piece| piece.text().starts_with("//"))
-                            }));
+                        && !has_line_comment_before_eq);
 
                 // Keep trailing comments with the id for variable declarators. Necessary because the value is wrapped
                 // inside of an initializer clause.

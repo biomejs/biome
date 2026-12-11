@@ -34,6 +34,14 @@ function f() {
   )
 }
 
+x = /** @type {T} */ <!-- closing comment before a type cast
+(y)
+
+class C {
+  p <!-- closing comment before an initializer
+  = /* d */ { a: 1, b: 2 };
+}
+
 ```
 
 
@@ -71,6 +79,14 @@ function f() {
 		--> closing comment in parentheses
 		value
 	);
+}
+
+x = <!-- closing comment before a type cast
+	/** @type {T} */ y;
+
+class C {
+	p = <!-- closing comment before an initializer
+		/* d */ { a: 1, b: 2 };
 }
 
 ```
