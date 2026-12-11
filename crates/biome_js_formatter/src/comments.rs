@@ -3045,27 +3045,27 @@ fn handle_import_export_specifier_comment(
 }
 
 /// Makes the comments after an import or export specifier trailing comments of the specifier when
-/// a line break, but no blank line, follows them before the next specifier or `}`. Trailing
+/// a line break follows them, unless a blank line separates them from the next specifier. Trailing
 /// comments on their own line keep the blank line before them.
 fn handle_specifier_list_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let Some(preceding) = comment.preceding_node().filter(|preceding| {
-        matches!(
-            preceding.kind(),
-            JsSyntaxKind::JS_SHORTHAND_NAMED_IMPORT_SPECIFIER
-                | JsSyntaxKind::JS_NAMED_IMPORT_SPECIFIER
-                | JsSyntaxKind::JS_EXPORT_NAMED_SHORTHAND_SPECIFIER
-                | JsSyntaxKind::JS_EXPORT_NAMED_SPECIFIER
-                | JsSyntaxKind::JS_EXPORT_NAMED_FROM_SPECIFIER
-        )
-    }) else {
+    // Comments after the braces of a named import trail its last specifier, like those after the
+    // braces of a named export.
+    let preceding = comment.preceding_node().and_then(|preceding| {
+        match JsNamedImportSpecifiers::cast_ref(preceding) {
+            Some(specifiers) => specifiers
+                .specifiers()
+                .last()
+                .and_then(Result::ok)
+                .map(AstNode::into_syntax),
+            None => is_module_specifier(preceding.kind()).then(|| preceding.clone()),
+        }
+    });
+    let (Some(preceding), Some(following_token)) = (preceding, comment.following_token()) else {
         return CommentPlacement::Default(comment);
     };
 
-    let Some(following_token) = comment.following_token() else {
-        return CommentPlacement::Default(comment);
-    };
     let end = comment.piece().text_range().end();
     let mut has_line_break_after = false;
     let mut lines_before_token = 0;
@@ -3083,11 +3083,26 @@ fn handle_specifier_list_comment(
     }
 
     // Leading comments keep a blank line between the comments and the next specifier.
-    if has_line_break_after && lines_before_token < 2 {
-        CommentPlacement::trailing(preceding.clone(), comment)
+    let is_before_blank_line_and_specifier = lines_before_token > 1
+        && comment
+            .following_node()
+            .is_some_and(|following| is_module_specifier(following.kind()));
+    if has_line_break_after && !is_before_blank_line_and_specifier {
+        CommentPlacement::trailing(preceding, comment)
     } else {
         CommentPlacement::Default(comment)
     }
+}
+
+fn is_module_specifier(kind: JsSyntaxKind) -> bool {
+    matches!(
+        kind,
+        JsSyntaxKind::JS_SHORTHAND_NAMED_IMPORT_SPECIFIER
+            | JsSyntaxKind::JS_NAMED_IMPORT_SPECIFIER
+            | JsSyntaxKind::JS_EXPORT_NAMED_SHORTHAND_SPECIFIER
+            | JsSyntaxKind::JS_EXPORT_NAMED_SPECIFIER
+            | JsSyntaxKind::JS_EXPORT_NAMED_FROM_SPECIFIER
+    )
 }
 
 /// Attach comments before the `async` keyword or `*` token to the preceding node if it exists
