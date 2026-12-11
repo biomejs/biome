@@ -838,6 +838,25 @@ function() {
     }
 
     #[test]
+    fn test_range_formatting_whitespace_between_statements() {
+        let input = "a ( );\n   \nb ( );\n";
+
+        let range_start = TextSize::try_from(input.find("   ").unwrap()).unwrap();
+        let range_end = range_start + TextSize::from(3);
+
+        let tree = parse_script(input, JsParserOptions::default());
+        let result = format_range(
+            JsFormatOptions::new(JsFileSource::js_script()),
+            &tree.syntax(),
+            TextRange::new(range_start, range_end),
+        );
+
+        let result = result.expect("range formatting failed");
+        assert_eq!(result.as_code(), "");
+        assert_eq!(result.range(), Some(TextRange::empty(range_start)));
+    }
+
+    #[test]
     fn test_range_formatting_middle_of_token() {
         let input = r#"/* */ function Foo(){
 /**/

@@ -1373,12 +1373,7 @@ type FormatOnType = fn(
 
 pub(crate) fn format_on_type_noop(offset: TextSize) -> Printed {
     // The LSP layer treats `range: None` as a whole-file replacement.
-    Printed::new(
-        String::new(),
-        Some(TextRange::at(offset, TextSize::from(0))),
-        Vec::new(),
-        Vec::new(),
-    )
+    Printed::new_unchanged(offset)
 }
 
 type FormatEmbedded = fn(
