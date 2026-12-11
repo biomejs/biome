@@ -1,14 +1,15 @@
+use crate::js::expressions::assignment_expression::FormatJsAssignmentExpression;
+use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::FormatStatementSemicolon;
-use crate::verbatim::{can_have_parentheses, format_suppressed_node};
+use crate::verbatim::{SuppressedNodeText, SuppressedParentheses, format_suppressed_node};
 
 use biome_formatter::{CstFormatContext, FormatContext, write};
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsAssignmentPattern, AnyJsExpression, AnyJsLiteralExpression,
-    JsExpressionStatement, JsExpressionStatementFields, JsScript, JsSyntaxKind, JsSyntaxNode,
-    JsUnaryOperator,
+    JsExpressionStatement, JsExpressionStatementFields, JsScript, JsSyntaxKind, JsUnaryOperator,
 };
 use biome_rowan::{AstNode, AstNodeList, SyntaxNodeOptionExt};
 
@@ -114,31 +115,45 @@ fn can_insert_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
 /// Returns `true` if the source text of a statement in a statement list starts with a character
 /// that continues the previous statement without a `;` in between.
 fn starts_with_asi_hazard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
-    matches!(
+    if !matches!(
         node.syntax().parent().kind(),
         Some(JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST)
-    ) && suppressed_text_starts_with_asi_hazard(node.syntax(), f)
+    ) {
+        return false;
+    }
+    let first_char = match f.context().source_map() {
+        Some(source_map) => source_map
+            .source()
+            .text_slice(source_map.trimmed_source_range(node.syntax()))
+            .char_at(0.into()),
+        None => node.syntax().text_trimmed().char_at(0.into()),
+    };
+    is_asi_hazard(first_char)
 }
 
-/// Returns `true` if the source text that the suppressed `node` prints starts with a character
-/// that continues the previous statement without a `;` in between.
-fn suppressed_text_starts_with_asi_hazard(node: &JsSyntaxNode, f: &JsFormatter) -> bool {
-    let Some(source_map) = f.context().source_map() else {
-        return is_asi_hazard(node.text_trimmed().char_at(0.into()));
-    };
-    let first_char = |range| source_map.source().text_slice(range).char_at(0.into());
-
-    if !can_have_parentheses(node.kind()) {
-        return is_asi_hazard(first_char(source_map.trimmed_source_range(node)));
-    }
-
-    // Sequences and assignments can print their source parentheses.
-    is_asi_hazard(first_char(
-        source_map.trimmed_source_range_without_parentheses(node),
-    )) || (matches!(
-        node.kind(),
-        JsSyntaxKind::JS_SEQUENCE_EXPRESSION | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
-    ) && is_asi_hazard(first_char(source_map.trimmed_source_range(node))))
+/// Returns `true` if the suppressed expression `node` prints a first character that continues the
+/// previous statement without a `;` in between.
+fn suppressed_expression_starts_with_asi_hazard(
+    node: &AnyJsExpressionLeftSide,
+    f: &JsFormatter,
+) -> bool {
+    let needs_parentheses = node.needs_parentheses()
+        || match node {
+            AnyJsExpressionLeftSide::AnyJsExpression(AnyJsExpression::JsSequenceExpression(
+                sequence,
+            )) => FormatJsSequenceExpression::default().needs_source_parentheses(sequence, f),
+            AnyJsExpressionLeftSide::AnyJsExpression(AnyJsExpression::JsAssignmentExpression(
+                assignment,
+            )) => FormatJsAssignmentExpression::default().needs_source_parentheses(assignment, f),
+            _ => false,
+        };
+    let text = SuppressedNodeText::new(
+        node.syntax(),
+        SuppressedParentheses::new(needs_parentheses),
+        true,
+        f,
+    );
+    is_asi_hazard(text.first_char(node.syntax(), f))
 }
 
 fn is_asi_hazard(first_char: Option<char>) -> bool {
@@ -220,8 +235,7 @@ fn needs_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
 
     while let Some(current) = expression.take() {
         if f.comments().is_suppressed(current.syntax()) {
-            return current.needs_parentheses()
-                || suppressed_text_starts_with_asi_hazard(current.syntax(), f);
+            return suppressed_expression_starts_with_asi_hazard(&current, f);
         }
 
         let needs_semi = match &current {

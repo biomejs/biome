@@ -1,0 +1,54 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/suppression_default_value.jsx
+---
+
+# Input
+
+```jsx
+({ a: b = (
+	// biome-ignore format: test
+	<div   a="1" />
+) } = c);
+const { b =
+	// biome-ignore format: test
+	<div   a="1" /> } = c;
+const { d = (
+	// biome-ignore format: test
+	<div   a="1" /> /* trailing */
+) } = c;
+function g(a = (
+	// biome-ignore format: test
+	<div   a="1" /> // trailing
+)) {}
+
+```
+
+
+# Formatted
+
+```jsx
+({
+	a: b = (
+		// biome-ignore format: test
+		<div   a="1" />
+	),
+} = c);
+const {
+	b = // biome-ignore format: test
+	<div   a="1" />,
+} = c;
+const {
+	d = (
+		// biome-ignore format: test
+		<div   a="1" /> /* trailing */
+	),
+} = c;
+function g(
+	a = (
+		// biome-ignore format: test
+		<div   a="1" /> // trailing
+	),
+) {}
+
+```

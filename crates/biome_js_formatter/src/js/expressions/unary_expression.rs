@@ -11,19 +11,19 @@ pub(crate) struct FormatJsUnaryExpression;
 
 impl FormatJsUnaryExpression {
     pub(crate) fn can_omit_argument_parentheses(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
-        AnyJsBinaryLikeExpression::can_cast(argument.kind())
-            && argument
-                .parent()
-                .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
-            && f.comments().has_comments(argument)
-            && !is_suppressed_with_trailing_comments_only(argument, f)
+        AnyJsBinaryLikeExpression::can_cast(argument.kind()) && Self::wraps_argument(argument, f)
     }
-}
 
-/// Returns `true` if `argument` is suppressed and has no leading comments. Its trailing comments
-/// stay in its source parentheses instead of new ones.
-fn is_suppressed_with_trailing_comments_only(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
-    f.comments().is_suppressed(argument) && !f.comments().has_leading_comments(argument)
+    /// Returns `true` if the unary expression prints `argument` in parentheses with its comments.
+    /// A suppressed argument without leading comments prints its comments in its own parentheses.
+    pub(crate) fn wraps_argument(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
+        argument
+            .parent()
+            .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
+            && f.comments().has_comments(argument)
+            && !(f.comments().is_suppressed(argument)
+                && !f.comments().has_leading_comments(argument))
+    }
 }
 
 impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
@@ -70,9 +70,7 @@ impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
             }
         });
 
-        if f.comments().has_comments(argument.syntax())
-            && !is_suppressed_with_trailing_comments_only(argument.syntax(), f)
-        {
+        if Self::wraps_argument(argument.syntax(), f) {
             write!(
                 f,
                 [group(&format_args![

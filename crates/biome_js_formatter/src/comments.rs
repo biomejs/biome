@@ -266,15 +266,7 @@ fn parenthesized_suppression_target(
     if node.parent().kind() == Some(JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST) {
         return None;
     }
-    let l_paren_offset = comment.removed_l_paren_offset()?;
-    let has_suppression = comment
-        .following_token()?
-        .leading_trivia()
-        .pieces()
-        .filter_map(|piece| piece.as_comments())
-        .filter(|piece| piece.text_range().start() >= l_paren_offset)
-        .any(|piece| JsCommentStyle::is_suppression(piece.text()));
-    if !has_suppression {
+    if !has_suppression_in_parentheses(comment) {
         return None;
     }
 
@@ -311,15 +303,67 @@ fn parenthesized_suppression_target(
     }
 
     let following = comment.following_node()?;
-    // A statement that starts with the node prints the comments before the statement, unless
-    // other parentheses enclose the node.
+    // A statement that starts with the node prints the comments before the statement. They stay in
+    // the parentheses if comments follow the node, or if the node prints parentheses and the
+    // comments end on the line of the node.
     let starts_statement = AnyJsStatement::can_cast(following.kind())
         && following.text_trimmed_range().start() == target.text_trimmed_range().start()
         && comment
             .outermost_node_at_l_paren()
-            .is_some_and(|outermost| following.ancestors().any(|node| &node == outermost));
+            .is_some_and(|outermost| following.ancestors().any(|node| &node == outermost))
+        && !has_comments_after(&target)
+        && (!needs_parentheses_when_suppressed(&target)
+            || comment.following_token().is_some_and(|token| {
+                token
+                    .leading_trivia()
+                    .pieces()
+                    .rev()
+                    .take_while(|piece| !piece.is_comments())
+                    .any(|piece| piece.is_newline())
+            }));
 
     (following == &target || starts_statement).then_some(target)
+}
+
+/// Returns `true` if `comment` is after a `(` that the syntax rewriter removed and a suppression
+/// comment is among the comments between that `(` and the next token.
+fn has_suppression_in_parentheses(comment: &DecoratedComment<JsLanguage>) -> bool {
+    let Some(l_paren_offset) = comment.removed_l_paren_offset() else {
+        return false;
+    };
+    comment.following_token().is_some_and(|token| {
+        token
+            .leading_trivia()
+            .pieces()
+            .filter_map(|piece| piece.as_comments())
+            .filter(|piece| piece.text_range().start() >= l_paren_offset)
+            .any(|piece| JsCommentStyle::is_suppression(piece.text()))
+    })
+}
+
+/// Returns `true` if the suppressed `node` prints parentheses in place of its source parentheses.
+fn needs_parentheses_when_suppressed(node: &JsSyntaxNode) -> bool {
+    // A sequence or assignment at the start of a sequence keeps its source parentheses.
+    let is_sequence_head = matches!(
+        node.kind(),
+        JsSyntaxKind::JS_SEQUENCE_EXPRESSION | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
+    ) && node.parent().kind() == Some(JsSyntaxKind::JS_SEQUENCE_EXPRESSION);
+    is_sequence_head
+        || AnyJsExpression::cast_ref(node).is_some_and(|expression| expression.needs_parentheses())
+        || AnyTsType::cast_ref(node).is_some_and(|ty| ty.needs_parentheses())
+}
+
+/// Returns `true` if comments follow `node` before the next token, which keeps the parentheses
+/// of a suppressed node. See `SuppressedNodeText`.
+fn has_comments_after(node: &JsSyntaxNode) -> bool {
+    node.last_token().is_some_and(|last| {
+        last.trailing_trivia()
+            .pieces()
+            .any(|piece| piece.is_comments())
+            || last
+                .next_token()
+                .is_some_and(|next| next.has_leading_comments())
+    })
 }
 
 /// Returns the value of an object property when the suppression comment ends the line after the
@@ -357,6 +401,14 @@ fn handle_parenthesized_suppression_comment(
         comment.following_node(),
     ) {
         (Some(_), Some(following)) => CommentPlacement::leading(following.clone(), comment),
+        // A suppressed statement prints its source from the `(`, including this comment.
+        (None, Some(following))
+            if comment.text_position().is_end_of_line()
+                && AnyJsStatement::can_cast(following.kind())
+                && has_suppression_in_parentheses(&comment) =>
+        {
+            CommentPlacement::leading(following.clone(), comment)
+        }
         _ => CommentPlacement::Default(comment),
     }
 }
