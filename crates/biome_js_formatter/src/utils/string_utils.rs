@@ -1,7 +1,7 @@
 use crate::context::{JsFormatOptions, QuoteProperties};
 use crate::prelude::*;
 use biome_formatter::token::string::normalize_string;
-use biome_formatter::{LINE_TERMINATORS, QuoteStyle, normalize_newlines};
+use biome_formatter::{QuoteStyle, normalize_newlines};
 use biome_js_syntax::JsSyntaxKind::{JS_STRING_LITERAL, JSX_STRING_LITERAL};
 use biome_js_syntax::{
     AnyJsPropertyModifier, AnyTsPropertySignatureModifier, JsLiteralMemberName,
@@ -419,8 +419,9 @@ impl<'token> LiteralStringNormaliser<'token> {
             Cow::Owned(content.replace("&apos;", "'").replace("&quot;", "\""))
         };
         let chosen_quote = self.chosen_quote_style;
-        let count = |quote: QuoteStyle| decoded.matches(quote.as_char()).count();
-        let quote = if count(chosen_quote) > count(chosen_quote.other()) {
+        let chosen_quote_count = decoded.matches(chosen_quote.as_char()).count();
+        let other_quote_count = decoded.matches(chosen_quote.other().as_char()).count();
+        let quote = if chosen_quote_count > other_quote_count {
             chosen_quote.other()
         } else {
             chosen_quote
@@ -431,7 +432,8 @@ impl<'token> LiteralStringNormaliser<'token> {
         };
         let quote = quote.as_char();
         let quoted = std::format!("{quote}{}{quote}", decoded.replace(quote, entity));
-        let normalized = normalize_newlines(&quoted, LINE_TERMINATORS);
+        // U+2028 and U+2029 are part of the value, unlike a `\r` line ending.
+        let normalized = normalize_newlines(&quoted, ['\r']);
 
         if normalized == original {
             Cow::Borrowed(original)
