@@ -34,3 +34,17 @@ class K {
 	p: (A /* property type */);
 	q = (r /* property */)
 }
+
+// An own-line comment before the `;` of a member leads the next member
+declare class D {
+	m(): void // one
+	// two
+	;
+	n(): void;
+}
+abstract class E {
+	abstract m() // one
+	// two
+	;
+	n(): void {}
+}

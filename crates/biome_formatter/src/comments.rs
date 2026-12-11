@@ -264,6 +264,7 @@ pub struct DecoratedComment<L: Language> {
     kind: CommentKind,
     suppression_kind: Option<SuppressionKind>,
     is_before_removed_r_paren: bool,
+    is_after_removed_r_paren: bool,
 }
 
 impl<L: Language> DecoratedComment<L> {
@@ -330,6 +331,12 @@ impl<L: Language> DecoratedComment<L> {
     /// transform: `(a /* comment */)`.
     pub fn is_before_removed_r_paren(&self) -> bool {
         self.is_before_removed_r_paren
+    }
+
+    /// Returns `true` if the `)` of parentheses removed by a syntax transform precedes the
+    /// comment, with no token in between: `(a) /* comment */`.
+    pub fn is_after_removed_r_paren(&self) -> bool {
+        self.is_after_removed_r_paren
     }
 
     /// Takes the [`preceding_node`](DecoratedComment::preceding_node) and replaces it with [None].

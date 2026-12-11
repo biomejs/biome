@@ -7,3 +7,11 @@ class A {
 	p: (A /* parenthesized type */);
 	["q"]: string;
 }
+
+// An own-line comment before the `;` of a member leads the next member
+declare class D {
+	m(): void // one
+	// two
+	;
+	n(): void;
+}

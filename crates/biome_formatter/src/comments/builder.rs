@@ -127,7 +127,7 @@ where
         // last token is an EOF token.
         if let Some(last_token) = self.last_token.take() {
             self.parents.push(root.clone());
-            let (comments_start, lines_before, position, trailing_end) =
+            let (comments_start, lines_before, position, trailing_end, _) =
                 self.visit_trailing_comments(last_token, None);
             Self::update_comments(
                 &mut self.pending_comments[comments_start..],
@@ -218,7 +218,7 @@ where
 
     fn visit_token(&mut self, token: SyntaxToken<Style::Language>) {
         // Process the trailing trivia of the last token
-        let (comments_start, mut lines_before, mut position, mut trailing_end) =
+        let (comments_start, mut lines_before, mut position, mut trailing_end, after_r_paren) =
             if let Some(last_token) = self.last_token.take() {
                 self.visit_trailing_comments(last_token, Some(&token))
             } else {
@@ -227,6 +227,7 @@ where
                     0,
                     CommentTextPosition::SameLine,
                     None,
+                    false,
                 )
             };
 
@@ -259,6 +260,7 @@ where
                     kind,
                     suppression_kind: None,
                     is_before_removed_r_paren: false,
+                    is_after_removed_r_paren: after_r_paren,
                     comment,
                 });
 
@@ -469,8 +471,14 @@ where
         &mut self,
         token: SyntaxToken<Style::Language>,
         following_token: Option<&SyntaxToken<Style::Language>>,
-    ) -> (usize, u32, CommentTextPosition, Option<usize>) {
+    ) -> (usize, u32, CommentTextPosition, Option<usize>, bool) {
         let mut comments_start = 0;
+
+        // Whether a removed `)` precedes the next comment.
+        let mut after_r_paren = self
+            .parentheses
+            .r_paren_source_range(token.text_trimmed_range().end())
+            .is_some();
 
         // The index of the last trailing comment in `pending_comments`.
         let mut trailing_end: Option<usize> = None;
@@ -504,6 +512,7 @@ where
                     kind: Style::get_comment_kind(&comment),
                     suppression_kind: None,
                     is_before_removed_r_paren: false,
+                    is_after_removed_r_paren: after_r_paren,
                     comment,
                 });
 
@@ -527,10 +536,17 @@ where
                 position = CommentTextPosition::SameLine;
                 comments_start = 0;
                 trailing_end = None;
+                after_r_paren = true;
             }
         }
 
-        (comments_start, lines_before, position, trailing_end)
+        (
+            comments_start,
+            lines_before,
+            position,
+            trailing_end,
+            after_r_paren,
+        )
     }
 
     /// Processes comments appearing right before a `)` of a parenthesized expressions.

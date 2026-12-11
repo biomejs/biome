@@ -26,3 +26,8 @@ y) /* after */ ;
 while (// head
 a) // after
 ;
+
+// A suppressed empty body keeps the space before its comment
+while (a)
+// biome-ignore format: test
+;

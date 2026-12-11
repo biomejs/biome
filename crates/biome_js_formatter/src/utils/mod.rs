@@ -32,7 +32,7 @@ use biome_js_syntax::{
 use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxResult};
 use biome_text_size::TextSize;
-pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
+pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain, is_jsx_conditional_chain};
 pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
 pub(crate) use string_utils::*;
@@ -271,6 +271,10 @@ impl Format<JsFormatContext> for FormatStatementBody<'_> {
         use AnyJsStatement::*;
 
         if let JsEmptyStatement(empty) = &self.body {
+            // A suppressed body prints its comments without the space before them.
+            if f.comments().is_suppressed(empty.syntax()) {
+                write!(f, [space()])?;
+            }
             write!(f, [empty.format()])
         } else if matches!(&self.body, JsBlockStatement(_)) || self.force_space {
             write!(f, [space(), self.body.format()])

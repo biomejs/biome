@@ -34,6 +34,16 @@ class A {
 
 // Comments stay inside parentheses that the formatter keeps
 x = (y, (z /* sequence */));
+x = a + (b, c /* binary */);
+x = a ? b : (c, d /* conditional */);
+x = a || (b, c /* logical */);
+x = a + (b = c /* assignment */);
+x = a + (b, (c /* nested */));
+function* thrower() {
+	throw (a, b /* throw */);
+	yield (a, b /* yield */);
+	yield (a = b /* yield assignment */);
+}
 function r() {
 	return (a, b /* return sequence */);
 }
@@ -73,6 +83,16 @@ class A {
 
 // Comments stay inside parentheses that the formatter keeps
 x = (y, z /* sequence */);
+x = a + (b, c /* binary */);
+x = a ? b : (c, d /* conditional */);
+x = a || (b, c /* logical */);
+x = a + (b = c /* assignment */);
+x = a + (b, c /* nested */);
+function* thrower() {
+	throw (a, b /* throw */);
+	yield (a, b /* yield */);
+	yield (a = b /* yield assignment */);
+}
 function r() {
 	return (a, b /* return sequence */);
 }
