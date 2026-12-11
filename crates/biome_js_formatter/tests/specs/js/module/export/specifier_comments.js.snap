@@ -40,6 +40,12 @@ export {
 
 	// last
 };
+export {
+	foo7,
+	// blank line after
+
+	bar7,
+};
 
 ```
 
@@ -76,6 +82,12 @@ export {
 	foo6,
 
 	// last
+};
+export {
+	foo7,
+	// blank line after
+
+	bar7,
 };
 
 ```
