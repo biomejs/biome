@@ -111,9 +111,7 @@ pub fn parse_suppression_comment_with_line_prefix(
         base.split_at(1)
     } else if base.starts_with("<!--") {
         base.split_at(4)
-    } else if base.starts_with("-->") {
-        base.split_at(3)
-    } else if base.starts_with("{/*") {
+    } else if base.starts_with("-->") || base.starts_with("{/*") {
         base.split_at(3)
     } else {
         base.split_at(2)
