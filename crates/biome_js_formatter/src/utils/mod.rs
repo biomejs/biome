@@ -30,7 +30,7 @@ use biome_js_syntax::{
     AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage, Modifier,
 };
 use biome_js_syntax::{JsSyntaxKind, JsSyntaxToken};
-use biome_rowan::{AstNode, AstNodeList};
+use biome_rowan::{AstNode, AstNodeList, SyntaxResult};
 use biome_text_size::TextSize;
 pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
 pub(crate) use object_like::JsObjectLike;
@@ -289,6 +289,24 @@ pub(crate) fn is_call_like_expression(expression: &AnyJsExpression) -> bool {
             | AnyJsExpression::JsImportCallExpression(_)
             | AnyJsExpression::JsCallExpression(_)
     )
+}
+
+/// Returns the expression inside any non-null assertions and parentheses, as `a()` in `(a())!`.
+///
+/// Unlike [AnyJsExpression::omit_type_wrappers], it keeps `as` and `satisfies` expressions,
+/// which call and member layouts don't look through.
+pub(crate) fn omit_non_null_and_parentheses(
+    mut expression: AnyJsExpression,
+) -> SyntaxResult<AnyJsExpression> {
+    loop {
+        expression = match expression {
+            AnyJsExpression::TsNonNullAssertionExpression(non_null) => non_null.expression()?,
+            AnyJsExpression::JsParenthesizedExpression(parenthesized) => {
+                parenthesized.expression()?
+            }
+            expression => return Ok(expression),
+        };
+    }
 }
 
 /// This function is in charge to format the call arguments.

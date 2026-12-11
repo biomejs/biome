@@ -9,7 +9,9 @@ use crate::prelude::*;
 use crate::utils::function_body::FunctionBodyCacheMode;
 use crate::utils::member_chain::SimpleArgument;
 use crate::utils::test_call::is_test_call;
-use crate::utils::{is_long_curried_call, write_arguments_multi_line};
+use crate::utils::{
+    is_long_curried_call, omit_non_null_and_parentheses, write_arguments_multi_line,
+};
 use biome_formatter::rowan::BestFittingVariants;
 use biome_formatter::{VecBuffer, format_args, write};
 use biome_js_syntax::{
@@ -1238,7 +1240,10 @@ fn can_group_expression_argument(
             }
             AnyJsFunctionBody::AnyJsExpression(body)
                 if !is_arrow_recursion
-                    && matches!(omit_non_null_assertions(&body), Some(JsCallExpression(_))) =>
+                    && matches!(
+                        omit_non_null_and_parentheses(body.clone()),
+                        Ok(JsCallExpression(_))
+                    ) =>
             {
                 true
             }
@@ -1250,15 +1255,6 @@ fn can_group_expression_argument(
     };
 
     Ok(result)
-}
-
-/// Returns the expression inside any non-null assertions, as `a` in `a!!`.
-fn omit_non_null_assertions(expression: &AnyJsExpression) -> Option<AnyJsExpression> {
-    let mut expression = expression.clone();
-    while let AnyJsExpression::TsNonNullAssertionExpression(non_null) = expression {
-        expression = non_null.expression().ok()?;
-    }
-    Some(expression)
 }
 
 fn is_curried_test_each_call(call: &JsCallExpression) -> SyntaxResult<bool> {
@@ -1528,7 +1524,8 @@ fn is_function_composition_args(arguments: &JsCallArguments) -> bool {
                 has_seen_function_like = true;
             }
             AnyJsCallArgument::AnyJsExpression(argument)
-                if let Some(JsCallExpression(call)) = omit_non_null_assertions(&argument)
+                if let Ok(JsCallExpression(call)) =
+                    omit_non_null_and_parentheses(argument.clone())
                     && call.arguments().is_ok_and(|call_arguments| {
                         call_arguments.args().iter().flatten().any(|arg| {
                             matches!(
