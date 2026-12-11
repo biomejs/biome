@@ -201,7 +201,7 @@ impl CommentStyle for JsCommentStyle<'_> {
                 .or_else(handle_after_arrow_fat_arrow_comment)
                 .or_else(handle_import_export_specifier_comment)
                 .or_else(handle_import_named_clause_comments)
-                .or_else(handle_array_expression),
+                .or_else(handle_array_hole_comment),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_jsx_attribute_initializer_comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
@@ -237,7 +237,8 @@ impl CommentStyle for JsCommentStyle<'_> {
                 .or_else(handle_import_export_specifier_comment)
                 .or_else(handle_specifier_list_comment)
                 .or_else(handle_class_method_comment)
-                .or_else(handle_import_named_clause_comments),
+                .or_else(handle_import_named_clause_comments)
+                .or_else(handle_array_hole_comment),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_jsx_attribute_initializer_comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
@@ -1148,15 +1149,58 @@ fn handle_after_arrow_param_comment(
     }
 }
 
-/// Handles array hole comments. Array holes have no token so all comments
-/// become trailing comments by default. Override it that all comments are leading comments.
+/// Places a comment whose preceding node is an array hole.
+///
+/// A hole has no tokens: its empty range sits right after the `,` before it, so every comment
+/// up to the next element follows the hole.
+/// - A comment after the hole's own `,` leads the next element, so it stays after that `,`.
+/// - An end-of-line comment before the hole's `,` trails the element before the hole, like
+///   Prettier: `[a, // comment` followed by `, b]` keeps the comment after `a,`.
+/// - Otherwise, an end-of-line or own-line comment before the hole's `,` leads the first
+///   element after the holes, like Prettier.
+/// - A same-line comment before the hole's `,` leads the hole and stays before that `,`.
 fn handle_array_hole_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    if let Some(array_hole) = comment.preceding_node().and_then(JsArrayHole::cast_ref) {
-        CommentPlacement::leading(array_hole.into_syntax(), comment)
-    } else {
-        CommentPlacement::Default(comment)
+    let Some(array_hole) = comment.preceding_node().and_then(JsArrayHole::cast_ref) else {
+        return CommentPlacement::Default(comment);
+    };
+    let hole = array_hole.syntax();
+    let is_after_separator = hole
+        .next_sibling_or_token()
+        .and_then(|element| element.into_token())
+        .is_some_and(|separator| {
+            separator.kind() == JsSyntaxKind::COMMA
+                && separator.text_trimmed_range().end() <= comment.piece().text_range().start()
+        });
+
+    if is_after_separator {
+        return match comment.following_node() {
+            Some(following) => CommentPlacement::leading(following.clone(), comment),
+            None if comment.text_position().is_own_line() => CommentPlacement::Default(comment),
+            None => CommentPlacement::leading(hole.clone(), comment),
+        };
+    }
+
+    match comment.text_position() {
+        CommentTextPosition::SameLine => CommentPlacement::leading(hole.clone(), comment),
+        text_position => {
+            if text_position.is_end_of_line()
+                && let Some(previous) = hole.prev_sibling()
+            {
+                return CommentPlacement::trailing(previous, comment);
+            }
+
+            let next_element = hole
+                .siblings(Direction::Next)
+                .skip(1)
+                .find(|element| !JsArrayHole::can_cast(element.kind()));
+            match next_element {
+                Some(element) => CommentPlacement::leading(element, comment),
+                None if text_position.is_own_line() => CommentPlacement::Default(comment),
+                None => CommentPlacement::leading(hole.clone(), comment),
+            }
+        }
     }
 }
 
@@ -3285,14 +3329,6 @@ fn source_after_empty_named_specifiers(
     let is_before_source =
         comment.piece().text_range().end() <= source.syntax().text_trimmed_range().start();
     (is_empty && is_before_source).then_some(source)
-}
-
-fn handle_array_expression(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
-    if let Some(preceding) = comment.preceding_node().and_then(JsArrayHole::cast_ref) {
-        CommentPlacement::leading(preceding.into_syntax(), comment)
-    } else {
-        CommentPlacement::Default(comment)
-    }
 }
 
 /// Makes `comment` a leading comment of the body's first directive or statement,
