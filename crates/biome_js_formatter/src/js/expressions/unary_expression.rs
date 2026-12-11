@@ -16,7 +16,14 @@ impl FormatJsUnaryExpression {
                 .parent()
                 .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
             && f.comments().has_comments(argument)
+            && !is_suppressed_with_trailing_comments_only(argument, f)
     }
+}
+
+/// Returns `true` if `argument` is suppressed and has no leading comments. Its trailing comments
+/// stay in its source parentheses instead of new ones.
+fn is_suppressed_with_trailing_comments_only(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
+    f.comments().is_suppressed(argument) && !f.comments().has_leading_comments(argument)
 }
 
 impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
@@ -63,7 +70,9 @@ impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
             }
         });
 
-        if f.comments().has_comments(argument.syntax()) {
+        if f.comments().has_comments(argument.syntax())
+            && !is_suppressed_with_trailing_comments_only(argument.syntax(), f)
+        {
             write!(
                 f,
                 [group(&format_args![

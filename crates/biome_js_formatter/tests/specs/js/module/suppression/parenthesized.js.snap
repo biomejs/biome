@@ -107,8 +107,10 @@ const needed = (
 (a   +   b).c();
 
 const value =
-	// biome-ignore format: test
-	(a   +   b).c;
+	(
+  // biome-ignore format: test
+  a   +   b
+).c;
 
 call(
 	// biome-ignore format: test
@@ -118,8 +120,10 @@ call(
 
 function returns() {
 	return (
-		// biome-ignore format: test
-		(a   ||   b).c
+		(
+    // biome-ignore format: test
+    a   ||   b
+  ).c
 	);
 }
 
@@ -176,5 +180,5 @@ const needed =
 # Lines exceeding max width of 80 characters
 ```
     1: // A suppression comment in parentheses suppresses the node in them and moves before the `(`.
-   60: // A suppression comment outside of the parentheses keeps the parentheses that the node needs.
+   64: // A suppression comment outside of the parentheses keeps the parentheses that the node needs.
 ```

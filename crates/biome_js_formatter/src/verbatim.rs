@@ -89,9 +89,8 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
         // Except for nodes that used to be parenthesized, the range than covers the source from the
         // `(` to the `)` (the trimmed range of the parenthesized expression, not the inner expression)
         let replaces_parentheses = self.parentheses.is_some()
-            && (AnyJsExpression::can_cast(self.node.kind())
-                || AnyJsAssignment::can_cast(self.node.kind())
-                || AnyTsType::can_cast(self.node.kind()));
+            && can_have_parentheses(self.node.kind())
+            && !has_trailing_comment_in_parentheses(self.node, f);
         let verbatim_source_range = if preserve_outer_trivia {
             source_range(f, self.node.text_range_with_trivia())
         } else {
@@ -247,6 +246,37 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
 
         f.write_element(FormatElement::Tag(Tag::EndVerbatim))
     }
+}
+
+/// Returns `true` for expressions, assignments and types, the nodes that the syntax rewriter
+/// removes parentheses from.
+pub(crate) fn can_have_parentheses(kind: JsSyntaxKind) -> bool {
+    AnyJsExpression::can_cast(kind) || AnyJsAssignment::can_cast(kind) || AnyTsType::can_cast(kind)
+}
+
+/// Returns `true` if a trailing comment of `node` is before the `)` of the node's source
+/// parentheses. The node then keeps these parentheses, so that the comment stays in them.
+fn has_trailing_comment_in_parentheses(
+    node: &JsSyntaxNode,
+    f: &Formatter<JsFormatContext>,
+) -> bool {
+    let Some(source_map) = f.context().source_map() else {
+        return false;
+    };
+    let parentheses_end = source_map.trimmed_source_range(node).end();
+    let content_end = source_map
+        .trimmed_source_range_without_parentheses(node)
+        .end();
+    f.context()
+        .comments()
+        .trailing_comments(node)
+        .iter()
+        .any(|comment| {
+            let start = source_map
+                .source_range(comment.piece().text_range())
+                .start();
+            start >= content_end && start < parentheses_end
+        })
 }
 
 /// Maps `range` in the formatted tree to the range in the source document.

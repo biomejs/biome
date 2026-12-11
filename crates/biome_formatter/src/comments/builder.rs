@@ -241,11 +241,11 @@ where
         for leading in token.leading_trivia().pieces() {
             let offset = leading.text_range().start();
             if let Some(l_paren) = self.parentheses.l_paren_source_range(offset) {
-                parenthesized_after = Some((
-                    offset,
-                    self.parentheses
-                        .inner_most_parenthesized_node(&token, l_paren),
-                ));
+                let inner_most = self
+                    .parentheses
+                    .inner_most_parenthesized_node(&token, l_paren);
+                let outer_most = self.parentheses.outer_most_node_at_same_start(&inner_most);
+                parenthesized_after = Some((offset, inner_most, outer_most));
             }
 
             if leading.is_newline() {
@@ -276,10 +276,15 @@ where
                     suppression_kind: None,
                     removed_r_paren_offset: None,
                     parenthesized_node_before: self.parenthesized_before.clone(),
-                    removed_l_paren_offset: parenthesized_after.as_ref().map(|(offset, _)| *offset),
+                    removed_l_paren_offset: parenthesized_after
+                        .as_ref()
+                        .map(|(offset, ..)| *offset),
                     parenthesized_node_after: parenthesized_after
                         .as_ref()
-                        .map(|(_, node)| node.clone()),
+                        .map(|(_, node, _)| node.clone()),
+                    outermost_node_at_l_paren: parenthesized_after
+                        .as_ref()
+                        .map(|(.., node)| node.clone()),
                     comment,
                 });
 
@@ -536,6 +541,7 @@ where
                     parenthesized_node_before: self.parenthesized_before.clone(),
                     removed_l_paren_offset: None,
                     parenthesized_node_after: None,
+                    outermost_node_at_l_paren: None,
                     comment,
                 });
 
@@ -872,6 +878,17 @@ impl<'a> SourceParentheses<'a> {
             .find(|node| self.parenthesized_range(node).start() <= l_paren_source_range.start())
             // SAFETY: The builder starts with a node which guarantees that every token has a parent node.
             .unwrap_or_else(|| token.parent().unwrap())
+    }
+
+    /// Returns the outermost ancestor of `node` whose source range, including parentheses, starts
+    /// where the range of `node` starts.
+    fn outer_most_node_at_same_start<L: Language>(&self, node: &SyntaxNode<L>) -> SyntaxNode<L> {
+        let start = self.parenthesized_range(node).start();
+        node.ancestors()
+            .skip(1)
+            .take_while(|ancestor| self.parenthesized_range(ancestor).start() == start)
+            .last()
+            .unwrap_or_else(|| node.clone())
     }
 
     /// Searches the outer most node that still is inside of the parentheses specified by the `parentheses_source_range`.
