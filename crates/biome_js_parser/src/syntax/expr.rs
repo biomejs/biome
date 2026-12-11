@@ -279,7 +279,12 @@ fn parse_assignment_expression_or_higher_base(
     p: &mut JsParser,
     context: ExpressionContext,
 ) -> ParsedSyntax {
-    if p.at(T![yield]) && (p.state().in_generator() || is_nth_at_expression(p, 1)) {
+    // Outside generators, `yield` is an identifier unless an expression follows it on the same
+    // line. A line break before the expression ends the statement by ASI.
+    if p.at(T![yield])
+        && (p.state().in_generator()
+            || (is_nth_at_expression(p, 1) && !p.has_nth_preceding_line_break(1)))
+    {
         return Present(parse_yield_expression(p, context));
     }
 
