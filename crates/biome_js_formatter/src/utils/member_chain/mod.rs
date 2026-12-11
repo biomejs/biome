@@ -303,7 +303,22 @@ impl MemberChain {
             .skip(1)
             .any(|group| group.needs_empty_line_before());
 
-        Ok(has_empty_line_inside_tail)
+        Ok(has_empty_line_inside_tail || self.has_empty_line_after_call())
+    }
+
+    /// Returns `true` if an empty line separates a call from the next group. The chain
+    /// then breaks to keep the empty line.
+    fn has_empty_line_after_call(&self) -> bool {
+        let mut previous = self.head.members().last();
+        for group in self.tail.iter() {
+            if group.needs_empty_line_before()
+                && previous.is_some_and(ChainMember::is_call_expression)
+            {
+                return true;
+            }
+            previous = group.members().last();
+        }
+        false
     }
 
     /// We retrieve all the call expressions inside the group and we check if
@@ -364,7 +379,7 @@ impl Format<JsFormatContext> for MemberChain {
             joiner.finish()
         });
 
-        if self.tail.len() <= 1 && !has_comments {
+        if self.tail.len() <= 1 && !has_comments && !self.has_empty_line_after_call() {
             return if is_long_curried_call(Some(&self.root)) {
                 write!(f, [format_one_line])
             } else if self.root.is_test_call_expression()? && self.head.members().len() >= 2 {
