@@ -3059,7 +3059,8 @@ fn handle_import_export_specifier_comment(
 }
 
 /// Makes the comments after an import or export specifier trailing comments of the specifier when
-/// a line break follows them, unless a blank line separates them from the next specifier. Trailing
+/// a line break follows them, unless only a blank line after them separates them from the next
+/// specifier. Trailing
 /// comments on their own line keep the blank line before them.
 fn handle_specifier_list_comment(
     comment: DecoratedComment<JsLanguage>,
@@ -3082,22 +3083,25 @@ fn handle_specifier_list_comment(
 
     let end = comment.piece().text_range().end();
     let mut has_line_break_after = false;
-    let mut lines_before_token = 0;
-    for piece in following_token
-        .leading_trivia()
-        .pieces()
-        .filter(|piece| piece.text_range().start() >= end)
-    {
+    let mut has_blank_line_before_comment = false;
+    let mut lines = 0;
+    for piece in following_token.leading_trivia().pieces() {
         if piece.is_newline() {
-            has_line_break_after = true;
-            lines_before_token += 1;
+            lines += 1;
+            if piece.text_range().start() >= end {
+                has_line_break_after = true;
+            }
         } else if piece.is_comments() {
-            lines_before_token = 0;
+            has_blank_line_before_comment |= lines > 1;
+            lines = 0;
         }
     }
 
-    // Leading comments keep a blank line between the comments and the next specifier.
-    let is_before_blank_line_and_specifier = lines_before_token > 1
+    // Leading comments keep a blank line between the comments and the next specifier, and
+    // trailing comments keep the blank lines before and between the comments. The blank lines
+    // before the comments win when there are both.
+    let is_before_blank_line_and_specifier = lines > 1
+        && !has_blank_line_before_comment
         && comment
             .following_node()
             .is_some_and(|following| is_module_specifier(following.kind()));

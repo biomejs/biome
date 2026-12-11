@@ -49,3 +49,18 @@ export { foo10 }
 // blank lines around
 
 from "mod";
+export {
+	foo11,
+
+	// blank lines before and after
+
+	bar11,
+};
+export {
+	foo12,
+	// a
+
+	// b
+
+	bar12,
+};
