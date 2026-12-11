@@ -20,7 +20,7 @@ impl FormatNodeRule<JsArrayBindingPattern> for FormatJsArrayBindingPattern {
         if elements.is_empty() {
             write!(
                 f,
-                [format_dangling_comments(node.syntax()).with_block_indent()]
+                [format_dangling_comments(node.syntax()).with_soft_block_indent()]
             )?;
         } else {
             let should_insert_space_around_brackets = f.options().delimiter_spacing().value();
