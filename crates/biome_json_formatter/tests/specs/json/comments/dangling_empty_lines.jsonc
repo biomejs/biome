@@ -1,0 +1,20 @@
+// Dangling comments keep one empty line between them
+{
+  "object": {
+    // a
+
+    // b
+
+
+    /* c */
+  },
+  "array": [
+    /* a */
+
+    // b
+  ],
+  "together": {
+    // a
+    // b
+  }
+}
