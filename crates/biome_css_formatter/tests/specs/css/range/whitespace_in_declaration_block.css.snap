@@ -1,0 +1,26 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: css/range/whitespace_in_declaration_block.css
+---
+
+# Input
+
+```css
+a {   color : red ; }
+b {
+  color : blue ;   margin : 0 ;
+}
+
+```
+
+
+# Formatted
+
+```css
+a {   color : red ; }
+b {
+	color: blue;
+	margin: 0;
+}
+
+```

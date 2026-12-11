@@ -1,0 +1,4 @@
+a {   color : red ; }
+b {
+  color : blue ;<<<ROME_RANGE_START>>>   <<<ROME_RANGE_END>>>margin : 0 ;
+}

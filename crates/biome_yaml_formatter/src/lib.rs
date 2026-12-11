@@ -281,6 +281,10 @@ impl FormatLanguage for YamlFormatLanguage {
             || AnyYamlDocument::can_cast(node.kind())
     }
 
+    fn is_top_level_node(&self, node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
+        AnyYamlDocument::can_cast(node.kind())
+    }
+
     fn options(&self) -> &<Self::Context as FormatContext>::Options {
         &self.options
     }

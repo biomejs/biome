@@ -87,8 +87,8 @@ use biome_deserialize_macros::Deserializable;
 use biome_deserialize_macros::Merge;
 #[cfg(feature = "rowan")]
 use biome_rowan::{
-    Language, NodeOrToken, SyntaxElement, SyntaxNode, SyntaxNodeWithOffset, SyntaxResult,
-    SyntaxToken, SyntaxTriviaPiece, TokenAtOffset,
+    Language, NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxNodeWithOffset,
+    SyntaxResult, SyntaxToken, SyntaxTriviaPiece, TokenAtOffset,
 };
 #[cfg(feature = "rowan")]
 use biome_text_size::TextLen;
@@ -1809,6 +1809,14 @@ pub trait FormatLanguage {
         true
     }
 
+    /// Returns whether `node` holds the top level of a file, like a YAML
+    /// document. The root node and its lists already count as top level. A
+    /// range that contains only whitespace at the top level leaves the source
+    /// unchanged.
+    fn is_top_level_node(&self, _node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
+        false
+    }
+
     /// Returns the node to format when the range lies inside `node`. Range
     /// formatting keeps only the output that covers the range, so returning an
     /// ancestor formats the range with the context of that ancestor.
@@ -2047,8 +2055,8 @@ where
 #[cfg(feature = "rowan")]
 /// Returns the innermost node accepted by
 /// [FormatLanguage::is_range_formatting_node] whose trimmed range contains
-/// `offset`, or `None` when no such node exists. A node that ends at `offset`
-/// doesn't contain it.
+/// `offset`, or `None` when no such node exists below the top level of the
+/// file. A node that ends at `offset` doesn't contain it.
 fn enclosing_range_formatting_node<L: Language>(
     root: &SyntaxNode<L>,
     offset: TextSize,
@@ -2057,12 +2065,33 @@ fn enclosing_range_formatting_node<L: Language>(
     root.token_at_offset(offset)
         .right_biased()?
         .ancestors()
+        .take_while(|node| {
+            node != root
+                && !(node.kind().is_list() && node.parent().as_ref() == Some(root))
+                && !language.is_top_level_node(node)
+        })
         .find(|node| {
             let range = node.text_trimmed_range();
             range.start() <= offset
                 && offset < range.end()
                 && language.is_range_formatting_node(node)
+                // A node made only of whitespace, like a blank line in
+                // Markdown, has no code to format.
+                && !is_whitespace(&node.text_trimmed())
         })
+}
+
+#[cfg(feature = "rowan")]
+/// Returns whether `text` contains only whitespace.
+fn is_whitespace(text: &biome_rowan::SyntaxNodeText) -> bool {
+    text.try_for_each_chunk(|chunk| {
+        if chunk.chars().all(char::is_whitespace) {
+            Ok(())
+        } else {
+            Err(())
+        }
+    })
+    .is_ok()
 }
 
 #[cfg(feature = "rowan")]
@@ -2184,32 +2213,21 @@ pub fn format_range<Language: FormatLanguage>(
         });
     }
 
-    let is_whitespace_only = root
-        .text_with_trivia()
-        .slice(range - root_range.start())
-        .try_for_each_chunk(|chunk| {
-            if chunk.chars().all(char::is_whitespace) {
-                Ok(())
-            } else {
-                Err(())
+    let (start_node, end_node) =
+        if is_whitespace(&root.text_with_trivia().slice(range - root_range.start())) {
+            // The tokens next to a whitespace-only range belong to the code
+            // around the range, which the range doesn't select.
+            match enclosing_range_formatting_node(root, range.start(), &language) {
+                Some(node) => (node.clone(), node),
+                None => return Ok(Printed::new_unchanged(range.start())),
             }
-        })
-        .is_ok();
-
-    let (start_node, end_node) = if is_whitespace_only {
-        // The tokens next to a whitespace-only range belong to the code
-        // around the range, which the range doesn't select.
-        match enclosing_range_formatting_node(root, range.start(), &language) {
-            Some(node) => (node.clone(), node),
-            None => return Ok(Printed::new_unchanged(range.start())),
-        }
-    } else {
-        match range_edge_nodes(root, range, &language) {
-            Some(nodes) => nodes,
-            // root node is empty
-            None => return Ok(Printed::new_empty()),
-        }
-    };
+        } else {
+            match range_edge_nodes(root, range, &language) {
+                Some(nodes) => nodes,
+                // root node is empty
+                None => return Ok(Printed::new_empty()),
+            }
+        };
 
     let common_root = if start_node == end_node {
         range = text_non_whitespace_range(&start_node);
