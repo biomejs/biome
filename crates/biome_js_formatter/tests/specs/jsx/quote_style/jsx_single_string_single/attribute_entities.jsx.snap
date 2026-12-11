@@ -1,0 +1,51 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/quote_style/jsx_single_string_single/attribute_entities.jsx
+---
+
+# Input
+
+```jsx
+<div
+  a='&apos;'
+  b="&quot;"
+  c='&apos;&quot;'
+  d="it&apos;s"
+  e='say &quot;hi&quot;'
+  f="&quot; &apos; &apos;"
+  g='&#39;&quot;'
+  h="&amp;quot;"
+/>;
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "single"
+    }
+  }
+}
+```
+
+# Formatted
+
+```jsx
+<div
+	a="'"
+	b='"'
+	c='&apos;"'
+	d="it's"
+	e='say "hi"'
+	f="&quot; ' '"
+	g='&#39;"'
+	h='&amp;quot;'
+/>;
+
+```

@@ -1,7 +1,7 @@
 use crate::context::{JsFormatOptions, QuoteProperties};
 use crate::prelude::*;
-use biome_formatter::QuoteStyle;
 use biome_formatter::token::string::normalize_string;
+use biome_formatter::{LINE_TERMINATORS, QuoteStyle, normalize_newlines};
 use biome_js_syntax::JsSyntaxKind::{JS_STRING_LITERAL, JSX_STRING_LITERAL};
 use biome_js_syntax::{
     AnyJsPropertyModifier, AnyTsPropertySignatureModifier, JsLiteralMemberName,
@@ -281,8 +281,8 @@ impl<'token> LiteralStringNormaliser<'token> {
     }
 
     fn normalise_text(&mut self, file_source: SourceFileKind) -> Cow<'token, str> {
-        if self.is_unquotable_jsx_string() {
-            return Cow::Borrowed(self.get_token().text_trimmed());
+        if self.get_token().kind() == JSX_STRING_LITERAL {
+            return self.normalise_jsx_string();
         }
 
         let str_info = self
@@ -400,15 +400,44 @@ impl<'token> LiteralStringNormaliser<'token> {
         strip_quotes(self.get_token().text_trimmed())
     }
 
-    /// Returns whether the token is a `JSX_STRING_LITERAL` whose content contains
-    /// both quote kinds. JSX has no escapes, so neither quote kind can delimit
-    /// such a value.
-    fn is_unquotable_jsx_string(&self) -> bool {
-        if self.get_token().kind() != JSX_STRING_LITERAL {
-            return false;
-        }
+    /// Picks the quote of a JSX attribute string from its decoded `&apos;` and `&quot;`
+    /// entities, and writes the chosen quote in the content as an entity. JSX strings have no
+    /// escapes, so an entity is the only way to write the quote that delimits the string.
+    fn normalise_jsx_string(&self) -> Cow<'token, str> {
+        let original = self.get_token().text_trimmed();
         let content = self.raw_content();
-        content.contains('"') && content.contains('\'')
+        let is_unquoted_astro_value = content.len() == original.len();
+        // No quote can delimit an unquoted Astro value that contains both quotes without
+        // changing its text.
+        if is_unquoted_astro_value && content.contains('"') && content.contains('\'') {
+            return Cow::Borrowed(original);
+        }
+
+        let decoded = if is_unquoted_astro_value {
+            Cow::Borrowed(content)
+        } else {
+            Cow::Owned(content.replace("&apos;", "'").replace("&quot;", "\""))
+        };
+        let chosen_quote = self.chosen_quote_style;
+        let count = |quote: QuoteStyle| decoded.matches(quote.as_char()).count();
+        let quote = if count(chosen_quote) > count(chosen_quote.other()) {
+            chosen_quote.other()
+        } else {
+            chosen_quote
+        };
+        let entity = match quote {
+            QuoteStyle::Double => "&quot;",
+            QuoteStyle::Single => "&apos;",
+        };
+        let quote = quote.as_char();
+        let quoted = std::format!("{quote}{}{quote}", decoded.replace(quote, entity));
+        let normalized = normalize_newlines(&quoted, LINE_TERMINATORS);
+
+        if normalized == original {
+            Cow::Borrowed(original)
+        } else {
+            Cow::Owned(normalized.into_owned())
+        }
     }
 
     fn swap_quotes(
