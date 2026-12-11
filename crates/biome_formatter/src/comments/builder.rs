@@ -776,7 +776,8 @@ impl<'a> SourceParentheses<'a> {
     }
 
     /// Returns where the last removed `)` after `start`, and at or before `end`, was in the
-    /// transformed tree.
+    /// transformed tree. Only considers the ranges from the cursor of
+    /// [Self::r_paren_source_range] on.
     fn last_r_paren_offset(&self, start: TextSize, end: TextSize) -> Option<TextSize> {
         match self {
             SourceParentheses::Empty => None,

@@ -287,7 +287,7 @@ fn handle_jsx_closing_tag_comment(
 
 /// Places a comment between two statements of a list. A comment followed by a statement on the
 /// same line leads that statement. A comment after an empty statement trails the closest preceding
-/// statement that isn't empty, unless other comments sit between them.
+/// statement that isn't empty, unless other comments sit between them or before its `;`.
 ///
 /// ```javascript
 /// a; /* leads b */ b;
@@ -324,6 +324,19 @@ fn handle_statement_list_comment(
             if following_empty || JsEmptyStatement::can_cast(preceding.kind()) =>
         {
             match statement_before_empty_statements(preceding) {
+                // Own-line comments before the statement's `;` print after it on their own lines,
+                // so the comment leads the next statement to stay on a line after them.
+                Some(statement)
+                    if statement
+                        .last_token()
+                        .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
+                        .is_some_and(|semicolon| semicolon.has_leading_comments())
+                        && let Some(following) = comment
+                            .following_node()
+                            .filter(|following| following.parent().as_ref() == Some(&list)) =>
+                {
+                    CommentPlacement::leading(following.clone(), comment)
+                }
                 Some(statement) => CommentPlacement::trailing(statement, comment),
                 None => CommentPlacement::Default(comment),
             }
@@ -447,19 +460,19 @@ fn handle_comment_before_semicolon(
     CommentPlacement::trailing(clause.unwrap_or(statement), comment)
 }
 
-/// Returns `true` if a comment ends the line of `token` or of a token between it and `next`, or
-/// leads `next`.
-fn has_comments_before(token: &JsSyntaxToken, next: &JsSyntaxNode) -> bool {
+/// Returns `true` if a comment ends the line of `semicolon`, follows an empty statement between
+/// it and `next`, or leads `next`.
+fn has_comments_before(semicolon: &JsSyntaxToken, next: &JsSyntaxNode) -> bool {
     let next_first_token = next.first_token();
-    let mut token = token.clone();
+    let mut token = semicolon.clone();
     while let Some(next_token) = token.next_token() {
-        let next_starts_line = next_token
-            .leading_trivia()
-            .pieces()
-            .take_while(|piece| !piece.is_comments())
-            .any(|piece| piece.is_newline());
-        if (token.has_trailing_comments() && next_starts_line) || next_token.has_leading_comments()
-        {
+        let counts_trailing = &token != semicolon
+            || next_token
+                .leading_trivia()
+                .pieces()
+                .take_while(|piece| !piece.is_comments())
+                .any(|piece| piece.is_newline());
+        if (token.has_trailing_comments() && counts_trailing) || next_token.has_leading_comments() {
             return true;
         }
         if next_first_token.as_ref() == Some(&next_token) {
@@ -543,23 +556,18 @@ fn prints_comments_after_semicolon(
     }
 }
 
-/// Returns the node that `node` ends with, if the formatter wraps it in parentheses when it
-/// breaks: a JSX element in most positions, and a branch of a JSX chain.
-fn wrapped_on_break_ending(node: &JsSyntaxNode, source_type: JsFileSource) -> Option<JsSyntaxNode> {
-    // In nested parentheses, the formatter wraps the tag expression around a JSX element.
+/// Returns `node`, or the tag expression of the JSX element `node`, if the formatter wraps it in
+/// parentheses when it breaks: a JSX element in most positions, and a branch of a JSX chain.
+fn wrapped_on_break(node: &JsSyntaxNode, source_type: JsFileSource) -> Option<JsSyntaxNode> {
     let node = node
         .parent()
         .filter(|parent| JsxTagExpression::can_cast(parent.kind()))
         .unwrap_or_else(|| node.clone());
-    let last_token = node.last_token();
-    std::iter::successors(Some(node), JsSyntaxNode::last_child)
-        .take_while(|descendant| descendant.last_token() == last_token)
-        .find(|descendant| {
-            JsxTagExpression::cast_ref(descendant)
-                .is_some_and(|jsx| matches!(get_wrap_state(&jsx), WrapState::WrapOnBreak))
-                || AnyJsExpression::cast_ref(descendant)
-                    .is_some_and(|expression| is_wrapped_jsx_chain_branch(&expression, source_type))
-        })
+    let is_wrapped = JsxTagExpression::cast_ref(&node)
+        .is_some_and(|jsx| matches!(get_wrap_state(&jsx), WrapState::WrapOnBreak))
+        || AnyJsExpression::cast_ref(&node)
+            .is_some_and(|expression| is_wrapped_jsx_chain_branch(&expression, source_type));
+    is_wrapped.then_some(node)
 }
 
 /// Makes `comment` a trailing comment of `statement`, which prints it after the statement's `;`.
@@ -992,10 +1000,10 @@ fn handle_parenthesized_trailing_comment(
     let enclosing = &enclosing;
     let is_last_child = enclosing.last_child().as_ref() == Some(preceding);
 
-    // Comments before the `)` that include a line or own-line comment break the parentheses that
-    // the formatter adds around JSX, and stay inside them together.
+    // Comments before the `)` around JSX that include a line or own-line comment break the
+    // parentheses that the formatter adds around it, and stay inside them together.
     if has_line_break_before_r_paren(&comment)
-        && let Some(wrapped) = wrapped_on_break_ending(preceding, source_type)
+        && let Some(wrapped) = wrapped_on_break(preceding, source_type)
     {
         return CommentPlacement::trailing(wrapped, comment);
     }
@@ -1092,7 +1100,7 @@ fn handle_parenthesized_trailing_comment(
     }
 }
 
-/// Returns `true` if `comment`, or a comment after it that is still before a removed `)`, is a
+/// Returns `true` if `comment`, or another comment in the same trivia before a removed `)`, is a
 /// line comment or starts its line.
 fn has_line_break_before_r_paren(comment: &DecoratedComment<JsLanguage>) -> bool {
     if comment.kind().is_line() || comment.text_position().is_own_line() {
@@ -1101,7 +1109,6 @@ fn has_line_break_before_r_paren(comment: &DecoratedComment<JsLanguage>) -> bool
     let Some(r_paren_offset) = comment.removed_r_paren_offset() else {
         return false;
     };
-    let comment_end = comment.piece().text_range().end();
     let mut starts_line = false;
     comment
         .piece()
@@ -1109,7 +1116,6 @@ fn has_line_break_before_r_paren(comment: &DecoratedComment<JsLanguage>) -> bool
         .token()
         .trailing_trivia()
         .pieces()
-        .skip_while(|piece| piece.text_range().start() < comment_end)
         .take_while(|piece| piece.text_range().end() <= r_paren_offset)
         .any(|piece| {
             starts_line |= piece.is_newline();

@@ -74,3 +74,13 @@ function L() {
 	return ((<div>c</div> // line
 	) /* b */);
 }
+function L2() {
+	return ((<div>c</div>
+	/* own */) /* b */);
+}
+
+// Comments after the parentheses of JSX in an expression print after the `;`
+x = (a || (<div>c</div>) // line
+);
+x = (a || (<div>c</div>)
+/* own */);
