@@ -33,3 +33,44 @@ x = (<div>c</div> /* inside */) // outside
 ;
 x = (<div>c</div>) /* outside */;
 x = (<div>cccccccccccccccccccccccccccccccccccc ddddddddddddddddddddddddddddddddddddd</div>) /* outside broken */;
+
+// The comments before the `)` stay in the parentheses together
+x = a && (<div>c</div> /* b */ // l
+);
+x = a && (<div>c</div> /* b */
+/* own */);
+const y = (<div>c</div> /* b */ // l
+);
+const F = () => (<div>c</div> /* b */ // l
+);
+x = a ? <div>b</div> : (<div>c</div> /* b */ // l
+);
+function G() {
+	return (
+		<div>
+			<span>hello</span>
+		</div> // comment
+	);
+}
+function H() {
+	return (<div>c</div> // line
+	);
+}
+function I() {
+	return (<div>c</div>
+	/* own */);
+}
+function J() {
+	throw (<div>c</div> // line
+	);
+}
+export default (<div>c</div> // line
+);
+function K() {
+	return ((<div>c</div> /* b */) // line
+	);
+}
+function L() {
+	return ((<div>c</div> // line
+	) /* b */);
+}

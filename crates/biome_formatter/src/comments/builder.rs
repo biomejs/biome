@@ -262,7 +262,7 @@ where
                     text_position: position,
                     kind,
                     suppression_kind: None,
-                    is_before_removed_r_paren: false,
+                    removed_r_paren_offset: None,
                     parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
@@ -516,7 +516,7 @@ where
                     text_position: position,
                     kind: Style::get_comment_kind(&comment),
                     suppression_kind: None,
-                    is_before_removed_r_paren: false,
+                    removed_r_paren_offset: None,
                     parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
@@ -563,6 +563,10 @@ where
         trailing_end: Option<usize>,
     ) {
         let enclosing = self.enclosing_node().clone();
+        let r_paren_offset = self.parentheses.last_r_paren_offset(
+            last_token.text_trimmed_range().end(),
+            last_token.text_range().end(),
+        );
 
         let comments = &mut self.pending_comments[start..];
         let trailing_end = trailing_end.unwrap_or(comments.len());
@@ -589,7 +593,7 @@ where
 
             comment.preceding = Some(preceding.clone());
             comment.enclosing = enclosing.clone();
-            comment.is_before_removed_r_paren = true;
+            comment.removed_r_paren_offset = r_paren_offset;
             comment.lines_after = comments
                 .peek()
                 .map_or(lines_before, |(_, next)| next.lines_before);
@@ -768,6 +772,23 @@ impl<'a> SourceParentheses<'a> {
                     tail: deleted,
                 }
             }
+        }
+    }
+
+    /// Returns where the last removed `)` after `start`, and at or before `end`, was in the
+    /// transformed tree.
+    fn last_r_paren_offset(&self, start: TextSize, end: TextSize) -> Option<TextSize> {
+        match self {
+            SourceParentheses::Empty => None,
+            SourceParentheses::SourceMap { next, tail, .. } => next
+                .iter()
+                .copied()
+                .chain(tail.clone())
+                .skip_while(|range| range.transformed <= start)
+                .take_while(|range| range.transformed <= end)
+                .filter(|range| range.r_paren.is_some())
+                .last()
+                .map(|range| range.transformed),
         }
     }
 
@@ -1474,6 +1495,12 @@ b;"#;
             argument_trailing.enclosing_node().kind(),
             JsSyntaxKind::JS_UNARY_EXPRESSION
         );
+        // The `)` follows the comment and the line break after it.
+        assert_eq!(
+            argument_trailing.removed_r_paren_offset(),
+            Some(argument_trailing.piece().text_range().end() + TextSize::from(1))
+        );
+        assert_eq!(argument_trailing.parenthesized_node_before(), None);
 
         let identifier_leading = &decorated_comments[1];
         assert_eq!(
@@ -1493,6 +1520,13 @@ b;"#;
         assert_eq!(
             identifier_leading.enclosing_node().kind(),
             JsSyntaxKind::JS_MODULE
+        );
+        assert!(!identifier_leading.is_before_removed_r_paren());
+        assert_eq!(
+            identifier_leading
+                .parenthesized_node_before()
+                .map(SyntaxNode::kind),
+            Some(JsSyntaxKind::JS_IDENTIFIER_EXPRESSION)
         );
 
         let unary = transformed

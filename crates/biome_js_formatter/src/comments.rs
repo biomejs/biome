@@ -332,9 +332,9 @@ fn handle_statement_list_comment(
     }
 }
 
-/// Places the comments between a statement's last token and its `;`, or before an empty statement.
-/// A comment that starts its line leads the next statement or member, and other comments trail the
-/// statement, so that they print after the `;`:
+/// Places the comments between a statement's last token and its `;`, or before an empty statement,
+/// so that they print after the `;`. A comment that starts its line leads the next statement or
+/// member, unless other comments follow the `;` before it:
 ///
 /// ```javascript
 /// a = b /* trails the statement */;
@@ -423,20 +423,12 @@ fn handle_comment_before_semicolon(
         };
     }
 
-    // The comment trails the statement when other comments follow the `;` on its line or lead the
-    // next statement, which keeps all of them in order and on their own lines. Like Prettier, the
-    // comments of a type member always trail it.
-    let has_comments_after_semicolon = semicolon.next_token().is_some_and(|next_token| {
-        let next_starts_line = next_token
-            .leading_trivia()
-            .pieces()
-            .take_while(|piece| !piece.is_comments())
-            .any(|piece| piece.is_newline());
-        (semicolon.has_trailing_comments() && next_starts_line) || next_token.has_leading_comments()
-    });
+    // The comment trails the statement when other comments end the line of the `;` or of an empty
+    // statement after it, or lead the next statement. That keeps all of them in order and on
+    // their own lines. Like Prettier, the comments of a type member always trail it.
     if let Some(next) = next
-        && !has_comments_after_semicolon
         && statement.parent().kind() != Some(JsSyntaxKind::TS_TYPE_MEMBER_LIST)
+        && !has_comments_before(&semicolon, &next)
     {
         return CommentPlacement::leading(next, comment);
     }
@@ -453,6 +445,29 @@ fn handle_comment_before_semicolon(
             )
         });
     CommentPlacement::trailing(clause.unwrap_or(statement), comment)
+}
+
+/// Returns `true` if a comment ends the line of `token` or of a token between it and `next`, or
+/// leads `next`.
+fn has_comments_before(token: &JsSyntaxToken, next: &JsSyntaxNode) -> bool {
+    let next_first_token = next.first_token();
+    let mut token = token.clone();
+    while let Some(next_token) = token.next_token() {
+        let next_starts_line = next_token
+            .leading_trivia()
+            .pieces()
+            .take_while(|piece| !piece.is_comments())
+            .any(|piece| piece.is_newline());
+        if (token.has_trailing_comments() && next_starts_line) || next_token.has_leading_comments()
+        {
+            return true;
+        }
+        if next_first_token.as_ref() == Some(&next_token) {
+            break;
+        }
+        token = next_token;
+    }
+    false
 }
 
 /// Returns the outermost statement or class member that `token` ends, if the comments before its
@@ -531,8 +546,13 @@ fn prints_comments_after_semicolon(
 /// Returns the node that `node` ends with, if the formatter wraps it in parentheses when it
 /// breaks: a JSX element in most positions, and a branch of a JSX chain.
 fn wrapped_on_break_ending(node: &JsSyntaxNode, source_type: JsFileSource) -> Option<JsSyntaxNode> {
+    // In nested parentheses, the formatter wraps the tag expression around a JSX element.
+    let node = node
+        .parent()
+        .filter(|parent| JsxTagExpression::can_cast(parent.kind()))
+        .unwrap_or_else(|| node.clone());
     let last_token = node.last_token();
-    std::iter::successors(Some(node.clone()), JsSyntaxNode::last_child)
+    std::iter::successors(Some(node), JsSyntaxNode::last_child)
         .take_while(|descendant| descendant.last_token() == last_token)
         .find(|descendant| {
             JsxTagExpression::cast_ref(descendant)
@@ -972,15 +992,19 @@ fn handle_parenthesized_trailing_comment(
     let enclosing = &enclosing;
     let is_last_child = enclosing.last_child().as_ref() == Some(preceding);
 
+    // Comments before the `)` that include a line or own-line comment break the parentheses that
+    // the formatter adds around JSX, and stay inside them together.
+    if has_line_break_before_r_paren(&comment)
+        && let Some(wrapped) = wrapped_on_break_ending(preceding, source_type)
+    {
+        return CommentPlacement::trailing(wrapped, comment);
+    }
+
     // The formatter drops the parentheses in `a = (b /* comment */);`, so the comment ends the
     // statement. Own-line comments already print after the `;`, unless they follow a moved
-    // comment. Line and own-line comments stay in the parentheses that the formatter adds around
-    // JSX, and a comment after the `)` of parentheses that the formatter keeps stays outside of
-    // them. Like Prettier, a comment in the parentheses around a whole expression statement also
-    // prints after the `;`: `(a, b); /* comment */`.
-    let stays_in_wrapping_parentheses = (comment.kind().is_line()
-        || comment.text_position().is_own_line())
-        && wrapped_on_break_ending(preceding, source_type).is_some();
+    // comment. So does a comment after the `)` of kept parentheses that end the statement:
+    // `x || ((a, b) /* comment */);`. Like Prettier, a comment in the parentheses around a whole
+    // expression statement also prints after the `;`: `(a, b); /* comment */`.
     let is_unary_argument = preceding.parent().kind() == Some(JsSyntaxKind::JS_UNARY_EXPRESSION);
     let keeps_own_parentheses = is_unary_argument
         || (matches!(
@@ -994,7 +1018,6 @@ fn handle_parenthesized_trailing_comment(
             .last_token()
             .is_some_and(|token| token.has_trailing_comments()))
         && !keeps_own_parentheses
-        && !stays_in_wrapping_parentheses
         && let Some(statement) = statement_ending_with(preceding)
         && !preceding
             .ancestors()
@@ -1067,6 +1090,33 @@ fn handle_parenthesized_trailing_comment(
         }
         _ => CommentPlacement::Default(comment),
     }
+}
+
+/// Returns `true` if `comment`, or a comment after it that is still before a removed `)`, is a
+/// line comment or starts its line.
+fn has_line_break_before_r_paren(comment: &DecoratedComment<JsLanguage>) -> bool {
+    if comment.kind().is_line() || comment.text_position().is_own_line() {
+        return true;
+    }
+    let Some(r_paren_offset) = comment.removed_r_paren_offset() else {
+        return false;
+    };
+    let comment_end = comment.piece().text_range().end();
+    let mut starts_line = false;
+    comment
+        .piece()
+        .as_piece()
+        .token()
+        .trailing_trivia()
+        .pieces()
+        .skip_while(|piece| piece.text_range().start() < comment_end)
+        .take_while(|piece| piece.text_range().end() <= r_paren_offset)
+        .any(|piece| {
+            starts_line |= piece.is_newline();
+            piece.as_comments().is_some_and(|comment| {
+                starts_line || JsCommentStyle::get_comment_kind(&comment).is_line()
+            })
+        })
 }
 
 /// Returns `true` if the formatter prints parentheses around `node`. The argument of a unary
