@@ -262,14 +262,15 @@ fn safe_replace_by_range(
     Some(target)
 }
 
-/// Returns true if input is octal decimal escape sequence and is not in JavaScript regular expression
+/// Returns true if `input` contains a `\8` or `\9` escape sequence.
+///
+/// `input` is the raw text of a string literal, so a `/` is an ordinary
+/// character and never starts a regular expression.
 fn is_octal_escape_sequence(input: &str) -> bool {
-    let mut in_regex = false;
     let mut prev_char_was_escape = false;
     for ch in input.chars() {
         match ch {
-            '/' if !prev_char_was_escape => in_regex = !in_regex,
-            '8' | '9' if prev_char_was_escape && !in_regex => return true,
+            '8' | '9' if prev_char_was_escape => return true,
             '\\' => prev_char_was_escape = !prev_char_was_escape,
             _ => prev_char_was_escape = false,
         }
