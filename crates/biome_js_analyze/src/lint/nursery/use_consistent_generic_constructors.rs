@@ -348,10 +348,15 @@ fn move_to_type_annotation(
     let new_expression = node.new_expression()?;
     let type_arguments = new_expression.type_arguments()?;
     // Comments before `<` are only possible after a line break, and have nowhere to go.
-    if type_arguments
-        .syntax()
-        .first_token()?
-        .has_leading_comments()
+    // A line comment after the callee needs the line break before `<`, which the fix removes,
+    // so the comment would swallow the code after it.
+    let l_angle = type_arguments.syntax().first_token()?;
+    if l_angle.has_leading_comments()
+        || l_angle
+            .prev_token()?
+            .trailing_trivia()
+            .pieces()
+            .any(|piece| piece.is_comments() && piece.text().starts_with("//"))
     {
         return None;
     }
