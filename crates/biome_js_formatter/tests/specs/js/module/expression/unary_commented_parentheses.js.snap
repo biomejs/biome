@@ -314,8 +314,7 @@ second" ||
 	a || { value: 1 } // trailing
 );
 
-!(
-	a   ||
+!(a   ||
   b // biome-ignore format: preserve expression
 );
 

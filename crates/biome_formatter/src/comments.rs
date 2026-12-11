@@ -267,6 +267,7 @@ pub struct DecoratedComment<L: Language> {
     parenthesized_node_before: Option<SyntaxNode<L>>,
     removed_l_paren_offset: Option<TextSize>,
     parenthesized_node_after: Option<SyntaxNode<L>>,
+    outermost_node_at_l_paren: Option<SyntaxNode<L>>,
 }
 
 impl<L: Language> DecoratedComment<L> {
@@ -357,6 +358,13 @@ impl<L: Language> DecoratedComment<L> {
     /// precedes the comment with no token in between: `node` in `(/* comment */ node)`.
     pub fn parenthesized_node_after(&self) -> Option<&SyntaxNode<L>> {
         self.parenthesized_node_after.as_ref()
+    }
+
+    /// Returns the outermost node that starts with [Self::parenthesized_node_after] and has no
+    /// other removed `(` before it in the source. For `x = ((/* comment */ a) + b)`, that's `a`,
+    /// because `(a) + b` has its own parentheses.
+    pub fn outermost_node_at_l_paren(&self) -> Option<&SyntaxNode<L>> {
+        self.outermost_node_at_l_paren.as_ref()
     }
 
     /// Takes the [`preceding_node`](DecoratedComment::preceding_node) and replaces it with [None].

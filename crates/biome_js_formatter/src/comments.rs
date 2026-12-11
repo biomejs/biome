@@ -4,6 +4,7 @@ use crate::utils::{
     AnyJsConditional, is_wrapped_jsx_chain_branch, single_member, single_member_type_inner,
     single_member_wrapper_top,
 };
+use crate::verbatim::can_have_parentheses;
 use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
@@ -17,20 +18,19 @@ use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot,
-    AnyJsStatement, AnyTsType, JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression,
-    JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause,
-    JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement,
-    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
-    JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
-    JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember, JsSequenceExpression,
-    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
-    JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument, JsxElement,
-    JsxFragment, JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember,
-    TsEnumDeclaration, TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration,
-    TsMappedType, TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation,
-    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments,
-    TsTypeConstraintClause, TsUnionType,
+    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
+    JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
+    JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause, JsEmptyStatement,
+    JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
+    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
+    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
+    JsPropertyObjectMember, JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode,
+    JsSyntaxToken, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement,
+    JsYieldArgument, JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
+    TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
+    TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
+    TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
+    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -255,8 +255,9 @@ impl CommentStyle for JsCommentStyle {
 }
 
 /// Returns the node in the parentheses, removed by the syntax rewriter, that a suppression comment
-/// after their `(` suppresses. Returns `None` unless `comment` is after such a `(` and a
-/// suppression comment is among the comments there.
+/// after their `(` suppresses. Returns `None` unless `comment` is after such a `(`, a suppression
+/// comment is among the comments there, and moving the comments before the `(` keeps them on the
+/// same node: the node is the comment's following node, or starts the following statement.
 fn parenthesized_suppression_target(
     comment: &DecoratedComment<JsLanguage>,
 ) -> Option<JsSyntaxNode> {
@@ -284,9 +285,7 @@ fn parenthesized_suppression_target(
         .skip(1)
         .take_while(|ancestor| {
             ancestor.text_trimmed_range() == node.text_trimmed_range()
-                && (AnyJsExpression::can_cast(ancestor.kind())
-                    || AnyJsAssignment::can_cast(ancestor.kind())
-                    || AnyTsType::can_cast(ancestor.kind()))
+                && can_have_parentheses(ancestor.kind())
         })
         .last()
         .unwrap_or_else(|| node.clone());
@@ -296,7 +295,31 @@ fn parenthesized_suppression_target(
     if TsUnionType::cast_ref(&target).is_some_and(|union| !union.types().is_empty()) {
         return None;
     }
-    Some(target)
+
+    // A binary expression formats the left operands that it flattens without checking whether
+    // they're suppressed.
+    let is_flattened_operand = AnyJsBinaryLikeExpression::can_cast(target.kind())
+        && target
+            .parent()
+            .and_then(AnyJsBinaryLikeExpression::cast)
+            .is_some_and(|parent| {
+                parent.left().is_ok_and(|left| left.syntax() == &target)
+                    && parent.can_flatten().unwrap_or(false)
+            });
+    if is_flattened_operand {
+        return None;
+    }
+
+    let following = comment.following_node()?;
+    // A statement that starts with the node prints the comments before the statement, unless
+    // other parentheses enclose the node.
+    let starts_statement = AnyJsStatement::can_cast(following.kind())
+        && following.text_trimmed_range().start() == target.text_trimmed_range().start()
+        && comment
+            .outermost_node_at_l_paren()
+            .is_some_and(|outermost| following.ancestors().any(|node| &node == outermost));
+
+    (following == &target || starts_statement).then_some(target)
 }
 
 /// Returns the value of an object property when the suppression comment ends the line after the
@@ -317,9 +340,8 @@ fn property_value_suppression_target(
 }
 
 /// Moves the comments after a `(` that the syntax rewriter removed in front of the node in the
-/// parentheses if one of them is a suppression comment. They lead the outermost expression or
-/// statement that starts with that node, up to the comment's following node, so that they print
-/// before the `(`:
+/// parentheses if one of them is a suppression comment. They lead the comment's following node,
+/// so that they print before the `(`:
 ///
 /// ```javascript
 /// (
@@ -330,27 +352,13 @@ fn property_value_suppression_target(
 fn handle_parenthesized_suppression_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    let Some(target) = parenthesized_suppression_target(&comment) else {
-        return CommentPlacement::Default(comment);
-    };
-    let target_start = target.text_trimmed_range().start();
-    let mut leading = target.clone();
-    for ancestor in target.ancestors().skip(1) {
-        if ancestor.text_trimmed_range().start() != target_start {
-            break;
-        }
-        if AnyJsExpression::can_cast(ancestor.kind())
-            || AnyJsAssignment::can_cast(ancestor.kind())
-            || AnyTsType::can_cast(ancestor.kind())
-            || AnyJsStatement::can_cast(ancestor.kind())
-        {
-            leading = ancestor.clone();
-        }
-        if comment.following_node() == Some(&ancestor) {
-            break;
-        }
+    match (
+        parenthesized_suppression_target(&comment),
+        comment.following_node(),
+    ) {
+        (Some(_), Some(following)) => CommentPlacement::leading(following.clone(), comment),
+        _ => CommentPlacement::Default(comment),
     }
-    CommentPlacement::leading(leading, comment)
 }
 
 /// An Astro `<!-- -->` between the last child and the closing tag leads the

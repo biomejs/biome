@@ -1020,8 +1020,10 @@ pub(crate) fn should_break_after_operator(
     comments: &JsComments,
     f: &Formatter<JsFormatContext>,
 ) -> SyntaxResult<bool> {
+    // A JSX tag prints its comments in its own parentheses, unless it's suppressed.
     if comments.has_leading_own_line_comment(right.syntax())
-        && !matches!(right, AnyJsExpression::JsxTagExpression(_))
+        && (!matches!(right, AnyJsExpression::JsxTagExpression(_))
+            || comments.is_suppressed(right.syntax()))
     {
         return Ok(true);
     }
