@@ -1,0 +1,21 @@
+const line = <
+  // line
+  div />;
+
+const lineWithAttributes = <
+  // line
+  div a="1">text</div>;
+
+const block = < /* block */ div />;
+
+const closingLine = <a></a // line
+>;
+
+const closingLineInChild = <div>
+  <a></a // line
+  > text
+</div>;
+
+const closingOwnLine = <a></a
+  // own line
+>;

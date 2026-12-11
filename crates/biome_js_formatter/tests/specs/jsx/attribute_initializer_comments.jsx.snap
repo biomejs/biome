@@ -1,0 +1,138 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/attribute_initializer_comments.jsx
+---
+
+# Input
+
+```jsx
+<div attr=/* same line */"foo"></div>;
+
+<div attr= /* end of line */
+  "foo"></div>;
+
+<div attr=
+  /* own line */
+  "foo"></div>;
+
+<div attr=
+  /* own line before value */ "foo"></div>;
+
+<div attr= // line
+  "foo"></div>;
+
+<div attr=
+  // own line
+  "foo"></div>;
+
+<div attr= /* a */ /* b */
+  "foo"></div>;
+
+<div attr= /* a */ // b
+  "foo"></div>;
+
+<div attr= // a
+  // b
+  "foo"></div>;
+
+<div attr= // a
+  /* b */
+  "foo"></div>;
+
+<div attr= /* block */
+  {value}></div>;
+
+<div attr= // line before an expression
+  {value} other="1"></div>;
+
+<div attr= // not the last attribute
+  "foo" other="1">text</div>;
+
+<div attr= // line before children
+  "foo">text</div>;
+
+<div>
+  <span attr= // line in a child
+    "foo" /> text
+</div>;
+
+x = cond && <div attr= // line in a logical expression
+  "foo" />;
+
+call(<div attr= // line in an argument
+  "foo" />, second);
+
+<div attr= // line in an attribute value
+  "foo" value=<span inner= // inner
+    "bar" />>text</div>;
+
+```
+
+
+# Formatted
+
+```jsx
+<div attr=/* same line */ "foo"></div>;
+
+<div attr /* end of line */="foo"></div>;
+
+<div attr /* own line */="foo"></div>;
+
+<div attr=/* own line before value */ "foo"></div>;
+
+<div attr="foo"></div>; // line
+
+<div attr="foo"></div>; // own line
+
+<div attr /* a */ /* b */="foo"></div>;
+
+<div attr /* a */="foo"></div>; // b
+
+<div attr="foo"></div>; // a
+// b
+
+<div attr="foo"></div>; // a
+/* b */
+
+<div attr /* block */={value}></div>;
+
+<div
+	attr=// line before an expression
+	{value}
+	other="1"
+></div>;
+
+<div
+	attr="foo" // not the last attribute
+	other="1"
+>
+	text
+</div>;
+
+<div attr=// line before children
+"foo">
+	text
+</div>;
+
+<div>
+	<span attr=// line in a child
+	"foo" /> text
+</div>;
+
+x = cond && (
+	<div attr="foo" /> // line in a logical expression
+);
+
+call(
+	<div attr="foo" />, // line in an argument
+	second,
+);
+
+<div
+	attr="foo" // line in an attribute value
+	value=<span inner="bar" /> // inner
+>
+	text
+</div>;
+
+```

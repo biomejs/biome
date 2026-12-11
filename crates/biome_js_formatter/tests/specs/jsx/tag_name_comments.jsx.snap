@@ -1,0 +1,73 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/tag_name_comments.jsx
+---
+
+# Input
+
+```jsx
+const line = <
+  // line
+  div />;
+
+const lineWithAttributes = <
+  // line
+  div a="1">text</div>;
+
+const block = < /* block */ div />;
+
+const closingLine = <a></a // line
+>;
+
+const closingLineInChild = <div>
+  <a></a // line
+  > text
+</div>;
+
+const closingOwnLine = <a></a
+  // own line
+>;
+
+```
+
+
+# Formatted
+
+```jsx
+const line = (
+	<
+		// line
+		div
+	/>
+);
+
+const lineWithAttributes = (
+	<
+		// line
+		div
+		a="1"
+	>
+		text
+	</div>
+);
+
+const block = < /* block */ div />;
+
+const closingLine = (
+	<a></a> // line
+);
+
+const closingLineInChild = (
+	<div>
+		<a></a // line
+		>{" "}
+		text
+	</div>
+);
+
+const closingOwnLine = (
+	<a></a>
+	// own line
+);
+
+```

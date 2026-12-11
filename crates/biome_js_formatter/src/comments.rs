@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::utils::jsx::{WrapState, get_wrap_state};
+use crate::utils::jsx::{WrapState, can_line_comment_leave_jsx_tag, get_wrap_state};
 use crate::utils::{
     AnyJsConditional, is_wrapped_jsx_chain_branch, single_member, single_member_type_inner,
     single_member_wrapper_top,
@@ -22,19 +22,19 @@ use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsModuleSource, AnyJsName, AnyJsRoot,
-    AnyJsStatement, AnyTsType, JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression,
-    JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause,
-    JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement,
-    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
-    JsImportNamedClause, JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
-    JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember, JsSequenceExpression,
-    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
-    JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument, JsxElement,
-    JsxFragment, JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember,
-    TsEnumDeclaration, TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration,
-    TsMappedType, TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation,
-    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments,
-    TsTypeConstraintClause, TsUnionType,
+    AnyJsStatement, AnyJsxAttributeValue, AnyTsType, JsArrayHole, JsArrowFunctionExpression,
+    JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement,
+    JsElseClause, JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement,
+    JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement,
+    JsImportAssertion, JsImportNamedClause, JsLabeledStatement, JsLanguage, JsLogicalExpression,
+    JsLogicalOperator, JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember,
+    JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument,
+    JsxAttribute, JsxAttributeInitializerClause, JsxAttributeList, JsxElement, JsxFragment,
+    JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember, TsEnumDeclaration,
+    TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration, TsMappedType,
+    TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
+    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -160,6 +160,7 @@ impl CommentStyle for JsCommentStyle<'_> {
 
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_jsx_attribute_initializer_comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_import_attributes_comment)
@@ -202,6 +203,7 @@ impl CommentStyle for JsCommentStyle<'_> {
                 .or_else(handle_import_named_clause_comments)
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_jsx_attribute_initializer_comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_import_attributes_comment)
@@ -237,6 +239,7 @@ impl CommentStyle for JsCommentStyle<'_> {
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_jsx_attribute_initializer_comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_import_attributes_comment)
@@ -507,6 +510,69 @@ fn handle_jsx_closing_tag_comment(
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Moves the comments between a JSX attribute's `=` and a value on a later line before the `=`,
+/// as dangling comments of the attribute. A line comment only moves if the value is a string and
+/// the comment can't land in JSX text after the tag. Otherwise, all of these comments lead the
+/// value.
+///
+/// ```jsx
+/// <div attr= /* comment */
+///   "foo" />;
+/// ```
+fn handle_jsx_attribute_initializer_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(initializer) = JsxAttributeInitializerClause::cast_ref(comment.enclosing_node())
+    else {
+        return CommentPlacement::Default(comment);
+    };
+    let (Ok(eq_token), Ok(value), Some(attribute)) = (
+        initializer.eq_token(),
+        initializer.value(),
+        initializer.parent::<JsxAttribute>(),
+    ) else {
+        return CommentPlacement::Default(comment);
+    };
+    let Some(value_token) = value.syntax().first_token() else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let leading_trivia = value_token.leading_trivia();
+    let is_value_on_later_line = leading_trivia
+        .pieces()
+        .rev()
+        .take_while(|piece| !piece.is_comments())
+        .any(|piece| piece.is_newline());
+    if comment.preceding_node().is_some() || !is_value_on_later_line {
+        return CommentPlacement::Default(comment);
+    }
+
+    let has_line_comment = eq_token
+        .trailing_trivia()
+        .pieces()
+        .chain(leading_trivia.pieces())
+        .filter_map(|piece| piece.as_comments())
+        .any(|piece| JsCommentStyle::get_comment_kind(&piece).is_line());
+    if has_line_comment {
+        // The line comment breaks a tag with several attributes and prints before the next line
+        // break in the tag. A tag with one attribute may stay on one line, so the comment prints
+        // after it.
+        let has_other_attributes = attribute
+            .parent::<JsxAttributeList>()
+            .is_some_and(|attributes| attributes.len() > 1);
+        let stays_in_tag_or_can_leave = has_other_attributes
+            || attribute
+                .syntax()
+                .grand_parent()
+                .is_some_and(|tag| can_line_comment_leave_jsx_tag(&tag));
+        if !matches!(value, AnyJsxAttributeValue::JsxString(_)) || !stays_in_tag_or_can_leave {
+            return CommentPlacement::Default(comment);
+        }
+    }
+
+    CommentPlacement::dangling(attribute.into_syntax(), comment)
 }
 
 /// Places a comment between two statements of a list. A comment followed by a statement on the
