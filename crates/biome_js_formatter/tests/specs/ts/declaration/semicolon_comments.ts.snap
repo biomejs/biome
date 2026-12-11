@@ -34,6 +34,15 @@ type A = B /* type alias */;
 export type C = D /* exported type alias */;
 let union: E | F /* union */;
 
+// A comment in removed parentheses that end a statement prints after the `;`
+let parenthesized: (A /* parenthesized type */);
+let cast = (z as B /* as */);
+let assertion = <T>(v /* type assertion */);
+class K {
+	p: (A /* property type */);
+	q = (r /* property */)
+}
+
 ```
 
 
@@ -67,5 +76,14 @@ interface I {
 type A = B /* type alias */;
 export type C = D; /* exported type alias */
 let union: E | F; /* union */
+
+// A comment in removed parentheses that end a statement prints after the `;`
+let parenthesized: A; /* parenthesized type */
+let cast = z as B; /* as */
+let assertion = <T>v; /* type assertion */
+class K {
+	p: A; /* property type */
+	q = r; /* property */
+}
 
 ```

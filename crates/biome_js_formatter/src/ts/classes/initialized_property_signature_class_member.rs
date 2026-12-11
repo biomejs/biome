@@ -1,5 +1,5 @@
 use crate::js::classes::property_class_member::{
-    AnyJsPropertyClassMember, FormatClassPropertySemicolon,
+    AnyJsPropertyClassMember, FormatClassPropertySemicolon, FormatClassPropertyTrailingComments,
 };
 use crate::prelude::*;
 use crate::utils::AnyJsAssignmentLike;
@@ -27,5 +27,14 @@ impl FormatNodeRule<TsInitializedPropertySignatureClassMember>
                 )
             ]
         )
+    }
+
+    fn fmt_trailing_comments(
+        &self,
+        node: &TsInitializedPropertySignatureClassMember,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatClassPropertyTrailingComments::new(&AnyJsPropertyClassMember::from(node.clone()))
+            .fmt(f)
     }
 }

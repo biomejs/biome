@@ -13,6 +13,10 @@ export * from "b" with { // comment
 import c from "c" with {
 	// comment
 }
+import d from "d" /* before */ with {};
+import e from "e" /* before */ with { /* inside */ };
+export * from "f" /* before */ with {};
+import g from "g" /* before */ with /* keyword */ {} /* after */;
 
 ```
 
@@ -25,5 +29,9 @@ import a from "a"; /* comment */
 export * from "b"; // comment
 import c from "c";
 // comment
+import d from "d"; /* before */
+import e from "e"; /* before */ /* inside */
+export * from "f"; /* before */
+import g from "g"; /* before */ /* keyword */ /* after */
 
 ```

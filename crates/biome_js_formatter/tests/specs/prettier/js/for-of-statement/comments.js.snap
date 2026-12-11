@@ -52,13 +52,14 @@ y);
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,35 +1,25 @@
+@@ -1,35 +1,29 @@
 -for (x
  /*1a*/
 -  in //1b
 -y) //1c
--;
-+for (x in y); //1b //1c
++for (x in y) //1b
++//1c
+ ;
  
 -for (x in /*2a*/ //2b
 -y); //2c
@@ -80,8 +81,9 @@ y);
  /*6a*/
 -  of //6b
 -y) //6c
--;
-+for (x of y); //6b //6c
++for (x of y) //6b
++//6c
+ ;
  
 -for (x of /*7a*/ //7b
 -y); //7c
@@ -104,7 +106,9 @@ y);
 
 ```js
 /*1a*/
-for (x in y); //1b //1c
+for (x in y) //1b
+//1c
+;
 
 for (x /*2a*/ in y); //2b //2c
 
@@ -117,7 +121,9 @@ for (x in y);
 for (x in y);
 
 /*6a*/
-for (x of y); //6b //6c
+for (x of y) //6b
+//6c
+;
 
 for (x /*7a*/ of y); //7b //7c
 
