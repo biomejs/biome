@@ -2082,10 +2082,14 @@ fn enclosing_range_formatting_node<L: Language>(
 }
 
 #[cfg(feature = "rowan")]
-/// Returns whether `text` contains only whitespace.
+/// Returns whether `text` contains only whitespace. U+FEFF counts as
+/// whitespace, as in JavaScript.
 fn is_whitespace(text: &biome_rowan::SyntaxNodeText) -> bool {
     text.try_for_each_chunk(|chunk| {
-        if chunk.chars().all(char::is_whitespace) {
+        if chunk
+            .chars()
+            .all(|char| char.is_whitespace() || char == '\u{feff}')
+        {
             Ok(())
         } else {
             Err(())
