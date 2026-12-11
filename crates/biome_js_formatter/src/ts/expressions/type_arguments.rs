@@ -1,4 +1,4 @@
-use crate::utils::should_hug_type;
+use crate::utils::{should_hug_type, single_member_chain};
 use crate::{prelude::*, utils::is_object_like_type};
 use biome_formatter::FormatError::SyntaxError;
 use biome_formatter::{format_args, write};
@@ -73,14 +73,18 @@ impl FormatNodeRule<TsTypeArguments> for FormatTsTypeArguments {
         };
 
         // A line comment, or a comment followed by a line break, can't stay inside `<>` on one line.
+        // The comments of a single-member union or intersection can be on its member.
         let has_breaking_comment = ts_type_argument_list.iter().flatten().any(|argument| {
-            let comments = f.comments().leading_trailing_comments(argument.syntax());
-            let mut has_line_comment = false;
-            let mut last_comment = None;
-            for comment in comments {
-                has_line_comment |= comment.kind().is_line();
-                last_comment = Some(comment);
-            }
+            let comments = f.comments();
+            let argument_comments: Vec<_> = single_member_chain(argument)
+                .flat_map(|ty| comments.leading_trailing_comments(ty.syntax()))
+                .collect();
+            let has_line_comment = argument_comments
+                .iter()
+                .any(|comment| comment.kind().is_line());
+            let last_comment = argument_comments
+                .iter()
+                .max_by_key(|comment| comment.piece().text_range().end());
             has_line_comment || last_comment.is_some_and(|comment| comment.lines_after() > 0)
         });
 

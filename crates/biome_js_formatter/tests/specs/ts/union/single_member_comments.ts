@@ -50,3 +50,21 @@ type B1 =
 // A comment after `=` of a type alias leads the type
 type E = // comment
   B;
+
+// Comments of a union inside a single-member union print once
+type N1 =
+  // c
+  | (  B  |  C  );
+type N2 = | (
+  /* c */
+  B  |  C  );
+type N3 = Foo<| (
+  // c
+  B  |  C  )>;
+let n4:
+  // biome-ignore format: test
+  | (  B  |  C  );
+type N5 =
+  // c1
+  // c2
+  | (  B  |  C  );

@@ -179,34 +179,43 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
             _ => false,
         };
 
-        let format_dangling = format_with(|f| {
-            if !is_suppressed && !has_already_formatted_dangling_comments {
-                write!(f, [format_dangling_comments(node.syntax())])?;
-            }
-            Ok(())
-        });
+        let format_dangling = FormatVariantDanglingComments {
+            node,
+            is_formatted: is_suppressed || has_already_formatted_dangling_comments,
+        };
+
+        // A union that prints its own comments does so in its fields.
+        let (prints_own_leading, prints_own_trailing) = match node {
+            AnyTsType::TsUnionType(union) => (
+                FormatTsUnionType::prints_own_leading_comments(union, f),
+                FormatTsUnionType::prints_own_trailing_comments(union, f),
+            ),
+            _ => (false, false),
+        };
+        let leading_comments =
+            (!prints_own_leading).then(|| format_leading_comments(node.syntax()));
+        let trailing_comments =
+            (!prints_own_trailing).then(|| format_trailing_comments(node.syntax()));
 
         if self.should_hug {
             write!(
                 f,
                 [
-                    format_leading_comments(node.syntax()),
+                    leading_comments,
                     format_node,
                     format_dangling,
-                    format_trailing_comments(node.syntax())
+                    trailing_comments
                 ]
             )?;
-        } else if f.comments().has_leading_comments(node.syntax()) {
+        } else if leading_comments.is_some() && f.comments().has_leading_comments(node.syntax()) {
             // Aligns the leading comments with the member, after the `| ` that precedes them.
             write!(
                 f,
                 [align(
                     "  ",
                     &format_args![
-                        format_leading_comments(node.syntax()),
-                        format_node,
-                        format_dangling,
-                        format_trailing_comments(node.syntax())
+                        leading_comments,
+                        format_node, format_dangling, trailing_comments
                     ]
                 )]
             )?;
@@ -216,7 +225,7 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
                 [
                     align("  ", &format_node),
                     format_dangling,
-                    format_trailing_comments(node.syntax())
+                    trailing_comments
                 ]
             )?;
         }
@@ -235,6 +244,22 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
         }
 
         Ok(())
+    }
+}
+
+/// Formats the dangling comments of a member, unless the member formats them itself.
+struct FormatVariantDanglingComments<'a> {
+    node: &'a AnyTsType,
+    is_formatted: bool,
+}
+
+impl Format<JsFormatContext> for FormatVariantDanglingComments<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        if self.is_formatted {
+            Ok(())
+        } else {
+            write!(f, [format_dangling_comments(self.node.syntax())])
+        }
     }
 }
 
