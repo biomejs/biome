@@ -7,7 +7,7 @@ use biome_js_syntax::{
     AnyJsClassMember, AnyJsClassMemberName, JsInitializerClause, JsPropertyClassMember,
     JsSyntaxToken, TsInitializedPropertySignatureClassMember, TsPropertySignatureClassMember,
 };
-use biome_rowan::{SyntaxResult, declare_node_union};
+use biome_rowan::{Direction, SyntaxResult, declare_node_union};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsPropertyClassMember;
@@ -143,10 +143,13 @@ fn needs_semicolon(property: &AnyJsPropertyClassMember) -> SyntaxResult<bool> {
         }
     }
 
+    // Empty members print no `;`, so the next member that isn't empty decides.
     let Some(next_member) = property
         .syntax()
-        .next_sibling()
-        .and_then(AnyJsClassMember::cast)
+        .siblings(Direction::Next)
+        .skip(1)
+        .filter_map(AnyJsClassMember::cast)
+        .find(|member| !matches!(member, AnyJsClassMember::JsEmptyClassMember(_)))
     else {
         return Ok(false);
     };
