@@ -43,8 +43,12 @@ impl FormatNodeRule<JsForInStatement> for FormatJsForInStatement {
                 space(),
                 l_paren,
                 initializer.format(),
-                space(),
-                in_token.format(),
+                // A line comment after the left side moves the keyword to the next line, two
+                // spaces in.
+                align(
+                    " ",
+                    &format_args![line_suffix_boundary(), token(" "), in_token.format()]
+                ),
                 space(),
                 expression.format(),
                 r_paren,
