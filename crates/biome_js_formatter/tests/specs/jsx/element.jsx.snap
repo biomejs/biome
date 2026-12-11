@@ -627,7 +627,8 @@ let component = <div> La Haine dir. Mathieu Kassovitz </div>;
 let component = (
 	<div>
 		{" "}
-		Uncle Boonmee Who Can Recall His Past Lives dir. Apichatpong Weerasethakul{" "}
+		Uncle Boonmee Who Can Recall His Past Lives dir. Apichatpong
+		Weerasethakul{" "}
 	</div>
 );
 
@@ -751,5 +752,4 @@ function Component() {
   198: 							"ui-monospace,SFMono-Regular,SF Mono,Consolas,Liberation Mono,Menlo,monospace",
   211: 							"ui-monospace,SFMono-Regular,SF Mono,Consolas,Liberation Mono,Menlo,monospace",
   236: 				<pre className="h-screen overflow-y-scroll whitespace-pre-wrap text-red-500 text-xs">
-  285: 		Uncle Boonmee Who Can Recall His Past Lives dir. Apichatpong Weerasethakul{" "}
 ```
