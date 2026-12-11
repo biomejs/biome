@@ -3,9 +3,10 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_js_syntax::{
-    AnyFunctionLike, AnyJsExpression, AnyJsMemberExpression, JsCallExpression, JsComputedMemberName,
-    JsGetterClassMember, JsGetterObjectMember, JsLanguage, JsPropertyClassMember,
-    JsSetterClassMember, JsSetterObjectMember, JsStaticInitializationBlockClassMember,
+    AnyFunctionLike, AnyJsClass, AnyJsExpression, AnyJsMemberExpression, JsCallExpression,
+    JsComputedMemberName, JsDecorator, JsGetterClassMember, JsGetterObjectMember, JsLanguage,
+    JsPropertyClassMember, JsSetterClassMember, JsSetterObjectMember,
+    JsStaticInitializationBlockClassMember,
 };
 use biome_rowan::{AstNode, SyntaxKindSet, TextRange};
 use biome_rule_options::use_await_instead_of_then::UseAwaitInsteadOfThenOptions;
@@ -158,15 +159,28 @@ const FUNCTION_SCOPE_KINDS: SyntaxKindSet<JsLanguage> = AnyFunctionLike::KIND_SE
     .union(JsPropertyClassMember::KIND_SET)
     .union(JsStaticInitializationBlockClassMember::KIND_SET);
 
+/// The nodes where the search past a decorator stops. A decorator on a class member or on one of
+/// its parameters stops at the member, which runs its body later, so the member is skipped. A
+/// decorator on a class stops at the class, which has no body of its own. A decorator on an
+/// exported class owns neither, so the search runs to the root.
+const DECORATED_KINDS: SyntaxKindSet<JsLanguage> = FUNCTION_SCOPE_KINDS.union(AnyJsClass::KIND_SET);
+
 /// Returns `true` if `call` runs inside the body of a function or class member.
 ///
-/// A computed key, as `[key]` in `{ [key]() {} }`, runs in the scope around the member, so the
-/// member that owns the key doesn't count.
+/// A computed key, as `[key]` in `{ [key]() {} }`, and a decorator, as `@register(key)` in
+/// `class C { @register(key) method(@inject(key) value) {} }`, run in the scope around the member,
+/// so the member that owns them doesn't count.
 fn is_inside_function(call: &JsCallExpression) -> bool {
     let mut ancestors = call.syntax().ancestors().skip(1);
     while let Some(node) = ancestors.next() {
         if JsComputedMemberName::can_cast(node.kind()) {
             ancestors.next();
+        } else if JsDecorator::can_cast(node.kind()) {
+            for node in ancestors.by_ref() {
+                if DECORATED_KINDS.matches(node.kind()) {
+                    break;
+                }
+            }
         } else if FUNCTION_SCOPE_KINDS.matches(node.kind()) {
             return true;
         }
@@ -184,17 +198,18 @@ fn callee_member(call: &JsCallExpression) -> Option<AnyJsMemberExpression> {
 fn member_range(member: &AnyJsMemberExpression) -> Option<TextRange> {
     Some(match member {
         AnyJsMemberExpression::JsStaticMemberExpression(member) => member.member().ok()?.range(),
-        AnyJsMemberExpression::JsComputedMemberExpression(member) => {
-            member.member().ok()?.range()
-        }
+        AnyJsMemberExpression::JsComputedMemberExpression(member) => member.member().ok()?.range(),
     })
 }
 
 /// Returns `true` if `object` is a chain of method calls that starts with the identifier `cy`, as
-/// `cy.get("button").click()`.
+/// `cy.get("button").click()`. Parentheses and TypeScript type syntax around each step are ignored.
 fn is_cypress_chain(mut object: AnyJsExpression) -> bool {
     loop {
-        object = object.omit_parentheses();
+        let Some(unwrapped) = object.omit_type_wrappers() else {
+            return false;
+        };
+        object = unwrapped;
         if let AnyJsExpression::JsIdentifierExpression(identifier) = &object {
             return identifier
                 .name()
