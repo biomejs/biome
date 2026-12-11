@@ -59,6 +59,26 @@ this.x()
 foo()
 
 .bar().baz().qux();
+foo()
+
+  .bar((x) => { return x; }).baz((y) => { return y; }).qux((z) => z);
+$(el)
+
+  .addClass("aaaaaaaaaaaaaaaaaaaaaaaaaaaa").removeClass("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+this.items
+
+  .map((x) => { return x; }).filter((y) => { return y; }).qux((z) => z);
+a.b()
+
+  .c((x) => { return x; }).d((y) => { return y; })
+
+  .e((z) => z);
+a.b()[0]
+
+  .c((x) => { return x; }).d((y) => { return y; }).e();
+foo()()
+
+  .bar((x) => { return x; }).baz((y) => { return y; }).qux((z) => z);
 
 ```
 
@@ -114,5 +134,53 @@ this.x()
 
 	.y();
 foo().bar().baz().qux();
+foo()
+	.bar((x) => {
+		return x;
+	})
+	.baz((y) => {
+		return y;
+	})
+	.qux((z) => z);
+$(el)
+	.addClass("aaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	.removeClass("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+this.items
+
+	.map((x) => {
+		return x;
+	})
+	.filter((y) => {
+		return y;
+	})
+	.qux((z) => z);
+a.b()
+
+	.c((x) => {
+		return x;
+	})
+	.d((y) => {
+		return y;
+	})
+
+	.e((z) => z);
+a.b()[0]
+
+	.c((x) => {
+		return x;
+	})
+	.d((y) => {
+		return y;
+	})
+	.e();
+foo()()
+
+	.bar((x) => {
+		return x;
+	})
+	.baz((y) => {
+		return y;
+	})
+	.qux((z) => z);
 
 ```
