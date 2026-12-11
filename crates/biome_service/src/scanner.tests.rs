@@ -9,9 +9,10 @@ use rustc_hash::FxHashSet;
 
 use crate::WatcherInstruction;
 use crate::Workspace;
+use crate::projects::ProjectKey;
 #[cfg(unix)]
 use crate::scanner::Scanner;
-use crate::scanner::WorkspaceScannerBridge;
+use crate::scanner::{ScannerWatcherBridge, WorkspaceScannerBridge, WorkspaceWatcherBridge};
 use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::test_utils::setup_workspace_and_open_project_and_get_watcher_instruction_receiver;
@@ -193,6 +194,49 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
     assert!(
         workspace.is_indexed(&package_a.join("index.d.ts")),
         "the import of `a` should resolve through the link to its real folder"
+    );
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn scanner_does_not_watch_dependency_folders_without_watching() {
+    let mut fs =
+        biome_fs::TemporaryFs::new("scanner_does_not_watch_dependency_folders_without_watching");
+    fs.create_file("project/index.ts", r#"import { a } from "a";"#);
+    fs.create_file(
+        "project/node_modules/a/package.json",
+        r#"{ "name": "a", "version": "1.0.0", "types": "index.d.ts" }"#,
+    );
+    fs.create_file(
+        "project/node_modules/a/index.d.ts",
+        "export declare const a: string;",
+    );
+    let project_path = fs.working_directory.join("project");
+
+    let (workspace, project_key, watcher_rx) =
+        setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
+            fs.create_os(),
+            project_path.as_str(),
+        );
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+        })
+        .unwrap();
+
+    assert!(
+        workspace.is_indexed(&project_path.join("node_modules/a/index.d.ts")),
+        "the scan should index the dependency"
+    );
+    let instructions = watcher_rx.try_iter().collect::<Vec<_>>();
+    assert!(
+        instructions.is_empty(),
+        "a scan that doesn't watch shouldn't send watcher instructions: {instructions:?}"
     );
     drop(workspace);
     std::fs::remove_dir_all(fs.working_directory).unwrap();
@@ -529,6 +573,138 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
         !workspace
             .scanner
             .is_watched(Utf8Path::new("/repo/.git/info"))
+    );
+}
+
+fn scan(
+    workspace: &impl Workspace,
+    project_key: ProjectKey,
+    scan_kind: ScanKind,
+    force: bool,
+    watch: bool,
+) {
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch,
+            force,
+            scan_kind,
+            verbose: false,
+        })
+        .unwrap();
+}
+
+#[test]
+fn forced_narrower_scan_keeps_the_wider_scan_kind() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/project/file.js"), "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    scan(&workspace, project_key, ScanKind::Project, false, false);
+    scan(&workspace, project_key, ScanKind::KnownFiles, true, false);
+
+    assert_eq!(
+        workspace.scanner.get_scan_kind_for_project(project_key),
+        Some(ScanKind::Project)
+    );
+}
+
+#[test]
+fn forced_narrower_watched_scan_keeps_the_wider_watched_scan_kind() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/project/file.js"), "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    scan(&workspace, project_key, ScanKind::Project, false, true);
+    scan(
+        &workspace,
+        project_key,
+        ScanKind::ReferencedFiles,
+        true,
+        true,
+    );
+
+    assert_eq!(
+        workspace.scanner.get_scan_kind_for_project(project_key),
+        Some(ScanKind::Project)
+    );
+}
+
+#[test]
+fn narrower_watched_scan_replaces_a_wider_scan_that_is_not_watched() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/project/file.js"), "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    scan(&workspace, project_key, ScanKind::Project, false, false);
+    scan(
+        &workspace,
+        project_key,
+        ScanKind::ReferencedFiles,
+        true,
+        true,
+    );
+
+    assert_eq!(
+        workspace.scanner.get_scan_kind_for_project(project_key),
+        Some(ScanKind::ReferencedFiles)
+    );
+}
+
+#[test]
+fn folder_created_after_a_narrower_scan_is_indexed_with_the_wider_kind() {
+    let mut fs = biome_fs::TemporaryFs::new("folder_created_after_a_narrower_scan");
+    fs.create_file("file.js", "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+
+    scan(&workspace, project_key, ScanKind::Project, false, false);
+    scan(&workspace, project_key, ScanKind::KnownFiles, true, false);
+    fs.create_file("created/file.js", "statement();");
+    ScannerWatcherBridge::new((&workspace.scanner, &workspace))
+        .index_folder(&fs.working_directory.join("created"))
+        .unwrap();
+
+    assert!(workspace.is_indexed(&fs.working_directory.join("created/file.js")));
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn narrower_scan_of_a_project_never_scanned_wider_stores_the_narrower_kind() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/project/file.js"), "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    scan(&workspace, project_key, ScanKind::KnownFiles, false, false);
+
+    assert_eq!(
+        workspace.scanner.get_scan_kind_for_project(project_key),
+        Some(ScanKind::KnownFiles)
+    );
+}
+
+#[test]
+fn reopened_project_starts_from_the_kind_of_its_new_scan() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/project/file.js"), "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+    scan(&workspace, project_key, ScanKind::Project, false, false);
+
+    workspace
+        .close_project(CloseProjectParams { project_key })
+        .unwrap();
+    let project_key = workspace
+        .open_project(OpenProjectParams {
+            path: BiomePath::new("/project"),
+            open_uninitialized: true,
+        })
+        .unwrap()
+        .project_key;
+    scan(&workspace, project_key, ScanKind::KnownFiles, false, false);
+
+    assert_eq!(
+        workspace.scanner.get_scan_kind_for_project(project_key),
+        Some(ScanKind::KnownFiles)
     );
 }
 

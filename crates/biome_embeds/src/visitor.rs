@@ -1,6 +1,6 @@
 use crate::bindings::EmbeddedBinding;
 use crate::components::collect_embedded_elements;
-use crate::data::{EmbeddedData, VueDirectiveDeclarations};
+use crate::data::{EmbeddedData, FrameworkSemanticModel, VueDirectiveDeclarations};
 use crate::references::{EmbeddedTypeReference, EmbeddedValueReference};
 use biome_astro_semantic::{AstroSemanticModel, AstroSnippet, astro_model};
 use biome_db::Source;
@@ -27,7 +27,8 @@ use biome_languages::javascript::{JsEmbeddingKind, SvelteEmbeddingKind};
 use biome_languages::{DocumentFileSource, HtmlFileSource, JsFileSource, LanguageDb};
 use biome_parser::AnyParse;
 use biome_parser::db::SourceExt;
-use biome_rowan::{AstNode, AstSeparatedList, TextRange, TokenText, WalkEvent};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize, TokenText, WalkEvent};
+use biome_vue_semantic::{SfcSnippet, VueSemanticModel, sfc_model};
 use std::collections::VecDeque;
 
 /// A parsed embedded-language snippet, its source language, and its location
@@ -35,20 +36,23 @@ use std::collections::VecDeque;
 pub struct EmbeddedSnippet<'a> {
     parse: &'a AnyParse,
     content_range: TextRange,
+    content_offset: TextSize,
     file_source: DocumentFileSource,
 }
 
 impl<'a> EmbeddedSnippet<'a> {
-    /// Creates a snippet whose `content_range` uses host-document offsets and
-    /// whose `file_source` describes `parse`.
+    /// Creates a snippet whose ranges use host-document offsets and whose
+    /// `file_source` describes `parse`.
     pub fn new(
         parse: &'a AnyParse,
         content_range: TextRange,
+        content_offset: TextSize,
         file_source: DocumentFileSource,
     ) -> Self {
         Self {
             parse,
             content_range,
+            content_offset,
             file_source,
         }
     }
@@ -64,9 +68,11 @@ pub fn collect_embedded_data<'a>(
     host_parse: &AnyParse,
     snippets: Vec<EmbeddedSnippet<'a>>,
 ) -> EmbeddedData {
-    if matches!(host_source, DocumentFileSource::Html(html) if html.is_astro()) {
+    if let Some(framework_model) =
+        collect_astro_model(host_source, host_parse, &snippets).map(FrameworkSemanticModel::Astro)
+    {
         return EmbeddedData::new(
-            collect_astro_model(host_source, host_parse, &snippets),
+            Some(framework_model),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -75,11 +81,13 @@ pub fn collect_embedded_data<'a>(
         );
     }
 
+    let framework_model =
+        collect_vue_model(host_source, host_parse, &snippets).map(FrameworkSemanticModel::Vue);
     let collected_bindings = collect_embedded_bindings(host_source, host_parse, &snippets);
     let references = collect_embedded_references(host_source, host_parse, &snippets);
 
     EmbeddedData::new(
-        None,
+        framework_model,
         collected_bindings.bindings,
         references
             .as_ref()
@@ -116,6 +124,7 @@ fn collect_astro_model(
                 js,
                 source,
                 snippet.content_range,
+                snippet.content_offset,
                 snippet.parse.has_errors(),
             ))
         })
@@ -123,18 +132,61 @@ fn collect_astro_model(
     let snippets: Vec<_> = parsed
         .iter()
         .map(
-            |(root, js, source, content_range, has_errors)| AstroSnippet {
+            |(root, js, source, content_range, content_offset, has_errors)| AstroSnippet {
                 root,
                 js,
                 source: *source,
                 content_range: *content_range,
-                content_offset: content_range.start(),
+                content_offset: *content_offset,
                 has_errors: *has_errors,
             },
         )
         .collect();
 
     Some(astro_model(&host, &snippets))
+}
+
+fn collect_vue_model(
+    host_source: DocumentFileSource,
+    host_parse: &AnyParse,
+    snippets: &[EmbeddedSnippet<'_>],
+) -> Option<VueSemanticModel> {
+    if let DocumentFileSource::Html(html) = host_source
+        && html.is_vue()
+    {
+        let host: HtmlRoot = host_parse.tree();
+        let parsed: Vec<_> = snippets
+            .iter()
+            .filter_map(|snippet| {
+                let source = snippet.file_source.to_js_file_source()?;
+                let root: AnyJsRoot = snippet.parse.tree();
+                let js = semantic_model(&root, SemanticModelOptions::from(&source));
+                Some((
+                    root,
+                    js,
+                    source,
+                    snippet.content_range,
+                    snippet.content_offset,
+                ))
+            })
+            .collect();
+        let snippets: Vec<_> = parsed
+            .iter()
+            .map(
+                |(root, js, source, content_range, content_offset)| SfcSnippet {
+                    root,
+                    js,
+                    source: *source,
+                    content_range: *content_range,
+                    content_offset: *content_offset,
+                },
+            )
+            .collect();
+
+        Some(sfc_model(&host, &snippets))
+    } else {
+        None
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -186,6 +238,7 @@ pub fn embedded_bindings_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -211,6 +264,7 @@ pub fn vue_directive_declarations_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -370,6 +424,7 @@ fn collect_embedded_references_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -2003,7 +2058,8 @@ mod tests {
     use crate::components::component_at;
     use crate::references::{InternedReference, is_reference_used};
     use crate::testing::{
-        SVELTE_EACH_BINDING_SOURCE_INDEX, SVELTE_SOURCE_INDEX, TestDb, TestSnippet, document,
+        SVELTE_EACH_BINDING_SOURCE_INDEX, SVELTE_SOURCE_INDEX, TestDb, TestSnippet,
+        VUE_SCRIPT_SETUP_SOURCE_INDEX, VUE_SCRIPT_SOURCE_INDEX, document,
         parse_html_source_with_js_snippet, parse_js_source, parse_vue_source, token_text,
     };
     use biome_languages::has_embedded_content;
@@ -2074,6 +2130,68 @@ mod tests {
         ));
         let whole_file = TextRange::up_to(TextSize::of(source));
         assert!(component_at(&db, document(&db, &path), whole_file).is_none());
+    }
+
+    #[test]
+    fn collected_vue_data_tracks_every_script_snippet() {
+        let db = TestDb::new();
+        let setup = "const setup = true;";
+        let script = "export default {};";
+        let source = format!("<script setup>{setup}</script><script>{script}</script><template />");
+        let range_of = |text: &str| {
+            TextRange::at(
+                TextSize::from(source.find(text).unwrap() as u32),
+                TextSize::of(text),
+            )
+        };
+        let setup_range = range_of(setup);
+        let script_range = range_of(script);
+        let setup_offset = TextSize::from(1_000);
+        let path = camino::Utf8Path::new("src/App.vue");
+        db.insert_document(
+            path,
+            &source,
+            0,
+            vec![
+                TestSnippet {
+                    text: setup.to_string(),
+                    element_range: setup_range,
+                    content_range: setup_range,
+                    content_offset: setup_offset,
+                    source_index: VUE_SCRIPT_SETUP_SOURCE_INDEX,
+                },
+                TestSnippet {
+                    text: script.to_string(),
+                    element_range: script_range,
+                    content_range: script_range,
+                    content_offset: script_range.start(),
+                    source_index: VUE_SCRIPT_SOURCE_INDEX,
+                },
+            ],
+        );
+        let file = document(&db, path);
+        let snippets: Vec<_> = file
+            .snippets(&db)
+            .iter()
+            .map(|snippet| {
+                EmbeddedSnippet::new(
+                    snippet.parsed(&db),
+                    snippet.content_range(&db),
+                    snippet.content_offset(&db),
+                    db.source_from_index(snippet.document_source_index(&db))
+                        .expect("a snippet source"),
+                )
+            })
+            .collect();
+        let data = collect_embedded_data(
+            DocumentFileSource::Html(HtmlFileSource::vue()),
+            file.parsed(&db),
+            snippets,
+        );
+        let model = data.vue_model().expect("a Vue model");
+        let offsets: Vec<_> = model.snippets().map(|snippet| snippet.offset()).collect();
+
+        assert_eq!(offsets, [setup_offset, script_range.start()]);
     }
 
     #[test]

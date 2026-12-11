@@ -4,60 +4,24 @@
 //! offsets retain the guest origin needed by integrations that operate on an
 //! embedded syntax tree.
 
-use super::table::{Table, TableId};
 use biome_languages::JsFileSource;
 use biome_rowan::{Text, TextRange, TextSize, TokenText};
+use biome_semantic::{Id, Table};
 use enumflags2::{BitFlags, bitflags};
 use std::sync::Arc;
 
-macro_rules! define_id {
-    ($(#[$meta:meta])* $name:ident) => {
-        $(#[$meta])*
-        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(pub(crate) u32);
+type ModelTable<Kind, Row> = Table<AstroSemanticModel, Kind, Row>;
 
-        impl $name {
-            pub(crate) fn new(index: usize) -> Self {
-                Self(index as u32)
-            }
-
-            pub(crate) fn index(self) -> usize {
-                self.0 as usize
-            }
-        }
-
-        impl TableId for $name {
-            fn from_index(index: usize) -> Self {
-                Self::new(index)
-            }
-
-            fn to_index(self) -> usize {
-                self.index()
-            }
-        }
-    };
-}
-
-define_id!(
-    /// Identifies an Astro document block.
-    BlockId
-);
-define_id!(
-    /// Identifies an embedded JavaScript or TypeScript snippet.
-    SnippetId
-);
-define_id!(
-    /// Identifies a scope.
-    ScopeId
-);
-define_id!(
-    /// Identifies a declaration.
-    SymbolId
-);
-define_id!(
-    /// Identifies a use of a name.
-    ReferenceId
-);
+/// Identifies an Astro document block.
+pub type BlockId = Id<AstroSemanticModel, Block>;
+/// Identifies an embedded JavaScript or TypeScript snippet.
+pub type SnippetId = Id<AstroSemanticModel, Snippet>;
+/// Identifies a scope.
+pub type ScopeId = Id<AstroSemanticModel, Scope>;
+/// Identifies a declaration.
+pub type SymbolId = Id<AstroSemanticModel, Symbol>;
+/// Identifies a use of a name.
+pub type ReferenceId = Id<AstroSemanticModel, Reference>;
 
 /// An answer that the source may not allow the model to give.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -315,12 +279,12 @@ pub(crate) struct ReferenceData {
 
 #[derive(Debug, Default, Eq, PartialEq)]
 pub(crate) struct SemanticModelData {
-    pub(crate) blocks: Table<BlockId, BlockData>,
-    pub(crate) snippets: Table<SnippetId, SnippetData>,
-    pub(crate) scopes: Table<ScopeId, ScopeData>,
-    pub(crate) symbols: Table<SymbolId, SymbolData>,
-    pub(crate) references: Table<ReferenceId, ReferenceData>,
-    pub(crate) uses: Table<SymbolId, Vec<ReferenceId>>,
+    pub(crate) blocks: ModelTable<Block, BlockData>,
+    pub(crate) snippets: ModelTable<Snippet, SnippetData>,
+    pub(crate) scopes: ModelTable<Scope, ScopeData>,
+    pub(crate) symbols: ModelTable<Symbol, SymbolData>,
+    pub(crate) references: ModelTable<Reference, ReferenceData>,
+    pub(crate) uses: ModelTable<Symbol, Vec<ReferenceId>>,
 }
 
 /// The semantic model of one Astro document.
@@ -365,7 +329,9 @@ macro_rules! define_handle {
 
         impl std::fmt::Debug for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.debug_tuple(stringify!($name)).field(&self.id.0).finish()
+                f.debug_tuple(stringify!($name))
+                    .field(&self.id.index())
+                    .finish()
             }
         }
     };
@@ -424,17 +390,17 @@ impl AstroSemanticModel {
 
     /// Returns the frontmatter, script, and style blocks in source order.
     pub fn blocks(&self) -> impl Iterator<Item = Block> + '_ {
-        (0..self.data.blocks.len()).map(|index| Block {
+        self.data.blocks.ids().map(|id| Block {
             data: self.data.clone(),
-            id: BlockId::new(index),
+            id,
         })
     }
 
     /// Returns the embedded JavaScript and TypeScript snippets in source order.
     pub fn snippets(&self) -> impl Iterator<Item = Snippet> + '_ {
-        (0..self.data.snippets.len()).map(|index| Snippet {
+        self.data.snippets.ids().map(|id| Snippet {
             data: self.data.clone(),
-            id: SnippetId::new(index),
+            id,
         })
     }
 
@@ -446,21 +412,21 @@ impl AstroSemanticModel {
             .position(|snippet| snippet.offset == offset)
             .map(|index| Snippet {
                 data: self.data.clone(),
-                id: SnippetId::new(index),
+                id: self.data.snippets.id(index),
             })
     }
 
     /// Returns all scopes in the model.
     pub fn scopes(&self) -> impl Iterator<Item = Scope> + '_ {
-        (0..self.data.scopes.len()).map(|index| Scope {
+        self.data.scopes.ids().map(|id| Scope {
             data: self.data.clone(),
-            id: ScopeId::new(index),
+            id,
         })
     }
 
     /// Returns all declarations in the model.
     pub fn symbols(&self) -> impl Iterator<Item = Symbol> + '_ {
-        let mut ids: Vec<_> = (0..self.data.symbols.len()).map(SymbolId::new).collect();
+        let mut ids: Vec<_> = self.data.symbols.ids().collect();
         ids.sort_by(|left, right| {
             let left = &self.data.symbols[*left];
             let right = &self.data.symbols[*right];
@@ -479,9 +445,9 @@ impl AstroSemanticModel {
 
     /// Returns all name references in the model.
     pub fn references(&self) -> impl Iterator<Item = Reference> + '_ {
-        (0..self.data.references.len()).map(|index| Reference {
+        self.data.references.ids().map(|id| Reference {
             data: self.data.clone(),
-            id: ReferenceId::new(index),
+            id,
         })
     }
 
@@ -500,7 +466,7 @@ impl AstroSemanticModel {
             .ok()?;
         Some(Reference {
             data: self.data.clone(),
-            id: ReferenceId::new(index),
+            id: self.data.references.id(index),
         })
     }
 

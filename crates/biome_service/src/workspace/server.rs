@@ -7,7 +7,8 @@ use crate::Watcher;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
 use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
 use crate::diagnostics::{
-    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetNotFound, VcsDiagnostic,
+    FileTooLarge, NoIgnoreFileFound, TailwindStylesheetIgnored, TailwindStylesheetNotFound,
+    TailwindStylesheetOutsideProject, VcsDiagnostic,
 };
 use crate::embed::EmbedContent;
 #[cfg(feature = "lang_js")]
@@ -31,8 +32,8 @@ use crate::module_graph::resolve_js_module;
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
 use crate::scanner::{
-    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, Scanner, ScannerWatcherBridge,
-    WatcherInstruction, WorkspaceScannerBridge,
+    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
+    ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
 };
 use crate::settings::{
     EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
@@ -319,6 +320,7 @@ impl ProcessFileState {
                     Some(EmbeddedSnippet::new(
                         parse,
                         content.content_range,
+                        content.content_offset,
                         *file_source,
                     ))
                 })
@@ -365,8 +367,10 @@ impl ProcessFileState {
 
     /// Counts the syntax errors of the document and of the snippets whose errors
     /// count for it: the snippets that stop formatting the document, and when
-    /// `analyzed` is `true`, the snippets that the linter analyzes.
-    fn error_count(&self, settings: &Settings, path: &BiomePath, analyzed: bool) -> usize {
+    /// `analyzed` is `true`, the snippets that the linter analyzes. When
+    /// `analyze_embeds` is `false`, the linter analyzes only the JavaScript of
+    /// MDX constructs.
+    fn error_count(&self, analyzed: bool, analyze_embeds: bool) -> usize {
         let mut counted: FxHashSet<_> = self
             .iter_snippets()
             .blocking_formatting(self.file_source, &self.db)
@@ -375,13 +379,7 @@ impl ProcessFileState {
         if analyzed {
             counted.extend(
                 self.iter_snippets()
-                    .for_analysis(
-                        &self.parsed,
-                        self.file_source,
-                        settings,
-                        path.as_path(),
-                        &self.db,
-                    )
+                    .for_analysis(&self.parsed, self.file_source, analyze_embeds, &self.db)
                     .map(|snippet| snippet.content_range()),
             );
         }
@@ -693,6 +691,17 @@ impl WorkspaceServer {
     pub fn start_watcher(&self, db_state: &DbState, watcher: Watcher) {
         self.with_db_state(db_state).start_watcher(watcher);
     }
+
+    /// Returns the progress of the latest scans of the project, or `None` if
+    /// no scan of the project started since it opened.
+    pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
+        self.scanner.scan_progress(project_key)
+    }
+
+    /// Blocks until no scan of the project runs, or until `timeout` passes.
+    pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
+        self.scanner.wait_for_scan(project_key, timeout)
+    }
 }
 
 impl LocalWorkspace {
@@ -712,6 +721,14 @@ impl LocalWorkspace {
 
     fn as_workspace(&self) -> WorkspaceServerWithDb<'_> {
         self.server.with_db_state(&self.db_state)
+    }
+
+    /// Replaces the database with an empty one in the mode of the language
+    /// server, whose updates outside a scan invalidate the queries that read
+    /// them. Call this before opening a project.
+    #[cfg(test)]
+    pub(crate) fn use_lsp_database(&mut self) {
+        self.db_state = DbState::lsp(self.server.fs.clone());
     }
 
     /// Starts the watcher.
@@ -1477,6 +1494,9 @@ impl WorkspaceServerWithDb<'_> {
             file_source,
             settings,
             node_cache,
+            process_embeds: capabilities
+                .enabled_for_path
+                .processes_embeds(path.as_path(), settings),
         });
 
         Ok(result.nodes)
@@ -1676,15 +1696,14 @@ impl WorkspaceServerWithDb<'_> {
             #[cfg(feature = "lang_md")]
             let should_format =
                 should_format && state.file_source.to_markdown_file_source().is_none();
+            let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+                rule_categories,
+                path.as_path(),
+                &settings,
+            );
             let embedded_snippets: Vec<_> = state
                 .iter_snippets()
-                .for_analysis(
-                    &state.parsed,
-                    state.file_source,
-                    settings.as_ref(),
-                    path.as_path(),
-                    &state.db,
-                )
+                .for_analysis(&state.parsed, state.file_source, analyze_embeds, &state.db)
                 .collect();
             let mut new_snippets = Vec::new();
             for embedded_snippet in embedded_snippets {
@@ -1740,7 +1759,6 @@ impl WorkspaceServerWithDb<'_> {
                             .format
                             .ok_or_else(self.build_capability_error(&path))?;
                         format(
-                            &path,
                             &document_file_source,
                             fixed_snippet,
                             &settings,
@@ -1878,10 +1896,17 @@ impl WorkspaceServerWithDb<'_> {
             .ok_or_else(self.build_capability_error(path))?;
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
-        let embedded_nodes: Vec<_> = state.iter_snippets().collect();
+        let embedded_nodes: Vec<_> = state
+            .iter_snippets()
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &state.db,
+            )
+            .collect();
         let printed = if embedded_nodes.is_empty() {
             format(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -1893,7 +1918,6 @@ impl WorkspaceServerWithDb<'_> {
                 .format_embedded
                 .ok_or_else(self.build_capability_error(path))?;
             format_embedded(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -1928,10 +1952,16 @@ impl WorkspaceServerWithDb<'_> {
             .project_get_settings_query(&state.db, project_key, &path, inline_config)
             .ok_or_else(WorkspaceError::no_project)?;
         let capabilities = self.features.get_deprecated_capabilities(state.file_source);
+        let settings_handle =
+            self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+            categories,
+            path.as_path(),
+            &settings_handle,
+        );
         let parse_errors = state.error_count(
-            &settings,
-            &path,
             categories.is_lint() || categories.is_assist(),
+            analyze_embeds,
         );
 
         let (diagnostics, errors, warnings, infos, skipped_diagnostics) = if (categories.is_lint()
@@ -1954,11 +1984,6 @@ impl WorkspaceServerWithDb<'_> {
                 }
                 _ => Vec::new(),
             };
-            let settings = self.settings_handle_with_query(
-                &settings,
-                EditorFeatures::default(),
-                query_context,
-            );
             let LintResults {
                 diagnostics,
                 errors,
@@ -1967,7 +1992,7 @@ impl WorkspaceServerWithDb<'_> {
                 infos,
             } = lint(LintParams {
                 parsed_source: state.parsed.clone(),
-                settings: &settings,
+                settings: &settings_handle,
                 path: &path,
                 only: &only,
                 skip: &skip,
@@ -1988,6 +2013,7 @@ impl WorkspaceServerWithDb<'_> {
                 max_diagnostics,
                 diagnostic_level,
                 enforce_assist,
+                analyze_embeds,
             });
             (diagnostics, errors, warnings, infos, skipped_diagnostics)
         } else {
@@ -2111,17 +2137,7 @@ impl WorkspaceServerWithDb<'_> {
                                 true,
                                 IgnoreKind::Ancestors,
                             )
-                            || matches!(
-                                scan_kind,
-                                ScanKind::TargetedKnownFiles {
-                                    target_paths,
-                                    descend_from_targets,
-                                } if !target_paths.iter().any(|target_path| {
-                                    target_path.starts_with(path.as_path())
-                                        || (*descend_from_targets
-                                            && path.starts_with(target_path.as_path()))
-                                })
-                            )
+                            || !scan_kind.targets_folder(path.as_path())
                     }
                     PathKind::File { is_symlink } => is_symlink || !path.is_ignore(),
                 };
@@ -2206,15 +2222,7 @@ impl WorkspaceServerWithDb<'_> {
                     return Ok(true); // Nobody cares about ignored paths.
                 }
 
-                if let ScanKind::TargetedKnownFiles {
-                    target_paths,
-                    descend_from_targets,
-                } = &scan_kind
-                    && !target_paths.iter().any(|target_path| {
-                        target_path.starts_with(path.as_path())
-                            || (*descend_from_targets && path.starts_with(target_path.as_path()))
-                    })
-                {
+                if !scan_kind.targets_folder(path.as_path()) {
                     return Ok(true); // Path is not being targeted.
                 }
 
@@ -2226,10 +2234,13 @@ impl WorkspaceServerWithDb<'_> {
                 }
 
                 match scan_kind {
-                    ScanKind::KnownFiles | ScanKind::TargetedKnownFiles { .. } => {
+                    ScanKind::KnownFiles
+                    | ScanKind::TargetedKnownFiles { .. }
+                    | ScanKind::ReferencedFiles
+                    | ScanKind::TargetedReferencedFiles { .. } => {
                         if request_kind.trigger() == IndexTrigger::InitialScan {
                             !path.is_required_during_scan()
-                        } else {
+                        } else if path.is_required_during_scan() {
                             path.parent().is_none_or(|folder_path| {
                                 self.project_is_ignored_by_top_level_config(
                                     project_key,
@@ -2238,6 +2249,13 @@ impl WorkspaceServerWithDb<'_> {
                                     ignore_kind,
                                 )
                             })
+                        } else {
+                            // Updates only reach this branch for paths that
+                            // aren't indexed. A watched folder also holds
+                            // files that these scans never index, so an
+                            // update is accepted only for a dependency.
+                            !(scan_kind.indexes_referenced_files()
+                                && self.is_dependency_candidate(project_key, path.as_path()))
                         }
                     }
                     ScanKind::Project | ScanKind::TypeAware => {
@@ -2277,6 +2295,31 @@ impl WorkspaceServerWithDb<'_> {
         };
 
         Ok(is_ignored)
+    }
+
+    /// Returns whether a scan that indexes referenced files indexes `path`
+    /// as a dependency once the file exists: the configuration references it,
+    /// or the resolver looked the path up to resolve an import of an indexed
+    /// file.
+    ///
+    /// A removed dependency is unloaded, so its path is the only trace that
+    /// it leaves when the file is created again.
+    fn is_dependency_candidate(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {
+        if self
+            .project_get_referenced_files(project_key)
+            .iter()
+            .any(|file| file == path)
+        {
+            return true;
+        }
+        #[cfg(feature = "module_graph")]
+        {
+            self.db_state.is_resolver_path(path)
+        }
+        #[cfg(not(feature = "module_graph"))]
+        {
+            false
+        }
     }
 
     /// Attempts to load pnpm workspace catalogs by searching for a
@@ -2918,6 +2961,12 @@ impl WorkspaceServerWithDb<'_> {
         project_db.get_root_settings(project_key)
     }
 
+    fn project_get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let db = self.db_state.fork();
+        let project_db: &dyn ProjectDb = db.deref();
+        project_db.get_referenced_files(project_key)
+    }
+
     fn project_get_nested_settings(
         &self,
         project_key: ProjectKey,
@@ -3407,6 +3456,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        // A scan of a project that isn't open fails, and closing the project
+        // already removed what the scanner tracks for it.
+        let _running_scan = self
+            .project_get_path(params.project_key)
+            .map(|_| self.scanner.start_scan(params.project_key));
         #[cfg(test)]
         self.scanner_test_state.enter_project_scan();
 
@@ -3573,14 +3627,32 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 .collect(),
         )?;
 
-        if let Some(stylesheet) = settings.tailwind.stylesheet()
-            && !self.fs.path_is_file(stylesheet)
-        {
-            diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                TailwindStylesheetNotFound {
-                    path: stylesheet.to_string(),
-                },
-            ));
+        if let Some(stylesheet) = settings.tailwind.stylesheet() {
+            // Scans index the files inside the project folder only.
+            let project_path = self
+                .project_get_path(project_key)
+                .filter(|project_path| !stylesheet.starts_with(project_path));
+            if let Some(project_path) = project_path {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetOutsideProject {
+                        path: stylesheet.to_string(),
+                        project_path: project_path.to_string(),
+                        advice: Default::default(),
+                    },
+                ));
+            } else if !self.fs.path_is_file(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetNotFound {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            } else if settings.files.includes.is_force_ignored(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetIgnored {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            }
         }
 
         #[cfg(feature = "plugins")]
@@ -3850,7 +3922,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         debug_formatter_ir(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4151,9 +4222,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             let mut fixed_source = None;
             let can_transform = !(skip_parse_errors
                 && state.error_count(
-                    &settings,
-                    &path,
                     categories.is_lint() || categories.is_assist(),
+                    self.features
+                        .get_deprecated_capabilities(state.file_source)
+                        .enabled_for_path
+                        .analyzes_embeds(categories, path.as_path(), &settings_handle),
                 ) > 0);
             let format_with_errors_disabled = can_transform
                 && format
@@ -4421,11 +4494,14 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 working_directory: Some(working_directory.as_path()),
             });
 
+            let analyze_embeds =
+                capabilities
+                    .enabled_for_path
+                    .analyzes_embeds(categories, path.as_path(), &handle);
             for embedded_node in SnippetsIterator::from_source(parse, &workspace_db).for_analysis(
                 &parse.into(),
                 language,
-                handle.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             ) {
                 let ParsedSnippetOrigin::Workspace(embedded_node) = embedded_node else {
@@ -4571,12 +4647,15 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             }
         }
 
+        let analyze_embeds =
+            capabilities
+                .enabled_for_path
+                .analyzes_embeds(categories, path.as_path(), &settings);
         for embedded_snippet in SnippetsIterator::from_source(parsed_source, &workspace_db)
             .for_analysis(
                 &parsed_source.into(),
                 language,
-                settings.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             )
         {
@@ -4679,15 +4758,18 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let embedded_nodes: Vec<_> = SnippetsIterator::Workspace(embedded_nodes.into_iter())
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &workspace_db,
+            )
+            .collect();
 
         if !embedded_nodes.is_empty() {
             let format_embedded = format_embedded.ok_or_else(self.build_capability_error(&path))?;
-            let embedded_nodes = embedded_nodes
-                .into_iter()
-                .map(ParsedSnippetOrigin::Workspace)
-                .collect();
             return format_embedded(
-                &path,
                 &document_file_source,
                 parse.into(),
                 &settings,
@@ -4696,7 +4778,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             );
         }
         format(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4739,7 +4820,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_range(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4784,7 +4864,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_on_type(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -5175,6 +5254,11 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
     }
 
     #[inline]
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.project_get_referenced_files(project_key)
+    }
+
+    #[inline]
     fn is_indexed(&self, path: &Utf8Path) -> bool {
         match path.file_name() {
             Some("package.json" | "tsconfig.json" | "turbo.json" | "turbo.jsonc") => {
@@ -5533,6 +5617,12 @@ impl WorkspaceScannerBridge for LocalWorkspace {
             path_kind,
             ancestors_checked,
         )
+    }
+
+    #[inline]
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.as_workspace()
+            .project_get_referenced_files(project_key)
     }
 
     #[inline]

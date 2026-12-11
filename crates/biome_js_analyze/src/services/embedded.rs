@@ -1,34 +1,42 @@
-use biome_analyze::{FromServices, RuleKey, RuleMetadata, ServiceBag, ServicesDiagnostic};
-use biome_astro_semantic::{
-    Access, AstroSemanticModel, AstroSemanticModelOptions, Namespace, Resolution, Snippet, Symbol,
-    astro_model_from_source_with_options,
+use biome_analyze::{
+    AnalyzedTree, FromServices, Phase, Phases, RuleKey, RuleMetadata, ServiceBag,
+    ServicesDiagnostic,
 };
+use biome_astro_semantic::{AstroSemanticModelOptions, astro_model_from_source_with_options};
 use biome_db::Source;
-use biome_embeds::EmbeddedData;
 use biome_embeds::bindings::{
     InternedBindingText, InternedBindingTokenText, get_binding_by_name, get_binding_by_text,
 };
 use biome_embeds::components::{ComponentNameSegments, component_at};
+#[cfg(test)]
+use biome_embeds::references::is_reference_used;
 use biome_embeds::references::{
-    InternedReference, is_reference_used, is_svelte_store_reference_used, is_type_reference_used,
+    InternedReference, is_svelte_store_reference_used, is_type_reference_used,
     is_value_reference_used, is_vue_directive_reference_used,
 };
-use biome_js_syntax::{JsSyntaxToken, unescape_js_identifier};
-use biome_languages::{DocumentFileSource, LanguageDb, has_embedded_content};
+use biome_embeds::{EmbeddedData, FrameworkKind, FrameworkModel, FrameworkSemanticModel};
+use biome_js_semantic::SemanticModel;
+use biome_js_syntax::{JsLanguage, JsSyntaxToken};
+use biome_languages::{
+    DocumentFileSource, JsFileSource, LanguageDb, has_embedded_content, javascript::JsEmbeddingKind,
+};
 use biome_parser::db::SourceExt;
 use biome_rowan::{TextRange, TextSize, TokenText};
+use biome_semantic::{Binding, BindingUsage, BindingUsageKind};
+use biome_vue_semantic::{
+    AnalyzedVueModel, Snippet as VueSnippet, VueModelForTree, VueSemanticModel, component_model,
+    vue_model_from_source,
+};
 use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct EmbeddedService {
     source: EmbeddedSource,
-    /// The semantic model that a framework, such as Astro, builds for the
-    /// host document. `None` when the document has no framework model; the
-    /// queries then read `source`.
-    framework_model: Option<FrameworkModel>,
+    framework_model: FrameworkModel<AnalyzedVueModel<JsLanguage>>,
     /// The offset of the analyzed snippet in its host document.
     snippet_offset: TextSize,
+    semantic_model: Option<SemanticModel>,
 }
 
 #[derive(Clone)]
@@ -42,217 +50,23 @@ enum EmbeddedSource {
     Interned(Arc<EmbeddedData>),
 }
 
-#[derive(Clone)]
-enum FrameworkModel {
-    /// The model describes the analyzed tree.
-    Current(EmbeddedSemanticModel),
-    /// The analyzed tree was edited after its host document was parsed, for
-    /// example by fixes applied to the tree without updating the document.
-    /// A model of the document would describe code that moved or no longer
-    /// exists, so the queries give the answer that can't cause a false
-    /// diagnostic: every name is declared and used, and no reference is known
-    /// to be unresolved.
-    Outdated,
-}
-
-#[derive(Clone)]
-enum EmbeddedSemanticModel {
-    Astro(AstroSemanticModel),
-    // TODO: Add Vue and Svelte when their analyzer integrations use native semantic models.
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct EmbeddedBindingUsage {
-    any: bool,
-    read: bool,
-    write: bool,
-    writes_known: bool,
-    value: bool,
-    ty: bool,
-}
-
-impl EmbeddedBindingUsage {
-    pub(crate) fn any(self) -> bool {
-        self.any
-    }
-
-    pub(crate) fn is_read(self) -> bool {
-        self.read
-    }
-
-    pub(crate) fn is_written(self) -> bool {
-        self.write
-    }
-
-    pub(crate) fn writes_are_known(self) -> bool {
-        self.writes_known
-    }
-
-    pub(crate) fn is_used_as_value(self) -> bool {
-        self.value
-    }
-
-    pub(crate) fn is_used_as_type(self) -> bool {
-        self.ty
-    }
-}
-
-fn astro_contains_binding(snippet: Option<&Snippet>, name: &str) -> bool {
-    let name = unescape_js_identifier(name);
-    let Some(scope) = snippet.and_then(Snippet::scope) else {
-        return false;
-    };
-    [Namespace::Value, Namespace::Type, Namespace::Namespace]
-        .into_iter()
-        .any(|namespace| {
-            scope.lookup(namespace, name.as_ref()).is_some() || scope.is_open(namespace)
-        })
-}
-
-fn astro_symbol(
-    snippet: Option<&Snippet>,
-    token: &JsSyntaxToken,
-    snippet_offset: TextSize,
-) -> Option<Symbol> {
-    snippet?
-        .scope()?
-        .symbol_at(token.text_trimmed_range() + snippet_offset)
-}
-
-impl EmbeddedSemanticModel {
-    /// Returns whether the model resolved the reference at `range`, relative
-    /// to the snippet, to no declaration and no global.
-    ///
-    /// Returns `false` when the model has no snippet at `snippet_offset`.
-    fn is_known_unresolved_reference(&self, snippet_offset: TextSize, range: TextRange) -> bool {
-        match self {
-            Self::Astro(model) => {
-                model.snippet_at_offset(snippet_offset).is_some()
-                    && model
-                        .reference_at(range + snippet_offset)
-                        .is_some_and(|reference| reference.resolution() == Resolution::Unresolved)
-            }
-        }
-    }
-
-    /// Returns whether the snippet's Astro scope declares `name`, or may
-    /// declare it because the scope is open.
-    fn contains_binding(&self, snippet_offset: TextSize, name: &str) -> bool {
-        match self {
-            Self::Astro(model) => {
-                astro_contains_binding(model.snippet_at_offset(snippet_offset).as_ref(), name)
-            }
-        }
-    }
-
-    /// Returns how code outside the snippet uses the declaration of `binding`.
-    ///
-    /// Returns `None` when the model has no snippet or Astro scope at
-    /// `snippet_offset`. In an open scope, every kind of use is reported
-    /// because an unlisted declaration may be used.
-    fn binding_usage(
-        &self,
-        snippet_offset: TextSize,
-        binding: &JsSyntaxToken,
-    ) -> Option<EmbeddedBindingUsage> {
-        match self {
-            Self::Astro(model) => {
-                let snippet = model.snippet_at_offset(snippet_offset)?;
-                let scope = snippet.scope()?;
-                if [Namespace::Value, Namespace::Type, Namespace::Namespace]
-                    .into_iter()
-                    .any(|namespace| scope.is_open(namespace))
-                {
-                    return Some(EmbeddedBindingUsage {
-                        any: true,
-                        read: true,
-                        write: true,
-                        writes_known: false,
-                        value: true,
-                        ty: true,
-                    });
-                }
-                let Some(symbol) = astro_symbol(Some(&snippet), binding, snippet_offset) else {
-                    return Some(EmbeddedBindingUsage {
-                        writes_known: true,
-                        ..EmbeddedBindingUsage::default()
-                    });
-                };
-                let mut usage = EmbeddedBindingUsage {
-                    writes_known: true,
-                    ..EmbeddedBindingUsage::default()
-                };
-                for reference in symbol
-                    .uses()
-                    .filter(|reference| reference.is_outside(&snippet))
-                {
-                    usage.any = true;
-                    usage.read |= reference.access() != Access::Write;
-                    usage.write |= matches!(reference.access(), Access::Write | Access::Mutate);
-                    if reference.access() == Access::Type {
-                        usage.ty = true;
-                    } else {
-                        usage.value = true;
-                    }
-                }
-                Some(usage)
-            }
-        }
-    }
-
-    fn contains_binding_declaration(&self, _binding: &JsSyntaxToken) -> bool {
-        match self {
-            Self::Astro(_) => false,
-        }
-    }
-
-    /// Returns whether code outside the snippet uses the declaration of
-    /// `binding`, or `true` when the usage is unknown, as described for
-    /// [`Self::binding_usage`].
-    fn is_binding_used(&self, snippet_offset: TextSize, binding: &JsSyntaxToken) -> bool {
-        self.binding_usage(snippet_offset, binding)
-            .is_none_or(EmbeddedBindingUsage::any)
-    }
-
-    /// Returns whether code outside the snippet reads the declaration of
-    /// `binding`, or `true` when the usage is unknown, as described for
-    /// [`Self::binding_usage`].
-    fn is_binding_read(&self, snippet_offset: TextSize, binding: &JsSyntaxToken) -> bool {
-        self.binding_usage(snippet_offset, binding)
-            .is_none_or(EmbeddedBindingUsage::is_read)
-    }
-
-    /// Returns whether code outside the snippet uses `name` from one of
-    /// `namespaces`.
-    fn is_used_in(&self, snippet_offset: TextSize, namespaces: &[Namespace], name: &str) -> bool {
-        match self {
-            Self::Astro(model) => model
-                .snippet_at_offset(snippet_offset)
-                .is_some_and(|snippet| snippet.is_used(namespaces, &unescape_js_identifier(name))),
-        }
-    }
-
-    fn is_svelte_store_used(&self, _snippet_offset: TextSize, _name: &str) -> bool {
-        match self {
-            Self::Astro(_) => false,
-        }
-    }
-
-    fn is_vue_directive_used(&self, _snippet_offset: TextSize, _name: &str) -> bool {
-        match self {
-            Self::Astro(_) => false,
-        }
-    }
-}
-
 impl EmbeddedService {
+    pub(crate) fn empty() -> Self {
+        Self {
+            source: EmbeddedSource::Empty,
+            framework_model: FrameworkModel::default(),
+            snippet_offset: TextSize::default(),
+            semantic_model: None,
+        }
+    }
+
     /// Creates the service for a source whose host document in `db` is
     /// `document`. Without a document, the service finds no embedded content.
     ///
     /// Pass `true` for `tree_is_edited` when the analyzed tree was edited
     /// after `document` was parsed. The framework model of `document` then no
-    /// longer describes the tree, and the service answers as described for
-    /// [`FrameworkModel::Outdated`].
+    /// longer describes the tree, so the service does not query its stale
+    /// ranges.
     pub(crate) fn new_with_globals(
         db: Rc<dyn LanguageDb>,
         document: Option<Source>,
@@ -260,30 +74,45 @@ impl EmbeddedService {
         tree_is_edited: bool,
         globals: &[Box<str>],
     ) -> Self {
-        let astro_document = document.filter(|document| {
-            matches!(
-                db.source_from_index(document.document_source_index(db.as_ref())),
-                Some(DocumentFileSource::Html(html)) if html.is_astro()
-            )
-        });
-        let framework_model = astro_document.map(|document| {
-            if tree_is_edited {
-                FrameworkModel::Outdated
+        let framework_document = document.and_then(|document| {
+            let DocumentFileSource::Html(html) =
+                db.source_from_index(document.document_source_index(db.as_ref()))?
+            else {
+                return None;
+            };
+            if html.is_astro() {
+                Some((document, true))
+            } else if html.is_vue() {
+                Some((document, false))
             } else {
-                FrameworkModel::Current(EmbeddedSemanticModel::Astro(
-                    astro_model_from_source_with_options(
-                        db.as_ref(),
-                        document,
-                        AstroSemanticModelOptions {
-                            globals: globals.to_vec(),
-                        },
-                    ),
-                ))
+                None
             }
         });
+        let framework_model = match framework_document {
+            Some((_, is_astro)) if tree_is_edited => FrameworkModel::outdated(if is_astro {
+                FrameworkKind::Astro
+            } else {
+                FrameworkKind::Vue
+            }),
+            Some((document, true)) => FrameworkModel::current(
+                FrameworkSemanticModel::Astro(astro_model_from_source_with_options(
+                    db.as_ref(),
+                    document,
+                    AstroSemanticModelOptions {
+                        globals: globals.to_vec(),
+                    },
+                )),
+                snippet_offset,
+            ),
+            Some((document, false)) => FrameworkModel::current(
+                FrameworkSemanticModel::Vue(vue_model_from_source(db.as_ref(), document).clone()),
+                snippet_offset,
+            ),
+            None => FrameworkModel::default(),
+        };
         let source = match document {
             Some(document)
-                if astro_document.is_some() || has_embedded_content(db.as_ref(), document) =>
+                if framework_document.is_some() || has_embedded_content(db.as_ref(), document) =>
             {
                 EmbeddedSource::Workspace { db, document }
             }
@@ -293,6 +122,7 @@ impl EmbeddedService {
             source,
             framework_model,
             snippet_offset,
+            semantic_model: None,
         }
     }
 
@@ -301,173 +131,371 @@ impl EmbeddedService {
     ///
     /// Pass `true` for `tree_is_edited` when the analyzed tree was edited
     /// after `data` was collected. The framework model in `data` then no
-    /// longer describes the tree, and the service answers as described for
-    /// [`FrameworkModel::Outdated`].
+    /// longer describes the tree, so the service does not query its stale
+    /// ranges.
     pub(crate) fn from_data(
         data: Arc<EmbeddedData>,
         snippet_offset: TextSize,
         tree_is_edited: bool,
     ) -> Self {
-        let framework_model = data.astro_model().map(|model| {
-            if tree_is_edited {
-                FrameworkModel::Outdated
-            } else {
-                FrameworkModel::Current(EmbeddedSemanticModel::Astro(model.clone()))
+        let framework_model = match data.framework_model() {
+            Some(FrameworkSemanticModel::Astro(_)) if tree_is_edited => {
+                FrameworkModel::outdated(FrameworkKind::Astro)
             }
-        });
+            Some(FrameworkSemanticModel::Vue(_)) if tree_is_edited => {
+                FrameworkModel::outdated(FrameworkKind::Vue)
+            }
+            Some(model) => FrameworkModel::current(model.clone(), snippet_offset),
+            None => FrameworkModel::default(),
+        };
         Self {
             source: EmbeddedSource::Interned(data),
             framework_model,
             snippet_offset,
+            semantic_model: None,
+        }
+    }
+
+    pub(crate) fn prepare_analyzed_vue_model(
+        &mut self,
+        tree: AnalyzedTree<'_, JsLanguage>,
+        semantic_model: Option<&SemanticModel>,
+        source_type: JsFileSource,
+    ) {
+        if self.framework_model.has_analyzed_view() {
+            return;
+        }
+        let model = self
+            .framework_model
+            .vue_embedded_model()
+            .cloned()
+            .unwrap_or_else(|| {
+                let model = semantic_model
+                    .map_or_else(VueSemanticModel::default, |semantic_model| {
+                        component_model(tree.root(), semantic_model, source_type)
+                    });
+                VueModelForTree::standalone(model)
+            });
+        self.framework_model.prepare_analyzed_view(&model, tree);
+    }
+
+    pub(crate) fn model(&self) -> &SemanticModel {
+        self.semantic_model
+            .as_ref()
+            .expect("the JavaScript semantic model should be available to Vue rules")
+    }
+
+    pub(crate) fn vue_model(&self) -> &AnalyzedVueModel<JsLanguage> {
+        self.analyzed_vue_model()
+            .expect("the analyzed Vue model should be available to Vue rules")
+    }
+
+    pub(crate) fn snippet(&self) -> Option<VueSnippet> {
+        self.vue_model().snippet()
+    }
+
+    pub(crate) fn analyzed_vue_model(&self) -> Option<&AnalyzedVueModel<JsLanguage>> {
+        self.framework_model.analyzed_view()
+    }
+
+    fn has_unmatched_framework_selection(&self) -> bool {
+        self.framework_model.embedded_model_describes_tree() == Some(false)
+    }
+
+    fn source_contains_binding(&self, binding: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => get_binding_by_name(
+                db.as_ref(),
+                InternedBindingTokenText::new(db.as_ref(), *document, binding),
+            )
+            .is_some(),
+            EmbeddedSource::Interned(data) => data.contains_binding(binding.text()),
+        }
+    }
+
+    fn source_contains_binding_text(&self, binding: &str) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => get_binding_by_text(
+                db.as_ref(),
+                InternedBindingText::new(db.as_ref(), *document, binding.to_string()),
+            )
+            .is_some(),
+            EmbeddedSource::Interned(data) => data.contains_binding(binding),
+        }
+    }
+
+    fn source_is_used_as_value(&self, identifier: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => is_value_reference_used(
+                db.as_ref(),
+                InternedReference::new(db.as_ref(), *document, identifier),
+            ),
+            EmbeddedSource::Interned(data) => data.is_used_as_value(identifier.text()),
+        }
+    }
+
+    fn source_is_used_as_type(&self, identifier: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => is_type_reference_used(
+                db.as_ref(),
+                InternedReference::new(db.as_ref(), *document, identifier),
+            ),
+            EmbeddedSource::Interned(data) => data.is_used_as_type(identifier.text()),
+        }
+    }
+
+    #[cfg(test)]
+    fn source_is_used(&self, identifier: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => is_reference_used(
+                db.as_ref(),
+                InternedReference::new(db.as_ref(), *document, identifier),
+            ),
+            EmbeddedSource::Interned(data) => data.is_used(identifier.text()),
+        }
+    }
+
+    fn source_binding_usage(&self, binding: &JsSyntaxToken) -> BindingUsage {
+        let name = binding.token_text_trimmed();
+        let value = self.source_is_used_as_value(name.clone());
+        let ty = self.source_is_used_as_type(name);
+        BindingUsage::from_name_uses(value, ty)
+    }
+
+    fn source_is_svelte_store_used(&self, identifier: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => is_svelte_store_reference_used(
+                db.as_ref(),
+                InternedReference::new(db.as_ref(), *document, identifier),
+            ),
+            EmbeddedSource::Interned(data) => data.is_svelte_store_used(identifier.text()),
+        }
+    }
+
+    fn source_is_vue_directive_used(&self, identifier: TokenText) -> bool {
+        match &self.source {
+            EmbeddedSource::Empty => false,
+            EmbeddedSource::Workspace { db, document } => is_vue_directive_reference_used(
+                db.as_ref(),
+                InternedReference::new(db.as_ref(), *document, identifier),
+            ),
+            EmbeddedSource::Interned(data) => data.is_vue_directive_used(identifier.text()),
         }
     }
 
     pub(crate) fn is_known_unresolved_reference(&self, range: TextRange) -> Option<bool> {
-        match self.framework_model.as_ref()? {
-            FrameworkModel::Current(model) => {
-                Some(model.is_known_unresolved_reference(self.snippet_offset, range))
-            }
-            FrameworkModel::Outdated => Some(false),
+        if self.framework_model.is_outdated() {
+            None
+        } else {
+            self.framework_model
+                .embedded_model()?
+                .is_known_unresolved_reference(range)
         }
+    }
+
+    /// Returns whether framework semantics may resolve an otherwise unresolved
+    /// JavaScript reference.
+    pub(crate) fn may_resolve_reference(
+        &self,
+        range: TextRange,
+        binding: TokenText,
+        alternate_binding: Option<&str>,
+    ) -> bool {
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        let unresolved = self.is_known_unresolved_reference(range);
+        if unresolved == Some(false) {
+            return true;
+        }
+        (unresolved.is_none() || self.framework_model.uses_source_supplement())
+            && (self.contains_binding(binding)
+                || alternate_binding.is_some_and(|name| self.contains_binding_text(name)))
     }
 
     pub(crate) fn contains_binding_declaration(&self, binding: &JsSyntaxToken) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => model.contains_binding_declaration(binding),
-            Some(FrameworkModel::Outdated) => true,
-            None => self.contains_binding(binding.token_text_trimmed()),
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            let native = self
+                .framework_model
+                .vue_embedded_model()
+                .is_some_and(|model| {
+                    model.contains_binding_declaration(Binding::new(
+                        binding.text_trimmed(),
+                        binding.text_trimmed_range(),
+                    ))
+                });
+            native
+                || (self.framework_model.uses_source_supplement()
+                    && self.source_contains_binding(binding.token_text_trimmed()))
+        } else if self.framework_model.is_outdated() {
+            if self.framework_model.uses_source_supplement() {
+                self.source_contains_binding(binding.token_text_trimmed())
+            } else {
+                true
+            }
+        } else {
+            self.source_contains_binding(binding.token_text_trimmed())
         }
     }
 
-    pub(crate) fn binding_usage(&self, binding: &JsSyntaxToken) -> Option<EmbeddedBindingUsage> {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.binding_usage(self.snippet_offset, binding)
+    pub(crate) fn binding_usage(&self, binding: &JsSyntaxToken) -> Option<BindingUsage> {
+        if self.has_unmatched_framework_selection() {
+            return None;
+        }
+        if self.framework_model.is_current() {
+            let model_usage = self.framework_model.embedded_model().and_then(|model| {
+                model.binding_usage(Binding::new(
+                    binding.text_trimmed(),
+                    binding.text_trimmed_range(),
+                ))
+            });
+            if !self.framework_model.uses_source_supplement() {
+                return model_usage;
             }
-            Some(FrameworkModel::Outdated) => None,
-            None => {
-                let name = binding.token_text_trimmed();
-                let value = self.is_used_as_value(name.clone());
-                let ty = self.is_used_as_type(name);
-                Some(EmbeddedBindingUsage {
-                    any: value || ty,
-                    read: value || ty,
-                    value,
-                    ty,
-                    ..EmbeddedBindingUsage::default()
-                })
+            let source_usage = self.source_binding_usage(binding);
+            return model_usage.map(|mut usage| {
+                usage.merge_name_usage(source_usage);
+                usage
+            });
+        }
+        if self.framework_model.is_outdated() {
+            return self
+                .framework_model
+                .uses_source_supplement()
+                .then(|| self.source_binding_usage(binding));
+        }
+        Some(self.source_binding_usage(binding))
+    }
+
+    pub(crate) fn binding_usage_for_const(
+        &self,
+        binding: &JsSyntaxToken,
+        source_type: JsFileSource,
+    ) -> Option<BindingUsage> {
+        if matches!(
+            source_type.as_embedding_kind(),
+            JsEmbeddingKind::Astro {
+                frontmatter: true,
+                ..
             }
+        ) {
+            self.binding_usage(binding)
+        } else if source_type.is_embedded_source() {
+            None
+        } else {
+            Some(BindingUsage::new_known())
         }
     }
 
     pub(crate) fn is_binding_used(&self, binding: &JsSyntaxToken) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.is_binding_used(self.snippet_offset, binding)
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => self.is_used(binding.token_text_trimmed()),
+        if self.framework_model.is_outdated() && !self.framework_model.uses_source_supplement() {
+            true
+        } else {
+            self.binding_usage(binding).is_none_or(BindingUsage::any)
         }
     }
 
     pub(crate) fn is_binding_read(&self, binding: &JsSyntaxToken) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.is_binding_read(self.snippet_offset, binding)
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => self.is_used(binding.token_text_trimmed()),
+        if self.framework_model.is_outdated() && !self.framework_model.uses_source_supplement() {
+            true
+        } else {
+            self.binding_usage(binding)
+                .is_none_or(BindingUsage::is_read)
         }
     }
 
     pub(crate) fn contains_binding(&self, binding: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.contains_binding(self.snippet_offset, binding.text())
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => get_binding_by_name(
-                    db.as_ref(),
-                    InternedBindingTokenText::new(db.as_ref(), *document, binding),
-                )
-                .is_some(),
-                EmbeddedSource::Interned(data) => data.contains_binding(binding.text()),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model
+                .embedded_model()
+                .is_some_and(|model| model.contains_binding(binding.text()))
+                || (self.framework_model.uses_source_supplement()
+                    && self.source_contains_binding(binding))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement() || self.source_contains_binding(binding)
+        } else {
+            self.source_contains_binding(binding)
         }
     }
 
     pub(crate) fn contains_binding_text(&self, binding: &str) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.contains_binding(self.snippet_offset, binding)
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => get_binding_by_text(
-                    db.as_ref(),
-                    InternedBindingText::new(db.as_ref(), *document, binding.to_string()),
-                )
-                .is_some(),
-                EmbeddedSource::Interned(data) => data.contains_binding(binding),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model
+                .embedded_model()
+                .is_some_and(|model| model.contains_binding(binding))
+                || (self.framework_model.uses_source_supplement()
+                    && self.source_contains_binding_text(binding))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement()
+                || self.source_contains_binding_text(binding)
+        } else {
+            self.source_contains_binding_text(binding)
         }
     }
 
     pub(crate) fn is_used_as_value(&self, identifier: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.is_used_in(self.snippet_offset, &[Namespace::Value], identifier.text())
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => is_value_reference_used(
-                    db.as_ref(),
-                    InternedReference::new(db.as_ref(), *document, identifier),
-                ),
-                EmbeddedSource::Interned(data) => data.is_used_as_value(identifier.text()),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model.embedded_model().is_some_and(|model| {
+                model.is_binding_used(identifier.text(), BindingUsageKind::Value)
+            }) || (self.framework_model.uses_source_supplement()
+                && self.source_is_used_as_value(identifier))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement()
+                || self.source_is_used_as_value(identifier)
+        } else {
+            self.source_is_used_as_value(identifier)
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn is_used_as_type(&self, identifier: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => model.is_used_in(
-                self.snippet_offset,
-                &[Namespace::Type, Namespace::Namespace],
-                identifier.text(),
-            ),
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => is_type_reference_used(
-                    db.as_ref(),
-                    InternedReference::new(db.as_ref(), *document, identifier),
-                ),
-                EmbeddedSource::Interned(data) => data.is_used_as_type(identifier.text()),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model.embedded_model().is_some_and(|model| {
+                model.is_binding_used(identifier.text(), BindingUsageKind::Type)
+            }) || (self.framework_model.uses_source_supplement()
+                && self.source_is_used_as_type(identifier))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement()
+                || self.source_is_used_as_type(identifier)
+        } else {
+            self.source_is_used_as_type(identifier)
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn is_used(&self, identifier: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => model.is_used_in(
-                self.snippet_offset,
-                &[Namespace::Value, Namespace::Type, Namespace::Namespace],
-                identifier.text(),
-            ),
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => is_reference_used(
-                    db.as_ref(),
-                    InternedReference::new(db.as_ref(), *document, identifier),
-                ),
-                EmbeddedSource::Interned(data) => data.is_used(identifier.text()),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model.embedded_model().is_some_and(|model| {
+                model.is_binding_used(identifier.text(), BindingUsageKind::Any)
+            }) || (self.framework_model.uses_source_supplement() && self.source_is_used(identifier))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement() || self.source_is_used(identifier)
+        } else {
+            self.source_is_used(identifier)
         }
     }
 
@@ -475,19 +503,13 @@ impl EmbeddedService {
     ///
     /// See also: https://svelte.dev/docs/svelte/stores
     pub(crate) fn is_svelte_store_used(&self, identifier: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.is_svelte_store_used(self.snippet_offset, identifier.text())
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => is_svelte_store_reference_used(
-                    db.as_ref(),
-                    InternedReference::new(db.as_ref(), *document, identifier),
-                ),
-                EmbeddedSource::Interned(data) => data.is_svelte_store_used(identifier.text()),
-            },
+        if self.framework_model.is_current() {
+            false
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement()
+                || self.source_is_svelte_store_used(identifier)
+        } else {
+            self.source_is_svelte_store_used(identifier)
         }
     }
 
@@ -497,19 +519,20 @@ impl EmbeddedService {
     ///
     /// See also: https://vuejs.org/guide/reusability/custom-directives.html
     pub(crate) fn is_vue_directive_used(&self, identifier: TokenText) -> bool {
-        match &self.framework_model {
-            Some(FrameworkModel::Current(model)) => {
-                model.is_vue_directive_used(self.snippet_offset, identifier.text())
-            }
-            Some(FrameworkModel::Outdated) => true,
-            None => match &self.source {
-                EmbeddedSource::Empty => false,
-                EmbeddedSource::Workspace { db, document } => is_vue_directive_reference_used(
-                    db.as_ref(),
-                    InternedReference::new(db.as_ref(), *document, identifier),
-                ),
-                EmbeddedSource::Interned(data) => data.is_vue_directive_used(identifier.text()),
-            },
+        if self.has_unmatched_framework_selection() {
+            return true;
+        }
+        if self.framework_model.is_current() {
+            self.framework_model
+                .vue_embedded_model()
+                .is_some_and(|model| model.is_vue_directive_used(identifier.text()))
+                || (self.framework_model.uses_source_supplement()
+                    && self.source_is_vue_directive_used(identifier))
+        } else if self.framework_model.is_outdated() {
+            !self.framework_model.uses_source_supplement()
+                || self.source_is_vue_directive_used(identifier)
+        } else {
+            self.source_is_vue_directive_used(identifier)
         }
     }
 
@@ -543,11 +566,27 @@ impl FromServices for EmbeddedService {
         _rule_metadata: &RuleMetadata,
         services: &ServiceBag,
     ) -> biome_diagnostics::Result<Self, ServicesDiagnostic> {
-        let service: &Self = services
+        let mut service = services
+            .get_service::<Self>()
+            .cloned()
+            .unwrap_or_else(Self::empty);
+        let semantic_model: &SemanticModel = services
             .get_service()
-            .ok_or_else(|| ServicesDiagnostic::new(rule_key.rule_name(), &["EmbeddedService"]))?;
+            .ok_or_else(|| ServicesDiagnostic::new(rule_key.rule_name(), &["SemanticModel"]))?;
+        if service.analyzed_vue_model().is_none() {
+            return Err(ServicesDiagnostic::new(
+                rule_key.rule_name(),
+                &["AnalyzedVueModel"],
+            ));
+        }
+        service.semantic_model = Some(semantic_model.clone());
+        Ok(service)
+    }
+}
 
-        Ok(service.clone())
+impl Phase for EmbeddedService {
+    fn phase() -> Phases {
+        Phases::Semantic
     }
 }
 
@@ -854,8 +893,8 @@ interface Props {}"#;
         let expression =
             EmbeddedService::new_with_globals(db, Some(document), expression_offset, false, &[]);
 
-        let Some(FrameworkModel::Current(EmbeddedSemanticModel::Astro(model))) =
-            &frontmatter.framework_model
+        let Some(FrameworkSemanticModel::Astro(model)) =
+            frontmatter.framework_model.current_model()
         else {
             panic!("expected Astro semantics");
         };
@@ -863,7 +902,7 @@ interface Props {}"#;
         let title = snippet
             .scope()
             .unwrap()
-            .lookup(Namespace::Value, "title")
+            .lookup(biome_astro_semantic::Namespace::Value, "title")
             .unwrap();
         assert_eq!(
             title.host_range(),
@@ -934,16 +973,19 @@ interface Props {}"#;
                 EmbeddedSnippet::new(
                     &frontmatter,
                     frontmatter_range,
+                    frontmatter_offset,
                     DocumentFileSource::Js(JsFileSource::astro()),
                 ),
                 EmbeddedSnippet::new(
                     &used_expression,
                     used_range,
+                    used_offset,
                     DocumentFileSource::Js(expression_source),
                 ),
                 EmbeddedSnippet::new(
                     &missing_expression,
                     missing_range,
+                    missing_offset,
                     DocumentFileSource::Js(expression_source),
                 ),
             ],
@@ -985,7 +1027,7 @@ interface Props {}"#;
         let stale_missing_service = EmbeddedService::from_data(data.clone(), missing_offset, true);
         assert_eq!(
             stale_missing_service.is_known_unresolved_reference(missing_token.text_trimmed_range()),
-            Some(false)
+            None
         );
         assert!(stale_missing_service.contains_binding(token_text(MISSING)));
         assert!(stale_missing_service.is_used_as_value(token_text(MISSING)));
@@ -1023,5 +1065,126 @@ interface Props {}"#;
         let stale_service = EmbeddedService::from_data(data, frontmatter_offset, true);
         assert!(stale_service.binding_usage(&stale_used).is_none());
         assert!(stale_service.is_binding_read(&stale_used));
+    }
+
+    #[test]
+    fn interned_vue_model_answers_cross_snippet_queries() {
+        const SCRIPT: &str = r#"import { User } from "./types";
+const value = 1;
+const vFocus = {};
+const unused = 0;"#;
+        const EXPRESSION: &str = "value as User";
+        const MISSING: &str = "missing";
+        let source = format!(
+            "<script setup lang=\"ts\">{SCRIPT}</script><template><div v-focus>{{{{ {EXPRESSION} }}}}{{{{ {MISSING} }}}}</div></template>"
+        );
+        let script_offset = TextSize::from(source.find(SCRIPT).unwrap() as u32);
+        let expression_offset = TextSize::from(source.find(EXPRESSION).unwrap() as u32);
+        let missing_offset = TextSize::from(source.find(MISSING).unwrap() as u32);
+        let script_range = TextRange::at(script_offset, TextSize::of(SCRIPT));
+        let expression_range = TextRange::at(expression_offset, TextSize::of(EXPRESSION));
+        let missing_range = TextRange::at(missing_offset, TextSize::of(MISSING));
+        let setup_source =
+            JsFileSource::ts().with_embedding_kind(*JsFileSource::vue_setup().as_embedding_kind());
+        let expression_source = JsFileSource::ts().with_embedding_kind(JsEmbeddingKind::Vue {
+            setup: false,
+            is_source: false,
+            event_handler: false,
+            allow_statements: false,
+            slot_props: false,
+            generics_list: false,
+            is_class_attribute: false,
+        });
+
+        let host: AnyParse =
+            parse_html(&source, HtmlParserOptions::from(&HtmlFileSource::vue())).into();
+        let script: AnyParse = parse_js_with_offset(
+            SCRIPT,
+            script_offset,
+            setup_source,
+            JsParserOptions::default(),
+        )
+        .into();
+        let expression: AnyParse = parse_js_with_offset(
+            EXPRESSION,
+            expression_offset,
+            expression_source,
+            JsParserOptions::default(),
+        )
+        .into();
+        let missing: AnyParse = parse_js_with_offset(
+            MISSING,
+            missing_offset,
+            expression_source,
+            JsParserOptions::default(),
+        )
+        .into();
+        let data = Arc::new(collect_embedded_data(
+            DocumentFileSource::Html(HtmlFileSource::vue()),
+            &host,
+            vec![
+                EmbeddedSnippet::new(
+                    &script,
+                    script_range,
+                    script_offset,
+                    DocumentFileSource::Js(setup_source),
+                ),
+                EmbeddedSnippet::new(
+                    &expression,
+                    expression_range,
+                    expression_offset,
+                    DocumentFileSource::Js(expression_source),
+                ),
+                EmbeddedSnippet::new(
+                    &missing,
+                    missing_range,
+                    missing_offset,
+                    DocumentFileSource::Js(expression_source),
+                ),
+            ],
+        ));
+        let service = EmbeddedService::from_data(data.clone(), script_offset, false);
+        assert!(service.analyzed_vue_model().is_none());
+        let root: AnyJsRoot = parse(SCRIPT, setup_source, JsParserOptions::default()).tree();
+        let binding = |name| {
+            root.syntax()
+                .descendants_tokens(Direction::Next)
+                .find(|token| token.text_trimmed() == name)
+                .unwrap()
+        };
+
+        let user = service.binding_usage(&binding("User")).unwrap();
+        assert!(user.any());
+        assert!(user.is_read());
+        assert!(!user.is_used_as_value());
+        assert!(user.is_used_as_type());
+
+        let value = service.binding_usage(&binding("value")).unwrap();
+        assert!(value.any());
+        assert!(value.is_used_as_value());
+        assert!(!value.is_used_as_type());
+        assert!(service.analyzed_vue_model().is_none());
+
+        let directive = binding("vFocus");
+        assert!(service.is_binding_used(&directive));
+        assert!(service.is_vue_directive_used(directive.token_text_trimmed()));
+
+        let stale_script_service = EmbeddedService::from_data(data.clone(), script_offset, true);
+        assert!(stale_script_service.is_binding_used(&binding("value")));
+        assert!(!stale_script_service.is_binding_used(&binding("unused")));
+
+        let missing_root: AnyJsRoot =
+            parse(MISSING, expression_source, JsParserOptions::default()).tree();
+        let missing_token = missing_root.syntax().first_token().unwrap();
+        let missing_service = EmbeddedService::from_data(data.clone(), missing_offset, false);
+        assert_eq!(
+            missing_service.is_known_unresolved_reference(missing_token.text_trimmed_range()),
+            Some(true)
+        );
+        let stale_service = EmbeddedService::from_data(data, missing_offset, true);
+        assert_eq!(
+            stale_service.is_known_unresolved_reference(missing_token.text_trimmed_range()),
+            None
+        );
     }
 }

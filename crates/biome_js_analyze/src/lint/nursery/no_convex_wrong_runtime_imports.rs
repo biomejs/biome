@@ -55,7 +55,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoConvexWrongRuntimeImports {
-        version: "next",
+        version: "2.6.10",
         name: "noConvexWrongRuntimeImports",
         language: "js",
         sources: &[RuleSource::EslintConvex("import-wrong-runtime").inspired()],

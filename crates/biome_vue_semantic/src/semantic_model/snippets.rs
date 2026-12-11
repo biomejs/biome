@@ -44,16 +44,14 @@ pub(crate) fn collect_snippets(
     // snippets in.
     let mut order: Vec<usize> = (0..snippets.len()).collect();
     order.sort_by_key(|index| snippets[*index].content_range.start());
-    let mut ids = vec![SnippetId::new(0); snippets.len()];
+    let mut ids = vec![None; snippets.len()];
 
-    for (row, index) in order.into_iter().enumerate() {
+    for index in order {
         let snippet = &snippets[index];
-        let id = SnippetId::new(row);
-        ids[index] = id;
         let host = find_host(builder, layout, snippet.content_range);
         let first_operand = builder.data.operands.len() as u32;
         let root = root_shape(builder, snippet, host);
-        builder.data.snippets.push(SnippetData {
+        let id = builder.data.snippets.push(SnippetData {
             range: snippet.content_range,
             offset: snippet.content_offset,
             host,
@@ -64,6 +62,7 @@ pub(crate) fn collect_snippets(
             has_comments: has_comments(snippet.root.syntax()),
             name_scope: None,
         });
+        ids[index] = Some(id);
 
         match host {
             SnippetHost::Script(block) => {
@@ -93,16 +92,18 @@ pub(crate) fn collect_snippets(
             builder.data.chains[chain.index()].branches[*branch].condition = Some(snippet);
         }
     }
-    ids
+    ids.into_iter()
+        .map(|id| id.expect("every snippet must receive an id"))
+        .collect()
 }
 
 /// Finds what holds the snippet whose text is at `range`.
 fn find_host(builder: &ModelBuilder, layout: &Layout, range: TextRange) -> SnippetHost {
-    for (index, block) in builder.data.blocks.iter().enumerate() {
+    for (id, block) in builder.data.blocks.iter_enumerated() {
         if block.content.contains_range(range) {
             match block.kind {
-                BlockKind::Script => return SnippetHost::Script(BlockId::new(index)),
-                BlockKind::Style => return SnippetHost::StyleVBind(BlockId::new(index)),
+                BlockKind::Script => return SnippetHost::Script(id),
+                BlockKind::Style => return SnippetHost::StyleVBind(id),
                 _ => {}
             }
         }
@@ -119,7 +120,7 @@ fn find_host(builder: &ModelBuilder, layout: &Layout, range: TextRange) -> Snipp
             .is_some_and(|value| value.contains_range(range))
             || (range.is_empty() && attr.range.contains_range(range))
         {
-            let id = AttrId::new(index);
+            let id = attrs.id(index);
             return match &attr.name {
                 AttrName::Directive {
                     kind: DirectiveKind::For,
@@ -149,7 +150,7 @@ fn find_host(builder: &ModelBuilder, layout: &Layout, range: TextRange) -> Snipp
         .elements
         .iter()
         .rposition(|element| element.range.contains_range(range))
-        .map(ElementId::new);
+        .map(|index| builder.data.elements.id(index));
     match element {
         Some(_) => SnippetHost::Interpolation(element),
         None => SnippetHost::Unknown,

@@ -69,7 +69,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoMixedReturns {
-        version: "next",
+        version: "2.6.10",
         name: "noMixedReturns",
         language: "js",
         sources: &[

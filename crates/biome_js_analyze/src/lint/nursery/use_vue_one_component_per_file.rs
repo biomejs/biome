@@ -1,4 +1,4 @@
-use crate::services::vue::{VueComponent, VueSemanticService};
+use crate::services::vue::VueComponent;
 use biome_analyze::{
     Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -94,8 +94,8 @@ impl Rule for UseVueOneComponentPerFile {
         if !is_counted(component) || is_main_component(component) {
             return None;
         }
-        let model = ctx.get_service::<VueSemanticService>()?.model();
-        let count = model
+        let count = ctx
+            .vue_model()
             .components()
             .filter(is_counted)
             .take(2)

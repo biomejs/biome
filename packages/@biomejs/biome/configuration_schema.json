@@ -7815,6 +7815,23 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnknownAtRuleDescriptorConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnknownAtRuleDescriptorOptions" }
+			]
+		},
+		"NoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"properties": {
+				"allow": {
+					"description": "Descriptor names to allow in any at-rule (case-insensitive).",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoUnknownAtRulesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10756,6 +10773,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noUnknownAtRuleDescriptor": {
+					"description": "Disallow unknown descriptors in at-rules.\nSee https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnknownAtRuleDescriptorConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noUnmodifiedLoopCondition": {
 					"description": "Disallow loop conditions whose variables are never modified in the loop.\nSee https://biomejs.dev/linter/rules/no-unmodified-loop-condition",
 					"anyOf": [
@@ -13359,6 +13383,7 @@
 				"biomePlugin": { "$ref": "#/$defs/RuleDomainValue" },
 				"convex": { "$ref": "#/$defs/RuleDomainValue" },
 				"drizzle": { "$ref": "#/$defs/RuleDomainValue" },
+				"github": { "$ref": "#/$defs/RuleDomainValue" },
 				"next": { "$ref": "#/$defs/RuleDomainValue" },
 				"playwright": { "$ref": "#/$defs/RuleDomainValue" },
 				"project": { "$ref": "#/$defs/RuleDomainValue" },
@@ -17354,6 +17379,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUninvokedArrayCallbackOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnknownAtRuleDescriptorOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -24944,7 +24978,7 @@
 					"items": { "type": "string" }
 				},
 				"stylesheet": {
-					"description": "The CSS file that holds your Tailwind CSS configuration, such as\n`\"./src/app.css\"`. A relative path starts from the folder of the Biome\nconfiguration file.\n\nBiome reads the `@theme`, `@utility`, and `@custom-variant` rules in\nthis file and in the files it imports with `@import`, so that the\nTailwind rules know your theme values, utilities, and variants.\n\nTo read the file, Biome scans your project when a Tailwind rule is\nenabled. Setting this option also turns on `css.parser.tailwindDirectives`,\nunless you set that option yourself.",
+					"description": "The CSS file that holds your Tailwind CSS configuration, such as\n`\"./src/app.css\"`. A relative path starts from the folder of the Biome\nconfiguration file.\n\nBiome reads the `@theme`, `@utility`, and `@custom-variant` rules in\nthis file and in the files it imports with `@import`, so that the\nTailwind rules know your theme values, utilities, and variants.\n\nSetting this option also turns on `css.parser.tailwindDirectives`,\nunless you set that option yourself.",
 					"type": ["string", "null"]
 				},
 				"variantFunctions": {

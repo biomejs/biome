@@ -199,6 +199,31 @@ impl<'db> InferredType<'db> {
         .unwrap_or(false)
     }
 
+    /// Returns whether every variant is a string, a string literal, `null`, or
+    /// `undefined`, and at least one variant is a string or a string literal.
+    ///
+    /// Returns `false` when the result is inconclusive, as [`Self::is_all_string_like`] does.
+    pub fn is_all_string_like_or_nullish(self) -> bool {
+        let mut saw_string = false;
+        let all_match = self
+            .try_all_variants_match(|data| match data {
+                TypeData::Null | TypeData::Undefined => true,
+                TypeData::String => {
+                    saw_string = true;
+                    true
+                }
+                TypeData::Literal(literal)
+                    if matches!(literal.literal(self.db), Literal::String(_)) =>
+                {
+                    saw_string = true;
+                    true
+                }
+                _ => false,
+            })
+            .unwrap_or(false);
+        all_match && saw_string
+    }
+
     /// Returns whether every variant is `void` or `undefined`.
     ///
     /// Returns `None` when unresolved types, cycles, or the traversal limit

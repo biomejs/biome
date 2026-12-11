@@ -98,15 +98,11 @@ impl Rule for NoUndeclaredVariables {
             return None;
         }
 
-        if let Some(is_unresolved) =
-            embedded.is_known_unresolved_reference(token.text_trimmed_range())
-        {
-            if !is_unresolved {
-                return None;
-            }
-        } else if embedded.contains_binding(token_text)
-            || store_name.is_some_and(|store_name| embedded.contains_binding_text(store_name))
-        {
+        if embedded.may_resolve_reference(
+            token.text_trimmed_range(),
+            token_text,
+            store_name,
+        ) {
             return None;
         }
 

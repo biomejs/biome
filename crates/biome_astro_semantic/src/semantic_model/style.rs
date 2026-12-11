@@ -75,7 +75,7 @@ fn mark_unreadable_define_vars(builder: &mut ModelBuilder, host: &HtmlRoot, ids:
                         && !block.external
                         && block.range == element_range
                 })
-                .map(BlockId::new)
+                .map(|index| builder.data.blocks.id(index))
         {
             (value, block)
         } else {
