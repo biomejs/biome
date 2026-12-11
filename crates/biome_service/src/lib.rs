@@ -1,6 +1,7 @@
 #![deny(clippy::use_self)]
 
 pub mod configuration;
+pub mod connections;
 pub mod db;
 pub mod diagnostics;
 pub mod documentation;
@@ -28,6 +29,7 @@ use biome_console::Console;
 use biome_fs::OsFileSystem;
 use biome_resolver::FsWithResolverProxy;
 
+pub use connections::{ConnectionTracker, TrackedConnection};
 pub use diagnostics::{TransportError, WorkspaceError, extension_error};
 #[cfg(feature = "lang_js")]
 pub use file_handlers::JsFormatterSettings;
