@@ -1,14 +1,16 @@
+use crate::bullet_list::list_sibling_index;
 use crate::markdown::auxiliary::{
     indent_token::FormatMdIndentTokenOptions, thematic_break_char::FormatMdThematicBreakCharOptions,
 };
 use crate::prelude::*;
 use biome_formatter::write;
+use biome_markdown_syntax::list_ext::AnyListItem;
 use biome_markdown_syntax::thematic_break_ext::MdThematicBreakMarker;
-use biome_markdown_syntax::{AnyMdThematicBreakPart, MdBlockList, MdBullet, MdThematicBreakBlock};
+use biome_markdown_syntax::{AnyMdThematicBreakPart, MdThematicBreakBlock};
 use biome_rowan::AstNode;
 
-/// CommonMark thematic breaks require at least three marker characters.
-/// Prettier prints normalized thematic breaks with the minimum-width `---` form.
+/// CommonMark thematic breaks require at least three marker characters, so
+/// normalized breaks use exactly three.
 const CANONICAL_THEMATIC_BREAK_MARKER_COUNT: usize = 3;
 
 /// Whether a thematic break can be normalized by the formatter.
@@ -35,11 +37,7 @@ impl FormatNodeRule<MdThematicBreakBlock> for FormatMdThematicBreakBlock {
         ) {
             return node.parts().format().fmt(f);
         }
-        let replacement_marker = if is_first_block_in_dash_bullet(node)? {
-            MdThematicBreakMarker::Star
-        } else {
-            MdThematicBreakMarker::Hyphen
-        };
+        let replacement_marker = thematic_marker_candidate(node);
 
         let mut emitted_markers = 0;
         for part in node.parts().iter() {
@@ -103,22 +101,17 @@ fn thematic_break_normalization(
     Ok(ThematicBreakNormalization::Normalize)
 }
 
-fn is_first_block_in_dash_bullet(node: &MdThematicBreakBlock) -> FormatResult<bool> {
-    let Some(block_list) = node.syntax().parent().and_then(MdBlockList::cast) else {
-        return Ok(false);
-    };
-
-    let is_first_block = block_list
-        .iter()
-        .next()
-        .is_some_and(|block| block.syntax() == node.syntax());
-    if !is_first_block {
-        return Ok(false);
+/// Chooses the marker of a normalized thematic break:
+///
+/// - outside lists, it's `-`;
+/// - inside a list, it's the marker that the list's bullet doesn't use.
+fn thematic_marker_candidate(node: &MdThematicBreakBlock) -> MdThematicBreakMarker {
+    let list = node.syntax().ancestors().find_map(AnyListItem::cast);
+    match list {
+        // The list's bullets alternate between `-` and `*` by the same
+        // position, so the break never repeats the bullet of its item. A line
+        // like `- ---` would be a thematic break instead of a list item.
+        Some(list) if list_sibling_index(&list).is_multiple_of(2) => MdThematicBreakMarker::Star,
+        _ => MdThematicBreakMarker::Hyphen,
     }
-
-    let Some(bullet) = block_list.syntax().parent().and_then(MdBullet::cast) else {
-        return Ok(false);
-    };
-
-    Ok(bullet.prefix()?.list_marker()?.is_minus())
 }

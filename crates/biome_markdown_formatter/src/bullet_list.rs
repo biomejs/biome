@@ -17,7 +17,6 @@ use crate::{AsFormat, FormatNodeRule, MarkdownFormatter, prelude::format_suppres
 use biome_formatter::rowan::prelude::*;
 use biome_formatter::{Format, FormatOptions, FormatResult, format_args, write};
 use biome_markdown_syntax::list_ext::{AnyListItem, ListMarker, OrderedListDelimiter};
-use biome_markdown_syntax::thematic_break_ext::MdThematicBreakMarker;
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdCodeBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownLanguage,
     MdBlockList, MdBullet, MdBulletFields, MdBulletList, MdBulletListItem, MdContinuationIndent,
@@ -109,15 +108,8 @@ struct ListMarkerPlan {
 
 impl ListMarkerPlan {
     fn from_list(node: &MdBulletList, list_sibling_index: usize) -> Self {
-        let has_dash_thematic_break = node
-            .iter()
-            .any(|bullet| first_block_is_dash_thematic_break(&bullet.content()));
-
         Self {
-            unordered_marker: unordered_marker_for_list(
-                list_sibling_index,
-                has_dash_thematic_break,
-            ),
+            unordered_marker: unordered_marker_for_list(list_sibling_index),
             ordered_marker: OrderedMarkerPlan::from_list(node, list_sibling_index),
         }
     }
@@ -610,45 +602,17 @@ fn first_indented_code_post_marker_len(
     Ok(Some(1))
 }
 
-/// Returns true if the first block in `content` is a thematic break using `-`.
-fn first_block_is_dash_thematic_break(content: &MdBlockList) -> bool {
-    let Some(AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdThematicBreakBlock(block))) =
-        content.iter().next()
-    else {
-        return false;
-    };
-    block
-        .parts()
-        .into_iter()
-        .find_map(|p| p.as_md_thematic_break_char().cloned())
-        .is_some_and(|c| {
-            c.marker()
-                .is_ok_and(|marker| marker == MdThematicBreakMarker::Hyphen)
-        })
-}
-
 /// Chooses the marker for a single unordered list node.
 ///
 /// Adjacent unordered list nodes cannot always be printed with the same marker.
 /// If two parsed sibling lists are both printed with `-`, Markdown can parse
 /// them back as one loose list. Alternating between `-` and `*` keeps the
 /// boundary visible in the formatted text.
-///
-/// There is one safety rule: do not use `-` when one of the items starts with a
-/// thematic break made from dashes. Printing `- ---` is parsed as a thematic
-/// break, not as a list item that contains a thematic break. In that case, use
-/// `+` for even sibling lists and `*` for odd sibling lists, so the chosen marker
-/// still differs from adjacent unordered lists.
-fn unordered_marker_for_list(
-    list_sibling_index: usize,
-    has_dash_thematic_break: bool,
-) -> ListMarker {
-    if has_dash_thematic_break && list_sibling_index.is_multiple_of(2) {
-        ListMarker::Plus
-    } else if !list_sibling_index.is_multiple_of(2) {
-        ListMarker::Star
-    } else {
+fn unordered_marker_for_list(list_sibling_index: usize) -> ListMarker {
+    if list_sibling_index.is_multiple_of(2) {
         ListMarker::Minus
+    } else {
+        ListMarker::Star
     }
 }
 
@@ -713,7 +677,7 @@ fn has_git_diff_friendly_ordered_list(numbers: &[usize]) -> bool {
 /// keeps two parsed lists from becoming one parsed list after formatting.
 /// Newline and continuation-indent nodes are skipped because they are separators,
 /// not real content between the lists.
-fn list_sibling_index(node: &AnyListItem) -> usize {
+pub(crate) fn list_sibling_index(node: &AnyListItem) -> usize {
     let is_ordered = node.is_ordered();
     let mut index = 0;
 
