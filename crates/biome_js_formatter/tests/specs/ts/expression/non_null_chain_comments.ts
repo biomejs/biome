@@ -1,0 +1,11 @@
+foo!.bar() /* a */ /* b */ !.baz();
+foo.bar() /* a */ !.baz().qux();
+foo.bar() /* a */ !!.baz().qux();
+const x = foo.bar() /* a */ !.baz();
+call(foo.bar() /* a */ !.baz());
+foo.bar /* a */ !.baz().qux();
+foo.bar() /* a */ ![0].baz();
+someLongObjectName.someLongPropertyName() /* a comment */ !.anotherLongMethodName().more();
+foo /* a */ !.bar().baz().qux();
+this.foo /* a */ !.bar().baz().qux();
+foo() /* a */ !.bar().baz().qux();

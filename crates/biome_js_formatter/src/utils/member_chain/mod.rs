@@ -506,7 +506,8 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
     let mut has_seen_call_expression = false;
     let mut groups_builder = MemberChainGroupsBuilder::default();
 
-    for member in members {
+    let mut members = members.into_iter().peekable();
+    while let Some(member) = members.next() {
         let has_trailing_comments = comments.has_trailing_comments(member.syntax());
 
         match member {
@@ -549,8 +550,13 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
 
         // Close the group immediately if the node had any trailing comments to
         // ensure those are printed in a trailing position for the token they
-        // were originally commenting
-        if has_trailing_comments {
+        // were originally commenting. A `!` can't start a line, so it stays in the group.
+        if has_trailing_comments
+            && !matches!(
+                members.peek(),
+                Some(ChainMember::TsNonNullAssertionExpression { .. })
+            )
+        {
             groups_builder.close_group();
             has_seen_call_expression = false;
         }
