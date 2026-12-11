@@ -10,11 +10,14 @@ use std::sync::Arc;
 
 use biome_analyze::{
     AddVisitor, DiagnosticSignal, FromServices, Phase, Phases, QueryMatch, Queryable, RuleCategory,
-    RuleKey, RuleMetadata, ServiceBag, ServicesDiagnostic, SignalEntry, SignalRuleKey, Visitor,
-    VisitorContext, options::TailwindOptions,
+    RuleKey, RuleMetadata, ServiceBag, ServicesDiagnostic, SignalEntry, SignalRuleKey,
+    SuppressibleDiagnosticSignal, Visitor, VisitorContext, options::TailwindOptions,
 };
-use biome_console::markup;
-use biome_diagnostics::{Diagnostic, MessageAndDescription, panic::catch_unwind};
+use biome_console::{fmt::Formatter, markup};
+use biome_diagnostics::{
+    Category, Diagnostic, DiagnosticTags, Location, MessageAndDescription, Severity, Visit,
+    category, panic::catch_unwind,
+};
 use biome_html_syntax::HtmlAttribute;
 use biome_js_syntax::{
     AnyJsExpression, AnyJsLiteralExpression, JsArrayElementList, JsAssignmentExpression,
@@ -406,6 +409,47 @@ where
     }
 }
 
+#[derive(Clone, Debug)]
+struct TailwindParseDiagnostic(ParseDiagnostic);
+
+impl Diagnostic for TailwindParseDiagnostic {
+    fn category(&self) -> Option<&'static Category> {
+        Some(category!("syntax/tailwind/parse"))
+    }
+
+    fn severity(&self) -> Severity {
+        self.0.severity()
+    }
+
+    fn description(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.description(fmt)
+    }
+
+    fn message(&self, fmt: &mut Formatter<'_>) -> std::io::Result<()> {
+        self.0.message(fmt)
+    }
+
+    fn advices(&self, visitor: &mut dyn Visit) -> std::io::Result<()> {
+        self.0.advices(visitor)
+    }
+
+    fn verbose_advices(&self, visitor: &mut dyn Visit) -> std::io::Result<()> {
+        self.0.verbose_advices(visitor)
+    }
+
+    fn location(&self) -> Location<'_> {
+        self.0.location()
+    }
+
+    fn tags(&self) -> DiagnosticTags {
+        self.0.tags()
+    }
+
+    fn source(&self) -> Option<&dyn Diagnostic> {
+        self.0.source()
+    }
+}
+
 fn emit_parse_diagnostics<L: Language>(
     ctx: &mut VisitorContext<L>,
     class_string: &TailwindClassString,
@@ -426,7 +470,15 @@ fn emit_parse_diagnostics<L: Language>(
         let mut diagnostic = diagnostic.clone();
         diagnostic.set_location_offset(class_string.inner_range.start());
         ctx.push_signal(SignalEntry {
-            signal: Box::new(DiagnosticSignal::new(move || diagnostic.clone())),
+            signal: Box::new(SuppressibleDiagnosticSignal::new(
+                move || TailwindParseDiagnostic(diagnostic.clone()),
+                ("tailwind", "parse"),
+                RuleCategory::Syntax,
+                text_range,
+                ctx.root,
+                ctx.suppression_action,
+                ctx.options,
+            )),
             rule: SignalRuleKey::Rule(RuleKey::new("tailwind", "parse")),
             instances: Box::new([]),
             text_range,

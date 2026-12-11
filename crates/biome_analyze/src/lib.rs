@@ -60,7 +60,7 @@ pub use crate::services::{
 };
 pub use crate::signals::{
     ActionFilter, ActionMetadata, AnalyzerAction, AnalyzerSignal, AnalyzerTransformation,
-    DiagnosticSignal, PluginSignal,
+    DiagnosticSignal, PluginSignal, SuppressibleDiagnosticSignal,
 };
 pub use crate::snippet::{EmbeddedSignalInspector, SnippetAnalyzer};
 use crate::suppressions::Suppressions;

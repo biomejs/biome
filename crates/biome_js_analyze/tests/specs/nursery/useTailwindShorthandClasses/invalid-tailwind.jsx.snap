@@ -14,7 +14,7 @@ _Note: The parser emitted 1 diagnostics which are not shown here._
 
 # Diagnostics
 ```
-invalid-tailwind.jsx:3:27 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid-tailwind.jsx:3:27 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found '['.
   

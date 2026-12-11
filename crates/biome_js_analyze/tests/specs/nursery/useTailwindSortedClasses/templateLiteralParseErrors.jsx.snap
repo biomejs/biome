@@ -14,7 +14,7 @@ expression: templateLiteralParseErrors.jsx
 
 # Diagnostics
 ```
-templateLiteralParseErrors.jsx:2:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+templateLiteralParseErrors.jsx:2:18 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × expected ` ` but instead found `]`
   
@@ -30,7 +30,7 @@ templateLiteralParseErrors.jsx:2:18 parse ━━━━━━━━━━━━�
 ```
 
 ```
-templateLiteralParseErrors.jsx:3:39 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+templateLiteralParseErrors.jsx:3:39 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × expected ` ` but instead found `]`
   

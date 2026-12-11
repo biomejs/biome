@@ -13,7 +13,7 @@ expression: invalid-tailwind.html
 
 # Diagnostics
 ```
-invalid-tailwind.html:3:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid-tailwind.html:3:18 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found '['.
   
@@ -37,7 +37,7 @@ invalid-tailwind.html:3:18 parse ━━━━━━━━━━━━━━━�
 ```
 
 ```
-invalid-tailwind.html:4:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid-tailwind.html:4:15 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found '['.
   

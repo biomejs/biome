@@ -12,7 +12,7 @@ expression: parse_errors.jsx
 
 # Diagnostics
 ```
-parse_errors.jsx:2:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.jsx:2:17 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a candidate but instead found 'hover:'.
   
@@ -54,7 +54,7 @@ parse_errors.jsx:3:19 lint/nursery/noTailwindArbitraryValue ━━━━━━�
 ```
 
 ```
-parse_errors.jsx:3:29 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.jsx:3:29 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found '(2px'.
   
@@ -76,7 +76,7 @@ parse_errors.jsx:3:29 parse ━━━━━━━━━━━━━━━━━�
 ```
 
 ```
-parse_errors.jsx:3:34 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.jsx:3:34 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found ')'.
   

@@ -1,0 +1,25 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --only=nursery/useTailwindSortedClasses --suppress '--reason=not a Tailwind helper' file.ts
+```
+
+## `file.ts`
+
+```ts
+const cc = ["a", "b"];
+// biome-ignore syntax/tailwind/parse: not a Tailwind helper
+const joined = cc.join(", ");
+export { joined };
+
+```
+
+# Emitted Messages
+
+```block
+Checked 1 file in <TIME>. Fixed 1 file.
+```

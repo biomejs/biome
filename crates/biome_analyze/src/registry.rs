@@ -81,7 +81,7 @@ impl MetadataRegistry {
         Some(key.into_rule_key())
     }
 
-    pub(crate) fn insert_rule(&mut self, group: &'static str, rule: &'static str) {
+    pub fn insert_rule(&mut self, group: &'static str, rule: &'static str) {
         self.inner.insert(MetadataKey {
             inner: (group, rule),
         });

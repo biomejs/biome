@@ -1,0 +1,49 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: parseErrorSuppression.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+const cc = ["a", "b"];
+cc.join(", ");
+
+```
+
+# Diagnostics
+```
+parseErrorSuppression.jsx:3:10 syntax/tailwind/parse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a candidate but instead found ','.
+  
+    1 │ /* should generate diagnostics */
+    2 │ const cc = ["a", "b"];
+  > 3 │ cc.join(", ");
+      │          ^
+    4 │ 
+  
+  i Expected a candidate here.
+  
+    1 │ /* should generate diagnostics */
+    2 │ const cc = ["a", "b"];
+  > 3 │ cc.join(", ");
+      │          ^
+    4 │ 
+  
+  i Safe fix: Suppress rule syntax/tailwind/parse for this line.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   const cc = ["a", "b"];
+      3 │ + //·biome-ignore·syntax/tailwind/parse:·<explanation>
+    3 4 │   cc.join(", ");
+    4 5 │   
+  
+  i Safe fix: Suppress rule syntax/tailwind/parse for the whole file.
+  
+    1 1 │   /* should generate diagnostics */
+      2 │ + /**·biome-ignore-all·syntax/tailwind/parse:·<explanation>·*/
+    2 3 │   const cc = ["a", "b"];
+    3 4 │   cc.join(", ");
+  
+
+```

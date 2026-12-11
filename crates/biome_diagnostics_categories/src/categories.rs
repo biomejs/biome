@@ -967,6 +967,7 @@ define_categories! {
     "syntax/correctness/noSuperWithoutExtends",
     "syntax/correctness/noInitializerWithDefinite",
     "syntax/correctness/noDuplicatePrivateClassMembers",
+    "syntax/tailwind/parse",
     // end syntax rules
 
     // transformation categories

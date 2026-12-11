@@ -58,6 +58,7 @@ pub(crate) type JsRuleAction = RuleAction<JsLanguage>;
 pub static METADATA: LazyLock<MetadataRegistry> = LazyLock::new(|| {
     let mut metadata = MetadataRegistry::default();
     visit_registry(&mut metadata);
+    metadata.insert_rule("tailwind", "parse");
     metadata
 });
 

@@ -1,0 +1,12 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validSuppressedParseError.jsx
+---
+# Input
+```jsx
+/* should not generate diagnostics */
+const cc = ["a", "b"];
+// biome-ignore syntax/tailwind/parse: Array.prototype.join, not a Tailwind helper
+cc.join(", ");
+
+```

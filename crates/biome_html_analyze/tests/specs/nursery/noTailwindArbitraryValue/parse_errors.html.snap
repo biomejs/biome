@@ -12,7 +12,7 @@ expression: parse_errors.html
 
 # Diagnostics
 ```
-parse_errors.html:2:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.html:2:13 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a candidate but instead found 'hover:'.
   
@@ -54,7 +54,7 @@ parse_errors.html:3:15 lint/nursery/noTailwindArbitraryValue ━━━━━━�
 ```
 
 ```
-parse_errors.html:3:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.html:3:25 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found '(2px'.
   
@@ -76,7 +76,7 @@ parse_errors.html:3:25 parse ━━━━━━━━━━━━━━━━━
 ```
 
 ```
-parse_errors.html:3:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+parse_errors.html:3:30 syntax/tailwind/parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Expected a value but instead found ')'.
   

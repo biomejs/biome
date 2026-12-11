@@ -844,3 +844,93 @@ fn suppress_rejects_plugin_name_unusable_in_suppressions() {
         result,
     ));
 }
+
+#[test]
+fn tailwind_parse_line_suppression() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let file_path = Utf8Path::new("file.ts");
+    fs.insert(
+        file_path.into(),
+        br#"const cc = ["a", "b"];
+// biome-ignore syntax/tailwind/parse: Array.prototype.join, not a Tailwind helper
+const joined = cc.join(", ");
+export { joined };
+"#,
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                file_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "tailwind_parse_line_suppression",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn suppress_tailwind_parse_diagnostics() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let file_path = Utf8Path::new("file.ts");
+    fs.insert(
+        file_path.into(),
+        br#"const cc = ["a", "b"];
+const joined = cc.join(", ");
+export { joined };
+"#,
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                "--suppress",
+                "--reason=not a Tailwind helper",
+                file_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    let mut buffer = String::new();
+    fs.open(file_path)
+        .unwrap()
+        .read_to_string(&mut buffer)
+        .unwrap();
+
+    assert_eq!(
+        buffer,
+        "const cc = [\"a\", \"b\"];\n// biome-ignore syntax/tailwind/parse: not a Tailwind helper\nconst joined = cc.join(\", \");\nexport { joined };\n"
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "suppress_tailwind_parse_diagnostics",
+        fs,
+        console,
+        result,
+    ));
+}

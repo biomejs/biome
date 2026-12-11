@@ -180,6 +180,125 @@ where
     }
 }
 
+/// Signal backed by a lazily built diagnostic that also exposes inline and
+/// top-level suppression actions for the rule identified by `rule_name`.
+pub struct SuppressibleDiagnosticSignal<'phase, D, L: Language, T> {
+    diagnostic: D,
+    rule_name: (&'static str, &'static str),
+    category: RuleCategory,
+    text_range: TextRange,
+    file_root: &'phase LanguageRoot<L>,
+    suppression_action: &'phase dyn SuppressionAction<Language = L>,
+    options: &'phase AnalyzerOptions,
+    _diag: PhantomData<T>,
+}
+
+impl<'phase, D, L: Language, T> SuppressibleDiagnosticSignal<'phase, D, L, T>
+where
+    D: Fn() -> T,
+    Error: From<T>,
+{
+    pub fn new(
+        diagnostic: D,
+        rule_name: (&'static str, &'static str),
+        category: RuleCategory,
+        text_range: TextRange,
+        file_root: &'phase LanguageRoot<L>,
+        suppression_action: &'phase dyn SuppressionAction<Language = L>,
+        options: &'phase AnalyzerOptions,
+    ) -> Self {
+        Self {
+            diagnostic,
+            rule_name,
+            category,
+            text_range,
+            file_root,
+            suppression_action,
+            options,
+            _diag: PhantomData,
+        }
+    }
+}
+
+impl<D, L: Language, T> AnalyzerSignal<L> for SuppressibleDiagnosticSignal<'_, D, L, T>
+where
+    D: Fn() -> T,
+    Error: From<T>,
+{
+    fn diagnostic(&self) -> Option<AnalyzerDiagnostic> {
+        let diag = (self.diagnostic)();
+        let error = Error::from(diag);
+        Some(AnalyzerDiagnostic::from_error(error))
+    }
+
+    fn actions(&self, filter: ActionFilter) -> AnalyzerActionIter<L> {
+        let mut actions = Vec::new();
+        let (group_name, rule_name) = self.rule_name;
+
+        if filter.is_inline_suppression()
+            && let Some(action) = build_inline_suppression(
+                self.file_root.clone(),
+                &self.text_range,
+                self.category,
+                group_name,
+                rule_name,
+                self.suppression_action,
+                self.options.suppression_reason.as_deref(),
+            )
+        {
+            actions.push(suppress_action_to_analyzer_action(
+                self.rule_name,
+                ActionCategory::Other(OtherActionCategory::InlineSuppression),
+                action,
+            ));
+        }
+
+        if filter.is_toplevel_suppression()
+            && let Some(action) = build_top_level_suppression(
+                self.file_root.clone(),
+                self.category,
+                group_name,
+                rule_name,
+                self.suppression_action,
+            )
+        {
+            actions.push(suppress_action_to_analyzer_action(
+                self.rule_name,
+                ActionCategory::Other(OtherActionCategory::ToplevelSuppression),
+                action,
+            ));
+        }
+
+        AnalyzerActionIter::new(actions)
+    }
+
+    fn actions_metadata(&self) -> Vec<ActionMetadata> {
+        if !matches!(
+            self.category,
+            RuleCategory::Lint | RuleCategory::Action | RuleCategory::Syntax
+        ) {
+            return Vec::new();
+        }
+        let rule_name = Some(self.rule_name);
+        vec![
+            ActionMetadata {
+                rule_name,
+                category: ActionCategory::Other(OtherActionCategory::InlineSuppression),
+                applicability: Applicability::Always,
+            },
+            ActionMetadata {
+                rule_name,
+                category: ActionCategory::Other(OtherActionCategory::ToplevelSuppression),
+                applicability: Applicability::Always,
+            },
+        ]
+    }
+
+    fn transformations(&self) -> AnalyzerTransformationIter<L> {
+        AnalyzerTransformationIter::new(vec![])
+    }
+}
+
 /// Implementation of [AnalyzerSignal] for plugin diagnostics that preserves
 /// the [RuleDiagnostic] as [DiagnosticKind::Rule](crate::diagnostics::DiagnosticKind::Rule),
 /// ensuring diagnostic offset adjustments are correctly applied for embedded
