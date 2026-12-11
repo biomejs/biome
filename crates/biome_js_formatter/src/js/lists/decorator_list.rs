@@ -95,7 +95,15 @@ impl FormatRule<JsDecoratorList> for FormatJsDecoratorList {
                 }
 
                 if is_export {
-                    write!(f, [hard_line_break()])?;
+                    // After a comment, `export /* comment */ @dec class A {}` stays on one line
+                    // when it fits.
+                    let follows_comment = node
+                        .syntax()
+                        .parent()
+                        .is_some_and(|class| f.comments().has_leading_comments(&class));
+                    if !follows_comment {
+                        write!(f, [hard_line_break()])?;
+                    }
                 } else {
                     write!(f, [expand_parent()])?;
                 }

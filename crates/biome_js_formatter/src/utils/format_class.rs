@@ -72,6 +72,27 @@ impl<'a> From<&'a AnyJsClass> for FormatClass<'a> {
 
 impl Format<JsFormatContext> for FormatClass<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        // The decorators after `export /* comment */` stay on the line of `class` when the whole
+        // class fits on one line.
+        let decorators_follow_export_comment = !self.class.decorators().is_empty()
+            && f.comments().has_leading_comments(self.class.syntax())
+            && self.class.syntax().parent().is_some_and(|parent| {
+                matches!(
+                    parent.kind(),
+                    JsSyntaxKind::JS_EXPORT | JsSyntaxKind::JS_EXPORT_DEFAULT_DECLARATION_CLAUSE
+                )
+            });
+
+        if decorators_follow_export_comment {
+            write!(f, [group(&format_with(|f| self.fmt_class(f)))])
+        } else {
+            self.fmt_class(f)
+        }
+    }
+}
+
+impl FormatClass<'_> {
+    fn fmt_class(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
         let decorators = self.class.decorators();
         let abstract_token = self.class.abstract_token();
         let id = self.class.id();
