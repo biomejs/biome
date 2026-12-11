@@ -113,9 +113,10 @@ pub(crate) fn should_inline_jsx_expression(
             await_expression
                 .argument()
                 .is_ok_and(|argument| match &argument {
-                    JsxTagExpression(argument) => {
-                        matches!(argument.tag(), Ok(AnyJsxTag::JsxElement(_)))
-                    }
+                    JsxTagExpression(argument) => matches!(
+                        argument.tag(),
+                        Ok(AnyJsxTag::JsxElement(_) | AnyJsxTag::JsxSelfClosingElement(_))
+                    ),
                     argument => should_inline_jsx_expression(argument, comments),
                 })
         }
