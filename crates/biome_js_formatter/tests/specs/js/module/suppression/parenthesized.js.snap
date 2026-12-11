@@ -159,8 +159,10 @@ const decorated =
 /* other */ // biome-ignore format: test
 (a   +   b).c();
 
-// biome-ignore format: test
-/* other */ (a   +   b).c();
+(
+  // biome-ignore format: test
+  /* other */ a   +   b
+).c();
 
 // A suppression comment outside of the parentheses keeps the parentheses that the node needs.
 // biome-ignore format: test
@@ -180,5 +182,5 @@ const needed =
 # Lines exceeding max width of 80 characters
 ```
     1: // A suppression comment in parentheses suppresses the node in them and moves before the `(`.
-   64: // A suppression comment outside of the parentheses keeps the parentheses that the node needs.
+   66: // A suppression comment outside of the parentheses keeps the parentheses that the node needs.
 ```

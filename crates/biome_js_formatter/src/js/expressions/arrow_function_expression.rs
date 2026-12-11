@@ -8,7 +8,7 @@ use crate::prelude::*;
 use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
 use crate::utils::test_call::is_test_call_argument;
-use crate::verbatim::format_suppressed_node;
+use crate::verbatim::{SuppressedParentheses, format_suppressed_node};
 
 use biome_formatter::{
     CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args,
@@ -523,7 +523,8 @@ impl Format<JsFormatContext> for FormatArrowBody<'_> {
         if f.comments().is_suppressed(sequence.syntax()) {
             return write!(
                 f,
-                [format_suppressed_node(sequence.syntax()).with_parentheses(true)]
+                [format_suppressed_node(sequence.syntax())
+                    .with_parentheses(SuppressedParentheses::Needed)]
             );
         }
 

@@ -1,13 +1,11 @@
 use crate::prelude::*;
-use crate::utils::AnyJsAssignmentLike;
 use crate::utils::jsx::{WrapState, get_wrap_state};
-use crate::verbatim::{format_suppressed_node, format_suppressed_node_skip_comments};
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    JsArrowFunctionExpression, JsCallArgumentList, JsCallExpression, JsSyntaxKind,
-    JsxExpressionChild, JsxTagExpression,
+    JsArrowFunctionExpression, JsCallArgumentList, JsCallExpression, JsxExpressionChild,
+    JsxTagExpression,
 };
 use biome_rowan::AstNode;
 
@@ -67,38 +65,6 @@ impl FormatNodeRule<JsxTagExpression> for FormatJsxTagExpression {
 
                 write!(f, [group(&format_inner).should_expand(should_expand)])
             }
-        }
-    }
-
-    fn fmt_suppressed(&self, node: &JsxTagExpression, f: &mut JsFormatter) -> FormatResult<()> {
-        // Default values don't break after the `=`, so the tag keeps its comments in its
-        // parentheses.
-        let is_default_value = node
-            .syntax()
-            .parent()
-            .filter(|parent| parent.kind() == JsSyntaxKind::JS_INITIALIZER_CLAUSE)
-            .and_then(|initializer| initializer.parent())
-            .is_some_and(|owner| !AnyJsAssignmentLike::can_cast(owner.kind()));
-
-        if is_default_value && f.comments().has_leading_own_line_comment(node.syntax()) {
-            write!(
-                f,
-                [
-                    token("("),
-                    block_indent(&format_args![
-                        format_leading_comments(node.syntax()),
-                        format_suppressed_node_skip_comments(node.syntax()).with_parentheses(false),
-                        format_trailing_comments(node.syntax())
-                    ]),
-                    token(")")
-                ]
-            )
-        } else {
-            write!(
-                f,
-                [format_suppressed_node(node.syntax())
-                    .with_parentheses(self.prints_parentheses(node, f))]
-            )
         }
     }
 

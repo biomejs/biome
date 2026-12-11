@@ -1,9 +1,10 @@
 use crate::context::JsFormatContext;
 use crate::js::statements::expression_statement::needs_verbatim_asi_guard;
+use biome_formatter::comments::SourceComment;
 use biome_formatter::format_element::tag::VerbatimKind;
 use biome_formatter::formatter::Formatter;
 use biome_formatter::rowan::FormatElement;
-use biome_formatter::rowan::prelude::{Tag, space, text, token};
+use biome_formatter::rowan::prelude::{Tag, hard_line_break, space, text, token};
 use biome_formatter::trivia::{
     format_leading_comments_from_slice, format_trailing_comments_from_slice,
 };
@@ -45,17 +46,16 @@ pub struct FormatJsVerbatimNode<'node> {
     node: &'node JsSyntaxNode,
     kind: VerbatimKind,
     format_comments: bool,
-    /// Whether to print parentheses around the node instead of its source parentheses.
-    parentheses: Option<bool>,
+    /// Which parentheses to print in place of the node's source parentheses.
+    parentheses: Option<SuppressedParentheses>,
     leading_semicolon: bool,
 }
 
 impl FormatJsVerbatimNode<'_> {
-    /// Prints parentheses around the node if `needs_parentheses` is `true`, instead of the
-    /// parentheses around the node in the source. The leading and trailing comments print outside
-    /// of the parentheses.
-    pub fn with_parentheses(mut self, needs_parentheses: bool) -> Self {
-        self.parentheses = Some(needs_parentheses);
+    /// Prints the parentheses described by `parentheses` instead of the node's source
+    /// parentheses. See [SuppressedNodeText] for where the comments print.
+    pub fn with_parentheses(mut self, parentheses: SuppressedParentheses) -> Self {
+        self.parentheses = Some(parentheses);
         self
     }
 
@@ -88,21 +88,20 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
         // The trimmed range of a node is its range without any of its leading or trailing trivia.
         // Except for nodes that used to be parenthesized, the range than covers the source from the
         // `(` to the `)` (the trimmed range of the parenthesized expression, not the inner expression)
-        let replaces_parentheses = self.parentheses.is_some()
-            && can_have_parentheses(self.node.kind())
-            && !has_trailing_comment_in_parentheses(self.node, f);
+        let suppressed_text = self
+            .parentheses
+            .filter(|_| !preserve_outer_trivia && can_have_parentheses(self.node.kind()))
+            .map(|parentheses| {
+                SuppressedNodeText::new(self.node, parentheses, self.format_comments, f)
+            });
         let verbatim_source_range = if preserve_outer_trivia {
             source_range(f, self.node.text_range_with_trivia())
+        } else if let Some(suppressed_text) = &suppressed_text {
+            suppressed_text.text_range
         } else {
             f.context().source_map().map_or_else(
                 || self.node.text_trimmed_range(),
-                |source_map| {
-                    if replaces_parentheses {
-                        source_map.trimmed_source_range_without_parentheses(self.node)
-                    } else {
-                        source_map.trimmed_source_range(self.node)
-                    }
-                },
+                |source_map| source_map.trimmed_source_range(self.node),
             )
         };
 
@@ -186,7 +185,9 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             token(";").fmt(f)?;
         }
 
-        let needs_parentheses = replaces_parentheses && self.parentheses == Some(true);
+        let needs_parentheses = suppressed_text
+            .as_ref()
+            .is_some_and(|suppressed_text| suppressed_text.prints_parentheses);
         let delimiter_space = needs_parentheses && f.options().delimiter_spacing().value();
         if needs_parentheses {
             token("(").fmt(f)?;
@@ -195,11 +196,22 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             }
         }
 
+        if let Some(suppressed_text) = &suppressed_text {
+            format_leading_comments_from_slice(&suppressed_text.opening_comments).fmt(f)?;
+        }
+
         text(
             &normalize_newlines(original_source, LINE_TERMINATORS),
             Some(verbatim_text_start),
         )
         .fmt(f)?;
+
+        if let Some(suppressed_text) = &suppressed_text {
+            format_trailing_comments_from_slice(&suppressed_text.closing_comments).fmt(f)?;
+            if needs_parentheses && suppressed_text.has_closing_line_suffix() {
+                hard_line_break().fmt(f)?;
+            }
+        }
 
         // A statement without semicolons can omit the `;`, because the next statement starts
         // with a `;` where it needs one.
@@ -227,6 +239,10 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
 
             let trailing_comments = comments.trailing_comments(self.node);
 
+            // The comments in the node's source parentheses print before its `)`.
+            let text_end = suppressed_text
+                .as_ref()
+                .map_or(text_end, |suppressed_text| suppressed_text.parentheses_end);
             let outside_trimmed_range_start = trailing_comments.partition_point(|comment| {
                 source_range(f, comment.piece().text_range()).end() <= text_end
             });
@@ -254,29 +270,131 @@ pub(crate) fn can_have_parentheses(kind: JsSyntaxKind) -> bool {
     AnyJsExpression::can_cast(kind) || AnyJsAssignment::can_cast(kind) || AnyTsType::can_cast(kind)
 }
 
-/// Returns `true` if a trailing comment of `node` is before the `)` of the node's source
-/// parentheses. The node then keeps these parentheses, so that the comment stays in them.
-fn has_trailing_comment_in_parentheses(
-    node: &JsSyntaxNode,
-    f: &Formatter<JsFormatContext>,
-) -> bool {
-    let Some(source_map) = f.context().source_map() else {
-        return false;
-    };
-    let parentheses_end = source_map.trimmed_source_range(node).end();
-    let content_end = source_map
-        .trimmed_source_range_without_parentheses(node)
-        .end();
-    f.context()
-        .comments()
-        .trailing_comments(node)
-        .iter()
-        .any(|comment| {
-            let start = source_map
-                .source_range(comment.piece().text_range())
-                .start();
-            start >= content_end && start < parentheses_end
-        })
+/// Which parentheses a suppressed node prints in place of its source parentheses.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum SuppressedParentheses {
+    /// The node needs parentheses.
+    Needed,
+    /// The node doesn't need parentheses. It prints them anyway when its source parentheses
+    /// contain comments after it, so that these comments stay before the `)`.
+    NotNeeded,
+    /// The parent prints parentheses around the node and its comments.
+    Parent,
+}
+
+impl SuppressedParentheses {
+    pub fn new(needs_parentheses: bool) -> Self {
+        if needs_parentheses {
+            Self::Needed
+        } else {
+            Self::NotNeeded
+        }
+    }
+}
+
+/// The source text that a suppressed node prints in place of its source parentheses.
+///
+/// The text excludes the node's source parentheses. The node's leading comments print before the
+/// parentheses that the node prints. The other comments that were in the source parentheses print
+/// in the parentheses that the node or its parent prints, where they were.
+pub(crate) struct SuppressedNodeText {
+    /// The source range of the node without its parentheses.
+    text_range: TextRange,
+    /// Where the node's source parentheses end.
+    parentheses_end: TextSize,
+    /// The comments of descendants between the source `(` and the node.
+    opening_comments: Vec<SourceComment<JsLanguage>>,
+    /// The comments between the node and the source `)`. Includes the node's own trailing
+    /// comments if `include_trailing` is `true`.
+    closing_comments: Vec<SourceComment<JsLanguage>>,
+    prints_parentheses: bool,
+}
+
+impl SuppressedNodeText {
+    pub(crate) fn new(
+        node: &JsSyntaxNode,
+        parentheses: SuppressedParentheses,
+        include_trailing: bool,
+        f: &Formatter<JsFormatContext>,
+    ) -> Self {
+        let (outer_range, text_range) = match f.context().source_map() {
+            Some(source_map) => (
+                source_map.trimmed_source_range(node),
+                source_map.trimmed_source_range_without_parentheses(node),
+            ),
+            None => (node.text_trimmed_range(), node.text_trimmed_range()),
+        };
+
+        let comments = f.context().comments();
+        let mut opening_comments = Vec::new();
+        let mut closing_comments = Vec::new();
+        for descendant in node.descendants() {
+            let descendant_comments = if &descendant == node {
+                let trailing = if include_trailing {
+                    comments.trailing_comments(node)
+                } else {
+                    &[]
+                };
+                [comments.dangling_comments(node), trailing].concat()
+            } else {
+                comments
+                    .leading_dangling_trailing_comments(&descendant)
+                    .cloned()
+                    .collect()
+            };
+
+            for comment in descendant_comments {
+                let start = source_range(f, comment.piece().text_range()).start();
+                if start >= outer_range.start() && start < text_range.start() {
+                    opening_comments.push(comment);
+                } else if start >= text_range.end() && start < outer_range.end() {
+                    closing_comments.push(comment);
+                }
+            }
+        }
+        opening_comments.sort_by_key(|comment| comment.piece().text_range().start());
+        closing_comments.sort_by_key(|comment| comment.piece().text_range().start());
+
+        let mut suppressed_text = Self {
+            text_range,
+            parentheses_end: outer_range.end(),
+            opening_comments,
+            closing_comments,
+            prints_parentheses: false,
+        };
+        suppressed_text.prints_parentheses = match parentheses {
+            SuppressedParentheses::Needed => true,
+            SuppressedParentheses::NotNeeded => !suppressed_text.closing_comments.is_empty(),
+            SuppressedParentheses::Parent => false,
+        };
+        suppressed_text
+    }
+
+    /// Returns `true` if a comment before the source `)` prints in a line suffix, which needs a
+    /// line break before the `)`.
+    fn has_closing_line_suffix(&self) -> bool {
+        self.closing_comments
+            .iter()
+            .any(|comment| comment.kind().is_line() || comment.lines_before() > 0)
+    }
+
+    /// Returns the first character that `node` prints after its leading comments.
+    pub(crate) fn first_char(
+        &self,
+        node: &JsSyntaxNode,
+        f: &Formatter<JsFormatContext>,
+    ) -> Option<char> {
+        if self.prints_parentheses {
+            return Some('(');
+        }
+        match f.context().source_map() {
+            Some(source_map) => source_map
+                .source()
+                .text_slice(self.text_range)
+                .char_at(0.into()),
+            None => node.text_trimmed().char_at(0.into()),
+        }
+    }
 }
 
 /// Maps `range` in the formatted tree to the range in the source document.

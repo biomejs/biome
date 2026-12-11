@@ -1,0 +1,67 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/no-semi/suppression_default_value.jsx
+---
+
+# Input
+
+```jsx
+({ a: b = (
+	// biome-ignore format: test
+	<div   a="1" />
+) } = c);
+const { b =
+	// biome-ignore format: test
+	<div   a="1" /> } = c;
+const { d = (
+	// biome-ignore format: test
+	<div   a="1" /> /* trailing */
+) } = c;
+function g(a = (
+	// biome-ignore format: test
+	<div   a="1" /> // trailing
+)) {}
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```jsx
+;({
+	a: b = (
+		// biome-ignore format: test
+		<div   a="1" />
+	),
+} = c)
+const {
+	b = // biome-ignore format: test
+	<div   a="1" />,
+} = c
+const {
+	d = (
+		// biome-ignore format: test
+		<div   a="1" /> /* trailing */
+	),
+} = c
+function g(
+	a = (
+		// biome-ignore format: test
+		<div   a="1" /> // trailing
+	),
+) {}
+
+```
