@@ -23,16 +23,16 @@ export default struct \u0055 {}
 -export struct T {}
 -export default struct U {}
 +struct;
-+\u0053;
++S;
 +{
 +}
 +export
 +struct;
-+\u0054;
++T;
 +{
 +}
 +export default struct;
-+\u0055;
++U;
 +{
 +}
 ```
@@ -41,16 +41,16 @@ export default struct \u0055 {}
 
 ```js
 struct;
-\u0053;
+S;
 {
 }
 export
 struct;
-\u0054;
+T;
 {
 }
 export default struct;
-\u0055;
+U;
 {
 }
 ```

@@ -2,17 +2,24 @@ use crate::comments::is_type_comment;
 use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType, JsCallExpression,
-    JsComputedMemberAssignment, JsLanguage, JsLogicalExpression, JsNewExpression,
-    JsParenthesizedExpression, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
-    JsSyntaxTrivia, JsTemplateExpression, misc_ext::AnyJsParenthesized,
+    JsComputedMemberAssignment, JsForOfStatement, JsForVariableDeclaration, JsIdentifierAssignment,
+    JsIdentifierBinding, JsImportAssertionEntry, JsLabel, JsLanguage, JsLiteralExportName,
+    JsLiteralMemberName, JsLogicalExpression, JsName, JsNewExpression, JsParenthesizedExpression,
+    JsPrivateClassMemberName, JsPrivateName, JsReferenceIdentifier, JsStaticMemberAssignment,
+    JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsSyntaxTrivia, JsTemplateExpression,
+    JsVariableDeclarator, T, TsIdentifierBinding, TsLiteralEnumMemberName, TsTypeParameterName,
+    misc_ext::AnyJsParenthesized, unescape_js_identifier,
 };
 use biome_rowan::{
-    AstNode, RewriteSignal, SyntaxKind, TextSize, chain_trivia_pieces, declare_node_union,
+    AstNode, RewriteSignal, SyntaxKind, SyntaxKindSet, TextLen, TextSize, chain_trivia_pieces,
+    declare_node_union,
 };
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::iter;
 
-/// Removes parentheses and re-balances logical expressions in the tree rooted at `root`.
+/// Removes parentheses, re-balances logical expressions, and removes the escapes from identifiers
+/// in the tree rooted at `root`.
 ///
 /// Returns the rewritten tree with a source map from its positions to the positions in `root`, or
 /// `None` when the rewrite changes nothing. The formatter then formats `root` without a source
@@ -29,8 +36,30 @@ declare_node_union! {
     AnyJsRewrittenNode = AnyJsParenthesized | JsLogicalExpression
 }
 
+declare_node_union! {
+    /// The nodes with an identifier token, which [JsFormatSyntaxRewriter] prints without escapes.
+    AnyJsIdentifierNode = JsReferenceIdentifier
+        | JsIdentifierBinding
+        | JsIdentifierAssignment
+        | JsName
+        | JsPrivateName
+        | JsPrivateClassMemberName
+        | JsLabel
+        | JsLiteralMemberName
+        | JsLiteralExportName
+        | JsImportAssertionEntry
+        | TsIdentifierBinding
+        | TsTypeParameterName
+        | TsLiteralEnumMemberName
+}
+
 struct JsFormatSyntaxRewriter {
     source_map: TransformSourceMapBuilder,
+
+    /// The kinds of the nodes to rewrite. Includes the kinds of [AnyJsIdentifierNode] only if the
+    /// tree has an identifier with an escape, so that other trees don't pay for visiting every
+    /// identifier.
+    kinds: SyntaxKindSet<JsLanguage>,
 
     /// Stores a map of the positions at which a `(` paren has been removed.
     /// This is necessary for correctly computing the source offsets for nested parenthesized expressions with whitespace:
@@ -55,8 +84,20 @@ struct JsFormatSyntaxRewriter {
 
 impl JsFormatSyntaxRewriter {
     pub fn new(root: &JsSyntaxNode) -> Self {
+        // Checking the text with its trivia is cheaper than slicing the trivia off. A backslash
+        // in a comment only costs the visits of the identifiers.
+        let has_escaped_identifier = root
+            .borrowed_tokens()
+            .any(|token| token.kind() == JsSyntaxKind::IDENT && token.text().contains('\\'));
+        let kinds = if has_escaped_identifier {
+            AnyJsRewrittenNode::KIND_SET.union(AnyJsIdentifierNode::KIND_SET)
+        } else {
+            AnyJsRewrittenNode::KIND_SET
+        };
+
         Self {
             source_map: TransformSourceMapBuilder::new(root),
+            kinds,
             l_paren_source_position: BTreeSet::new(),
         }
     }
@@ -64,7 +105,7 @@ impl JsFormatSyntaxRewriter {
     /// Rewrites the subtree rooted at `node`. Returns the rewritten subtree as a new tree without
     /// a parent, or `None` when the rewrite changes nothing.
     pub fn transform(&mut self, node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
-        node.rewrite_of_kinds(AnyJsRewrittenNode::KIND_SET, |node| self.rewrite_node(node))
+        node.rewrite_of_kinds(self.kinds, |node| self.rewrite_node(node))
     }
 
     /// Rewrites `operand`, a descendant of the node being rewritten. Returns `operand` itself when
@@ -74,6 +115,10 @@ impl JsFormatSyntaxRewriter {
     }
 
     fn rewrite_node(&mut self, node: JsSyntaxNode) -> RewriteSignal<JsLanguage> {
+        if let Some(identifier) = AnyJsIdentifierNode::cast_ref(&node) {
+            return self.visit_identifier(identifier);
+        }
+
         match AnyJsRewrittenNode::cast(node) {
             Some(AnyJsRewrittenNode::AnyJsParenthesized(parenthesized)) => {
                 self.visit_parenthesized(parenthesized)
@@ -439,6 +484,40 @@ impl JsFormatSyntaxRewriter {
         }
     }
 
+    /// Replaces the identifier token of `identifier` with the text from [identifier_text] if it
+    /// differs from the source text.
+    fn visit_identifier(&mut self, identifier: AnyJsIdentifierNode) -> RewriteSignal<JsLanguage> {
+        let node = identifier.into_syntax();
+        // Prettier's parsers reject escapes in JSX names, so there is no output to match.
+        if node
+            .parent()
+            .is_some_and(|parent| parent.kind() == JsSyntaxKind::JSX_MEMBER_NAME)
+        {
+            return RewriteSignal::Skip;
+        }
+        let Some(token) = node
+            .tokens()
+            .find(|token| token.kind() == JsSyntaxKind::IDENT)
+        else {
+            return RewriteSignal::Skip;
+        };
+        let Some(text) = identifier_text(&token) else {
+            return RewriteSignal::Skip;
+        };
+
+        self.source_map
+            .add_shortened_token(token.text_trimmed_range(), text.text_len());
+        let replacement = biome_js_factory::make::ident(&text)
+            .with_leading_trivia_pieces(token.leading_trivia().pieces())
+            .with_trailing_trivia_pieces(token.trailing_trivia().pieces());
+
+        // SAFETY: `token` is a child of `node`.
+        RewriteSignal::Replace(
+            node.replace_child(token.into(), replacement.into())
+                .unwrap(),
+        )
+    }
+
     pub(crate) fn finish(self) -> TransformSourceMap {
         self.source_map.finish()
     }
@@ -475,6 +554,52 @@ fn make_left_recursive_logical_expression(
     }
 
     result
+}
+
+/// Returns the text that the formatter prints for the identifier `token`, or `None` to keep its
+/// source text. The text is the identifier's name without escapes, as Prettier prints it.
+fn identifier_text(token: &JsSyntaxToken) -> Option<String> {
+    let source = token.text_trimmed();
+    let Cow::Owned(name) = unescape_js_identifier(source) else {
+        return None;
+    };
+
+    // `for (using of of x)` doesn't parse, so a `using` binding named `of` in a for-of head keeps
+    // its last character escaped, as Prettier does.
+    let text = if name == "of" && is_for_of_using_binding(token) {
+        escape_last_char(&name)
+    } else {
+        name
+    };
+
+    // The source map can't map a token that gets longer. That doesn't happen: an escape in the
+    // source takes at least six bytes, which is more than the character it stands for and as
+    // many as the escape of `f` that `escape_last_char` writes.
+    (text != source && text.len() <= source.len()).then_some(text)
+}
+
+/// Returns `true` if `token` is the binding of a `using` declaration in a for-of head, as in
+/// `for (using x of y)`. An `await using` declaration can bind `of`.
+fn is_for_of_using_binding(token: &JsSyntaxToken) -> bool {
+    token
+        .parent()
+        .and_then(JsIdentifierBinding::cast)
+        .and_then(|binding| binding.parent::<JsVariableDeclarator>())
+        .and_then(|declarator| declarator.parent::<JsForVariableDeclaration>())
+        .is_some_and(|declaration| {
+            declaration.await_token().is_none()
+                && declaration
+                    .kind_token()
+                    .is_ok_and(|kind| kind.kind() == T![using])
+                && declaration.parent::<JsForOfStatement>().is_some()
+        })
+}
+
+/// Returns `name` with its last character written as a `\u{...}` escape.
+fn escape_last_char(name: &str) -> String {
+    let mut chars = name.chars();
+    let last = chars.next_back().map_or(0, u32::from);
+    format!("{}\\u{{{last:x}}}", chars.as_str())
 }
 
 // TODO: This should be handled with a `NeedsParentheses` impl.

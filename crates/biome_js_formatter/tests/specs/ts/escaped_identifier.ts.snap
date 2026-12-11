@@ -1,0 +1,30 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/escaped_identifier.ts
+---
+
+# Input
+
+```ts
+let \u0061: \u0041<\u0042> = 1;
+type \u0043<\u0054 extends string> = \u0054;
+enum E { \u0046oo, B\u0061r = 1 }
+interface I { \u0064: number }
+
+```
+
+
+# Formatted
+
+```ts
+let a: A<B> = 1;
+type C<T extends string> = T;
+enum E {
+	Foo,
+	Bar = 1,
+}
+interface I {
+	d: number;
+}
+
+```
