@@ -766,24 +766,7 @@ fn marker_changes_after_blank_lines(
         return false;
     };
     let next = p.lookahead(|p| {
-        // Skip blank lines
-        loop {
-            if !p.at(NEWLINE) {
-                break;
-            }
-            p.bump(NEWLINE);
-            // Skip whitespace-only lines
-            while p.at(MD_TEXTUAL_LITERAL)
-                && p.cur_text().bytes().all(|b| {
-                    biome_unicode_table::lookup_byte(b) == biome_unicode_table::Dispatch::WHS
-                })
-            {
-                p.bump(MD_TEXTUAL_LITERAL);
-            }
-            if !p.at(NEWLINE) {
-                break;
-            }
-        }
+        skip_blank_lines(p);
         current_bullet_marker(p)
     });
     matches!(next, Some(next) if current != next)
@@ -795,22 +778,23 @@ fn delim_changes_after_blank_lines(p: &mut MarkdownParser, marker_delim: Option<
         return false;
     };
     let next = p.lookahead(|p| {
-        // Skip blank lines (same pattern as marker_changes_after_blank_lines)
-        loop {
-            if !p.at(NEWLINE) {
-                break;
-            }
-            p.bump(NEWLINE);
-            while p.at(MD_TEXTUAL_LITERAL) && p.cur_text().chars().all(|c| c == ' ' || c == '\t') {
-                p.bump(MD_TEXTUAL_LITERAL);
-            }
-            if !p.at(NEWLINE) {
-                break;
-            }
-        }
+        skip_blank_lines(p);
         current_ordered_delim(p)
     });
     matches!(next, Some(next) if current != next)
+}
+
+/// Advances past the blank lines at the cursor, which may sit at a line's
+/// leading whitespace or at its newline, and stops on the first line with
+/// content.
+fn skip_blank_lines(p: &mut MarkdownParser) {
+    loop {
+        skip_leading_whitespace_tokens(p);
+        if !p.at(NEWLINE) {
+            break;
+        }
+        p.bump(NEWLINE);
+    }
 }
 
 /// Error builder for bullet list recovery
