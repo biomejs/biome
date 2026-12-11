@@ -51,7 +51,9 @@ impl<'source> JsParser<'source> {
         options: JsParserOptions,
         metavariables: &'source [TextRange],
     ) -> Self {
-        let source = JsTokenSource::from_str(source, metavariables);
+        // Annex B of ECMAScript allows HTML-like comments in scripts. TypeScript doesn't.
+        let html_like_comments = source_type.is_script() && !source_type.is_typescript();
+        let source = JsTokenSource::from_str(source, metavariables, html_like_comments);
 
         JsParser {
             state: JsParserState::new(&source_type),
