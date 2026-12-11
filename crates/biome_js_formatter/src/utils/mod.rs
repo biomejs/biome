@@ -35,7 +35,10 @@ pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
 pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
 pub(crate) use string_utils::*;
-pub(crate) use typescript::{is_object_like_type, should_hug_type};
+pub(crate) use typescript::{
+    is_object_like_type, should_hug_type, single_member_chain, single_member_type_inner,
+    single_member_wrapper_top,
+};
 
 /// Tests if expression is a long curried call
 ///

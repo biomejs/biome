@@ -4,7 +4,9 @@ use crate::prelude::*;
 use crate::ts::bindings::type_parameters::FormatTsTypeParametersOptions;
 use crate::utils::member_chain::is_member_call_chain;
 use crate::utils::object::write_member_name;
-use crate::utils::{FormatLiteralStringToken, StringLiteralParentKind, should_hug_type};
+use crate::utils::{
+    FormatLiteralStringToken, StringLiteralParentKind, should_hug_type, single_member_chain,
+};
 use crate::verbatim::format_suppressed_node;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{CstFormatContext, FormatOptions, VecBuffer, format_args, write};
@@ -935,23 +937,8 @@ impl AnyJsAssignmentLike {
             RightAssignmentLike::AnyTsType(ty) => {
                 // A union or intersection with a single member prints only its member.
                 let mut current = ty.clone();
-                let mut has_leading_own_line_comment =
-                    comments.has_leading_own_line_comment(current.syntax());
-                loop {
-                    let member = match &current {
-                        AnyTsType::TsUnionType(union) if union.types().len() == 1 => {
-                            union.types().first()
-                        }
-                        AnyTsType::TsIntersectionType(intersection)
-                            if intersection.types().len() == 1 =>
-                        {
-                            intersection.types().first()
-                        }
-                        _ => None,
-                    };
-                    let Some(Ok(member)) = member else {
-                        break;
-                    };
+                let mut has_leading_own_line_comment = false;
+                for member in single_member_chain(ty.clone()) {
                     has_leading_own_line_comment |=
                         comments.has_leading_own_line_comment(member.syntax());
                     current = member;

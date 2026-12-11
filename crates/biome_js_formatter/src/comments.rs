@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::utils::AnyJsConditional;
+use crate::utils::{AnyJsConditional, single_member_type_inner, single_member_wrapper_top};
 use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
@@ -2218,13 +2218,7 @@ fn type_leading_comment_target(ty: AnyTsType, comment: &DecoratedComment<JsLangu
         return ty;
     };
 
-    // Single-member unions print only their member.
-    let mut top = following.clone();
-    while let Some(parent) = top.grand_parent().and_then(TsUnionType::cast)
-        && parent.types().len() == 1
-    {
-        top = parent.into_syntax();
-    }
+    let top = single_member_wrapper_top(following);
     // A member of a union or intersection, or a parenthesized union, prints the comment outside
     // of the leading `|` or the parentheses.
     if matches!(
@@ -2252,25 +2246,6 @@ fn type_leading_comment_target(ty: AnyTsType, comment: &DecoratedComment<JsLangu
     match union.types().first() {
         Some(Ok(first)) if is_directly_before => single_member_type_inner(first),
         _ => ty,
-    }
-}
-
-/// Returns the member of a union or intersection that has a single member, recursively. Returns
-/// `ty` for other types.
-pub(crate) fn single_member_type_inner(ty: AnyTsType) -> AnyTsType {
-    let mut ty = ty;
-    loop {
-        let member = match &ty {
-            AnyTsType::TsUnionType(union) if union.types().len() == 1 => union.types().first(),
-            AnyTsType::TsIntersectionType(intersection) if intersection.types().len() == 1 => {
-                intersection.types().first()
-            }
-            _ => return ty,
-        };
-        match member {
-            Some(Ok(member)) => ty = member,
-            _ => return ty,
-        }
     }
 }
 
