@@ -15,6 +15,8 @@ info: jsx/attribute_entities.jsx
   f="&quot; &apos; &apos;"
   g='&#39;&quot;'
   h="&amp;quot;"
+  i="line separator"
+  j="paragraph separator"
 />;
 
 ```
@@ -32,6 +34,8 @@ info: jsx/attribute_entities.jsx
 	f="&quot; ' '"
 	g='&#39;"'
 	h="&amp;quot;"
+	i="line separator"
+	j="paragraph separator"
 />;
 
 ```
