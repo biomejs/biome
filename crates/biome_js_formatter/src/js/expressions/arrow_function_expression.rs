@@ -8,6 +8,7 @@ use crate::prelude::*;
 use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
 use crate::utils::test_call::is_test_call_argument;
+use crate::verbatim::format_suppressed_node;
 
 use biome_formatter::{
     CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args,
@@ -102,7 +103,11 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     | AnyJsExpression(
                         JsArrowFunctionExpression(_) | JsArrayExpression(_) | JsObjectExpression(_),
                     ) => !f.comments().has_leading_own_line_comment(body.syntax()),
-                    AnyJsExpression(JsxTagExpression(_)) => true,
+                    // A JSX tag prints its comments in its own parentheses, unless it's suppressed.
+                    AnyJsExpression(JsxTagExpression(_)) => {
+                        !(f.comments().is_suppressed(body.syntax())
+                            && f.comments().has_leading_own_line_comment(body.syntax()))
+                    }
                     AnyJsExpression(JsTemplateExpression(template)) => {
                         is_multiline_template_starting_on_same_line(template)
                     }
@@ -515,9 +520,11 @@ impl Format<JsFormatContext> for FormatArrowBody<'_> {
             return write!(f, [format_body]);
         };
 
-        // The suppressed source text includes the parentheses.
         if f.comments().is_suppressed(sequence.syntax()) {
-            return write!(f, [format_body]);
+            return write!(
+                f,
+                [format_suppressed_node(sequence.syntax()).with_parentheses(true)]
+            );
         }
 
         let format_sequence =

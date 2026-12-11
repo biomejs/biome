@@ -696,6 +696,21 @@ impl AnyJsAssignmentLike {
         {
             return Ok(AssignmentLikeLayout::SuppressedInitializer);
         }
+
+        // Keeps the line comment that suppresses the value before it: `key: // biome-ignore format`.
+        if let Self::JsPropertyObjectMember(property) = self
+            && f.context()
+                .comments()
+                .is_suppressed(property.value()?.syntax())
+            && f.context()
+                .comments()
+                .trailing_comments(property.name()?.syntax())
+                .iter()
+                .any(|comment| comment.kind().is_line())
+        {
+            return Ok(AssignmentLikeLayout::Fluid);
+        }
+
         let right_expression = right.as_expression();
 
         if let Some(layout) = self.chain_formatting_layout(right_expression.as_ref())? {

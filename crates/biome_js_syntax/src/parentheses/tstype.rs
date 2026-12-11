@@ -7,6 +7,22 @@ use crate::{
     TsUnionTypeVariantList, parentheses::NeedsParentheses, type_ext::AnyTsFunctionType,
 };
 
+impl NeedsParentheses for AnyTsType {
+    fn needs_parentheses(&self) -> bool {
+        match self {
+            Self::TsConditionalType(ty) => ty.needs_parentheses(),
+            Self::TsConstructorType(ty) => ty.needs_parentheses(),
+            Self::TsFunctionType(ty) => ty.needs_parentheses(),
+            Self::TsInferType(ty) => ty.needs_parentheses(),
+            Self::TsIntersectionType(ty) => ty.needs_parentheses(),
+            Self::TsTypeOperatorType(ty) => ty.needs_parentheses(),
+            Self::TsTypeofType(ty) => ty.needs_parentheses(),
+            Self::TsUnionType(ty) => ty.needs_parentheses(),
+            _ => false,
+        }
+    }
+}
+
 impl NeedsParentheses for TsConditionalType {
     fn needs_parentheses(&self) -> bool {
         let Some(parent) = self.syntax().parent() else {

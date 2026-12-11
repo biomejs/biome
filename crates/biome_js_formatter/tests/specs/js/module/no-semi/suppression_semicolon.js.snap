@@ -54,16 +54,16 @@ lbl: for (;;) {
 
 ```js
 // biome-ignore format: test
-let   a  =  1;
+let   a  =  1
 ;[]
 
 // biome-ignore format: test
-foo (   );
+foo (   )
 // comment
 ;[]
 
 // biome-ignore format: test
-foo (   ); /* comment */
+foo (   ) /* comment */
 ;[]
 
 class A {
@@ -74,7 +74,7 @@ class A {
 
 lbl: for (;;) {
 	// biome-ignore format: test
-	continue                   lbl;
+	continue                   lbl
 
 	// comment
 	;(possibleArray || []).sort()

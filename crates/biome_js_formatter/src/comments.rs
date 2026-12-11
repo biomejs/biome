@@ -8,8 +8,8 @@ use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
     comments::{
-        CommentKind, CommentPlacement, CommentStyle, CommentTextPosition, Comments,
-        DecoratedComment, SourceComment,
+        CommentKind, CommentPlacement, CommentStyle, CommentSuppressionTarget, CommentTextPosition,
+        Comments, DecoratedComment, SourceComment,
     },
     write,
 };
@@ -17,19 +17,20 @@ use biome_js_syntax::JsSyntaxKind::JS_EXPORT;
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
-    JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
-    JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause, JsEmptyStatement,
-    JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
-    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
-    JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
-    JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
-    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument,
-    JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
-    TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
-    TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
-    TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
-    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
+    AnyJsAssignment, AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot,
+    AnyJsStatement, AnyTsType, JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression,
+    JsBlockStatement, JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause,
+    JsEmptyStatement, JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement,
+    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
+    JsLabeledStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
+    JsNamedImportSpecifiers, JsParameters, JsPropertyObjectMember, JsSequenceExpression,
+    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
+    JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument, JsxElement,
+    JsxFragment, JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember,
+    TsEnumDeclaration, TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration,
+    TsMappedType, TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation,
+    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments,
+    TsTypeConstraintClause, TsUnionType,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -122,10 +123,26 @@ impl CommentStyle for JsCommentStyle {
         }
     }
 
+    fn suppression_target(
+        &self,
+        comment: &DecoratedComment<Self::Language>,
+    ) -> CommentSuppressionTarget<Self::Language> {
+        parenthesized_suppression_target(comment)
+            .or_else(|| property_value_suppression_target(comment))
+            .map_or(CommentSuppressionTarget::CommentPlacement, |target| {
+                CommentSuppressionTarget::Node(target)
+            })
+    }
+
     fn place_comment(
         &self,
         comment: DecoratedComment<Self::Language>,
     ) -> CommentPlacement<Self::Language> {
+        let comment = match handle_parenthesized_suppression_comment(comment) {
+            CommentPlacement::Default(comment) => comment,
+            placement => return placement,
+        };
+
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
@@ -235,6 +252,105 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments),
         }
     }
+}
+
+/// Returns the node in the parentheses, removed by the syntax rewriter, that a suppression comment
+/// after their `(` suppresses. Returns `None` unless `comment` is after such a `(` and a
+/// suppression comment is among the comments there.
+fn parenthesized_suppression_target(
+    comment: &DecoratedComment<JsLanguage>,
+) -> Option<JsSyntaxNode> {
+    let node = comment.parenthesized_node_after()?;
+    // Union members have their own rules for which member a suppression comment applies to.
+    if node.parent().kind() == Some(JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST) {
+        return None;
+    }
+    let l_paren_offset = comment.removed_l_paren_offset()?;
+    let has_suppression = comment
+        .following_token()?
+        .leading_trivia()
+        .pieces()
+        .filter_map(|piece| piece.as_comments())
+        .filter(|piece| piece.text_range().start() >= l_paren_offset)
+        .any(|piece| JsCommentStyle::is_suppression(piece.text()));
+    if !has_suppression {
+        return None;
+    }
+
+    // The parentheses belong to the outermost expression, assignment or type with the same range,
+    // like the tag expression of a JSX element.
+    let target = node
+        .ancestors()
+        .skip(1)
+        .take_while(|ancestor| {
+            ancestor.text_trimmed_range() == node.text_trimmed_range()
+                && (AnyJsExpression::can_cast(ancestor.kind())
+                    || AnyJsAssignment::can_cast(ancestor.kind())
+                    || AnyTsType::can_cast(ancestor.kind()))
+        })
+        .last()
+        .unwrap_or_else(|| node.clone());
+
+    // A suppression comment before a union suppresses its first member, which the union only
+    // knows about when the comment stays in its parentheses.
+    if TsUnionType::cast_ref(&target).is_some_and(|union| !union.types().is_empty()) {
+        return None;
+    }
+    Some(target)
+}
+
+/// Returns the value of an object property when the suppression comment ends the line after the
+/// `:`, as in `key: // biome-ignore format: reason`.
+fn property_value_suppression_target(
+    comment: &DecoratedComment<JsLanguage>,
+) -> Option<JsSyntaxNode> {
+    if !comment.text_position().is_end_of_line() {
+        return None;
+    }
+    let member = JsPropertyObjectMember::cast_ref(comment.enclosing_node())?;
+    let value = member.value().ok()?;
+    let colon = member.colon_token().ok()?;
+    (comment.preceding_node().is_some()
+        && comment.following_node() == Some(value.syntax())
+        && comment.piece().text_range().start() >= colon.text_trimmed_range().end())
+    .then(|| value.into_syntax())
+}
+
+/// Moves the comments after a `(` that the syntax rewriter removed in front of the node in the
+/// parentheses if one of them is a suppression comment. They lead the outermost expression or
+/// statement that starts with that node, up to the comment's following node, so that they print
+/// before the `(`:
+///
+/// ```javascript
+/// (
+///   // biome-ignore format: reason
+///   a   +   b
+/// ).c();
+/// ```
+fn handle_parenthesized_suppression_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(target) = parenthesized_suppression_target(&comment) else {
+        return CommentPlacement::Default(comment);
+    };
+    let target_start = target.text_trimmed_range().start();
+    let mut leading = target.clone();
+    for ancestor in target.ancestors().skip(1) {
+        if ancestor.text_trimmed_range().start() != target_start {
+            break;
+        }
+        if AnyJsExpression::can_cast(ancestor.kind())
+            || AnyJsAssignment::can_cast(ancestor.kind())
+            || AnyTsType::can_cast(ancestor.kind())
+            || AnyJsStatement::can_cast(ancestor.kind())
+        {
+            leading = ancestor.clone();
+        }
+        if comment.following_node() == Some(&ancestor) {
+            break;
+        }
+    }
+    CommentPlacement::leading(leading, comment)
 }
 
 /// An Astro `<!-- -->` between the last child and the closing tag leads the

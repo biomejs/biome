@@ -115,9 +115,9 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
         let argument = self.argument;
         let is_suppressed = f.comments().is_suppressed(argument.syntax());
 
+        // A JSX tag prints its comments in its own parentheses, unless it's suppressed.
         if has_argument_leading_comments(argument, f.context().comments())
-            && !matches!(argument, AnyJsExpression::JsxTagExpression(_))
-            && !is_suppressed
+            && (!matches!(argument, AnyJsExpression::JsxTagExpression(_)) || is_suppressed)
         {
             match argument {
                 // These parentheses replace the assignment's own.
