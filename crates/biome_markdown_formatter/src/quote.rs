@@ -9,7 +9,7 @@ use crate::markdown::lists::block_list::{QuoteBoundaryTrim, quote_boundary_trim_
 use crate::prelude::*;
 use crate::shared::{TextContext, TextPrintMode, format_removed_quote_boundary};
 use crate::{AsFormat, MarkdownFormatContext, MarkdownFormatter};
-use biome_formatter::{Format, FormatResult, format_args, write};
+use biome_formatter::{Format, FormatOptions, FormatResult, format_args, write};
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownSyntaxNode, MdBlockList,
     MdBullet, MdParagraph, MdQuote, MdQuoteFields, MdTextual,
@@ -562,7 +562,8 @@ pub(crate) struct QuoteLinePrefix {
 #[derive(Clone)]
 enum QuoteLinePrefixPart {
     Quote,
-    ListAlign(usize),
+    /// The list content alignment of a bullet that contains the line.
+    ListAlign(MdBullet),
 }
 
 impl QuoteLinePrefix {
@@ -571,7 +572,7 @@ impl QuoteLinePrefix {
     }
 
     pub(crate) fn format(&self, trailing_space: bool) -> impl Format<MarkdownFormatContext> + '_ {
-        format_with(move |f| {
+        format_with(move |f: &mut MarkdownFormatter| {
             let last_quote_index = self
                 .parts
                 .iter()
@@ -585,8 +586,9 @@ impl QuoteLinePrefix {
                             write!(f, [space()])?;
                         }
                     }
-                    QuoteLinePrefixPart::ListAlign(width) => {
-                        for _ in 0..*width {
+                    QuoteLinePrefixPart::ListAlign(bullet) => {
+                        let tab_width = usize::from(f.options().indent_width().value());
+                        for _ in 0..list_marker_alignment(bullet, tab_width)? {
                             write!(f, [token(" ")])?;
                         }
                     }
@@ -623,9 +625,7 @@ pub(crate) fn quote_line_prefix(syntax: &MarkdownSyntaxNode) -> FormatResult<Quo
         if MdQuote::can_cast(ancestor.kind()) {
             parts.push(QuoteLinePrefixPart::Quote);
         } else if let Some(bullet) = MdBullet::cast(ancestor) {
-            parts.push(QuoteLinePrefixPart::ListAlign(list_marker_alignment(
-                &bullet,
-            )?));
+            parts.push(QuoteLinePrefixPart::ListAlign(bullet));
         }
     }
 

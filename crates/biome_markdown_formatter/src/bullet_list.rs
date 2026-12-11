@@ -20,7 +20,7 @@ use biome_markdown_syntax::list_ext::{AnyListItem, ListMarker, OrderedListDelimi
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdCodeBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownLanguage,
     MdBlockList, MdBullet, MdBulletFields, MdBulletList, MdBulletListItem, MdContinuationIndent,
-    MdIndentTokenList, MdOrderedListItem, MdParagraph, MdQuote, MdQuotePrefix,
+    MdFencedCodeBlock, MdIndentTokenList, MdOrderedListItem, MdParagraph, MdQuote, MdQuotePrefix,
 };
 use biome_rowan::{AstNode, AstNodeList, AstNodeListIterator, Direction, SyntaxError};
 use std::collections::VecDeque;
@@ -57,7 +57,8 @@ impl Format<MarkdownFormatContext> for FmtAnyList {
             return Ok(());
         }
         let list = self.node.list();
-        BulletListPrinter::new(&list, list_sibling_index(&self.node)).fmt(f)
+        let tab_width = usize::from(f.options().indent_width().value());
+        BulletListPrinter::new(&list, list_sibling_index(&self.node), tab_width).fmt(f)
     }
 }
 
@@ -77,9 +78,10 @@ impl BulletListPrinter {
     /// The formatter uses this index to choose markers that keep adjacent parsed
     /// lists separate after formatting. Without this, two separate lists can be
     /// printed in a way that Markdown parses back as one list.
-    pub(crate) fn new(node: &MdBulletList, list_sibling_index: usize) -> Self {
+    pub(crate) fn new(node: &MdBulletList, list_sibling_index: usize, tab_width: usize) -> Self {
         let keep_pre_marker = should_keep_pre_marker(node);
         let marker_plan = ListMarkerPlan::from_list(node, list_sibling_index);
+        let aligned_tab_width = is_aligned_list(node, tab_width).then_some(tab_width);
 
         Self {
             bullets: node
@@ -90,6 +92,7 @@ impl BulletListPrinter {
                     unordered_marker: marker_plan.unordered_marker,
                     target_ordered_marker: marker_plan.ordered_marker_for_index(index),
                     keep_pre_marker,
+                    aligned_tab_width,
                 })
                 .collect(),
         }
@@ -236,6 +239,9 @@ pub(crate) struct ListBullet {
     /// Every bullet in a parsed list shares the same containing list item and
     /// nesting state, so the formatter computes this once for the whole list.
     keep_pre_marker: bool,
+    /// The indent width that an [aligned](is_aligned_list) ordered list pads its
+    /// markers to, or `None` when the list isn't aligned.
+    aligned_tab_width: Option<usize>,
 }
 
 fn is_nested(list: &MdBulletList) -> bool {
@@ -283,6 +289,102 @@ fn should_keep_pre_marker(list: &MdBulletList) -> bool {
     false
 }
 
+/// Returns whether an ordered list lines up the content of its items with the
+/// indent width. The markers of such a list are padded so that the content
+/// starts at the next column divisible by the indent width, as in `1.  item`
+/// with an indent width of 4.
+///
+/// The content of a list is lined up when one of these holds:
+///
+/// - the first item has more than one space after its marker;
+/// - the list has one item, whose content starts at a column divisible by the
+///   indent width;
+/// - the first two items start their content at the same column, and that
+///   column is divisible by the indent width or the second item has more than
+///   one space after its marker.
+///
+/// An ordered list inside an ordered list that doesn't line up its content
+/// doesn't line it up either.
+fn is_aligned_list(list: &MdBulletList, tab_width: usize) -> bool {
+    // An indent width below 2 leaves nothing to pad.
+    if tab_width < 2 {
+        return false;
+    }
+    let is_ordered = list
+        .syntax()
+        .parent()
+        .and_then(AnyListItem::cast)
+        .is_some_and(|list_item| list_item.is_ordered());
+    if !is_ordered {
+        return false;
+    }
+
+    list.syntax()
+        .ancestors()
+        .filter_map(AnyListItem::cast)
+        .filter(AnyListItem::is_ordered)
+        .all(|list_item| {
+            let list = list_item.list();
+            let mut bullets = list.iter();
+            let Some(first) = bullets.next() else {
+                return false;
+            };
+            if first
+                .prefix()
+                .ok()
+                .and_then(|prefix| prefix.post_marker_len())
+                .is_some_and(|len| len > 1)
+            {
+                return true;
+            }
+            let Some(first_column) = content_column(&first) else {
+                return false;
+            };
+            match bullets.next() {
+                None => first_column.is_multiple_of(tab_width),
+                Some(second) => {
+                    content_column(&second) == Some(first_column)
+                        && (first_column.is_multiple_of(tab_width)
+                            || second
+                                .prefix()
+                                .ok()
+                                .and_then(|prefix| prefix.post_marker_len())
+                                .is_some_and(|len| len > 1))
+                }
+            }
+        })
+}
+
+/// Returns the source column where the content of `bullet` starts, or `None`
+/// when the bullet has no content on the line of its marker.
+fn content_column(bullet: &MdBullet) -> Option<usize> {
+    if bullet
+        .content()
+        .iter()
+        .next()
+        .is_none_or(|block| block.is_newline())
+    {
+        return None;
+    }
+    let prefix = bullet.prefix().ok()?;
+    let marker = prefix.marker().ok()?;
+
+    let mut marker_column =
+        usize::from(marker.text_trimmed_range().start() - marker.text_range().start());
+    let mut previous = marker.prev_token();
+    while let Some(token) = previous {
+        let text = token.text();
+        if let Some(line_end) = text.rfind(['\n', '\r']) {
+            marker_column += text[line_end + 1..].chars().count();
+            break;
+        }
+        marker_column += text.chars().count();
+        previous = token.prev_token();
+    }
+
+    Some(marker_column + marker.text_trimmed().len() + prefix.post_marker_len()?)
+}
+
 impl ListBullet {
     fn prefix_layout(&self) -> FormatResult<(FormatMdListMarkerPrefixOptions, ListPrefixWidth)> {
         let MdBulletFields { content, prefix } = self.node.as_fields();
@@ -327,6 +429,25 @@ impl ListBullet {
         } else {
             0
         };
+        if is_ordered_marker
+            && let Some(tab_width) = self.aligned_tab_width
+            // A fenced code block in a quote prints the quote and list prefixes
+            // of its lines from the source, so a wider marker would move them.
+            && !content.syntax().descendants().any(|node| {
+                MdFencedCodeBlock::cast(node).is_some_and(|code| {
+                    code.content()
+                        .iter()
+                        .any(|item| matches!(item, AnyMdInline::MdQuotePrefix(_)))
+                })
+            })
+        {
+            let padding = (tab_width - (marker_width + 1) % tab_width) % tab_width;
+            // Four or more spaces of padding would turn the content into an
+            // indented code block, so the marker isn't padded then.
+            if padding < 4 {
+                min_post_marker_len = min_post_marker_len.max(1 + padding);
+            }
+        }
         if keep_pre_marker {
             let source_content_column =
                 marker.text_trimmed().len() + prefix.post_marker_len().unwrap_or(0);
@@ -539,7 +660,7 @@ impl Format<MarkdownFormatContext> for ListBullet {
     }
 }
 
-pub(crate) fn list_marker_alignment(bullet: &MdBullet) -> FormatResult<usize> {
+pub(crate) fn list_marker_alignment(bullet: &MdBullet, tab_width: usize) -> FormatResult<usize> {
     let list = bullet
         .parent::<MdBulletList>()
         .ok_or(SyntaxError::MissingRequiredChild)?;
@@ -551,6 +672,7 @@ pub(crate) fn list_marker_alignment(bullet: &MdBullet) -> FormatResult<usize> {
         unordered_marker: bullet.prefix()?.list_marker()?,
         target_ordered_marker,
         keep_pre_marker: should_keep_pre_marker(&list),
+        aligned_tab_width: is_aligned_list(&list, tab_width).then_some(tab_width),
     };
     formatted
         .prefix_layout()
