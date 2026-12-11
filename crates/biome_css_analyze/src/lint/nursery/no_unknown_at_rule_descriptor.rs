@@ -63,6 +63,34 @@ declare_lint_rule! {
     /// }
     /// ```
     ///
+    /// ## Options
+    ///
+    /// ### `allow`
+    ///
+    /// Type: `string[]`
+    ///
+    /// Default: `[]`
+    ///
+    /// Descriptor names to accept in every at-rule, without regard to letter case. Use this for
+    /// descriptors that a browser or tool supports but that this rule does not know yet.
+    ///
+    /// ```json,options
+    /// {
+    ///   "options": {
+    ///     "allow": ["font-loading-hint"]
+    ///   }
+    /// }
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// ```css,use_options
+    /// @font-face {
+    ///   font-family: "Example";
+    ///   font-loading-hint: eager;
+    /// }
+    /// ```
+    ///
     pub NoUnknownAtRuleDescriptor {
         version: "next",
         name: "noUnknownAtRuleDescriptor",
@@ -156,6 +184,11 @@ impl Rule for NoUnknownAtRuleDescriptor {
                 .known_descriptors()
                 .binary_search_by(|known| known.cmp_ignore_ascii_case(name))
                 .is_ok()
+            || ctx
+                .options()
+                .allow()
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(name))
         {
             return None;
         }

@@ -7823,6 +7823,13 @@
 		},
 		"NoUnknownAtRuleDescriptorOptions": {
 			"type": "object",
+			"properties": {
+				"allow": {
+					"description": "Descriptor names to allow in any at-rule (case-insensitive).",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
 			"additionalProperties": false
 		},
 		"NoUnknownAtRulesConfiguration": {

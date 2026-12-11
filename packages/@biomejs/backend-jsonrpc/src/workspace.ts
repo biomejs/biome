@@ -13941,7 +13941,12 @@ export interface NoTripleSlashReferenceOptions {
 export type NoUndeclaredClassesOptions = {};
 export type NoUndeclaredCustomPropertiesOptions = {};
 export type NoUninvokedArrayCallbackOptions = {};
-export type NoUnknownAtRuleDescriptorOptions = {};
+export interface NoUnknownAtRuleDescriptorOptions {
+	/**
+	 * Descriptor names to allow in any at-rule (case-insensitive).
+	 */
+	allow?: string[];
+}
 export type NoUnmodifiedLoopConditionOptions = {};
 export type NoUnnecessaryStringTrimOptions = {};
 export type NoUnreadableForOfExpressionOptions = {};
