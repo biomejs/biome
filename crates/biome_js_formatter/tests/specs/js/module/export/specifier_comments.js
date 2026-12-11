@@ -38,3 +38,14 @@ export {
 
 	bar7,
 };
+export { foo8 }
+// after the braces
+from "mod";
+import { foo9 } from
+// after from
+"mod";
+export { foo10 }
+
+// blank lines around
+
+from "mod";
