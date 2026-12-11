@@ -1,0 +1,51 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/await_expression_child.jsx
+---
+
+# Input
+
+```jsx
+async function f() {
+  return (
+    <div>
+      {await Promise.all(hierarchyCriticismIncongruousCooperateMaterialEducationOriginal)}
+      {await (<IncongruousCooperate>material education original articulate parameter</IncongruousCooperate>)}
+      {await hierarchyCriticism.IncongruousCooperate.MaterialEducation.OriginalArticulate}
+      <Component value={await fetchTheValueFromSomewhereFarAway(firstArgument, secondArgument)} />
+    </div>
+  );
+}
+
+```
+
+
+# Formatted
+
+```jsx
+async function f() {
+	return (
+		<div>
+			{await Promise.all(
+				hierarchyCriticismIncongruousCooperateMaterialEducationOriginal,
+			)}
+			{await (
+				<IncongruousCooperate>
+					material education original articulate parameter
+				</IncongruousCooperate>
+			)}
+			{
+				await hierarchyCriticism.IncongruousCooperate.MaterialEducation
+					.OriginalArticulate
+			}
+			<Component
+				value={await fetchTheValueFromSomewhereFarAway(
+					firstArgument,
+					secondArgument,
+				)}
+			/>
+		</div>
+	);
+}
+
+```
