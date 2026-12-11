@@ -5,7 +5,7 @@ use crate::context::trailing_commas::FormatTrailingCommas;
 use biome_formatter::write;
 use biome_js_syntax::{
     AnyJsArrayAssignmentPatternElement, AnyJsArrayBindingPatternElement, AnyJsArrayElement,
-    JsArrayHole, JsLanguage, JsSyntaxNode, JsSyntaxToken,
+    JsArrayHole, JsLanguage,
 };
 use biome_rowan::{AstNode, AstSeparatedList};
 
@@ -21,6 +21,7 @@ where
     // inserted after holes regardless of the formatting since this makes a
     // semantic difference
 
+    let comments = f.comments().clone();
     let mut join = f.join_nodes_with_soft_line();
     let last_index = node.len().saturating_sub(1);
     let mut follows_hole = false;
@@ -31,14 +32,36 @@ where
 
         let is_disallow = matches!(separator_mode, TrailingSeparatorMode::Disallow);
         let is_force = matches!(separator_mode, TrailingSeparatorMode::Force);
+        let is_hole = JsArrayHole::can_cast(node.syntax().kind());
+
+        // Prettier never keeps an empty line right after a hole. Before a hole, it keeps an empty
+        // line before the hole's leading comments, which print before the hole's `,`, or before
+        // that `,`.
+        let lines_before = if follows_hole {
+            0
+        } else if is_hole {
+            match comments.leading_comments(node.syntax()).first() {
+                Some(comment) => comment.lines_before() as usize,
+                None => element
+                    .trailing_separator()?
+                    .map_or(0, get_lines_before_token),
+            }
+        } else {
+            get_lines_before(node.syntax())
+        };
+        // Prettier separates a hole from the element before it with `[",", line, softline]`, so
+        // the empty line before a hole only shows when the array breaks for another reason:
+        // `[1,\n\n, 2]` prints as `[1, , 2]`.
+        let has_soft_empty_line = is_hole && index > 0 && lines_before > 1;
 
         join.entry(
-            &ArrayElementLinesBefore {
-                element: node.syntax(),
-                separator: element.trailing_separator()?,
-                follows_hole,
-            },
+            &ArrayElementLinesBefore(if has_soft_empty_line { 1 } else { lines_before }),
             &format_with(|f| {
+                if has_soft_empty_line {
+                    // The boundary group stops the empty line from expanding the array.
+                    write!(f, [if_group_breaks(&boundary_group(&empty_line()))])?;
+                }
+
                 write!(f, [group(&node.format())])?;
 
                 if is_disallow {
@@ -76,29 +99,19 @@ where
             }),
         );
 
-        follows_hole = JsArrayHole::can_cast(node.syntax().kind());
+        follows_hole = is_hole;
     }
 
     join.finish()
 }
 
-/// An array element with the empty line before it that Prettier keeps: an empty line before a
-/// hole's `,` counts, and an empty line right after a hole doesn't.
-struct ArrayElementLinesBefore<'a> {
-    element: &'a JsSyntaxNode,
-    separator: Option<&'a JsSyntaxToken>,
-    follows_hole: bool,
-}
+/// The number of line breaks to keep before an array element, which [write_array_node]
+/// computes from the source code.
+struct ArrayElementLinesBefore(usize);
 
-impl LinesBefore for ArrayElementLinesBefore<'_> {
+impl LinesBefore for ArrayElementLinesBefore {
     fn lines_before(&self) -> usize {
-        if self.follows_hole {
-            0
-        } else if JsArrayHole::can_cast(self.element.kind()) {
-            self.separator.map_or(0, get_lines_before_token)
-        } else {
-            get_lines_before(self.element)
-        }
+        self.0
     }
 }
 

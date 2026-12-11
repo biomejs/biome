@@ -1,9 +1,9 @@
-// An empty line before a hole is kept in front of its comma
+// An empty line before a hole is kept when the array breaks
 a = [
   1,
 
   ,
-  2,
+  2, // breaks
 ];
 a = [
   1,
@@ -19,21 +19,20 @@ a = [
   ,
   2,
 ];
+a = [
+  1, // comment
 
-// An empty line right after a hole is removed
+  ,
+  2,
+];
+
+// An empty line before a hole doesn't break the array
 a = [
   1,
-  ,
 
+  ,
   2,
 ];
-a = [
-  ,
-
-  // comment
-  2,
-];
-
 const [
   x,
 
@@ -46,3 +45,17 @@ const [
   ,
   y,
 ] = q;
+
+// An empty line right after a hole is removed
+a = [
+  1,
+  ,
+
+  2, // breaks
+];
+a = [
+  ,
+
+  // comment
+  2,
+];
