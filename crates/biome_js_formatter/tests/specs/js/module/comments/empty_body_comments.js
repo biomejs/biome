@@ -27,7 +27,16 @@ while (// head
 a) // after
 ;
 
-// A suppressed empty body keeps the space before its comment
+// A suppressed empty body keeps its comments on their lines
+while (a) // biome-ignore format: test
+;
+for (;;) /* biome-ignore format: test */ ;
+for (;;)
+/* biome-ignore format: test */
+;
 while (a)
 // biome-ignore format: test
+;
+if (a) b; else
+/* biome-ignore format: test */
 ;

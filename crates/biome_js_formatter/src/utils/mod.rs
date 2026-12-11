@@ -271,9 +271,19 @@ impl Format<JsFormatContext> for FormatStatementBody<'_> {
         use AnyJsStatement::*;
 
         if let JsEmptyStatement(empty) = &self.body {
-            // A suppressed body prints its comments without the space before them.
-            if f.comments().is_suppressed(empty.syntax()) {
-                write!(f, [space()])?;
+            // A suppressed body prints its comments without the separator before them, and keeps
+            // an own-line comment on its own line.
+            let comments = f.comments();
+            if comments.is_suppressed(empty.syntax()) {
+                let starts_line = comments
+                    .leading_comments(empty.syntax())
+                    .first()
+                    .is_some_and(|comment| comment.lines_before() > 0);
+                if starts_line {
+                    write!(f, [hard_line_break()])?;
+                } else {
+                    write!(f, [space()])?;
+                }
             }
             write!(f, [empty.format()])
         } else if matches!(&self.body, JsBlockStatement(_)) || self.force_space {
