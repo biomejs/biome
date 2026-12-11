@@ -142,6 +142,10 @@ impl CommentStyle for JsCommentStyle<'_> {
         }
     }
 
+    fn is_line_start_comment(comment: &SyntaxTriviaPieceComments<JsLanguage>) -> bool {
+        comment.text().starts_with("-->")
+    }
+
     fn suppression_target(
         &self,
         comment: &DecoratedComment<Self::Language>,
@@ -1636,7 +1640,7 @@ fn handle_call_expression_comment(
 
 /// Returns `true` if no line break separates `preceding` from `comment`, and the
 /// last comment before the next line break, up to the `(` of `arguments`, is a
-/// line comment.
+/// line comment. A comment that must start a line counts as a line break.
 fn is_on_line_ending_with_line_comment(
     comment: &DecoratedComment<JsLanguage>,
     preceding: &JsSyntaxNode,
@@ -1667,6 +1671,9 @@ fn is_on_line_ending_with_line_comment(
             break;
         }
         if let Some(piece_comment) = piece.as_comments() {
+            if JsCommentStyle::is_line_start_comment(&piece_comment) {
+                break;
+            }
             is_after_comment |= piece_comment.text_range() == comment_range;
             last_comment_is_line = JsCommentStyle::get_comment_kind(&piece_comment).is_line();
         }
