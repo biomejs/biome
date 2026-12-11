@@ -30,3 +30,10 @@ const;
 foo(1 as /*
 comment
 */ const, 2);
+
+// A multi-line comment after `as const` stays before the `;`
+if (a) x = 1 as /*
+c */ const
+else y()
+const v = 1 as /*
+c */ const
