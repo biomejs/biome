@@ -56,7 +56,7 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
                 Some(semicolon_token) => write!(f, [format_removed(semicolon_token)])?,
                 None => {}
             }
-        } else if is_let_before_declaration_start(node) {
+        } else if is_let_before_declaration_start(node, f) {
             write!(f, [FormatSemicolon::new(semicolon_token.as_ref())])?;
         } else {
             write!(f, [FormatStatementSemicolon::new(semicolon_token.as_ref())])?;
@@ -111,7 +111,16 @@ fn can_insert_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
     f.options().semicolons().is_as_needed()
         && !is_after_bogus
         && !is_vue_event_handler_statement(node, f)
-        && !follows_let_with_semicolon(node, f)
+}
+
+/// Returns `true` if the formatter prints a `;` before the statement that protects it from ASI.
+fn prints_asi_guard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    can_insert_semicolon(node, f)
+        && if f.comments().is_suppressed(node.syntax()) {
+            starts_with_asi_hazard(node, f)
+        } else {
+            needs_semicolon(node, f)
+        }
 }
 
 /// Returns `true` if the source text of a statement in a statement list starts with a character
@@ -150,9 +159,9 @@ fn is_asi_hazard(first_char: Option<char>) -> bool {
 }
 
 /// Returns `true` if `node` is the identifier `let`, which a script can use as a name, and the
-/// next statement in its list starts with a binding name or pattern. Without a `;` in between,
-/// `let;\nfoo` would become the declaration `let\nfoo`.
-fn is_let_before_declaration_start(node: &JsExpressionStatement) -> bool {
+/// next statement in its list starts with a binding name or `{` and no `;` of its own. Without a
+/// `;` in between, `let;\nfoo` would become the declaration `let\nfoo`.
+fn is_let_before_declaration_start(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
     let is_let = matches!(
         node.expression(),
         Ok(AnyJsExpression::JsIdentifierExpression(identifier))
@@ -164,33 +173,24 @@ fn is_let_before_declaration_start(node: &JsExpressionStatement) -> bool {
 
     is_let
         && is_in_statement_list(node)
-        && sibling_statement(node, Direction::Next)
-            .and_then(|next| next.first_token())
-            .is_some_and(|token| {
+        && next_statement(node).is_some_and(|next| {
+            let starts_declaration = next.first_token().is_some_and(|token| {
                 let kind = token.kind();
                 kind == JsSyntaxKind::IDENT
                     || kind.is_contextual_keyword()
                     || kind.is_future_reserved_keyword()
-                    || matches!(kind, T!['['] | T!['{'])
-            })
-}
-
-/// Returns `true` if the previous statement is a `let` that prints a `;`, which already protects
-/// `node` from ASI.
-fn follows_let_with_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
-    sibling_statement(node, Direction::Prev)
-        .and_then(JsExpressionStatement::cast)
-        .is_some_and(|previous| {
-            !f.comments().is_suppressed(previous.syntax())
-                && is_let_before_declaration_start(&previous)
+                    || kind == T!['{']
+            });
+            starts_declaration
+                && !JsExpressionStatement::cast(next).is_some_and(|next| prints_asi_guard(&next, f))
         })
 }
 
-/// Returns the closest statement before or after `node` in its list, skipping empty statements,
-/// which the formatter can remove.
-fn sibling_statement(node: &JsExpressionStatement, direction: Direction) -> Option<JsSyntaxNode> {
+/// Returns the statement after `node` in its list, skipping empty statements, which the formatter
+/// can remove.
+fn next_statement(node: &JsExpressionStatement) -> Option<JsSyntaxNode> {
     node.syntax()
-        .siblings(direction)
+        .siblings(Direction::Next)
         .skip(1)
         .find(|sibling| sibling.kind() != JsSyntaxKind::JS_EMPTY_STATEMENT)
 }

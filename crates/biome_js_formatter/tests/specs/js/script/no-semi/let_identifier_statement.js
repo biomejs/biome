@@ -18,6 +18,14 @@ yield;
 let;
 `template`;
 let;
+(a, b);
+let;
+({});
+let;
+await;
+let;
+async () => {};
+let;
 if (a) b;
 { let; }
 if (a) let;
