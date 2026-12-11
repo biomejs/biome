@@ -50,7 +50,9 @@ pub use syntax_node::*;
 pub use unescape::*;
 
 use crate::JsSyntaxKind::*;
-use biome_rowan::{AstNode, RawSyntaxKind, SyntaxKind, SyntaxKindSet, SyntaxResult};
+use biome_rowan::{
+    AstNode, AstSeparatedList, RawSyntaxKind, SyntaxKind, SyntaxKindSet, SyntaxResult,
+};
 
 impl From<u16> for JsSyntaxKind {
     fn from(d: u16) -> Self {
@@ -319,11 +321,15 @@ pub fn inner_string_text(token: &JsSyntaxToken) -> TokenText {
     text
 }
 
-/// Returns `Ok(true)` if `maybe_argument` is an argument of a [test call expression](JsCallExpression::is_test_call_expression).
+/// Returns `Ok(true)` if `maybe_argument` is an argument of a [test call expression](JsCallExpression::is_test_call_expression)
+/// with a description, such as the callback of `it("name", () => {})`.
+///
+/// The callback of a single-argument wrapper, as in `it("name", inject(() => {}))`, isn't one.
 pub fn is_test_call_argument(maybe_argument: &JsSyntaxNode) -> SyntaxResult<bool> {
     let call_expression = maybe_argument
         .parent()
         .and_then(JsCallArgumentList::cast)
+        .filter(|args| args.len() > 1)
         .and_then(|args| args.syntax().grand_parent())
         .and_then(JsCallExpression::cast);
 

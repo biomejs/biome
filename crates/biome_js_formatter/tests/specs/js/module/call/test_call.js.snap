@@ -1,0 +1,110 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/call/test_call.js
+---
+
+# Input
+
+```js
+// Optional calls aren't test calls
+describe?.("some string some string some string some string some string some string some string", (done) => {});
+it.only?.("some string some string some string some string some string some string some string", () => {});
+
+// Comments around the arguments disable the test-call layout
+test("comments after callback", () => {
+  run();
+}, // first
+// second
+60000);
+
+test("comments before callback", // first
+// second
+() => {
+  run();
+});
+
+it("does something really long and complicated so I have to write a very long name", /* a */ () => {
+  run();
+});
+
+// Comments inside the callback keep the test-call layout
+it("does something really long and complicated so I have to write a very long name for the test", () => {
+  // code
+});
+
+// The callback of a wrapper such as `inject` breaks its parameters when they don't fit
+it("does something really long and complicated so I have to write a very long name for the test", inject(($fooServiceLongName, $barServiceLongName) => {
+  // code
+}));
+beforeEach(inject(($fooService, $barService) => {
+  // code
+}));
+
+```
+
+
+# Formatted
+
+```js
+// Optional calls aren't test calls
+describe?.(
+	"some string some string some string some string some string some string some string",
+	(done) => {},
+);
+it.only?.(
+	"some string some string some string some string some string some string some string",
+	() => {},
+);
+
+// Comments around the arguments disable the test-call layout
+test(
+	"comments after callback",
+	() => {
+		run();
+	}, // first
+	// second
+	60000,
+);
+
+test(
+	"comments before callback", // first
+	// second
+	() => {
+		run();
+	},
+);
+
+it(
+	"does something really long and complicated so I have to write a very long name",
+	/* a */ () => {
+		run();
+	},
+);
+
+// Comments inside the callback keep the test-call layout
+it("does something really long and complicated so I have to write a very long name for the test", () => {
+	// code
+});
+
+// The callback of a wrapper such as `inject` breaks its parameters when they don't fit
+it("does something really long and complicated so I have to write a very long name for the test", inject((
+	$fooServiceLongName,
+	$barServiceLongName,
+) => {
+	// code
+}));
+beforeEach(inject(($fooService, $barService) => {
+	// code
+}));
+
+```
+
+# Lines exceeding max width of 80 characters
+```
+    3: 	"some string some string some string some string some string some string some string",
+    7: 	"some string some string some string some string some string some string some string",
+   30: 	"does something really long and complicated so I have to write a very long name",
+   37: it("does something really long and complicated so I have to write a very long name for the test", () => {
+   41: // The callback of a wrapper such as `inject` breaks its parameters when they don't fit
+   42: it("does something really long and complicated so I have to write a very long name for the test", inject((
+```
