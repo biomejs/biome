@@ -50,11 +50,7 @@ type Foo6 = [
  
  type Foo2 = [
    // comment
-@@ -11,14 +13,14 @@
- 
- type Foo4 = [
-   // comment1
--
+@@ -15,7 +17,9 @@
    // comment2
  ];
  
@@ -65,9 +61,6 @@ type Foo6 = [
  
  type Foo6 = [
    /* comment1 */
--
-   /* comment2 */
- ];
 ```
 
 # Output
@@ -88,6 +81,7 @@ type Foo3 = [
 
 type Foo4 = [
   // comment1
+
   // comment2
 ];
 
@@ -97,6 +91,7 @@ type Foo5 = [
 
 type Foo6 = [
   /* comment1 */
+
   /* comment2 */
 ];
 ```

@@ -44,6 +44,7 @@ switch (a) {
 }
 switch (a) {
 	// a
+
 	/* b */
 }
 switch (a /* a */) {
