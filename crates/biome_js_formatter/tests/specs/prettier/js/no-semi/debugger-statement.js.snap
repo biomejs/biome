@@ -1,0 +1,117 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/no-semi/debugger-statement.js
+---
+
+# Input
+
+```js
+debugger
+
+// 11
+;[]
+
+debugger
+
+// 21
+;foo
+
+// prettier-ignore
+debugger
+
+;[]
+
+debugger /* comment */ ;
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,7 +1,7 @@
+-debugger; // 11;
++debugger // 11;
+ [];
+ 
+-debugger; // 21;
++debugger // 21;
+ foo;
+ 
+ // biome-ignore format: prettier ignore
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,25 +1,25 @@
+ [
+   source_position(0),
+-  "debugger;",
+-  line_suffix([" ", source_position(9), "// 11;"]),
+-  expand_parent,
+-  hard_line_break,
++  "debugger ",
++  source_position(10),
++  "// 11",
+   source_position(16),
+-  "[",
++  ";",
++  hard_line_break,
+   source_position(17),
+-  "]",
++  "[",
+   source_position(18),
+-  ";",
++  "];",
+   empty_line,
+   source_position(21),
+-  "debugger;",
+-  line_suffix([" ", source_position(30), "// 21;"]),
+-  expand_parent,
+-  hard_line_break,
++  "debugger ",
++  source_position(31),
++  "// 21",
+   source_position(37),
+-  "foo",
+-  source_position(40),
+   ";",
++  hard_line_break,
++  source_position(38),
++  "foo;",
+   empty_line,
+   verbatim([
+     source_position(43),
+@@ -30,20 +30,18 @@
+ 
+ ;"
+   ]),
++  hard_line_break,
+   empty_line,
+-  empty_line,
+-  source_position(96),
++  source_position(94),
+   "[",
+-  source_position(97),
+-  "]",
+-  source_position(98),
+-  ";",
++  source_position(95),
++  "];",
+   empty_line,
+-  source_position(101),
++  source_position(98),
+   "debugger ",
+-  source_position(110),
++  source_position(107),
+   "/* comment */",
+-  source_position(123),
++  source_position(121),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

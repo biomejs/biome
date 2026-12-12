@@ -1,0 +1,694 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/intersection/consistent-with-flow/single-member.ts
+---
+
+# Input
+
+```ts
+// https://github.com/oxc-project/oxc/pull/21915
+
+export type aType = & // Comment
+"VALUE";
+
+export type bType = &
+// Comment
+"VALUE";
+
+export type cType = & /* Comment */
+"VALUE";
+
+export type dType = /* Comment */
+& "VALUE";
+
+export type eType = // Comment
+& "VALUE";
+
+export type fType = &
+/* Comment */
+"VALUE";
+
+export type gType = &
+// Comment
+// Comment
+"VALUE";
+
+export type hType = &
+"VALUE";
+
+export type iType = /* Comment */ /* Comment */ & "VALUE";
+
+export type jType = /* Comment */
+/* Comment */ & "VALUE";
+
+export type kType = /* Comment */
+&
+// Comment
+"VALUE";
+
+export type lType = /* Comment */ &
+// Comment
+"VALUE";
+
+export type mType = & "VALUE" /* Comment */;
+
+export type nType = // Comment
+& /* Comment */
+"VALUE";
+
+type oType = // Comment
+& // Comment
+"VALUE"
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,10 +1,10 @@
+ // https://github.com/oxc-project/oxc/pull/21915
+ 
+ export type aType = // Comment
+-  "VALUE";
++"VALUE";
+ 
+ export type bType = // Comment
+-  "VALUE";
++"VALUE";
+ 
+ export type cType = /* Comment */ "VALUE";
+ 
+@@ -13,11 +13,12 @@
+ export type eType = // Comment
+   "VALUE";
+ 
+-export type fType = /* Comment */ "VALUE";
++export type fType = /* Comment */
++"VALUE";
+ 
+ export type gType = // Comment
+-  // Comment
+-  "VALUE";
++// Comment
++"VALUE";
+ 
+ export type hType = "VALUE";
+ 
+@@ -30,8 +31,8 @@
+   // Comment
+   "VALUE";
+ 
+-export type lType = // Comment
+-  /* Comment */ "VALUE";
++export type lType = /* Comment */ // Comment
++"VALUE";
+ 
+ export type mType = "VALUE" /* Comment */;
+ 
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -8,12 +8,7 @@
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(62),
+-        "aType",
+-        line_suffix([" ", source_position(70), "// Comment"]),
+-        expand_parent
+-      ]),
++      group([source_position(62), "aType"]),
+       " ",
+       source_position(68),
+       "=",
+@@ -21,385 +16,397 @@
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-1", [
+         " ",
+-        source_position(81),
+-        "\"VALUE\""
++        group(expand: propagated, [
++          source_position(72),
++          "// Comment",
++          hard_line_break,
++          source_position(83),
++          "\"VALUE\""
++        ])
+       ])
+     ])
+   ]),
+-  source_position(88),
++  source_position(90),
+   ";",
+   empty_line,
+-  source_position(91),
++  source_position(93),
+   "export ",
+-  source_position(98),
++  source_position(100),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(103),
+-        "bType",
+-        line_suffix([" ", source_position(111), "// Comment"]),
+-        expand_parent
+-      ]),
++      group([source_position(105), "bType"]),
+       " ",
+-      source_position(109),
++      source_position(111),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+-        source_position(122),
+-        "\"VALUE\""
++        group(expand: propagated, [
++          source_position(115),
++          "// Comment",
++          hard_line_break,
++          source_position(126),
++          "\"VALUE\""
++        ])
+       ])
+     ])
+   ]),
+-  source_position(129),
++  source_position(133),
+   ";",
+   empty_line,
+-  source_position(132),
++  source_position(136),
+   "export ",
+-  source_position(139),
++  source_position(143),
+   "type ",
+   group([
+     group([
+-      group([source_position(144), "cType"]),
++      group([source_position(148), "cType"]),
+       " ",
+-      source_position(150),
++      source_position(154),
+       "=",
+       group("#assignment_like-3", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-3", [
+         " ",
+-        source_position(152),
+-        "/* Comment */ ",
+-        source_position(166),
+-        "\"VALUE\""
++        group([
++          source_position(158),
++          "/* Comment */",
++          soft_line_break_or_space,
++          source_position(172),
++          "\"VALUE\""
++        ])
+       ])
+     ])
+   ]),
+-  source_position(173),
++  source_position(179),
+   ";",
+   empty_line,
+-  source_position(176),
++  source_position(182),
+   "export ",
+-  source_position(183),
++  source_position(189),
+   "type ",
+   group([
+     group([
+-      group([source_position(188), "dType"]),
++      group([source_position(194), "dType"]),
+       " ",
+-      source_position(194),
++      source_position(200),
+       "=",
+-      group("#assignment_like-4", [indent([soft_line_break_or_space])]),
+-      line_suffix_boundary,
+-      indent_if_group_breaks("#assignment_like-4", [
+-        " ",
+-        source_position(196),
+-        "/* Comment */ ",
+-        source_position(210),
+-        "\"VALUE\""
++      group([
++        indent([
++          soft_line_break_or_space,
++          " ",
++          source_position(202),
++          "/* Comment */",
++          soft_line_break_or_space,
++          group([source_position(218), "\"VALUE\""])
++        ])
+       ])
+     ])
+   ]),
+-  source_position(217),
++  source_position(225),
+   ";",
+   empty_line,
+-  source_position(220),
++  source_position(228),
+   "export ",
+-  source_position(227),
++  source_position(235),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+       group(expand: propagated, [
+-        source_position(232),
++        source_position(240),
+         "eType",
+-        line_suffix([" ", source_position(240), "// Comment"]),
++        line_suffix([" ", source_position(248), "// Comment"]),
+         expand_parent
+       ]),
+       " ",
+-      source_position(238),
++      source_position(246),
+       "=",
+-      group("#assignment_like-5", [indent([soft_line_break_or_space])]),
++      group("#assignment_like-4", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+-      indent_if_group_breaks("#assignment_like-5", [
++      indent_if_group_breaks("#assignment_like-4", [
+         " ",
+-        source_position(253),
+-        "\"VALUE\""
++        group([source_position(261), "\"VALUE\""])
+       ])
+     ])
+   ]),
+-  source_position(260),
++  source_position(268),
+   ";",
+   empty_line,
+-  source_position(263),
++  source_position(271),
+   "export ",
+-  source_position(270),
++  source_position(278),
+   "type ",
+-  group([
+-    group([
+-      group([source_position(275), "fType"]),
++  group(expand: propagated, [
++    group(expand: propagated, [
++      group([source_position(283), "fType"]),
+       " ",
+-      source_position(281),
++      source_position(289),
+       "=",
+-      group([
+-        indent([
+-          soft_line_break_or_space,
+-          " ",
+-          source_position(283),
++      group("#assignment_like-5", [indent([soft_line_break_or_space])]),
++      line_suffix_boundary,
++      indent_if_group_breaks("#assignment_like-5", [
++        " ",
++        group(expand: propagated, [
++          source_position(293),
+           "/* Comment */",
+-          soft_line_break_or_space,
+-          source_position(297),
++          hard_line_break,
++          source_position(307),
+           "\"VALUE\""
+         ])
+       ])
+     ])
+   ]),
+-  source_position(304),
++  source_position(314),
+   ";",
+   empty_line,
+-  source_position(307),
++  source_position(317),
+   "export ",
+-  source_position(314),
++  source_position(324),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(319),
+-        "gType",
+-        line_suffix([" ", source_position(327), "// Comment"]),
+-        expand_parent
+-      ]),
++      group([source_position(329), "gType"]),
+       " ",
+-      source_position(325),
++      source_position(335),
+       "=",
+-      group(expand: propagated, [
+-        indent([
+-          soft_line_break_or_space,
+-          " ",
+-          source_position(338),
++      group("#assignment_like-6", [indent([soft_line_break_or_space])]),
++      line_suffix_boundary,
++      indent_if_group_breaks("#assignment_like-6", [
++        " ",
++        group(expand: propagated, [
++          source_position(339),
+           "// Comment",
+           hard_line_break,
+-          source_position(349),
++          source_position(350),
++          "// Comment",
++          hard_line_break,
++          source_position(361),
+           "\"VALUE\""
+         ])
+       ])
+     ])
+   ]),
+-  source_position(356),
++  source_position(368),
+   ";",
+   empty_line,
+-  source_position(359),
++  source_position(371),
+   "export ",
+-  source_position(366),
++  source_position(378),
+   "type ",
+   group([
+     group([
+-      group([source_position(371), "hType"]),
++      group([source_position(383), "hType"]),
+       " ",
+-      source_position(377),
++      source_position(389),
+       "=",
+-      group("#assignment_like-6", [indent([soft_line_break_or_space])]),
++      group("#assignment_like-7", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+-      indent_if_group_breaks("#assignment_like-6", [
++      indent_if_group_breaks("#assignment_like-7", [
+         " ",
+-        source_position(379),
+-        "\"VALUE\""
++        group([source_position(393), "\"VALUE\""])
+       ])
+     ])
+   ]),
+-  source_position(386),
++  source_position(400),
+   ";",
+   empty_line,
+-  source_position(389),
++  source_position(403),
+   "export ",
+-  source_position(396),
++  source_position(410),
+   "type ",
+   group([
+     group([
+-      group([source_position(401), "iType"]),
++      group([source_position(415), "iType"]),
+       " ",
+-      source_position(407),
++      source_position(421),
+       "=",
+-      group("#assignment_like-7", [indent([soft_line_break_or_space])]),
++      group("#assignment_like-8", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+-      indent_if_group_breaks("#assignment_like-7", [
++      indent_if_group_breaks("#assignment_like-8", [
+         " ",
+-        source_position(409),
+-        "/* Comment */ ",
+         source_position(423),
+         "/* Comment */ ",
+         source_position(437),
+-        "\"VALUE\""
++        "/* Comment */ ",
++        group([source_position(453), "\"VALUE\""])
+       ])
+     ])
+   ]),
+-  source_position(444),
++  source_position(460),
+   ";",
+   empty_line,
+-  source_position(447),
++  source_position(463),
+   "export ",
+-  source_position(454),
++  source_position(470),
+   "type ",
+   group([
+     group([
+-      group([source_position(459), "jType"]),
++      group([source_position(475), "jType"]),
+       " ",
+-      source_position(465),
++      source_position(481),
+       "=",
+-      group("#assignment_like-8", [indent([soft_line_break_or_space])]),
+-      line_suffix_boundary,
+-      indent_if_group_breaks("#assignment_like-8", [
+-        " ",
+-        source_position(467),
+-        "/* Comment */ ",
+-        source_position(481),
+-        "/* Comment */ ",
+-        source_position(495),
+-        "\"VALUE\""
++      group([
++        indent([
++          soft_line_break_or_space,
++          " ",
++          source_position(483),
++          "/* Comment */",
++          soft_line_break_or_space,
++          source_position(497),
++          "/* Comment */ ",
++          group([source_position(513), "\"VALUE\""])
++        ])
+       ])
+     ])
+   ]),
+-  source_position(502),
++  source_position(520),
+   ";",
+   empty_line,
+-  source_position(505),
++  source_position(523),
+   "export ",
+-  source_position(512),
++  source_position(530),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(517), "kType"]),
++      group([source_position(535), "kType"]),
+       " ",
+-      source_position(523),
++      source_position(541),
+       "=",
+       group(expand: propagated, [
+         indent([
+           soft_line_break_or_space,
+           " ",
+-          source_position(527),
+-          "/* Comment */",
+-          hard_line_break,
+           source_position(543),
+-          "// Comment",
+-          hard_line_break,
+-          source_position(556),
+-          "\"VALUE\""
++          "/* Comment */",
++          soft_line_break_or_space,
++          group(expand: propagated, [
++            source_position(559),
++            "// Comment",
++            hard_line_break,
++            source_position(570),
++            "\"VALUE\""
++          ])
+         ])
+       ])
+     ])
+   ]),
+-  source_position(563),
++  source_position(577),
+   ";",
+   empty_line,
+-  source_position(566),
++  source_position(580),
+   "export ",
+-  source_position(573),
++  source_position(587),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group(expand: propagated, [
+-        source_position(578),
+-        "lType",
+-        line_suffix([" ", source_position(600), "// Comment"]),
+-        expand_parent
+-      ]),
++      group([source_position(592), "lType"]),
+       " ",
+-      source_position(584),
++      source_position(598),
+       "=",
+       group("#assignment_like-9", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-9", [
+         " ",
+-        source_position(586),
++        source_position(600),
+         "/* Comment */ ",
+-        source_position(611),
+-        "\"VALUE\""
++        group(expand: propagated, [
++          source_position(616),
++          "// Comment",
++          hard_line_break,
++          source_position(627),
++          "\"VALUE\""
++        ])
+       ])
+     ])
+   ]),
+-  source_position(618),
++  source_position(634),
+   ";",
+   empty_line,
+-  source_position(621),
++  source_position(637),
+   "export ",
+-  source_position(628),
++  source_position(644),
+   "type ",
+   group([
+     group([
+-      group([source_position(633), "mType"]),
++      group([source_position(649), "mType"]),
+       " ",
+-      source_position(639),
++      source_position(655),
+       "=",
+       group("#assignment_like-10", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-10", [
+         " ",
+-        source_position(641),
+-        "\"VALUE\" ",
+-        source_position(649),
++        group([source_position(659), "\"VALUE\""]),
++        " ",
++        source_position(667),
+         "/* Comment */"
+       ])
+     ])
+   ]),
+-  source_position(662),
++  source_position(680),
+   ";",
+   empty_line,
+-  source_position(665),
++  source_position(683),
+   "export ",
+-  source_position(672),
++  source_position(690),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+       group(expand: propagated, [
+-        source_position(677),
++        source_position(695),
+         "nType",
+-        line_suffix([" ", source_position(685), "// Comment"]),
++        line_suffix([" ", source_position(703), "// Comment"]),
+         expand_parent
+       ]),
+       " ",
+-      source_position(683),
++      source_position(701),
+       "=",
+       group("#assignment_like-11", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-11", [
+         " ",
+-        source_position(698),
+-        "/* Comment */ ",
+-        source_position(712),
+-        "\"VALUE\""
++        group([
++          source_position(716),
++          "/* Comment */",
++          soft_line_break_or_space,
++          source_position(730),
++          "\"VALUE\""
++        ])
+       ])
+     ])
+   ]),
+-  source_position(719),
++  source_position(737),
+   ";",
+   empty_line,
+-  source_position(722),
++  source_position(740),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+       group(expand: propagated, [
+-        source_position(727),
++        source_position(745),
+         "oType",
+-        line_suffix([" ", source_position(735), "// Comment"]),
++        line_suffix([" ", source_position(753), "// Comment"]),
+         expand_parent
+       ]),
+       " ",
+-      source_position(733),
++      source_position(751),
+       "=",
+-      group(expand: propagated, [
+-        indent([
+-          soft_line_break_or_space,
+-          " ",
+-          source_position(748),
++      group("#assignment_like-12", [indent([soft_line_break_or_space])]),
++      line_suffix_boundary,
++      indent_if_group_breaks("#assignment_like-12", [
++        " ",
++        group(expand: propagated, [
++          source_position(766),
+           "// Comment",
+           hard_line_break,
+-          source_position(761),
++          source_position(777),
+           "\"VALUE\""
+         ])
+       ])
+     ])
+   ]),
+-  source_position(768),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

@@ -1,0 +1,51 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/non-null/comments.ts
+---
+
+# Input
+
+```ts
+value /* before */ ! /* after */;
+
+foo!.bar() /* before */ !.baz();
+
+const result = (/* leading */ value /* trailing */)!;
+
+```
+
+
+# Error
+```text
+reformat: formatter output had syntax errors where input had none:
+comments.ts:5:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ foo!
+    4 │   .bar() /* before */
+  > 5 │   !.baz();
+      │    ^
+    6 │ 
+    7 │ const result = /* leading */ value /* trailing */!;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ foo!
+    4 │   .bar() /* before */
+  > 5 │   !.baz();
+      │    ^
+    6 │ 
+    7 │ const result = /* leading */ value /* trailing */!;
+  
+  i ...Which is required to end this statement
+  
+    3 │ foo!
+    4 │   .bar() /* before */
+  > 5 │   !.baz();
+      │   ^^
+    6 │ 
+    7 │ const result = /* leading */ value /* trailing */!;
+  
+
+```

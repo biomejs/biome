@@ -1,0 +1,40 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/tsx/attribute-blank-lines.tsx
+---
+
+# Input
+
+```tsx
+const element = (
+  <Component<Props>
+    first={1}
+
+    second={2}
+  />
+);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,7 +1 @@
+-const element = (
+-  <Component<Props>
+-    first={1}
+-
+-    second={2}
+-  />
+-);
++const element = <Component<Props> first={1} second={2} />;
+```
+
+# Output
+
+```tsx
+const element = <Component<Props> first={1} second={2} />;
+```

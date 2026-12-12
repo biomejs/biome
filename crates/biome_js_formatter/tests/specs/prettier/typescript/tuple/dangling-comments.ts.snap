@@ -1,0 +1,102 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/tuple/dangling-comments.ts
+---
+
+# Input
+
+```ts
+type Foo1 = [/* comment */];
+
+type Foo2 = [
+    // comment
+];
+
+type Foo3 = [
+    // comment1
+    // comment2
+];
+
+type Foo4 = [
+    // comment1
+
+    // comment2
+];
+
+type Foo5 = [
+    /* comment1 */
+];
+
+type Foo6 = [
+    /* comment1 */
+
+    /* comment2 */
+];
+
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,6 @@
+-type Foo1 = [/* comment */];
++type Foo1 = [
++  /* comment */
++];
+ 
+ type Foo2 = [
+   // comment
+@@ -11,14 +13,14 @@
+ 
+ type Foo4 = [
+   // comment1
+-
+   // comment2
+ ];
+ 
+-type Foo5 = [/* comment1 */];
++type Foo5 = [
++  /* comment1 */
++];
+ 
+ type Foo6 = [
+   /* comment1 */
+-
+   /* comment2 */
+ ];
+```
+
+# Output
+
+```ts
+type Foo1 = [
+  /* comment */
+];
+
+type Foo2 = [
+  // comment
+];
+
+type Foo3 = [
+  // comment1
+  // comment2
+];
+
+type Foo4 = [
+  // comment1
+  // comment2
+];
+
+type Foo5 = [
+  /* comment1 */
+];
+
+type Foo6 = [
+  /* comment1 */
+  /* comment2 */
+];
+```

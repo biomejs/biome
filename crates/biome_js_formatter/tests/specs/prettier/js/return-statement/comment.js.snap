@@ -1,0 +1,151 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/return-statement/comment.js
+---
+
+# Input
+
+```js
+function f() {
+  return /* a */;
+}
+
+function f() {
+  return // a
+  ;
+}
+
+function f() {
+  return // a
+  /* b */;
+}
+
+function f() {
+  return /* a */
+  // b
+  ;
+}
+
+function x() {
+  return func2
+      //comment
+      .bar();
+  return func2
+      //comment
+      ?.bar();
+}
+
+function f() {
+  return (
+    foo
+      // comment
+      .bar()
+  );
+  return (
+    foo
+      // comment
+      ?.bar()
+  );
+}
+
+fn(function f() {
+  return (
+    foo
+      // comment
+      .bar()
+  );
+  return (
+    foo
+      // comment
+      ?.bar()
+  );
+});
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,5 +1,5 @@
+ function f() {
+-  return; /* a */
++  return /* a */;
+ }
+ 
+ function f() {
+@@ -7,8 +7,8 @@
+ }
+ 
+ function f() {
+-  return; // a
+-  /* b */
++  return // a
++  /* b */;
+ }
+ 
+ function f() {
+```
+
+# Output
+
+```js
+function f() {
+  return /* a */;
+}
+
+function f() {
+  return; // a
+}
+
+function f() {
+  return // a
+  /* b */;
+}
+
+function f() {
+  return; /* a */
+  // b
+}
+
+function x() {
+  return (
+    func2
+      //comment
+      .bar()
+  );
+  return (
+    func2
+      //comment
+      ?.bar()
+  );
+}
+
+function f() {
+  return (
+    foo
+      // comment
+      .bar()
+  );
+  return (
+    foo
+      // comment
+      ?.bar()
+  );
+}
+
+fn(function f() {
+  return (
+    foo
+      // comment
+      .bar()
+  );
+  return (
+    foo
+      // comment
+      ?.bar()
+  );
+});
+```

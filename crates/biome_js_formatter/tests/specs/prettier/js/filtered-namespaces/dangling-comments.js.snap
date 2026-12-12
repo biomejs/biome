@@ -1,0 +1,461 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/dangling-comments.js
+---
+
+# Input
+
+```js
+import { /* a11 */ } as ns from "x";
+import {
+/* a12 */ } as ns from "x";
+import { // b11
+ } as ns from "x";
+import {
+// b12
+ } as ns from "x";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,24 @@
+-import {} as /* a11 */ ns from "x";
+-import {} as /* a12 */ ns from "x";
+-import {} as // b11
+-ns from "x";
+-import {} as // b12
+-ns from "x";
++import { /* a11 */ }
++as;
++ns;
++from;
++("x");
++import {
++/* a12 */ }
++as;
++ns;
++from;
++("x");
++import { // b11
++ }
++as;
++ns;
++from;
++("x");
++import {
++// b12
++ }
++as;
++ns;
++from;
++("x");
+```
+
+# Output
+
+```js
+import { /* a11 */ }
+as;
+ns;
+from;
+("x");
+import {
+/* a12 */ }
+as;
+ns;
+from;
+("x");
+import { // b11
+ }
+as;
+ns;
+from;
+("x");
+import {
+// b12
+ }
+as;
+ns;
+from;
+("x");
+```
+
+# Errors
+```
+dangling-comments.js:1:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                      ^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i Remove as
+  
+dangling-comments.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                         ^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                         ^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                      ^^^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+dangling-comments.js:1:28 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                            ^^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                            ^^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                         ^^^^^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+dangling-comments.js:1:33 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                                 ^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                                 ^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { /* a11 */ } as ns from "x";
+      │                            ^^^^^^^^
+    2 │ import {
+    3 │ /* a12 */ } as ns from "x";
+  
+dangling-comments.js:3:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │             ^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i Remove as
+  
+dangling-comments.js:3:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                ^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                ^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │             ^^^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+dangling-comments.js:3:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                   ^^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                   ^^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                ^^^^^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+dangling-comments.js:3:24 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                        ^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                        ^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { /* a11 */ } as ns from "x";
+    2 │ import {
+  > 3 │ /* a12 */ } as ns from "x";
+      │                   ^^^^^^^^
+    4 │ import { // b11
+    5 │  } as ns from "x";
+  
+dangling-comments.js:5:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │    ^^
+    6 │ import {
+    7 │ // b12
+  
+  i Remove as
+  
+dangling-comments.js:5:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │       ^^
+    6 │ import {
+    7 │ // b12
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │       ^^
+    6 │ import {
+    7 │ // b12
+  
+  i ...Which is required to end this statement
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │    ^^^^^
+    6 │ import {
+    7 │ // b12
+  
+dangling-comments.js:5:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │          ^^^^
+    6 │ import {
+    7 │ // b12
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │          ^^^^
+    6 │ import {
+    7 │ // b12
+  
+  i ...Which is required to end this statement
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │       ^^^^^^^
+    6 │ import {
+    7 │ // b12
+  
+dangling-comments.js:5:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │               ^^^
+    6 │ import {
+    7 │ // b12
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │               ^^^
+    6 │ import {
+    7 │ // b12
+  
+  i ...Which is required to end this statement
+  
+    3 │ /* a12 */ } as ns from "x";
+    4 │ import { // b11
+  > 5 │  } as ns from "x";
+      │          ^^^^^^^^
+    6 │ import {
+    7 │ // b12
+  
+dangling-comments.js:8:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │    ^^
+    9 │ 
+  
+  i Remove as
+  
+dangling-comments.js:8:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │       ^^
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │       ^^
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │    ^^^^^
+    9 │ 
+  
+dangling-comments.js:8:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │          ^^^^
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │          ^^^^
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │       ^^^^^^^
+    9 │ 
+  
+dangling-comments.js:8:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │               ^^^
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │               ^^^
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    6 │ import {
+    7 │ // b12
+  > 8 │  } as ns from "x";
+      │          ^^^^^^^^
+    9 │ 
+  
+
+```

@@ -1,0 +1,114 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/union/comments/18787.ts
+---
+
+# Input
+
+```ts
+// TODO[@fisker]: comments not attached correctly after first element
+type A1 =
+  | /**
+   * 11
+   */
+  a
+  | b
+
+type A2 =
+  | /**
+   * 21
+   */ a
+  | b
+
+type A3 =
+  | // 31
+  a
+  |
+  b;
+
+type A4 =
+  |
+// 41
+/**
+   * 42
+   */
+  a
+  | b
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,26 +1,26 @@
+ // TODO[@fisker]: comments not attached correctly after first element
+ type A1 =
+   | /**
+-     * 11
+-     */
+-    a
++   * 11
++   */
++  a
+   | b;
+ 
+ type A2 =
+   | /**
+-     * 21
+-     */ a
++   * 21
++   */ a
+   | b;
+ 
+ type A3 =
+   | // 31
+-    a
++  a
+   | b;
+ 
+ type A4 =
+   | // 41
+-    /**
+-     * 42
+-     */
+-    a
++  /**
++   * 42
++   */
++  a
+   | b;
+```
+
+# Output
+
+```ts
+// TODO[@fisker]: comments not attached correctly after first element
+type A1 =
+  | /**
+   * 11
+   */
+  a
+  | b;
+
+type A2 =
+  | /**
+   * 21
+   */ a
+  | b;
+
+type A3 =
+  | // 31
+  a
+  | b;
+
+type A4 =
+  | // 41
+  /**
+   * 42
+   */
+  a
+  | b;
+```

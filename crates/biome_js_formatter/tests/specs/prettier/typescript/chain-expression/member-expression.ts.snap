@@ -70,10 +70,16 @@ info: typescript/chain-expression/member-expression.ts
 
 
 // Not `.object`
-_[a?.b!]
+_[a?.b!];
 
 // Computed
-(a?.b!)   [foo]
+(a?.b!)   [foo];
+
+// In optional chaining
+(a?.b!)?.c;
+(a?.b)!?.c;
+(a?.b!).c?.d;
+(a?.b)!.c?.d;
 
 ```
 
@@ -83,82 +89,14 @@ _[a?.b!]
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,13 +1,13 @@
- // Member expressions
- (a?.b)!.foo;
--(a?.b)!.foo;
-+(a?.b!).foo;
- (a!?.b).foo;
--(a.b?.c)!.foo;
- (a.b?.c)!.foo;
-+(a.b?.c!).foo;
- (a.b!?.c).foo;
- (a!.b?.c).foo;
- (a?.b.c)!.foo;
--(a?.b.c)!.foo;
-+(a?.b.c!).foo;
- (a?.b!.c).foo;
- (a!?.b.c).foo;
- a[b?.c]!.foo;
-@@ -16,7 +16,7 @@
- a[b!?.c].foo;
- (a?.b).c!.foo;
- (a?.b).c!.foo;
--(a?.b)!.c.foo;
-+(a?.b!).c.foo;
- (a!?.b).c.foo;
- a[b?.()]!.foo;
- a[b?.()]!.foo;
-@@ -25,39 +25,39 @@
- a![b?.()].foo;
- (a?.b).c!.foo;
- (a?.b).c!.foo;
--(a?.b)!.c.foo;
- (a?.b)!.c.foo;
-+(a?.b!).c.foo;
- (a!?.b).c.foo;
- (a?.()).b!.foo;
- (a?.()).b!.foo;
--(a?.())!.b.foo;
- (a?.())!.b.foo;
-+(a?.()!).b.foo;
- (a!?.()).b.foo;
+@@ -68,6 +68,6 @@
  
- // Call expressions
--(a?.())!.foo;
- (a?.())!.foo;
-+(a?.()!).foo;
- (a!?.()).foo;
- (a.b.c?.())!.foo;
--(a.b.c?.())!.foo;
-+(a.b.c?.()!).foo;
- (a.b.c!?.()).foo;
--(a.b?.c())!.foo;
- (a.b?.c())!.foo;
-+(a.b?.c()!).foo;
- (a.b!?.c()).foo;
- (a?.b.c())!.foo;
--(a?.b.c())!.foo;
-+(a?.b.c()!).foo;
- (a?.b!.c()).foo;
- a(b?.c)!.foo;
- a(b?.c)!.foo;
- a(b?.c!).foo;
- (a?.b)()!.foo;
- (a?.b)()!.foo;
--a?.b!().foo;
--a?.b!().foo;
-+(a?.b)!().foo;
-+(a?.b!)().foo;
- (a?.())()!.foo;
- (a?.())()!.foo;
--a?.()!().foo;
--a?.()!().foo;
-+(a?.())!().foo;
-+(a?.()!)().foo;
- (a!?.())().foo;
- 
- // Not `.object`
+ // In optional chaining
+ a?.b!?.c;
+-(a?.b)!?.c;
++a?.b!?.c;
+ (a?.b!).c?.d;
+ (a?.b)!.c?.d;
 ```
 
 # Output
@@ -227,8 +165,14 @@ a(b?.c!).foo;
 (a!?.())().foo;
 
 // Not `.object`
-_[a?.b!](
-  // Computed
-  a?.b!,
-)[foo];
+_[a?.b!];
+
+// Computed
+(a?.b!)[foo];
+
+// In optional chaining
+a?.b!?.c;
+a?.b!?.c;
+(a?.b!).c?.d;
+(a?.b)!.c?.d;
 ```

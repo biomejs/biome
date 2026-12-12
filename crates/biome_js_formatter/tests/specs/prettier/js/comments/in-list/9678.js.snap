@@ -1,0 +1,66 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/in-list/9678.js
+---
+
+# Input
+
+```js
+class C11 {
+    constructor(
+        //a
+        //b
+    ){}
+
+    method(
+        //a
+        //b
+    ){}
+
+    get getter(
+        //a
+        //b
+    ){}
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -9,8 +9,8 @@
+     //b
+   ) {}
+ 
+-  get getter(
++  get getter() {
+     //a
+     //b
+-  ) {}
++  }
+ }
+```
+
+# Output
+
+```js
+class C11 {
+  constructor(
+    //a
+    //b
+  ) {}
+
+  method(
+    //a
+    //b
+  ) {}
+
+  get getter() {
+    //a
+    //b
+  }
+}
+```

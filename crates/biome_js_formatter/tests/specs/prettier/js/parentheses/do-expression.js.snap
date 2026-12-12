@@ -1,0 +1,1725 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/parentheses/do-expression.js
+---
+
+# Input
+
+```js
+(do {});
+(async do {});
+(throw error);
+
+(do {}) || fallback;
+(async do {}) || fallback;
+(throw error) || fallback;
+
+(do {}).message;
+(async do {}).message;
+(throw error).message;
+
+// Head, bug
+((do {}), _);
+((async do {}), _);
+((throw error), _);
+// Tail
+(_, (do {}));
+(_, (async do {}));
+(_, (throw error));
+// Middle
+(
+  _,
+  (do {}),
+  (async do {}),
+  (throw error),
+  _
+);
+
+(do {}) + 1;
+(async do {}) + 1;
+(throw error) + 1;
+
+1 + do {};
+1 + async do {};
+1 + throw error;
+
+() => do {};
+() => async do {};
+() => throw error;
+
+if (condition) (do {});
+if (condition) (async do {});
+if (condition) (throw error);
+
+for (;;) (do {});
+for (;;) (async do {});
+for (;;) (throw error);
+
+label: (do {});
+label: (async do {});
+label: (throw error);
+
+value = do {};
+value = async do {};
+value = throw error;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,50 +1,117 @@
+-(do {});
+-(async do {});
+-(throw error);
++(
++do {});
++(async
++do {});
++(
++throw error;
++)
+ 
+-(do {}) || fallback;
+-(async do {}) || fallback;
+-(throw error) || fallback;
++(
++do {})
++|| fallback
++(async
++do {})
++|| fallback
++(
++throw error;
++) || fallback
+ 
+-(do {}).message;
+-(async do {}).message;
+-(throw error).message;
++(
++do {})
++.message
++(async
++do {})
++.message
++(
++throw error;
++).message
+ 
+ // Head, bug
+-((do {}), _);
+-((async do {}), _);
+-((throw error), _);
++((
++do {})
++, _)
++((async
++do {})
++, _)
++((
++throw error;
++), _)
+ // Tail
+-(_, do {});
+-(_, async do {});
+-(_, throw error);
++(_, (
++do {})
++)
++(_, (async
++do {})
++)
++(_, (
++throw error;
++))
+ // Middle
+-(_, do {}, async do {}, throw error, _);
++(
++  _,
++  (
++do {})
++,
++  (async
++do {})
++,
++  (
++throw error;
++),
++  _
++)
+ 
+-(do {}) + 1;
+-(async do {}) + 1;
+-(throw error) + 1;
++(
++do {})
+++1;
++(async
++do {})
+++1;
++(
++throw error;
++) + 1
+ 
+-1 + do {};
+-1 + async do {};
+-1 + throw error;
++1 +
++do {};
++1 + async;
++do {};
++1 +
++throw error;
+ 
+-() => do {};
+-() => async do {};
+-() => throw error;
++() =>
++do {};
++() => async;
++do {};
++() =>
++throw error;
+ 
+-if (condition) (do {});
+-if (condition) (async do {});
+-if (condition) (throw error);
++if (condition) (
++do {});
++if (condition) (async
++do {});
++if (condition) (
++throw error;
++)
+ 
+-for (;;) (do {});
+-for (;;) (async do {});
+-for (;;) (throw error);
++for (;;) (
++do {});
++for (;;) (async
++do {});
++for (;;) (
++throw error;
++)
+ 
+-label: (do {});
+-label: (async do {});
+-label: (throw error);
++label: (
++do {});
++label: (async
++do {});
++label: (
++throw error;
++)
+ 
+-value = do {};
+-value = async do {};
+-value = throw error;
++value =
++do {};
++value = async;
++do {};
++value =
++throw error;
+```
+
+# Output
+
+```js
+(
+do {});
+(async
+do {});
+(
+throw error;
+)
+
+(
+do {})
+|| fallback
+(async
+do {})
+|| fallback
+(
+throw error;
+) || fallback
+
+(
+do {})
+.message
+(async
+do {})
+.message
+(
+throw error;
+).message
+
+// Head, bug
+((
+do {})
+, _)
+((async
+do {})
+, _)
+((
+throw error;
+), _)
+// Tail
+(_, (
+do {})
+)
+(_, (async
+do {})
+)
+(_, (
+throw error;
+))
+// Middle
+(
+  _,
+  (
+do {})
+,
+  (async
+do {})
+,
+  (
+throw error;
+),
+  _
+)
+
+(
+do {})
++1;
+(async
+do {})
++1;
+(
+throw error;
+) + 1
+
+1 +
+do {};
+1 + async;
+do {};
+1 +
+throw error;
+
+() =>
+do {};
+() => async;
+do {};
+() =>
+throw error;
+
+if (condition) (
+do {});
+if (condition) (async
+do {});
+if (condition) (
+throw error;
+)
+
+for (;;) (
+do {});
+for (;;) (async
+do {});
+for (;;) (
+throw error;
+)
+
+label: (
+do {});
+label: (async
+do {});
+label: (
+throw error;
+)
+
+value =
+do {};
+value = async;
+do {};
+value =
+throw error;
+```
+
+# Errors
+```
+do-expression.js:1:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+  > 1 │ (do {});
+      │  ^^
+    2 │ (async do {});
+    3 │ (throw error);
+  
+  i Remove do
+  
+do-expression.js:1:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+  > 1 │ (do {});
+      │       ^
+    2 │ (async do {});
+    3 │ (throw error);
+  
+  i Remove )
+  
+do-expression.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    1 │ (do {});
+  > 2 │ (async do {});
+      │        ^^
+    3 │ (throw error);
+    4 │ 
+  
+  i Remove do
+  
+do-expression.js:2:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    1 │ (do {});
+  > 2 │ (async do {});
+      │             ^
+    3 │ (throw error);
+    4 │ 
+  
+  i Remove )
+  
+do-expression.js:3:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    1 │ (do {});
+    2 │ (async do {});
+  > 3 │ (throw error);
+      │  ^^^^^
+    4 │ 
+    5 │ (do {}) || fallback;
+  
+  i Remove throw
+  
+do-expression.js:3:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ (do {});
+    2 │ (async do {});
+  > 3 │ (throw error);
+      │             ^
+    4 │ 
+    5 │ (do {}) || fallback;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ (do {});
+    2 │ (async do {});
+  > 3 │ (throw error);
+      │             ^
+    4 │ 
+    5 │ (do {}) || fallback;
+  
+  i ...Which is required to end this statement
+  
+    1 │ (do {});
+    2 │ (async do {});
+  > 3 │ (throw error);
+      │  ^^^^^^^^^^^^
+    4 │ 
+    5 │ (do {}) || fallback;
+  
+do-expression.js:5:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    3 │ (throw error);
+    4 │ 
+  > 5 │ (do {}) || fallback;
+      │  ^^
+    6 │ (async do {}) || fallback;
+    7 │ (throw error) || fallback;
+  
+  i Remove do
+  
+do-expression.js:5:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    3 │ (throw error);
+    4 │ 
+  > 5 │ (do {}) || fallback;
+      │       ^
+    6 │ (async do {}) || fallback;
+    7 │ (throw error) || fallback;
+  
+  i Remove )
+  
+do-expression.js:5:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found '|| fallback'.
+  
+    3 │ (throw error);
+    4 │ 
+  > 5 │ (do {}) || fallback;
+      │         ^^^^^^^^^^^
+    6 │ (async do {}) || fallback;
+    7 │ (throw error) || fallback;
+  
+  i Expected a statement here.
+  
+    3 │ (throw error);
+    4 │ 
+  > 5 │ (do {}) || fallback;
+      │         ^^^^^^^^^^^
+    6 │ (async do {}) || fallback;
+    7 │ (throw error) || fallback;
+  
+do-expression.js:6:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    5 │ (do {}) || fallback;
+  > 6 │ (async do {}) || fallback;
+      │        ^^
+    7 │ (throw error) || fallback;
+    8 │ 
+  
+  i Remove do
+  
+do-expression.js:6:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    5 │ (do {}) || fallback;
+  > 6 │ (async do {}) || fallback;
+      │             ^
+    7 │ (throw error) || fallback;
+    8 │ 
+  
+  i Remove )
+  
+do-expression.js:6:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found '|| fallback'.
+  
+    5 │ (do {}) || fallback;
+  > 6 │ (async do {}) || fallback;
+      │               ^^^^^^^^^^^
+    7 │ (throw error) || fallback;
+    8 │ 
+  
+  i Expected a statement here.
+  
+    5 │ (do {}) || fallback;
+  > 6 │ (async do {}) || fallback;
+      │               ^^^^^^^^^^^
+    7 │ (throw error) || fallback;
+    8 │ 
+  
+do-expression.js:7:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    5 │ (do {}) || fallback;
+    6 │ (async do {}) || fallback;
+  > 7 │ (throw error) || fallback;
+      │  ^^^^^
+    8 │ 
+    9 │ (do {}).message;
+  
+  i Remove throw
+  
+do-expression.js:7:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    5 │ (do {}) || fallback;
+    6 │ (async do {}) || fallback;
+  > 7 │ (throw error) || fallback;
+      │             ^
+    8 │ 
+    9 │ (do {}).message;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    5 │ (do {}) || fallback;
+    6 │ (async do {}) || fallback;
+  > 7 │ (throw error) || fallback;
+      │             ^
+    8 │ 
+    9 │ (do {}).message;
+  
+  i ...Which is required to end this statement
+  
+    5 │ (do {}) || fallback;
+    6 │ (async do {}) || fallback;
+  > 7 │ (throw error) || fallback;
+      │  ^^^^^^^^^^^^
+    8 │ 
+    9 │ (do {}).message;
+  
+do-expression.js:9:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+     7 │ (throw error) || fallback;
+     8 │ 
+   > 9 │ (do {}).message;
+       │  ^^
+    10 │ (async do {}).message;
+    11 │ (throw error).message;
+  
+  i Remove do
+  
+do-expression.js:9:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+     7 │ (throw error) || fallback;
+     8 │ 
+   > 9 │ (do {}).message;
+       │       ^
+    10 │ (async do {}).message;
+    11 │ (throw error).message;
+  
+  i Remove )
+  
+do-expression.js:9:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found '.message'.
+  
+     7 │ (throw error) || fallback;
+     8 │ 
+   > 9 │ (do {}).message;
+       │        ^^^^^^^^
+    10 │ (async do {}).message;
+    11 │ (throw error).message;
+  
+  i Expected a statement here.
+  
+     7 │ (throw error) || fallback;
+     8 │ 
+   > 9 │ (do {}).message;
+       │        ^^^^^^^^
+    10 │ (async do {}).message;
+    11 │ (throw error).message;
+  
+do-expression.js:10:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+     9 │ (do {}).message;
+  > 10 │ (async do {}).message;
+       │        ^^
+    11 │ (throw error).message;
+    12 │ 
+  
+  i Remove do
+  
+do-expression.js:10:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+     9 │ (do {}).message;
+  > 10 │ (async do {}).message;
+       │             ^
+    11 │ (throw error).message;
+    12 │ 
+  
+  i Remove )
+  
+do-expression.js:10:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found '.message'.
+  
+     9 │ (do {}).message;
+  > 10 │ (async do {}).message;
+       │              ^^^^^^^^
+    11 │ (throw error).message;
+    12 │ 
+  
+  i Expected a statement here.
+  
+     9 │ (do {}).message;
+  > 10 │ (async do {}).message;
+       │              ^^^^^^^^
+    11 │ (throw error).message;
+    12 │ 
+  
+do-expression.js:11:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+     9 │ (do {}).message;
+    10 │ (async do {}).message;
+  > 11 │ (throw error).message;
+       │  ^^^^^
+    12 │ 
+    13 │ // Head, bug
+  
+  i Remove throw
+  
+do-expression.js:11:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+     9 │ (do {}).message;
+    10 │ (async do {}).message;
+  > 11 │ (throw error).message;
+       │             ^
+    12 │ 
+    13 │ // Head, bug
+  
+  i An explicit or implicit semicolon is expected here...
+  
+     9 │ (do {}).message;
+    10 │ (async do {}).message;
+  > 11 │ (throw error).message;
+       │             ^
+    12 │ 
+    13 │ // Head, bug
+  
+  i ...Which is required to end this statement
+  
+     9 │ (do {}).message;
+    10 │ (async do {}).message;
+  > 11 │ (throw error).message;
+       │  ^^^^^^^^^^^^
+    12 │ 
+    13 │ // Head, bug
+  
+do-expression.js:14:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    13 │ // Head, bug
+  > 14 │ ((do {}), _);
+       │   ^^
+    15 │ ((async do {}), _);
+    16 │ ((throw error), _);
+  
+  i Remove do
+  
+do-expression.js:14:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    13 │ // Head, bug
+  > 14 │ ((do {}), _);
+       │        ^
+    15 │ ((async do {}), _);
+    16 │ ((throw error), _);
+  
+  i Remove )
+  
+do-expression.js:14:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ', _)'.
+  
+    13 │ // Head, bug
+  > 14 │ ((do {}), _);
+       │         ^^^^
+    15 │ ((async do {}), _);
+    16 │ ((throw error), _);
+  
+  i Expected a statement here.
+  
+    13 │ // Head, bug
+  > 14 │ ((do {}), _);
+       │         ^^^^
+    15 │ ((async do {}), _);
+    16 │ ((throw error), _);
+  
+do-expression.js:15:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    13 │ // Head, bug
+    14 │ ((do {}), _);
+  > 15 │ ((async do {}), _);
+       │         ^^
+    16 │ ((throw error), _);
+    17 │ // Tail
+  
+  i Remove do
+  
+do-expression.js:15:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    13 │ // Head, bug
+    14 │ ((do {}), _);
+  > 15 │ ((async do {}), _);
+       │              ^
+    16 │ ((throw error), _);
+    17 │ // Tail
+  
+  i Remove )
+  
+do-expression.js:15:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ', _)'.
+  
+    13 │ // Head, bug
+    14 │ ((do {}), _);
+  > 15 │ ((async do {}), _);
+       │               ^^^^
+    16 │ ((throw error), _);
+    17 │ // Tail
+  
+  i Expected a statement here.
+  
+    13 │ // Head, bug
+    14 │ ((do {}), _);
+  > 15 │ ((async do {}), _);
+       │               ^^^^
+    16 │ ((throw error), _);
+    17 │ // Tail
+  
+do-expression.js:16:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    14 │ ((do {}), _);
+    15 │ ((async do {}), _);
+  > 16 │ ((throw error), _);
+       │   ^^^^^
+    17 │ // Tail
+    18 │ (_, (do {}));
+  
+  i Remove throw
+  
+do-expression.js:16:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    14 │ ((do {}), _);
+    15 │ ((async do {}), _);
+  > 16 │ ((throw error), _);
+       │              ^
+    17 │ // Tail
+    18 │ (_, (do {}));
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    14 │ ((do {}), _);
+    15 │ ((async do {}), _);
+  > 16 │ ((throw error), _);
+       │              ^
+    17 │ // Tail
+    18 │ (_, (do {}));
+  
+  i ...Which is required to end this statement
+  
+    14 │ ((do {}), _);
+    15 │ ((async do {}), _);
+  > 16 │ ((throw error), _);
+       │   ^^^^^^^^^^^^
+    17 │ // Tail
+    18 │ (_, (do {}));
+  
+do-expression.js:18:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    16 │ ((throw error), _);
+    17 │ // Tail
+  > 18 │ (_, (do {}));
+       │      ^^
+    19 │ (_, (async do {}));
+    20 │ (_, (throw error));
+  
+  i Remove do
+  
+do-expression.js:18:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    16 │ ((throw error), _);
+    17 │ // Tail
+  > 18 │ (_, (do {}));
+       │           ^
+    19 │ (_, (async do {}));
+    20 │ (_, (throw error));
+  
+  i Remove )
+  
+do-expression.js:18:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ')'.
+  
+    16 │ ((throw error), _);
+    17 │ // Tail
+  > 18 │ (_, (do {}));
+       │            ^
+    19 │ (_, (async do {}));
+    20 │ (_, (throw error));
+  
+  i Expected a statement here.
+  
+    16 │ ((throw error), _);
+    17 │ // Tail
+  > 18 │ (_, (do {}));
+       │            ^
+    19 │ (_, (async do {}));
+    20 │ (_, (throw error));
+  
+do-expression.js:19:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    17 │ // Tail
+    18 │ (_, (do {}));
+  > 19 │ (_, (async do {}));
+       │            ^^
+    20 │ (_, (throw error));
+    21 │ // Middle
+  
+  i Remove do
+  
+do-expression.js:19:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    17 │ // Tail
+    18 │ (_, (do {}));
+  > 19 │ (_, (async do {}));
+       │                 ^
+    20 │ (_, (throw error));
+    21 │ // Middle
+  
+  i Remove )
+  
+do-expression.js:19:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ')'.
+  
+    17 │ // Tail
+    18 │ (_, (do {}));
+  > 19 │ (_, (async do {}));
+       │                  ^
+    20 │ (_, (throw error));
+    21 │ // Middle
+  
+  i Expected a statement here.
+  
+    17 │ // Tail
+    18 │ (_, (do {}));
+  > 19 │ (_, (async do {}));
+       │                  ^
+    20 │ (_, (throw error));
+    21 │ // Middle
+  
+do-expression.js:20:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    18 │ (_, (do {}));
+    19 │ (_, (async do {}));
+  > 20 │ (_, (throw error));
+       │      ^^^^^
+    21 │ // Middle
+    22 │ (
+  
+  i Remove throw
+  
+do-expression.js:20:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    18 │ (_, (do {}));
+    19 │ (_, (async do {}));
+  > 20 │ (_, (throw error));
+       │                 ^
+    21 │ // Middle
+    22 │ (
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    18 │ (_, (do {}));
+    19 │ (_, (async do {}));
+  > 20 │ (_, (throw error));
+       │                 ^
+    21 │ // Middle
+    22 │ (
+  
+  i ...Which is required to end this statement
+  
+    18 │ (_, (do {}));
+    19 │ (_, (async do {}));
+  > 20 │ (_, (throw error));
+       │      ^^^^^^^^^^^^
+    21 │ // Middle
+    22 │ (
+  
+do-expression.js:24:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    22 │ (
+    23 │   _,
+  > 24 │   (do {}),
+       │    ^^
+    25 │   (async do {}),
+    26 │   (throw error),
+  
+  i Remove do
+  
+do-expression.js:24:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    22 │ (
+    23 │   _,
+  > 24 │   (do {}),
+       │         ^
+    25 │   (async do {}),
+    26 │   (throw error),
+  
+  i Remove )
+  
+do-expression.js:24:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ',
+      (async'.
+  
+    22 │ (
+    23 │   _,
+  > 24 │   (do {}),
+       │          ^
+  > 25 │   (async do {}),
+       │   ^^^^^^
+    26 │   (throw error),
+    27 │   _
+  
+  i Expected a statement here.
+  
+    22 │ (
+    23 │   _,
+  > 24 │   (do {}),
+       │          ^
+  > 25 │   (async do {}),
+       │   ^^^^^^
+    26 │   (throw error),
+    27 │   _
+  
+do-expression.js:25:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    23 │   _,
+    24 │   (do {}),
+  > 25 │   (async do {}),
+       │               ^
+    26 │   (throw error),
+    27 │   _
+  
+  i Remove )
+  
+do-expression.js:25:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a statement but instead found ',
+      ('.
+  
+    23 │   _,
+    24 │   (do {}),
+  > 25 │   (async do {}),
+       │                ^
+  > 26 │   (throw error),
+       │   ^
+    27 │   _
+    28 │ );
+  
+  i Expected a statement here.
+  
+    23 │   _,
+    24 │   (do {}),
+  > 25 │   (async do {}),
+       │                ^
+  > 26 │   (throw error),
+       │   ^
+    27 │   _
+    28 │ );
+  
+do-expression.js:26:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    24 │   (do {}),
+    25 │   (async do {}),
+  > 26 │   (throw error),
+       │               ^
+    27 │   _
+    28 │ );
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    24 │   (do {}),
+    25 │   (async do {}),
+  > 26 │   (throw error),
+       │               ^
+    27 │   _
+    28 │ );
+  
+  i ...Which is required to end this statement
+  
+    24 │   (do {}),
+    25 │   (async do {}),
+  > 26 │   (throw error),
+       │    ^^^^^^^^^^^^
+    27 │   _
+    28 │ );
+  
+do-expression.js:30:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    28 │ );
+    29 │ 
+  > 30 │ (do {}) + 1;
+       │  ^^
+    31 │ (async do {}) + 1;
+    32 │ (throw error) + 1;
+  
+  i Remove do
+  
+do-expression.js:30:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    28 │ );
+    29 │ 
+  > 30 │ (do {}) + 1;
+       │       ^
+    31 │ (async do {}) + 1;
+    32 │ (throw error) + 1;
+  
+  i Remove )
+  
+do-expression.js:31:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    30 │ (do {}) + 1;
+  > 31 │ (async do {}) + 1;
+       │        ^^
+    32 │ (throw error) + 1;
+    33 │ 
+  
+  i Remove do
+  
+do-expression.js:31:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    30 │ (do {}) + 1;
+  > 31 │ (async do {}) + 1;
+       │             ^
+    32 │ (throw error) + 1;
+    33 │ 
+  
+  i Remove )
+  
+do-expression.js:32:2 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    30 │ (do {}) + 1;
+    31 │ (async do {}) + 1;
+  > 32 │ (throw error) + 1;
+       │  ^^^^^
+    33 │ 
+    34 │ 1 + do {};
+  
+  i Remove throw
+  
+do-expression.js:32:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    30 │ (do {}) + 1;
+    31 │ (async do {}) + 1;
+  > 32 │ (throw error) + 1;
+       │             ^
+    33 │ 
+    34 │ 1 + do {};
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    30 │ (do {}) + 1;
+    31 │ (async do {}) + 1;
+  > 32 │ (throw error) + 1;
+       │             ^
+    33 │ 
+    34 │ 1 + do {};
+  
+  i ...Which is required to end this statement
+  
+    30 │ (do {}) + 1;
+    31 │ (async do {}) + 1;
+  > 32 │ (throw error) + 1;
+       │  ^^^^^^^^^^^^
+    33 │ 
+    34 │ 1 + do {};
+  
+do-expression.js:34:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression but instead found 'do'.
+  
+    32 │ (throw error) + 1;
+    33 │ 
+  > 34 │ 1 + do {};
+       │     ^^
+    35 │ 1 + async do {};
+    36 │ 1 + throw error;
+  
+  i Expected an expression here.
+  
+    32 │ (throw error) + 1;
+    33 │ 
+  > 34 │ 1 + do {};
+       │     ^^
+    35 │ 1 + async do {};
+    36 │ 1 + throw error;
+  
+do-expression.js:34:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    32 │ (throw error) + 1;
+    33 │ 
+  > 34 │ 1 + do {};
+       │          ^
+    35 │ 1 + async do {};
+    36 │ 1 + throw error;
+  
+  i Remove ;
+  
+do-expression.js:35:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    34 │ 1 + do {};
+  > 35 │ 1 + async do {};
+       │           ^^
+    36 │ 1 + throw error;
+    37 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    34 │ 1 + do {};
+  > 35 │ 1 + async do {};
+       │           ^^
+    36 │ 1 + throw error;
+    37 │ 
+  
+  i ...Which is required to end this statement
+  
+    34 │ 1 + do {};
+  > 35 │ 1 + async do {};
+       │ ^^^^^^^^^^^^
+    36 │ 1 + throw error;
+    37 │ 
+  
+do-expression.js:35:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    34 │ 1 + do {};
+  > 35 │ 1 + async do {};
+       │                ^
+    36 │ 1 + throw error;
+    37 │ 
+  
+  i Remove ;
+  
+do-expression.js:36:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression but instead found 'throw'.
+  
+    34 │ 1 + do {};
+    35 │ 1 + async do {};
+  > 36 │ 1 + throw error;
+       │     ^^^^^
+    37 │ 
+    38 │ () => do {};
+  
+  i Expected an expression here.
+  
+    34 │ 1 + do {};
+    35 │ 1 + async do {};
+  > 36 │ 1 + throw error;
+       │     ^^^^^
+    37 │ 
+    38 │ () => do {};
+  
+do-expression.js:38:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a function body, or an expression but instead found 'do'.
+  
+    36 │ 1 + throw error;
+    37 │ 
+  > 38 │ () => do {};
+       │       ^^
+    39 │ () => async do {};
+    40 │ () => throw error;
+  
+  i Expected a function body, or an expression here.
+  
+    36 │ 1 + throw error;
+    37 │ 
+  > 38 │ () => do {};
+       │       ^^
+    39 │ () => async do {};
+    40 │ () => throw error;
+  
+do-expression.js:38:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    36 │ 1 + throw error;
+    37 │ 
+  > 38 │ () => do {};
+       │            ^
+    39 │ () => async do {};
+    40 │ () => throw error;
+  
+  i Remove ;
+  
+do-expression.js:39:13 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    38 │ () => do {};
+  > 39 │ () => async do {};
+       │             ^^
+    40 │ () => throw error;
+    41 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    38 │ () => do {};
+  > 39 │ () => async do {};
+       │             ^^
+    40 │ () => throw error;
+    41 │ 
+  
+  i ...Which is required to end this statement
+  
+    38 │ () => do {};
+  > 39 │ () => async do {};
+       │ ^^^^^^^^^^^^^^
+    40 │ () => throw error;
+    41 │ 
+  
+do-expression.js:39:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    38 │ () => do {};
+  > 39 │ () => async do {};
+       │                  ^
+    40 │ () => throw error;
+    41 │ 
+  
+  i Remove ;
+  
+do-expression.js:40:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a function body, or an expression but instead found 'throw'.
+  
+    38 │ () => do {};
+    39 │ () => async do {};
+  > 40 │ () => throw error;
+       │       ^^^^^
+    41 │ 
+    42 │ if (condition) (do {});
+  
+  i Expected a function body, or an expression here.
+  
+    38 │ () => do {};
+    39 │ () => async do {};
+  > 40 │ () => throw error;
+       │       ^^^^^
+    41 │ 
+    42 │ if (condition) (do {});
+  
+do-expression.js:42:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    40 │ () => throw error;
+    41 │ 
+  > 42 │ if (condition) (do {});
+       │                 ^^
+    43 │ if (condition) (async do {});
+    44 │ if (condition) (throw error);
+  
+  i Remove do
+  
+do-expression.js:42:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    40 │ () => throw error;
+    41 │ 
+  > 42 │ if (condition) (do {});
+       │                      ^
+    43 │ if (condition) (async do {});
+    44 │ if (condition) (throw error);
+  
+  i Remove )
+  
+do-expression.js:43:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    42 │ if (condition) (do {});
+  > 43 │ if (condition) (async do {});
+       │                       ^^
+    44 │ if (condition) (throw error);
+    45 │ 
+  
+  i Remove do
+  
+do-expression.js:43:28 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    42 │ if (condition) (do {});
+  > 43 │ if (condition) (async do {});
+       │                            ^
+    44 │ if (condition) (throw error);
+    45 │ 
+  
+  i Remove )
+  
+do-expression.js:44:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    42 │ if (condition) (do {});
+    43 │ if (condition) (async do {});
+  > 44 │ if (condition) (throw error);
+       │                 ^^^^^
+    45 │ 
+    46 │ for (;;) (do {});
+  
+  i Remove throw
+  
+do-expression.js:44:28 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    42 │ if (condition) (do {});
+    43 │ if (condition) (async do {});
+  > 44 │ if (condition) (throw error);
+       │                            ^
+    45 │ 
+    46 │ for (;;) (do {});
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    42 │ if (condition) (do {});
+    43 │ if (condition) (async do {});
+  > 44 │ if (condition) (throw error);
+       │                            ^
+    45 │ 
+    46 │ for (;;) (do {});
+  
+  i ...Which is required to end this statement
+  
+    42 │ if (condition) (do {});
+    43 │ if (condition) (async do {});
+  > 44 │ if (condition) (throw error);
+       │                 ^^^^^^^^^^^^
+    45 │ 
+    46 │ for (;;) (do {});
+  
+do-expression.js:46:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    44 │ if (condition) (throw error);
+    45 │ 
+  > 46 │ for (;;) (do {});
+       │           ^^
+    47 │ for (;;) (async do {});
+    48 │ for (;;) (throw error);
+  
+  i Remove do
+  
+do-expression.js:46:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    44 │ if (condition) (throw error);
+    45 │ 
+  > 46 │ for (;;) (do {});
+       │                ^
+    47 │ for (;;) (async do {});
+    48 │ for (;;) (throw error);
+  
+  i Remove )
+  
+do-expression.js:47:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    46 │ for (;;) (do {});
+  > 47 │ for (;;) (async do {});
+       │                 ^^
+    48 │ for (;;) (throw error);
+    49 │ 
+  
+  i Remove do
+  
+do-expression.js:47:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    46 │ for (;;) (do {});
+  > 47 │ for (;;) (async do {});
+       │                      ^
+    48 │ for (;;) (throw error);
+    49 │ 
+  
+  i Remove )
+  
+do-expression.js:48:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    46 │ for (;;) (do {});
+    47 │ for (;;) (async do {});
+  > 48 │ for (;;) (throw error);
+       │           ^^^^^
+    49 │ 
+    50 │ label: (do {});
+  
+  i Remove throw
+  
+do-expression.js:48:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    46 │ for (;;) (do {});
+    47 │ for (;;) (async do {});
+  > 48 │ for (;;) (throw error);
+       │                      ^
+    49 │ 
+    50 │ label: (do {});
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    46 │ for (;;) (do {});
+    47 │ for (;;) (async do {});
+  > 48 │ for (;;) (throw error);
+       │                      ^
+    49 │ 
+    50 │ label: (do {});
+  
+  i ...Which is required to end this statement
+  
+    46 │ for (;;) (do {});
+    47 │ for (;;) (async do {});
+  > 48 │ for (;;) (throw error);
+       │           ^^^^^^^^^^^^
+    49 │ 
+    50 │ label: (do {});
+  
+do-expression.js:50:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    48 │ for (;;) (throw error);
+    49 │ 
+  > 50 │ label: (do {});
+       │         ^^
+    51 │ label: (async do {});
+    52 │ label: (throw error);
+  
+  i Remove do
+  
+do-expression.js:50:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    48 │ for (;;) (throw error);
+    49 │ 
+  > 50 │ label: (do {});
+       │              ^
+    51 │ label: (async do {});
+    52 │ label: (throw error);
+  
+  i Remove )
+  
+do-expression.js:51:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `do`
+  
+    50 │ label: (do {});
+  > 51 │ label: (async do {});
+       │               ^^
+    52 │ label: (throw error);
+    53 │ 
+  
+  i Remove do
+  
+do-expression.js:51:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `)`
+  
+    50 │ label: (do {});
+  > 51 │ label: (async do {});
+       │                    ^
+    52 │ label: (throw error);
+    53 │ 
+  
+  i Remove )
+  
+do-expression.js:52:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `)` but instead found `throw`
+  
+    50 │ label: (do {});
+    51 │ label: (async do {});
+  > 52 │ label: (throw error);
+       │         ^^^^^
+    53 │ 
+    54 │ value = do {};
+  
+  i Remove throw
+  
+do-expression.js:52:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    50 │ label: (do {});
+    51 │ label: (async do {});
+  > 52 │ label: (throw error);
+       │                    ^
+    53 │ 
+    54 │ value = do {};
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    50 │ label: (do {});
+    51 │ label: (async do {});
+  > 52 │ label: (throw error);
+       │                    ^
+    53 │ 
+    54 │ value = do {};
+  
+  i ...Which is required to end this statement
+  
+    50 │ label: (do {});
+    51 │ label: (async do {});
+  > 52 │ label: (throw error);
+       │         ^^^^^^^^^^^^
+    53 │ 
+    54 │ value = do {};
+  
+do-expression.js:54:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression, or an assignment but instead found 'do'.
+  
+    52 │ label: (throw error);
+    53 │ 
+  > 54 │ value = do {};
+       │         ^^
+    55 │ value = async do {};
+    56 │ value = throw error;
+  
+  i Expected an expression, or an assignment here.
+  
+    52 │ label: (throw error);
+    53 │ 
+  > 54 │ value = do {};
+       │         ^^
+    55 │ value = async do {};
+    56 │ value = throw error;
+  
+do-expression.js:54:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    52 │ label: (throw error);
+    53 │ 
+  > 54 │ value = do {};
+       │              ^
+    55 │ value = async do {};
+    56 │ value = throw error;
+  
+  i Remove ;
+  
+do-expression.js:55:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    54 │ value = do {};
+  > 55 │ value = async do {};
+       │               ^^
+    56 │ value = throw error;
+    57 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    54 │ value = do {};
+  > 55 │ value = async do {};
+       │               ^^
+    56 │ value = throw error;
+    57 │ 
+  
+  i ...Which is required to end this statement
+  
+    54 │ value = do {};
+  > 55 │ value = async do {};
+       │ ^^^^^^^^^^^^^^^^
+    56 │ value = throw error;
+    57 │ 
+  
+do-expression.js:55:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `while` but instead found `;`
+  
+    54 │ value = do {};
+  > 55 │ value = async do {};
+       │                    ^
+    56 │ value = throw error;
+    57 │ 
+  
+  i Remove ;
+  
+do-expression.js:56:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression, or an assignment but instead found 'throw'.
+  
+    54 │ value = do {};
+    55 │ value = async do {};
+  > 56 │ value = throw error;
+       │         ^^^^^
+    57 │ 
+  
+  i Expected an expression, or an assignment here.
+  
+    54 │ value = do {};
+    55 │ value = async do {};
+  > 56 │ value = throw error;
+       │         ^^^^^
+    57 │ 
+  
+
+```

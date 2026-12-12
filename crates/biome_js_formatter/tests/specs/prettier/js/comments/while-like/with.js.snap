@@ -1,0 +1,335 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/while-like/with.js
+---
+
+# Input
+
+```js
+with(
+    foo
+    // 1
+  ) {}
+
+with(foo)// 2
+{}
+
+with(foo)
+// 22
+{}
+
+with(foo){}// 3
+
+with(foo)/*4*/{}
+
+with(
+  foo // 5
+  ?? bar // 52
+  ){}
+
+with(foo) {} // 6
+
+with(foo) /* 7 */ ++x;
+
+with(1) // 8
+  foo();
+
+with (0) {// comment
+}
+
+with (0) {
+  // comment
+}
+
+with (0) {/* comment */}
+
+with ((0, 0/* comment */)) {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,50 +1,38 @@
+-with (
+-  foo
+-  // 1
+-) {
+-}
++with(
++    foo
++    // 1
++  ) {}
+ 
+-with (foo) // 2
+-{
+-}
++with(foo)// 2
++{}
+ 
+-with (foo)
++with(foo)
+ // 22
+-{
+-}
++{}
+ 
+-with (foo) {
+-} // 3
++with(foo){} // 3
+ 
+-with (foo) /*4*/ {
+-}
++with(foo)/*4*/{}
+ 
+-with (
+-  foo ?? // 5
+-    bar // 52
+-) {
+-}
++with(
++  foo // 5
++  ?? bar // 52
++  ){}
+ 
+-with (foo) {
+-} // 6
++with(foo) {} // 6
+ 
+-with (foo) /* 7 */ ++x;
++with(foo) /* 7 */ ++x;
+ 
+-with (1)
+-  // 8
++with(1) // 8
+   foo();
+ 
+-with (0) {
+-  // comment
++with (0) {// comment
+ }
+ 
+ with (0) {
+   // comment
+ }
+ 
+-with (0) {
+-  /* comment */
+-}
++with (0) {/* comment */}
+ 
+-with ((0, 0) /* comment */) {
+-}
++with ((0, 0/* comment */)) {}
+```
+
+# Output
+
+```js
+with(
+    foo
+    // 1
+  ) {}
+
+with(foo)// 2
+{}
+
+with(foo)
+// 22
+{}
+
+with(foo){} // 3
+
+with(foo)/*4*/{}
+
+with(
+  foo // 5
+  ?? bar // 52
+  ){}
+
+with(foo) {} // 6
+
+with(foo) /* 7 */ ++x;
+
+with(1) // 8
+  foo();
+
+with (0) {// comment
+}
+
+with (0) {
+  // comment
+}
+
+with (0) {/* comment */}
+
+with ((0, 0/* comment */)) {}
+```
+
+# Errors
+```
+with.js:1:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+  > 1 │ with(
+      │ ^^^^^
+  > 2 │     foo
+  > 3 │     // 1
+  > 4 │   ) {}
+      │   ^^^^
+    5 │ 
+    6 │ with(foo)// 2
+  
+with.js:6:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    4 │   ) {}
+    5 │ 
+  > 6 │ with(foo)// 2
+      │ ^^^^^^^^^^^^^
+  > 7 │ {}
+      │ ^^
+    8 │ 
+    9 │ with(foo)
+  
+with.js:9:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+     7 │ {}
+     8 │ 
+   > 9 │ with(foo)
+       │ ^^^^^^^^^
+  > 10 │ // 22
+  > 11 │ {}
+       │ ^^
+    12 │ 
+    13 │ with(foo){}// 3
+  
+with.js:13:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    11 │ {}
+    12 │ 
+  > 13 │ with(foo){}// 3
+       │ ^^^^^^^^^^^
+    14 │ 
+    15 │ with(foo)/*4*/{}
+  
+with.js:15:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    13 │ with(foo){}// 3
+    14 │ 
+  > 15 │ with(foo)/*4*/{}
+       │ ^^^^^^^^^^^^^^^^
+    16 │ 
+    17 │ with(
+  
+with.js:17:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    15 │ with(foo)/*4*/{}
+    16 │ 
+  > 17 │ with(
+       │ ^^^^^
+  > 18 │   foo // 5
+  > 19 │   ?? bar // 52
+  > 20 │   ){}
+       │   ^^^
+    21 │ 
+    22 │ with(foo) {} // 6
+  
+with.js:22:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    20 │   ){}
+    21 │ 
+  > 22 │ with(foo) {} // 6
+       │ ^^^^^^^^^^^^
+    23 │ 
+    24 │ with(foo) /* 7 */ ++x;
+  
+with.js:24:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    22 │ with(foo) {} // 6
+    23 │ 
+  > 24 │ with(foo) /* 7 */ ++x;
+       │ ^^^^^^^^^^^^^^^^^^^^^^
+    25 │ 
+    26 │ with(1) // 8
+  
+with.js:26:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    24 │ with(foo) /* 7 */ ++x;
+    25 │ 
+  > 26 │ with(1) // 8
+       │ ^^^^^^^^^^^^
+  > 27 │   foo();
+       │   ^^^^^^
+    28 │ 
+    29 │ with (0) {// comment
+  
+with.js:29:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    27 │   foo();
+    28 │ 
+  > 29 │ with (0) {// comment
+       │ ^^^^^^^^^^^^^^^^^^^^
+  > 30 │ }
+       │ ^
+    31 │ 
+    32 │ with (0) {
+  
+with.js:32:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    30 │ }
+    31 │ 
+  > 32 │ with (0) {
+       │ ^^^^^^^^^^
+  > 33 │   // comment
+  > 34 │ }
+       │ ^
+    35 │ 
+    36 │ with (0) {/* comment */}
+  
+with.js:36:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    34 │ }
+    35 │ 
+  > 36 │ with (0) {/* comment */}
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    37 │ 
+    38 │ with ((0, 0/* comment */)) {}
+  
+with.js:38:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    36 │ with (0) {/* comment */}
+    37 │ 
+  > 38 │ with ((0, 0/* comment */)) {}
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39 │ 
+  
+
+```
