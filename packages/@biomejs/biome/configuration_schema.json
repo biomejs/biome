@@ -11808,6 +11808,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useGithubActionsPinnedRef": {
+					"description": "Require GitHub Actions references to use a full commit SHA.\nSee https://biomejs.dev/linter/rules/use-github-actions-pinned-ref",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsPinnedRefConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowJobName": {
 					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
 					"anyOf": [
@@ -20357,6 +20364,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseGithubActionsPinnedRefOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsPinnedRefOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseGithubActionsWorkflowJobNameOptions": {
 			"type": "object",
 			"properties": {
@@ -26561,6 +26577,16 @@
 			]
 		},
 		"UseGetterReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsPinnedRefConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsPinnedRefOptions" }
+			]
+		},
+		"UseGithubActionsPinnedRefOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},

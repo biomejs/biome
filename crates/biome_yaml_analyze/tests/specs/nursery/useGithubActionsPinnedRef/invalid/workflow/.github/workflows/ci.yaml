@@ -1,0 +1,11 @@
+# should generate diagnostics
+name: CI
+on: push
+jobs:
+  build:
+    uses: org/build-workflow/.github/workflows/build.yaml@main
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@e83c5163316f89bfbde7d9ab23ca2e25604af290

@@ -545,6 +545,7 @@ define_categories! {
     "lint/nursery/useFencedCodeLanguage": "https://biomejs.dev/linter/rules/use-fenced-code-language",
     "lint/nursery/useFind": "https://biomejs.dev/linter/rules/use-find",
     "lint/nursery/useFlatMathMinMax": "https://biomejs.dev/linter/rules/use-flat-math-min-max",
+    "lint/nursery/useGithubActionsPinnedRef": "https://biomejs.dev/linter/rules/use-github-actions-pinned-ref",
     "lint/nursery/useGithubActionsWorkflowName": "https://biomejs.dev/linter/rules/use-github-actions-workflow-name",
     "lint/nursery/useGithubActionsWorkflowJobName": "https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
     "lint/nursery/useGithubActionsWorkflowStepName": "https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name",

@@ -1,0 +1,38 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: action.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: Test
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@release-branch
+    - run: echo done
+      shell: bash
+
+```
+
+# Diagnostics
+```
+action.yaml:6:13 lint/nursery/useGithubActionsPinnedRef ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This GitHub Actions reference is not pinned to a commit SHA.
+  
+    4 │   using: composite
+    5 │   steps:
+  > 6 │     - uses: actions/checkout@release-branch
+      │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │     - run: echo done
+    8 │       shell: bash
+  
+  i Version tags and branch names can be changed to point to malicious code, which the workflow may then run.
+  
+  i Use the full commit SHA instead of a version tag or branch name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
