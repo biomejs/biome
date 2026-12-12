@@ -4257,6 +4257,11 @@ export interface Nursery {
 	 */
 	useConsistentFunctionStyle?: UseConsistentFunctionStyleConfiguration;
 	/**
+	 * Require the type arguments of a constructor call to be written in a consistent place.
+	 * See https://biomejs.dev/linter/rules/use-consistent-generic-constructors
+	 */
+	useConsistentGenericConstructors?: UseConsistentGenericConstructorsConfiguration;
+	/**
 	 * Enforce that all heading levels are consistent and ordered.
 	 * See https://biomejs.dev/linter/rules/use-consistent-heading-level
 	 */
@@ -7384,6 +7389,8 @@ export type UseConsistentFontWeightNotationConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentFontWeightNotationOptions;
 export type UseConsistentFunctionStyleConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentFunctionStyleOptions;
+export type UseConsistentGenericConstructorsConfiguration =
+	RulePlainConfiguration | RuleWithUseConsistentGenericConstructorsOptions;
 export type UseConsistentHeadingLevelConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentHeadingLevelOptions;
 export type UseConsistentIndexedObjectStyleConfiguration =
@@ -10814,6 +10821,14 @@ export interface RuleWithUseConsistentFunctionStyleOptions {
 	level: RulePlainConfiguration;
 	options?: UseConsistentFunctionStyleOptions;
 }
+export interface RuleWithUseConsistentGenericConstructorsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseConsistentGenericConstructorsOptions;
+}
 export interface RuleWithUseConsistentHeadingLevelOptions {
 	level: RulePlainConfiguration;
 	options?: UseConsistentHeadingLevelOptions;
@@ -14232,6 +14247,12 @@ export interface UseConsistentFunctionStyleOptions {
 	 */
 	style?: FunctionStyle;
 }
+export interface UseConsistentGenericConstructorsOptions {
+	/**
+	 * Where the type arguments of a constructor call must be written.
+	 */
+	style?: GenericConstructorStyle;
+}
 export type UseConsistentHeadingLevelOptions = {};
 export interface UseConsistentIndexedObjectStyleOptions {
 	/**
@@ -15656,6 +15677,7 @@ export type FontWeightNotation = "numeric" | "namedWherePossible";
  * The required form for function definitions: `"expression"` or `"declaration"`.
  */
 export type FunctionStyle = "expression" | "declaration";
+export type GenericConstructorStyle = "constructor" | "typeAnnotation";
 export type IndexedObjectStyle = "record" | "indexSignature";
 export type JsonFileReadAs = "string" | "buffer";
 export type LightnessNotation = "percentage" | "number";
@@ -16484,6 +16506,7 @@ export type Category =
 	| "lint/nursery/useConsistentExistenceIndexCheck"
 	| "lint/nursery/useConsistentFontWeightNotation"
 	| "lint/nursery/useConsistentFunctionStyle"
+	| "lint/nursery/useConsistentGenericConstructors"
 	| "lint/nursery/useConsistentHeadingLevel"
 	| "lint/nursery/useConsistentIndexedObjectStyle"
 	| "lint/nursery/useConsistentJsonFileRead"
