@@ -1,0 +1,69 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: CI
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - run: echo "Hello"
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - run: echo "Deploy"
+
+```
+
+# Diagnostics
+```
+ci.yaml:10:18 lint/nursery/useGithubActionsWorkflowScopedPermissions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This permissions key grants write access to every scope.
+  
+     8 │     name: Build
+     9 │     runs-on: ubuntu-latest
+  > 10 │     permissions: write-all
+       │                  ^^^^^^^^^
+    11 │     steps:
+    12 │       - run: echo "Hello"
+  
+  i If a step is compromised, it can use the token to reach everything the token has access to, including scopes the workflow doesn't need.
+  
+  i Replace write-all with a map of only the scopes that need access, for example contents: read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ci.yaml:16:18 lint/nursery/useGithubActionsWorkflowScopedPermissions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This permissions key grants write access to every scope.
+  
+    14 │     name: Deploy
+    15 │     runs-on: ubuntu-latest
+  > 16 │     permissions: write-all
+       │                  ^^^^^^^^^
+    17 │     steps:
+    18 │       - run: echo "Deploy"
+  
+  i If a step is compromised, it can use the token to reach everything the token has access to, including scopes the workflow doesn't need.
+  
+  i Replace write-all with a map of only the scopes that need access, for example contents: read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

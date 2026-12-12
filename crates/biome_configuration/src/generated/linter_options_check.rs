@@ -3100,6 +3100,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push(("nursery", "useGithubActionsWorkflowJobName", TypeId::of::<biome_rule_options::use_github_actions_workflow_job_name::UseGithubActionsWorkflowJobNameOptions>()));
     result.push(("nursery", "useGithubActionsWorkflowName", TypeId::of::<biome_rule_options::use_github_actions_workflow_name::UseGithubActionsWorkflowNameOptions>()));
+    result.push(("nursery", "useGithubActionsWorkflowScopedPermissions", TypeId::of::<biome_rule_options::use_github_actions_workflow_scoped_permissions::UseGithubActionsWorkflowScopedPermissionsOptions>()));
     result.push(("nursery", "useGithubActionsWorkflowStepName", TypeId::of::<biome_rule_options::use_github_actions_workflow_step_name::UseGithubActionsWorkflowStepNameOptions>()));
     result.push((
         "nursery",

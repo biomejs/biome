@@ -11822,6 +11822,15 @@
 						{ "type": "null" }
 					]
 				},
+				"useGithubActionsWorkflowScopedPermissions": {
+					"description": "Disallow permissions: write-all and permissions: read-all in GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-scoped-permissions",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/UseGithubActionsWorkflowScopedPermissionsConfiguration"
+						},
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowStepName": {
 					"description": "Require a name for the steps of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name",
 					"anyOf": [
@@ -20366,6 +20375,17 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseGithubActionsWorkflowScopedPermissionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": {
+					"$ref": "#/$defs/UseGithubActionsWorkflowScopedPermissionsOptions"
+				}
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseGithubActionsWorkflowStepNameOptions": {
 			"type": "object",
 			"properties": {
@@ -26561,6 +26581,18 @@
 			]
 		},
 		"UseGithubActionsWorkflowNameOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowScopedPermissionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{
+					"$ref": "#/$defs/RuleWithUseGithubActionsWorkflowScopedPermissionsOptions"
+				}
+			]
+		},
+		"UseGithubActionsWorkflowScopedPermissionsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
