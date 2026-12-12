@@ -1,0 +1,45 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 260
+expression: "snapshot(r#\"<script module>\n\texport const shared = 1;\n\texport { greeting };\n</script>\n\n<script>\n\tconst local = shared + 1;\n</script>\n\n{#snippet greeting()}hello{/snippet}\n<p>{shared} {local}</p>\n\"#)"
+---
+## Input
+
+```svelte
+<script module>
+	export const shared = 1;
+	export { greeting };
+</script>
+
+<script>
+	const local = shared + 1;
+</script>
+
+{#snippet greeting()}hello{/snippet}
+<p>{shared} {local}</p>
+```
+
+## Semantic model
+
+```text
+mode Undetermined
+script Module 0..73 scope#0 snippet#0
+script Instance 75..120 scope#1 snippet#1
+snippet#0 15..64 Script(ScriptId(0)) source=Source scope#0
+snippet#1 83..111 Script(ScriptId(1)) source=Source scope#1
+snippet#2 132..142 SnippetSignature source=SnippetSignature scope#3
+snippet#3 163..169 Expression source=Expression scope#4
+snippet#4 172..177 Expression source=Expression scope#4
+scope#0 Module
+  Local shared 30..36
+  Snippet greeting 132..140
+scope#1 Instance parent=scope#0
+  Local local 91..96
+scope#2 Template parent=scope#1
+scope#3 Snippet parent=scope#2
+scope#4 Element parent=scope#2
+ref greeting 52..60 Value Identifier Read -> Snippet greeting 132..140
+ref shared 99..105 Value Identifier Read -> Local shared 30..36
+ref shared 163..169 Value Identifier Read -> Local shared 30..36
+ref local 172..177 Value Identifier Read -> Local local 91..96
+```

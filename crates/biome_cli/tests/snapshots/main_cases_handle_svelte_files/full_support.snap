@@ -24,6 +24,7 @@ biome check --write --unsafe file.svelte
 
 ```svelte
 <script>
+import s from "src/utils";
 import { sure } from "sure.js";
 import z from "zod";
 
@@ -66,16 +67,75 @@ check ━━━━━━━━━━━━━━━━━━━━━━━━�
 # Emitted Messages
 
 ```block
-file.svelte:9:1 lint/a11y/useHtmlLang ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+file.svelte:2:8 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+    1 │ <script>
+  > 2 │ import s from "src/utils";
+      │        ^
+    3 │ import { sure } from "sure.js";
+    4 │ import z from "zod";
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1   │ - 
+    2   │ - import·s·from·"src/utils";
+      1 │ + 
+    3 2 │   import { sure } from "sure.js";
+    4 3 │   import z from "zod";
+  
+
+```
+
+```block
+file.svelte:6:1 lint/style/useConst  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This let declares a variable that is only assigned once.
+  
+    4 │ import z from "zod";
+    5 │ 
+  > 6 │ let schema = z.object().optional();
+      │ ^^^
+    7 │ schema + sure();
+    8 │ </script>
+  
+  i 'schema' is never reassigned.
+  
+    4 │ import z from "zod";
+    5 │ 
+  > 6 │ let schema = z.object().optional();
+      │     ^^^^^^
+    7 │ schema + sure();
+    8 │ </script>
+  
+  i A variable that is never reassigned is clearer as const, because it prevents the binding from being reassigned.
+  
+  i Safe fix: Use const instead.
+  
+    4 4 │   import z from "zod";
+    5 5 │   
+    6   │ - let·schema·=·z.object().optional();
+      6 │ + const·schema·=·z.object().optional();
+    7 7 │   schema + sure();
+    8 8 │   
+  
+
+```
+
+```block
+file.svelte:10:1 lint/a11y/useHtmlLang ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Provide a lang attribute when using the html element.
   
-     7 │ </script>
-     8 │ 
-   > 9 │ <html>
+     8 │ </script>
+     9 │ 
+  > 10 │ <html>
        │ ^^^^^^
-    10 │ 	<head>
-    11 │ 		<title>Svelte</title>
+    11 │ 	<head>
+    12 │ 		<title>Svelte</title>
   
   i Setting a lang attribute on HTML document elements configures the language used by screen readers when no user default is specified.
   
@@ -83,16 +143,16 @@ file.svelte:9:1 lint/a11y/useHtmlLang ━━━━━━━━━━━━━━
 ```
 
 ```block
-file.svelte:18:15 lint/a11y/useGenericFontNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+file.svelte:19:15 lint/a11y/useGenericFontNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Generic font family missing.
   
-    16 │ <style>
-    17 │ #id {
-  > 18 │ 	font-family: comic-sans;
+    17 │ <style>
+    18 │ #id {
+  > 19 │ 	font-family: comic-sans;
        │ 	             ^^^^^^^^^^
-    19 │ }
-    20 │ .class {
+    20 │ }
+    21 │ .class {
   
   i If none of the listed font families is available, the browser falls back to its default font, which can look very different from the intended design.
   
@@ -111,4 +171,5 @@ file.svelte:18:15 lint/a11y/useGenericFontNames ━━━━━━━━━━�
 ```block
 Checked 1 file in <TIME>. Fixed 1 file.
 Found 2 errors.
+Found 2 warnings.
 ```

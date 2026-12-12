@@ -1,5 +1,5 @@
 use super::model::*;
-use biome_rowan::{RawSyntaxKind, Text, TextRange, TextSize, TokenText};
+use biome_rowan::{Text, TextRange, TextSize};
 
 #[derive(Default)]
 pub(crate) struct ModelBuilder {
@@ -17,7 +17,7 @@ pub(crate) struct NewBlock {
 }
 
 pub(crate) struct NewSymbol {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) semantic_name: Text,
     pub(crate) range: TextRange,
     pub(crate) declaration: TextRange,
@@ -146,12 +146,4 @@ impl ModelBuilder {
         }
         AstroSemanticModel::new(self.data)
     }
-}
-
-pub(crate) fn synthetic_name(text: &str) -> TokenText {
-    TokenText::new_raw(RawSyntaxKind(0), text)
-}
-
-pub(crate) fn to_host(range: TextRange, offset: TextSize) -> TextRange {
-    range + offset
 }

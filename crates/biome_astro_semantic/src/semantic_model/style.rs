@@ -1,4 +1,4 @@
-use super::builder::{ModelBuilder, to_host};
+use super::builder::ModelBuilder;
 use super::define_vars::analyze_define_vars;
 use super::model::*;
 use super::snippets::AstroSnippet;
@@ -30,8 +30,8 @@ pub(crate) fn collect_style_semantics(
             let variable = DefineVarData {
                 name: variable.name,
                 semantic_name: variable.semantic_name,
-                range: to_host(variable.range, snippet.range_offset()),
-                declaration: to_host(variable.declaration, snippet.range_offset()),
+                range: variable.range + snippet.range_offset(),
+                declaration: variable.declaration + snippet.range_offset(),
             };
             if let Some(existing) = data
                 .define_vars

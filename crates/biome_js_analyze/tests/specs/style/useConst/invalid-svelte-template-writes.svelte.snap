@@ -1,0 +1,127 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid-svelte-template-writes.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script>
+let constant = "constant";
+let state = $state({ count: 0 });
+let written = "before";
+let shadowed = "outer";
+</script>
+
+{constant}
+<button onclick={() => state.count++}>{state.count}</button>
+<button onclick={() => (written = "after")}>{written}</button>
+{#snippet row(shadowed)}
+    <button onclick={() => (shadowed = "inner")}>{shadowed}</button>
+{/snippet}
+
+```
+
+# Diagnostics
+```
+invalid-svelte-template-writes.svelte:3:1 lint/style/useConst  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This let declares a variable that is only assigned once.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <script>
+  > 3 │ let constant = "constant";
+      │ ^^^
+    4 │ let state = $state({ count: 0 });
+    5 │ let written = "before";
+  
+  i 'constant' is never reassigned.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <script>
+  > 3 │ let constant = "constant";
+      │     ^^^^^^^^
+    4 │ let state = $state({ count: 0 });
+    5 │ let written = "before";
+  
+  i A variable that is never reassigned is clearer as const, because it prevents the binding from being reassigned.
+  
+  i Safe fix: Use const instead.
+  
+    1 1 │   
+    2   │ - let·constant·=·"constant";
+      2 │ + const·constant·=·"constant";
+    3 3 │   let state = $state({ count: 0 });
+    4 4 │   let written = "before";
+  
+
+```
+
+```
+invalid-svelte-template-writes.svelte:4:1 lint/style/useConst  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This let declares a variable that is only assigned once.
+  
+    2 │ <script>
+    3 │ let constant = "constant";
+  > 4 │ let state = $state({ count: 0 });
+      │ ^^^
+    5 │ let written = "before";
+    6 │ let shadowed = "outer";
+  
+  i 'state' is never reassigned.
+  
+    2 │ <script>
+    3 │ let constant = "constant";
+  > 4 │ let state = $state({ count: 0 });
+      │     ^^^^^
+    5 │ let written = "before";
+    6 │ let shadowed = "outer";
+  
+  i A variable that is never reassigned is clearer as const, because it prevents the binding from being reassigned.
+  
+  i Safe fix: Use const instead.
+  
+    1 1 │   
+    2 2 │   let constant = "constant";
+    3   │ - let·state·=·$state({·count:·0·});
+      3 │ + const·state·=·$state({·count:·0·});
+    4 4 │   let written = "before";
+    5 5 │   let shadowed = "outer";
+  
+
+```
+
+```
+invalid-svelte-template-writes.svelte:6:1 lint/style/useConst  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This let declares a variable that is only assigned once.
+  
+    4 │ let state = $state({ count: 0 });
+    5 │ let written = "before";
+  > 6 │ let shadowed = "outer";
+      │ ^^^
+    7 │ </script>
+    8 │ 
+  
+  i 'shadowed' is never reassigned.
+  
+    4 │ let state = $state({ count: 0 });
+    5 │ let written = "before";
+  > 6 │ let shadowed = "outer";
+      │     ^^^^^^^^
+    7 │ </script>
+    8 │ 
+  
+  i A variable that is never reassigned is clearer as const, because it prevents the binding from being reassigned.
+  
+  i Safe fix: Use const instead.
+  
+    3 3 │   let state = $state({ count: 0 });
+    4 4 │   let written = "before";
+    5   │ - let·shadowed·=·"outer";
+      5 │ + const·shadowed·=·"outer";
+    6 6 │   
+  
+
+```

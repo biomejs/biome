@@ -6,7 +6,10 @@ use biome_console::markup;
 use biome_diagnostics::Applicability;
 use biome_js_factory::make;
 use biome_js_semantic::SemanticModel;
-use biome_js_syntax::{AnyJsExpression, JsArrowFunctionExpression, JsCallExpression, JsSyntaxKind};
+use biome_js_syntax::{
+    AnyJsExpression, AnyJsFunctionBoundary, JsArrowFunctionExpression, JsCallExpression,
+    JsSyntaxKind,
+};
 use biome_rowan::{AstNode, BatchMutationExt, TokenText};
 
 use biome_rule_options::no_playwright_missing_await::NoPlaywrightMissingAwaitOptions;
@@ -467,7 +470,7 @@ fn is_call_awaited_or_returned(call_expr: &JsCallExpression) -> bool {
                 }
                 break;
             }
-            _ if crate::ast_utils::is_function_boundary(node.kind()) => {
+            _ if AnyJsFunctionBoundary::can_cast(node.kind()) => {
                 break;
             }
             _ => {}
@@ -513,7 +516,7 @@ fn find_enclosing_promise_all(call_expr: &JsCallExpression) -> Option<JsCallExpr
         }
 
         // Stop at function boundaries
-        if crate::ast_utils::is_function_boundary(node.kind()) {
+        if AnyJsFunctionBoundary::can_cast(node.kind()) {
             break;
         }
 
