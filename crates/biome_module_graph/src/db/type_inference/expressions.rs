@@ -9,9 +9,9 @@ use super::{
 };
 use crate::db::queries::{
     CallArgumentTypeInput, CallableFunctionInput, MemberTypeInput, ResolvedCallArgument,
-    infer_call_argument_type, infer_call_expression_return_type_from_args,
-    infer_constructor_argument_type, member_type_needs_normalization, normalize_member_type,
-    resolve_callable_function,
+    collect_callback_return_replacements, infer_call_argument_type,
+    infer_call_expression_return_type_from_args, infer_constructor_argument_type,
+    member_type_needs_normalization, normalize_member_type, resolve_callable_function,
 };
 use biome_js_semantic::ScopeId;
 use biome_js_type_info::{
@@ -1453,8 +1453,11 @@ impl<'db> ResolutionCtx<'db, '_> {
                 continue;
             };
 
-            let substitutions =
-                parameter_return_ty.collect_generic_replacements(self.db, *argument_return_ty)?;
+            let substitutions = collect_callback_return_replacements(
+                self.db,
+                *parameter_return_ty,
+                *argument_return_ty,
+            )?;
             for substitution in substitutions {
                 for (index, declared_parameter) in declared_parameters.iter().enumerate() {
                     if substitution.generic == *declared_parameter

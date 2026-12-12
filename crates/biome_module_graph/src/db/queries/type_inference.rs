@@ -34,7 +34,8 @@ mod normalization;
 mod promises;
 
 pub(in crate::db) use calls::{
-    ResolvedCallArgument, infer_call_expression_return_type_from_args, resolve_callable_function,
+    ResolvedCallArgument, collect_callback_return_replacements,
+    infer_call_expression_return_type_from_args, resolve_callable_function,
 };
 pub use calls::{
     infer_call_argument_type, infer_call_expression_type, infer_constructor_argument_type,
