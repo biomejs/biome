@@ -1,0 +1,10 @@
+# should generate diagnostics
+name: CI
+on: push
+permissions: write-all
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello"

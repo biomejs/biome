@@ -30,6 +30,7 @@ pub struct Workflow {
     pub run_name: Option<String>,
     pub on: Option<WorkflowTriggers>,
     pub env: Option<FxHashMap<String, Scalar>>,
+    pub permissions: Option<Permissions>,
     pub jobs: Option<Jobs>,
 }
 
@@ -146,9 +147,64 @@ pub struct Job {
     pub needs: Option<OneOrMany>,
     pub r#if: Option<Condition>,
     pub env: Option<FxHashMap<String, Scalar>>,
+    pub permissions: Option<Permissions>,
     pub uses: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
     pub steps: Option<Steps>,
+}
+
+/// The `permissions` key of a workflow or of a job: a shorthand such as `write-all`,
+/// or a map of scopes, whose entries are ignored.
+#[derive(Debug)]
+pub struct Permissions {
+    /// The shorthand, or `None` when `permissions` is a map.
+    pub shorthand: Option<String>,
+    /// The range of the value.
+    pub range: TextRange,
+}
+
+impl Deserializable for Permissions {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, PermissionsVisitor, name)
+    }
+}
+
+struct PermissionsVisitor;
+
+impl<S> DeserializationVisitor<S> for PermissionsVisitor {
+    type Output = Permissions;
+    const EXPECTED_TYPE: DeserializableTypes =
+        DeserializableTypes::STR.union(DeserializableTypes::MAP);
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Permissions {
+            shorthand: Some(value.text().to_string()),
+            range,
+        })
+    }
+
+    fn visit_map(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _members: &mut MapMembers<'_, S>,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Permissions {
+            shorthand: None,
+            range,
+        })
+    }
 }
 
 /// The `steps` of a job, in source order.
