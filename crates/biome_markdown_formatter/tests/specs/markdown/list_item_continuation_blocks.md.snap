@@ -1,0 +1,107 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_item_continuation_blocks.md
+---
+
+# Input
+
+```md
+- - a
+
+        code
+
+- b
+
+Next
+
+- - a
+
+        code
+
+  b
+
+Next
+
+- [a]: b
+foo
+
+Next
+
+[c]: d
+    code
+
+Next
+
+-     x
+
+      y
+- b
+
+Next
+
+- - a
+
+    s
+    ===
+
+Next
+
+- [c]: d
+      code
+
+  x
+
+```
+
+
+# Formatted
+
+```md
+- - a
+
+        code
+
+- b
+
+Next
+
+- - a
+
+        code
+
+  b
+
+Next
+
+- [a]: b
+foo
+
+Next
+
+[c]: d
+
+code
+
+Next
+
+-     x
+
+      y
+- b
+
+Next
+
+- - a
+
+    s
+    ===
+
+Next
+
+- [c]: d
+
+  code
+
+  x
+
+```

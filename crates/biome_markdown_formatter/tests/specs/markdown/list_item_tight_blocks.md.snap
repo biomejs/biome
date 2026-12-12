@@ -1,0 +1,96 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_item_tight_blocks.md
+---
+
+# Input
+
+```md
+# Heading item
+
+- a
+- # b
+- c
+
+# Heading before text
+
+- # b
+  c
+
+# Heading in ordered item
+
+1. a
+   # h
+   b
+2. c
+
+# Thematic break item
+
+- ***
+  c
+
+# Fenced code item
+
+- a
+  ```
+  x
+
+  y
+  ```
+- b
+
+# Quote item
+
+- a
+
+  > q
+- b
+
+```
+
+
+# Formatted
+
+```md
+# Heading item
+
+- a
+- # b
+- c
+
+# Heading before text
+
+- # b
+  c
+
+# Heading in ordered item
+
+1. a
+   # h
+   b
+2. c
+
+# Thematic break item
+
+- ***
+  c
+
+# Fenced code item
+
+- a
+  ```
+  x
+
+  y
+  ```
+- b
+
+# Quote item
+
+- a
+
+  > q
+
+- b
+
+```

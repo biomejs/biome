@@ -113,6 +113,7 @@ info: markdown/blockquote_list_item_after_nested_item.md
 
 > - one
 >   - nested
+>
 > > quoted
 
 > - one
@@ -120,15 +121,19 @@ info: markdown/blockquote_list_item_after_nested_item.md
 >   > quoted
 
 > - 1. a
+>
 > > quoted
 
 > - one
+>
 > > quoted
 
 > 1. one
+>
 > - other list
 
 > - one
+>
 > # heading
 
 > paragraph
@@ -136,6 +141,7 @@ info: markdown/blockquote_list_item_after_nested_item.md
 >
 > - one
 >   - nested
+>
 > > quoted
 
 > - one

@@ -112,7 +112,9 @@ line
 > > > triple nested with spaces
 
 > first level
+>
 > > second level
+> >
 > > > third level
 
 > quote with **bold** and _italic_
@@ -164,5 +166,5 @@ baz
 
 # Lines exceeding max width of 80 characters
 ```
-   48: > This is a long long long long long long long long long long long long long long long paragraph in a quote.
+   50: > This is a long long long long long long long long long long long long long long long paragraph in a quote.
 ```

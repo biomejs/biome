@@ -1,0 +1,115 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/blockquote_continuation_blocks.md
+---
+
+# Input
+
+```md
+- > - > q
+  > [a]: b
+
+Next
+
+> - # h
+> - p
+
+> - # h
+>   a
+
+> - <div>
+>   a
+>
+>   b
+
+  > > a
+  > p
+
+> [c]: d
+>     code
+
+> - a
+> * b
+
+> [c]: d
+>     code
+> # h
+
+Next
+
+- > g
+  > - h
+  # x
+- y
+
+Next
+
+- > g
+  > - h
+  ***
+
+Next
+
+> + - - -
+>   <!-- c -->
+> - ***
+
+```
+
+
+# Formatted
+
+```md
+- > - > q
+  > [a]: b
+
+Next
+
+> - # h
+> - p
+
+> - # h
+>   a
+
+> - <div>
+>   a
+>
+>   b
+
+  > > a
+  > p
+
+> [c]: d
+>     code
+
+> - a
+>
+> * b
+
+> [c]: d
+>     code
+>
+> # h
+
+Next
+
+- > g
+  >
+  > - h
+  # x
+- y
+
+Next
+
+- > g
+  >
+  > - h
+  ***
+
+Next
+
+> - ***
+>   <!-- c -->
+> * ---
+
+```

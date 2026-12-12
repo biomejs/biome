@@ -32,16 +32,9 @@ info: markdown/blockquote/list.md
 ```diff
 --- Prettier
 +++ Biome
-@@ -8,11 +8,10 @@
- 
- - > quote in list
-   > with multiple lines
--  >
-   > - list item in quote in list
-   >   > quote in list item in quote in list
+@@ -14,5 +14,5 @@
    >   > with multiple lines
--  - nested list
-+      - nested list
+   - nested list
  
 -- > quote in list
 -  > this line is indented by tab
@@ -62,10 +55,11 @@ info: markdown/blockquote/list.md
 
 - > quote in list
   > with multiple lines
+  >
   > - list item in quote in list
   >   > quote in list item in quote in list
   >   > with multiple lines
-      - nested list
+  - nested list
 
 -   > quote in list
     > this line is indented by tab

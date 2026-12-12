@@ -1,0 +1,45 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_item_indented_code_before_block.md
+---
+
+# Input
+
+```md
+# Code before heading
+
+- a
+
+      code
+  # h
+
+# Code before paragraph
+
+- a
+
+      code
+  b
+
+```
+
+
+# Formatted
+
+```md
+# Code before heading
+
+- a
+
+      code
+
+  # h
+
+# Code before paragraph
+
+- a
+
+      code
+
+  b
+
+```

@@ -67,15 +67,7 @@ info: markdown/blockquote/ignore-code.md
 ```diff
 --- Prettier
 +++ Biome
-@@ -13,6 +13,7 @@
- > ```
- 
- > - test
-+>
- >   ```md
- >   <!-- prettier-ignore -->
- >   - This is a long long
-@@ -42,6 +43,7 @@
+@@ -42,6 +42,7 @@
  > - This is a long long
  >   long long long long
  >   long long paragraph.
@@ -103,7 +95,6 @@ info: markdown/blockquote/ignore-code.md
 > ```
 
 > - test
->
 >   ```md
 >   <!-- prettier-ignore -->
 >   - This is a long long

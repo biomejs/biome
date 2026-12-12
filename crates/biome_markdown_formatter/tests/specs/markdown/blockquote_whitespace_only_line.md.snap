@@ -109,16 +109,19 @@ info: markdown/blockquote_whitespace_only_line.md
 ---
 
 > >
+>
 > a
 
 ---
 
 > >
+>
 > a
 
 ---
 
 > > >
+>
 > a
 
 ```

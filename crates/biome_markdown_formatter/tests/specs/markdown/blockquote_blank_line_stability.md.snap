@@ -1,0 +1,71 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/blockquote_blank_line_stability.md
+---
+
+# Input
+
+```md
+>     code
+>
+> foo
+
+> foo
+>
+>     code
+>
+> bar
+
+> - # h
+>
+> foo
+
+> - a
+>   ***
+>
+> foo
+
+> 1. a
+>    # h
+> # i
+
+- a
+  > # h
+  > foo
+
+```
+
+
+# Formatted
+
+```md
+>     code
+>
+> foo
+
+> foo
+>
+>     code
+>
+> bar
+
+> - # h
+>
+> foo
+
+> - a
+>   ***
+>
+> foo
+
+> 1. a
+>    # h
+>
+> # i
+
+- a
+  > # h
+  >
+  > foo
+
+```

@@ -1,14 +1,18 @@
+use crate::bullet_list::list_sibling_index;
 use crate::markdown::auxiliary::{
     indent_token::FormatMdIndentTokenOptions, thematic_break_char::FormatMdThematicBreakCharOptions,
 };
 use crate::prelude::*;
 use biome_formatter::write;
+use biome_markdown_syntax::list_ext::AnyListItem;
 use biome_markdown_syntax::thematic_break_ext::MdThematicBreakMarker;
-use biome_markdown_syntax::{AnyMdThematicBreakPart, MdBlockList, MdBullet, MdThematicBreakBlock};
-use biome_rowan::AstNode;
+use biome_markdown_syntax::{
+    AnyMdBlock, AnyMdThematicBreakPart, MdBlockList, MdRoot, MdThematicBreakBlock,
+};
+use biome_rowan::{AstNode, Direction};
 
 /// CommonMark thematic breaks require at least three marker characters.
-/// Prettier prints normalized thematic breaks with the minimum-width `---` form.
+/// Prettier prints normalized thematic breaks with the minimum-width form.
 const CANONICAL_THEMATIC_BREAK_MARKER_COUNT: usize = 3;
 
 /// Whether a thematic break can be normalized by the formatter.
@@ -35,11 +39,7 @@ impl FormatNodeRule<MdThematicBreakBlock> for FormatMdThematicBreakBlock {
         ) {
             return node.parts().format().fmt(f);
         }
-        let replacement_marker = if is_first_block_in_dash_bullet(node)? {
-            MdThematicBreakMarker::Star
-        } else {
-            MdThematicBreakMarker::Hyphen
-        };
+        let replacement_marker = replacement_marker(node);
 
         let mut emitted_markers = 0;
         for part in node.parts().iter() {
@@ -103,22 +103,57 @@ fn thematic_break_normalization(
     Ok(ThematicBreakNormalization::Normalize)
 }
 
-fn is_first_block_in_dash_bullet(node: &MdThematicBreakBlock) -> FormatResult<bool> {
-    let Some(block_list) = node.syntax().parent().and_then(MdBlockList::cast) else {
-        return Ok(false);
-    };
-
-    let is_first_block = block_list
-        .iter()
-        .next()
-        .is_some_and(|block| block.syntax() == node.syntax());
-    if !is_first_block {
-        return Ok(false);
+/// Chooses the marker of a normalized thematic break, matching Prettier.
+///
+/// Inside a list, the break uses `*` when the nearest enclosing list is printed
+/// with `-` or `.` markers, and `-` when it is printed with `*` or `)`.
+/// `- ---` would be read as a thematic break rather than a list item, and
+/// alternating with the list markers keeps breaks distinct from them.
+/// A break on the line after a paragraph in a list also uses `*`: `---` would
+/// turn the paragraph into a setext heading, and a blank line in between would
+/// make the list loose.
+///
+/// Outside lists, a break that opens the document uses `*`, because a leading
+/// `---` reads as front matter. All other breaks use `-`.
+fn replacement_marker(node: &MdThematicBreakBlock) -> MdThematicBreakMarker {
+    if let Some(list) = node.syntax().ancestors().find_map(AnyListItem::cast) {
+        return if list_sibling_index(&list).is_multiple_of(2) || follows_paragraph(node) {
+            MdThematicBreakMarker::Star
+        } else {
+            MdThematicBreakMarker::Hyphen
+        };
     }
 
-    let Some(bullet) = block_list.syntax().parent().and_then(MdBullet::cast) else {
-        return Ok(false);
-    };
+    if is_first_document_block(node) {
+        MdThematicBreakMarker::Star
+    } else {
+        MdThematicBreakMarker::Hyphen
+    }
+}
 
-    Ok(bullet.prefix()?.list_marker()?.is_minus())
+/// Whether `node` is on the line right after a paragraph.
+fn follows_paragraph(node: &MdThematicBreakBlock) -> bool {
+    node.syntax()
+        .siblings(Direction::Prev)
+        .skip(1)
+        .filter_map(AnyMdBlock::cast)
+        .find(|block| !block.is_continuation_indent() && block.as_md_quote_prefix().is_none())
+        .is_some_and(|block| block.is_paragraph())
+}
+
+fn is_first_document_block(node: &MdThematicBreakBlock) -> bool {
+    let Some(block_list) = node.syntax().parent().and_then(MdBlockList::cast) else {
+        return false;
+    };
+    let Some(root) = block_list.syntax().parent().and_then(MdRoot::cast) else {
+        return false;
+    };
+    if root.frontmatter().is_some() {
+        return false;
+    }
+
+    block_list
+        .iter()
+        .find(|block| !block.is_newline())
+        .is_some_and(|block| block.syntax() == node.syntax())
 }

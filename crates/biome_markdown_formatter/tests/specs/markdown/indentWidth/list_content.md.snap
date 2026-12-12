@@ -160,7 +160,7 @@ Paragraph between lists.
 
     ## Setext heading
 
-    ---
+    ***
 
     | a   | b   |
     | --- | --- |
@@ -176,6 +176,7 @@ Paragraph between lists.
 9. nine
 
     paragraph
+
 10. ten
 
     paragraph

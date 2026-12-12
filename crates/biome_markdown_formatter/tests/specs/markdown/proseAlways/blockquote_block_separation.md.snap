@@ -1,0 +1,83 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/proseAlways/blockquote_block_separation.md
+---
+
+# Input
+
+```md
+> a
+> # h
+
+> [a]: b
+> [c]: d
+> foo
+
+> ***
+> foo
+
+> ```
+> x
+> ```
+> foo
+
+> - a
+> # h
+
+> > # foo
+> > `a`
+
+> a
+> <div>
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+> a
+>
+> # h
+
+> [a]: b
+> [c]: d
+>
+> foo
+
+> ---
+>
+> foo
+
+> ```
+> x
+> ```
+>
+> foo
+
+> - a
+>
+> # h
+
+> > # foo
+> >
+> > `a`
+
+> a
+> <div>
+
+```

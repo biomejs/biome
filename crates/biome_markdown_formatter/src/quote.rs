@@ -1,15 +1,20 @@
-use crate::bullet_list::{FmtAnyList, list_ends_with_quote_prefix, list_marker_alignment};
+use crate::bullet_list::{
+    FmtAnyList, continues_list, ends_with_lazy_continuable_block, list_ends_with_quote_prefix,
+    list_marker_alignment,
+};
 use crate::context::ProseWrap;
 use crate::markdown::auxiliary::hard_line::FormatMdFormatHardLineOptions;
 use crate::markdown::auxiliary::inline_italic::FormatMdInlineItalicOptions;
 use crate::markdown::auxiliary::paragraph::FormatMdParagraphOptions;
 use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::markdown::auxiliary::textual::FormatMdTextualOptions;
-use crate::markdown::lists::block_list::{QuoteBoundaryTrim, quote_boundary_trim_range};
+use crate::markdown::lists::block_list::{
+    QuoteBoundaryTrim, block_ends_with_line_break, quote_boundary_trim_range,
+};
 use crate::prelude::*;
 use crate::shared::{TextContext, TextPrintMode, format_removed_quote_boundary};
 use crate::{AsFormat, MarkdownFormatContext, MarkdownFormatter};
-use biome_formatter::{Format, FormatResult, format_args, write};
+use biome_formatter::{Format, FormatOptions, FormatResult, format_args, write};
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownSyntaxNode, MdBlockList,
     MdBullet, MdParagraph, MdQuote, MdQuoteFields, MdTextual,
@@ -72,7 +77,119 @@ fn is_followed_by_quote_content(node: &MdQuote) -> bool {
 }
 
 pub(crate) fn should_format_quote_structurally(node: &MdQuote) -> FormatResult<bool> {
-    block_list_has_quote_continuation(&node.content())
+    let content = node.content();
+    Ok(block_list_has_quote_continuation(&content)?
+        || !blocks_missing_blank_line(&content).is_empty()
+        || has_header_before_more_content(&content))
+}
+
+/// Whether a header of the quote is followed by more content. The newline after
+/// a header is printed as a line break, so the source prefixes of the next
+/// lines would add their indentation to the indentation of the enclosing
+/// blocks.
+fn has_header_before_more_content(content: &MdBlockList) -> bool {
+    content
+        .iter()
+        .skip_while(|block| !block.is_any_header())
+        .skip(1)
+        .any(|block| !block.is_newline() && block.as_md_quote_prefix().is_none())
+}
+
+/// Returns the indices of the blocks of a quote that start on the line after
+/// the previous block, where Prettier separates the two with a blank line.
+///
+/// Consecutive link reference definitions stay on adjacent lines, and so do
+/// an HTML block after a paragraph or another HTML block and any block after
+/// an HTML comment.
+pub(crate) fn blocks_missing_blank_line(content: &MdBlockList) -> Vec<usize> {
+    let mut indices = Vec::new();
+    let mut previous: Option<AnyMdBlock> = None;
+    // The newline right after a block that doesn't end with a line break ends
+    // that block's line; only the newlines after it are blank lines.
+    let mut at_line_terminator = false;
+    let mut after_blank_line = false;
+    let mut on_new_line = false;
+
+    for (index, block) in content.iter().enumerate() {
+        if block.as_md_quote_prefix().is_some() {
+            continue;
+        }
+        if block.is_newline() {
+            if at_line_terminator {
+                at_line_terminator = false;
+                on_new_line = true;
+            } else {
+                after_blank_line = true;
+            }
+            continue;
+        }
+        if let Some(previous) = &previous
+            && on_new_line
+            && !after_blank_line
+            && !(previous.is_link_reference_definition() && block.is_link_reference_definition())
+            && !((previous.is_paragraph() || previous.is_html_block()) && block.is_html_block())
+            && !continues_previous_block(previous, &block)
+            // A comment, such as `<!-- prettier-ignore -->`, stays attached to
+            // the block that it annotates.
+            && !previous.is_html_comment()
+        {
+            indices.push(index);
+        }
+        // A list whose last line is followed by a quote prefix holds that
+        // prefix, so the next block starts on a new line.
+        on_new_line = block_ends_with_line_break(&block)
+            || block
+                .as_any_list_item()
+                .is_some_and(|list| list_ends_with_quote_prefix(&list));
+        at_line_terminator = !on_new_line;
+        after_blank_line = ends_with_blank_line(&block);
+        previous = Some(block);
+    }
+
+    indices
+}
+
+/// Whether `block` continues `previous` in the source although the parser
+/// placed it in a separate block, so that a blank line would split them.
+fn continues_previous_block(previous: &AnyMdBlock, block: &AnyMdBlock) -> bool {
+    if let Some(list) = previous.as_any_list_item() {
+        return continues_list(&list, block);
+    }
+    // An HTML block continues until a blank line, and an indented code block
+    // can't interrupt a paragraph.
+    if previous.is_html_block()
+        || (block.is_indent_block() && ends_with_lazy_continuable_block(previous))
+    {
+        return true;
+    }
+    if block.is_paragraph() {
+        // A lazy continuation line of a nested quote, or an indented line that
+        // a blank line would turn into an indented code block.
+        let is_indented = block
+            .syntax()
+            .text_with_trivia()
+            .to_string()
+            .starts_with([' ', '\t']);
+        return is_indented
+            || previous.is_paragraph()
+            || (!previous.is_link_reference_definition()
+                && ends_with_lazy_continuable_block(previous));
+    }
+    false
+}
+
+/// Whether `block` holds the blank quote lines that follow its content, as an
+/// indented code block or a list can, as in `>     code\n>\n`.
+fn ends_with_blank_line(block: &AnyMdBlock) -> bool {
+    let is_blank = |line: &str| line.chars().all(|char| char == '>' || char.is_whitespace());
+    let text = block.syntax().text_trimmed().to_string();
+    let lines: Vec<_> = text.split('\n').collect();
+    // The first line holds the block's content. After the last line break,
+    // only the prefix of the next line can follow.
+    match lines.as_slice() {
+        [_, .., last_line, rest] => is_blank(last_line) && is_blank(rest),
+        _ => false,
+    }
 }
 
 impl Format<MarkdownFormatContext> for Quote {
@@ -137,8 +254,8 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
         f.context().comments().is_suppressed(self.content.syntax());
 
         let quote_trim_range = quote_boundary_trim_range(&self.content, self.quote_boundary_trim);
+        let blocks_missing_blank_line = blocks_missing_blank_line(&self.content);
         let prose_wrap = f.options().prose_wrap();
-        let mut prev_content = PrevContentBlock::None;
         let mut prev_list_removed_quote_prefix = false;
         let mut iter = self.content.iter().enumerate().peekable();
         let mut joiner = f.join();
@@ -152,7 +269,17 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
             if prev_list_removed_quote_prefix {
                 prev_list_removed_quote_prefix = false;
                 let line_prefix = quote_line_prefix(block.syntax())?;
+                let blank_line_before = blocks_missing_blank_line.contains(&index);
                 joiner.entry(&format_with(|f| {
+                    if blank_line_before {
+                        write!(
+                            f,
+                            [dedent_to_root(&format_args![
+                                hard_line_break(),
+                                line_prefix.format(false)
+                            ])]
+                        )?;
+                    }
                     write!(
                         f,
                         [dedent_to_root(&format_args![
@@ -165,7 +292,6 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
 
             match &block {
                 AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdParagraph(paragraph)) => {
-                    prev_content = PrevContentBlock::Paragraph;
                     if should_format_quote_paragraph(paragraph)? {
                         joiner.entry(&QuoteParagraph { paragraph });
                     } else {
@@ -180,56 +306,8 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
                     }
                 }
 
-                block if block.is_any_header() => {
-                    prev_content = PrevContentBlock::Header;
-                    joiner.entry(&block.format());
-                }
-
                 block if block.is_newline() => {
-                    if prev_content == PrevContentBlock::Header
-                        && iter.peek().is_some_and(|(_, next)| !next.is_newline())
-                    {
-                        let line_prefix = quote_line_prefix(self.content.syntax())?;
-                        let mut removed_blocks = Vec::new();
-
-                        if matches!(iter.peek(), Some((_, AnyMdBlock::MdQuotePrefix(_))))
-                            && let Some((_, prefix)) = iter.next()
-                        {
-                            removed_blocks.push(prefix);
-                        }
-
-                        if matches!(iter.peek(), Some((_, next)) if next.is_newline()) {
-                            if let Some((_, newline)) = iter.next() {
-                                removed_blocks.push(newline);
-                            }
-
-                            if matches!(iter.peek(), Some((_, AnyMdBlock::MdQuotePrefix(_))))
-                                && let Some((_, prefix)) = iter.next()
-                            {
-                                removed_blocks.push(prefix);
-                            }
-                        }
-
-                        let entry = format_with(move |f| {
-                            format_removed_quote_boundary(block, f)?;
-                            for block in &removed_blocks {
-                                format_removed_quote_boundary(block, f)?;
-                            }
-                            write!(
-                                f,
-                                [dedent_to_root(&format_args![
-                                    hard_line_break(),
-                                    line_prefix.format(false),
-                                    hard_line_break(),
-                                    line_prefix.format(true)
-                                ])]
-                            )
-                        });
-                        joiner.entry(&entry);
-                    } else {
-                        joiner.entry(&block.format());
-                    }
-                    prev_content = PrevContentBlock::Other;
+                    joiner.entry(&block.format());
                 }
 
                 // The source prefixes would take the indentation that the
@@ -254,6 +332,9 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
                     }
                     let line_prefix = quote_line_prefix(self.content.syntax())?;
                     let trailing_space = !iter.peek().is_some_and(|(_, next)| next.is_newline());
+                    let blank_line_before = iter
+                        .peek()
+                        .is_some_and(|(index, _)| blocks_missing_blank_line.contains(index));
                     let entry = format_with(move |f| {
                         for prefix in &prefixes {
                             write!(
@@ -270,6 +351,15 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
                             }
                             return Ok(());
                         }
+                        if blank_line_before {
+                            write!(
+                                f,
+                                [dedent_to_root(&format_args![
+                                    hard_line_break(),
+                                    line_prefix.format(false)
+                                ])]
+                            )?;
+                        }
                         write!(
                             f,
                             [dedent_to_root(&format_args![
@@ -282,7 +372,6 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
                 }
 
                 _ => {
-                    prev_content = PrevContentBlock::Other;
                     if let Some(list_item) = block.as_any_list_item() {
                         prev_list_removed_quote_prefix = list_ends_with_quote_prefix(&list_item);
                         joiner.entry(&format_with(|f| FmtAnyList::new(list_item.clone()).fmt(f)));
@@ -297,14 +386,6 @@ impl Format<MarkdownFormatContext> for QuoteBlockList {
 
         joiner.finish()
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum PrevContentBlock {
-    None,
-    Header,
-    Paragraph,
-    Other,
 }
 
 struct QuoteParagraph<'a> {
@@ -562,7 +643,8 @@ pub(crate) struct QuoteLinePrefix {
 #[derive(Clone)]
 enum QuoteLinePrefixPart {
     Quote,
-    ListAlign(usize),
+    /// The alignment of the content of a list item.
+    ListAlign(MdBullet),
 }
 
 impl QuoteLinePrefix {
@@ -571,7 +653,7 @@ impl QuoteLinePrefix {
     }
 
     pub(crate) fn format(&self, trailing_space: bool) -> impl Format<MarkdownFormatContext> + '_ {
-        format_with(move |f| {
+        format_with(move |f: &mut MarkdownFormatter| {
             let last_quote_index = self
                 .parts
                 .iter()
@@ -585,8 +667,9 @@ impl QuoteLinePrefix {
                             write!(f, [space()])?;
                         }
                     }
-                    QuoteLinePrefixPart::ListAlign(width) => {
-                        for _ in 0..*width {
+                    QuoteLinePrefixPart::ListAlign(bullet) => {
+                        let tab_width = usize::from(f.options().indent_width().value());
+                        for _ in 0..list_marker_alignment(bullet, tab_width)? {
                             write!(f, [token(" ")])?;
                         }
                     }
@@ -623,9 +706,7 @@ pub(crate) fn quote_line_prefix(syntax: &MarkdownSyntaxNode) -> FormatResult<Quo
         if MdQuote::can_cast(ancestor.kind()) {
             parts.push(QuoteLinePrefixPart::Quote);
         } else if let Some(bullet) = MdBullet::cast(ancestor) {
-            parts.push(QuoteLinePrefixPart::ListAlign(list_marker_alignment(
-                &bullet,
-            )?));
+            parts.push(QuoteLinePrefixPart::ListAlign(bullet));
         }
     }
 

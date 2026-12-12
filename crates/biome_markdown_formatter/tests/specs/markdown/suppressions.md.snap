@@ -91,6 +91,7 @@ Mixed    paragraph <!-- biome-ignore format: preserve the following heading -->
 > Text before <!--
 > biome-ignore format: preserve heading after an inline comment
 > -->
+>
 > ##    inline quoted heading
 
 ```
