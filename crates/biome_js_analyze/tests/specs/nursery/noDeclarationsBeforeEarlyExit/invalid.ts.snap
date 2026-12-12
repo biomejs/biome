@@ -1,0 +1,145 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+function typeAnnotation(bar: boolean) {
+	const result: number = 1;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+function typeQueryAfterGuard(bar: boolean) {
+	const result = getResult();
+	if (!bar) {
+		return;
+	}
+	let value: typeof result = result;
+}
+
+namespace Example {
+	const result = 1;
+	if (!ready) {
+		throw new Error();
+	}
+	console.log(result);
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function typeAnnotation(bar: boolean) {
+  > 3 │ 	const result: number = 1;
+      │ 	      ^^^^^^
+    4 │ 	if (!bar) {
+    5 │ 		return;
+  
+  i This if statement can exit early.
+  
+    2 │ function typeAnnotation(bar: boolean) {
+    3 │ 	const result: number = 1;
+  > 4 │ 	if (!bar) {
+      │ 	^^
+    5 │ 		return;
+    6 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   function typeAnnotation(bar: boolean) {
+     3    │ - → const·result:·number·=·1;
+     4    │ - → if·(!bar)·{
+     5    │ - → → return;
+     6    │ - → }
+        3 │ + → if·(!bar)·{
+        4 │ + → → return;
+        5 │ + → }
+        6 │ + → const·result:·number·=·1;
+     7  7 │     console.log(result);
+     8  8 │   }
+  
+
+```
+
+```
+invalid.ts:11:8 lint/nursery/noDeclarationsBeforeEarlyExit ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    10 │ function typeQueryAfterGuard(bar: boolean) {
+  > 11 │ 	const result = getResult();
+       │ 	      ^^^^^^
+    12 │ 	if (!bar) {
+    13 │ 		return;
+  
+  i This if statement can exit early.
+  
+    10 │ function typeQueryAfterGuard(bar: boolean) {
+    11 │ 	const result = getResult();
+  > 12 │ 	if (!bar) {
+       │ 	^^
+    13 │ 		return;
+    14 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:19:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    18 │ namespace Example {
+  > 19 │ 	const result = 1;
+       │ 	      ^^^^^^
+    20 │ 	if (!ready) {
+    21 │ 		throw new Error();
+  
+  i This if statement can exit early.
+  
+    18 │ namespace Example {
+    19 │ 	const result = 1;
+  > 20 │ 	if (!ready) {
+       │ 	^^
+    21 │ 		throw new Error();
+    22 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    17 17 │   
+    18 18 │   namespace Example {
+    19    │ - → const·result·=·1;
+    20    │ - → if·(!ready)·{
+    21    │ - → → throw·new·Error();
+    22    │ - → }
+       19 │ + → if·(!ready)·{
+       20 │ + → → throw·new·Error();
+       21 │ + → }
+       22 │ + → const·result·=·1;
+    23 23 │     console.log(result);
+    24 24 │   }
+  
+
+```
