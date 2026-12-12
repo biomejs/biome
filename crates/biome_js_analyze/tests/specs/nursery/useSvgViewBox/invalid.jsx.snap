@@ -1,0 +1,276 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+<>
+	<svg />
+	<svg width="24" height="24"><path d="M0 0h24v24H0z" /></svg>
+	<svg viewbox="0 0 24 24" />
+	<svg viewBox />
+	<svg viewBox="" />
+	<svg viewBox={"   "} />
+	<svg viewBox={``} />
+	<svg viewBox={null} />
+	<svg viewBox={undefined} />
+	<svg viewBox={false} />
+	<svg {...props} viewBox="" />
+	<svg viewBox={void 0} />
+</>;
+
+```
+
+# Diagnostics
+```
+invalid.jsx:3:3 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This <svg> element is missing a viewBox attribute.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <>
+  > 3 │ 	<svg />
+      │ 	 ^^^
+    4 │ 	<svg width="24" height="24"><path d="M0 0h24v24H0z" /></svg>
+    5 │ 	<svg viewbox="0 0 24 24" />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:4:3 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This <svg> element is missing a viewBox attribute.
+  
+    2 │ <>
+    3 │ 	<svg />
+  > 4 │ 	<svg width="24" height="24"><path d="M0 0h24v24H0z" /></svg>
+      │ 	 ^^^
+    5 │ 	<svg viewbox="0 0 24 24" />
+    6 │ 	<svg viewBox />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:5:3 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This <svg> element is missing a viewBox attribute.
+  
+    3 │ 	<svg />
+    4 │ 	<svg width="24" height="24"><path d="M0 0h24v24H0z" /></svg>
+  > 5 │ 	<svg viewbox="0 0 24 24" />
+      │ 	 ^^^
+    6 │ 	<svg viewBox />
+    7 │ 	<svg viewBox="" />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:6:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute is empty.
+  
+    4 │ 	<svg width="24" height="24"><path d="M0 0h24v24H0z" /></svg>
+    5 │ 	<svg viewbox="0 0 24 24" />
+  > 6 │ 	<svg viewBox />
+      │ 	     ^^^^^^^
+    7 │ 	<svg viewBox="" />
+    8 │ 	<svg viewBox={"   "} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:7:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute is empty.
+  
+    5 │ 	<svg viewbox="0 0 24 24" />
+    6 │ 	<svg viewBox />
+  > 7 │ 	<svg viewBox="" />
+      │ 	     ^^^^^^^^^^
+    8 │ 	<svg viewBox={"   "} />
+    9 │ 	<svg viewBox={``} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:8:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute is empty.
+  
+     6 │ 	<svg viewBox />
+     7 │ 	<svg viewBox="" />
+   > 8 │ 	<svg viewBox={"   "} />
+       │ 	     ^^^^^^^^^^^^^^^
+     9 │ 	<svg viewBox={``} />
+    10 │ 	<svg viewBox={null} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:9:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute is empty.
+  
+     7 │ 	<svg viewBox="" />
+     8 │ 	<svg viewBox={"   "} />
+   > 9 │ 	<svg viewBox={``} />
+       │ 	     ^^^^^^^^^^^^
+    10 │ 	<svg viewBox={null} />
+    11 │ 	<svg viewBox={undefined} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:10:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute needs a string value.
+  
+     8 │ 	<svg viewBox={"   "} />
+     9 │ 	<svg viewBox={``} />
+  > 10 │ 	<svg viewBox={null} />
+       │ 	     ^^^^^^^^^^^^^^
+    11 │ 	<svg viewBox={undefined} />
+    12 │ 	<svg viewBox={false} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:11:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute needs a string value.
+  
+     9 │ 	<svg viewBox={``} />
+    10 │ 	<svg viewBox={null} />
+  > 11 │ 	<svg viewBox={undefined} />
+       │ 	     ^^^^^^^^^^^^^^^^^^^
+    12 │ 	<svg viewBox={false} />
+    13 │ 	<svg {...props} viewBox="" />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:12:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute needs a string value.
+  
+    10 │ 	<svg viewBox={null} />
+    11 │ 	<svg viewBox={undefined} />
+  > 12 │ 	<svg viewBox={false} />
+       │ 	     ^^^^^^^^^^^^^^^
+    13 │ 	<svg {...props} viewBox="" />
+    14 │ 	<svg viewBox={void 0} />
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:13:18 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute is empty.
+  
+    11 │ 	<svg viewBox={undefined} />
+    12 │ 	<svg viewBox={false} />
+  > 13 │ 	<svg {...props} viewBox="" />
+       │ 	                ^^^^^^^^^^
+    14 │ 	<svg viewBox={void 0} />
+    15 │ </>;
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:14:7 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This viewBox attribute needs a string value.
+  
+    12 │ 	<svg viewBox={false} />
+    13 │ 	<svg {...props} viewBox="" />
+  > 14 │ 	<svg viewBox={void 0} />
+       │ 	     ^^^^^^^^^^^^^^^^
+    15 │ </>;
+    16 │ 
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

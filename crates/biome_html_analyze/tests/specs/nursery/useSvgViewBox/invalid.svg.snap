@@ -1,0 +1,36 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.svg
+---
+# Input
+```svg
+<!-- should generate diagnostics -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+    <svg width="24" height="24">
+        <circle cx="12" cy="12" r="10" />
+    </svg>
+</svg>
+
+```
+
+# Diagnostics
+```
+invalid.svg:3:6 lint/nursery/useSvgViewBox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This <svg> element is missing a viewBox attribute.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  > 3 │     <svg width="24" height="24">
+      │      ^^^
+    4 │         <circle cx="12" cy="12" r="10" />
+    5 │     </svg>
+  
+  i Without a viewBox, the drawing may be cropped when the SVG is resized.
+  
+  i Set viewBox to the drawing's minimum x and y coordinates, width, and height, for example viewBox="0 0 24 24".
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

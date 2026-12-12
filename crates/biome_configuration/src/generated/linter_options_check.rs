@@ -3681,6 +3681,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "useSvgViewBox",
+        TypeId::of::<biome_rule_options::use_svg_view_box::UseSvgViewBoxOptions>(),
+    ));
+    result.push((
         "style",
         "useSymbolDescription",
         TypeId::of::<biome_rule_options::use_symbol_description::UseSymbolDescriptionOptions>(),
