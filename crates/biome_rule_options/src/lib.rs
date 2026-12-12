@@ -796,6 +796,7 @@ pub mod use_svelte_reactive_classes;
 pub mod use_svelte_require_each_key;
 pub mod use_svelte_shorthand_directive;
 pub mod use_svelte_store_initial_value;
+pub mod use_svg_view_box;
 pub mod use_symbol_description;
 pub mod use_tailwind_shorthand_classes;
 pub mod use_tailwind_sorted_classes;
