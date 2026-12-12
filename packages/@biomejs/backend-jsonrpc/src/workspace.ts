@@ -4402,6 +4402,11 @@ export interface Nursery {
 	 */
 	useGithubActionsWorkflowName?: UseGithubActionsWorkflowNameConfiguration;
 	/**
+	 * Require a name for the steps of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name
+	 */
+	useGithubActionsWorkflowStepName?: UseGithubActionsWorkflowStepNameConfiguration;
+	/**
 	 * Require regular expressions passed to matchAll() to have the g flag.
 	 * See https://biomejs.dev/linter/rules/use-global-regex-in-match-all
 	 */
@@ -7452,6 +7457,8 @@ export type UseGithubActionsWorkflowJobNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowNameOptions;
+export type UseGithubActionsWorkflowStepNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowStepNameOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
 	RulePlainConfiguration | RuleWithUseGlobalRegexInMatchAllOptions;
 export type UseGlobalRegexInReplaceAllConfiguration =
@@ -11016,6 +11023,10 @@ export interface RuleWithUseGithubActionsWorkflowNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowNameOptions;
 }
+export interface RuleWithUseGithubActionsWorkflowStepNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowStepNameOptions;
+}
 export interface RuleWithUseGlobalRegexInMatchAllOptions {
 	level: RulePlainConfiguration;
 	options?: UseGlobalRegexInMatchAllOptions;
@@ -14379,6 +14390,7 @@ export interface UseFencedCodeLanguageOptions {
 export type UseFlatMathMinMaxOptions = {};
 export type UseGithubActionsWorkflowJobNameOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
+export type UseGithubActionsWorkflowStepNameOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
 /**
@@ -16540,6 +16552,7 @@ export type Category =
 	| "lint/nursery/useFlatMathMinMax"
 	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
 	| "lint/nursery/useImportRestrictions"
