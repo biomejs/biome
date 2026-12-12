@@ -195,7 +195,7 @@ fn to_location(
     })
 }
 
-fn uri_from_document_path(session: &Session, path: &BiomePath) -> Result<Uri, LspError> {
+pub(crate) fn uri_from_document_path(session: &Session, path: &BiomePath) -> Result<Uri, LspError> {
     match session.document_uri(path) {
         Some(uri) => Ok(uri),
         None => uri_from_path(path),

@@ -124,6 +124,7 @@ impl ExtensionSettings {
         if features.contains(EditorFeature::GotoDefinition)
             || (cfg!(feature = "lsp_language_features")
                 && (features.contains(EditorFeature::Completion)
+                    || features.contains(EditorFeature::Hover)
                     || features.contains(EditorFeature::TypeDefinition)))
         {
             ScanKind::Project
