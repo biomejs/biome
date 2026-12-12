@@ -10,8 +10,7 @@ mod kind_names;
 
 use biome_console::fmt::{Display, Formatter};
 use biome_js_semantic::SemanticModel;
-use biome_js_syntax::{AnyJsExpression, JsVariableDeclarator};
-use biome_rowan::AstNode;
+use biome_js_syntax::AnyJsExpression;
 use kind_names::{NODE_KIND_NAMES, TOKEN_KIND_NAMES};
 
 use super::imported_member_name;
@@ -65,38 +64,6 @@ impl Display for KindCategory {
         })
     }
 }
-
-/// Returns the value of `expression`, following `const` variables to the expression they're
-/// initialized with. Parentheses and TypeScript-only syntax such as `as const` are ignored.
-///
-/// Returns `None` when `expression` reads a variable that isn't a `const` variable with an
-/// initializer, such as a parameter, a `let` variable, or a destructured `const` variable.
-pub(crate) fn resolve_constant(
-    expression: AnyJsExpression,
-    model: &SemanticModel,
-) -> Option<AnyJsExpression> {
-    let mut expression = expression.omit_type_wrappers()?;
-    // The limit stops cycles such as `const a = b, b = a;`, which parse without errors.
-    for _ in 0..MAX_CONSTANT_STEPS {
-        let AnyJsExpression::JsIdentifierExpression(identifier) = &expression else {
-            return Some(expression);
-        };
-        let binding = model.binding(&identifier.name().ok()?)?;
-        let declarator = JsVariableDeclarator::cast(binding.syntax().parent()?)?;
-        if !declarator.declaration()?.is_const() {
-            return None;
-        }
-        expression = declarator
-            .initializer()?
-            .expression()
-            .ok()?
-            .omit_type_wrappers()?;
-    }
-    None
-}
-
-/// The number of `const` variables that [`resolve_constant`] follows before giving up.
-const MAX_CONSTANT_STEPS: usize = 8;
 
 #[cfg(test)]
 mod tests {

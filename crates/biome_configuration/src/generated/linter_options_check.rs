@@ -1033,6 +1033,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_misleading_return_type::NoMisleadingReturnTypeOptions>(
         ),
     ));
+    result.push(("nursery", "noMismatchedArraySpreadFallback", TypeId::of::<biome_rule_options::no_mismatched_array_spread_fallback::NoMismatchedArraySpreadFallbackOptions>()));
     result.push((
         "nursery",
         "noMismatchedMapKey",
