@@ -3,3 +3,4 @@
 <a href>invalid</a>
 <a onclick={something}>invalid</a>
 <a>invalid</a>
+<a onclick={something} {...rest}>invalid</a>

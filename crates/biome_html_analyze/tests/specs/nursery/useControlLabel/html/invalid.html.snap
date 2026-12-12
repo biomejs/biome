@@ -50,6 +50,9 @@ expression: invalid.html
 <!-- A hidden input supplies no accessible name. -->
 <button><input type="hidden" /></button>
 
+<!-- A hidden slot hides the content that the page passes to the custom element -->
+<template><button type="button"><slot name="label" aria-hidden="true"></slot></button></template>
+
 ```
 
 # Diagnostics
@@ -430,6 +433,26 @@ invalid.html:45:1 lint/nursery/useControlLabel ━━━━━━━━━━━
   > 45 │ <button><input type="hidden" /></button>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     46 │ 
+    47 │ <!-- A hidden slot hides the content that the page passes to the custom element -->
+  
+  i Assistive technology announces it as an anonymous control, so its purpose is unclear to screen-reader users.
+  
+  i Add text content, or an aria-label, aria-labelledby, or title attribute.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:48:11 lint/nursery/useControlLabel ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This control element has no accessible label.
+  
+    47 │ <!-- A hidden slot hides the content that the page passes to the custom element -->
+  > 48 │ <template><button type="button"><slot name="label" aria-hidden="true"></slot></button></template>
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    49 │ 
   
   i Assistive technology announces it as an anonymous control, so its purpose is unclear to screen-reader users.
   

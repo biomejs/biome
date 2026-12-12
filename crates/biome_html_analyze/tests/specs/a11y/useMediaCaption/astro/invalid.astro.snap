@@ -21,6 +21,8 @@ expression: invalid.astro
 <video><track kind="" /></video>
 <!-- muted audio still requires captions -->
 <audio muted></audio>
+<!-- a spread attribute cannot provide a caption track -->
+<audio {...Astro.props}></audio>
 
 ```
 
@@ -158,7 +160,24 @@ invalid.astro:17:1 lint/a11y/useMediaCaption ━━━━━━━━━━━�
     16 │ <!-- muted audio still requires captions -->
   > 17 │ <audio muted></audio>
        │ ^^^^^^^^^^^^^^^^^^^^^
-    18 │ 
+    18 │ <!-- a spread attribute cannot provide a caption track -->
+    19 │ <audio {...Astro.props}></audio>
+  
+  i Captions support users with hearing-impairments. They should be a transcription or translation of the dialogue, sound effects, musical cues, and other relevant audio information.
+  
+
+```
+
+```
+invalid.astro:19:1 lint/a11y/useMediaCaption ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a track for captions when using audio or video elements.
+  
+    17 │ <audio muted></audio>
+    18 │ <!-- a spread attribute cannot provide a caption track -->
+  > 19 │ <audio {...Astro.props}></audio>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ 
   
   i Captions support users with hearing-impairments. They should be a transcription or translation of the dialogue, sound effects, musical cues, and other relevant audio information.
   

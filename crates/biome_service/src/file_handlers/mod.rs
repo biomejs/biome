@@ -150,6 +150,8 @@ pub struct FixAllParams<'a> {
     pub(crate) plugins: AnalyzerPluginVec,
     pub(crate) working_directory: Option<&'a Utf8Path>,
     pub(crate) collect_final_diagnostics: bool,
+    /// Counts the errors and the skipped fixes of the code without fixing it.
+    pub(crate) withhold_fixes: bool,
 }
 
 /// A small wrapper for the parsed file.
@@ -813,6 +815,139 @@ impl SnippetAnalyzer<Never> for LintSnippetAnalyzer<'_> {
     }
 }
 
+/// A snippet that [FixAllSnippets] fixes, and where its code is in the file that
+/// contains it.
+pub(crate) struct SnippetFixAllParams<'a> {
+    pub(crate) params: FixAllParams<'a>,
+    /// Fixes the snippet on its own, without the ignore comments of the file.
+    pub(crate) fix_all: FixAll,
+    pub(crate) content_offset: TextSize,
+    pub(crate) content_len: TextSize,
+}
+
+/// A fixer of the snippets of one language that applies the ignore comments
+/// of the containing file to its findings.
+pub(crate) struct SnippetFixer {
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAll,
+}
+
+impl SnippetFixer {
+    /// `metadata` is the registry of the rules that `fix_all` runs.
+    pub(crate) fn new(metadata: &'static biome_analyze::MetadataRegistry, fix_all: FixAll) -> Self {
+        Self { metadata, fix_all }
+    }
+}
+
+/// The analyzers that [fix_snippets_in_host] hands to the analyzer of the
+/// containing file.
+pub(crate) type SnippetFixAnalyzers<'a> = [Box<
+    dyn SnippetAnalyzer<Never, Output = Result<Option<FixedFileResult>, WorkspaceError>> + 'a,
+>];
+
+/// Fixes `snippets`, the snippets of a file, and returns the result of each
+/// one in the order given.
+///
+/// `fixer_of` returns the fixer of a language. A snippet whose language has
+/// none is fixed on its own, without the ignore comments of the file.
+/// `analyze` runs the analyzer of the file with the analyzers it receives,
+/// which is what applies the ignore comments of the file to them. It isn't
+/// called when no snippet has a fixer.
+pub(crate) fn fix_snippets_in_host<'a>(
+    snippets: Vec<SnippetFixAllParams<'a>>,
+    fixer_of: impl Fn(&DocumentFileSource) -> Option<SnippetFixer>,
+    analyze: impl FnOnce(&mut SnippetFixAnalyzers<'a>),
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    // Each snippet has a slot, in the order given. A slot stays empty until
+    // its fixer has run.
+    let mut results = Vec::with_capacity(snippets.len());
+    let mut fixers: Vec<Box<dyn SnippetAnalyzer<Never, Output = _> + 'a>> = Vec::new();
+    for snippet in snippets {
+        match fixer_of(&snippet.params.document_file_source) {
+            Some(fixer) => {
+                results.push(None);
+                fixers.push(Box::new(FixAllSnippetAnalyzer::new(
+                    snippet,
+                    fixer.metadata,
+                    fixer.fix_all,
+                )));
+            }
+            None => results.push(Some((snippet.fix_all)(snippet.params, None))),
+        }
+    }
+
+    if !fixers.is_empty() {
+        analyze(&mut fixers);
+    }
+
+    let mut fixed = fixers.into_iter().map(|fixer| fixer.into_output());
+    results
+        .into_iter()
+        .map(|result| result.or_else(|| fixed.next()).unwrap_or(Ok(None)))
+        .collect()
+}
+
+/// Runs a guest-language fixer and retains its result for the containing file.
+pub(crate) struct FixAllSnippetAnalyzer<'a> {
+    /// `None` once the snippet has been fixed.
+    params: Option<FixAllParams<'a>>,
+    offset: TextSize,
+    len: TextSize,
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAll,
+    result: Result<Option<FixedFileResult>, WorkspaceError>,
+}
+
+impl<'a> FixAllSnippetAnalyzer<'a> {
+    pub(crate) fn new(
+        snippet: SnippetFixAllParams<'a>,
+        metadata: &'static biome_analyze::MetadataRegistry,
+        fix_all: FixAll,
+    ) -> Self {
+        Self {
+            params: Some(snippet.params),
+            offset: snippet.content_offset,
+            len: snippet.content_len,
+            metadata,
+            fix_all,
+            result: Ok(None),
+        }
+    }
+}
+
+impl SnippetAnalyzer<Never> for FixAllSnippetAnalyzer<'_> {
+    type Output = Result<Option<FixedFileResult>, WorkspaceError>;
+
+    fn diagnostics_offset(&self) -> TextSize {
+        self.offset
+    }
+
+    fn metadata(&self) -> &'static biome_analyze::MetadataRegistry {
+        self.metadata
+    }
+
+    fn run(&mut self, inspector: EmbeddedSignalInspector<'_, '_>) -> ControlFlow<Never> {
+        if let Some(params) = self.params.take() {
+            // A fixer that gets an inspector applies the fixes of one rule at
+            // a time, which is only needed when a comment of the file can
+            // ignore a finding of the snippet.
+            let inspector = inspector
+                .covers(TextRange::up_to(self.len))
+                .then_some(inspector);
+            self.result = (self.fix_all)(params, inspector);
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn into_output(mut self: Box<Self>) -> Self::Output {
+        // The analysis of the file can stop before it runs its snippets.
+        if let Some(params) = self.params.take() {
+            return (self.fix_all)(params, None);
+        }
+        self.result
+    }
+}
+
 pub(crate) struct ProcessLint<'a> {
     diagnostic_count: u32,
     errors: usize,
@@ -977,6 +1112,7 @@ impl<'a> ProcessLint<'a> {
 /// Use this type to process fix all actions
 pub(crate) struct ProcessFixAll<'a> {
     fix_file_mode: &'a FixFileMode,
+    withhold_fixes: bool,
     errors: usize,
     rules: Option<Cow<'a, Rules>>,
     skipped_suggested_fixes: u32,
@@ -988,12 +1124,18 @@ impl<'a> ProcessFixAll<'a> {
     pub(crate) fn new(params: &'a FixAllParams, syntax_len: u32) -> Self {
         Self {
             fix_file_mode: &params.fix_file_mode,
+            withhold_fixes: params.withhold_fixes,
             errors: 0,
             rules: params.settings.linter_rules(),
             skipped_suggested_fixes: 0,
             actions: Vec::new(),
             growth_guard: GrowthGuard::new(syntax_len),
         }
+    }
+
+    /// Returns whether a fix has been applied.
+    pub(crate) fn has_fixes(&self) -> bool {
+        !self.actions.is_empty()
     }
 
     /// Collects all applicable actions from the signal instead of
@@ -1019,7 +1161,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         // Take only the first suppression action per signal
                         // (inline), not the top-level one as well.
                         break;
@@ -1029,7 +1173,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -1038,7 +1182,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -1064,7 +1209,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         break;
                     }
                 }
@@ -1072,7 +1219,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         pending.push(action);
                     }
                 }
@@ -1080,7 +1227,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         pending.push(action);
                     }
                 }
@@ -1309,6 +1457,10 @@ pub(crate) struct CodeActionsParams<'a> {
 pub(crate) struct UpdateSnippetsNodes {
     pub(crate) range: TextRange,
     pub(crate) new_code: String,
+    /// The fixed code before formatting. A host that formats this kind of
+    /// snippet together with the rest of the document, such as an HTML
+    /// attribute value, writes this back instead of `new_code`.
+    pub(crate) fixed_code: String,
     /// When `true`, `new_code` needs to be re-indented to match the
     /// host's nesting level. When `false`, `new_code` already has the
     /// right shape and can be spliced back as-is.
@@ -1322,7 +1474,12 @@ pub(crate) struct UpdateSnippetsNodes {
 
 type Lint = fn(LintParams) -> LintResults;
 type CodeActions = fn(CodeActionsParams) -> PullActionsResult;
-type FixAll = fn(FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError>;
+/// Applies the fixes of a file. When the file is a snippet embedded in another
+/// file, the inspector applies the ignore comments of that file to the findings.
+type FixAll = for<'guest, 'registry> fn(
+    FixAllParams<'_>,
+    Option<EmbeddedSignalInspector<'guest, 'registry>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError>;
 type Rename = fn(
     &BiomePath,
     AnalyzedSource,
@@ -1330,8 +1487,27 @@ type Rename = fn(
     String,
     WorkspaceDb,
 ) -> Result<RenameResult, WorkspaceError>;
-type UpdateSnippets =
-    fn(ParsedOrigin, WorkspaceDb, Vec<UpdateSnippetsNodes>) -> Result<SendNode, WorkspaceError>;
+/// The host tree after [UpdateSnippets] wrote the snippets back into it.
+pub(crate) struct UpdatedSnippets {
+    pub(crate) root: SendNode,
+    /// Whether each snippet, in the order given, was written back. A host
+    /// leaves out a snippet that it can't write back without changing the
+    /// meaning of the document, and the caller doesn't count its fixes.
+    pub(crate) written: Vec<bool>,
+}
+
+type UpdateSnippets = fn(
+    ParsedOrigin,
+    WorkspaceDb,
+    Vec<UpdateSnippetsNodes>,
+) -> Result<UpdatedSnippets, WorkspaceError>;
+/// Fixes the snippets of a file, given the parameters of the file and of each
+/// snippet. The ignore comments of the file apply to the findings of the
+/// snippets. Returns the result of each snippet, in the order given.
+type FixAllSnippets = fn(
+    FixAllParams,
+    Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>>;
 type PullDiagnosticsAndActions = fn(DiagnosticsAndActionsParams) -> PullDiagnosticsAndActionsResult;
 
 #[derive(Default)]
@@ -1346,6 +1522,9 @@ pub struct AnalyzerCapabilities {
     pub(crate) rename: Option<Rename>,
     /// It updates the snippets contained in the original root
     pub(crate) update_snippets: Option<UpdateSnippets>,
+    /// Fixes the snippets of a file. Without it, each snippet is fixed on its
+    /// own and the ignore comments of the file don't apply.
+    pub(crate) fix_all_snippets: Option<FixAllSnippets>,
     /// Pulls diagnostics with relative code actions
     pub(crate) pull_diagnostics_and_actions: Option<PullDiagnosticsAndActions>,
 }

@@ -127,6 +127,22 @@ impl Attribute for AnyHtmlAttribute {
 }
 
 impl AnyHtmlAttribute {
+    /// Returns whether this attribute can set any attribute of its element: a
+    /// spread attribute, or a Vue `v-bind` without a static argument.
+    pub fn is_dynamic_spread(&self) -> bool {
+        let has_static_name = self.name().is_some();
+        match self {
+            Self::HtmlSpreadAttribute(_) => true,
+            Self::AnyVueDirective(AnyVueDirective::VueVBindShorthandDirective(_)) => {
+                !has_static_name
+            }
+            Self::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
+                directive.is_binding() && !has_static_name
+            }
+            _ => false,
+        }
+    }
+
     pub fn name(&self) -> Option<TokenText> {
         match self {
             Self::HtmlAttribute(attr) => attr.name().ok()?.token_text_trimmed(),

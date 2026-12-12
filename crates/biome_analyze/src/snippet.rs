@@ -38,6 +38,20 @@ impl<'guest, 'registry> EmbeddedSignalInspector<'guest, 'registry> {
         Self { host, offset }
     }
 
+    /// Returns an inspector for another analysis of the same snippet.
+    pub fn reborrow(&mut self) -> EmbeddedSignalInspector<'_, 'registry> {
+        EmbeddedSignalInspector {
+            host: self.host,
+            offset: self.offset,
+        }
+    }
+
+    /// Returns whether a comment in the file can ignore a finding in `range`,
+    /// a range of the snippet.
+    pub fn covers(&self, range: TextRange) -> bool {
+        self.host.covers(range + self.offset)
+    }
+
     /// Checks whether a finding from the snippet is ignored by a comment in the file.
     /// Records which comment was used.
     pub(crate) fn suppresses(
@@ -136,5 +150,35 @@ mod tests {
             TextRange::new(TextSize::from(40), TextSize::from(45)),
         ));
         assert!(suppressions.line_suppressions[0].did_suppress_signal);
+    }
+
+    #[test]
+    fn inspector_covers_guest_ranges_that_a_host_comment_reaches() {
+        let mut metadata = MetadataRegistry::default();
+        metadata.insert_rule("group", "rule");
+        let mut suppressions = Suppressions::new(&metadata);
+        let guest = TextRange::new(TextSize::from(0), TextSize::from(20));
+
+        let inspector = EmbeddedSignalInspector::new(&mut suppressions, TextSize::from(120));
+        assert!(!inspector.covers(guest));
+
+        suppressions
+            .push_suppression(
+                &AnalyzerSuppression::rule(
+                    RuleCategory::Lint,
+                    "group/rule",
+                    ("reason", TextRange::default()),
+                ),
+                TextRange::new(TextSize::from(100), TextSize::from(105)),
+                true,
+            )
+            .unwrap();
+        suppressions.expand_range(TextRange::new(TextSize::from(105), TextSize::from(130)), 0);
+
+        let mut inspector = EmbeddedSignalInspector::new(&mut suppressions, TextSize::from(120));
+        assert!(inspector.covers(guest));
+        assert!(inspector.reborrow().covers(guest));
+        let inspector = EmbeddedSignalInspector::new(&mut suppressions, TextSize::from(140));
+        assert!(!inspector.covers(guest));
     }
 }

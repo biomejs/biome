@@ -9,7 +9,7 @@
 
 use biome_aria::event_handlers::matches_event_handler;
 use biome_html_syntax::element_ext::AnyHtmlTagElement;
-use biome_html_syntax::{AnyHtmlAttribute, AnyVueDirective};
+use biome_html_syntax::{AnyHtmlAttribute, AnyHtmlElement, AnyVueDirective, T};
 use biome_rowan::AstNodeList;
 
 // ============================================================================
@@ -272,6 +272,20 @@ pub(crate) fn is_content_editable(element: &AnyHtmlTagElement) -> bool {
     }
 
     false
+}
+
+/// Returns whether `element` is a `<slot>` without a truthy `aria-hidden`.
+///
+/// A slot renders content that comes from outside the file, so a rule cannot
+/// tell whether it renders nothing.
+pub(crate) fn is_visible_slot(element: &AnyHtmlElement) -> bool {
+    element
+        .clone()
+        .as_any_html_tag_element()
+        .is_some_and(|element| {
+            element.tag_name_kind() == Some(T![slot])
+                && get_truthy_aria_hidden_attribute(&element).is_none()
+        })
 }
 
 /// Check if the element contains event handler
