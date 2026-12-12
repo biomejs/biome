@@ -62,5 +62,5 @@ pub use module_graph::{
 };
 pub use resolution::{
     ResolutionMode, ResolutionRequest, resolve_module_import, resolve_module_request,
-    resolve_specifier,
+    resolve_sass_module_path, resolve_specifier,
 };
