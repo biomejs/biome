@@ -1,7 +1,6 @@
 try {
-  1;
-  if (condition) {
-    body;
-  }
+1;if (condition) {
+  body;
+}
 }
 catch (err) {}

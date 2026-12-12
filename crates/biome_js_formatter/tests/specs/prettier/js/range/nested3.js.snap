@@ -21,18 +21,14 @@ catch (err) {}
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,7 +1,7 @@
+@@ -1,5 +1,6 @@
  try {
--  1;
--  if (condition) {
--    body;
--  }
+-1;if (condition) {
 +1;
 +if (condition) {
-+  body;
-+}
+   body;
  }
- catch (err) {}
+ }
 ```
 
 # Output

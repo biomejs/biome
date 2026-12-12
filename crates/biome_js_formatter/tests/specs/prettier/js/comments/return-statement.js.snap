@@ -189,21 +189,59 @@ function singleLineBlockNextLine() {
 ```diff
 --- Prettier
 +++ Biome
-@@ -80,10 +80,10 @@
+@@ -33,35 +33,28 @@
+ function binaryInBinaryLeft() {
+   return (
+     // Reason for 42
+-    42 *
+-      84 +
+-    2
++    42 * 84 + 2
+   );
  }
+ 
+ function binaryInBinaryRight() {
+   return (
+     // Reason for 42
+-    42 +
+-    84 * 2
++    42 + 84 * 2
+   );
+ }
+ 
+ function conditional() {
+   return (
+     // Reason for 42
+-    42
+-      ? 1
+-      : 2
++    42 ? 1 : 2
+   );
+ }
+ 
+ function binaryInConditional() {
+   return (
+     // Reason for 42
+-    42 * 3
+-      ? 1
+-      : 2
++    42 * 3 ? 1 : 2
+   );
+ }
+ 
+@@ -88,10 +81,8 @@
  
  function memberInAndOutWithCalls() {
--  return aFunction
--    .b // Reason for a
--    ()
--    .c.d();
-+  return (
+   return (
+-    aFunction
+-      .b// Reason for a
+-      ()
+-      .c.d()
 +    // Reason for a
 +    aFunction.b().c.d()
-+  );
+   );
  }
  
- function excessiveEverything() {
 ```
 
 # Output
