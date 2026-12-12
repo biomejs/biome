@@ -207,7 +207,6 @@ fn offers_nothing_outside_value_expressions() {
         "const colors = {};\ncolors.da<|>;\n",
         "const colors = {};\nconst label = 'co<|>';\n",
         "const colors = {};\n// co<|>\n",
-        "const colors = {};\nlet value: co<|>;\n",
     ] {
         let (result, _) = completions_at("file.ts", marked_source);
         assert!(
@@ -234,7 +233,7 @@ fn an_unrelated_syntax_error_does_not_hide_completions() {
 }
 
 /// Each group of cases is one kind of position where an expression can start,
-/// in the order that `scope_of_expression_after` in
+/// in the order that `referents_after` in
 /// `file_handlers/javascript/completion.rs` checks them.
 #[test]
 fn offers_values_in_a_gap_where_an_expression_can_start() {
@@ -634,4 +633,117 @@ fn offers_nothing_for_an_intrinsic_element_or_a_member_of_a_component() {
             "expected no completions in {marked_source:?}, got {result:?}"
         );
     }
+}
+
+/// Declares types, namespaces and values whose names start with `Pa` or `pa`.
+const TYPES_AND_VALUES: &str = "import type { Theme } from './theme';\n\
+     import { Paper } from './paper';\n\
+     interface Panel {}\n\
+     type Palette = {};\n\
+     class Painter {}\n\
+     enum Pane {}\n\
+     namespace Parts { export type Part = {}; }\n\
+     const palette = 1;\n\
+     function pick() {}\n";
+
+/// Asserts that `result` offers the types and namespaces of
+/// [TYPES_AND_VALUES], including a regular import, which can be a type, and
+/// none of its plain values.
+fn assert_offers_types(
+    result: Option<CompletionsResult>,
+    marked_source: &str,
+) -> CompletionsResult {
+    let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+    let names = candidate_names(&result);
+    for expected in [
+        "Painter", "Palette", "Pane", "Panel", "Paper", "Parts", "Theme",
+    ] {
+        assert!(
+            names.contains(&expected),
+            "expected `{expected}` in {marked_source:?}, got {names:?}"
+        );
+    }
+    for unexpected in ["palette", "pick"] {
+        assert!(
+            !names.contains(&unexpected),
+            "a plain value such as `{unexpected}` isn't a type in {marked_source:?}, got {names:?}"
+        );
+    }
+    result
+}
+
+#[test]
+fn offers_visible_types_in_a_type_position() {
+    for marked_source in [
+        "let value: Pa<|>;",
+        "function choose(): Pa<|> {}",
+        "type Choice = Pa<|>;",
+        "let value: Array<Pa<|>>;",
+        "let value: Array<Pa<|>",
+        "pick<Pa<|>>();",
+        "function choose<T extends Pa<|>>() {}",
+        "function choose<T = Pa<|>>() {}",
+        "type Choice = string | Pa<|>;",
+        "type Choice = string & Pa<|>;",
+        "interface Choice extends Pa<|> {}",
+        "class Choice implements Pa<|> {}",
+        "let value: Pa<|>.Part;",
+    ] {
+        let (result, cursor) =
+            completions_at("file.ts", &format!("{TYPES_AND_VALUES}{marked_source}"));
+
+        let result = assert_offers_types(result, marked_source);
+        assert_eq!(
+            result.range,
+            TextRange::new(cursor - TextSize::from(2), cursor),
+            "the candidate should replace `Pa` in {marked_source:?}"
+        );
+    }
+}
+
+/// Each case is a position where a type can start, in the order that
+/// `referents_after` in `file_handlers/javascript/completion.rs` checks them.
+#[test]
+fn offers_visible_types_in_an_empty_type_position() {
+    for marked_source in [
+        "let value: <|>",
+        "function choose(): <|>",
+        "type Choice = <|>",
+        "function choose<T = <|>>() {}",
+        "let value: Array<<|>",
+        "let value: Map<string, <|>",
+        "class Choice implements Panel, <|>",
+        "function choose<T extends <|>>() {}",
+        "interface Choice extends <|>",
+        "class Choice implements <|>",
+        "type Choice = string | <|>",
+        "type Choice = string & <|>",
+    ] {
+        let (result, cursor) =
+            completions_at("file.ts", &format!("{TYPES_AND_VALUES}{marked_source}"));
+
+        let result = assert_offers_types(result, marked_source);
+        assert_eq!(result.range, TextRange::empty(cursor), "{marked_source:?}");
+    }
+}
+
+#[test]
+fn an_inner_type_parameter_shadows_an_outer_type() {
+    let (result, _) = completions_at(
+        "file.ts",
+        "type Theme = {};\nfunction paint<Theme>(value: Th<|>) {}\n",
+    );
+    let result = result.expect("a type position should have completions");
+    assert_eq!(candidate_names(&result), ["Theme"]);
+
+    let (result, _) = completions_at(
+        "file.ts",
+        "type Box<Item> = Item;\ntype Theme = {};\nlet value: <|>",
+    );
+    let result = result.expect("a type position should have completions");
+    assert_eq!(
+        candidate_names(&result),
+        ["Box", "Theme"],
+        "a type parameter is visible only inside its declaration"
+    );
 }
