@@ -519,6 +519,105 @@ async fn goto_definition_on_import_specifier() -> Result<()> {
 }
 
 #[tokio::test]
+async fn goto_definition_renamed_import_stops_at_the_alias() -> Result<()> {
+    // Line 0: `import { greet as hello } from './utils.js';`
+    //          0123456789012345678 -> `hello` starts at char 18
+    // Cursor on `hello` in `hello()` at line 1, character 0.
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_renamed_import_stops_at_the_alias",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            (
+                "main.js",
+                "import { greet as hello } from './utils.js';\nhello();\n",
+            ),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import { greet as hello } from './utils.js';\nhello();\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "main.js"), range(0, 18, 0, 23));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_alias_of_a_renamed_import() -> Result<()> {
+    // Cursor on `hello` in `import { greet as hello }` at line 0, character
+    // 18, where the previous jump lands.
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_alias_of_a_renamed_import",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            (
+                "main.js",
+                "import { greet as hello } from './utils.js';\nhello();\n",
+            ),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import { greet as hello } from './utils.js';\nhello();\n",
+        cursor: pos(0, 18),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "utils.js"), range(0, 16, 0, 21));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_module_path() -> Result<()> {
+    // Line 0: `import { greet } from './utils.js';`
+    //          0123456789012345678901234 -> the path starts at char 22
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_module_path",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("utils.js", "export function greet() { return 'hello'; }\n"),
+            ("main.js", "import { greet } from './utils.js';\ngreet();\n"),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import { greet } from './utils.js';\ngreet();\n",
+        cursor: pos(0, 25),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "utils.js"), range(0, 0, 0, 0));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_default_import_of_a_vue_component() -> Result<()> {
+    // Cursor on `Home` in `Home;` at line 1, character 0. With full HTML
+    // support, the component is the whole file.
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_default_import_of_a_vue_component",
+        config: r#"{ "linter": { "enabled": true }, "html": { "experimentalFullSupportEnabled": true } }"#,
+        files: vec![
+            ("Home.vue", "<template><main></main></template>\n"),
+            ("main.js", "import Home from './Home.vue';\nHome;\n"),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import Home from './Home.vue';\nHome;\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "Home.vue"), range(0, 0, 0, 0));
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn goto_definition_jsx_component_cross_file() -> Result<()> {
     // Cursor on `Button` in `<Button />` at line 1, character 40
     let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
