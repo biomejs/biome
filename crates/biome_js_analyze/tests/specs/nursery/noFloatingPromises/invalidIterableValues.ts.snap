@@ -1,0 +1,86 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidIterableValues.ts
+---
+# Input
+```ts
+declare const pending: Set<Promise<void>>;
+
+async function run() {
+	const [first, ...rest] = pending;
+	first;
+	rest[0];
+	[...pending][0];
+}
+
+```
+
+# Diagnostics
+```
+invalidIterableValues.ts:5:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    3 │ async function run() {
+    4 │ 	const [first, ...rest] = pending;
+  > 5 │ 	first;
+      │ 	^^^^^^
+    6 │ 	rest[0];
+    7 │ 	[...pending][0];
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    5 │ → await·first;
+      │   ++++++      
+
+```
+
+```
+invalidIterableValues.ts:6:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    4 │ 	const [first, ...rest] = pending;
+    5 │ 	first;
+  > 6 │ 	rest[0];
+      │ 	^^^^^^^^
+    7 │ 	[...pending][0];
+    8 │ }
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    6 │ → await·rest[0];
+      │   ++++++        
+
+```
+
+```
+invalidIterableValues.ts:7:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    5 │ 	first;
+    6 │ 	rest[0];
+  > 7 │ 	[...pending][0];
+      │ 	^^^^^^^^^^^^^^^^
+    8 │ }
+    9 │ 
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    7 │ → await·[...pending][0];
+      │   ++++++                
+
+```

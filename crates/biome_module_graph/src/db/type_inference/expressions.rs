@@ -47,6 +47,9 @@ const MAX_AWAIT_EXPRESSION_STEPS: usize = 1024;
 const MAX_CALL_CALLEE_STEPS: usize = 64;
 const MAX_ELEMENT_INDEX_STEPS: usize = 1024;
 const MAX_PROPERTY_KEY_STEPS: usize = 64;
+/// Maximum number of type aliases followed to find whether a value is an
+/// instance of an iterable class or interface.
+const MAX_ITERABLE_ALIAS_DEPTH: usize = 64;
 
 /// `Promise.prototype` methods that receive synthesized signatures during
 /// member lookup, parsed from the member name.
@@ -216,7 +219,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                         index,
                         has_initializer,
                     } => {
-                        let ty = self.resolve_element_type_at_index(subject, *index)?;
+                        let ty = self.resolve_destructured_element_type(subject, *index)?;
                         Some(self.destructured_type(ty, *has_initializer))
                     }
                     RawDestructureField::Name {
@@ -230,7 +233,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                         Some(self.resolve_rest_except_expression(subject, names))
                     }
                     RawDestructureField::RestFrom(index) => {
-                        self.resolve_element_types_from_index(subject, *index)
+                        self.resolve_destructured_rest_type(subject, *index)
                     }
                 }
             }
@@ -363,7 +366,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                         index,
                         has_initializer,
                     } => {
-                        let ty = self.resolve_element_type_at_index(expression.ty, *index)?;
+                        let ty = self.resolve_destructured_element_type(expression.ty, *index)?;
                         Some(self.destructured_type(ty, *has_initializer))
                     }
                     RawDestructureField::Name {
@@ -378,7 +381,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                         Some(self.resolve_rest_except_expression(expression.ty, names))
                     }
                     RawDestructureField::RestFrom(index) => {
-                        self.resolve_element_types_from_index(expression.ty, *index)
+                        self.resolve_destructured_rest_type(expression.ty, *index)
                     }
                 }
             }
@@ -2839,6 +2842,70 @@ impl<'db> ResolutionCtx<'db, '_> {
             return instance.type_parameters(self.db).first().copied();
         }
         self.resolve_iterator_protocol_value_type(subject)
+    }
+
+    /// Returns the type that an array pattern binds at `index` when it
+    /// destructures `subject`.
+    ///
+    /// An iterable that isn't an array or a tuple, such as a `Set`, yields the
+    /// values of the iteration protocol at every index.
+    fn resolve_destructured_element_type(
+        &mut self,
+        subject: InferredTypeData<'db>,
+        index: usize,
+    ) -> Option<InferredTypeData<'db>> {
+        self.resolve_element_type_at_index(subject, index)
+            .or_else(|| self.resolve_instance_iterable_value_type(subject))
+    }
+
+    /// Returns the type of the rest element of an array pattern that starts at
+    /// `index` and destructures `subject`.
+    ///
+    /// For an iterable that isn't an array or a tuple, the rest element is an
+    /// array of the values of the iteration protocol.
+    fn resolve_destructured_rest_type(
+        &mut self,
+        subject: InferredTypeData<'db>,
+        index: usize,
+    ) -> Option<InferredTypeData<'db>> {
+        self.resolve_element_types_from_index(subject, index)
+            .or_else(|| {
+                let value = self.resolve_instance_iterable_value_type(subject)?;
+                Some(InferredTypeData::array_instance(self.db, Box::new([value])))
+            })
+    }
+
+    /// Returns the values of the iteration protocol for `subject` when it is an
+    /// instance of a class or an interface, such as `Set<string>` or
+    /// `Iterable<number>`, and `None` otherwise.
+    ///
+    /// Type aliases are followed to the type they name. Member lookup also
+    /// reaches into unions, intersections, conditional types, and the
+    /// constraints of type parameters. The iteration protocol skips the members
+    /// of a union that it can't look up members on, such as tuples and strings,
+    /// and it can include the `undefined` that finished iterators return. Its
+    /// result for those types would be narrower or wider than the actual values.
+    pub(super) fn resolve_instance_iterable_value_type(
+        &mut self,
+        subject: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        let mut ty = self.expand_generic_alias_instance(subject);
+        for _ in 0..MAX_ITERABLE_ALIAS_DEPTH {
+            let InferredTypeData::InstanceOf(instance) = ty else {
+                return None;
+            };
+            let target = self
+                .resolve_inferred_type(instance.ty(self.db))
+                .expand_canonical_global(self.db);
+            match target {
+                InferredTypeData::InstanceOf(_) => ty = self.expand_generic_alias_instance(target),
+                InferredTypeData::Class(_) | InferredTypeData::Interface(_) => {
+                    return self.resolve_iterator_protocol_value_type(ty);
+                }
+                _ => return None,
+            }
+        }
+        None
     }
 
     /// Follows the iteration protocol, `subject[Symbol.iterator]().next()`, and
