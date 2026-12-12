@@ -10,4 +10,5 @@
 	<div tabIndex={-1}></div>
 	<div></div>
 	<button tabIndex="-1"></button>
+	<div aria-activedescendant="x" tabIndex="0"></div>
 </>;

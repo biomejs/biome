@@ -91,6 +91,15 @@ impl Rule for NoNoninteractiveTabindex {
                 return None;
             }
 
+            // Elements with `aria-activedescendant` must be tabbable (`useAriaActivedescendantWithTabindex`),
+            // so allow `tabIndex` here to avoid conflicting diagnostics and unsafe fix loops.
+            if node
+                .find_attribute_by_name("aria-activedescendant")
+                .is_some()
+            {
+                return None;
+            }
+
             let element_name = node
                 .name()
                 .ok()?
