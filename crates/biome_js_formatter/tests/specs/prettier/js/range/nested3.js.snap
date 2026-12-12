@@ -21,13 +21,14 @@ catch (err) {}
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,7 +1,6 @@
+@@ -1,7 +1,7 @@
  try {
 -  1;
 -  if (condition) {
 -    body;
 -  }
-+1;if (condition) {
++1;
++if (condition) {
 +  body;
 +}
  }
@@ -38,7 +39,8 @@ catch (err) {}
 
 ```js
 try {
-1;if (condition) {
+1;
+if (condition) {
   body;
 }
 }
