@@ -3,7 +3,7 @@ use std::panic::RefUnwindSafe;
 use crate::module_graph::ModuleDependencies;
 use biome_diagnostics::Error;
 use biome_fs::FileSystem;
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::{WorkspaceError, projects::ProjectKey, workspace::ServiceNotification};
 
@@ -93,22 +93,18 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
         files: &[BiomePath],
     ) -> Result<Vec<Diagnostic>, WorkspaceError>;
 
-    /// Informs the workspace of the list of ignore files.
+    /// Discovers and loads VCS ignore files for `scopes` top-down.
     ///
-    /// If the VCS integration is enabled, the files are read and the `Settings`
-    /// are updated.
-    ///
-    /// ## Errors
-    ///
-    /// - If the project doesn't exist.
-    /// - If it's not possible to read the ignore file.
-    /// - If the ignore file contains lines that contain incorrect globs.
-    fn update_project_ignore_files(
+    /// When `continue_on_error` is `true`, a failing scope keeps its previous matchers,
+    /// records its error in the returned diagnostics, and allows remaining scopes to proceed.
+    /// When `false`, the first scope error is returned directly without publishing that scope.
+    fn load_project_ignore_files(
         &self,
         project_key: ProjectKey,
-        scanned_directory: &Utf8Path,
-        files: &[BiomePath],
-    ) -> Result<(), WorkspaceError>;
+        scopes: &[Utf8PathBuf],
+        scan_kind: &ScanKind,
+        continue_on_error: bool,
+    ) -> Result<Vec<Diagnostic>, WorkspaceError>;
 
     /// Sends the given `notification` to any service notification listeners.
     fn notify(&self, notification: ServiceNotification);

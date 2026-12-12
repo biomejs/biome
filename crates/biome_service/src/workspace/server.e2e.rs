@@ -9,17 +9,23 @@ use std::io;
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
+use biome_deserialize::json::deserialize_from_json_str;
 use biome_fs::{
-    File, FileSystem, FileSystemDiagnostic, MemoryFileSystem, OpenOptions, PathKind, TraversalScope,
+    BiomePath, File, FileSystem, FileSystemDiagnostic, MemoryFileSystem, OpenOptions, PathKind,
+    TraversalScope,
 };
+use biome_json_parser::JsonParserOptions;
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::Mutex;
 use rustc_hash::FxHashMap;
 
 use crate::projects::ProjectKey;
 use crate::scanner::WorkspaceScannerBridge;
+use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
-use crate::workspace::{ScanKind, ScanProjectParams};
+use crate::workspace::{
+    IgnoreKind, PathIsIgnoredParams, ScanKind, ScanProjectParams, UpdateSettingsParams,
+};
 use crate::{LocalWorkspace, Workspace};
 
 #[test]
@@ -59,6 +65,78 @@ fn scan_opens_dependencies_that_import_each_other_once() {
     for declaration in DECLARATIONS {
         assert!(workspace.is_indexed(Utf8Path::new(declaration)));
         assert_eq!(fs.open_count(declaration), 1, "opens of {declaration}");
+    }
+}
+
+#[test]
+fn scan_reads_nested_ignore_files_once_and_skips_root_dependency_and_force_ignored_files() {
+    let fs = Arc::new(OpenCountingFileSystem::default());
+    for (path, content) in [
+        ("/project/.git/info/exclude", "info-excluded.js\n"),
+        ("/project/.gitignore", "target/\n"),
+        ("/project/info-excluded.js", "export {};"),
+        ("/project/packages/app/.gitignore", "generated/\n"),
+        ("/project/packages/app/.ignore", "*.ts\n"),
+        ("/project/packages/app/src/index.ts", "export {};"),
+        ("/project/packages/app/generated/deep/.gitignore", "*.js\n"),
+        ("/project/packages/app/generated/deep/a.js", "export {};"),
+        ("/project/target/deep/.gitignore", "*.js\n"),
+        ("/project/target/deep/b.js", "export {};"),
+        ("/project/node_modules/pkg/.ignore", "*.js\n"),
+    ] {
+        fs.insert(path, content);
+    }
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
+    let configuration = deserialize_from_json_str(
+        r#"{
+            "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+            "files": { "includes": ["**", "!packages/app/.gitignore", "!!packages/app/.ignore"] }
+        }"#,
+        JsonParserOptions::default(),
+        "",
+    )
+    .into_deserialized()
+    .unwrap();
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/project")),
+            configuration,
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+        })
+        .unwrap();
+
+    scan_project_on_one_thread(&workspace, project_key);
+    assert_eq!(fs.open_count("/project/.gitignore"), 2);
+    assert_eq!(fs.open_count("/project/packages/app/.gitignore"), 1);
+    for path in [
+        "/project/packages/app/.ignore",
+        "/project/node_modules/pkg/.ignore",
+        "/project/target/deep/.gitignore",
+        "/project/packages/app/generated/deep/.gitignore",
+    ] {
+        assert_eq!(fs.open_count(path), 0, "opens of {path}");
+    }
+    assert!(workspace.is_indexed(Utf8Path::new("/project/packages/app/src/index.ts")));
+    for path in [
+        "/project/info-excluded.js",
+        "/project/target/deep/b.js",
+        "/project/packages/app/generated/deep/a.js",
+    ] {
+        assert!(!workspace.is_indexed(Utf8Path::new(path)), "{path}");
+        assert!(
+            workspace
+                .is_path_ignored(PathIsIgnoredParams {
+                    project_key,
+                    path: BiomePath::new(path),
+                    is_dir: false,
+                    features: Default::default(),
+                    ignore_kind: IgnoreKind::Ancestors,
+                })
+                .unwrap(),
+            "{path}"
+        );
     }
 }
 

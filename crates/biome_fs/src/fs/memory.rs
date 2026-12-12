@@ -257,6 +257,11 @@ impl FileSystem for MemoryFileSystem {
         self.path_kind(path)
     }
 
+    fn path_is_symlink(&self, _path: &Utf8Path) -> bool {
+        // The memory filesystem cannot represent symbolic links.
+        false
+    }
+
     fn get_changed_files(&self, _base: &str) -> io::Result<Vec<String>> {
         let cb_arc = self.on_get_changed_files.as_ref().unwrap().clone();
 

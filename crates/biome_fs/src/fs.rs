@@ -104,6 +104,18 @@ impl PathKind {
     }
 }
 
+/// Kind of direct directory entry without following symbolic links.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DirEntryKind {
+    File,
+    Directory,
+    Symlink,
+    Other,
+}
+
+/// Receives a borrowed directory entry or an error encountered while reading one.
+pub type DirEntryVisitor<'a> = dyn FnMut(io::Result<(&Utf8Path, DirEntryKind)>) + 'a;
+
 pub trait FileSystem: Send + Sync + RefUnwindSafe {
     /// Creates a logical Biome path from filesystem input.
     ///
@@ -191,6 +203,25 @@ pub trait FileSystem: Send + Sync + RefUnwindSafe {
     /// Errors if the path doesn't exist, isn't accessible, or if the path is
     /// not a file, directory, or symlink.
     fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic>;
+
+    /// Streams the direct entries of `path` without following symbolic links on children.
+    ///
+    /// Symbolic links on `path` itself are followed, matching directory traversal of a
+    /// symlinked root.
+    ///
+    /// Direct listing is a filesystem-wide capability. Implementations that support it
+    /// return `Some` for every path; the default returns `None` so callers can fall back
+    /// to [`Self::traversal`].
+    ///
+    /// Returns `Some(Err(err))` when `path` cannot be opened as a directory. Errors reading
+    /// individual entries go to `visit` without aborting the rest of the listing.
+    fn read_dir_entries(
+        &self,
+        _path: &Utf8Path,
+        _visit: &mut DirEntryVisitor<'_>,
+    ) -> Option<io::Result<()>> {
+        None
+    }
 
     /// This method accepts a directory path (`search_dir`) and a slice of file
     /// names (`search_files`),
@@ -592,6 +623,14 @@ where
 
     fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
         T::symlink_path_kind(self, path)
+    }
+
+    fn read_dir_entries(
+        &self,
+        path: &Utf8Path,
+        visit: &mut DirEntryVisitor<'_>,
+    ) -> Option<io::Result<()>> {
+        T::read_dir_entries(self, path, visit)
     }
 
     fn get_changed_files(&self, base: &str) -> io::Result<Vec<String>> {

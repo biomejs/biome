@@ -25,7 +25,10 @@ use crate::{
     fs::{TraversalContext, TraversalScope},
 };
 
-use super::{BoxedTraversal, File, FileSystemDiagnostic, FsErrorKind, PathKind};
+use super::{
+    BoxedTraversal, DirEntryKind, DirEntryVisitor, File, FileSystemDiagnostic, FsErrorKind,
+    PathKind,
+};
 
 /// Implementation of [FileSystem] that directly calls through to the underlying OS
 pub struct OsFileSystem {
@@ -121,6 +124,56 @@ impl FileSystem for OsFileSystem {
 
     fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
         path_kind_from_metadata(path.symlink_metadata(), path)
+    }
+
+    fn read_dir_entries(
+        &self,
+        path: &Utf8Path,
+        visit: &mut DirEntryVisitor<'_>,
+    ) -> Option<io::Result<()>> {
+        let path = if path.is_absolute() {
+            crate::normalize_path(path)
+        } else {
+            let working_directory = self
+                .working_directory
+                .as_deref()
+                .unwrap_or_else(|| Utf8Path::new(""));
+            crate::normalize_path(&working_directory.join(path))
+        };
+        let iter = match path.read_dir_utf8() {
+            Ok(iter) => iter,
+            Err(err) => return Some(Err(err)),
+        };
+
+        for entry in iter {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(err) => {
+                    visit(Err(err));
+                    continue;
+                }
+            };
+            match entry.file_type() {
+                Ok(file_type) => {
+                    // Symbolic links are reported as-is, without inspecting their targets.
+                    let kind = if file_type.is_symlink() {
+                        DirEntryKind::Symlink
+                    } else if file_type.is_dir() {
+                        DirEntryKind::Directory
+                    } else if file_type.is_file() {
+                        DirEntryKind::File
+                    } else {
+                        DirEntryKind::Other
+                    };
+                    visit(Ok((entry.path(), kind)));
+                }
+                Err(err) => {
+                    visit(Err(err));
+                }
+            }
+        }
+
+        Some(Ok(()))
     }
 
     fn read_link(&self, path: &Utf8Path) -> io::Result<Utf8PathBuf> {
@@ -1260,6 +1313,94 @@ mod tests {
         assert!(!visited.contains(&fs.biome_path(&first_alias.join("file.js"))));
         assert!(!visited.contains(&fs.biome_path(&second_alias.join("file.js"))));
         drop(visited);
+        std::fs::remove_dir_all(temporary.project_directory).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod read_dir_entries_tests {
+    use super::*;
+
+    /// Streams `path` with [FileSystem::read_dir_entries], failing the test on unsupported or
+    /// unreadable directories.
+    fn stream_dir(fs: &OsFileSystem, path: &Utf8Path) -> Vec<(Utf8PathBuf, DirEntryKind)> {
+        let mut entries = Vec::new();
+        fs.read_dir_entries(path, &mut |result| {
+            let (path, kind) = result.expect("Directory entry to be readable");
+            entries.push((path.to_path_buf(), kind));
+        })
+        .expect("The OS filesystem supports direct directory listings")
+        .expect("Directory to be opened");
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        entries
+    }
+
+    #[test]
+    fn read_dir_entries_streams_direct_entries_without_following_children() {
+        let mut temporary = TemporaryFs::new("read_dir_entries_streams_direct_entries");
+        temporary.create_file("project/file.js", "statement();");
+        temporary.create_file("project/nested/child.js", "statement();");
+        let project = temporary.working_directory.join("project");
+        std::fs::create_dir_all(project.join("empty")).unwrap();
+
+        let fs = temporary.create_os();
+        let expected = [
+            (project.join("empty"), DirEntryKind::Directory),
+            (project.join("file.js"), DirEntryKind::File),
+            (project.join("nested"), DirEntryKind::Directory),
+        ];
+        assert_eq!(stream_dir(&fs, project.as_path()), expected);
+
+        // Relative input is anchored to the working directory before listing.
+        assert_eq!(stream_dir(&fs, Utf8Path::new("project")), expected);
+
+        // Opening a non-directory path is reported separately from per-entry errors.
+        assert!(matches!(
+            fs.read_dir_entries(project.join("file.js").as_path(), &mut |_| {}),
+            Some(Err(_))
+        ));
+        assert!(matches!(
+            fs.read_dir_entries(Utf8Path::new("missing"), &mut |_| {}),
+            Some(Err(_))
+        ));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+
+            temporary.create_file("outside/only.js", "statement();");
+            let outside = temporary.working_directory.join("outside");
+            let project_alias = temporary.working_directory.join("project_alias");
+            symlink(outside.join("only.js"), project.join("file_link.js")).unwrap();
+            symlink(&outside, project.join("dir_link")).unwrap();
+            symlink(&project, &project_alias).unwrap();
+
+            // Linked children are reported as symbolic links without being followed.
+            assert_eq!(
+                stream_dir(&fs, project.as_path()),
+                [
+                    (project.join("dir_link"), DirEntryKind::Symlink),
+                    (project.join("empty"), DirEntryKind::Directory),
+                    (project.join("file.js"), DirEntryKind::File),
+                    (project.join("file_link.js"), DirEntryKind::Symlink),
+                    (project.join("nested"), DirEntryKind::Directory),
+                ]
+            );
+
+            // A symbolic link given as the listing root is followed, and entry paths keep the
+            // spelling of the input.
+            assert_eq!(
+                stream_dir(&fs, Utf8Path::new("project_alias")),
+                [
+                    (project_alias.join("dir_link"), DirEntryKind::Symlink),
+                    (project_alias.join("empty"), DirEntryKind::Directory),
+                    (project_alias.join("file.js"), DirEntryKind::File),
+                    (project_alias.join("file_link.js"), DirEntryKind::Symlink),
+                    (project_alias.join("nested"), DirEntryKind::Directory),
+                ]
+            );
+        }
+
         std::fs::remove_dir_all(temporary.project_directory).unwrap();
     }
 }
