@@ -231,7 +231,7 @@ impl Collector for DefaultCollector {
 
                 Message::Diagnostics {
                     file_path,
-                    content,
+                    source_code,
                     diagnostics,
                     skipped_diagnostics,
                     errors,
@@ -269,7 +269,7 @@ impl Collector for DefaultCollector {
                         if should_collect || execution.is_ci() {
                             let diag = diag
                                 .with_file_path(file_path.as_str())
-                                .with_file_source_code(content.as_str());
+                                .with_file_source_code(&source_code);
                             self.push_diagnostic(diag);
                         }
                     }
@@ -401,4 +401,53 @@ pub(crate) struct CollectorSummary {
     pub unchanged: usize,
     pub matches: usize,
     pub skipped: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DefaultCollector;
+    use crate::runner::collector::Collector;
+    use crate::runner::diagnostics::SearchDiagnostic;
+    use crate::runner::process_file::Message;
+    use crate::runner::test_utils::TestExecution;
+    use biome_diagnostics::{DiagnosticExt, SharedSourceCode};
+    use biome_rowan::{TextRange, TextSize};
+    use crossbeam::channel::unbounded;
+
+    #[test]
+    fn diagnostics_of_one_file_share_its_source_text() {
+        let collector = DefaultCollector::new(None).with_max_diagnostics(u32::MAX);
+        let (sender, receiver) = unbounded();
+        let (_interner_sender, interner) = unbounded();
+        let diagnostics = (0u32..3)
+            .map(|offset| {
+                SearchDiagnostic.with_file_span(TextRange::at(TextSize::from(offset), 1.into()))
+            })
+            .collect();
+        sender
+            .send(Message::Diagnostics {
+                file_path: "file.json".to_string(),
+                source_code: SharedSourceCode::new("abc"),
+                diagnostics,
+                skipped_diagnostics: 0,
+                errors: 0,
+                warnings: 0,
+                infos: 0,
+            })
+            .unwrap();
+        drop(sender);
+
+        collector.run(receiver, interner, &TestExecution { write: false });
+
+        let collected = collector.diagnostics_to_print.read().unwrap();
+        assert_eq!(collected.len(), 3);
+        let texts: Vec<_> = collected
+            .iter()
+            .map(|diagnostic| diagnostic.location().source_code.unwrap().text.as_ptr())
+            .collect();
+        assert!(
+            texts.iter().all(|text| *text == texts[0]),
+            "each diagnostic holds its own copy of the source text"
+        );
+    }
 }
