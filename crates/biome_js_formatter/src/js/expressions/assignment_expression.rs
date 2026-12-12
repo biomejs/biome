@@ -2,12 +2,25 @@ use crate::js::expressions::sequence_expression::{is_left_operand, is_left_opera
 use crate::prelude::*;
 use crate::utils::AnyJsAssignmentLike;
 
-use biome_formatter::{FormatContext, write};
+use biome_formatter::{FormatContext, FormatRuleWithOptions, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{JsAssignmentExpression, JsSequenceExpression};
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FormatJsAssignmentExpression;
+pub(crate) struct FormatJsAssignmentExpression {
+    /// Whether the assignment needs parentheses, if the enclosing sequence already decided.
+    sequence_operand_needs_parentheses: Option<bool>,
+}
+
+impl FormatRuleWithOptions<JsAssignmentExpression> for FormatJsAssignmentExpression {
+    /// Whether the assignment, an operand of a sequence, needs parentheses.
+    type Options = bool;
+
+    fn with_options(mut self, options: Self::Options) -> Self {
+        self.sequence_operand_needs_parentheses = Some(options);
+        self
+    }
+}
 
 impl FormatNodeRule<JsAssignmentExpression> for FormatJsAssignmentExpression {
     fn fmt_fields(&self, node: &JsAssignmentExpression, f: &mut JsFormatter) -> FormatResult<()> {
@@ -15,12 +28,16 @@ impl FormatNodeRule<JsAssignmentExpression> for FormatJsAssignmentExpression {
     }
 
     fn needs_parentheses(&self, item: &JsAssignmentExpression) -> bool {
-        item.needs_parentheses()
+        self.sequence_operand_needs_parentheses
+            .unwrap_or_else(|| item.needs_parentheses())
     }
 
     /// An assignment in a `for` head sequence only omits its parens when the sequence isn't
     /// nested in another one, so `for ((a = 1, b), c;;)` keeps them.
     fn needs_source_parentheses(&self, item: &JsAssignmentExpression, f: &JsFormatter) -> bool {
+        if self.sequence_operand_needs_parentheses.is_some() {
+            return false;
+        }
         let (Some(source_map), Some(mut sequence)) = (
             f.context().source_map(),
             item.parent::<JsSequenceExpression>(),
