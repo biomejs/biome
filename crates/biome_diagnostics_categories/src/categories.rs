@@ -641,6 +641,7 @@ define_categories! {
     "lint/nursery/useVueDefinePropsDestructuring": "https://biomejs.dev/linter/rules/use-vue-define-props-destructuring",
     "lint/nursery/useVueEmitValidator": "https://biomejs.dev/linter/rules/use-vue-emit-validator",
     "lint/nursery/useVueEmitsValidatorReturn": "https://biomejs.dev/linter/rules/use-vue-emits-validator-return",
+    "lint/nursery/useVueExpose": "https://biomejs.dev/linter/rules/use-vue-expose",
     "lint/nursery/useVueMacroVariableName": "https://biomejs.dev/linter/rules/use-vue-macro-variable-name",
     "lint/nursery/useVueMatchingComponentFileName": "https://biomejs.dev/linter/rules/use-vue-matching-component-file-name",
     "lint/nursery/useVueNextTickPromise": "https://biomejs.dev/linter/rules/use-vue-next-tick-promise",

@@ -378,6 +378,7 @@ static VUE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "useVueDefinePropsDestructuring"),
         RuleFilter::Rule("nursery", "useVueEmitValidator"),
         RuleFilter::Rule("nursery", "useVueEmitsValidatorReturn"),
+        RuleFilter::Rule("nursery", "useVueExpose"),
         RuleFilter::Rule("nursery", "useVueMacroVariableName"),
         RuleFilter::Rule("nursery", "useVueMatchingComponentFileName"),
         RuleFilter::Rule("nursery", "useVueOneComponentPerFile"),

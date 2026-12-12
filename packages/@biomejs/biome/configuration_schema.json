@@ -12427,6 +12427,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useVueExpose": {
+					"description": "Require Vue components to declare which properties parent components can access.\nSee https://biomejs.dev/linter/rules/use-vue-expose",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseVueExposeConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useVueMacroVariableName": {
 					"description": "Require specific variable names for the results of defineProps(), defineEmits(), defineSlots(), useSlots() and useAttrs().\nSee https://biomejs.dev/linter/rules/use-vue-macro-variable-name",
 					"anyOf": [
@@ -22369,6 +22376,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseVueExposeOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseVueExposeOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseVueHyphenatedAttributesOptions": {
 			"type": "object",
 			"properties": {
@@ -28968,6 +28984,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseVueExposeConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseVueExposeOptions" }
+			]
+		},
+		"UseVueExposeOptions": { "type": "object", "additionalProperties": false },
 		"UseVueHyphenatedAttributesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
