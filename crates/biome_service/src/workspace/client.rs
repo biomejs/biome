@@ -14,6 +14,7 @@ use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,
     GetFileContentParams, GetRegisteredTypesParams, GetTypeInfoParams, OpenProjectParams,
     OpenProjectResult, PathIsIgnoredParams, RageParams, RageResult, ServerInfo,
+    TypeDefinitionParams,
 };
 use crate::{TransportError, Workspace, WorkspaceError};
 use biome_formatter::rowan::Printed;
@@ -249,6 +250,13 @@ where
 
     fn hover(&self, params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError> {
         self.request("biome/hover", params)
+    }
+
+    fn type_definition(
+        &self,
+        params: TypeDefinitionParams,
+    ) -> Result<Option<GoToDefinitionResult>, WorkspaceError> {
+        self.request("biome/type_definition", params)
     }
 
     fn close_file(&self, params: CloseFileParams) -> Result<(), WorkspaceError> {

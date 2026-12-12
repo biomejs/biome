@@ -45,6 +45,12 @@ pub struct WorkspaceSettings {
     /// by default.
     #[cfg(feature = "lsp_language_features")]
     pub hover: Option<bool>,
+
+    /// Enables navigation from the name under the cursor to the declaration
+    /// of its written type. Disabled by default. Enabling it scans the
+    /// project, so that imported types can be followed to other files.
+    #[cfg(feature = "lsp_language_features")]
+    pub type_definition: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -104,6 +110,10 @@ impl ExtensionSettings {
         if self.settings.hover.unwrap_or_default() {
             features.insert(EditorFeature::Hover);
         }
+        #[cfg(feature = "lsp_language_features")]
+        if self.settings.type_definition.unwrap_or_default() {
+            features.insert(EditorFeature::TypeDefinition);
+        }
 
         features
     }
@@ -113,7 +123,8 @@ impl ExtensionSettings {
         let features = self.editor_features();
         if features.contains(EditorFeature::GotoDefinition)
             || (cfg!(feature = "lsp_language_features")
-                && features.contains(EditorFeature::Completion))
+                && (features.contains(EditorFeature::Completion)
+                    || features.contains(EditorFeature::TypeDefinition)))
         {
             ScanKind::Project
         } else {

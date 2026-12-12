@@ -2,11 +2,13 @@
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{ResolveBindingParams, ResolveDefinitionParams};
 use crate::workspace::{DefinitionReference, GoToDefinitionResult};
-use biome_js_semantic::js_semantic_model;
+use biome_js_semantic::{Binding, js_semantic_model};
 use biome_js_syntax::binding_ext::AnyJsIdentifierBinding;
 use biome_js_syntax::{
-    AnyJsRoot, AnyJsxAttributeValue, JsImport, JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode,
-    JsVariableDeclarator, JsxAttribute, JsxReferenceIdentifier, JsxString,
+    AnyJsIdentifierReference, AnyJsRoot, AnyJsxAttributeValue, AnyTsType, JsFormalParameter,
+    JsImport, JsReferenceIdentifier, JsRestParameter, JsSyntaxKind, JsSyntaxNode,
+    JsVariableDeclarator, JsxAttribute, JsxReferenceIdentifier, JsxString, TsReferenceType,
+    TsTypeAliasDeclaration,
 };
 #[cfg(feature = "module_graph")]
 use biome_module_graph::{
@@ -45,20 +47,7 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
         if let Some(reference) = JsReferenceIdentifier::cast_ref(&ancestor)
             && let Some(binding) = semantic_model.and_then(|model| model.binding(&reference))
         {
-            let binding_syntax = binding.syntax();
-            if let Some(specifier) = is_under_import_clause(&binding_syntax) {
-                let name = binding.syntax().text_trimmed().to_string();
-                return Some(DefinitionReference::Import {
-                    local_name: name,
-                    specifier: specifier.to_string(),
-                });
-            }
-            if let Some(result) = retrieve_reference_under_dynamic_import(&binding_syntax) {
-                return Some(result);
-            }
-            return Some(DefinitionReference::Local {
-                range: binding.range(),
-            });
+            return Some(definition_of_binding(&binding));
         }
 
         if let Some(reference) = JsxReferenceIdentifier::cast_ref(&ancestor)
@@ -103,6 +92,130 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
     }
 
     None
+}
+
+/// Returns the declaration of the type written for the name at the cursor,
+/// for `resolve_definition` to locate. The written type is the annotation of
+/// a variable or a parameter, the type that a type name is part of, or the
+/// type that a type alias stands for, from the name of the alias. A type
+/// alias or an interface named outside a type, such as in
+/// `export type { Palette }`, is its own destination.
+///
+/// Returns `None` when the written type names no declared type, such as
+/// `number`, or names several, such as `Light | Dark`.
+pub(crate) fn resolve_type_binding(params: ResolveBindingParams) -> Option<DefinitionReference> {
+    let semantic_model = js_semantic_model(&params.workspace_db, &params.parsed_source)?;
+    let root: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
+    let offset = params.cursor_offset;
+    let name = root.syntax().token_at_offset(offset).find(|token| {
+        token.kind() == JsSyntaxKind::IDENT && token.text_trimmed_range().contains_inclusive(offset)
+    })?;
+    let parent = name.parent()?;
+    // The binding of a use, or `None` for the name of a declaration.
+    let binding = match AnyJsIdentifierReference::cast(parent.clone()) {
+        Some(reference) => Some(semantic_model.binding(&reference)?),
+        None => None,
+    };
+    // A type name stands for the type it's written in. Any other name stands
+    // for its declaration, through the binding of a use.
+    let node = match (parent.parent()?, &binding) {
+        (reference_type, _) if reference_type.kind() == JsSyntaxKind::TS_REFERENCE_TYPE => {
+            reference_type
+        }
+        (_, Some(binding)) => binding.syntax().parent()?,
+        (declaration, None) => declaration,
+    };
+    let written_type = match node.kind() {
+        // `Palette` in `const colors: Palette`.
+        JsSyntaxKind::TS_REFERENCE_TYPE => AnyTsType::cast(node)?,
+        // `colors` in `const colors: Palette`.
+        JsSyntaxKind::JS_VARIABLE_DECLARATOR => JsVariableDeclarator::cast(node)?
+            .variable_annotation()?
+            .type_annotation()
+            .ok()??
+            .ty()
+            .ok()?,
+        // `color` in `function paint(color?: Palette)`.
+        JsSyntaxKind::JS_FORMAL_PARAMETER => JsFormalParameter::cast(node)?
+            .type_annotation()?
+            .ty()
+            .ok()?,
+        // `colors` in `function paint(...colors: Palette[])`.
+        JsSyntaxKind::JS_REST_PARAMETER => {
+            JsRestParameter::cast(node)?.type_annotation()?.ty().ok()?
+        }
+        // `Palette` in `type Palette = Theme`, which stands for `Theme`.
+        JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION if binding.is_none() => {
+            TsTypeAliasDeclaration::cast(node)?.ty().ok()?
+        }
+        // `Palette` in `export type { Palette }`, which names the declaration
+        // itself. The name in `interface Palette {}` has no destination.
+        JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION | JsSyntaxKind::TS_INTERFACE_DECLARATION => {
+            return binding.as_ref().map(definition_of_binding);
+        }
+        _ => return None,
+    };
+    // A union such as `Light | Dark` has no single destination.
+    let [reference_type]: [_; 1] = named_types(written_type).try_into().ok()?;
+    let name = reference_type.name().ok()?;
+    let reference = name.as_js_reference_identifier()?;
+    Some(definition_of_binding(&semantic_model.binding(reference)?))
+}
+
+/// Returns where the declaration of `binding` is: the export of the module
+/// that an import or an awaited dynamic import of `binding` names, or
+/// `binding` itself.
+fn definition_of_binding(binding: &Binding) -> DefinitionReference {
+    let binding_syntax = binding.syntax();
+    if let Some(specifier) = is_under_import_clause(&binding_syntax) {
+        return DefinitionReference::Import {
+            local_name: binding_syntax.text_trimmed().to_string(),
+            specifier: specifier.to_string(),
+        };
+    }
+    if let Some(result) = retrieve_reference_under_dynamic_import(&binding_syntax) {
+        return result;
+    }
+    DefinitionReference::Local {
+        range: binding.range(),
+    }
+}
+
+/// Returns the type names written in `ty`: `ty` itself when it's a name such
+/// as `Palette` or `Array<Palette>`, the names among the members of a union
+/// such as `Palette | null`, or the names inside an array type, a `readonly`
+/// type, or parentheses. Keywords and literals such as `null` and `'none'`
+/// name no declaration.
+fn named_types(ty: AnyTsType) -> Vec<TsReferenceType> {
+    match ty {
+        AnyTsType::TsReferenceType(reference_type) => vec![reference_type],
+        AnyTsType::TsUnionType(union) => union
+            .types()
+            .iter()
+            .filter_map(Result::ok)
+            .flat_map(named_types)
+            .collect(),
+        AnyTsType::TsArrayType(array) => array
+            .element_type()
+            .into_iter()
+            .flat_map(named_types)
+            .collect(),
+        AnyTsType::TsParenthesizedType(parenthesized) => parenthesized
+            .ty()
+            .into_iter()
+            .flat_map(named_types)
+            .collect(),
+        // `readonly Palette[]`, but not `keyof Palette`, which is another
+        // type.
+        AnyTsType::TsTypeOperatorType(operator)
+            if operator
+                .operator_token()
+                .is_ok_and(|token| token.kind() == JsSyntaxKind::READONLY_KW) =>
+        {
+            operator.ty().into_iter().flat_map(named_types).collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Checks if a syntax node is under an import clause.
