@@ -21,7 +21,7 @@ import json from "./foo.json" assert { type: "json", type: "bar" };
 +import json from "./foo.json";
 +assert;
 +{
-+  type: "json", type;
++  type: ("json", type);
 +  : "bar"
 +}
 ```
@@ -32,7 +32,7 @@ import json from "./foo.json" assert { type: "json", type: "bar" };
 import json from "./foo.json";
 assert;
 {
-  type: "json", type;
+  type: ("json", type);
   : "bar"
 }
 ```

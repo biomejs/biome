@@ -56,7 +56,7 @@ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
 +export
 +defer;
 +{
-+  a, "b c";
++  (a, "b c");
 +}
 +as;
 +("ns 6");
@@ -96,7 +96,7 @@ from;
 export
 defer;
 {
-  a, "b c";
+  (a, "b c");
 }
 as;
 ("ns 6");

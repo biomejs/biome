@@ -1,13 +1,39 @@
 use crate::prelude::*;
 
-use biome_formatter::{format_args, write};
-use biome_js_syntax::JsSyntaxKind::JS_SEQUENCE_EXPRESSION;
+use biome_formatter::{
+    FormatContext, FormatRuleWithOptions, TransformSourceMap, format_args, write,
+};
 use biome_js_syntax::parentheses::NeedsParentheses;
-use biome_js_syntax::{JsSequenceExpression, JsSequenceExpressionFields, JsSyntaxKind};
-use biome_rowan::AstNode;
+use biome_js_syntax::{
+    AnyJsExpression, JsSequenceExpression, JsSequenceExpressionFields, JsSyntaxKind,
+};
+use biome_rowan::{AstNode, TextRange, TextSize};
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FormatJsSequenceExpression;
+pub(crate) struct FormatJsSequenceExpression {
+    /// Set if the sequence is the left operand of a sequence that continues it.
+    continued: Option<ContinuedSequence>,
+}
+
+/// The layout that the outermost sequence of an `a, b, c` chain passes to the sequences it contains.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ContinuedSequence {
+    /// Whether the operands after the first are indented.
+    indent: bool,
+
+    /// The start of every sequence in the chain, if the syntax rewriter removed parentheses
+    /// anywhere in the file.
+    start: Option<TextSize>,
+}
+
+impl FormatRuleWithOptions<JsSequenceExpression> for FormatJsSequenceExpression {
+    type Options = ContinuedSequence;
+
+    fn with_options(mut self, options: Self::Options) -> Self {
+        self.continued = Some(options);
+        self
+    }
+}
 
 impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
     fn fmt_fields(&self, node: &JsSequenceExpression, f: &mut JsFormatter) -> FormatResult<()> {
@@ -17,50 +43,60 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
             right,
         } = node.as_fields();
 
-        let mut is_nested = false;
-        let mut first_non_sequence_or_paren_parent = None;
-
-        // Skip 1 because ancestor starts with the current node but we're interested in the parent
-        for parent in node.syntax().ancestors().skip(1) {
-            if parent.kind() == JS_SEQUENCE_EXPRESSION {
-                is_nested = true;
-            } else {
-                first_non_sequence_or_paren_parent = Some(parent);
-                break;
-            }
-        }
-
-        let format_inner = format_with(|f| {
-            if let Some(parent) = &first_non_sequence_or_paren_parent
-                && matches!(
+        let chain = self.continued.unwrap_or_else(|| ContinuedSequence {
+            indent: node.syntax().parent().is_some_and(|parent| {
+                matches!(
                     parent.kind(),
                     JsSyntaxKind::JS_EXPRESSION_STATEMENT | JsSyntaxKind::JS_FOR_STATEMENT
                 )
+            }),
+            start: f
+                .context()
+                .source_map()
+                .map(|_| node.syntax().text_trimmed_range().start()),
+        });
+
+        let continued_left = match &left {
+            Ok(AnyJsExpression::JsSequenceExpression(sequence))
+                if !chain.start.zip(f.context().source_map()).is_some_and(
+                    |(start, source_map)| is_left_operand_parenthesized(node, start, source_map),
+                ) =>
             {
-                return write!(
+                Some(sequence)
+            }
+            _ => None,
+        };
+        let format_left = format_with(|f| match continued_left {
+            Some(sequence) => write!(f, [sequence.format().with_options(chain)]),
+            None => write!(f, [left.format()]),
+        });
+
+        let format_inner = format_with(|f| {
+            if chain.indent {
+                write!(
                     f,
                     [
-                        left.format(),
+                        format_left,
                         comma_token.format(),
                         line_suffix_boundary(),
                         indent(&format_args![soft_line_break_or_space(), right.format()])
                     ]
-                );
+                )
+            } else {
+                write!(
+                    f,
+                    [
+                        format_left,
+                        comma_token.format(),
+                        line_suffix_boundary(),
+                        soft_line_break_or_space(),
+                        right.format()
+                    ]
+                )
             }
-
-            write!(
-                f,
-                [
-                    left.format(),
-                    comma_token.format(),
-                    line_suffix_boundary(),
-                    soft_line_break_or_space(),
-                    right.format()
-                ]
-            )
         });
 
-        if is_nested {
+        if self.continued.is_some() {
             write!(f, [format_inner])
         } else {
             write!(f, [group(&format_inner)])
@@ -70,12 +106,57 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
     fn needs_parentheses(&self, item: &JsSequenceExpression) -> bool {
         item.needs_parentheses()
     }
+
+    fn needs_source_parentheses(&self, item: &JsSequenceExpression, f: &JsFormatter) -> bool {
+        if self.continued.is_some() {
+            return false;
+        }
+        let (Some(source_map), Some(parent)) = (
+            f.context().source_map(),
+            item.parent::<JsSequenceExpression>(),
+        ) else {
+            return false;
+        };
+        is_left_operand(item, &parent)
+            && is_left_operand_parenthesized(
+                &parent,
+                item.syntax().text_trimmed_range().start(),
+                source_map,
+            )
+    }
+}
+
+pub(crate) fn is_left_operand(
+    operand: &JsSequenceExpression,
+    sequence: &JsSequenceExpression,
+) -> bool {
+    sequence
+        .left()
+        .is_ok_and(|left| left.syntax() == operand.syntax())
+}
+
+/// Returns `true` if the source wraps the left operand of `sequence`, which starts at `start`, in
+/// parentheses, as in `(a, b), c`.
+pub(crate) fn is_left_operand_parenthesized(
+    sequence: &JsSequenceExpression,
+    start: TextSize,
+    source_map: &TransformSourceMap,
+) -> bool {
+    let Some(last_token) = sequence
+        .comma_token()
+        .ok()
+        .and_then(|comma| comma.prev_token())
+    else {
+        return false;
+    };
+    let end = last_token.text_trimmed_range().end();
+    start < end && source_map.has_extended_trimmed_range(TextRange::new(start, end))
 }
 
 #[cfg(test)]
 mod tests {
 
-    use crate::assert_not_needs_parentheses;
+    use crate::{assert_needs_parentheses, assert_not_needs_parentheses};
     use biome_js_syntax::JsSequenceExpression;
 
     #[test]
@@ -83,9 +164,10 @@ mod tests {
         assert_not_needs_parentheses!("function test() { return a, b }", JsSequenceExpression);
         assert_not_needs_parentheses!("function test() { throw a, b }", JsSequenceExpression);
         assert_not_needs_parentheses!("for (let i, x; i++, x++;) {}", JsSequenceExpression);
-        assert_not_needs_parentheses!("a, b;", JsSequenceExpression);
-        assert_not_needs_parentheses!("a, b, c", JsSequenceExpression[0]);
+        assert_needs_parentheses!("a, b;", JsSequenceExpression);
+        assert_needs_parentheses!("a, b, c", JsSequenceExpression[0]);
         assert_not_needs_parentheses!("a, b, c", JsSequenceExpression[1]);
-        assert_not_needs_parentheses!("a => a, b", JsSequenceExpression);
+        assert_needs_parentheses!("a, (b, c)", JsSequenceExpression[1]);
+        assert_needs_parentheses!("a => a, b", JsSequenceExpression);
     }
 }
