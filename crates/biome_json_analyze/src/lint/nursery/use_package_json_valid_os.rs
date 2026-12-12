@@ -62,7 +62,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UsePackageJsonValidOs {
-        version: "next",
+        version: "2.6.11",
         name: "usePackageJsonValidOs",
         language: "json",
         recommended: true,

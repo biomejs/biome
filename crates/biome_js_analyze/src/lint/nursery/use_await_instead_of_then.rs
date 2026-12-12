@@ -76,7 +76,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseAwaitInsteadOfThen {
-        version: "next",
+        version: "2.6.11",
         name: "useAwaitInsteadOfThen",
         language: "js",
         sources: &[RuleSource::EslintPromise("prefer-await-to-then").inspired()],

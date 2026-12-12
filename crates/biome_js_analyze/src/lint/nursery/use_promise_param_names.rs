@@ -114,7 +114,7 @@ declare_lint_rule! {
     /// - To disallow returning values from the executor, see [`noPromiseExecutorReturn`](https://biomejs.dev/linter/rules/no-promise-executor-return/).
     ///
     pub UsePromiseParamNames {
-        version: "next",
+        version: "2.6.11",
         name: "usePromiseParamNames",
         language: "js",
         sources: &[RuleSource::EslintPromise("param-names").same()],

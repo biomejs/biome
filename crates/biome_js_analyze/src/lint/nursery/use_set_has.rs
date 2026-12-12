@@ -117,7 +117,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseSetHas {
-        version: "next",
+        version: "2.6.11",
         name: "useSetHas",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("prefer-set-has").inspired()],

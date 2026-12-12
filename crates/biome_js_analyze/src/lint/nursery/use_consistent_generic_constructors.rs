@@ -90,7 +90,7 @@ declare_lint_rule! {
     /// const set = new Set();
     /// ```
     pub UseConsistentGenericConstructors {
-        version: "next",
+        version: "2.6.11",
         name: "useConsistentGenericConstructors",
         language: "ts",
         sources: &[RuleSource::EslintTypeScript("consistent-generic-constructors").same()],
