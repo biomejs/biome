@@ -674,6 +674,7 @@ pub mod use_for_of;
 pub mod use_fragment_syntax;
 pub mod use_generic_font_names;
 pub mod use_getter_return;
+pub mod use_github_actions_pinned_ref;
 pub mod use_github_actions_workflow_job_name;
 pub mod use_github_actions_workflow_name;
 pub mod use_github_actions_workflow_step_name;

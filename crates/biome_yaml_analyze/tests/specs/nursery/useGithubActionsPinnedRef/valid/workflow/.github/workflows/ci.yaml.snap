@@ -1,0 +1,20 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+name: CI
+on: push
+jobs:
+  build:
+    uses: org/build-workflow/.github/workflows/build.yaml@e83c5163316f89bfbde7d9ab23ca2e25604af290
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@e83c5163316f89bfbde7d9ab23ca2e25604af290
+      - uses: ./.github/actions/test
+      - uses: docker://alpine:3.20
+
+```
