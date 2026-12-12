@@ -970,8 +970,9 @@ impl<'db> ArgumentTypeCompatibility<'db> {
     /// overload selection.
     ///
     /// Unsupported relations and work-budget exhaustion remain viable.
-    /// Callable types must also agree on whether they return a Promise, unless
-    /// the parameter discards its return value by declaring `void`.
+    /// Callable types must also agree on whether they return a Promise, and
+    /// their return types must remain viable, unless the parameter discards
+    /// its return value by declaring `void`.
     fn is_satisfied(self, db: &'db dyn ModuleDb) -> bool {
         if !self.may_match(db) {
             return false;
@@ -982,9 +983,21 @@ impl<'db> ArgumentTypeCompatibility<'db> {
             resolve_callable_function(db, CallableFunctionInput::new(db, self.argument_ty)),
         ) {
             (Some(parameter_function), Some(argument_function)) => {
-                returns_void(db, parameter_function)
-                    || parameter_function.returns_promise(db)
-                        == argument_function.returns_promise(db)
+                if returns_void(db, parameter_function) {
+                    return true;
+                }
+                if parameter_function.returns_promise(db) != argument_function.returns_promise(db) {
+                    return false;
+                }
+                match (
+                    parameter_function.return_type(db),
+                    argument_function.return_type(db),
+                ) {
+                    (ReturnType::Type(parameter_ty), ReturnType::Type(argument_ty)) => {
+                        Self::new(*parameter_ty, *argument_ty).may_match(db)
+                    }
+                    _ => true,
+                }
             }
             _ => true,
         }
@@ -1119,18 +1132,20 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                     ArgumentMatchAction::Mismatch
                 }
             }
-            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
-                union
-                    .types(db)
-                    .iter()
-                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
-                    .collect(),
-            ),
+            // Split the argument union first. Each member of the argument must
+            // match some member of the parameter.
             (parameter_ty, InferredTypeData::Union(union)) => ArgumentMatchAction::All(
                 union
                     .types(db)
                     .iter()
                     .map(|arg_ty| self.with_types(parameter_ty, *arg_ty))
+                    .collect(),
+            ),
+            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
+                union
+                    .types(db)
+                    .iter()
+                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
                     .collect(),
             ),
             (InferredTypeData::Intersection(intersection), arg_ty) => ArgumentMatchAction::All(
@@ -1293,6 +1308,29 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::Object(_)
                 | InferredTypeData::Tuple(_),
             ) => ArgumentMatchAction::Match,
+            // An empty object type such as `{}` accepts every value except
+            // `null` and `undefined`.
+            (
+                InferredTypeData::Object(object),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
+            // An empty interface accepts the same values as `{}`. An interface
+            // whose bases the traversal could not visit in full also stays
+            // viable.
+            (
+                InferredTypeData::Interface(_),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if is_empty_interface(db, self.parameter_ty) != Some(false) => {
+                ArgumentMatchAction::Match
+            }
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
@@ -1507,6 +1545,48 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 
         false
     }
+}
+
+/// Returns whether `ty` is an interface without members whose `extends`
+/// clauses name only interfaces or object types without members, at every
+/// level.
+///
+/// The result is `Some(false)` when a base is of another kind, or when an
+/// object base may hold members that inference could not list. The result is
+/// `None` when the traversal exceeds its work limit, because the unvisited
+/// part may hold either.
+fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Option<bool> {
+    let mut seen_types = FxHashSet::default();
+    let mut pending = Vec::from([ty]);
+
+    for _ in 0..MAX_STRUCTURAL_MEMBER_STEPS {
+        let Some(ty) = pending.pop() else {
+            return Some(true);
+        };
+        let ty = resolve_local_type_on_demand(db, ty);
+        if !seen_types.insert(ty) {
+            continue;
+        }
+
+        match ty {
+            InferredTypeData::Interface(interface) => {
+                if !interface.members(db).is_empty() {
+                    return Some(false);
+                }
+                pending.extend(interface.extends(db).iter().copied());
+            }
+            InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
+            // An object type alias such as `type Base = {}` lowers to an object.
+            InferredTypeData::Object(object) => {
+                if object.has_unknown_members(db) || !object.members(db).is_empty() {
+                    return Some(false);
+                }
+            }
+            _ => return Some(false),
+        }
+    }
+
+    None
 }
 
 /// Lists the names a value must carry to be usable as `ty`, in declaration

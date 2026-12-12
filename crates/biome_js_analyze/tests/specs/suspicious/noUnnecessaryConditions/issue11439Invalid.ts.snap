@@ -1,0 +1,238 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue11439Invalid.ts
+---
+# Input
+```ts
+declare function q(fn: () => 0): string | undefined;
+declare function q(fn: () => 1): string;
+
+export const a1 = q(() => 1)?.length;
+
+declare function choose(fn: () => {}): string | undefined;
+declare function choose(fn: () => null): string;
+
+export const a2 = choose(() => null)?.length;
+
+declare function pick(fn: () => number): string | undefined;
+declare function pick(fn: () => number | string): string;
+
+declare const callback: () => number | string;
+
+export const a3 = pick(callback)?.length;
+
+interface Empty {}
+
+declare function wrap(fn: () => Empty): string | undefined;
+declare function wrap(fn: () => null): string;
+
+export const a4 = wrap(() => null)?.length;
+
+interface Named {
+    name: string;
+}
+interface Extended extends Named {}
+
+declare function label(fn: () => Extended): string | undefined;
+declare function label(fn: () => number): string;
+
+export const a5 = label(() => 1)?.length;
+
+interface EmptyBase {}
+interface EmptyChild extends EmptyBase {}
+
+declare function keep(fn: () => EmptyChild): string | undefined;
+declare function keep(fn: () => null): string;
+
+export const a6 = keep(() => null)?.length;
+
+type NamedAlias = { name: string };
+interface FromAlias extends NamedAlias {}
+
+declare function tag(fn: () => FromAlias): string | undefined;
+declare function tag(fn: () => number): string;
+
+export const a7 = tag(() => 1)?.length;
+
+```
+
+# Diagnostics
+```
+issue11439Invalid.ts:4:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    2 │ declare function q(fn: () => 1): string;
+    3 │ 
+  > 4 │ export const a1 = q(() => 1)?.length;
+      │                   ^^^^^^^^^^
+    5 │ 
+    6 │ declare function choose(fn: () => {}): string | undefined;
+  
+  i Replace ?. with ..
+  
+    2 │ declare function q(fn: () => 1): string;
+    3 │ 
+  > 4 │ export const a1 = q(() => 1)?.length;
+      │                             ^^
+    5 │ 
+    6 │ declare function choose(fn: () => {}): string | undefined;
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:9:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+     7 │ declare function choose(fn: () => null): string;
+     8 │ 
+   > 9 │ export const a2 = choose(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^^^
+    10 │ 
+    11 │ declare function pick(fn: () => number): string | undefined;
+  
+  i Replace ?. with ..
+  
+     7 │ declare function choose(fn: () => null): string;
+     8 │ 
+   > 9 │ export const a2 = choose(() => null)?.length;
+       │                                     ^^
+    10 │ 
+    11 │ declare function pick(fn: () => number): string | undefined;
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:16:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    14 │ declare const callback: () => number | string;
+    15 │ 
+  > 16 │ export const a3 = pick(callback)?.length;
+       │                   ^^^^^^^^^^^^^^
+    17 │ 
+    18 │ interface Empty {}
+  
+  i Replace ?. with ..
+  
+    14 │ declare const callback: () => number | string;
+    15 │ 
+  > 16 │ export const a3 = pick(callback)?.length;
+       │                                 ^^
+    17 │ 
+    18 │ interface Empty {}
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:23:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    21 │ declare function wrap(fn: () => null): string;
+    22 │ 
+  > 23 │ export const a4 = wrap(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^
+    24 │ 
+    25 │ interface Named {
+  
+  i Replace ?. with ..
+  
+    21 │ declare function wrap(fn: () => null): string;
+    22 │ 
+  > 23 │ export const a4 = wrap(() => null)?.length;
+       │                                   ^^
+    24 │ 
+    25 │ interface Named {
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:33:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    31 │ declare function label(fn: () => number): string;
+    32 │ 
+  > 33 │ export const a5 = label(() => 1)?.length;
+       │                   ^^^^^^^^^^^^^^
+    34 │ 
+    35 │ interface EmptyBase {}
+  
+  i Replace ?. with ..
+  
+    31 │ declare function label(fn: () => number): string;
+    32 │ 
+  > 33 │ export const a5 = label(() => 1)?.length;
+       │                                 ^^
+    34 │ 
+    35 │ interface EmptyBase {}
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:41:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    39 │ declare function keep(fn: () => null): string;
+    40 │ 
+  > 41 │ export const a6 = keep(() => null)?.length;
+       │                   ^^^^^^^^^^^^^^^^
+    42 │ 
+    43 │ type NamedAlias = { name: string };
+  
+  i Replace ?. with ..
+  
+    39 │ declare function keep(fn: () => null): string;
+    40 │ 
+  > 41 │ export const a6 = keep(() => null)?.length;
+       │                                   ^^
+    42 │ 
+    43 │ type NamedAlias = { name: string };
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:49:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    47 │ declare function tag(fn: () => number): string;
+    48 │ 
+  > 49 │ export const a7 = tag(() => 1)?.length;
+       │                   ^^^^^^^^^^^^
+    50 │ 
+  
+  i Replace ?. with ..
+  
+    47 │ declare function tag(fn: () => number): string;
+    48 │ 
+  > 49 │ export const a7 = tag(() => 1)?.length;
+       │                               ^^
+    50 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
