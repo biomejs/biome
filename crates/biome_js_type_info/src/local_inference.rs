@@ -2708,7 +2708,7 @@ impl TypeMember {
                 let ty = collector.register_and_resolve(function.into()).into();
                 Some(Self {
                     kind: TypeMemberKind::Getter(name.into()),
-                    ty: RawTypeId::Local(collector.optional(ty)).into(),
+                    ty,
                 })
             }
             AnyTsTypeMember::TsIndexSignatureTypeMember(member) => {
