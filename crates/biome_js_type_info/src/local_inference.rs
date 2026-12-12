@@ -51,7 +51,7 @@ use crate::{
     TypeMemberAccessibility, TypeMemberKind, TypeOperator, TypeOperatorType, TypeReference,
     TypeReferenceQualifier, TypeofAdditionExpression, TypeofAwaitExpression,
     TypeofBitwiseNotExpression, TypeofCallArgumentExpression, TypeofCallExpression,
-    TypeofComputedMemberExpression, TypeofConditionalExpression,
+    TypeofComputedMemberExpression, TypeofConditionalExpression, TypeofContextualNewExpression,
     TypeofDefaultedParameterExpression, TypeofDestructureExpression, TypeofExpression,
     TypeofIndexExpression, TypeofIterableValueOfExpression, TypeofLogicalAndExpression,
     TypeofLogicalOrExpression, TypeofNewExpression, TypeofNullishCoalescingExpression,
@@ -1196,6 +1196,21 @@ impl TypeData {
                 expr.arguments(),
             ),
         })))
+    }
+
+    pub fn from_js_new_expression_with_context(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        expr: &JsNewExpression,
+        contextual_type: TypeReference,
+    ) -> Option<Self> {
+        let callee = collector.reference_to_resolved_expression(scope_id, &expr.callee().ok()?);
+        Some(Self::from(TypeofExpression::ContextualNew(
+            TypeofContextualNewExpression {
+                callee,
+                contextual_type,
+            },
+        )))
     }
 
     /// Types parameter `parameter_index` (not counting `this`) of the
