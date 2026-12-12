@@ -460,11 +460,22 @@ pub(crate) trait CommandRunner {
         // is not actually at the root of the project. So between the working
         // directory and configuration directory, we use whichever one is higher
         // up in the file system.
-        let project_dir = if root_configuration_dir.starts_with(&working_dir) {
+        let settings_dir = if root_configuration_dir.starts_with(&working_dir) {
             &working_dir
         } else {
             loaded_location = LoadedLocation::InProject;
             &root_configuration_dir
+        };
+        // The configuration directory can also be outside the working directory
+        // altogether, such as the user configuration directory or a
+        // `--config-path` elsewhere. It isn't higher up then, and using it as the
+        // project root would leave the processed files outside the project, so
+        // they would be parsed with the default settings. Relative paths in the
+        // configuration still start from `settings_dir`.
+        let project_dir = if working_dir.starts_with(settings_dir) {
+            settings_dir
+        } else {
+            &working_dir
         };
         if !loaded_location.is_in_project() {
             let config_file_path = config_file_path
@@ -506,7 +517,7 @@ pub(crate) trait CommandRunner {
         // Update the settings of the project
         let result = workspace.update_settings(UpdateSettingsParams {
             project_key: open_project_result.project_key,
-            workspace_directory: Some(fs.biome_path(project_dir)),
+            workspace_directory: Some(fs.biome_path(settings_dir)),
             configuration,
             extended_configurations: extended_configurations
                 .into_iter()
