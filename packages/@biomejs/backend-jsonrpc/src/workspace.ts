@@ -4677,6 +4677,11 @@ export interface Nursery {
 	 */
 	useSvelteStoreInitialValue?: UseSvelteStoreInitialValueConfiguration;
 	/**
+	 * Require a non-empty viewBox attribute on \<svg> elements.
+	 * See https://biomejs.dev/linter/rules/use-svg-view-box
+	 */
+	useSvgViewBox?: UseSvgViewBoxConfiguration;
+	/**
 	 * Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.
 	 * See https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes
 	 */
@@ -7632,6 +7637,8 @@ export type UseSvelteShorthandDirectiveConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteShorthandDirectiveOptions;
 export type UseSvelteStoreInitialValueConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteStoreInitialValueOptions;
+export type UseSvgViewBoxConfiguration =
+	RulePlainConfiguration | RuleWithUseSvgViewBoxOptions;
 export type UseTailwindShorthandClassesConfiguration =
 	RulePlainConfiguration | RuleWithUseTailwindShorthandClassesOptions;
 export type UseTailwindSortedClassesConfiguration =
@@ -11422,6 +11429,10 @@ export interface RuleWithUseSvelteStoreInitialValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseSvelteStoreInitialValueOptions;
 }
+export interface RuleWithUseSvgViewBoxOptions {
+	level: RulePlainConfiguration;
+	options?: UseSvgViewBoxOptions;
+}
 export interface RuleWithUseTailwindShorthandClassesOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -14736,6 +14747,7 @@ export type UseSvelteReactiveClassesOptions = {};
 export type UseSvelteRequireEachKeyOptions = {};
 export type UseSvelteShorthandDirectiveOptions = {};
 export type UseSvelteStoreInitialValueOptions = {};
+export type UseSvgViewBoxOptions = {};
 export type UseTailwindShorthandClassesOptions = {};
 export type UseTailwindSortedClassesOptions = {};
 export type UseTailwindStaticClassStringsOptions = {};
@@ -16835,6 +16847,7 @@ export type Category =
 	| "lint/nursery/useSvelteRequireEachKey"
 	| "lint/nursery/useSvelteShorthandDirective"
 	| "lint/nursery/useSvelteStoreInitialValue"
+	| "lint/nursery/useSvgViewBox"
 	| "lint/nursery/useTailwindShorthandClasses"
 	| "lint/nursery/useTailwindSortedClasses"
 	| "lint/nursery/useTailwindStaticClassStrings"
