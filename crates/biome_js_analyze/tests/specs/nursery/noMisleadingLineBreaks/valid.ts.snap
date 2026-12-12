@@ -1,0 +1,27 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid.ts
+---
+# Input
+```ts
+/* should not generate diagnostics */
+tag<generic>`
+    multiline
+`;
+tag<
+  generic
+>`
+    multiline
+`;
+tag<
+  generic
+>`multiline`;
+foo<
+  generic
+>(x);
+const value = text
+	.trim()!
+	.split("\n")!
+	[position]!.toLowerCase();
+
+```

@@ -3267,6 +3267,11 @@ export interface Nursery {
 	 */
 	noMeaninglessVoidOperator?: NoMeaninglessVoidOperatorConfiguration;
 	/**
+	 * Disallow line breaks that look like the end of a statement but aren't.
+	 * See https://biomejs.dev/linter/rules/no-misleading-line-breaks
+	 */
+	noMisleadingLineBreaks?: NoMisleadingLineBreaksConfiguration;
+	/**
 	 * Detect return type annotations that are misleadingly wider than what the implementation actually returns.
 	 * See https://biomejs.dev/linter/rules/no-misleading-return-type
 	 */
@@ -7022,6 +7027,8 @@ export type NoMapSpreadConfiguration =
 	RulePlainConfiguration | RuleWithNoMapSpreadOptions;
 export type NoMeaninglessVoidOperatorConfiguration =
 	RulePlainConfiguration | RuleWithNoMeaninglessVoidOperatorOptions;
+export type NoMisleadingLineBreaksConfiguration =
+	RulePlainConfiguration | RuleWithNoMisleadingLineBreaksOptions;
 export type NoMisleadingReturnTypeConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
 export type NoMismatchedMapKeyConfiguration =
@@ -9834,6 +9841,10 @@ export interface RuleWithNoMeaninglessVoidOperatorOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoMeaninglessVoidOperatorOptions;
+}
+export interface RuleWithNoMisleadingLineBreaksOptions {
+	level: RulePlainConfiguration;
+	options?: NoMisleadingLineBreaksOptions;
 }
 export interface RuleWithNoMisleadingReturnTypeOptions {
 	level: RulePlainConfiguration;
@@ -13856,6 +13867,7 @@ export interface NoMapSpreadOptions {
 	ignoreRereads?: boolean;
 }
 export type NoMeaninglessVoidOperatorOptions = {};
+export type NoMisleadingLineBreaksOptions = {};
 export type NoMisleadingReturnTypeOptions = {};
 export type NoMismatchedMapKeyOptions = {};
 export type NoMisplacedListElementsOptions = {};
@@ -16391,6 +16403,7 @@ export type Category =
 	| "lint/nursery/noMagicArrayFlatDepth"
 	| "lint/nursery/noMapSpread"
 	| "lint/nursery/noMeaninglessVoidOperator"
+	| "lint/nursery/noMisleadingLineBreaks"
 	| "lint/nursery/noMisleadingReturnType"
 	| "lint/nursery/noMismatchedMapKey"
 	| "lint/nursery/noMisplacedListElements"

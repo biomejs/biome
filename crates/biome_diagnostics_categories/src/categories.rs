@@ -297,6 +297,7 @@ define_categories! {
     "lint/nursery/noMagicArrayFlatDepth": "https://biomejs.dev/linter/rules/no-magic-array-flat-depth",
     "lint/nursery/noMapSpread": "https://biomejs.dev/linter/rules/no-map-spread",
     "lint/nursery/noMeaninglessVoidOperator": "https://biomejs.dev/linter/rules/no-meaningless-void-operator",
+    "lint/nursery/noMisleadingLineBreaks": "https://biomejs.dev/linter/rules/no-misleading-line-breaks",
     "lint/nursery/noMisleadingReturnType": "https://biomejs.dev/linter/rules/no-misleading-return-type",
     "lint/nursery/noMismatchedMapKey": "https://biomejs.dev/linter/rules/no-mismatched-map-key",
     "lint/nursery/noMisplacedListElements": "https://biomejs.dev/linter/rules/no-misplaced-list-elements",
