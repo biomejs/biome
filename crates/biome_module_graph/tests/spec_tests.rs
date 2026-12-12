@@ -1,9 +1,10 @@
+use biome_css_parser::{CssParserOptions, parse_css};
 use biome_db::Source;
 use biome_db::testing::{
     Events, assert_function_query_was_not_run, assert_function_query_was_run,
     function_query_will_execute_count_by_name, function_query_will_execute_position,
 };
-use biome_fs::{BiomePath, MemoryFileSystem};
+use biome_fs::{BiomePath, FileSystem, MemoryFileSystem};
 use biome_js_formatter::context::JsFormatOptions;
 use biome_js_formatter::format_node;
 use biome_js_parser::{JsParserOptions, parse};
@@ -17,6 +18,7 @@ use biome_js_type_info::{
     },
 };
 use biome_json_parser::{JsonParserOptions, parse_json};
+use biome_languages::css::CssFileSource;
 use biome_languages::{DocumentFileSource, JsFileSource, LanguageDb};
 use biome_module_graph::{
     CallArgumentTypeInput, CallExpressionTypeInput, InferredModuleTypes, JsExport, JsOwnExport,
@@ -24,7 +26,7 @@ use biome_module_graph::{
     NormalizeTypeInput, ResolverDb, find_value_member_type, infer_call_argument_type,
     infer_call_expression_type as infer_call_expression_type_query,
     infer_constructor_argument_type, infer_module_types, infer_module_types_bottom_up,
-    module_for_key, normalize_type as normalize_type_query, resolve_js_module,
+    module_for_key, normalize_type as normalize_type_query, resolve_css_module, resolve_js_module,
 };
 use biome_parser::db::{ParseDb, SourceOutput};
 use biome_resolver::{ResolverFsProxy, ResolverPathChange, ResolverPaths, sync_resolver_paths};
@@ -156,6 +158,21 @@ impl TestModuleDb {
         self.module_lookup_count.swap(0, Ordering::Relaxed)
     }
 
+    /// Indexes the stylesheet at `path` in the filesystem of the database as a
+    /// module and as a parsed source.
+    fn insert_css_module(&mut self, path: &str) {
+        let path = Utf8PathBuf::from(path);
+        let module = ModuleInfo::new(
+            self,
+            path.clone(),
+            resolve_css_module_kind_for_test(&self.fs, path.as_str()),
+        );
+        self.modules.insert(path.clone(), module);
+        let text = self.fs.read_file_from_path(&path).unwrap();
+        let parsed = Source::new(self, path.clone(), text.into(), 0);
+        self.files.insert(path, parsed);
+    }
+
     /// Indexes a JSON document, such as a manifest, as a parsed source.
     fn insert_json_source(&mut self, path: Utf8PathBuf, source: &str) {
         let parsed = Source::new(self, path.clone(), source.into(), 0);
@@ -174,10 +191,19 @@ impl biome_db::Db for TestModuleDb {
     }
 }
 
-/// Parses every text as JSON, the only documents the tests index.
+/// Parses a `.css` text as CSS and every other text as JSON, the only
+/// documents the tests index.
 #[salsa::db]
 impl ParseDb for TestModuleDb {
     fn parse_source(&self, source: Source) -> SourceOutput {
+        if source.path(self).extension() == Some("css") {
+            let parse = parse_css(
+                source.text(self),
+                CssFileSource::css(),
+                CssParserOptions::default(),
+            );
+            return SourceOutput::new(parse.into(), 0);
+        }
         let parse = parse_json(source.text(self), JsonParserOptions::default());
         SourceOutput::new(parse.into(), 0)
     }
@@ -788,6 +814,15 @@ fn resolve_js_module_kind_for_test(
     let (module_info, _, _) = resolve_js_module(&db, root, path, semantic_model, infer_types);
 
     ModuleInfoKind::Js(module_info)
+}
+
+fn resolve_css_module_kind_for_test(fs: &MemoryFileSystem, path: &str) -> ModuleInfoKind {
+    let paths = [BiomePath::new(path)];
+    let (_, root) = biome_test_utils::get_css_added_paths(fs, &paths)
+        .pop()
+        .unwrap();
+    let (info, _, _) = resolve_css_module(&TestModuleDb::with_fs(fs), root, &paths[0]);
+    ModuleInfoKind::Css(info)
 }
 
 fn build_js_test_module_db(

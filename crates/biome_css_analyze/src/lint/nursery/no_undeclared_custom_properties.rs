@@ -3,7 +3,7 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleDomain, context::RuleContext, decl
 use biome_console::markup;
 use biome_css_syntax::{CssFunction, property_syntax::custom_property_name_from_var_function};
 use biome_languages::CssFileSource;
-use biome_module_graph::{SymbolFromModuleInfo, css_property_definitions};
+use biome_module_graph::{SymbolFromModuleInfo, is_css_property_declared};
 use biome_rowan::TextRange;
 use biome_rule_options::no_undeclared_custom_properties::NoUndeclaredCustomPropertiesOptions;
 
@@ -75,11 +75,10 @@ impl Rule for NoUndeclaredCustomProperties {
         let db = ctx.db();
         let module = db.module_for_path(ctx.file_path())?;
 
-        let is_defined = !css_property_definitions(
+        let is_defined = is_css_property_declared(
             db,
             SymbolFromModuleInfo::new(db, property.text_trimmed(), module),
-        )
-        .is_empty();
+        );
         (!is_defined).then(|| property.text_trimmed_range())
     }
 
