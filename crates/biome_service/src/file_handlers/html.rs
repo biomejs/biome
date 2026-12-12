@@ -748,6 +748,7 @@ impl ExtensionHandler for HtmlFileHandler {
                 resolve_binding: Some(resolve_binding_html),
                 resolve_definition: Some(resolve_definition),
                 complete: None,
+                hover: None,
             },
         }
     }

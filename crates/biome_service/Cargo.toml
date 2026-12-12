@@ -61,6 +61,7 @@ lang_js        = [
   "dep:biome_js_parser",
   "dep:biome_js_semantic",
   "dep:biome_js_syntax",
+  "dep:biome_jsdoc_comment",
   "biome_configuration/lang_js",
   "biome_languages/lang_js",
 ]
@@ -193,6 +194,7 @@ biome_js_parser          = { workspace = true, optional = true }
 biome_js_semantic        = { workspace = true, optional = true }
 biome_js_syntax          = { workspace = true, optional = true }
 biome_js_type_info       = { workspace = true, optional = true }
+biome_jsdoc_comment      = { workspace = true, optional = true }
 biome_json_analyze       = { workspace = true }
 biome_json_formatter     = { workspace = true, features = ["serde"] }
 biome_json_parser        = { workspace = true }

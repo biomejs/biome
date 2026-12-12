@@ -17,7 +17,7 @@ use crate::file_handlers::{
     Capabilities, CodeActionsParams, CompleteParams, DiagnosticsAndActionsParams, Features,
     FixAllParams, FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult,
     ParsedOrigin, ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams,
-    SnippetsIterator, UpdateSnippetsNodes,
+    ResolveHoverParams, SnippetsIterator, UpdateSnippetsNodes,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -47,14 +47,14 @@ use crate::workspace::{
     FormatFileParams, FormatOnTypeParams, FormatRangeParams, GetControlFlowGraphParams,
     GetFileContentParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
     GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
-    GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, IgnoreKind, OpenFileParams,
-    OpenFileResult, OpenProjectParams, OpenProjectResult, ParsePatternParams, ParsePatternResult,
-    PathIsIgnoredParams, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
-    PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RageEntry,
-    RageParams, RageResult, RenameParams, RenameResult, ScanKind, ScanProjectParams,
-    ScanProjectResult, SearchPatternParams, SearchResults, ServerInfo, ServiceNotification,
-    Settings, SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams,
-    UpdateSettingsResult,
+    GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, HoverParams, HoverResult,
+    IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams, OpenProjectResult,
+    ParsePatternParams, ParsePatternResult, PathIsIgnoredParams, PullActionsParams,
+    PullActionsResult, PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult,
+    PullDiagnosticsParams, PullDiagnosticsResult, RageEntry, RageParams, RageResult, RenameParams,
+    RenameResult, ScanKind, ScanProjectParams, ScanProjectResult, SearchPatternParams,
+    SearchResults, ServerInfo, ServiceNotification, Settings, SupportsFeatureParams,
+    UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
 };
 use crate::{Workspace, WorkspaceError};
 use biome_configuration::bool::Bool;
@@ -3215,6 +3215,7 @@ impl Workspace for LocalWorkspace {
         fn rename(params: RenameParams) -> Result<RenameResult, WorkspaceError>;
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
         fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
+        fn hover(params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError>;
         fn get_syntax_tree(params: GetSyntaxTreeParams) -> Result<GetSyntaxTreeResult, WorkspaceError>;
         fn get_control_flow_graph(params: GetControlFlowGraphParams) -> Result<String, WorkspaceError>;
         fn get_formatter_ir(params: GetFormatterIRParams) -> Result<String, WorkspaceError>;
@@ -5059,6 +5060,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }))
     }
 
+    #[instrument(level = "debug", skip(self))]
     fn completions(
         &self,
         CompletionsParams {
@@ -5091,6 +5093,45 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         };
 
         Ok(complete(CompleteParams {
+            parsed_source: parsed_source.into(),
+            workspace_db: workspace_db.into_untracked_db(),
+            offset,
+        }))
+    }
+
+    #[instrument(level = "debug", skip(self))]
+    fn hover(
+        &self,
+        HoverParams {
+            project_key,
+            path,
+            offset,
+        }: HoverParams,
+    ) -> Result<Option<HoverResult>, WorkspaceError> {
+        self.associate_virtual_document_with_project(project_key, &path)?;
+        self.assert_parse(&path)?;
+        let workspace_db = self.get_db();
+        let settings = self
+            .project_get_settings_for_path(project_key, &path)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let parsed_source = workspace_db
+            .get_client_parsed_source(path.as_path(), self.client)
+            .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
+        let language =
+            self.get_file_source(&path, settings.experimental_full_html_support_enabled());
+        // The deprecated lookup sends Vue, Svelte and Astro components to their
+        // own handlers, which don't provide hover yet. The other lookup would
+        // treat them as JavaScript documents.
+        let Some(hover) = self
+            .features
+            .get_deprecated_capabilities(language)
+            .editors
+            .hover
+        else {
+            return Ok(None);
+        };
+
+        Ok(hover(ResolveHoverParams {
             parsed_source: parsed_source.into(),
             workspace_db: workspace_db.into_untracked_db(),
             offset,
@@ -5802,6 +5843,10 @@ mod e2e_tests;
 #[cfg(all(test, feature = "lang_js"))]
 #[path = "server_completions.tests.rs"]
 mod completions_tests;
+
+#[cfg(all(test, feature = "lang_js"))]
+#[path = "server_hover.tests.rs"]
+mod hover_tests;
 
 #[cfg(all(test, feature = "md_embeds"))]
 #[path = "md_embeds.tests.rs"]

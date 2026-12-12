@@ -100,9 +100,11 @@ Scope {
           Exported: false
           Kind: Value
           ident: x
-          JsDoc Comments: Adds two numbers.
-@param x - first operand
-@param y - second operand
+          JsDoc(
+            Adds two numbers.
+            @param x - first operand
+            @param y - second operand
+          )
         }
         Binding {
           Id: BindingId(6) @ 179..180
@@ -111,9 +113,11 @@ Scope {
           Exported: false
           Kind: Value
           ident: y
-          JsDoc Comments: Adds two numbers.
-@param x - first operand
-@param y - second operand
+          JsDoc(
+            Adds two numbers.
+            @param x - first operand
+            @param y - second operand
+          )
         }
         Scope {
           id: ScopeId(3) @ 182..203
@@ -128,9 +132,11 @@ Scope {
       Exported: true
       Kind: Function
       ident: add
-      JsDoc Comments: Adds two numbers.
-@param x - first operand
-@param y - second operand
+      JsDoc(
+        Adds two numbers.
+        @param x - first operand
+        @param y - second operand
+      )
     }
     Scope {
       id: ScopeId(4) @ 230..356
@@ -145,7 +151,9 @@ Scope {
               Exported: false
               Kind: Value
               ident: initial
-              JsDoc Comments: A simple counter.
+              JsDoc(
+                A simple counter.
+              )
             }
             Scope {
               id: ScopeId(6) @ 271..308
@@ -171,7 +179,9 @@ Scope {
       Exported: true
       Kind: Class
       ident: Counter
-      JsDoc Comments: A simple counter.
+      JsDoc(
+        A simple counter.
+      )
     }
     Scope {
       id: ScopeId(9) @ 358..470

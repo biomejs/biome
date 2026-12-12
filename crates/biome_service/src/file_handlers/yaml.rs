@@ -406,6 +406,7 @@ impl ExtensionHandler for YamlFileHandler {
                 resolve_binding: None,
                 resolve_definition: None,
                 complete: None,
+                hover: None,
             },
         }
     }
