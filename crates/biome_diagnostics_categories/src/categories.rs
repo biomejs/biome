@@ -546,6 +546,7 @@ define_categories! {
     "lint/nursery/useFind": "https://biomejs.dev/linter/rules/use-find",
     "lint/nursery/useFlatMathMinMax": "https://biomejs.dev/linter/rules/use-flat-math-min-max",
     "lint/nursery/useGithubActionsWorkflowName": "https://biomejs.dev/linter/rules/use-github-actions-workflow-name",
+    "lint/nursery/useGithubActionsWorkflowJobName": "https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
     "lint/nursery/useGlobalRegexInMatchAll": "https://biomejs.dev/linter/rules/use-global-regex-in-match-all",
     "lint/nursery/useGlobalRegexInReplaceAll": "https://biomejs.dev/linter/rules/use-global-regex-in-replace-all",
     "lint/nursery/useImportRestrictions": "https://biomejs.dev/linter/rules/use-import-restrictions",
