@@ -405,6 +405,7 @@ impl ExtensionHandler for YamlFileHandler {
             editors: EditorCapabilities {
                 resolve_binding: None,
                 resolve_definition: None,
+                complete: None,
             },
         }
     }

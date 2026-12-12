@@ -1,10 +1,10 @@
 use super::{
-    ChangeFileParams, ChangeFileResult, CloseFileParams, FileExistsParams, FixFileParams,
-    FixFileResult, FormatFileParams, FormatOnTypeParams, FormatRangeParams,
-    GetControlFlowGraphParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
-    GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult, GoToDefinitionParams,
-    GoToDefinitionResult, OpenFileParams, OpenFileResult, ProcessFileParams, ProcessFileResult,
-    PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
+    ChangeFileParams, ChangeFileResult, CloseFileParams, CompletionsParams, CompletionsResult,
+    FileExistsParams, FixFileParams, FixFileResult, FormatFileParams, FormatOnTypeParams,
+    FormatRangeParams, GetControlFlowGraphParams, GetFormatterIRParams, GetModuleGraphParams,
+    GetModuleGraphResult, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
+    GoToDefinitionParams, GoToDefinitionResult, OpenFileParams, OpenFileResult, ProcessFileParams,
+    ProcessFileResult, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
     PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RenameParams,
     RenameResult, ScanProjectParams, ScanProjectResult, SearchPatternParams, SearchResults,
     SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
@@ -237,6 +237,13 @@ where
         params: GoToDefinitionParams,
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError> {
         self.request("biome/go_to_definition", params)
+    }
+
+    fn completions(
+        &self,
+        params: CompletionsParams,
+    ) -> Result<Option<CompletionsResult>, WorkspaceError> {
+        self.request("biome/completions", params)
     }
 
     fn close_file(&self, params: CloseFileParams) -> Result<(), WorkspaceError> {
