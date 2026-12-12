@@ -1,0 +1,139 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: missingCatchParameter.invalid.js
+---
+# Input
+```js
+// should generate diagnostics
+try { work(); } catch {
+    throw new Error("failed");
+}
+try { work(); } catch {
+    throw new CustomError("failed", { detail: 1 });
+}
+try { work(); } catch {
+    throw new Error("failed", options);
+}
+try { work(); } catch {
+    if (condition) throw new Error("first");
+    throw new Error("second");
+}
+
+```
+
+# Diagnostics
+```
+missingCatchParameter.invalid.js:3:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+    1 │ // should generate diagnostics
+    2 │ try { work(); } catch {
+  > 3 │     throw new Error("failed");
+      │     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ }
+    5 │ try { work(); } catch {
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+     1  1 │   // should generate diagnostics
+     2    │ - try·{·work();·}·catch·{
+     3    │ - ····throw·new·Error("failed");
+        2 │ + try·{·work();·}·catch·(err)·{
+        3 │ + ····throw·new·Error("failed",·{·cause:·err·});
+     4  4 │   }
+     5  5 │   try { work(); } catch {
+  
+
+```
+
+```
+missingCatchParameter.invalid.js:6:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+    4 │ }
+    5 │ try { work(); } catch {
+  > 6 │     throw new CustomError("failed", { detail: 1 });
+      │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ }
+    8 │ try { work(); } catch {
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+     3  3 │       throw new Error("failed");
+     4  4 │   }
+     5    │ - try·{·work();·}·catch·{
+     6    │ - ····throw·new·CustomError("failed",·{·detail:·1·});
+        5 │ + try·{·work();·}·catch·(err)·{
+        6 │ + ····throw·new·CustomError("failed",·{·detail:·1,·cause:·err·});
+     7  7 │   }
+     8  8 │   try { work(); } catch {
+  
+
+```
+
+```
+missingCatchParameter.invalid.js:9:5 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+     7 │ }
+     8 │ try { work(); } catch {
+   > 9 │     throw new Error("failed", options);
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ }
+    11 │ try { work(); } catch {
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+
+```
+
+```
+missingCatchParameter.invalid.js:12:20 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+    10 │ }
+    11 │ try { work(); } catch {
+  > 12 │     if (condition) throw new Error("first");
+       │                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │     throw new Error("second");
+    14 │ }
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+
+```
+
+```
+missingCatchParameter.invalid.js:13:5 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+    11 │ try { work(); } catch {
+    12 │     if (condition) throw new Error("first");
+  > 13 │     throw new Error("second");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ }
+    15 │ 
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+
+```

@@ -1,0 +1,49 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: missingCatchNameCollision.invalid.js
+---
+# Input
+```js
+// should generate diagnostics
+const err = 1;
+const \u0065rr2 = 3;
+try { work(); } catch {
+    const err1 = 2;
+    console.log(err, err1, \u0065rr2);
+    throw new Error("failed");
+}
+
+```
+
+# Diagnostics
+```
+missingCatchNameCollision.invalid.js:7:5 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The original error is discarded because the `catch` clause has no parameter.
+  
+    5 │     const err1 = 2;
+    6 │     console.log(err, err1, \u0065rr2);
+  > 7 │     throw new Error("failed");
+      │     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ }
+    9 │ 
+  
+  i Without a parameter, the code cannot access the original error, so its details are lost.
+  
+  i Add a parameter to the `catch` clause and pass it as the `cause` of the new error.
+  
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    2 2 │   const err = 1;
+    3 3 │   const \u0065rr2 = 3;
+    4   │ - try·{·work();·}·catch·{
+      4 │ + try·{·work();·}·catch·(err3)·{
+    5 5 │       const err1 = 2;
+    6 6 │       console.log(err, err1, \u0065rr2);
+    7   │ - ····throw·new·Error("failed");
+      7 │ + ····throw·new·Error("failed",·{·cause:·err3·});
+    8 8 │   }
+    9 9 │   
+  
+
+```
