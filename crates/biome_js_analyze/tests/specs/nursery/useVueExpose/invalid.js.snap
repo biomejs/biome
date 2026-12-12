@@ -1,0 +1,239 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+import { createApp, defineComponent } from "vue";
+
+defineComponent({});
+createApp({ methods: { reset() {} } });
+defineComponent({ ["expose"]: [] });
+defineComponent({ ...options });
+
+defineComponent({
+  setup(_, { expose }) {
+    return { expose };
+  },
+});
+
+defineComponent({
+  setup(_, ctx) {
+    other.expose();
+    ctx.emit("save");
+    return { count: 0 };
+  },
+});
+
+defineComponent({
+  setup(_, { expose: share }) {
+    function publish(share) { share(); }
+    return { publish };
+  },
+});
+
+defineComponent({
+  setup() {
+    function nested() { return () => null; }
+    return { nested };
+  },
+});
+
+defineComponent({
+  setup() {
+    const a = b, b = a;
+    return a;
+  },
+});
+
+```
+
+# Diagnostics
+```
+invalid.js:4:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    2 │ import { createApp, defineComponent } from "vue";
+    3 │ 
+  > 4 │ defineComponent({});
+      │                 ^
+    5 │ createApp({ methods: { reset() {} } });
+    6 │ defineComponent({ ["expose"]: [] });
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:5:11 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    4 │ defineComponent({});
+  > 5 │ createApp({ methods: { reset() {} } });
+      │           ^
+    6 │ defineComponent({ ["expose"]: [] });
+    7 │ defineComponent({ ...options });
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:6:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    4 │ defineComponent({});
+    5 │ createApp({ methods: { reset() {} } });
+  > 6 │ defineComponent({ ["expose"]: [] });
+      │                 ^
+    7 │ defineComponent({ ...options });
+    8 │ 
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:7:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    5 │ createApp({ methods: { reset() {} } });
+    6 │ defineComponent({ ["expose"]: [] });
+  > 7 │ defineComponent({ ...options });
+      │                 ^
+    8 │ 
+    9 │ defineComponent({
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:9:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+     7 │ defineComponent({ ...options });
+     8 │ 
+   > 9 │ defineComponent({
+       │                 ^
+    10 │   setup(_, { expose }) {
+    11 │     return { expose };
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:15:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    13 │ });
+    14 │ 
+  > 15 │ defineComponent({
+       │                 ^
+    16 │   setup(_, ctx) {
+    17 │     other.expose();
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:23:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    21 │ });
+    22 │ 
+  > 23 │ defineComponent({
+       │                 ^
+    24 │   setup(_, { expose: share }) {
+    25 │     function publish(share) { share(); }
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:30:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    28 │ });
+    29 │ 
+  > 30 │ defineComponent({
+       │                 ^
+    31 │   setup() {
+    32 │     function nested() { return () => null; }
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:37:17 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    35 │ });
+    36 │ 
+  > 37 │ defineComponent({
+       │                 ^
+    38 │   setup() {
+    39 │     const a = b, b = a;
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

@@ -1,0 +1,36 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.vue
+---
+# Input
+```vue
+<!-- should generate diagnostics -->
+<script>
+export default {
+  methods: { reset() {}, clearCache() {} },
+};
+</script>
+
+```
+
+# Diagnostics
+```
+invalid.vue:3:16 lint/nursery/useVueExpose ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This Vue component doesn't declare which properties are public.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <script>
+  > 3 │ export default {
+      │                ^
+    4 │   methods: { reset() {}, clearCache() {} },
+    5 │ };
+  
+  i Parent components can access internal data and methods through a template ref.
+  
+  i List the public properties in the expose option or call expose() in setup(). Use expose: [] to share none.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
