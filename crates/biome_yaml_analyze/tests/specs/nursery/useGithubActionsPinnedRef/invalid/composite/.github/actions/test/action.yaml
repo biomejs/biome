@@ -1,0 +1,8 @@
+# should generate diagnostics
+name: Test
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@release-branch
+    - run: echo done
+      shell: bash

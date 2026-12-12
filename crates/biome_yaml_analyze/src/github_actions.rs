@@ -40,6 +40,25 @@ impl Workflow {
     }
 }
 
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub struct CompositeAction {
+    pub runs: Option<ActionRuns>,
+}
+
+impl CompositeAction {
+    pub fn from_root(root: &YamlRoot) -> Option<Self> {
+        deserialize_from_yaml_ast(root, "").into_deserialized()
+    }
+}
+
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub struct ActionRuns {
+    pub using: Option<String>,
+    pub steps: Option<Steps>,
+}
+
 /// The `name` of a workflow or of a job.
 ///
 /// Unlike `Option<String>`, this tells an empty `name` apart from a missing one: `range` is
@@ -148,7 +167,7 @@ pub struct Job {
     pub r#if: Option<Condition>,
     pub env: Option<FxHashMap<String, Scalar>>,
     pub permissions: Option<Permissions>,
-    pub uses: Option<String>,
+    pub uses: Option<UseReference>,
     pub with: Option<FxHashMap<String, Scalar>>,
     pub steps: Option<Steps>,
 }
@@ -262,13 +281,34 @@ pub struct Step {
     pub id: Option<String>,
     pub name: Name,
     pub r#if: Option<Condition>,
-    pub uses: Option<String>,
+    pub uses: Option<UseReference>,
     pub run: Option<String>,
     pub shell: Option<String>,
     #[deserializable(rename = "working-directory")]
     pub working_directory: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
     pub env: Option<FxHashMap<String, Scalar>>,
+}
+
+#[derive(Debug)]
+pub struct UseReference {
+    pub text: String,
+    pub range: TextRange,
+}
+
+impl Deserializable for UseReference {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        let range = value.range();
+        let text = Text::deserialize(ctx, value, name)?;
+        Some(Self {
+            text: text.text().to_string(),
+            range,
+        })
+    }
 }
 
 /// A null, boolean, number, or string.
@@ -722,7 +762,10 @@ jobs:
             .map(|entry| &entry.step)
             .collect();
         assert_eq!(steps.len(), 3);
-        assert_eq!(steps[0].uses.as_deref(), Some("actions/checkout@v4"));
+        assert_eq!(
+            steps[0].uses.as_ref().map(|uses| uses.text.as_str()),
+            Some("actions/checkout@v4")
+        );
         assert_eq!(steps[1].id.as_deref(), Some("setup"));
         let with = steps[1].with.as_ref().unwrap();
         assert_eq!(with["node-version"], Scalar::Number(20.0));
@@ -737,7 +780,7 @@ jobs:
 
         let deploy = jobs.get("deploy").unwrap();
         assert_eq!(
-            deploy.uses.as_deref(),
+            deploy.uses.as_ref().map(|uses| uses.text.as_str()),
             Some("./.github/workflows/deploy.yml")
         );
         assert_eq!(
