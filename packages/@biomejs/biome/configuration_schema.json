@@ -11808,6 +11808,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useGithubActionsWorkflowJobName": {
+					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowJobNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowName": {
 					"description": "Require a name for GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-name",
 					"anyOf": [
@@ -20334,6 +20341,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseGithubActionsWorkflowJobNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowJobNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseGithubActionsWorkflowNameOptions": {
 			"type": "object",
 			"properties": {
@@ -26509,6 +26525,16 @@
 			]
 		},
 		"UseGetterReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowJobNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowJobNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowJobNameOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},

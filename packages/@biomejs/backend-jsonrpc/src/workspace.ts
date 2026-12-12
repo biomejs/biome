@@ -4392,6 +4392,11 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require a name for the jobs of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name
+	 */
+	useGithubActionsWorkflowJobName?: UseGithubActionsWorkflowJobNameConfiguration;
+	/**
 	 * Require a name for GitHub Actions workflows.
 	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-name
 	 */
@@ -7443,6 +7448,8 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseGithubActionsWorkflowJobNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowNameOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
@@ -11001,6 +11008,10 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseGithubActionsWorkflowJobNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowJobNameOptions;
+}
 export interface RuleWithUseGithubActionsWorkflowNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowNameOptions;
@@ -14366,6 +14377,7 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseGithubActionsWorkflowJobNameOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
@@ -16527,6 +16539,7 @@ export type Category =
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
 	| "lint/nursery/useGithubActionsWorkflowName"
+	| "lint/nursery/useGithubActionsWorkflowJobName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
 	| "lint/nursery/useImportRestrictions"
