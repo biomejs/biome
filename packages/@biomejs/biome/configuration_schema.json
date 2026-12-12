@@ -11920,6 +11920,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useFormMethod": {
+					"description": "Require an explicit, valid method attribute on every \\<form> element.\nSee https://biomejs.dev/linter/rules/use-form-method",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseFormMethodConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowJobName": {
 					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
 					"anyOf": [
@@ -20557,6 +20564,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseFormMethodOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseFormMethodOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseFragmentSyntaxOptions": {
 			"type": "object",
 			"properties": {
@@ -26870,6 +26886,13 @@
 			]
 		},
 		"UseForOfOptions": { "type": "object", "additionalProperties": false },
+		"UseFormMethodConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseFormMethodOptions" }
+			]
+		},
+		"UseFormMethodOptions": { "type": "object", "additionalProperties": false },
 		"UseFragmentSyntaxConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
