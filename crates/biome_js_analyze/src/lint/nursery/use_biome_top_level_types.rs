@@ -1,6 +1,5 @@
 use crate::{
-    frameworks::biome_plugin::{KindCategory, resolve_constant},
-    services::semantic::Semantic,
+    frameworks::biome_plugin::KindCategory, services::semantic::Semantic, utils::resolve_constant,
 };
 use biome_analyze::{Rule, RuleDiagnostic, RuleDomain, context::RuleContext, declare_lint_rule};
 use biome_console::{
