@@ -19,29 +19,33 @@ _ = String.raw`
 `;
 
 _ = css`
-  a {
-    color: ${
-      a +
-      // comment
-      b
-    };
+  a{
+    color:
+                  ${
+                    a +
+                    // comment
+                    b
+                  }
+    ;
   }
 `;
 
 _ = html`
   <div>
-    ${
-      a +
-      // comment
-      b
-    }
+                  ${
+                    a +
+                    // comment
+                    b
+                  }
   </div>
 `;
 
 _ = gql`
-  ${
-    a +
-    // comment
-    b
-  }
+
+                  ${
+                    a +
+                    // comment
+                    b
+                  }
+
 `;

@@ -47,6 +47,15 @@ class _ {
 ```diff
 --- Prettier
 +++ Biome
+@@ -2,7 +2,7 @@
+ function b<const T extends U>() {}
+ function c<T, const U>() {}
+ declare function d<const T>();
+-<const T>() => {};
++<const T,>() => {};
+ <const T extends U>() => {};
+ (function <const T>() {});
+ (function <const T extends U>() {});
 @@ -22,7 +22,7 @@
  interface I<const T> {}
  interface J<const T extends U> {}

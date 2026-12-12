@@ -1,0 +1,186 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/as/comments/18160.ts
+---
+
+# Input
+
+```ts
+1 as /*
+comment
+*/const;
+1 as /*
+comment
+*/Foo;
+1 satisfies /*
+comment
+*/Foo;
+
+1 as
+/*
+comment
+*/const;
+1 as
+/*
+comment
+*/Foo;
+1 satisfies
+/*
+comment
+*/Foo;
+
+1 as /*
+comment
+*/
+const;
+1 as /*
+comment
+*/
+Foo;
+1 satisfies /*
+comment
+*/
+Foo;
+
+1 as
+/*
+comment
+*/
+const;
+1 as
+/*
+comment
+*/
+Foo;
+1 satisfies
+/*
+comment
+*/
+Foo;
+
+1 as // comment
+const;
+1 as // comment
+Foo;
+1 satisfies // comment
+Foo;
+
+1 as
+/**
+ * jsdoc
+ */
+const;
+1 as
+/**
+ * jsdoc
+ */
+Foo;
+1 satisfies
+/**
+ * jsdoc
+ */
+Foo;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,6 @@
+-1 as const /*
++1 as const; /*
+ comment
+-*/;
++*/
+ 1 as /*
+ comment
+ */ Foo;
+@@ -19,9 +19,9 @@
+ comment
+ */ Foo;
+ 
+-1 as const /*
++1 as const; /*
+ comment
+-*/;
++*/
+ 1 as
+   /*
+ comment
+```
+
+# Output
+
+```ts
+1 as const; /*
+comment
+*/
+1 as /*
+comment
+*/ Foo;
+1 satisfies /*
+comment
+*/ Foo;
+
+1 as const;
+/*
+comment
+*/
+1 as /*
+comment
+*/ Foo;
+1 satisfies /*
+comment
+*/ Foo;
+
+1 as const; /*
+comment
+*/
+1 as
+  /*
+comment
+*/
+  Foo;
+1 satisfies
+  /*
+comment
+*/
+  Foo;
+
+1 as const;
+/*
+comment
+*/
+1 as
+  /*
+comment
+*/
+  Foo;
+1 satisfies
+  /*
+comment
+*/
+  Foo;
+
+1 as const; // comment
+1 as Foo; // comment
+1 satisfies Foo; // comment
+
+1 as const;
+/**
+ * jsdoc
+ */
+1 as
+  /**
+   * jsdoc
+   */
+  Foo;
+1 satisfies
+  /**
+   * jsdoc
+   */
+  Foo;
+```

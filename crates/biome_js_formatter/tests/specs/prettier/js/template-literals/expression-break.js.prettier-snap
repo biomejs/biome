@@ -7,16 +7,12 @@ _ = /* comment */ `
   <div>${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}</div>
 `;
 _ = /* HTML */ `
-  <div>
-    ${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}
-  </div>
+  <div>${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}</div>
 `;
 
 _ = unknown`
   <div>${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}</div>
 `;
 _ = html`
-  <div>
-    ${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}
-  </div>
+  <div>${long_cond && long_cond && long_cond && long_cond && long_cond ? "content" : ""}</div>
 `;

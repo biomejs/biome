@@ -17,6 +17,8 @@ const defaultConfig = {
 	embeddedLanguageFormatting: 'off'
 };
 
+const CURSOR_PLACEHOLDER = '<|>';
+
 const PRETTIER_ROOT = path.resolve(process.argv[2], 'tests/format');
 
 async function extractPrettierTests(type, config) {
@@ -38,6 +40,23 @@ function stripSnapshotGutter(content) {
 		.split('\n')
 		.map((line) => line.slice(width))
 		.join('\n');
+}
+
+// Prettier's test inputs mark the cursor and the range to format with
+// placeholders, which its test runner removes before formatting. The offsets
+// they mark are read from the snapshot's options instead.
+function stripPlaceholders(text) {
+	return text
+		.replace(CURSOR_PLACEHOLDER, '')
+		.replace('<<<PRETTIER_RANGE_START>>>', '')
+		.replace('<<<PRETTIER_RANGE_END>>>', '');
+}
+
+// Marks the cursor in the output the way Prettier's snapshots do.
+function insertCursor(text, cursorOffset) {
+	return cursorOffset >= 0
+		? text.slice(0, cursorOffset) + CURSOR_PLACEHOLDER + text.slice(cursorOffset)
+		: text;
 }
 
 // Recursively traverse the test directory to search for snapshots files
@@ -116,6 +135,7 @@ async function traverseDir(dir, input_config) {
 					rangeStart: Number(optionsContent.match(new RegExp(/rangeStart: (\d+)/))?.[1] ?? 0),
 					rangeEnd: Number(optionsContent.match(new RegExp(/rangeEnd: (\d+)/))?.[1] ?? Infinity)
 				};
+				const cursorOffset = Number(optionsContent.match(/cursorOffset: (\d+)/)?.[1] ?? -1);
 
 				const outputStartOffset = outputStart.index + outputStart[0].length;
 				const outputEndOffset = outputEnd.index;
@@ -123,16 +143,23 @@ async function traverseDir(dir, input_config) {
 
 				let originalSnapshot = snapshotContent;
 				try {
-					// We need to reformat prettier snapshot
-					// because Biome and Prettier have different default options
-					const updatedOptions = { ...rangeOptions, ...config };
-					snapshotContent = await prettier.format(snapshotContent, updatedOptions);
+					// Prettier's snapshot was printed with Prettier's test
+					// options, which differ from Biome's defaults, so the input
+					// is formatted again with the harness options. The input is
+					// formatted rather than the snapshot output because the range
+					// offsets point into the input, and because embedded code
+					// that Prettier's tests formatted stays formatted with
+					// `embeddedLanguageFormatting: off`.
+					const input = stripPlaceholders(await fs.readFile(filePath, 'utf8'));
+					const updatedOptions = { ...rangeOptions, cursorOffset, ...config, filepath: filePath };
+					const result = await prettier.formatWithCursor(input, updatedOptions);
+					snapshotContent = insertCursor(result.formatted, cursorOffset === -1 ? -1 : result.cursorOffset);
 				} catch (error) {
 					console.error(`Prettier format error in ${filePath}: ${error}`);
 				}
 
 				if (originalSnapshot !== snapshotContent) {
-					// Prettier has a reformat issue
+					// Prettier's own snapshot differs from the expected output
 					await fs.writeFile(path.resolve(outDir, snapOriginalFile), originalSnapshot);
 				}
 
@@ -145,7 +172,7 @@ async function traverseDir(dir, input_config) {
 
 				try {
 					// Try to format input with prettier
-					const prettierOutput = await prettier.format(content, config);
+					const prettierOutput = await prettier.format(content, { ...config, filepath: filePath });
 
 					const outDir = path.resolve(outPath, '..');
 					await fs.mkdir(outDir, { recursive: true });
