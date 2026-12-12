@@ -16,7 +16,8 @@ second ( )
 # Formatted
 
 ```js
-first ( ); if (a) {
+first();
+if (a) {
 	second();
 }
 
