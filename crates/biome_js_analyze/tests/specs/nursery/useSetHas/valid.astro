@@ -1,0 +1,6 @@
+---
+// should not generate diagnostics
+const items = [1, 2, 3];
+const has = (value) => items.includes(value);
+---
+<p>{items[0]}</p>
