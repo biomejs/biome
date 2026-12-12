@@ -32,7 +32,7 @@ duplicateDependencies.js:4:20 lint/correctness/useExhaustiveDependencies  FIXABL
     5 │       console.log(a);
     6 │     }, [a, a]);
   
-  i Outer scope values aren't valid dependencies because mutating them doesn't re-render the component.
+  i This dependency can be removed from the list.
   
     4 │     const handle = useCallback(() => {
     5 │       console.log(a);
