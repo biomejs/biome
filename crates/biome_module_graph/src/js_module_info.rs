@@ -10,7 +10,7 @@ mod visitor;
 use crate::css_module_info::CssClassReference;
 use crate::{ImportPathMap, ModuleDb, ModuleInfo, ResolutionMode, resolve_module_import};
 use biome_js_semantic::JsDeclarationKind;
-use biome_js_syntax::AnyJsImportLike;
+use biome_js_syntax::{AnyJsImportLike, JsSyntaxNodePtr};
 use biome_js_type_info::{
     ImportSymbol, RawTypeData, RawTypeId, TypeId, TypeReference, resolved::InferredLocalTypeId,
 };
@@ -19,6 +19,7 @@ use biome_rowan::{Text, TextRange, TokenText};
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
+use std::sync::OnceLock;
 use std::{collections::BTreeMap, ops::Deref, sync::Arc};
 
 use scope::JsScope;
@@ -176,6 +177,36 @@ impl JsModuleInfo {
             .map(|(_, name)| name)
     }
 
+    /// Reads the structural body of a local declaration, including a repeated
+    /// occurrence whose thin reference shares another occurrence's raw body.
+    pub(crate) fn raw_type(&self, id: TypeId) -> Option<&RawTypeData> {
+        let raw = self.raw_types.get(id.index())?;
+        if let RawTypeData::Reference(TypeReference::Resolved(RawTypeId::Local(body))) = raw
+            && self.declaration_owner(id).is_some()
+        {
+            return self.raw_types.get(body.index());
+        }
+        Some(raw)
+    }
+
+    pub(crate) fn declaration_owner(&self, id: TypeId) -> Option<TextRange> {
+        let index = self
+            .declaration_owners
+            .binary_search_by_key(&id.index(), |(id, _)| id.index())
+            .ok()?;
+        Some(self.declaration_owners[index].1)
+    }
+
+    /// A const assertion transforms a literal's type but retains its original
+    /// member declarations. Both handles point to the same expression range.
+    pub(crate) fn property_owner(&self, id: TypeId) -> Option<TypeId> {
+        let range = self.declaration_owner(id)?;
+        match self.raw_expressions.get(&range) {
+            Some(TypeReference::Resolved(RawTypeId::Local(original))) => Some(*original),
+            _ => Some(id),
+        }
+    }
+
     pub(crate) fn is_named_type(&self, type_id: TypeId) -> bool {
         self.named_type_ids
             .binary_search(&InferredLocalTypeId::new(type_id.index()))
@@ -194,6 +225,8 @@ pub(crate) fn is_named_type_declaration(declaration_kind: JsDeclarationKind) -> 
             | JsDeclarationKind::Type
     )
 }
+
+pub(crate) type MemberSites = FxHashMap<(Text, bool), Vec<JsSyntaxNodePtr>>;
 
 #[derive(Debug)]
 pub struct JsModuleInfoInner {
@@ -250,6 +283,17 @@ pub struct JsModuleInfoInner {
 
     /// Sorted local IDs for declarations that retain their symbolic identity.
     pub(crate) named_type_ids: Box<[InferredLocalTypeId]>,
+
+    /// Sorted by local handle. Only declarations with members and object
+    /// expressions need a reverse edge from lookup to their source owner.
+    pub(crate) declaration_owners: Box<[(TypeId, TextRange)]>,
+
+    /// Explicit export specifiers, including local renames.
+    pub(crate) export_sites: FxHashMap<Text, JsSyntaxNodePtr>,
+
+    /// Allocated on the first request for member syntax in this module.
+    /// Each owner indexes its immediate members independently.
+    pub(crate) member_sites: OnceLock<Box<[OnceLock<MemberSites>]>>,
 
     /// Bindings declared inside each `namespace` or `module` declaration,
     /// keyed by the raw type ID of that declaration.

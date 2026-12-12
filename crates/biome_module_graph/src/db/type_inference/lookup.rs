@@ -25,7 +25,15 @@ const MAX_MEMBER_LOOKUP_STEPS: usize = 1024;
 /// returned unresolved.
 pub(in crate::db) fn resolve_local_type_on_demand<'db>(
     db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> InferredTypeData<'db> {
+    resolve_local_with(db, ty, infer_local_type)
+}
+
+pub(in crate::db) fn resolve_local_with<'db>(
+    db: &'db dyn ModuleDb,
     mut ty: InferredTypeData<'db>,
+    infer: impl Fn(&'db dyn ModuleDb, LocalTypeInput<'db>) -> Option<InferredTypeData<'db>>,
 ) -> InferredTypeData<'db> {
     let mut seen = FxHashSet::default();
 
@@ -41,7 +49,7 @@ pub(in crate::db) fn resolve_local_type_on_demand<'db>(
             return InferredTypeData::Unknown;
         };
         let input = LocalTypeInput::new(db, module, key.1);
-        ty = infer_local_type(db, input).unwrap_or(InferredTypeData::Unknown);
+        ty = infer(db, input).unwrap_or(InferredTypeData::Unknown);
     }
 
     ty
@@ -425,8 +433,36 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
     key: MemberLookupKey<'_, 'db>,
     mode: MemberLookupMode,
 ) -> Option<InferredTypeData<'db>> {
+    lookup_member(db, resolver, ty, key, mode, None)
+}
+
+/// Declaration handles selected by one lookup. A partial result can have
+/// candidates, but cannot establish a unique source.
+#[derive(Clone, Debug, Default, Eq, PartialEq, salsa::SalsaValue)]
+pub(crate) struct MemberSelection<'db> {
+    pub(crate) owners: Vec<(LocalTypeHandle<'db>, bool)>,
+    pub(crate) incomplete: bool,
+    /// Anonymous types close over their enclosing owner's parameters.
+    /// The local handle stays opaque to structural substitution, so defer
+    /// those replacements until the next member lookup opens its body.
+    pub(crate) inherited: Option<TypeSubstitutionInput<'db>>,
+    pub(crate) captured: Option<TypeSubstitutionInput<'db>>,
+}
+
+pub(super) fn lookup_member<'db>(
+    db: &'db dyn ModuleDb,
+    resolver: &mut impl MemberLookupResolver<'db>,
+    ty: InferredTypeData<'db>,
+    key: MemberLookupKey<'_, 'db>,
+    mode: MemberLookupMode,
+    mut selection: Option<&mut MemberSelection<'db>>,
+) -> Option<InferredTypeData<'db>> {
     let mut seen = FxHashSet::default();
-    let mut pending = vec![MemberLookupState::new(ty, mode)];
+    let mut root = MemberLookupState::new(ty, mode);
+    if let Some(input) = selection.as_deref().and_then(|s| s.inherited) {
+        root.substitutions = Rc::from(input.substitutions(db).as_ref());
+    }
+    let mut pending = vec![root];
     let mut found = Vec::new();
     let mut remaining_steps = MAX_MEMBER_LOOKUP_STEPS;
 
@@ -439,20 +475,31 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             .iter()
             .find(|substitution| substitution.generic == ty)
         {
+            state.ty = substitution.replacement;
             resolver
                 .resolve_type(db, substitution.replacement)
                 .expand_canonical_global(db)
         } else {
             ty
         };
-        state.ty = ty;
+        // Structural equality can collapse distinct owners before either
+        // member has been visited. Keep the input handle for source queries.
+        if selection.is_none() {
+            state.ty = ty;
+        }
         if !seen.insert(state.clone()) {
+            if let Some(selection) = selection.as_deref_mut() {
+                selection.incomplete = true;
+            }
             continue;
         }
 
         // Deduplicated entries above don't count against the budget, so the
         // limit measures distinct traversal states rather than queue churn.
         if remaining_steps == 0 {
+            if let Some(selection) = selection.as_deref_mut() {
+                selection.incomplete = true;
+            }
             return Some(InferredTypeData::Unknown);
         }
         remaining_steps -= 1;
@@ -470,7 +517,11 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             if substitutions.as_slice() != state.substitutions.as_ref() {
                 state.substitutions = substitutions.into();
             }
-            state.ty = target;
+            state.ty = if selection.is_some() {
+                instance.ty(db)
+            } else {
+                target
+            };
             state.mode = MemberLookupMode::Instance;
             state.crossed_instance = true;
             pending.push(state);
@@ -478,6 +529,9 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
         }
 
         if let InferredTypeData::MappedType(mapped) = ty {
+            if let Some(selection) = selection.as_deref_mut() {
+                selection.incomplete = true;
+            }
             // A mapped type that cannot be evaluated has no members to search.
             if let Some(evaluated) = resolver.evaluate_mapped_type(db, mapped, &state.substitutions)
             {
@@ -487,7 +541,30 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             continue;
         }
 
-        if let Some((member_ty, is_optional)) = find_own_member_type(db, ty, key, state.mode) {
+        // Raw class keys conflate private identifiers with public strings
+        // beginning with '#'. Neither the owner nor the type is reliable.
+        if selection.is_some()
+            && matches!(ty, InferredTypeData::Class(_))
+            && matches!(key, MemberLookupKey::Name(name) if name.starts_with('#'))
+        {
+            return None;
+        }
+
+        if let Some((member_ty, is_optional, kind)) = find_own_member_type(db, ty, key, state.mode)
+        {
+            if let Some(selection) = selection.as_deref_mut() {
+                if let InferredTypeData::Object(object) = ty
+                    && object.has_unknown_members(db)
+                {
+                    // A spread or unsupported member may shadow the known one.
+                    selection.incomplete = true;
+                }
+                if let (InferredTypeData::Local(owner), Some(kind)) = (state.ty, kind) {
+                    selection.owners.push((owner, kind.is_static()));
+                } else {
+                    selection.incomplete = true;
+                }
+            }
             let member_ty = resolver.finalize_member_type(
                 db,
                 member_ty,
@@ -495,6 +572,28 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
                 &state.substitutions,
                 state.crossed_instance,
             );
+            if let Some(selection) = selection.as_deref_mut()
+                && !state.substitutions.is_empty()
+            {
+                let nested = if let InferredTypeData::Function(function) = member_ty
+                    && let InferredReturnType::Type(ty) = function.return_type(db)
+                {
+                    *ty
+                } else {
+                    member_ty
+                };
+                if matches!(nested, InferredTypeData::Local(_))
+                    || matches!(nested, InferredTypeData::Union(union) if union.types(db).iter().any(|ty| matches!(ty, InferredTypeData::Local(_))))
+                {
+                    let input =
+                        TypeSubstitutionInput::new(db, nested, state.substitutions.as_ref());
+                    if selection.captured.is_some_and(|previous| previous != input) {
+                        selection.incomplete = true;
+                        return Some(InferredTypeData::Unknown);
+                    }
+                    selection.captured = Some(input);
+                }
+            }
             if state.collect_result {
                 found.push(member_ty);
                 continue;
@@ -502,6 +601,7 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             return Some(member_ty);
         }
 
+        let pending_before = pending.len();
         match ty {
             InferredTypeData::Literal(literal)
                 if matches!(literal.literal(db), InferredLiteral::RegExp(_)) =>
@@ -525,6 +625,12 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
                 }
             }
             InferredTypeData::Interface(interface) => {
+                if interface.extends(db).len() > 1
+                    && let Some(selection) = selection.as_deref_mut()
+                {
+                    // Type lookup stops at the first inherited match.
+                    selection.incomplete = true;
+                }
                 pending.extend(
                     interface
                         .extends(db)
@@ -572,7 +678,12 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
                     Some(states) => pending.extend(states),
                     // The member's type depends on a branch that can't be selected.
                     None if state.collect_result => found.push(InferredTypeData::Unknown),
-                    None => return Some(InferredTypeData::Unknown),
+                    None => {
+                        if let Some(selection) = selection.as_deref_mut() {
+                            selection.incomplete = true;
+                        }
+                        return Some(InferredTypeData::Unknown);
+                    }
                 }
             }
             InferredTypeData::Unknown
@@ -607,6 +718,11 @@ pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
             | InferredTypeData::ThisKeyword
             | InferredTypeData::UnknownKeyword
             | InferredTypeData::VoidKeyword => {}
+        }
+        if pending.len() == pending_before
+            && let Some(selection) = selection.as_deref_mut()
+        {
+            selection.incomplete = true;
         }
     }
 
@@ -861,7 +977,11 @@ fn find_own_member_type<'db>(
     ty: InferredTypeData<'db>,
     key: MemberLookupKey<'_, 'db>,
     mode: MemberLookupMode,
-) -> Option<(InferredTypeData<'db>, bool)> {
+) -> Option<(
+    InferredTypeData<'db>,
+    bool,
+    Option<&'db InferredTypeMemberKind<'db>>,
+)> {
     let find = |members, mode: MemberLookupMode, allow_index_signature| {
         find_member_in_members(
             db,
@@ -960,11 +1080,15 @@ fn find_own_member_type<'db>(
 
 fn find_member_in_members<'db>(
     db: &'db dyn ModuleDb,
-    members: &[InferredTypeMember<'db>],
+    members: &'db [InferredTypeMember<'db>],
     key: MemberLookupKey<'_, 'db>,
     allows_named_member: impl Fn(&InferredTypeMemberKind<'db>) -> bool,
     allow_index_signature: bool,
-) -> Option<(InferredTypeData<'db>, bool)> {
+) -> Option<(
+    InferredTypeData<'db>,
+    bool,
+    Option<&'db InferredTypeMemberKind<'db>>,
+)> {
     let name = match key {
         MemberLookupKey::Name(name) => name,
         MemberLookupKey::Symbol(symbol) => {
@@ -977,8 +1101,11 @@ fn find_member_in_members<'db>(
                         .then(|| member.kind.index_signature_type())
                         .flatten()
                 })?;
-                (key == symbol)
-                    .then_some((member_value_type(db, member), member.kind.is_optional()))
+                (key == symbol).then_some((
+                    member_value_type(db, member),
+                    member.kind.is_optional(),
+                    Some(&member.kind),
+                ))
             });
         }
     };
@@ -989,7 +1116,13 @@ fn find_member_in_members<'db>(
                 && member.kind.computed_name().is_none()
                 && member.kind.has_name(name)
         })
-        .map(|member| (member_value_type(db, member), member.kind.is_optional()));
+        .map(|member| {
+            (
+                member_value_type(db, member),
+                member.kind.is_optional(),
+                Some(&member.kind),
+            )
+        });
     if named_member.is_some() {
         return named_member;
     }
@@ -1005,7 +1138,7 @@ fn find_member_in_members<'db>(
                 ty.is_string_literal_key(db, name)
                     || allow_index_signature && ty.is_string_key_type(db)
             })
-            .then_some((member_value_type(db, member), false))
+            .then_some((member_value_type(db, member), false, None))
     });
     if computed_member.is_some() {
         return computed_member;
@@ -1017,7 +1150,7 @@ fn find_member_in_members<'db>(
                 .kind
                 .index_signature_type()
                 .is_some_and(|ty| ty.is_string_key_type(db) || ty.is_string_literal_key(db, name))
-                .then_some((member.ty, false))
+                .then_some((member.ty, false, None))
         })
     })?
 }

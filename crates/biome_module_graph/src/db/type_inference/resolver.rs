@@ -21,8 +21,8 @@ use super::{
     lookup::MemberLookupMode,
 };
 use crate::db::queries::{
-    ExpressionTypeInput, LocalTypeInput, infer_flow_expression_type, infer_local_type,
-    infer_module_types, infer_module_types_from_tables, inference_module_sccs,
+    ExpressionTypeInput, LocalTypeInput, TypeSubstitutionInput, infer_flow_expression_type,
+    infer_local_type, infer_module_types, infer_module_types_from_tables, inference_module_sccs,
 };
 use crate::module_graph::{ModuleInfo, ModuleInfoKind};
 use crate::{JsModuleInfo, ModuleDb, ModuleGraphGeneration, module_for_key};
@@ -232,6 +232,12 @@ pub(in crate::db) struct ResolutionCtx<'db, 'a> {
     pub(in crate::db::type_inference) resolved: FxHashMap<TypeId, InferredTypeData<'db>>,
     pub(in crate::db::type_inference) in_progress: FxHashSet<TypeId>,
     pub(in crate::db::type_inference) resolution_depth: Cell<usize>,
+    /// Preserve declaration handles until the semantic consumer requests normalization.
+    pub(in crate::db) retain_declarations: bool,
+    /// Only projections closing over a generic receiver and references to
+    /// those projections need entries. Raw references distinguish equal types.
+    pub(super) expression_captures:
+        Option<Box<FxHashMap<TypeReference, TypeSubstitutionInput<'db>>>>,
     encountered_inference_cycle: Cell<bool>,
     on_demand_declarations: Option<SharedOnDemandDeclarationEvaluator<'db>>,
     /// Mapped types evaluated during member lookup, keyed by the mapped type
@@ -338,6 +344,8 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
             resolved: FxHashMap::default(),
             in_progress: FxHashSet::default(),
             resolution_depth: Cell::new(0),
+            retain_declarations: false,
+            expression_captures: None,
             encountered_inference_cycle: Cell::new(false),
             on_demand_declarations,
             mapped_types: FxHashMap::default(),
@@ -362,13 +370,15 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
                 .as_ref()
                 .map_or_else(Rc::default, Rc::clone)
         });
-        ResolutionCtx::new_with_declarations(
+        let mut ctx = ResolutionCtx::new_with_declarations(
             self.db,
             module,
             js_info,
             ImportResolution::OnDemand { remaining },
             on_demand_declarations,
-        )
+        );
+        ctx.retain_declarations = self.retain_declarations;
+        ctx
     }
 
     pub(in crate::db) fn resolve_local_binding(
@@ -770,7 +780,9 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
     }
 
     fn resolve_raw_type_reference(&mut self, type_id: TypeId) -> InferredTypeData<'db> {
-        if self.js_info.is_named_type(type_id) {
+        if self.js_info.is_named_type(type_id)
+            || (self.retain_declarations && self.js_info.declaration_owner(type_id).is_some())
+        {
             return self.local_type(type_id);
         }
 
@@ -799,10 +811,10 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
         }
 
         let js_info = self.js_info;
-        let ty = js_info
-            .raw_types
-            .get(type_id.index())
-            .map_or(InferredTypeData::Unknown, |raw| self.resolve_raw_type(raw));
+        let raw = js_info.raw_type(type_id);
+        let ty = raw.map_or(InferredTypeData::Unknown, |raw| {
+            self.resolve_raw_type(type_id, raw)
+        });
         let ty = self.with_namespace_members(type_id, ty);
 
         self.in_progress.remove(&type_id);
@@ -857,9 +869,22 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
         }
     }
 
-    fn resolve_raw_type(&mut self, raw: &RawTypeData) -> InferredTypeData<'db> {
+    pub(in crate::db) fn expression_capture(
+        &self,
+        reference: &TypeReference,
+    ) -> Option<TypeSubstitutionInput<'db>> {
+        let captures = self.expression_captures.as_ref()?;
+        if let TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) = reference
+            && let Some(RawTypeData::Reference(inner)) = self.js_info.raw_type(*id)
+        {
+            return captures.get(inner).copied();
+        }
+        captures.get(reference).copied()
+    }
+
+    fn resolve_raw_type(&mut self, type_id: TypeId, raw: &RawTypeData) -> InferredTypeData<'db> {
         if let RawTypeData::TypeofExpression(expression) = raw
-            && let Some(ty) = self.resolve_typeof_expression(expression)
+            && let Some(ty) = self.resolve_typeof_expression(type_id, expression)
         {
             return ty;
         }
@@ -941,7 +966,7 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
         {
             return false;
         }
-        let Some(raw) = self.js_info.raw_types.get(id.id().index()) else {
+        let Some(raw) = self.js_info.raw_type(id.id()) else {
             return false;
         };
         if matches!(raw, RawTypeData::Literal(_)) {
@@ -1132,7 +1157,11 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
                 module_for_key(self.db, module_key)
                     .and_then(|module| {
                         let input = LocalTypeInput::new(self.db, module, local_type_id);
-                        infer_local_type(self.db, input)
+                        if self.retain_declarations {
+                            crate::db::queries::infer_semantic_local_type(self.db, input)
+                        } else {
+                            infer_local_type(self.db, input)
+                        }
                     })
                     .unwrap_or(InferredTypeData::Unknown)
             };

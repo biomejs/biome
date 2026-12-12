@@ -1,9 +1,10 @@
 use super::{
     collected_type_result,
     lookup::{
-        MemberLookupKey, MemberLookupMode, MemberLookupResolver, apply_substitutions,
-        evaluate_mapped_type_with_resolver, find_member_key_type_with_resolver,
-        find_member_type_with_resolver, substitutions_for_instance,
+        MemberLookupKey, MemberLookupMode, MemberLookupResolver, MemberSelection,
+        apply_substitutions, evaluate_mapped_type_with_resolver,
+        find_member_key_type_with_resolver, find_member_type_with_resolver, lookup_member,
+        substitutions_for_instance,
     },
     resolver::ResolutionCtx,
 };
@@ -93,7 +94,7 @@ impl<'db> MemberLookupResolver<'db> for ResolutionCtx<'db, '_> {
         if let Some(ty) = self.inherited_promise_instance_method_type(ty, substitutions) {
             return self.member_type(ty, false);
         }
-        let ty = if crossed_instance {
+        let ty = if crossed_instance && !self.retain_declarations {
             self.resolve_member_references(ty)
         } else {
             ty
@@ -132,6 +133,7 @@ impl<'db> MemberLookupResolver<'db> for ResolutionCtx<'db, '_> {
 impl<'db> ResolutionCtx<'db, '_> {
     pub(in crate::db::type_inference) fn resolve_typeof_expression(
         &mut self,
+        type_id: TypeId,
         expression: &RawTypeofExpression,
     ) -> Option<InferredTypeData<'db>> {
         match expression {
@@ -271,26 +273,42 @@ impl<'db> ResolutionCtx<'db, '_> {
                 let right = self.resolve(&expression.right);
                 self.resolve_nullish_coalescing_expression(left, right)
             }
-            RawTypeofExpression::StaticMember(expression) => {
+            RawTypeofExpression::StaticMember(member)
+            | RawTypeofExpression::OptionalChainStaticMember(member) => {
                 if self.import_resolution.is_on_demand()
                     && let Some(ty) =
-                        self.resolve_namespace_import_member(&expression.object, &expression.member)
+                        self.resolve_namespace_import_member(&member.object, &member.member)
                 {
                     return Some(ty);
                 }
-                let object = self.resolve_static_member_object(&expression.object);
-                self.resolve_static_member_expression(object, expression.member.text())
-            }
-            RawTypeofExpression::OptionalChainStaticMember(expression) => {
-                if self.import_resolution.is_on_demand()
-                    && let Some(ty) =
-                        self.resolve_namespace_import_member(&expression.object, &expression.member)
-                {
-                    return Some(ty);
-                }
-                let object = self.resolve_static_member_object(&expression.object);
-                self.resolve_static_member_expression(object, expression.member.text())
-                    .map(|result| self.optional_chain_result(object, result))
+                let object = self.resolve_static_member_object(&member.object);
+                let result = if self.retain_declarations {
+                    let mut selection = MemberSelection {
+                        inherited: self.expression_capture(&member.object),
+                        ..Default::default()
+                    };
+                    let ty =
+                        self.resolve_member(object, member.member.text(), Some(&mut selection))?;
+                    if let Some(captured) = selection.captured {
+                        self.expression_captures.get_or_insert_default().insert(
+                            TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(type_id)),
+                            captured,
+                        );
+                    }
+                    ty
+                } else {
+                    self.resolve_static_member_expression(object, member.member.text())?
+                };
+                Some(
+                    if matches!(
+                        expression,
+                        RawTypeofExpression::OptionalChainStaticMember(_)
+                    ) {
+                        self.optional_chain_result(object, result)
+                    } else {
+                        result
+                    },
+                )
             }
             RawTypeofExpression::Super(expression) => {
                 let parent = self.resolve(&expression.parent);
@@ -674,7 +692,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         if id.level() != TypeResolverLevel::Thin || self.js_info.is_named_type(id.id()) {
             return self.resolve(reference);
         }
-        let Some(mut raw) = self.js_info.raw_types.get(id.id().index()).cloned() else {
+        let Some(mut raw) = self.js_info.raw_type(id.id()).cloned() else {
             return InferredTypeData::Unknown;
         };
         if let RawTypeData::TypeofExpression(expression) = &raw
@@ -816,7 +834,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         if self.js_info.is_named_type(type_id) {
             return false;
         }
-        let Some(RawTypeData::Object(object)) = self.js_info.raw_types.get(type_id.index()) else {
+        let Some(RawTypeData::Object(object)) = self.js_info.raw_type(type_id) else {
             return false;
         };
         !object.has_unknown_members
@@ -889,7 +907,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Interface(interface) => interface.type_parameters(self.db).to_vec(),
             InferredTypeData::Local(local) if local.module(self.db) == self.module_key => {
                 let type_id = TypeId::new(local.type_id(self.db).index());
-                match self.js_info.raw_types.get(type_id.index()) {
+                match self.js_info.raw_type(type_id) {
                     Some(RawTypeData::Class(class)) => class
                         .type_parameters
                         .iter()
@@ -1206,6 +1224,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         callee: InferredTypeData<'db>,
         args: &[ResolvedCallArgument<'db>],
     ) -> Option<InferredTypeData<'db>> {
+        let original = callee;
         // Namespace members such as `Intl.Collator` refer to global classes by handle.
         let callee = self
             .resolve_inferred_type(callee)
@@ -1319,12 +1338,11 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::UnknownKeyword
                 | InferredTypeData::VoidKeyword => None,
             });
-        let constructed_ty = constructor
-            .and_then(|constructor| {
-                let constructed_ty = constructor.return_type(self.db)?;
-                Some(self.instantiate_constructed_type(constructor, constructed_ty))
-            })
-            .unwrap_or(class_ty);
+        let declared_return = constructor.and_then(|constructor| {
+            let constructed_ty = constructor.return_type(self.db)?;
+            Some(self.instantiate_constructed_type(constructor, constructed_ty))
+        });
+        let constructed_ty = declared_return.unwrap_or(class_ty);
         // Explicit class arguments replace the arguments of a declared self-instance return.
         // Wrapping that return instead would treat its concrete arguments as generic parameters.
         let constructed_ty = if !explicit_type_parameters.is_empty()
@@ -1351,6 +1369,22 @@ impl<'db> ResolutionCtx<'db, '_> {
             Box::default()
         };
 
+        // Default construction instantiates the callee. Keep its handle
+        // before normalization erases the distinction between equal classes.
+        let constructed_ty = if self.retain_declarations && declared_return.is_none() {
+            let handle = if let InferredTypeData::InstanceOf(instance) = callee {
+                instance.ty(self.db)
+            } else {
+                original
+            };
+            if matches!(handle, InferredTypeData::Local(_)) {
+                handle
+            } else {
+                constructed_ty
+            }
+        } else {
+            constructed_ty
+        };
         Some(InferredTypeData::instance_of(
             self.db,
             constructed_ty,
@@ -1777,6 +1811,16 @@ impl<'db> ResolutionCtx<'db, '_> {
         object: InferredTypeData<'db>,
         member_name: &str,
     ) -> Option<InferredTypeData<'db>> {
+        self.resolve_member(object, member_name, None)
+    }
+
+    pub(in crate::db) fn resolve_member(
+        &mut self,
+        object: InferredTypeData<'db>,
+        member_name: &str,
+        mut selection: Option<&mut MemberSelection<'db>>,
+    ) -> Option<InferredTypeData<'db>> {
+        let receiver = object;
         if let InferredTypeData::Local(local) = object
             && let Some(ty) = self.resolve_in_progress_local_member(local, member_name)
         {
@@ -1789,7 +1833,12 @@ impl<'db> ResolutionCtx<'db, '_> {
                 if ty.is_promise_class(self.db) && member_name == "resolve" {
                     return Some(self.promise_resolve_type());
                 }
-                self.find_member_type_on_resolved_type(ty, member_name, MemberLookupMode::Class)
+                self.find_member_type_on_resolved_type(
+                    if selection.is_some() { receiver } else { ty },
+                    member_name,
+                    MemberLookupMode::Class,
+                    selection,
+                )
             }
             InferredTypeData::InstanceOf(instance) => {
                 let instance_target = instance.ty(self.db);
@@ -1810,26 +1859,42 @@ impl<'db> ResolutionCtx<'db, '_> {
                         .promise_instance_method_type(instance.type_parameters(self.db), method);
                     return Some(self.member_type(ty, false));
                 }
-                let object = InferredTypeData::instance_of(
-                    self.db,
-                    target,
-                    instance
-                        .type_parameters(self.db)
-                        .to_vec()
-                        .into_boxed_slice(),
-                );
+                let object = if selection.is_some()
+                    && matches!(instance_target, InferredTypeData::Local(_))
+                {
+                    object
+                } else {
+                    InferredTypeData::instance_of(
+                        self.db,
+                        target,
+                        instance
+                            .type_parameters(self.db)
+                            .to_vec()
+                            .into_boxed_slice(),
+                    )
+                };
                 self.find_member_type_on_resolved_type(
                     object,
                     member_name,
                     MemberLookupMode::Instance,
+                    selection,
                 )
             }
             InferredTypeData::Union(union) => {
                 let mut types = Vec::new();
-                for ty in union.types(self.db) {
-                    match self.resolve_inferred_type(*ty) {
-                        InferredTypeData::Undefined => {}
-                        InferredTypeData::Unknown => types.push(InferredTypeData::Unknown),
+                for branch in union.types(self.db) {
+                    match self.resolve_inferred_type(*branch) {
+                        InferredTypeData::Undefined => {
+                            if let Some(selection) = selection.as_deref_mut() {
+                                selection.incomplete = true;
+                            }
+                        }
+                        InferredTypeData::Unknown => {
+                            if let Some(selection) = selection.as_deref_mut() {
+                                selection.incomplete = true;
+                            }
+                            types.push(InferredTypeData::Unknown)
+                        }
                         ty @ (InferredTypeData::Global
                         | InferredTypeData::GlobalType(_)
                         | InferredTypeData::GlobalLocal(_)
@@ -1869,13 +1934,14 @@ impl<'db> ResolutionCtx<'db, '_> {
                         | InferredTypeData::UnknownKeyword
                         | InferredTypeData::VoidKeyword) => {
                             if let Some(member_ty) = self.find_member_type_on_resolved_type(
-                                ty,
+                                if selection.is_some() { *branch } else { ty },
                                 member_name,
                                 if matches!(ty, InferredTypeData::Class(_)) {
                                     MemberLookupMode::Class
                                 } else {
                                     MemberLookupMode::Instance
                                 },
+                                selection.as_deref_mut(),
                             ) {
                                 types.push(member_ty);
                             }
@@ -1900,6 +1966,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                     target,
                     member_name,
                     MemberLookupMode::Instance,
+                    None,
                 )
                 .map(|ty| apply_substitutions(self.db, ty, &substitutions))
             }
@@ -1937,9 +2004,12 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::ObjectKeyword
             | InferredTypeData::ThisKeyword
             | InferredTypeData::UnknownKeyword
-            | InferredTypeData::VoidKeyword) => {
-                self.find_member_type_on_resolved_type(ty, member_name, MemberLookupMode::Instance)
-            }
+            | InferredTypeData::VoidKeyword) => self.find_member_type_on_resolved_type(
+                if selection.is_some() { receiver } else { ty },
+                member_name,
+                MemberLookupMode::Instance,
+                selection,
+            ),
         }
     }
 
@@ -1999,7 +2069,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             return None;
         }
 
-        let raw = self.js_info.raw_types.get(type_id.index())?;
+        let raw = self.js_info.raw_type(type_id)?;
         if let RawTypeData::TypeofExpression(expression) = raw
             && let RawTypeofExpression::This(expression) = expression.as_ref()
         {
@@ -2085,7 +2155,18 @@ impl<'db> ResolutionCtx<'db, '_> {
         ty: InferredTypeData<'db>,
         member_name: &str,
         mode: MemberLookupMode,
+        selection: Option<&mut MemberSelection<'db>>,
     ) -> Option<InferredTypeData<'db>> {
+        if selection.is_some() {
+            return lookup_member(
+                self.db,
+                self,
+                ty,
+                MemberLookupKey::Name(member_name),
+                mode,
+                selection,
+            );
+        }
         let key = (ty, Text::from(member_name.to_owned()), mode);
         if let Some(member_ty) = self.member_lookups.get(&key) {
             return *member_ty;
@@ -2342,6 +2423,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 self.db,
                 Vec::from([ty, InferredTypeData::Undefined]),
             )
+        } else if self.retain_declarations {
+            ty
         } else {
             self.resolve_inferred_type(ty)
         }

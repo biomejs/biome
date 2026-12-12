@@ -139,7 +139,17 @@ impl<'db> ResolutionCtx<'db, '_> {
                         .get(&binding.range())
                         .cloned()
                         .map_or(InferredTypeData::Unknown, |reference| {
-                            self.resolve(&reference)
+                            let ty = self.resolve(&reference);
+                            if members.is_empty()
+                                && qualifier.type_parameters.is_empty()
+                                && let Some(input) = self.expression_capture(&reference)
+                            {
+                                self.expression_captures.get_or_insert_default().insert(
+                                    TypeReference::Qualifier(Box::new(qualifier.clone())),
+                                    input,
+                                );
+                            }
+                            ty
                         })
                 };
 
@@ -485,8 +495,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             if module_key == self.module_key {
                 if let Some(parameters) = self
                     .js_info
-                    .raw_types
-                    .get(type_id.index())
+                    .raw_type(biome_js_type_info::TypeId::new(type_id.index()))
                     .and_then(|raw| raw.type_parameters())
                     .map(<[_]>::to_vec)
                 {
@@ -501,8 +510,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 && let ModuleInfoKind::Js(js_info) = module.kind(self.db)
                 && js_info.infer_types
                 && let Some(parameters) = js_info
-                    .raw_types
-                    .get(type_id.index())
+                    .raw_type(biome_js_type_info::TypeId::new(type_id.index()))
                     .and_then(|raw| raw.type_parameters())
                     .and_then(|parameters| {
                         parameters

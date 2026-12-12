@@ -9,6 +9,8 @@ use biome_js_type_info::interned_types::{
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
+pub(crate) use lookup::MemberSelection;
+
 mod expressions;
 mod flow;
 mod flow_expressions;
@@ -28,7 +30,7 @@ pub(in crate::db) use imports::{
 };
 pub(in crate::db) use lookup::{
     apply_substitutions_to_root_body, find_member_type_on_demand, find_value_member_type_on_demand,
-    resolve_local_type_on_demand, substitutions_for_instance,
+    resolve_local_type_on_demand, resolve_local_with, substitutions_for_instance,
 };
 pub(in crate::db) use promise_classification::{
     PromiseClassification, classify_expression_array_promise, classify_expression_function_return,

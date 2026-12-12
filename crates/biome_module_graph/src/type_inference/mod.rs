@@ -22,11 +22,13 @@ pub use request::{
     execute_type_inference_request,
 };
 pub use requests::{
-    ArrayOfPromisesClassificationRequest, CallableMemberRequest, ExpectedCallArgumentTypeRequest,
-    ExpectedConstructorArgumentTypeRequest, FunctionReturnTypeRequest, MemberReturnTypeRequest,
-    NormalizedBindingTypeRequest, NormalizedExpressionTypeRequest, PromiseClassificationRequest,
-    PromiseReturningFunctionClassificationRequest, ThenableClassificationRequest,
-    TypeInferenceArgument, TypeInferenceSource,
+    ArrayOfPromisesClassificationRequest, CallableMemberRequest, Declaration,
+    ExpectedCallArgumentTypeRequest, ExpectedConstructorArgumentTypeRequest,
+    FunctionReturnTypeRequest, MemberReturnTypeRequest, NormalizedBindingTypeRequest,
+    NormalizedExpressionTypeRequest, PromiseClassificationRequest,
+    PromiseReturningFunctionClassificationRequest, Property, SemanticType, SemanticTypeRequest,
+    Symbol, SymbolRequest, ThenableClassificationRequest, TypeInferenceArgument,
+    TypeInferenceSource,
 };
 
 pub(crate) use request::Sealed;

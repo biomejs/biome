@@ -8,6 +8,7 @@ use rustc_hash::FxHasher;
 
 use biome_js_semantic::ScopeId;
 use biome_js_syntax::{AnyJsExpression, JsSyntaxNode};
+use biome_rowan::TextRange;
 
 use crate::{
     RawTypeId, TypeData, TypeId, TypeReference, Union, globals::GLOBAL_UNDEFINED_ID,
@@ -48,6 +49,11 @@ impl TypeStore {
         self.types.len()
     }
 
+    /// Number of interned shapes, excluding declaration references.
+    pub fn structural_len(&self) -> usize {
+        self.table.len()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.types.is_empty()
     }
@@ -63,6 +69,16 @@ impl TypeStore {
 
     pub fn get_by_id(&self, id: TypeId) -> &TypeData {
         self.types.get(id.index()).unwrap_or(&UNKNOWN_DATA)
+    }
+
+    /// Allocates a distinct local handle for another declaration of the same shape.
+    /// The payload stays interned and subsequent structural lookups still return
+    /// the canonical ID.
+    pub fn insert_declaration_reference(&mut self, canonical: TypeId) -> TypeId {
+        let id = TypeId::new(self.types.len());
+        self.types
+            .push(TypeData::reference(RawTypeId::Local(canonical)));
+        id
     }
 
     /// Inserts the given `data` if it is not registered yet.
@@ -104,6 +120,18 @@ fn hash_data(data: &TypeData) -> u64 {
 pub trait RawTypeCollector {
     /// Returns the node's lexical scope, or `None` for collectors without a semantic model.
     fn scope_for_node(&self, _node: &JsSyntaxNode) -> Option<ScopeId> {
+        None
+    }
+
+    /// Preserves the source of an object shape when the collector supports
+    /// declaration navigation. Other collectors keep the structural value.
+    fn object_type(&mut self, data: TypeData, _range: TextRange) -> TypeData {
+        data
+    }
+
+    /// The object body and source for a declaration reference. Shape-changing
+    /// operations such as const assertions need the body before interning.
+    fn object_declaration(&self, _reference: &TypeReference) -> Option<(&TypeData, TextRange)> {
         None
     }
 

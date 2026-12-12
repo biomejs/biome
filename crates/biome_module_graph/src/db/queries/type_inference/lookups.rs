@@ -7,13 +7,16 @@
 
 use super::{
     BindingTypeInput, BindingTypeWithImportBudgetInput, ExpressionTypeInput, FlowSubjectRootInput,
-    FlowSubjectTypeInput, LocalTypeInput, LocalTypeWithImportBudgetInput,
+    FlowSubjectTypeInput, LocalTypeInput, LocalTypeWithImportBudgetInput, PropertyInput,
+    TypeSubstitutionInput, substitute_types,
 };
 use crate::ModuleDb;
 use crate::db::type_inference::{
-    ImportResolution, ResolutionCtx, find_member_type_on_demand as find_member_type_impl,
+    ImportResolution, MemberSelection, ResolutionCtx,
+    find_member_type_on_demand as find_member_type_impl,
     find_value_member_type_on_demand as find_value_member_type_impl, flow_binding_baseline,
     flow_expression_type, flow_subject_states, flow_subject_type, resolve_local_type_on_demand,
+    resolve_local_with, substitutions_for_instance,
 };
 use crate::js_module_info::flow::FlowNodeId;
 use crate::module_graph::ModuleInfoKind;
@@ -21,6 +24,8 @@ use crate::type_inference::profiling::{
     TypeInferenceProfileOrigin, TypeInferenceQueryKind, execute_query,
 };
 use biome_js_type_info::{InferredType, TypeId, interned_types::TypeData as InferredTypeData};
+
+pub(crate) type SemanticLookup<'db> = (InferredTypeData<'db>, Option<TypeSubstitutionInput<'db>>);
 
 // #region LOOKUP QUERIES
 
@@ -47,21 +52,22 @@ pub fn infer_expression_type<'db>(
         TypeInferenceQueryKind::Lookups,
         TypeInferenceProfileOrigin::exact(module, expression),
         "infer_expression_type",
-        || {
-            let ModuleInfoKind::Js(js_info) = module.kind(db) else {
-                return None;
-            };
-            if !js_info.infer_types {
-                return None;
-            }
+        || infer_expression_type_impl(db, input, false).map(|(ty, _)| ty),
+    )
+}
 
-            let reference = js_info.raw_expressions.get(&expression)?;
-            if let Some(ty) = infer_flow_expression_type(db, input) {
-                return Some(ty);
-            }
-            let mut ctx = ResolutionCtx::new(db, module, js_info, ImportResolution::on_demand());
-            Some(ctx.resolve(reference))
-        },
+/// Resolves an expression while retaining handles for declared receivers.
+/// Structural consumers never populate this cache.
+#[salsa::tracked(returns(copy), cycle_result=semantic_expression_cycle_result)]
+pub(crate) fn infer_semantic_expression_type<'db>(
+    db: &'db dyn ModuleDb,
+    input: ExpressionTypeInput<'db>,
+) -> Option<SemanticLookup<'db>> {
+    execute_query(
+        TypeInferenceQueryKind::Lookups,
+        TypeInferenceProfileOrigin::exact(input.module(db), input.expression(db)),
+        "infer_semantic_expression_type",
+        || infer_expression_type_impl(db, input, true),
     )
 }
 
@@ -236,7 +242,10 @@ pub fn infer_binding_type<'db>(
         TypeInferenceQueryKind::Lookups,
         TypeInferenceProfileOrigin::exact(module, range),
         "infer_binding_type",
-        || infer_binding_type_impl(db, input, ImportResolution::on_demand()),
+        || {
+            infer_binding_type_impl(db, input, ImportResolution::on_demand(), false)
+                .map(|(ty, _)| ty)
+        },
     )
 }
 
@@ -263,7 +272,7 @@ pub fn infer_local_type<'db>(
         TypeInferenceQueryKind::Lookups,
         TypeInferenceProfileOrigin::document(module),
         "infer_local_type",
-        || infer_local_type_impl(db, input, ImportResolution::on_demand()),
+        || infer_local_type_impl(db, input, ImportResolution::on_demand(), false),
     )
 }
 
@@ -278,7 +287,10 @@ pub(crate) fn infer_binding_type_with_import_budget<'db>(
         TypeInferenceQueryKind::Lookups,
         TypeInferenceProfileOrigin::exact(lookup.module(db), lookup.range(db)),
         "infer_binding_type_with_import_budget",
-        || infer_binding_type_impl(db, lookup, ImportResolution::OnDemand { remaining }),
+        || {
+            infer_binding_type_impl(db, lookup, ImportResolution::OnDemand { remaining }, false)
+                .map(|(ty, _)| ty)
+        },
     )
 }
 
@@ -293,15 +305,99 @@ pub(crate) fn infer_local_type_with_import_budget<'db>(
         TypeInferenceQueryKind::Lookups,
         TypeInferenceProfileOrigin::document(lookup.module(db)),
         "infer_local_type_with_import_budget",
-        || infer_local_type_impl(db, lookup, ImportResolution::OnDemand { remaining }),
+        || infer_local_type_impl(db, lookup, ImportResolution::OnDemand { remaining }, false),
     )
+}
+
+/// Resolves a declaration body without discarding nested source handles.
+#[salsa::tracked(returns(copy), cycle_result=infer_local_type_cycle_result)]
+pub(crate) fn infer_semantic_local_type<'db>(
+    db: &'db dyn ModuleDb,
+    input: LocalTypeInput<'db>,
+) -> Option<InferredTypeData<'db>> {
+    execute_query(
+        TypeInferenceQueryKind::Lookups,
+        TypeInferenceProfileOrigin::document(input.module(db)),
+        "infer_semantic_local_type",
+        || infer_local_type_impl(db, input, ImportResolution::on_demand(), true),
+    )
+}
+
+/// Carries the import depth budget across source-preserving binding lookups.
+#[salsa::tracked(returns(copy), cycle_result=semantic_binding_cycle_result)]
+pub(crate) fn infer_semantic_import_type<'db>(
+    db: &'db dyn ModuleDb,
+    input: BindingTypeWithImportBudgetInput<'db>,
+) -> Option<SemanticLookup<'db>> {
+    let lookup = input.lookup(db);
+    let remaining = input.remaining(db);
+    execute_query(
+        TypeInferenceQueryKind::Lookups,
+        TypeInferenceProfileOrigin::exact(lookup.module(db), lookup.range(db)),
+        "infer_semantic_import_type",
+        || infer_binding_type_impl(db, lookup, ImportResolution::OnDemand { remaining }, true),
+    )
+}
+
+/// Selects the instantiated property type and its source candidates together.
+/// Missing properties return `None`. An unsupported or unevaluated branch
+/// marks the selection incomplete even when other branches supply a type.
+/// No syntax tree or symbol handle is stored in the query result.
+#[salsa::tracked]
+pub(crate) fn select_property<'db>(
+    db: &'db dyn ModuleDb,
+    input: PropertyInput<'db>,
+) -> Option<(InferredTypeData<'db>, MemberSelection<'db>)> {
+    let module = input.module(db);
+    execute_query(
+        TypeInferenceQueryKind::Lookups,
+        TypeInferenceProfileOrigin::document(module),
+        "select_property",
+        || {
+            let info = module.kind(db).as_js_module_info()?;
+            let mut ctx = ResolutionCtx::new(db, module, info, ImportResolution::on_demand());
+            ctx.retain_declarations = true;
+            let mut selection = MemberSelection {
+                inherited: input.captured(db),
+                ..Default::default()
+            };
+            let ty =
+                ctx.resolve_member(input.receiver(db), input.name(db), Some(&mut selection))?;
+            Some((ty, selection))
+        },
+    )
+}
+
+fn infer_expression_type_impl<'db>(
+    db: &'db dyn ModuleDb,
+    input: ExpressionTypeInput<'db>,
+    retain_declarations: bool,
+) -> Option<SemanticLookup<'db>> {
+    let module = input.module(db);
+    let expression = input.expression(db);
+    let ModuleInfoKind::Js(js_info) = module.kind(db) else {
+        return None;
+    };
+    if !js_info.infer_types {
+        return None;
+    }
+
+    let reference = js_info.raw_expressions.get(&expression)?;
+    if let Some(ty) = infer_flow_expression_type(db, input) {
+        return Some((ty, None));
+    }
+    let mut ctx = ResolutionCtx::new(db, module, js_info, ImportResolution::on_demand());
+    ctx.retain_declarations = retain_declarations;
+    let ty = ctx.resolve(reference);
+    Some((ty, ctx.expression_capture(reference)))
 }
 
 fn infer_binding_type_impl<'db>(
     db: &'db dyn ModuleDb,
     input: BindingTypeInput<'db>,
     import_resolution: ImportResolution<'_>,
-) -> Option<InferredTypeData<'db>> {
+    retain_declarations: bool,
+) -> Option<SemanticLookup<'db>> {
     let module = input.module(db);
     let range = input.range(db);
     let ModuleInfoKind::Js(js_info) = module.kind(db) else {
@@ -313,21 +409,23 @@ fn infer_binding_type_impl<'db>(
 
     let reference = js_info.raw_binding_types.get(&range)?.clone();
     let mut ctx = ResolutionCtx::new(db, module, js_info, import_resolution);
+    ctx.retain_declarations = retain_declarations;
     let ty = ctx.resolve(&reference);
     // Build a declaration graph only when the selected lookup crosses an
     // import cycle. Local and acyclic lookups stay on the ordinary tracked
     // query path.
-    Some(if ctx.encountered_inference_cycle() {
-        ctx.resolve_root_binding(range)
+    if ctx.encountered_inference_cycle() {
+        Some((ctx.resolve_root_binding(range), None))
     } else {
-        ty
-    })
+        Some((ty, ctx.expression_capture(&reference)))
+    }
 }
 
 fn infer_local_type_impl<'db>(
     db: &'db dyn ModuleDb,
     input: LocalTypeInput<'db>,
     import_resolution: ImportResolution<'_>,
+    retain_declarations: bool,
 ) -> Option<InferredTypeData<'db>> {
     let module = input.module(db);
     let ModuleInfoKind::Js(js_info) = module.kind(db) else {
@@ -340,6 +438,7 @@ fn infer_local_type_impl<'db>(
 
     let type_id = TypeId::new(type_id.index());
     let mut ctx = ResolutionCtx::new(db, module, js_info, import_resolution);
+    ctx.retain_declarations = retain_declarations;
     let ty = ctx.resolve_raw_type_id(type_id);
     // The initial pass preserves the cheaper lookup path. A cycle activates a
     // root retry that can distinguish an import cycle from a dependency cycle.
@@ -353,6 +452,22 @@ fn infer_local_type_impl<'db>(
 // #endregion
 
 // #region CYCLE RESULTS
+
+fn semantic_binding_cycle_result<'db>(
+    _db: &'db dyn ModuleDb,
+    _id: salsa::Id,
+    _input: BindingTypeWithImportBudgetInput<'db>,
+) -> Option<SemanticLookup<'db>> {
+    Some((InferredTypeData::Unknown, None))
+}
+
+fn semantic_expression_cycle_result<'db>(
+    _db: &'db dyn ModuleDb,
+    _id: salsa::Id,
+    _input: ExpressionTypeInput<'db>,
+) -> Option<SemanticLookup<'db>> {
+    Some((InferredTypeData::Unknown, None))
+}
 
 fn infer_expression_type_cycle_result<'db>(
     _db: &'db dyn ModuleDb,
@@ -495,6 +610,43 @@ pub fn find_value_member_type<'db>(
     name: &str,
 ) -> Option<InferredTypeData<'db>> {
     find_value_member_type_impl(db, ty, name)
+}
+
+/// Follows the same unique callable path as [resolve_callable_type], retaining
+/// local handles and the type arguments supplied by callable interfaces.
+pub(crate) fn semantic_return_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+    captured: Option<TypeSubstitutionInput<'db>>,
+) -> Option<SemanticLookup<'db>> {
+    let mut substitutions = captured.map_or_default(|input| input.substitutions(db).to_vec());
+    let callable = InferredType::new(db, ty).callable_type_with(|ty| {
+        let ty = resolve_local_with(db, ty, infer_semantic_local_type).expand_structural_global(db);
+        if let InferredTypeData::InstanceOf(instance) = ty {
+            let target = resolve_local_with(db, instance.ty(db), infer_semantic_local_type);
+            substitutions = substitutions_for_instance(
+                db,
+                target,
+                instance.type_parameters(db),
+                &substitutions,
+            );
+        }
+        ty
+    })?;
+    let function = callable.callable_function(db)?;
+    let biome_js_type_info::interned_types::ReturnType::Type(result) = function.return_type(db)
+    else {
+        return None;
+    };
+    if substitutions.is_empty() {
+        return Some((*result, None));
+    }
+    let input = TypeSubstitutionInput::new(db, *result, substitutions.into_boxed_slice());
+    let result = substitute_types(db, input);
+    Some((
+        result,
+        matches!(result, InferredTypeData::Local(_)).then_some(input),
+    ))
 }
 
 /// Resolves only the wrappers needed to reach one unambiguous callable type.

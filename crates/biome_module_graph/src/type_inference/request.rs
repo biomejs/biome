@@ -135,11 +135,12 @@ pub trait TypeInferenceRequest<'db>: private::Sealed + TypeInferenceRequestMetad
 /// Database available to every operation in one inference request.
 pub struct TypeInferenceRequestContext<'db> {
     db: &'db dyn ModuleDb,
+    pub(crate) caller: TypeInferenceCaller,
 }
 
 impl<'db> TypeInferenceRequestContext<'db> {
-    pub(crate) const fn new(db: &'db dyn ModuleDb) -> Self {
-        Self { db }
+    pub(crate) const fn new(db: &'db dyn ModuleDb, caller: TypeInferenceCaller) -> Self {
+        Self { db, caller }
     }
 
     pub(crate) const fn db(&self) -> &'db dyn ModuleDb {
@@ -161,7 +162,7 @@ pub fn execute_type_inference_request<'db, R>(
 where
     R: TypeInferenceRequest<'db>,
 {
-    let context = TypeInferenceRequestContext::new(db);
+    let context = TypeInferenceRequestContext::new(db, caller);
     if !super::profiling::is_recording() {
         return request.execute(&context);
     }
