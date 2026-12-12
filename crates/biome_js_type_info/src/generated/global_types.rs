@@ -806,66 +806,77 @@ pub(crate) mod ids {
         GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 207));
     pub(crate) const GLOBAL_PARAMETER_DECORATOR_ID: RawTypeId =
         RawTypeId::Global(PARAMETER_DECORATOR_ID_GLOBAL_TYPE_ID);
-    pub(crate) const INTL_ID_GLOBAL_TYPE_ID: GlobalTypeId =
+    pub(crate) const URL_ID_GLOBAL_TYPE_ID: GlobalTypeId =
         GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 208));
+    pub(crate) const GLOBAL_URL_ID: RawTypeId = RawTypeId::Global(URL_ID_GLOBAL_TYPE_ID);
+    pub(crate) const URL_SEARCH_PARAMS_ID_GLOBAL_TYPE_ID: GlobalTypeId =
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 209));
+    pub(crate) const GLOBAL_URL_SEARCH_PARAMS_ID: RawTypeId =
+        RawTypeId::Global(URL_SEARCH_PARAMS_ID_GLOBAL_TYPE_ID);
+    pub(crate) const URL_SEARCH_PARAMS_ITERATOR_ID_GLOBAL_TYPE_ID: GlobalTypeId =
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 210));
+    pub(crate) const GLOBAL_URL_SEARCH_PARAMS_ITERATOR_ID: RawTypeId =
+        RawTypeId::Global(URL_SEARCH_PARAMS_ITERATOR_ID_GLOBAL_TYPE_ID);
+    pub(crate) const INTL_ID_GLOBAL_TYPE_ID: GlobalTypeId =
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 211));
     pub(crate) const GLOBAL_INTL_ID: RawTypeId = RawTypeId::Global(INTL_ID_GLOBAL_TYPE_ID);
     pub(crate) const REFLECT_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 209));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 212));
     pub(crate) const GLOBAL_REFLECT_ID: RawTypeId = RawTypeId::Global(REFLECT_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_ITERATOR_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 210));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 213));
     pub(crate) const GLOBAL_SYMBOL_ITERATOR_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_ITERATOR_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_HAS_INSTANCE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 211));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 214));
     pub(crate) const GLOBAL_SYMBOL_HAS_INSTANCE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_HAS_INSTANCE_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_IS_CONCAT_SPREADABLE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 212));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 215));
     pub(crate) const GLOBAL_SYMBOL_IS_CONCAT_SPREADABLE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_IS_CONCAT_SPREADABLE_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_MATCH_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 213));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 216));
     pub(crate) const GLOBAL_SYMBOL_MATCH_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_MATCH_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_REPLACE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 214));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 217));
     pub(crate) const GLOBAL_SYMBOL_REPLACE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_REPLACE_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_SEARCH_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 215));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 218));
     pub(crate) const GLOBAL_SYMBOL_SEARCH_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_SEARCH_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_SPECIES_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 216));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 219));
     pub(crate) const GLOBAL_SYMBOL_SPECIES_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_SPECIES_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_SPLIT_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 217));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 220));
     pub(crate) const GLOBAL_SYMBOL_SPLIT_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_SPLIT_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_TO_PRIMITIVE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 218));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 221));
     pub(crate) const GLOBAL_SYMBOL_TO_PRIMITIVE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_TO_PRIMITIVE_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_TO_STRING_TAG_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 219));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 222));
     pub(crate) const GLOBAL_SYMBOL_TO_STRING_TAG_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_TO_STRING_TAG_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_UNSCOPABLES_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 220));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 223));
     pub(crate) const GLOBAL_SYMBOL_UNSCOPABLES_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_UNSCOPABLES_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_ASYNC_ITERATOR_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 221));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 224));
     pub(crate) const GLOBAL_SYMBOL_ASYNC_ITERATOR_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_ASYNC_ITERATOR_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_DISPOSE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 222));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 225));
     pub(crate) const GLOBAL_SYMBOL_DISPOSE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_DISPOSE_ID_GLOBAL_TYPE_ID);
     pub(crate) const SYMBOL_ASYNC_DISPOSE_ID_GLOBAL_TYPE_ID: GlobalTypeId =
-        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 223));
+        GlobalTypeId::new(TypeId::new(FIRST_GENERATED_ID + 226));
     pub(crate) const GLOBAL_SYMBOL_ASYNC_DISPOSE_ID: RawTypeId =
         RawTypeId::Global(SYMBOL_ASYNC_DISPOSE_ID_GLOBAL_TYPE_ID);
 }
@@ -1080,6 +1091,9 @@ pub(crate) const GENERATED_GLOBAL_NAMES: &[&str] = &[
     "PropertyDecorator",
     "MethodDecorator",
     "ParameterDecorator",
+    "URL",
+    "URLSearchParams",
+    "URLSearchParamsIterator",
     "Intl",
     "Reflect",
     "Symbol.iterator",
@@ -1498,6 +1512,12 @@ pub(crate) const TYPE_GLOBALS: &[(&str, crate::globals::GlobalTypeId)] = &[
         "URIErrorConstructor",
         ids::URI_ERROR_CONSTRUCTOR_ID_GLOBAL_TYPE_ID,
     ),
+    ("URL", ids::URL_ID_GLOBAL_TYPE_ID),
+    ("URLSearchParams", ids::URL_SEARCH_PARAMS_ID_GLOBAL_TYPE_ID),
+    (
+        "URLSearchParamsIterator",
+        ids::URL_SEARCH_PARAMS_ITERATOR_ID_GLOBAL_TYPE_ID,
+    ),
     ("Uint16Array", ids::UINT16_ARRAY_ID_GLOBAL_TYPE_ID),
     (
         "Uint16ArrayConstructor",
@@ -1659,6 +1679,8 @@ pub(crate) const VALUE_GLOBALS: &[(&str, crate::globals::GlobalTypeId)] = &[
     ("SyntaxError", ids::SYNTAX_ERROR_ID_GLOBAL_TYPE_ID),
     ("TypeError", ids::TYPE_ERROR_ID_GLOBAL_TYPE_ID),
     ("URIError", ids::URI_ERROR_ID_GLOBAL_TYPE_ID),
+    ("URL", ids::URL_ID_GLOBAL_TYPE_ID),
+    ("URLSearchParams", ids::URL_SEARCH_PARAMS_ID_GLOBAL_TYPE_ID),
     ("Uint16Array", ids::UINT16_ARRAY_ID_GLOBAL_TYPE_ID),
     ("Uint32Array", ids::UINT32_ARRAY_ID_GLOBAL_TYPE_ID),
     ("Uint8Array", ids::UINT8_ARRAY_ID_GLOBAL_TYPE_ID),
@@ -1688,7 +1710,7 @@ pub(crate) const VALUE_GLOBALS: &[(&str, crate::globals::GlobalTypeId)] = &[
 ];
 
 /// Builds each generated global's type data, in ID order after the manifest.
-pub(crate) static GENERATED_GLOBAL_BUILDERS: [fn() -> crate::TypeData; 224] = [
+pub(crate) static GENERATED_GLOBAL_BUILDERS: [fn() -> crate::TypeData; 227] = [
     global_na_n,
     global_infinity,
     global_eval,
@@ -1897,6 +1919,9 @@ pub(crate) static GENERATED_GLOBAL_BUILDERS: [fn() -> crate::TypeData; 224] = [
     global_property_decorator,
     global_method_decorator,
     global_parameter_decorator,
+    global_url,
+    global_url_search_params,
+    global_url_search_params_iterator,
     global_intl,
     global_reflect,
     global_symbol_iterator,
@@ -9930,6 +9955,193 @@ fn global_method_decorator() -> crate::TypeData {
 }
 fn global_parameter_decorator() -> crate::TypeData {
     crate::TypeData::Reference(crate::RawTypeId::Local(crate::TypeId::new(2)).into())
+}
+fn global_url() -> crate::TypeData {
+    crate::TypeData::Class(Box::new(crate::Class {
+        name: Some(biome_rowan::Text::new_static("URL")),
+        type_parameters: Box::default(),
+        extends: None,
+        implements: Box::default(),
+        members: Box::new([
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("hash")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("host")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("hostname")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("href")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("toString")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(0)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("origin")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("password")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("pathname")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("port")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("protocol")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("search")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("searchParams")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(1)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("username")),
+                ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("toJSON")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(2)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
+                    "prototype",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(3)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Constructor,
+                ty: crate::RawTypeId::Local(crate::TypeId::new(5)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("canParse")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(6)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
+                    "createObjectURL",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(8)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("parse")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(10)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
+                    "revokeObjectURL",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(11)).into(),
+            },
+        ]),
+    }))
+}
+fn global_url_search_params() -> crate::TypeData {
+    crate::TypeData::Class(Box::new(crate::Class {
+        name: Some(biome_rowan::Text::new_static("URLSearchParams")),
+        type_parameters: Box::default(),
+        extends: None,
+        implements: Box::default(),
+        members: Box::new([
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("size")),
+                ty: crate::globals::GLOBAL_NUMBER_KEYWORD_ID.into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("append")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(0)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("delete")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(1)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("get")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(3)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("getAll")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(5)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("has")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(6)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("set")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(7)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("sort")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(8)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("toString")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(9)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("forEach")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(12)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::ComputedValue(
+                    crate::globals::GLOBAL_SYMBOL_ITERATOR_ID.into(),
+                ),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(15)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("entries")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(16)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("keys")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(18)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("values")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(19)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
+                    "prototype",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(10)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Constructor,
+                ty: crate::RawTypeId::Local(crate::TypeId::new(23)).into(),
+            },
+        ]),
+    }))
+}
+fn global_url_search_params_iterator() -> crate::TypeData {
+    crate::TypeData::Interface(Box::new(crate::Interface {
+        name: biome_rowan::Text::new_static("URLSearchParamsIterator"),
+        type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(0)).into()]),
+        extends: Box::new([crate::RawTypeId::Local(crate::TypeId::new(4)).into()]),
+        members: Box::new([crate::TypeMember {
+            kind: crate::TypeMemberKind::ComputedValue(
+                crate::globals::GLOBAL_SYMBOL_ITERATOR_ID.into(),
+            ),
+            ty: crate::RawTypeId::Local(crate::TypeId::new(2)).into(),
+        }]),
+    }))
 }
 fn global_intl() -> crate::TypeData {
     crate::TypeData::from(crate::Object {
@@ -42279,6 +42491,467 @@ static PARAMETER_DECORATOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 3]
             })),
         ]
     });
+static URL_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 12]> =
+    std::sync::LazyLock::new(|| {
+        [
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("toString")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_SEARCH_PARAMS_ID.into(),
+                type_parameters: Box::default(),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("toJSON")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_ID.into(),
+                type_parameters: Box::default(),
+            }),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                crate::RawTypeId::Local(crate::TypeId::new(3)).into(),
+            ])))),
+            crate::TypeData::Constructor(Box::new(crate::Constructor {
+                type_parameters: Box::default(),
+                parameters: Box::new([
+                    crate::ConstructorParameter {
+                        parameter: crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                            name: biome_rowan::Text::new_static("url"),
+                            ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                            is_optional: false,
+                            is_rest: false,
+                        }),
+                        accessibility: None,
+                    },
+                    crate::ConstructorParameter {
+                        parameter: crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                            name: biome_rowan::Text::new_static("base"),
+                            ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                            is_optional: true,
+                            is_rest: false,
+                        }),
+                        accessibility: None,
+                    },
+                ]),
+                return_type: Some(crate::RawTypeId::Local(crate::TypeId::new(3)).into()),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("canParse")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("url"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("base"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_BOOLEAN_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::globals::GLOBAL_UNKNOWN_ID.into(),
+                crate::globals::GLOBAL_UNKNOWN_ID.into(),
+            ])))),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("createObjectURL")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("obj"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(7)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::RawTypeId::Local(crate::TypeId::new(3)).into(),
+                crate::globals::GLOBAL_NULL_KEYWORD_ID.into(),
+            ])))),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("parse")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("url"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("base"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(9)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("revokeObjectURL")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("url"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+        ]
+    });
+static URL_SEARCH_PARAMS_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 24]> =
+    std::sync::LazyLock::new(|| {
+        [
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("append")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("value"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("delete")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("value"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                crate::globals::GLOBAL_NULL_KEYWORD_ID.into(),
+            ])))),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("get")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(2)).into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::globals::GLOBAL_STRING_KEYWORD_ID.into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("getAll")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(4)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("has")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("value"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_BOOLEAN_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("set")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("name"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("value"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("sort")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("toString")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_SEARCH_PARAMS_ID.into(),
+                type_parameters: Box::default(),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: None,
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("value"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("key"),
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("parent"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(10)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("forEach")),
+                parameters: Box::new([
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("callbackfn"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(11)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    }),
+                    crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("thisArg"),
+                        ty: crate::globals::GLOBAL_ANY_KEYWORD_ID.into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                ]),
+                return_type: crate::ReturnType::Type(crate::globals::GLOBAL_VOID_ID.into()),
+            })),
+            crate::TypeData::from(crate::Tuple {
+                elements: Box::new([
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                ]),
+                is_inferred_array: false,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_SEARCH_PARAMS_ITERATOR_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(13)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("[Symbol.iterator]")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(14)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("entries")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(14)).into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_SEARCH_PARAMS_ITERATOR_ID.into(),
+                type_parameters: Box::new([crate::globals::GLOBAL_STRING_KEYWORD_ID.into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("keys")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(17)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("values")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(17)).into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(4)).into()]),
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_RECORD_ID.into(),
+                type_parameters: Box::new([
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                    crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                ]),
+            }),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::RawTypeId::Local(crate::TypeId::new(20)).into(),
+                crate::RawTypeId::Local(crate::TypeId::new(21)).into(),
+                crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                crate::RawTypeId::Local(crate::TypeId::new(10)).into(),
+            ])))),
+            crate::TypeData::Constructor(Box::new(crate::Constructor {
+                type_parameters: Box::default(),
+                parameters: Box::new([crate::ConstructorParameter {
+                    parameter: crate::FunctionParameter::Named(crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("init"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(22)).into(),
+                        is_optional: true,
+                        is_rest: false,
+                    }),
+                    accessibility: None,
+                }]),
+                return_type: Some(crate::RawTypeId::Local(crate::TypeId::new(10)).into()),
+            })),
+        ]
+    });
+static URL_SEARCH_PARAMS_ITERATOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 5]> =
+    std::sync::LazyLock::new(|| {
+        [
+            crate::TypeData::from(crate::GenericTypeParameter {
+                is_const: false,
+                name: biome_rowan::Text::new_static("T"),
+                constraint: crate::TypeReference::unknown(),
+                default: crate::TypeReference::unknown(),
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_URL_SEARCH_PARAMS_ITERATOR_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(0)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("[Symbol.iterator]")),
+                parameters: Box::new([]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(1)).into(),
+                ),
+            })),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_BUILTIN_ITERATOR_RETURN_ID.into(),
+                type_parameters: Box::default(),
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ITERATOR_OBJECT_ID.into(),
+                type_parameters: Box::new([
+                    crate::RawTypeId::Local(crate::TypeId::new(0)).into(),
+                    crate::RawTypeId::Local(crate::TypeId::new(3)).into(),
+                    crate::globals::GLOBAL_UNKNOWN_KEYWORD_ID.into(),
+                ]),
+            }),
+        ]
+    });
 
 /// Supporting types in dependency order, indexed relative to their owning global.
 pub(crate) fn generated_local_types(
@@ -42516,6 +43189,11 @@ pub(crate) fn generated_local_types(
         ids::PROPERTY_DECORATOR_ID_GLOBAL_TYPE_ID => &*PROPERTY_DECORATOR_LOCAL_TYPES,
         ids::METHOD_DECORATOR_ID_GLOBAL_TYPE_ID => &*METHOD_DECORATOR_LOCAL_TYPES,
         ids::PARAMETER_DECORATOR_ID_GLOBAL_TYPE_ID => &*PARAMETER_DECORATOR_LOCAL_TYPES,
+        ids::URL_ID_GLOBAL_TYPE_ID => &*URL_LOCAL_TYPES,
+        ids::URL_SEARCH_PARAMS_ID_GLOBAL_TYPE_ID => &*URL_SEARCH_PARAMS_LOCAL_TYPES,
+        ids::URL_SEARCH_PARAMS_ITERATOR_ID_GLOBAL_TYPE_ID => {
+            &*URL_SEARCH_PARAMS_ITERATOR_LOCAL_TYPES
+        }
         _ => &[],
     }
 }

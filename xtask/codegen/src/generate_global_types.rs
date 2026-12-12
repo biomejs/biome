@@ -4,6 +4,8 @@
 use anyhow::bail;
 use std::path::Path;
 
+use self::collect::ScopePath;
+
 pub mod collect;
 mod emit;
 pub use emit::render_global_types;
@@ -15,6 +17,8 @@ pub const DEFAULT_TYPESCRIPT_TAG: &str = "v6.0.3";
 
 /// Commit SHA pinned alongside [`DEFAULT_TYPESCRIPT_TAG`].
 pub const DEFAULT_TYPESCRIPT_SHA: &str = "050880ce59e30b356b686bd3144efe24f875ebc8";
+
+const DOM_LIBRARY_PATH: &str = "lib/lib.dom.d.ts";
 
 /// A pinned TypeScript release: git tag + commit SHA.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -64,7 +68,13 @@ pub fn run_with_workspace_root(
 ) -> anyhow::Result<()> {
     let checkout = source::acquire(pin, opts)?;
     let libs = source::parse_lib_entries(&checkout)?;
-    let source_files = source::discover(&checkout, &libs, source::PROFILE_ROOTS)?;
+    let mut source_files = source::discover(&checkout, &libs, source::PROFILE_ROOTS)?;
+    if !source_files
+        .iter()
+        .any(|source| source.repo_relative == DOM_LIBRARY_PATH)
+    {
+        source_files.push(source::read_declaration_file(&checkout, DOM_LIBRARY_PATH)?);
+    }
     let records = collect_discovered_sources(&source_files)?;
     let manifest = manifest::build_global_manifest(records);
     let lowered = lower::lower_global_types(&manifest, &source_files)?;
@@ -129,7 +139,18 @@ fn collect_discovered_sources(
                 )
             })
         }));
-        records.extend(output.records);
+        if source_file.repo_relative == DOM_LIBRARY_PATH {
+            // The DOM library contributes only the declarations for the URL API.
+            records.extend(output.records.into_iter().filter(|record| {
+                record.scope == ScopePath::Global
+                    && matches!(
+                        record.declared_name.text(),
+                        "URL" | "URLSearchParams" | "URLSearchParamsIterator"
+                    )
+            }));
+        } else {
+            records.extend(output.records);
+        }
     }
 
     if !fatal_diagnostics.is_empty() {

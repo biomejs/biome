@@ -1,0 +1,14 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validUrlPathname.ts
+---
+# Input
+```ts
+// should not generate diagnostics
+export const matchAllPaths = (url: URL) => url.pathname.match(/a/g);
+
+export function matchCustomPath(url: { pathname: { match(pattern: RegExp): number } }) {
+	return url.pathname.match(/a/);
+}
+
+```

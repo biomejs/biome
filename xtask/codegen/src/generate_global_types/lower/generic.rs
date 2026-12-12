@@ -13,7 +13,7 @@ use biome_js_syntax::{
     TsReferenceType, TsTypeAliasDeclaration, TsTypeofType,
 };
 
-use super::ids::{GlobalIds, GlobalSlot, GlobalSlotKind, join_path, scope_for};
+use super::ids::{ClassConstructor, GlobalIds, GlobalSlot, GlobalSlotKind, join_path, scope_for};
 use super::*;
 
 /// A part of a declaration lowered to `unknown`.
@@ -262,9 +262,8 @@ impl<'l, 'a> GlobalBuilder<'l, 'a> {
         })
     }
 
-    /// Lowers `interface X` as instance members and `interface C` behind
-    /// `declare var X: C` as static members and signatures.
-    fn lower_class(&mut self, constructor: &Text) -> Result<LoweredClass> {
+    /// Lowers the instance interface and the constructor value as one class.
+    fn lower_class(&mut self, constructor: &ClassConstructor) -> Result<LoweredClass> {
         let group = self.own_group()?;
         let interfaces = records_of_kind(group, |kind| kind == &DeclarationKind::Interface);
         let mut class = LoweredClass {
@@ -292,24 +291,34 @@ impl<'l, 'a> GlobalBuilder<'l, 'a> {
         }
         class.type_parameters = parts.type_parameters;
         class.implements = implements.into_boxed_slice();
-        let members = parts.list;
+        let mut members = parts.list;
         // Class type parameters are not in scope for static members.
         self.parameters.pop();
 
-        let constructor_interfaces = self.group(constructor.text()).map_or_default(|group| {
-            records_of_kind(group, |kind| kind == &DeclarationKind::Interface)
-        });
-        if constructor_interfaces.is_empty() {
-            self.gap(format!("missing constructor interface {constructor}"));
+        match constructor {
+            ClassConstructor::Named(name) => {
+                let constructor_interfaces = self.group(name.text()).map_or_default(|group| {
+                    records_of_kind(group, |kind| kind == &DeclarationKind::Interface)
+                });
+                if constructor_interfaces.is_empty() {
+                    self.gap(format!("missing constructor interface {name}"));
+                }
+                let parts = self.collect_interface(&constructor_interfaces, members, true)?;
+                if !parts.bases.is_empty() {
+                    self.gap(format!(
+                        "static members inherited by {name} are not lowered"
+                    ));
+                }
+                members = parts.list;
+                self.parameters.pop();
+            }
+            ClassConstructor::Inline(object) => {
+                for member in object.members() {
+                    self.lower_member(member, &mut members, true);
+                }
+            }
         }
-        let parts = self.collect_interface(&constructor_interfaces, members, true)?;
-        if !parts.bases.is_empty() {
-            self.gap(format!(
-                "static members inherited by {constructor} are not lowered"
-            ));
-        }
-        class.members = self.finish_members(parts.list);
-        self.parameters.pop();
+        class.members = self.finish_members(members);
         Ok(class)
     }
 
