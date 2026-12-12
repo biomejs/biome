@@ -45,6 +45,7 @@ const MAX_PROMISE_UNWRAP_STEPS: usize = 64;
 const MAX_REST_MEMBER_STEPS: usize = 1024;
 const MAX_AWAIT_EXPRESSION_STEPS: usize = 1024;
 const MAX_CALL_CALLEE_STEPS: usize = 64;
+const MAX_CALL_CALLEE_VARIANT_STEPS: usize = 1024;
 const MAX_ELEMENT_INDEX_STEPS: usize = 1024;
 const MAX_PROPERTY_KEY_STEPS: usize = 64;
 
@@ -1067,7 +1068,46 @@ impl<'db> ResolutionCtx<'db, '_> {
         infer_call_expression_return_type_from_args(self.db, callee, &args)
     }
 
-    fn resolve_call_callee(&mut self, mut callee: InferredTypeData<'db>) -> InferredTypeData<'db> {
+    /// Resolves a callee to the type that holds its call signatures.
+    ///
+    /// Each variant of a union callee is resolved too. A variant can be a
+    /// reference, such as `Hook` in `Hook | undefined` for `hook?.()`, and an
+    /// unresolved variant contributes no return type to the call. A variant
+    /// can also resolve to a union, such as `Hooks` in `Hooks | undefined`
+    /// with `type Hooks = A | B`, so the members of that union are resolved
+    /// in turn.
+    fn resolve_call_callee(&mut self, callee: InferredTypeData<'db>) -> InferredTypeData<'db> {
+        let callee = self.resolve_call_callee_variant(callee);
+        let InferredTypeData::Union(union) = callee else {
+            return callee;
+        };
+
+        let mut types = Vec::new();
+        let mut seen = FxHashSet::default();
+        let mut pending: Vec<_> = union.types(self.db).iter().rev().copied().collect();
+        for _ in 0..MAX_CALL_CALLEE_VARIANT_STEPS {
+            let Some(ty) = pending.pop() else {
+                break;
+            };
+            let ty = self.resolve_call_callee_variant(ty);
+            if !seen.insert(ty) {
+                continue;
+            }
+            if let InferredTypeData::Union(union) = ty {
+                pending.extend(union.types(self.db).iter().rev().copied());
+            } else {
+                types.push(ty);
+            }
+        }
+        // Variants that the step limit leaves keep their unresolved form.
+        types.extend(pending.into_iter().rev());
+        InferredTypeData::union_from_types(self.db, types)
+    }
+
+    fn resolve_call_callee_variant(
+        &mut self,
+        mut callee: InferredTypeData<'db>,
+    ) -> InferredTypeData<'db> {
         let mut instances = Vec::new();
         let mut resolved = InferredTypeData::Unknown;
         for _ in 0..MAX_CALL_CALLEE_STEPS {
