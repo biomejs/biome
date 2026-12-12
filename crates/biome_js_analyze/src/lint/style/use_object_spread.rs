@@ -1,4 +1,5 @@
 use crate::JsRuleAction;
+use crate::ast_utils::{replace_with_preceding_semicolon, starts_unterminated_statement};
 use crate::services::semantic::Semantic;
 use biome_analyze::{
     FixKind, Rule, RuleAction, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
@@ -7,7 +8,7 @@ use biome_console::markup;
 use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsObjectMember, JsCallArgumentList, JsCallExpression,
-    JsLanguage, JsSyntaxKind, T, global_identifier,
+    JsExpressionStatement, JsLanguage, JsSyntaxKind, T, global_identifier,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
 use biome_rule_options::use_object_spread::UseObjectSpreadOptions;
@@ -172,16 +173,26 @@ impl Rule for UseObjectSpread {
             make::token(T!['}']),
         );
 
-        mutation.replace_node(
-            AnyJsExpression::JsCallExpression(ctx.query().clone()),
-            // Wrap into parens in case we are in a statement expression or arrow function body.
-            // Formatter should be able to remove unnecessary parens.
+        let call = AnyJsExpression::JsCallExpression(ctx.query().clone());
+        // Wrap into parens in case we are in a statement expression or arrow function body.
+        // Formatter should be able to remove unnecessary parens.
+        let replacement =
             AnyJsExpression::JsParenthesizedExpression(make::js_parenthesized_expression(
                 make::token(T!['(']),
-                AnyJsExpression::JsObjectExpression(result_object.clone()),
+                AnyJsExpression::JsObjectExpression(result_object),
                 make::token(T![')']),
-            )),
-        );
+            ));
+
+        if starts_unterminated_statement(&call) {
+            // `foo` followed by `({ ...bar })` on the next line would call `foo`.
+            let statement = call
+                .syntax()
+                .ancestors()
+                .find_map(JsExpressionStatement::cast)?;
+            replace_with_preceding_semicolon(&mut mutation, &statement, &call, replacement)?;
+        } else {
+            mutation.replace_node(call, replacement);
+        }
 
         Some(JsRuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
