@@ -25,7 +25,7 @@ pub fn is_github_action(path: &Utf8Path) -> bool {
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub struct Workflow {
-    pub name: Option<String>,
+    pub name: WorkflowName,
     #[deserializable(rename = "run-name")]
     pub run_name: Option<String>,
     pub on: Option<WorkflowTriggers>,
@@ -36,6 +36,36 @@ pub struct Workflow {
 impl Workflow {
     pub fn from_root(root: &YamlRoot) -> Option<Self> {
         deserialize_from_yaml_ast(root, "").into_deserialized()
+    }
+}
+
+/// The top-level `name` of a workflow.
+///
+/// Unlike `Option<String>`, this tells an empty `name` apart from a missing one: `range` is
+/// `None` when the key is absent, and holds the range of its value otherwise.
+#[derive(Debug, Default)]
+pub struct WorkflowName {
+    pub text: String,
+    pub range: Option<TextRange>,
+}
+
+impl Deserializable for WorkflowName {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        let range = value.range();
+        let text = match Scalar::deserialize(ctx, value, name)? {
+            Scalar::Null => String::new(),
+            Scalar::Bool(value) => value.to_string(),
+            Scalar::Number(value) => value.to_string(),
+            Scalar::String(value) => value,
+        };
+        Some(Self {
+            text,
+            range: Some(range),
+        })
     }
 }
 
@@ -471,7 +501,8 @@ jobs:
 "#,
         );
 
-        assert_eq!(workflow.name.as_deref(), Some("CI"));
+        assert_eq!(workflow.name.text, "CI");
+        assert!(workflow.name.range.is_some());
         assert_eq!(
             workflow.run_name.as_deref(),
             Some("Run by ${{ github.actor }}")
