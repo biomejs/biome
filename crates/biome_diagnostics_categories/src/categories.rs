@@ -304,6 +304,7 @@ define_categories! {
     "lint/nursery/noMisleadingLineBreaks": "https://biomejs.dev/linter/rules/no-misleading-line-breaks",
     "lint/nursery/noMisleadingReturnType": "https://biomejs.dev/linter/rules/no-misleading-return-type",
     "lint/nursery/noMismatchedAccessorTypes": "https://biomejs.dev/linter/rules/no-mismatched-accessor-types",
+    "lint/nursery/noMismatchedArraySpreadFallback": "https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback",
     "lint/nursery/noMismatchedMapKey": "https://biomejs.dev/linter/rules/no-mismatched-map-key",
     "lint/nursery/noMisplacedListElements": "https://biomejs.dev/linter/rules/no-misplaced-list-elements",
     "lint/nursery/noMissingGenericFamilyKeyword": "https://biomejs.dev/linter/rules/no-missing-generic-family-keyword",
