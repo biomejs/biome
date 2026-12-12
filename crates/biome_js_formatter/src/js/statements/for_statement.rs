@@ -2,8 +2,10 @@ use crate::prelude::*;
 use biome_formatter::{CstFormatContext, format_args, write};
 
 use crate::utils::FormatStatementBody;
-use biome_js_syntax::JsForStatement;
-use biome_js_syntax::JsForStatementFields;
+use biome_js_syntax::{
+    AnyJsExpression, AnyJsForInitializer, JsForStatement, JsForStatementFields, JsSyntaxToken,
+};
+use biome_rowan::SyntaxResult;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsForStatement;
@@ -58,6 +60,14 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
 
         let should_insert_space = f.options().delimiter_spacing().value();
 
+        let format_header = FormatForStatementHeader {
+            initializer: initializer.as_ref(),
+            first_semi_token: &first_semi_token,
+            test: test.as_ref(),
+            second_semi_token: &second_semi_token,
+            update: update.as_ref(),
+        };
+
         let format_inner = format_with(|f| {
             write!(
                 f,
@@ -66,15 +76,7 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
                     space(),
                     l_paren_token.format(),
                     group(&soft_block_indent_with_maybe_space(
-                        &format_args![
-                            initializer.format(),
-                            first_semi_token.format(),
-                            soft_line_break_or_space(),
-                            test.format(),
-                            second_semi_token.format(),
-                            soft_line_break_or_space(),
-                            update.format()
-                        ],
+                        &format_header,
                         should_insert_space
                     )),
                     r_paren_token.format(),
@@ -88,6 +90,36 @@ impl FormatNodeRule<JsForStatement> for FormatJsForStatement {
 
     fn fmt_dangling_comments(&self, _: &JsForStatement, _: &mut JsFormatter) -> FormatResult<()> {
         // Formatted inside of `fmt_fields`
+        Ok(())
+    }
+}
+
+/// The clauses between the parentheses of a `for` statement that has at least one clause.
+struct FormatForStatementHeader<'a> {
+    initializer: Option<&'a AnyJsForInitializer>,
+    first_semi_token: &'a SyntaxResult<JsSyntaxToken>,
+    test: Option<&'a AnyJsExpression>,
+    second_semi_token: &'a SyntaxResult<JsSyntaxToken>,
+    update: Option<&'a AnyJsExpression>,
+}
+
+impl Format<JsFormatContext> for FormatForStatementHeader<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        write!(
+            f,
+            [
+                self.initializer.format(),
+                self.first_semi_token.format(),
+                soft_line_break_or_space(),
+                self.test.format(),
+                self.second_semi_token.format(),
+            ]
+        )?;
+
+        if let Some(update) = self.update {
+            write!(f, [soft_line_break_or_space(), update.format()])?;
+        }
+
         Ok(())
     }
 }

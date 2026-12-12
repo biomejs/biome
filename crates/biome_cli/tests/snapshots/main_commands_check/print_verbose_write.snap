@@ -11,7 +11,7 @@ biome check --verbose --write check.js
 ## `check.js`
 
 ```js
-for (; true; );
+for (; true;);
 
 ```
 
@@ -33,7 +33,7 @@ check.js:1:8 lint/correctness/noConstantCondition ━━━━━━━━━━
 
   × This condition always evaluates to the same value.
   
-  > 1 │ for (; true; );
+  > 1 │ for (; true;);
       │        ^^^^
     2 │ 
   

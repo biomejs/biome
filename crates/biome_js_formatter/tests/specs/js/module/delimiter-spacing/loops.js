@@ -157,3 +157,9 @@ for (a of b) {
 		foo();
 	}
 }
+
+// Missing update
+for (let a = 0; a < b;) {}
+
+// Missing test and update
+for (let a = 0;;) {}
