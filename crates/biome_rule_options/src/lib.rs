@@ -578,6 +578,7 @@ pub mod use_array_sort_compare;
 pub mod use_arrow_function;
 pub mod use_as_const_assertion;
 pub mod use_astro_client_only_directive_value;
+pub mod use_async_promise_function;
 pub mod use_at_index;
 pub mod use_atomic_updates;
 pub mod use_await;
