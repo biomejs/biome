@@ -1,0 +1,32 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidHookExpression.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+function factory() {
+	return function useThing() {
+		return 1;
+	};
+}
+
+```
+
+# Diagnostics
+```
+invalidHookExpression.ts:4:18 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define hook useThing inside a function.
+  
+    3 │ function factory() {
+  > 4 │ 	return function useThing() {
+      │ 	                ^^^^^^^^
+    5 │ 		return 1;
+    6 │ 	};
+  
+  i Each call creates a new hook identity, causing React to lose its state across renders. Move it to the module level.
+  
+
+```
