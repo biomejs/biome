@@ -4407,6 +4407,11 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require an explicit, valid method attribute on every \<form> element.
+	 * See https://biomejs.dev/linter/rules/use-form-method
+	 */
+	useFormMethod?: UseFormMethodConfiguration;
+	/**
 	 * Require regular expressions passed to matchAll() to have the g flag.
 	 * See https://biomejs.dev/linter/rules/use-global-regex-in-match-all
 	 */
@@ -7479,6 +7484,8 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseFormMethodConfiguration =
+	RulePlainConfiguration | RuleWithUseFormMethodOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
 	RulePlainConfiguration | RuleWithUseGlobalRegexInMatchAllOptions;
 export type UseGlobalRegexInReplaceAllConfiguration =
@@ -11059,6 +11066,10 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseFormMethodOptions {
+	level: RulePlainConfiguration;
+	options?: UseFormMethodOptions;
+}
 export interface RuleWithUseGlobalRegexInMatchAllOptions {
 	level: RulePlainConfiguration;
 	options?: UseGlobalRegexInMatchAllOptions;
@@ -14452,6 +14463,7 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseFormMethodOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
 /**
@@ -16642,6 +16654,7 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
+	| "lint/nursery/useFormMethod"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
 	| "lint/nursery/useImportRestrictions"

@@ -665,6 +665,7 @@ pub mod use_flat_map;
 pub mod use_flat_math_min_max;
 pub mod use_focusable_interactive;
 pub mod use_for_of;
+pub mod use_form_method;
 pub mod use_fragment_syntax;
 pub mod use_generic_font_names;
 pub mod use_getter_return;

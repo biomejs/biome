@@ -1,0 +1,14 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: valid.astro
+---
+# Input
+```astro
+<!-- should not generate diagnostics -->
+<form method={requestMethod}></form>
+<form method={ "post" }></form>
+<form method=`${requestMethod}`></form>
+<form method=`post`></form>
+<form method={'get' === mode ? 'get' : 'post'}></form>
+
+```

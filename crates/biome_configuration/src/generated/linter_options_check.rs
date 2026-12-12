@@ -3095,6 +3095,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_for_of::UseForOfOptions>(),
     ));
     result.push((
+        "nursery",
+        "useFormMethod",
+        TypeId::of::<biome_rule_options::use_form_method::UseFormMethodOptions>(),
+    ));
+    result.push((
         "style",
         "useFragmentSyntax",
         TypeId::of::<biome_rule_options::use_fragment_syntax::UseFragmentSyntaxOptions>(),
