@@ -1,7 +1,7 @@
 use crate::SuppressionCommentEmitterPayload;
 use biome_rowan::{
-    BatchMutation, Language, SyntaxToken, TextLen, TextRange, TokenAtOffset, TriviaPiece,
-    TriviaPieceKind,
+    BatchMutation, Direction, Language, SyntaxToken, TextLen, TextRange, TokenAtOffset,
+    TriviaPiece, TriviaPieceKind,
 };
 
 pub trait SuppressionAction {
@@ -107,6 +107,78 @@ pub trait SuppressionAction {
         let new_token = SyntaxToken::new_detached(token.kind(), text.as_str(), new_trivia, [])
             .with_trailing_trivia_pieces(token.trailing_trivia().pieces());
         mutation.replace_token_discard_trivia(token, new_token);
+    }
+
+    /// Removes a single-line comment trivia piece associated with an unused
+    /// suppression.
+    ///
+    /// Returns `false` when the comment cannot be found in the syntax tree or
+    /// contains multiple lines.
+    fn remove_unused_suppression(
+        &self,
+        mutation: &mut BatchMutation<Self::Language>,
+        comment_span: TextRange,
+    ) -> bool {
+        self.remove_unused_suppressions(mutation, &[comment_span])
+    }
+
+    /// Removes single-line comment trivia pieces associated with unused suppressions from one token.
+    ///
+    /// Returns `false` when the comments are not all in one token or any comment
+    /// contains multiple lines.
+    fn remove_unused_suppressions(
+        &self,
+        mutation: &mut BatchMutation<Self::Language>,
+        comment_spans: &[TextRange],
+    ) -> bool {
+        if comment_spans.is_empty() {
+            return false;
+        }
+
+        let Some(token) = mutation
+            .root()
+            .preorder_tokens(Direction::Next)
+            .find(|token| {
+                comment_spans.iter().all(|comment_span| {
+                    token
+                        .leading_trivia()
+                        .pieces()
+                        .chain(token.trailing_trivia().pieces())
+                        .any(|piece| piece.text_range() == *comment_span)
+                })
+            })
+        else {
+            return false;
+        };
+
+        if comment_spans.iter().any(|comment_span| {
+            token
+                .leading_trivia()
+                .pieces()
+                .chain(token.trailing_trivia().pieces())
+                .find(|piece| piece.text_range() == *comment_span)
+                .is_some_and(|piece| piece.kind() == TriviaPieceKind::MultiLineComment)
+        }) {
+            return false;
+        }
+
+        let leading_trivia = token
+            .leading_trivia()
+            .pieces()
+            .filter(|piece| !comment_spans.contains(&piece.text_range()))
+            .collect::<Vec<_>>();
+        let trailing_trivia = token
+            .trailing_trivia()
+            .pieces()
+            .filter(|piece| !comment_spans.contains(&piece.text_range()))
+            .collect::<Vec<_>>();
+
+        let new_token = token
+            .with_leading_trivia_pieces(leading_trivia)
+            .with_trailing_trivia_pieces(trailing_trivia);
+        mutation.replace_token_discard_trivia(token, new_token);
+
+        true
     }
 
     /// Returns the whole top level comment, based on the language

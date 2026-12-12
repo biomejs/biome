@@ -60,7 +60,7 @@ lint ━━━━━━━━━━━━━━━━━━━━━━━━━
 # Emitted Messages
 
 ```block
-file.astro:7:13 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+file.astro:7:13 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -71,6 +71,10 @@ file.astro:7:13 suppressions/unused ━━━━━━━━━━━━━━�
     8 │ {(() => {
     9 │   // biome-ignore lint/suspicious/noDebugger: executable expression
   
+  i Unsafe fix: Remove this suppression.
+  
+    1 │ /*·biome-ignore·lint/a11y/noAccessKey:·shared·text·*/
+      │ -----------------------------------------------------
 
 ```
 

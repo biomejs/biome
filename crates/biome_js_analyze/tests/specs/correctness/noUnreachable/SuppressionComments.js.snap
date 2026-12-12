@@ -46,7 +46,7 @@ SuppressionComments.js:5:2 lint/correctness/noUnreachable ━━━━━━━�
 ```
 
 ```
-SuppressionComments.js:1:1 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SuppressionComments.js:1:1 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -55,5 +55,9 @@ SuppressionComments.js:1:1 suppressions/unused ━━━━━━━━━━━
     2 │ function SuppressionComments1() {
     3 │ 	beforeReturn();
   
+  i Unsafe fix: Remove this suppression.
+  
+    1 │ //·biome-ignore·lint/correctness/noUnreachable:·this·comment·does·nothing
+      │ -------------------------------------------------------------------------
 
 ```
