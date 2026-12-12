@@ -68,7 +68,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseRegexIgnoreCase {
-        version: "next",
+        version: "2.6.11",
         name: "useRegexIgnoreCase",
         language: "js",
         recommended: true,

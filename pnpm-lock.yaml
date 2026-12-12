@@ -232,61 +232,61 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
     optionalDependencies:
       '@biomejs/cli-darwin-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-darwin-arm64
       '@biomejs/cli-darwin-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-darwin-x64
       '@biomejs/cli-linux-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-arm64
       '@biomejs/cli-linux-arm64-musl':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-arm64-musl
       '@biomejs/cli-linux-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-x64
       '@biomejs/cli-linux-x64-musl':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-x64-musl
       '@biomejs/cli-win32-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-win32-arm64
       '@biomejs/cli-win32-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-win32-x64
 
   packages/@biomejs/biome:
     optionalDependencies:
       '@biomejs/cli-android-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-android-arm64
       '@biomejs/cli-android-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-android-x64
       '@biomejs/cli-darwin-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-darwin-arm64
       '@biomejs/cli-darwin-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-darwin-x64
       '@biomejs/cli-linux-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-arm64
       '@biomejs/cli-linux-arm64-musl':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-arm64-musl
       '@biomejs/cli-linux-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-x64
       '@biomejs/cli-linux-x64-musl':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-linux-x64-musl
       '@biomejs/cli-win32-arm64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-win32-arm64
       '@biomejs/cli-win32-x64':
-        specifier: 2.6.10
+        specifier: 2.6.11
         version: link:../cli-win32-x64
 
   packages/@biomejs/cli-android-arm64: {}

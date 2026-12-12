@@ -72,7 +72,7 @@ declare_lint_rule! {
     /// - If you want to disallow writing the `any` type, see [`noExplicitAny`](https://biomejs.dev/linter/rules/no-explicit-any/).
     /// - If you want to disallow returning values typed as `any`, see [`noUnsafeReturn`](https://biomejs.dev/linter/rules/no-unsafe-return/).
     pub NoUnsafeMemberAccess {
-        version: "next",
+        version: "2.6.11",
         name: "noUnsafeMemberAccess",
         language: "ts",
         recommended: true,

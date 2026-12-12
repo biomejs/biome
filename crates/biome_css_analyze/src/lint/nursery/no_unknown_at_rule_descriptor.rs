@@ -92,7 +92,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoUnknownAtRuleDescriptor {
-        version: "next",
+        version: "2.6.11",
         name: "noUnknownAtRuleDescriptor",
         language: "css",
         recommended: false,
