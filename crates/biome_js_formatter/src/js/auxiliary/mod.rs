@@ -22,6 +22,7 @@ pub(crate) mod reference_identifier;
 pub(crate) mod script;
 pub(crate) mod spread;
 pub(crate) mod static_modifier;
+pub(crate) mod svelte_await_binding_root;
 pub(crate) mod svelte_declaration_root;
 pub(crate) mod svelte_each_binding_root;
 pub(crate) mod svelte_each_index;

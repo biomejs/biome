@@ -1,0 +1,97 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<!--should not error out-->
+<script lang="ts">
+	let count: number;
+</script>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..29 "<" [Comments("<!--should not error  ..."), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@29..36 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@36..40 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@40..41 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@41..45 "\"ts\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@45..46 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@46..67 "\n\tlet count: number;\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@67..68 "<" [] [],
+                slash_token: SLASH@68..69 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@69..75 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@75..76 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@76..77 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..77
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..76
+    0: HTML_ELEMENT@0..76
+      0: HTML_OPENING_ELEMENT@0..46
+        0: L_ANGLE@0..29 "<" [Comments("<!--should not error  ..."), Newline("\n")] []
+        1: HTML_TAG_NAME@29..36
+          0: SCRIPT_KW@29..36 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@36..45
+          0: HTML_ATTRIBUTE@36..45
+            0: HTML_ATTRIBUTE_NAME@36..40
+              0: HTML_LITERAL@36..40 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@40..45
+              0: EQ@40..41 "=" [] []
+              1: HTML_STRING@41..45
+                0: HTML_STRING_LITERAL@41..45 "\"ts\"" [] []
+        3: R_ANGLE@45..46 ">" [] []
+      1: HTML_ELEMENT_LIST@46..67
+        0: HTML_EMBEDDED_CONTENT@46..67
+          0: HTML_LITERAL@46..67 "\n\tlet count: number;\n" [] []
+      2: HTML_CLOSING_ELEMENT@67..76
+        0: L_ANGLE@67..68 "<" [] []
+        1: SLASH@68..69 "/" [] []
+        2: HTML_TAG_NAME@69..75
+          0: SCRIPT_KW@69..75 "script" [] []
+        3: R_ANGLE@75..76 ">" [] []
+  3: EOF@76..77 "" [Newline("\n")] []
+
+```

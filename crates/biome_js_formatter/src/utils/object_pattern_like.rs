@@ -53,7 +53,11 @@ impl JsObjectPatternLike {
 
         Ok((matches!(
             parent_kind,
-            Some(JsSyntaxKind::JS_FORMAL_PARAMETER | JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT)
+            Some(
+                JsSyntaxKind::JS_FORMAL_PARAMETER
+                    | JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT
+                    | JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT
+            )
         ) || self.is_hug_parameter(comments))
             && !self.l_curly_token()?.leading_trivia().has_skipped())
     }
@@ -65,13 +69,14 @@ impl JsObjectPatternLike {
         // be the direct parent of the object pattern, and the pattern should
         // not break unless it has to there.
         //
-        // Function parameters and Svelte each contexts are kept inline. This
-        // is also checked ahead of time by `is_inline`.
+        // Function parameters and the patterns of Svelte each and await blocks
+        // are kept inline. This is also checked ahead of time by `is_inline`.
         if matches!(
             parent_kind,
             Some(
                 JsSyntaxKind::JS_CATCH_DECLARATION
                     | JsSyntaxKind::JS_FORMAL_PARAMETER
+                    | JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT
                     | JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT
             )
         ) {

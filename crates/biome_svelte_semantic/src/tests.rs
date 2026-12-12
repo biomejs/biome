@@ -95,7 +95,7 @@ fn find_snippets(host: &HtmlRoot) -> Vec<FoundSnippet> {
                     | HtmlSyntaxKind::SVELTE_AWAIT_CATCH_CLAUSE
                     | HtmlSyntaxKind::SVELTE_AWAIT_THEN_BLOCK
                     | HtmlSyntaxKind::SVELTE_AWAIT_CATCH_BLOCK,
-                ) => continue,
+                ) => SvelteEmbeddingKind::AwaitBinding,
                 _ => SvelteEmbeddingKind::Expression,
             };
             found.push(FoundSnippet {
@@ -653,8 +653,10 @@ fn embedded_model_reports_store_usage_of_script_bindings() {
 
 #[test]
 fn embedded_model_gives_no_usage_when_a_reference_is_unknowable() {
+    // The each binding doesn't parse, so names declared by the block are
+    // unknown and the read of `fallback` in its body may refer to one of them.
     let source =
-        "<script>\nconst fallback = 1;\n</script>{#await p then { a = fallback }}{a}{/await}";
+        "<script>\nconst fallback = 1;\n</script>{#each items as item extra}{fallback}{/each}";
     let model = embedded(source, "\nconst fallback = 1;\n");
     let fallback = TextRange::at(TextSize::from(7), TextSize::from(8));
     assert_eq!(
@@ -684,4 +686,43 @@ fn embedded_model_is_silent_in_legacy_components() {
     assert!(model.contains_binding("doubled"));
     let count = TextRange::at(TextSize::from(5), TextSize::from(5));
     assert_eq!(model.binding_usage(Binding::new("count", count)), None);
+}
+
+#[test]
+fn await_patterns_declare_their_names_in_their_own_branch() {
+    let model = model(
+        "<script>\nconst fallback = 1;\n</script>\n{#await p then { data = fallback }: { data: number }}{data}{dta}{:catch [first]}{first}{data}{/await}{first}",
+    );
+    assert_eq!(
+        resolved_kind(&model, "data", 0),
+        Some(SymbolKind::AwaitValue)
+    );
+    assert_eq!(resolution_of(&model, "dta", 0), Resolution::Unresolved);
+    assert_eq!(
+        resolved_kind(&model, "fallback", 0),
+        Some(SymbolKind::Local)
+    );
+    assert_eq!(
+        resolved_kind(&model, "first", 0),
+        Some(SymbolKind::AwaitError)
+    );
+    assert_eq!(resolution_of(&model, "data", 1), Resolution::Unresolved);
+    assert_eq!(resolution_of(&model, "first", 1), Resolution::Unresolved);
+}
+
+#[test]
+fn store_subscription_in_a_directive_name_reads_the_store() {
+    let model = model(
+        "<script>import { writable } from 'svelte/store'; const actions = writable({});</script><div use:$actions.tooltip></div>",
+    );
+    let reference = model
+        .references()
+        .find(|reference| reference.name() == "$actions")
+        .unwrap();
+    assert_eq!(reference.site(), RefSite::Directive);
+    assert_eq!(reference.base(), RefBase::Store);
+    assert_eq!(
+        resolved_kind(&model, "$actions", 0),
+        Some(SymbolKind::Local)
+    );
 }

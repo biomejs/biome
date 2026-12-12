@@ -1,0 +1,160 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#each items as item}
+	{@const x = (item.value)}
+	{@const y = (a = item.n)}
+	{@const z = ({ a: item.a })}
+	{x}{y}{z.a}
+{/each}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                each_token: EACH_KW@2..6 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@6..13 " items " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@13..16 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@16..20 "item" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@20..21 "}" [] [],
+            },
+            children: HtmlElementList [
+                SvelteConstBlock {
+                    sv_curly_at_token: SV_CURLY_AT@21..25 "{@" [Newline("\n"), Whitespace("\t")] [],
+                    const_token: CONST_KW@25..31 "const" [] [Whitespace(" ")],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@31..47 "x = (item.value)" [] [],
+                    },
+                    r_curly_token: R_CURLY@47..48 "}" [] [],
+                },
+                SvelteConstBlock {
+                    sv_curly_at_token: SV_CURLY_AT@48..52 "{@" [Newline("\n"), Whitespace("\t")] [],
+                    const_token: CONST_KW@52..58 "const" [] [Whitespace(" ")],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@58..74 "y = (a = item.n)" [] [],
+                    },
+                    r_curly_token: R_CURLY@74..75 "}" [] [],
+                },
+                SvelteConstBlock {
+                    sv_curly_at_token: SV_CURLY_AT@75..79 "{@" [Newline("\n"), Whitespace("\t")] [],
+                    const_token: CONST_KW@79..85 "const" [] [Whitespace(" ")],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@85..104 "z = ({ a: item.a })" [] [],
+                    },
+                    r_curly_token: R_CURLY@104..105 "}" [] [],
+                },
+                HtmlSingleTextExpression {
+                    l_curly_token: L_CURLY@105..108 "{" [Newline("\n"), Whitespace("\t")] [],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@108..109 "x" [] [],
+                    },
+                    r_curly_token: R_CURLY@109..110 "}" [] [],
+                },
+                HtmlSingleTextExpression {
+                    l_curly_token: L_CURLY@110..111 "{" [] [],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@111..112 "y" [] [],
+                    },
+                    r_curly_token: R_CURLY@112..113 "}" [] [],
+                },
+                HtmlSingleTextExpression {
+                    l_curly_token: L_CURLY@113..114 "{" [] [],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@114..117 "z.a" [] [],
+                    },
+                    r_curly_token: R_CURLY@117..118 "}" [] [],
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@118..121 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@121..125 "each" [] [],
+                r_curly_token: R_CURLY@125..126 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@126..127 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..127
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..126
+    0: SVELTE_EACH_BLOCK@0..126
+      0: SVELTE_EACH_OPENING_BLOCK@0..21
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: EACH_KW@2..6 "each" [] []
+        2: HTML_TEXT_EXPRESSION@6..13
+          0: HTML_LITERAL@6..13 " items " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@13..20
+          0: AS_KW@13..16 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@16..20
+            0: HTML_LITERAL@16..20 "item" [] []
+        4: R_CURLY@20..21 "}" [] []
+      1: HTML_ELEMENT_LIST@21..118
+        0: SVELTE_CONST_BLOCK@21..48
+          0: SV_CURLY_AT@21..25 "{@" [Newline("\n"), Whitespace("\t")] []
+          1: CONST_KW@25..31 "const" [] [Whitespace(" ")]
+          2: HTML_TEXT_EXPRESSION@31..47
+            0: HTML_LITERAL@31..47 "x = (item.value)" [] []
+          3: R_CURLY@47..48 "}" [] []
+        1: SVELTE_CONST_BLOCK@48..75
+          0: SV_CURLY_AT@48..52 "{@" [Newline("\n"), Whitespace("\t")] []
+          1: CONST_KW@52..58 "const" [] [Whitespace(" ")]
+          2: HTML_TEXT_EXPRESSION@58..74
+            0: HTML_LITERAL@58..74 "y = (a = item.n)" [] []
+          3: R_CURLY@74..75 "}" [] []
+        2: SVELTE_CONST_BLOCK@75..105
+          0: SV_CURLY_AT@75..79 "{@" [Newline("\n"), Whitespace("\t")] []
+          1: CONST_KW@79..85 "const" [] [Whitespace(" ")]
+          2: HTML_TEXT_EXPRESSION@85..104
+            0: HTML_LITERAL@85..104 "z = ({ a: item.a })" [] []
+          3: R_CURLY@104..105 "}" [] []
+        3: HTML_SINGLE_TEXT_EXPRESSION@105..110
+          0: L_CURLY@105..108 "{" [Newline("\n"), Whitespace("\t")] []
+          1: HTML_TEXT_EXPRESSION@108..109
+            0: HTML_LITERAL@108..109 "x" [] []
+          2: R_CURLY@109..110 "}" [] []
+        4: HTML_SINGLE_TEXT_EXPRESSION@110..113
+          0: L_CURLY@110..111 "{" [] []
+          1: HTML_TEXT_EXPRESSION@111..112
+            0: HTML_LITERAL@111..112 "y" [] []
+          2: R_CURLY@112..113 "}" [] []
+        5: HTML_SINGLE_TEXT_EXPRESSION@113..118
+          0: L_CURLY@113..114 "{" [] []
+          1: HTML_TEXT_EXPRESSION@114..117
+            0: HTML_LITERAL@114..117 "z.a" [] []
+          2: R_CURLY@117..118 "}" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@118..126
+        0: SV_CURLY_SLASH@118..121 "{/" [Newline("\n")] []
+        1: EACH_KW@121..125 "each" [] []
+        2: R_CURLY@125..126 "}" [] []
+  3: EOF@126..127 "" [Newline("\n")] []
+
+```

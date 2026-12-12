@@ -8,8 +8,8 @@ use crate::file_handlers::{DocumentFileSource, ParseEmbedResult, ParseEmbeddedPa
 use biome_css_parser::{CssModulesKind, parse_css_with_offset_and_cache};
 use biome_css_syntax::{AnyCssRoot, CssFunction, CssLanguage, CssString};
 use biome_html_syntax::{
-    AnyAstroDirective, AnySvelteBlock, AnySvelteBlockItem, AnySvelteDirective,
-    AnySvelteDirectiveInitializerClause, AstroEmbeddedContent, HtmlAttribute,
+    AnyAstroDirective, AnySvelteAwaitClauses, AnySvelteBlock, AnySvelteBlockItem,
+    AnySvelteDirective, AnySvelteDirectiveInitializerClause, AstroEmbeddedContent, HtmlAttribute,
     HtmlAttributeInitializerClause, HtmlAttributeSingleTextExpression, HtmlDoubleTextExpression,
     HtmlElement, HtmlRoot, HtmlSingleTextExpression, HtmlSpreadAttribute, HtmlTextExpression,
     SvelteAttachAttribute, SvelteName, VueDirective, VueVBindShorthandDirective,
@@ -360,11 +360,16 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
             }
 
             // Pass 1: elements via registry, collecting JS file sources
-            let mut embedded_file_source = JsFileSource::js_module();
+            let component_file_source = svelte_component_file_source(&elements);
+            let mut embedded_file_source = component_file_source;
             let mut generic_candidates = vec![];
             for element in elements {
+                let script_file_source = (component_file_source.is_typescript()
+                    && is_svelte_component_script(&element))
+                .then_some(component_file_source);
                 if let Some(candidate) = build_html_candidate(&element)
-                    && let Some(parsed) = ctx.detect_and_parse(&candidate, &doc_file_source, None)
+                    && let Some(parsed) =
+                        ctx.detect_and_parse(&candidate, &doc_file_source, script_file_source)
                 {
                     if let Some(js_fs) = parsed.js_file_source {
                         embedded_file_source = merge_js_file_source(embedded_file_source, js_fs);
@@ -516,13 +521,43 @@ fn parse_svelte_blocks(
 
         match &svelte_block {
             AnySvelteBlock::SvelteAwaitBlock(await_block) => {
-                if let Ok(opening_block) = await_block.opening_block()
-                    && let Ok(expression) = opening_block.expression()
-                    && let Some(candidate) =
-                        build_svelte_text_expression_candidate(&expression, &svelte_block)
-                {
+                let mut candidates = Vec::new();
+                if let Ok(opening_block) = await_block.opening_block() {
+                    if let Ok(expression) = opening_block.expression() {
+                        candidates.extend(build_svelte_text_expression_candidate(
+                            &expression,
+                            &svelte_block,
+                        ));
+                    }
+                    let opening_name = opening_block
+                        .then_clause()
+                        .and_then(|clause| clause.name())
+                        .or_else(|| {
+                            opening_block
+                                .catch_clause()
+                                .and_then(|clause| clause.name())
+                        });
+                    candidates.extend(opening_name.as_ref().and_then(|name| {
+                        build_svelte_binding_candidate(name, SvelteBlockKind::AwaitBinding)
+                    }));
+                }
+                for clause in await_block.clauses() {
+                    let name = match clause {
+                        AnySvelteAwaitClauses::SvelteAwaitThenBlock(then_block) => {
+                            then_block.name()
+                        }
+                        AnySvelteAwaitClauses::SvelteAwaitCatchBlock(catch_block) => {
+                            catch_block.name()
+                        }
+                        AnySvelteAwaitClauses::SvelteBogusBlock(_) => None,
+                    };
+                    candidates.extend(name.as_ref().and_then(|name| {
+                        build_svelte_binding_candidate(name, SvelteBlockKind::AwaitBinding)
+                    }));
+                }
+                for candidate in &candidates {
                     ctx.parse_and_push(
-                        &candidate,
+                        candidate,
                         &doc_file_source,
                         Some(embedded_file_source),
                         nodes,
@@ -586,7 +621,8 @@ fn parse_svelte_blocks(
                     if let Some(AnySvelteBlockItem::SvelteEachBindingClause(binding)) =
                         opening_block.item()
                         && let Ok(clause) = binding.clause()
-                        && let Some(candidate) = build_svelte_each_binding_candidate(&clause)
+                        && let Some(candidate) =
+                            build_svelte_binding_candidate(&clause, SvelteBlockKind::EachBinding)
                     {
                         ctx.parse_and_push(
                             &candidate,
@@ -799,7 +835,13 @@ fn build_svelte_name_candidate(svelte_name: &SvelteName) -> Option<EmbedCandidat
     })
 }
 
-fn build_svelte_each_binding_candidate(expression: &HtmlTextExpression) -> Option<EmbedCandidate> {
+/// Builds the candidate for a binding that a Svelte block declares, such as
+/// the clause after `as` in an each block or the name after `then` in an await
+/// block.
+fn build_svelte_binding_candidate(
+    expression: &HtmlTextExpression,
+    kind: SvelteBlockKind,
+) -> Option<EmbedCandidate> {
     let content_token = expression.html_literal_token().ok()?;
     Some(EmbedCandidate::TextExpression {
         content: EmbedContent {
@@ -808,7 +850,7 @@ fn build_svelte_each_binding_candidate(expression: &HtmlTextExpression) -> Optio
             content_offset: content_token.text_range().start(),
             text: content_token.token_text(),
         },
-        block_kind: EmbedBlockKind::Svelte(SvelteBlockKind::EachBinding),
+        block_kind: EmbedBlockKind::Svelte(kind),
     })
 }
 
@@ -1111,6 +1153,59 @@ fn build_vue_css_v_bind_candidate(
     })
 }
 
+/// Returns the language of the scripts and the template of a Svelte
+/// component.
+///
+/// Svelte compiles every top-level script and the template as TypeScript when
+/// the first `<script>` with a `lang` attribute has `lang="ts"`, even if that
+/// script is empty or another script declares a different `lang`.
+fn svelte_component_file_source(elements: &[HtmlElement]) -> JsFileSource {
+    let is_typescript = elements
+        .iter()
+        .find(|element| element.is_script_tag() && element.find_attribute_by_name("lang").is_some())
+        .is_some_and(|element| {
+            element.has_attribute_with_value("lang", "ts")
+                || element.has_attribute_with_value("lang", "typescript")
+        });
+    if is_typescript {
+        JsFileSource::ts()
+    } else {
+        JsFileSource::js_module()
+    }
+}
+
+/// Returns whether `element` is a top-level `<script>` of a Svelte component,
+/// whose content Svelte compiles in the language of the component.
+///
+/// Scripts nested in other elements, such as `<svelte:head>`, are left to the
+/// browser, and scripts in a language other than JavaScript or TypeScript keep
+/// their own `lang`.
+fn is_svelte_component_script(element: &HtmlElement) -> bool {
+    let has_js_or_ts_lang = element
+        .find_attribute_by_name("lang")
+        .and_then(|attribute| attribute.as_html_attribute()?.initializer())
+        .and_then(|initializer| {
+            initializer
+                .value()
+                .ok()?
+                .as_html_string()?
+                .inner_string_text()
+                .ok()
+        })
+        .is_none_or(|lang| {
+            let lang = lang.trim();
+            lang.is_empty()
+                || ["js", "javascript", "ts", "typescript"]
+                    .iter()
+                    .any(|expected| lang.eq_ignore_ascii_case(expected))
+        });
+    element.is_javascript_tag()
+        && has_js_or_ts_lang
+        && element.syntax().parent().is_some_and(|parent| {
+            parent.kind() == biome_html_syntax::HtmlSyntaxKind::HTML_ROOT_ITEM_LIST
+        })
+}
+
 /// Merge two `JsFileSource` values by picking the most permissive one.
 ///
 /// Vue and Svelte files can have multiple `<script>` tags with different
@@ -1281,6 +1376,9 @@ fn parse_matched_embed(
                             }
                             EmbedBlockKind::Svelte(SvelteBlockKind::EachBinding) => {
                                 SvelteEmbeddingKind::EachBinding
+                            }
+                            EmbedBlockKind::Svelte(SvelteBlockKind::AwaitBinding) => {
+                                SvelteEmbeddingKind::AwaitBinding
                             }
                             EmbedBlockKind::Svelte(SvelteBlockKind::Const) => {
                                 SvelteEmbeddingKind::LegacyConst
