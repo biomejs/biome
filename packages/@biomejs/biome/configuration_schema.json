@@ -27318,15 +27318,15 @@
 			"type": "object",
 			"properties": {
 				"ignoreBooleanCoercion": {
-					"description": "Whether to ignore `||` and `||=` binary operations used inside a `Boolean()` call (default: `false`).",
+					"description": "Whether to ignore `||` and `||=` passed to the global `Boolean()` function (default: `false`).",
 					"type": ["boolean", "null"]
 				},
 				"ignoreConditionalTests": {
-					"description": "Ignore `||` expressions in conditional test positions (default: `true`).",
+					"description": "Ignore `||`, `||=`, and ternary expressions such as `x ? x : y` used as the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).",
 					"type": ["boolean", "null"]
 				},
 				"ignoreIfStatements": {
-					"description": "Whether to ignore `if` statements that only assign to a nullish variable and could be rewritten as `??=` (default: `false`).",
+					"description": "Whether to ignore `if` statements that check whether a variable or property is missing and only assign to it, since they can be rewritten as `??=` (default: `false`).",
 					"type": ["boolean", "null"]
 				},
 				"ignoreMixedLogicalExpressions": {
@@ -27334,11 +27334,11 @@
 					"type": ["boolean", "null"]
 				},
 				"ignorePrimitives": {
-					"description": "Whether to ignore `||` and `||=` operations whose non-nullish operand types are all primitives of the configured kinds. Accepts `true` for every primitive, or an object selecting `string`, `number`, `boolean`, `bigint` (default: none).",
+					"description": "Whether to ignore checks for a falsy value, such as `x || y`, when the type of `x` includes a `string`, `number`, `boolean`, or `bigint`. Accepts `true` for all four, or an object that selects some of them. Values typed `any` or `unknown` are ignored too (default: none).",
 					"anyOf": [{ "$ref": "#/$defs/IgnorePrimitives" }, { "type": "null" }]
 				},
 				"ignoreTernaryTests": {
-					"description": "Ignore ternary expressions that check for `null` or `undefined` (default: `false`).",
+					"description": "Ignore ternary expressions that `??` can replace, such as `x !== null ? x : y` and `x ? x : y` (default: `false`).",
 					"type": ["boolean", "null"]
 				}
 			},
