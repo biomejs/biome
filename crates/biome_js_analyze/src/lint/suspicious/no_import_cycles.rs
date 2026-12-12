@@ -4,10 +4,10 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_fs::is_node_modules_path;
 use biome_js_syntax::AnyJsImportLike;
 use biome_module_graph::{
-    JsImportPhase, JsModuleInfo, ModuleGraphGeneration, ModuleInfo, ModuleInfoKind, js_module_sccs,
+    JsImportPhase, JsModuleInfo, JsModuleScc, ModuleGraphGeneration, ModuleInfo, ModuleInfoKind,
+    js_module_sccs,
 };
 use biome_resolver::ResolvedPath;
 use biome_rowan::AstNode;
@@ -185,16 +185,15 @@ impl Rule for NoImportCycles {
             return None;
         }
 
+        let component = js_module_sccs(db, ModuleGraphGeneration::get(db))
+            .cyclic_component(ctx.file_path())?;
+
         let resolved = import_path.resolve_js(db, owner);
         let resolved_path_path = resolved.path().as_path()?;
 
-        // Don't check for cycles through node_modules imports.
-        if is_node_modules_path(resolved_path_path) {
-            return None;
-        }
-
-        let sccs = js_module_sccs(db, ModuleGraphGeneration::get(db));
-        if !sccs.contains_cycle_between(ctx.file_path(), resolved_path_path) {
+        // Components leave out `node_modules`, so this also skips imports of
+        // dependencies.
+        if !component.contains(resolved_path_path) {
             return None;
         }
 
@@ -203,7 +202,13 @@ impl Rule for NoImportCycles {
             return None;
         };
 
-        find_cycle(ctx, resolved.path(), target_owner, imports.clone())
+        find_cycle(
+            ctx,
+            component,
+            resolved.path(),
+            target_owner,
+            imports.clone(),
+        )
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
@@ -250,18 +255,20 @@ impl Rule for NoImportCycles {
     }
 }
 
-/// Attempts to find a cycle by traversing all imports from `start_path` and
+/// Attempts to find a cycle by traversing the imports from `start_path` and
 /// finding those that lead back to `ctx.file_path()`.
 ///
 /// Cycles that don't lead back to `ctx.file_path()` are not reported, since
 /// they should be reported for the respective files instead.
 ///
-/// `imports` are the imports found in `start_path`.
+/// `component` is the component of `ctx.file_path()`. `imports` are the
+/// imports found in `start_path`.
 ///
 /// If a cycle is found, this returns a vector with all the paths involved in
 /// the cycle, starting with `start_path` and ending with `ctx.file_path()`.
 fn find_cycle(
     ctx: &RuleContext<NoImportCycles>,
+    component: JsModuleScc,
     start_path: &ResolvedPath,
     mut owner: ModuleInfo,
     mut module_info: JsModuleInfo,
@@ -285,8 +292,10 @@ fn find_cycle(
                 continue;
             };
 
-            // Skip node_modules paths — we don't traverse into dependencies.
-            if is_node_modules_path(path) {
+            // A module outside the component has no imports that lead back to
+            // `ctx.file_path()`. Components leave out `node_modules`, so this
+            // also keeps the search out of dependencies.
+            if !component.contains(path) {
                 continue;
             }
 
