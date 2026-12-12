@@ -33,7 +33,9 @@ use std::panic::AssertUnwindSafe;
 use std::str::FromStr;
 use std::time::{Duration, Instant};
 
-fn wait_until(timeout: Duration, mut predicate: impl FnMut() -> bool) -> bool {
+/// Returns whether `predicate` holds before `timeout` elapses, checking it
+/// repeatedly meanwhile.
+pub(super) fn wait_until(timeout: Duration, mut predicate: impl FnMut() -> bool) -> bool {
     let deadline = Instant::now() + timeout;
     while !predicate() {
         if Instant::now() >= deadline {
@@ -7336,57 +7338,6 @@ fn go_to_definition_same_file_local_binding() {
     assert_document_path(path, Utf8Path::new("/project/main.js"));
     // `myVar` is declared at byte 6 (after "const ")
     assert_eq!(range.start(), TextSize::from(6));
-}
-
-#[test]
-fn go_to_definition_returns_none_for_node_modules() {
-    const UTILS_CONTENT: &str = "export function helper() {}\n";
-    const MAIN_CONTENT: &str = "import { helper } from 'external-pkg';\n";
-
-    let fs = MemoryFileSystem::default();
-    fs.insert(
-        Utf8PathBuf::from("/project/node_modules/external-pkg/index.js"),
-        UTILS_CONTENT.as_bytes(),
-    );
-    fs.insert(
-        Utf8PathBuf::from("/project/main.js"),
-        MAIN_CONTENT.as_bytes(),
-    );
-
-    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::TypeAware,
-            verbose: false,
-        })
-        .unwrap();
-
-    // Cursor on `helper` in `import { helper }` — byte offset 9
-    let cursor_range = TextRange::new(TextSize::from(9), TextSize::from(9));
-
-    let result = workspace
-        .go_to_definition(GoToDefinitionParams {
-            project_key,
-            enabled: true,
-            path: BiomePath::new("/project/main.js"),
-            cursor_range,
-        })
-        .unwrap();
-
-    match result {
-        None => {}
-        Some(definition) => {
-            assert!(
-                definition.matches.is_empty(),
-                "should not resolve node_modules imports, got: {:?}",
-                definition.matches
-            );
-        }
-    }
 }
 
 #[test]

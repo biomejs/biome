@@ -188,3 +188,25 @@ fn follows_a_renamed_import_by_the_name_it_imports() {
         "import type { Palette as P } from './theme';\nconst colors: P = { dark: true };\nco<|>lors;",
     );
 }
+
+#[test]
+fn follows_an_imported_type_into_the_javascript_of_a_dependency() {
+    assert_destinations_in_project(
+        &[
+            (
+                "node_modules/plain-pkg/package.json",
+                r#"{ "name": "plain-pkg", "main": "index.js" }"#,
+            ),
+            (
+                "node_modules/plain-pkg/lib/canvas.js",
+                "export class «Canvas» {}",
+            ),
+            (
+                "node_modules/plain-pkg/index.js",
+                "export { Canvas } from './lib/canvas.js';",
+            ),
+        ],
+        "index.ts",
+        "import { Canvas } from 'plain-pkg';\nconst canvas: Canvas = new Canvas();\ncan<|>vas;",
+    );
+}

@@ -12,8 +12,8 @@ use super::{
 };
 use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,
-    GetFileContentParams, GetRegisteredTypesParams, GetTypeInfoParams, OpenProjectParams,
-    OpenProjectResult, PathIsIgnoredParams, RageParams, RageResult, ServerInfo,
+    GetFileContentParams, GetRegisteredTypesParams, GetTypeInfoParams, InspectDependencyParams,
+    OpenProjectParams, OpenProjectResult, PathIsIgnoredParams, RageParams, RageResult, ServerInfo,
     TypeDefinitionParams,
 };
 use crate::{TransportError, Workspace, WorkspaceError};
@@ -257,6 +257,10 @@ where
         params: TypeDefinitionParams,
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError> {
         self.request("biome/type_definition", params)
+    }
+
+    fn inspect_dependency(&self, params: InspectDependencyParams) -> Result<(), WorkspaceError> {
+        self.request("biome/inspect_dependency", params)
     }
 
     fn close_file(&self, params: CloseFileParams) -> Result<(), WorkspaceError> {

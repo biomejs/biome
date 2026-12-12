@@ -1,6 +1,8 @@
 #[cfg(feature = "module_graph")]
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{ResolveBindingParams, ResolveDefinitionParams};
+#[cfg(feature = "module_graph")]
+use crate::module_graph::{ExportedDeclaration, find_exported_declaration, resolve_import_path};
 use crate::workspace::{DefinitionReference, GoToDefinitionResult, ImportedSymbol};
 use biome_js_semantic::{Binding, js_semantic_model};
 use biome_js_syntax::binding_ext::AnyJsIdentifierBinding;
@@ -12,13 +14,11 @@ use biome_js_syntax::{
 };
 #[cfg(feature = "module_graph")]
 use biome_module_graph::{
-    JsExportedSymbolLookup, JsOwnExport, ModuleDb, ModuleInfo, ModuleInfoKind,
-    SymbolFromModuleInfo, find_js_exported_symbol,
+    JsExportedSymbolLookup, JsOwnExport, ModuleDb, ModuleInfoKind, SymbolFromModuleInfo,
+    find_js_exported_symbol,
 };
 use biome_parser::db::AnalyzedSource;
-#[cfg(feature = "module_graph")]
-use biome_rowan::TextRange;
-use biome_rowan::{AstNode, AstSeparatedList, TextSize, TokenAtOffset, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize, TokenAtOffset, TokenText};
 #[cfg(feature = "module_graph")]
 use camino::Utf8Path;
 use std::ops::Add;
@@ -447,8 +447,7 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         #[cfg(feature = "module_graph")]
         DefinitionReference::ModulePath { specifier } => {
             let module_db = &params.workspace_db;
-            let source_module = module_db.module_for_path(params.path.as_path())?;
-            let target_path = resolve_module_path(module_db, source_module, specifier)?;
+            let target_path = resolve_import_path(module_db, params.path.as_path(), specifier)?;
             result.store(module_db.biome_path(target_path), TextRange::default());
         }
         #[cfg(not(feature = "module_graph"))]
@@ -491,40 +490,21 @@ fn resolve_import_definition(
     result: &mut GoToDefinitionResult,
 ) -> Option<()> {
     let source_module = module_db.module_for_path(current_path)?;
-    let target_path = resolve_module_path(module_db, source_module, specifier)?;
+    let target_path = resolve_import_path(module_db, current_path, specifier)?;
     match source_module.kind(module_db) {
         ModuleInfoKind::Js(_) => {
-            let export_name = match imported {
-                ImportedSymbol::Named(name) => name.as_str(),
-                ImportedSymbol::Default => "default",
+            let Some(export_name) = imported.export_name() else {
                 // The whole module is the file, selected at its start.
-                ImportedSymbol::Namespace => {
-                    result.store(module_db.biome_path(target_path), TextRange::default());
-                    return Some(());
-                }
+                result.store(module_db.biome_path(target_path), TextRange::default());
+                return Some(());
             };
-            // A file that the module graph doesn't index has no exports to
-            // look up.
-            let target_module = module_db.module_for_path(target_path);
-            let lookup = target_module.map(|target_module| {
-                find_js_exported_symbol(
-                    module_db,
-                    SymbolFromModuleInfo::new(module_db, export_name, target_module),
-                )
-            });
-            match lookup {
-                // A re-exported symbol is declared in the module that the
-                // lookup ends in, not in the module the import names.
-                Some(JsExportedSymbolLookup::Found(
-                    JsOwnExport::Binding(range),
-                    declaring_module,
-                )) => {
-                    let declaring_path = declaring_module.path(module_db);
+            match find_exported_declaration(module_db, target_path, export_name) {
+                ExportedDeclaration::Found(declaring_path, range) => {
                     // Without full HTML support, the module graph indexes
                     // only the script of a component file, with ranges that
                     // start at the script rather than at the file.
-                    if !is_component_file(declaring_path) {
-                        result.store(module_db.biome_path(declaring_path), *range);
+                    if !is_component_file(&declaring_path) {
+                        result.store(module_db.biome_path(&declaring_path), range);
                     }
                 }
                 // With full HTML support, the module graph indexes a component
@@ -532,15 +512,18 @@ fn resolve_import_definition(
                 // the whole file declares.
                 _ if export_name == "default"
                     && is_component_file(target_path)
-                    && target_module.is_some_and(|target_module| {
-                        matches!(target_module.kind(module_db), ModuleInfoKind::Html(_))
-                    }) =>
+                    && module_db
+                        .module_for_path(target_path)
+                        .is_some_and(|target_module| {
+                            matches!(target_module.kind(module_db), ModuleInfoKind::Html(_))
+                        }) =>
                 {
                     result.store(module_db.biome_path(target_path), TextRange::default());
                 }
                 // An export that the module doesn't have has no declaration to
-                // select.
-                _ => {}
+                // select. Neither has one in a file of an installed package
+                // that the workspace didn't inspect.
+                ExportedDeclaration::Missing | ExportedDeclaration::Uninspected(_) => {}
             }
         }
         ModuleInfoKind::Css(_) => {}
@@ -572,29 +555,6 @@ fn resolve_import_definition(
 #[cfg(feature = "module_graph")]
 fn is_component_file(path: &Utf8Path) -> bool {
     matches!(path.extension(), Some("astro" | "svelte" | "vue"))
-}
-
-/// Returns the path of the file that `specifier`, as written in
-/// `source_module`, resolves to, whether or not the module graph indexes that
-/// file.
-#[cfg(feature = "module_graph")]
-fn resolve_module_path<'db>(
-    module_db: &'db WorkspaceDb,
-    source_module: ModuleInfo,
-    specifier: &str,
-) -> Option<&'db Utf8Path> {
-    let resolved = match source_module.kind(module_db) {
-        ModuleInfoKind::Js(module_info) => module_info
-            .import_paths
-            .get(specifier)?
-            .resolve_js(module_db, source_module),
-        ModuleInfoKind::Html(module_info) => module_info
-            .import_paths
-            .get(specifier)?
-            .resolve_html(module_db, source_module),
-        ModuleInfoKind::Css(_) => return None,
-    };
-    resolved.path().as_path()
 }
 
 /// Extracts the CSS class name at the given cursor offset from a JSX
