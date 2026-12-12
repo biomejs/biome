@@ -4847,6 +4847,11 @@ export interface Nursery {
 	 */
 	useVueEmitsValidatorReturn?: UseVueEmitsValidatorReturnConfiguration;
 	/**
+	 * Require Vue components to declare which properties parent components can access.
+	 * See https://biomejs.dev/linter/rules/use-vue-expose
+	 */
+	useVueExpose?: UseVueExposeConfiguration;
+	/**
 	 * Require specific variable names for the results of defineProps(), defineEmits(), defineSlots(), useSlots() and useAttrs().
 	 * See https://biomejs.dev/linter/rules/use-vue-macro-variable-name
 	 */
@@ -7698,6 +7703,8 @@ export type UseVueEmitValidatorConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitValidatorOptions;
 export type UseVueEmitsValidatorReturnConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitsValidatorReturnOptions;
+export type UseVueExposeConfiguration =
+	RulePlainConfiguration | RuleWithUseVueExposeOptions;
 export type UseVueMacroVariableNameConfiguration =
 	RulePlainConfiguration | RuleWithUseVueMacroVariableNameOptions;
 export type UseVueMatchingComponentFileNameConfiguration =
@@ -11623,6 +11630,10 @@ export interface RuleWithUseVueEmitsValidatorReturnOptions {
 	level: RulePlainConfiguration;
 	options?: UseVueEmitsValidatorReturnOptions;
 }
+export interface RuleWithUseVueExposeOptions {
+	level: RulePlainConfiguration;
+	options?: UseVueExposeOptions;
+}
 export interface RuleWithUseVueMacroVariableNameOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -14864,6 +14875,7 @@ export type UseVueDefineOptionsOptions = {};
 export type UseVueDefinePropsDestructuringOptions = {};
 export type UseVueEmitValidatorOptions = {};
 export type UseVueEmitsValidatorReturnOptions = {};
+export type UseVueExposeOptions = {};
 export interface UseVueMacroVariableNameOptions {
 	/**
 	 * The required name of the variable that stores the result of `defineEmits()`.
@@ -16863,6 +16875,7 @@ export type Category =
 	| "lint/nursery/useVueDefinePropsDestructuring"
 	| "lint/nursery/useVueEmitValidator"
 	| "lint/nursery/useVueEmitsValidatorReturn"
+	| "lint/nursery/useVueExpose"
 	| "lint/nursery/useVueMacroVariableName"
 	| "lint/nursery/useVueMatchingComponentFileName"
 	| "lint/nursery/useVueNextTickPromise"
