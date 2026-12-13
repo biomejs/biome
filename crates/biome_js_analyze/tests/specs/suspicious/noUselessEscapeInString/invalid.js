@@ -12,4 +12,6 @@ var s = {
     templateLiterals4: `a\{`,
     templateLiterals5: `$\{\a`,
     templateLiterals6: `$\{} \a`,
+    // A slash that doesn't follow `<` can be unescaped
+    slash: "a\/b",
 };

@@ -18,6 +18,8 @@ var s = {
     templateLiterals4: `a\{`,
     templateLiterals5: `$\{\a`,
     templateLiterals6: `$\{} \a`,
+    // A slash that doesn't follow `<` can be unescaped
+    slash: "a\/b",
 };
 
 ```
@@ -267,7 +269,7 @@ invalid.js:13:29 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━�
   > 13 │     templateLiterals5: `$\{\a`,
        │                             ^
     14 │     templateLiterals6: `$\{} \a`,
-    15 │ };
+    15 │     // A slash that doesn't follow `<` can be unescaped
   
   i Only quotes that enclose the string and special characters need to be escaped.
   
@@ -287,8 +289,8 @@ invalid.js:14:31 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━�
     13 │     templateLiterals5: `$\{\a`,
   > 14 │     templateLiterals6: `$\{} \a`,
        │                               ^
-    15 │ };
-    16 │ 
+    15 │     // A slash that doesn't follow `<` can be unescaped
+    16 │     slash: "a\/b",
   
   i Only quotes that enclose the string and special characters need to be escaped.
   
@@ -296,5 +298,26 @@ invalid.js:14:31 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━�
   
     14 │ ····templateLiterals6:·`$\{}·\a`,
        │                              -   
+
+```
+
+```
+invalid.js:16:15 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The character doesn't need to be escaped.
+  
+    14 │     templateLiterals6: `$\{} \a`,
+    15 │     // A slash that doesn't follow `<` can be unescaped
+  > 16 │     slash: "a\/b",
+       │               ^
+    17 │ };
+    18 │ 
+  
+  i Only quotes that enclose the string and special characters need to be escaped.
+  
+  i Safe fix: Unescape the character.
+  
+    16 │ ····slash:·"a\/b",
+       │              -    
 
 ```
