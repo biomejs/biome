@@ -1,26 +1,30 @@
 ---
 source: crates/biome_js_analyze/tests/spec_tests.rs
-expression: invalidTypeOnlyStoreDereference.svelte.ts
+assertion_line: 211
+expression: invalidTypeOnlyStoreDereference.svelte
 ---
 # Input
-```ts
-/* should generate diagnostics */
+```svelte
+<!-- should generate diagnostics -->
+<script lang="ts">
 type store = number;
 $store;
+</script>
 
 ```
 
 # Diagnostics
 ```
-invalidTypeOnlyStoreDereference.svelte.ts:3:1 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━
+invalidTypeOnlyStoreDereference.svelte:4:1 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━
 
   × The $store variable is undeclared.
   
-    1 │ /* should generate diagnostics */
-    2 │ type store = number;
-  > 3 │ $store;
+    2 │ <script lang="ts">
+    3 │ type store = number;
+  > 4 │ $store;
       │ ^^^^^^
-    4 │ 
+    5 │ </script>
+    6 │ 
   
   i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
   

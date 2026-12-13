@@ -5,14 +5,13 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsExpression, JsDoWhileStatement, JsElseClause, JsForInStatement, JsForOfStatement,
+    AnyJsExpression, AnyJsFunctionBoundary, JsDoWhileStatement, JsElseClause, JsForInStatement, JsForOfStatement,
     JsForStatement, JsIfStatement, JsLanguage, JsSwitchStatement, JsTryFinallyStatement,
     JsTryStatement, JsWhileStatement, JsWithStatement,
 };
 use biome_rowan::{AstNode, WalkEvent, declare_node_union};
 use biome_rule_options::no_excessive_nested_blocks::NoExcessiveNestedBlocksOptions;
 
-use crate::ast_utils::is_function_boundary;
 
 declare_lint_rule! {
     /// Enforce a maximum depth that blocks can be nested.
@@ -159,7 +158,7 @@ impl Rule for NoExcessiveNestedBlocks {
         statement
             .syntax()
             .ancestors()
-            .take_while(|ancestor| !is_function_boundary(ancestor.kind()))
+            .take_while(|ancestor| !AnyJsFunctionBoundary::can_cast(ancestor.kind()))
             .filter_map(AnyJsNestingStatement::cast)
             .filter(increases_depth)
             .nth(max)
@@ -185,7 +184,7 @@ impl Rule for NoExcessiveNestedBlocks {
             let kind = node.kind();
 
             // Expressions can only contain statements inside functions, which are skipped anyway.
-            if AnyJsExpression::can_cast(kind) || is_function_boundary(kind) {
+            if AnyJsExpression::can_cast(kind) || AnyJsFunctionBoundary::can_cast(kind) {
                 preorder.skip_subtree();
             } else if AnyJsNestingStatement::can_cast(kind) {
                 suppressions.suppress_node(node);

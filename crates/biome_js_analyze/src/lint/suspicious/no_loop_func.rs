@@ -8,7 +8,7 @@ use biome_js_semantic::{
     Scope, SemanticModel,
 };
 use biome_js_syntax::{
-    AnyJsForInitializer, AnyJsVariableDeclaration, JsArrowFunctionExpression, JsCallExpression,
+    AnyJsForInitializer, AnyJsFunctionBoundary, AnyJsVariableDeclaration, JsArrowFunctionExpression, JsCallExpression,
     JsDoWhileStatement, JsForInStatement, JsForOfStatement, JsForStatement, JsFunctionDeclaration,
     JsFunctionExpression, JsSyntaxKind, JsVariableKind, JsWhileStatement,
     binding_ext::AnyJsBindingDeclaration,
@@ -256,7 +256,7 @@ fn get_containing_loop_node(
             }
         } else {
             match parent.kind() {
-                kind if crate::ast_utils::is_function_boundary(kind) => {
+                kind if AnyJsFunctionBoundary::can_cast(kind) => {
                     if let Some(function) = AnySkippableIife::cast(parent.clone())
                         && is_skippable_iife_syntax(&function, model)
                     {

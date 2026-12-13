@@ -10,12 +10,12 @@
 //! indirections Vue defines: `props.title` is a use of the prop `title`, and
 //! `emit('change')` is a use of the event `change`.
 
-use super::builder::{ModelBuilder, NewSymbol, synthetic_name};
+use super::builder::{ModelBuilder, NewSymbol};
 use super::component::{ScriptInput, static_string_text};
 use super::layout::Layout;
 use super::model::*;
 use super::nodes::JsNodeId;
-use super::snippets::SfcSnippet;
+use super::snippets::{SfcSnippet, root_string_text};
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsIdentifierReference, AnyJsLiteralExpression,
@@ -25,7 +25,7 @@ use biome_js_syntax::{
     JsSyntaxKind, JsSyntaxNode, JsThisExpression, JsUnaryExpression, JsUnaryOperator,
     inner_string_text, static_value::StaticValue,
 };
-use biome_rowan::{AstNode, AstSeparatedList, TextLen, TextRange, TextSize, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, Text, TextLen, TextRange, TextSize, TokenText};
 use biome_string_case::Case;
 
 /// Names Vue provides in every template.
@@ -131,7 +131,7 @@ pub(crate) fn add_builtins_scope(builder: &mut ModelBuilder) -> ScopeId {
     let scope = builder.add_scope(ScopeKind::Builtins, None);
     for name in BUILTINS {
         builder.add_symbol(NewSymbol {
-            name: synthetic_name(name),
+            name: Text::new_static(name),
             range: TextRange::default(),
             declaration: TextRange::default(),
             snippet: None,
@@ -159,7 +159,7 @@ pub(crate) fn collect_template_symbols(
         let scope = builder.data.elements[v_for.element.index()].scope;
         for (name, range) in &v_for.bindings {
             builder.add_symbol(NewSymbol {
-                name: name.clone(),
+                name: name.clone().into(),
                 range: *range,
                 declaration: *range,
                 snippet: None,
@@ -193,7 +193,7 @@ pub(crate) fn collect_template_symbols(
             let range = token.text_trimmed_range() + snippet.content_offset;
             let node = builder.add_js_node(Some(*id), binding.syntax());
             builder.add_symbol(NewSymbol {
-                name: token.token_text_trimmed(),
+                name: token.token_text_trimmed().into(),
                 range,
                 declaration: range,
                 snippet: Some(*id),
@@ -209,7 +209,7 @@ pub(crate) fn collect_template_symbols(
 
     for (_, name, range) in &layout.template_refs {
         builder.add_symbol(NewSymbol {
-            name: name.clone(),
+            name: name.clone().into(),
             range: *range,
             declaration: *range,
             snippet: None,
@@ -533,7 +533,7 @@ impl Walker<'_> {
         let node_id = self.node_id(&node);
         self.builder.add_reference(ReferenceData {
             range: self.host(node.text_trimmed_range()),
-            name: name.clone(),
+            name: name.clone().into(),
             snippet: self.snippet,
             site: RefSite::Identifier,
             namespace: Namespace::Binding,
@@ -631,7 +631,7 @@ impl Walker<'_> {
         let node_id = self.node_id(node);
         self.builder.add_reference(ReferenceData {
             range: self.host(node.text_trimmed_range()),
-            name,
+            name: name.into(),
             snippet: self.snippet,
             site: RefSite::TemplateRefKey,
             namespace: Namespace::TemplateRef,
@@ -944,7 +944,7 @@ pub(crate) fn collect_template_references(
             let node_id = walker.node_id(&node);
             walker.builder.add_reference(ReferenceData {
                 range: walker.host(token.text_trimmed_range()),
-                name: name.clone(),
+                name: name.clone().into(),
                 snippet: Some(*id),
                 site: RefSite::Identifier,
                 namespace: Namespace::Binding,
@@ -1085,7 +1085,7 @@ pub(crate) fn collect_script_references(
                     let node_id = walker.node_id(&node);
                     walker.builder.add_reference(ReferenceData {
                         range: walker.host(token.text_trimmed_range()),
-                        name: token.token_text_trimmed(),
+                        name: token.token_text_trimmed().into(),
                         snippet: input.snippet,
                         site: RefSite::Identifier,
                         namespace: Namespace::Binding,
@@ -1154,7 +1154,7 @@ pub(crate) fn collect_script_references(
         );
         walker.builder.add_reference(ReferenceData {
             range: option_name.range,
-            name: option_name.name,
+            name: option_name.name.into(),
             snippet: input.snippet,
             site: RefSite::OptionName,
             namespace: Namespace::Binding,
@@ -1271,7 +1271,12 @@ fn asset_names(name: &str) -> [String; 3] {
 
 /// Resolves the names the template refers to outside of expressions: tags,
 /// custom directives, slots and `is` values.
-pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &TemplateScopes) {
+pub(crate) fn collect_markup_references(
+    builder: &mut ModelBuilder,
+    snippets: &[SfcSnippet],
+    ids: &[SnippetId],
+    scopes: &TemplateScopes,
+) {
     let Some(template) = builder
         .data
         .blocks
@@ -1320,7 +1325,11 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
         }
 
         if tag.text() == "slot" {
-            let handle = SemanticModelView { builder };
+            let handle = SemanticModelView {
+                builder,
+                snippets,
+                ids,
+            };
             match handle.effective(element, "name") {
                 Effective::Dynamic => {
                     if let Some(component) = component {
@@ -1330,7 +1339,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                 effective => {
                     let (name, range) = match effective {
                         Effective::Static(name, range) => (name, range),
-                        _ => (synthetic_name("default"), tag_range),
+                        _ => (Text::new_static("default"), tag_range),
                     };
                     let resolution =
                         resolve_named(builder, component, Namespace::Slot, name.text());
@@ -1406,7 +1415,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         );
                         builder.add_reference(ReferenceData {
                             range,
-                            name: value,
+                            name: value.into(),
                             snippet: None,
                             site: RefSite::IsValue(attr),
                             namespace: Namespace::Component,
@@ -1458,12 +1467,15 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
 /// The value of an attribute while the model is still being built.
 enum Effective {
     Absent,
-    Static(TokenText, TextRange),
+    Static(Text, TextRange),
     Dynamic,
 }
 
 struct SemanticModelView<'a> {
     builder: &'a ModelBuilder,
+    /// The trees of the snippets, in the order of `ids`.
+    snippets: &'a [SfcSnippet<'a>],
+    ids: &'a [SnippetId],
 }
 
 impl SemanticModelView<'_> {
@@ -1474,7 +1486,7 @@ impl SemanticModelView<'_> {
                 AttrName::Plain(plain) if plain.text() == name => {
                     return match (&attr.value, attr.value_range) {
                         (AttrValueData::Static(text), Some(range)) => {
-                            Effective::Static(text.clone(), range)
+                            Effective::Static(text.clone().into(), range)
                         }
                         _ => Effective::Absent,
                     };
@@ -1486,10 +1498,14 @@ impl SemanticModelView<'_> {
                 } if arg.text() == name => {
                     if let (AttrValueData::Expr(snippet), Some(range)) =
                         (&attr.value, attr.value_range)
-                        && let RootShape::String(text) =
-                            &self.builder.data.snippets[snippet.index()].root
+                        && matches!(
+                            self.builder.data.snippets[snippet.index()].root,
+                            RootShape::String(_)
+                        )
+                        && let Some(index) = self.ids.iter().position(|id| id == snippet)
+                        && let Some(text) = root_string_text(&self.snippets[index])
                     {
-                        return Effective::Static(synthetic_name(text), range);
+                        return Effective::Static(text, range);
                     }
                     return Effective::Dynamic;
                 }

@@ -5,7 +5,7 @@
 //! embedded syntax tree.
 
 use biome_languages::JsFileSource;
-use biome_rowan::{Text, TextRange, TextSize, TokenText};
+use biome_rowan::{Text, TextRange, TextSize};
 use biome_semantic::{Id, Table};
 use enumflags2::{BitFlags, bitflags};
 use std::sync::Arc;
@@ -106,7 +106,7 @@ pub(crate) struct BlockData {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DefineVarData {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) semantic_name: Text,
     pub(crate) range: TextRange,
     pub(crate) declaration: TextRange,
@@ -184,7 +184,7 @@ pub enum Origin {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolData {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) semantic_name: Text,
     pub(crate) range: TextRange,
     pub(crate) declaration: TextRange,
@@ -267,7 +267,7 @@ pub enum Resolution {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ReferenceData {
     pub(crate) range: TextRange,
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) snippet: Option<SnippetId>,
     pub(crate) site: RefSite,
     pub(crate) namespace: Namespace,

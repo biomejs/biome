@@ -1,0 +1,43 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 287
+expression: "snapshot(r#\"<script>\n\tlet declared = 1;\n</script>\n\n{undeclared} {console} {declared +}\n{#await fetch(\"/\") then { data = declared }}\n\t{data}\n{/await}\n\"#)"
+---
+## Input
+
+```svelte
+<script>
+	let declared = 1;
+</script>
+
+{undeclared} {console} {declared +}
+{#await fetch("/") then { data = declared }}
+	{data}
+{/await}
+```
+
+## Semantic model
+
+```text
+mode Undetermined
+script Instance 0..37 scope#1 snippet#0
+snippet#0 8..28 Script(ScriptId(0)) source=Source scope#1
+snippet#1 40..50 Expression source=Expression scope#2
+snippet#2 53..60 Expression source=Expression scope#2
+snippet#3 63..73 Expression source=Expression scope#4
+snippet#4 82..94 Expression source=Expression scope#2
+snippet#5 122..126 Expression source=Expression scope#3
+scope#0 Module
+scope#1 Instance parent=scope#0
+  Local declared 14..22
+scope#2 Template parent=scope#1
+scope#3 Branch parent=scope#2 open-Value=Unparsed
+scope#4 Expression parent=scope#2 open-Value=ParseError open-Type=ParseError open-Namespace=ParseError
+ref undeclared 40..50 Value Identifier Read -> Unresolved
+ref console 53..60 Value Identifier Read -> Global
+ref declared 63..71 Value Identifier Read -> Unknowable
+ref fetch 83..88 Value Identifier Read -> Unresolved
+ref data 101..105 Value Pattern Read -> Unknowable
+ref declared 108..116 Value Pattern Read -> Unknowable
+ref data 122..126 Value Identifier Read -> Unknowable
+```

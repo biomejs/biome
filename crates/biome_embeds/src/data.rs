@@ -2,10 +2,11 @@ use crate::bindings::EmbeddedBinding;
 use crate::components::{ComponentNameSegments, EmbeddedElement, find_component_at};
 use crate::references::{
     EmbeddedTypeReference, EmbeddedValueReference, is_potential_vue_directive_reference,
-    svelte_store_reference_name, vue_directive_name_matches_reference_name,
+    vue_directive_name_matches_reference_name,
 };
 use biome_astro_semantic::AstroSemanticModel;
 use biome_rowan::{TextRange, TokenText};
+use biome_svelte_semantic::SvelteSemanticModel;
 use biome_vue_semantic::VueSemanticModel;
 
 /// The result of resolving a Vue custom directive in an embedded document.
@@ -120,15 +121,16 @@ impl VueDirectiveDeclarations {
 #[derive(Clone, Debug)]
 pub enum FrameworkSemanticModel {
     Astro(AstroSemanticModel),
+    Svelte(SvelteSemanticModel),
     Vue(VueSemanticModel),
 }
 
 /// Cross-language semantic data for a host document and its embedded snippets.
 ///
-/// Astro documents retain their native semantic model. Vue documents retain
-/// both their native model and collected binding and reference names for
-/// syntax the model does not yet represent. Other documents retain only the
-/// collected names; framework-specific queries apply Svelte store naming rules.
+/// Astro and Svelte documents retain only their native semantic model. Vue
+/// documents retain both their native model and collected binding and
+/// reference names for syntax the model does not yet represent. Other
+/// documents retain only the collected names.
 #[derive(Debug, Default)]
 pub struct EmbeddedData {
     framework_model: Option<FrameworkSemanticModel>,
@@ -211,15 +213,6 @@ impl EmbeddedData {
     /// text `name`.
     pub fn is_used(&self, name: &str) -> bool {
         self.is_used_as_value(name) || self.is_used_as_type(name)
-    }
-
-    /// Returns whether a Svelte value reference uses the store named `name`
-    /// through its `$`-prefixed auto-subscription.
-    pub fn is_svelte_store_used(&self, name: &str) -> bool {
-        self.value_references.iter().any(|reference| {
-            svelte_store_reference_name(reference.text.text())
-                .is_some_and(|store_name| store_name == name)
-        })
     }
 
     /// Returns whether a collected Vue custom-directive reference resolves to

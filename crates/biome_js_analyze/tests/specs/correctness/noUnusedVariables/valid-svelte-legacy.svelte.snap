@@ -1,0 +1,17 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: valid-svelte-legacy.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script>
+export let name = "world";
+let greeting = "hello";
+$: message = `${greeting} ${name}`;
+</script>
+
+<svelte:component this={$$props.component} />
+
+```

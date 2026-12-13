@@ -1,0 +1,17 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: valid-svelte-store-subscription.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script lang="ts">
+import { count } from "./stores";
+import type { Writable } from "svelte/store";
+let typed: Writable<number> | undefined;
+</script>
+
+{$count}{typed}
+
+```

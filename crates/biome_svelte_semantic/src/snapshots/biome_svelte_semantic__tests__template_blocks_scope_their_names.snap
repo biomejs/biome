@@ -1,0 +1,101 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 210
+expression: "snapshot(r#\"<script>\n\tlet items = $state([]);\n\tlet promise = fetch(\"/\");\n</script>\n\n{#each items as { id, label }, index (id)}\n\t{@const text = `${index}: ${label}`}\n\t<p>{text}</p>\n{:else}\n\t<p>{label}</p>\n{/each}\n\n{#await promise then response}\n\t{response.status}\n{:catch error}\n\t{error.message}\n{/await}\n\n{#snippet row(item: string)}\n\t<td>{item}</td>\n{/snippet}\n\n<table>\n\t{#snippet header()}<th>{items.length}</th>{/snippet}\n\t{@render header()}\n\t{@render row(\"cell\")}\n</table>\n{@render header()}\n\"#)"
+---
+## Input
+
+```svelte
+<script>
+	let items = $state([]);
+	let promise = fetch("/");
+</script>
+
+{#each items as { id, label }, index (id)}
+	{@const text = `${index}: ${label}`}
+	<p>{text}</p>
+{:else}
+	<p>{label}</p>
+{/each}
+
+{#await promise then response}
+	{response.status}
+{:catch error}
+	{error.message}
+{/await}
+
+{#snippet row(item: string)}
+	<td>{item}</td>
+{/snippet}
+
+<table>
+	{#snippet header()}<th>{items.length}</th>{/snippet}
+	{@render header()}
+	{@render row("cell")}
+</table>
+{@render header()}
+```
+
+## Semantic model
+
+```text
+mode Runes
+script Instance 0..70 scope#1 snippet#0
+snippet#0 8..61 Script(ScriptId(0)) source=Source scope#1
+snippet#1 78..85 Expression source=Expression scope#2
+snippet#2 88..113 EachBinding source=EachBinding scope#3
+snippet#3 124..151 Declaration source=LegacyConst scope#3
+snippet#4 158..162 Expression source=Expression scope#4
+snippet#5 181..186 Expression source=Expression scope#6
+snippet#6 208..217 Expression source=Expression scope#2
+snippet#7 234..249 Expression source=Expression scope#7
+snippet#8 268..281 Expression source=Expression scope#8
+snippet#9 303..320 SnippetSignature source=SnippetSignature scope#9
+snippet#10 328..332 Expression source=Expression scope#10
+snippet#11 370..378 SnippetSignature source=SnippetSignature scope#12
+snippet#12 384..396 Expression source=Expression scope#13
+snippet#13 423..431 Expression source=Expression scope#11
+snippet#14 443..454 Expression source=Expression scope#11
+snippet#15 474..482 Expression source=Expression scope#2
+scope#0 Module
+  Snippet row 303..306
+scope#1 Instance parent=scope#0
+  Local items 14..19
+  Local promise 39..46
+scope#2 Template parent=scope#1
+scope#3 Each parent=scope#2
+  EachContext id 90..92
+  EachContext label 94..99
+  EachIndex index 103..108
+  Tag text 124..128
+scope#4 Element parent=scope#3
+scope#5 Branch parent=scope#2
+scope#6 Element parent=scope#5
+scope#7 Branch parent=scope#2
+  AwaitValue response 222..230
+scope#8 Branch parent=scope#2
+  AwaitError error 259..264
+scope#9 Snippet parent=scope#2
+  SnippetParameter item 307..311
+scope#10 Element parent=scope#9
+scope#11 Element parent=scope#2
+  Snippet header 370..376
+scope#12 Snippet parent=scope#11
+scope#13 Element parent=scope#12
+ref $state 22..28 Value Identifier Read -> Global
+ref fetch 49..54 Value Identifier Read -> Unresolved
+ref items 79..84 Value Identifier Read -> Local items 14..19
+ref id 110..112 Value Identifier Read -> EachContext id 90..92
+ref index 134..139 Value Identifier Read -> EachIndex index 103..108
+ref label 144..149 Value Identifier Read -> EachContext label 94..99
+ref text 158..162 Value Identifier Read -> Tag text 124..128
+ref label 181..186 Value Identifier Read -> Unresolved
+ref promise 209..216 Value Identifier Read -> Local promise 39..46
+ref response 234..242 Value Identifier Read -> AwaitValue response 222..230
+ref error 268..273 Value Identifier Read -> AwaitError error 259..264
+ref item 328..332 Value Identifier Read -> SnippetParameter item 307..311
+ref items 384..389 Value Identifier Read -> Local items 14..19
+ref header 423..429 Value Identifier Read -> Snippet header 370..376
+ref row 443..446 Value Identifier Read -> Snippet row 303..306
+ref header 474..480 Value Identifier Read -> Unresolved
+```
