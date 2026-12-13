@@ -477,7 +477,6 @@ impl ListBullet {
 
     /// Returns the spaces that indent the blocks after the bullet's first one
     /// past the list marker prefix, so that they start at the indent width.
-    /// Prettier applies `tabWidth` the same way.
     ///
     /// Returns an empty string when the bullet can't indent its blocks.
     fn block_indent(&self, prefix_width: ListPrefixWidth, f: &MarkdownFormatter) -> &'static str {
@@ -937,8 +936,8 @@ impl ListBlockList {
                 *pending_quote_continuation = false;
             }
             (1, false) => write!(f, [hard_line_break()])?,
-            // NOTE: Prettier emits a double hardline, but our Printer is different, it deduplicates continues hardlines.
-            // Our IR has an empty_line for that.
+            // The printer merges consecutive hard line breaks, so a blank line
+            // needs `empty_line`.
             _ => write!(f, [empty_line()])?,
         }
         Ok(())

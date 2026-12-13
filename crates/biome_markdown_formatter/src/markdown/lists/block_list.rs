@@ -744,7 +744,7 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                     // code block, a list, ...) gets a blank line before it.
                     // Inside a list item the two stay tight, so a nested list
                     // doesn't turn the item into a loose one. HTML blocks stay
-                    // attached to the paragraph, as Prettier does.
+                    // attached to the paragraph.
                     joiner.entry(&empty_line());
                 }
 
