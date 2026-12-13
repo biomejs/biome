@@ -14,7 +14,7 @@ use crate::{
     WorkspaceError,
     settings::{ServiceLanguage, Settings},
 };
-use biome_analyze::{AnalyzerOptions, QueryMatch};
+use biome_analyze::{AnalyzerOptions, EmbeddedSignalInspector, QueryMatch};
 use biome_configuration::grit::{
     GritAssistConfiguration, GritAssistEnabled, GritFormatterConfiguration, GritFormatterEnabled,
     GritLinterConfiguration, GritLinterEnabled,
@@ -351,6 +351,7 @@ impl ExtensionHandler for GritFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -546,8 +547,11 @@ fn lint(params: LintParams) -> LintResults {
     }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    _inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let tree: GritRoot = params.parsed_source.tree(&params.workspace_db);
     Ok(Some(FixedFileResult {
         root: tree.syntax().as_send().unwrap(),

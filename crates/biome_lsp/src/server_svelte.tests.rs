@@ -1,17 +1,18 @@
 use crate::server_test_utils::*;
 use anyhow::{Context, Result};
 use biome_fs::MemoryFileSystem;
-use futures::channel::mpsc::channel;
+use futures::channel::mpsc::{Receiver, channel};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
+use tokio::task::JoinHandle;
 use tower_lsp_server::ls_types::{
     self as lsp, ClientCapabilities, CodeActionCapabilityResolveSupport,
     CodeActionClientCapabilities, CodeActionContext, CodeActionKind, CodeActionOrCommand,
-    CodeActionParams, DocumentFormattingParams, FormattingOptions, InitializeParams,
-    InitializeResult, PartialResultParams, Position, Range, TextDocumentClientCapabilities,
-    TextDocumentContentChangeEvent, TextDocumentIdentifier, TextEdit, Uri, WorkDoneProgressParams,
-    WorkspaceFolder,
+    CodeActionParams, DidChangeTextDocumentParams, DocumentFormattingParams, FormattingOptions,
+    InitializeParams, InitializeResult, PartialResultParams, Position, Range,
+    TextDocumentClientCapabilities, TextDocumentContentChangeEvent, TextDocumentIdentifier,
+    TextEdit, Uri, VersionedTextDocumentIdentifier, WorkDoneProgressParams, WorkspaceFolder,
 };
 
 // The CLI formats the same component in `crates/biome_cli/tests/cases/svelte_stability.rs`, and
@@ -287,6 +288,242 @@ async fn formatting_follows_the_project_of_each_svelte_document() -> Result<()> 
     let output = apply_edits(INPUT, edits.context("formatting did not return edits")?);
 
     assert_eq!(output, EXPECTED);
+
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}
+
+const LINT_CONFIG: &str = r#"{
+    "html": { "experimentalFullSupportEnabled": true },
+    "formatter": { "enabled": false },
+    "assist": { "enabled": false },
+    "linter": {
+        "rules": {
+            "preset": "none",
+            "style": { "noUnusedTemplateLiteral": "error", "useConst": "error" }
+        }
+    }
+}"#;
+
+// The CLI runs `lint --write` on the same component in
+// `crates/biome_cli/tests/cases/svelte_stability.rs` and expects the same output.
+const LINT_INPUT: &str = r#"<script lang="ts">
+let label = `plain`;
+let count = $state(0);
+</script>
+
+<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->
+<p>{`kept`}</p>
+<p title={`title`}>{`text`} {label}</p>
+<button type="button" onclick={() => count++}>{count}</button>
+"#;
+
+const LINT_EXPECTED: &str = r#"<script lang="ts">
+const label = "plain";
+let count = $state(0);
+</script>
+
+<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->
+<p>{`kept`}</p>
+<p title={"title"}>{"text"} {label}</p>
+<button type="button" onclick={() => count++}>{count}</button>
+"#;
+
+/// Starts a server on a workspace of two projects and opens [LINT_INPUT] as
+/// `uri`, a document of the project that lints with [LINT_CONFIG].
+async fn open_lint_document(
+    uri: &Uri,
+) -> Result<(Server, JoinHandle<Result<()>>, Receiver<ServerNotification>)> {
+    let fs = MemoryFileSystem::default();
+    fs.insert(to_utf8_file_path_buf(uri!("biome.json")), LINT_CONFIG);
+    fs.insert(
+        to_utf8_file_path_buf(uri!("package-a/biome.json")),
+        LINT_CONFIG,
+    );
+    fs.insert(
+        to_utf8_file_path_buf(uri!("package-b/biome.json")),
+        r#"{ "linter": { "enabled": false } }"#,
+    );
+    fs.insert(to_utf8_file_path_buf(uri.clone()), LINT_INPUT);
+
+    let factory = ServerFactory::new_with_fs(Arc::new(fs));
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, receiver) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    initialize_multi_project_with_resolve(&mut server).await?;
+    server.initialized().await?;
+    server.load_configuration().await?;
+    server
+        .open_named_document(LINT_INPUT, uri.clone(), "svelte")
+        .await?;
+
+    Ok((server, reader, receiver))
+}
+
+/// Returns the diagnostics that the server publishes for `version` of `uri`.
+async fn published_diagnostics(
+    receiver: &mut Receiver<ServerNotification>,
+    uri: &Uri,
+    version: i32,
+) -> Result<Vec<lsp::Diagnostic>> {
+    let notification = wait_for_notification(receiver, |notification| {
+        matches!(
+            notification,
+            ServerNotification::PublishDiagnostics(params)
+                if &params.uri == uri && params.version == Some(version)
+        )
+    })
+    .await;
+    match notification {
+        Some(ServerNotification::PublishDiagnostics(params)) => Ok(params.diagnostics),
+        _ => anyhow::bail!("the server closed before it published diagnostics"),
+    }
+}
+
+/// Returns the code actions of `kind` that the server offers for `range`.
+async fn request_code_actions(
+    server: &mut Server,
+    uri: &Uri,
+    range: Range,
+    diagnostics: Vec<lsp::Diagnostic>,
+    kind: CodeActionKind,
+) -> Result<Vec<lsp::CodeAction>> {
+    let actions: lsp::CodeActionResponse = server
+        .request(
+            "textDocument/codeAction",
+            "code_actions",
+            CodeActionParams {
+                text_document: TextDocumentIdentifier { uri: uri.clone() },
+                range,
+                context: CodeActionContext {
+                    diagnostics,
+                    only: Some(vec![kind]),
+                    trigger_kind: None,
+                },
+                work_done_progress_params: WorkDoneProgressParams::default(),
+                partial_result_params: PartialResultParams::default(),
+            },
+        )
+        .await?
+        .context("codeAction returned None")?;
+    Ok(actions
+        .into_iter()
+        .filter_map(|action| match action {
+            CodeActionOrCommand::CodeAction(action) => Some(action),
+            CodeActionOrCommand::Command(_) => None,
+        })
+        .collect())
+}
+
+/// Resolves `action` and returns the edits that it makes to `uri`.
+async fn resolve_edits(
+    server: &mut Server,
+    uri: &Uri,
+    action: lsp::CodeAction,
+) -> Result<Vec<TextEdit>> {
+    let action: lsp::CodeAction = server
+        .request("codeAction/resolve", "resolve_code_action", action)
+        .await?
+        .context("codeAction/resolve returned None")?;
+    action
+        .edit
+        .and_then(|edit| edit.changes)
+        .and_then(|mut changes| changes.remove(uri))
+        .context("the resolved action has no edits for the document")
+}
+
+#[tokio::test]
+async fn fix_all_matches_lint_write_for_a_svelte_document() -> Result<()> {
+    let uri = uri!("package-a/lint.svelte");
+    let (mut server, reader, _) = open_lint_document(&uri).await?;
+
+    let line_count = LINT_INPUT.lines().count() as u32;
+    let mut actions = request_code_actions(
+        &mut server,
+        &uri,
+        Range::new(Position::new(0, 0), Position::new(line_count, 0)),
+        Vec::new(),
+        CodeActionKind::new("source.fixAll.biome"),
+    )
+    .await?;
+    assert_eq!(actions.len(), 1, "expected one fix-all action: {actions:?}");
+    let edits = resolve_edits(&mut server, &uri, actions.remove(0)).await?;
+
+    // Fix-all replaces the document with one edit. The edit ends on the line
+    // after the last one, which a client reads as the end of the document.
+    let [edit] = edits.as_slice() else {
+        anyhow::bail!("expected one edit: {edits:?}");
+    };
+    assert_eq!(edit.range.start, Position::new(0, 0));
+    assert!(edit.range.end.line >= line_count, "{:?}", edit.range);
+    assert_eq!(edit.new_text, LINT_EXPECTED);
+
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn quick_fixes_match_lint_write_for_a_svelte_document() -> Result<()> {
+    let uri = uri!("package-a/lint.svelte");
+    let (mut server, reader, mut receiver) = open_lint_document(&uri).await?;
+
+    let mut content = LINT_INPUT.to_string();
+    let mut version = 0;
+    let mut diagnostics = published_diagnostics(&mut receiver, &uri, version).await?;
+    while let Some(diagnostic) = diagnostics.into_iter().next() {
+        assert!(
+            version < 8,
+            "the server still reports {diagnostic:?} for:\n{content}"
+        );
+
+        // An editor asks for the quick fixes of one diagnostic at a time.
+        let quick_fix = request_code_actions(
+            &mut server,
+            &uri,
+            diagnostic.range,
+            vec![diagnostic.clone()],
+            CodeActionKind::QUICKFIX,
+        )
+        .await?
+        .into_iter()
+        .find(|action| {
+            action
+                .kind
+                .as_ref()
+                .is_some_and(|kind| !kind.as_str().contains("suppressRule"))
+        })
+        .with_context(|| format!("no quick fix for {diagnostic:?}"))?;
+        let edits = resolve_edits(&mut server, &uri, quick_fix).await?;
+        content = apply_edits(&content, edits);
+
+        version += 1;
+        server
+            .notify(
+                "textDocument/didChange",
+                DidChangeTextDocumentParams {
+                    text_document: VersionedTextDocumentIdentifier {
+                        uri: uri.clone(),
+                        version,
+                    },
+                    content_changes: vec![TextDocumentContentChangeEvent {
+                        range: None,
+                        range_length: None,
+                        text: content.clone(),
+                    }],
+                },
+            )
+            .await?;
+        diagnostics = published_diagnostics(&mut receiver, &uri, version).await?;
+    }
+
+    assert_eq!(content, LINT_EXPECTED);
 
     server.shutdown().await?;
     reader.abort();

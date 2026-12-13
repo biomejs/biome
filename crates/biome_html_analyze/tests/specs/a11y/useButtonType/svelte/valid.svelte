@@ -14,3 +14,6 @@
 <!-- Svelte template attribute values with interpolation are treated as dynamic — no false positive -->
 <button type="{dynamicType}">Dynamic type</button>
 <button type="sub{x}">Mixed type</button>
+
+<!-- A spread attribute can provide the attribute -->
+<button {...rest}>Save</button>

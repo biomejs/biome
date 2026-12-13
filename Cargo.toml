@@ -128,7 +128,6 @@ biome_yaml_syntax            = { path = "./crates/biome_yaml_syntax", version = 
 biome_languages              = { path = "./crates/biome_languages", version = "0.7.3" }
 ascii_table                  = "5.0.0"
 backtrace                    = "0.3.77"
-bitvec                       = "1.1.1"
 boa_engine                   = { version = "0.22.0", default-features = false, features = ["float16", "xsum"] }
 boxcar                       = "0.2.14"
 bpaf                         = { version = "0.9.29", features = ["derive"] }
