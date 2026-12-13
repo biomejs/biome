@@ -33,6 +33,15 @@ pub enum ResolutionMode {
     /// [ResolveError::BunBuiltIn]: biome_resolver::ResolveError::BunBuiltIn
     JavaScript,
 
+    /// Rules for finding the JavaScript that runs for an import.
+    ///
+    /// These are the [ResolutionMode::JavaScript] rules without type
+    /// declarations: the `types` condition and the `types` field of
+    /// `package.json` don't apply, and the `main` field resolves to the
+    /// JavaScript it names. A package without type declarations resolves
+    /// only with these rules, unless it has a root `index` file.
+    JavaScriptRuntime,
+
     /// Rules for stylesheet imports: `@import` rules of CSS files, and
     /// `<link rel="stylesheet">` elements and `<style>` blocks of HTML-like
     /// documents.
@@ -129,6 +138,15 @@ fn resolve_options(mode: ResolutionMode) -> ResolveOptions<'static> {
             resolve_node_builtins: true,
             resolve_bun_builtins: true,
             resolve_types: true,
+            ..Default::default()
+        },
+        ResolutionMode::JavaScriptRuntime => ResolveOptions {
+            condition_names: &["import", "default"],
+            default_files: &["index"],
+            extensions: SUPPORTED_EXTENSIONS,
+            extension_aliases: JAVASCRIPT_EXTENSION_ALIASES,
+            resolve_node_builtins: true,
+            resolve_bun_builtins: true,
             ..Default::default()
         },
         ResolutionMode::Css => ResolveOptions {

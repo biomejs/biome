@@ -595,6 +595,29 @@ async fn goto_definition_module_path() -> Result<()> {
 }
 
 #[tokio::test]
+async fn goto_definition_module_path_of_a_file_that_biome_does_not_read() -> Result<()> {
+    // Line 0: `import logo from './logo.png';`
+    //          012345678901234567 -> the path starts at char 17
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_module_path_of_a_file_that_biome_does_not_read",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            ("logo.png", "\u{89}PNG"),
+            ("main.js", "import logo from './logo.png';\nlogo;\n"),
+        ],
+        open_file: "main.js",
+        language_id: "javascript",
+        source: "import logo from './logo.png';\nlogo;\n",
+        cursor: pos(0, 20),
+    })
+    .await?;
+
+    assert_definition(res, file_uri(&fs, "logo.png"), range(0, 0, 0, 0));
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn goto_definition_default_import_of_a_vue_component() -> Result<()> {
     // Cursor on `Home` in `Home;` at line 1, character 0. With full HTML
     // support, the component is the whole file.
@@ -917,13 +940,15 @@ async fn goto_definition_css_cross_file_multiple_definitions() -> Result<()> {
 }
 
 #[tokio::test]
-async fn goto_definition_node_modules_import_does_not_error() -> Result<()> {
-    // Regression test for https://github.com/biomejs/biome/issues/10694.
+async fn goto_definition_node_modules_import() -> Result<()> {
+    // Also a regression test for https://github.com/biomejs/biome/issues/10694:
+    // the request must not error. The package has no type declarations, so
+    // its runtime file isn't indexed and is read on demand.
     //
     // Line 0: `import { helper } from 'external-pkg';`
     //          0123456789 → `helper` starts at char 9
-    let (res, _fs) = goto_definition_cross_file(CrossFileTestParams {
-        name: "goto_definition_node_modules_import_does_not_error",
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_node_modules_import",
         config: r#"{ "linter": { "enabled": true } }"#,
         files: vec![
             (
@@ -942,9 +967,54 @@ async fn goto_definition_node_modules_import_does_not_error() -> Result<()> {
     })
     .await?;
 
-    assert!(
-        res.is_none(),
-        "go-to definition on a node_modules import should resolve to None, not error"
+    assert_definition(
+        res,
+        file_uri(&fs, "node_modules/external-pkg/index.js"),
+        range(0, 16, 0, 22),
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn goto_definition_node_modules_type_declarations() -> Result<()> {
+    // The scan indexes the type declarations that the import resolves to,
+    // without storing them as a document.
+    //
+    // Line 0: `export declare function helper(): void;`
+    //          012345678901234567890123 -> `helper` starts at char 24
+    let (res, fs) = goto_definition_cross_file(CrossFileTestParams {
+        name: "goto_definition_node_modules_type_declarations",
+        config: r#"{ "linter": { "enabled": true } }"#,
+        files: vec![
+            (
+                "node_modules/typed-pkg/package.json",
+                r#"{ "name": "typed-pkg", "main": "index.js", "types": "index.d.ts" }"#,
+            ),
+            (
+                "node_modules/typed-pkg/index.js",
+                "export function helper() {}\n",
+            ),
+            (
+                "node_modules/typed-pkg/index.d.ts",
+                "export declare function helper(): void;\n",
+            ),
+            (
+                "main.ts",
+                "import { helper } from 'typed-pkg';\nhelper();\n",
+            ),
+        ],
+        open_file: "main.ts",
+        language_id: "typescript",
+        source: "import { helper } from 'typed-pkg';\nhelper();\n",
+        cursor: pos(1, 0),
+    })
+    .await?;
+
+    assert_definition(
+        res,
+        file_uri(&fs, "node_modules/typed-pkg/index.d.ts"),
+        range(0, 24, 0, 30),
     );
 
     Ok(())
