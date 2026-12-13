@@ -1483,6 +1483,9 @@ pub(crate) struct EditorCapabilities {
     pub(crate) resolve_definition: Option<ResolveDefinition>,
     pub(crate) complete: Option<Complete>,
     pub(crate) hover: Option<ResolveHover>,
+    /// Identifies the declaration of the type written for the name at the
+    /// cursor, which `resolve_definition` then locates.
+    pub(crate) resolve_type_binding: Option<ResolveBinding>,
 }
 
 pub(crate) struct ResolveBindingParams {
