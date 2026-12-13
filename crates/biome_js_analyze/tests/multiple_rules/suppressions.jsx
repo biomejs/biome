@@ -279,9 +279,9 @@ function bothDisabledViaSameCommentInJsx2() {
   </>)
 }
 
-// Four examples below are still imperfect - the whole comment is reported unused.
-// That is probably good enough - suppression still works as intended, but we
-// don't have access to precise ranges of each part.
+// These examples mix a used suppression with one for an inactive rule in one
+// comment. The comment is kept as a whole, so the inactive suppression cannot
+// be removed independently while its rule is not being analyzed.
 
 function unusedCaughtWithinSameComment() {
   return (

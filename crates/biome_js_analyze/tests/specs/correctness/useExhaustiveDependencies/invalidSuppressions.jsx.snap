@@ -239,7 +239,7 @@ invalidSuppressions.jsx:33:2 lint/correctness/useExhaustiveDependencies  FIXABLE
 ```
 
 ```
-invalidSuppressions.jsx:4:2 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidSuppressions.jsx:4:2 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -249,11 +249,15 @@ invalidSuppressions.jsx:4:2 suppressions/unused ━━━━━━━━━━�
     5 │ 	useEffect(() => {}, [a]);
     6 │ }
   
+  i Unsafe fix: Remove this suppression.
+  
+    4 │ → //·biome-ignore·lint/correctness/useExhaustiveDependencies(b):·test
+      │   -------------------------------------------------------------------
 
 ```
 
 ```
-invalidSuppressions.jsx:10:2 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidSuppressions.jsx:10:2 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -264,11 +268,15 @@ invalidSuppressions.jsx:10:2 suppressions/unused ━━━━━━━━━━�
     11 │ 	useEffect(() => {}, [b]);
     12 │ }
   
+  i Unsafe fix: Remove this suppression.
+  
+    10 │ → //·biome-ignore·lint/correctness/useExhaustiveDependencies(b):·test
+       │   -------------------------------------------------------------------
 
 ```
 
 ```
-invalidSuppressions.jsx:26:2 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidSuppressions.jsx:26:2 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -279,11 +287,15 @@ invalidSuppressions.jsx:26:2 suppressions/unused ━━━━━━━━━━�
     27 │ 	useEffect(() => {}, [a, b]);
     28 │ }
   
+  i Unsafe fix: Remove this suppression.
+  
+    26 │ → //·biome-ignore·lint/correctness/useExhaustiveDependencies(c):·test
+       │   -------------------------------------------------------------------
 
 ```
 
 ```
-invalidSuppressions.jsx:31:2 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidSuppressions.jsx:31:2 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -293,11 +305,22 @@ invalidSuppressions.jsx:31:2 suppressions/unused ━━━━━━━━━━�
     32 │ 	// biome-ignore lint/correctness/useExhaustiveDependencies(d): test
     33 │ 	useEffect(() => {}, [a, b]);
   
+  i Unsafe fix: Remove this suppression.
+  
+    29 29 │   
+    30 30 │   function MultiInstanceSuppressionAllWrong({a, b, c, d}) {
+    31    │ - → //·biome-ignore·lint/correctness/useExhaustiveDependencies(c):·test
+    32    │ - → //·biome-ignore·lint/correctness/useExhaustiveDependencies(d):·test
+       31 │ + → 
+       32 │ + → 
+    33 33 │     useEffect(() => {}, [a, b]);
+    34 34 │   }
+  
 
 ```
 
 ```
-invalidSuppressions.jsx:32:2 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidSuppressions.jsx:32:2 suppressions/unused  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
   
@@ -307,6 +330,17 @@ invalidSuppressions.jsx:32:2 suppressions/unused ━━━━━━━━━━�
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     33 │ 	useEffect(() => {}, [a, b]);
     34 │ }
+  
+  i Unsafe fix: Remove this suppression.
+  
+    29 29 │   
+    30 30 │   function MultiInstanceSuppressionAllWrong({a, b, c, d}) {
+    31    │ - → //·biome-ignore·lint/correctness/useExhaustiveDependencies(c):·test
+    32    │ - → //·biome-ignore·lint/correctness/useExhaustiveDependencies(d):·test
+       31 │ + → 
+       32 │ + → 
+    33 33 │     useEffect(() => {}, [a, b]);
+    34 34 │   }
   
 
 ```

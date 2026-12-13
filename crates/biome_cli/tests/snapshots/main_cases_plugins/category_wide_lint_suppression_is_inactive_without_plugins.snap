@@ -1,0 +1,31 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint '<TEMP_DIR>/category_wide_lint_suppression_is_inactive_without_plugins/test.js'
+```
+
+## `biome.json`
+
+```json
+{
+  "linter": { "rules": { "preset": "none" } }
+}
+```
+
+## `test.js`
+
+```js
+// biome-ignore lint: no lint rules are enabled
+const value = 1;
+
+```
+
+# Emitted Messages
+
+```block
+Checked 1 file in <TIME>. No fixes applied.
+```
