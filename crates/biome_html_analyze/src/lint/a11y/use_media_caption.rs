@@ -15,9 +15,6 @@ declare_lint_rule! {
     /// or translation of the dialogue, sound effects, musical cues, and other relevant
     /// audio information.
     ///
-    /// The rule ignores `video` elements with a `muted` attribute or a spread attribute, such as
-    /// `{...props}` or `v-bind="props"`, which can provide one.
-    ///
     /// :::note
     /// In `.html` files, this rule matches element names case-insensitively (e.g., `<VIDEO>`, `<video>`).
     ///
