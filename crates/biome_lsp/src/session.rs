@@ -942,7 +942,7 @@ impl Session {
             let offset = if file_features.supports_full_html_support() {
                 None
             } else {
-                let get_start: Option<fn(&str) -> Option<u32>> = match doc.extension() {
+                let get_start: Option<fn(&str) -> Option<u32>> = match doc.extension().as_deref() {
                     Some("vue") => Some(VueFileHandler::start),
                     Some("astro") => Some(AstroFileHandler::start),
                     Some("svelte") => Some(SvelteFileHandler::start),

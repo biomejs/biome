@@ -1,0 +1,51 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome format --write App.VuE App.SVELTE App.Astro
+```
+
+## `biome.json`
+
+```json
+{ "html": { "experimentalFullSupportEnabled": false } }
+```
+
+## `App.Astro`
+
+```Astro
+---
+const x = 1;
+---
+<p>α</p>
+
+```
+
+## `App.SVELTE`
+
+```SVELTE
+<script>
+const x = 1;
+</script>
+<p>α</p>
+
+```
+
+## `App.VuE`
+
+```VuE
+<script>
+const x = 1;
+</script>
+<p>α</p>
+
+```
+
+# Emitted Messages
+
+```block
+Formatted 3 files in <TIME>. Fixed 3 files.
+```

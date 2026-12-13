@@ -23,6 +23,7 @@ name    = "biome_path"
 
 [dependencies]
 biome_diagnostics = { workspace = true, features = ["std"] }
+biome_string_case = { workspace = true }
 camino            = { workspace = true }
 crossbeam         = { workspace = true }
 directories       = { workspace = true }

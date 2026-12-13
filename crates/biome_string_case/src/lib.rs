@@ -676,6 +676,20 @@ pub trait StrLikeExtension: ToOwned {
     ///  This orders Unicode code points based on their positions in the code charts.
     fn lexicographic_cmp(&self, other: &Self) -> Ordering;
 
+    /// Checks for a suffix without allocating, folding only ASCII letters.
+    #[inline]
+    fn ends_with_ignore_ascii_case(&self, suffix: &Self) -> bool
+    where
+        Self: AsRef<[u8]>,
+    {
+        let text = self.as_ref();
+        let suffix = suffix.as_ref();
+        let Some(start) = text.len().checked_sub(suffix.len()) else {
+            return false;
+        };
+        text[start..].eq_ignore_ascii_case(suffix)
+    }
+
     /// Returns `true` when `needle` appears anywhere inside `haystack`, treating
     /// uppercase and lowercase ASCII letters as equal. For example, searching for
     /// `"color"` inside `"backgroundColor"` returns `true`.
@@ -874,6 +888,16 @@ mod tests {
     use std::ffi::OsStr;
 
     use super::*;
+
+    #[test]
+    fn ends_with_ignore_ascii_case() {
+        assert!("café.TS".ends_with_ignore_ascii_case("é.ts"));
+        assert!(!"café".ends_with_ignore_ascii_case("É"));
+        assert!(!"café".ends_with_ignore_ascii_case("e"));
+        assert!(!"ts".ends_with_ignore_ascii_case(".ts"));
+        assert!("".ends_with_ignore_ascii_case(""));
+        assert!(b"ABC".as_slice().ends_with_ignore_ascii_case(b"bc"));
+    }
 
     #[test]
     fn test_case_identify() {

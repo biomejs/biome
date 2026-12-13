@@ -1117,7 +1117,7 @@ impl WorkspaceServerWithDb<'_> {
         #[cfg(feature = "lang_js")]
         if let DocumentFileSource::Js(js) = &mut source {
             match path.extension() {
-                Some("js") => {
+                Some(ext) if ext.eq_ignore_ascii_case("js") => {
                     let manifest = self.project_layout.find_node_manifest_for_path(&path);
                     if let Some((_, manifest)) = manifest
                         && manifest.r#type == Some(PackageType::CommonJs)
@@ -1125,7 +1125,7 @@ impl WorkspaceServerWithDb<'_> {
                         js.set_module_kind(ModuleKind::Script);
                     }
                 }
-                Some("cjs") => {
+                Some(ext) if ext.eq_ignore_ascii_case("cjs") => {
                     js.set_module_kind(ModuleKind::Script);
                 }
                 _ => {}
@@ -1533,9 +1533,10 @@ impl WorkspaceServerWithDb<'_> {
     ) -> Result<ProcessFileState, WorkspaceError> {
         #[cfg(feature = "lang_js")]
         let file_source = if matches!(file_source, DocumentFileSource::Js(_))
-            && matches!(path.extension(), Some("astro" | "svelte" | "vue"))
+            && let Some(extension @ ("astro" | "svelte" | "vue")) =
+                biome_fs::normalized_extension(path).as_deref()
         {
-            DocumentFileSource::from_path(path.as_path(), false)
+            DocumentFileSource::from_extension(extension, false)
         } else {
             file_source
         };
@@ -1599,11 +1600,17 @@ impl WorkspaceServerWithDb<'_> {
             }
 
             match path.extension() {
-                Some("astro") => AstroFileHandler::output(input, &output),
+                Some(ext) if ext.eq_ignore_ascii_case("astro") => {
+                    AstroFileHandler::output(input, &output)
+                }
                 #[cfg(feature = "lang_html")]
-                Some("vue") => VueFileHandler::output(input, &output),
+                Some(ext) if ext.eq_ignore_ascii_case("vue") => {
+                    VueFileHandler::output(input, &output)
+                }
                 #[cfg(feature = "lang_html")]
-                Some("svelte") => SvelteFileHandler::output(input, &output),
+                Some(ext) if ext.eq_ignore_ascii_case("svelte") => {
+                    SvelteFileHandler::output(input, &output)
+                }
                 _ => output,
             }
         }
@@ -1626,11 +1633,11 @@ impl WorkspaceServerWithDb<'_> {
             }
 
             match path.extension() {
-                Some("astro") => AstroFileHandler::start(source),
+                Some(ext) if ext.eq_ignore_ascii_case("astro") => AstroFileHandler::start(source),
                 #[cfg(feature = "lang_html")]
-                Some("vue") => VueFileHandler::start(source),
+                Some(ext) if ext.eq_ignore_ascii_case("vue") => VueFileHandler::start(source),
                 #[cfg(feature = "lang_html")]
-                Some("svelte") => SvelteFileHandler::start(source),
+                Some(ext) if ext.eq_ignore_ascii_case("svelte") => SvelteFileHandler::start(source),
                 _ => None,
             }
         }
@@ -2181,9 +2188,11 @@ impl WorkspaceServerWithDb<'_> {
             IndexRequestKind::Dependency(_) => {
                 let path = self.fs.biome_path(path);
                 if path.is_dependency()
-                    && !path.is_package_json()
                     && !path.is_type_declaration()
-                    && path.extension() != Some("css")
+                    && !path.is_package_json()
+                    && !path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("css"))
                 {
                     return Ok(true);
                 }

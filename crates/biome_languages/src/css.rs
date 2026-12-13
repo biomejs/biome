@@ -287,7 +287,7 @@ impl CssFileSource {
             return Self::try_from_extension("module.scss");
         }
 
-        match path.extension() {
+        match Utf8Path::new(file_name.as_ref()).extension() {
             Some(extension) => Self::try_from_extension(extension),
             None => Err(FileSourceError::MissingFileExtension),
         }
@@ -325,16 +325,7 @@ impl TryFrom<&Utf8Path> for CssFileSource {
     type Error = FileSourceError;
 
     fn try_from(path: &Utf8Path) -> Result<Self, Self::Error> {
-        if let Ok(file_source) = Self::try_from_well_known(path) {
-            return Ok(file_source);
-        }
-
-        let Some(extension) = path.extension() else {
-            return Err(FileSourceError::MissingFileExtension);
-        };
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        Self::try_from_extension(&extension.to_ascii_lowercase_cow())
+        Self::try_from_well_known(path)
     }
 }
 

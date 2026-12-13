@@ -828,3 +828,40 @@ fn should_handle_svg_file() {
         result,
     ));
 }
+
+#[test]
+fn format_write_preserves_mixed_case_components() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        Utf8Path::new("biome.json").into(),
+        br#"{"html":{"experimentalFullSupportEnabled":false}}"#,
+    );
+    let component = "<script>\nconst x=1\n</script>\n<p>α</p>\n";
+    let files = [
+        ("App.VuE", component),
+        ("App.SVELTE", component),
+        ("App.Astro", "---\nconst x=1\n---\n<p>α</p>\n"),
+    ];
+    for (path, source) in files {
+        fs.insert(Utf8Path::new(path).into(), source.as_bytes());
+    }
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", "--write", "App.VuE", "App.SVELTE", "App.Astro"].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    for (path, source) in files {
+        assert_file_contents(&fs, Utf8Path::new(path), &source.replace("x=1", "x = 1;"));
+    }
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "format_write_preserves_mixed_case_components",
+        fs,
+        console,
+        result,
+    ));
+}

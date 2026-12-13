@@ -156,7 +156,7 @@ pub(crate) fn code_actions(
                 project_key: doc.project_key,
                 path: path.clone(),
             })?;
-        match doc.extension() {
+        match doc.extension().as_deref() {
             Some("vue") => VueFileHandler::start(content.as_str()),
             Some("astro") => AstroFileHandler::start(content.as_str()),
             Some("svelte") => SvelteFileHandler::start(content.as_str()),
@@ -651,7 +651,7 @@ fn fix_all(
     let output = if file_features.supports_full_html_support() {
         fixed.code
     } else {
-        match doc.extension() {
+        match doc.extension().as_deref() {
             Some(extension) => {
                 let input =
                     session

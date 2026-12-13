@@ -1,7 +1,8 @@
-use biome_fs::BiomePath;
+use biome_fs::{BiomePath, normalized_extension};
 use biome_languages::DocumentFileSource;
 use biome_line_index::LineIndex;
 use biome_service::projects::ProjectKey;
+use std::borrow::Cow;
 
 /// Represents an open [`textDocument`]. Can be cheaply cloned.
 ///
@@ -34,8 +35,8 @@ impl Document {
         }
     }
 
-    pub(crate) fn extension(&self) -> Option<&str> {
-        self.path.extension().or_else(|| {
+    pub(crate) fn extension(&self) -> Option<Cow<'_, str>> {
+        normalized_extension(&self.path).or_else(|| {
             let extension = match self.file_source {
                 DocumentFileSource::Js(source) if source.as_embedding_kind().is_astro() => "astro",
                 DocumentFileSource::Js(source) if source.as_embedding_kind().is_vue() => "vue",
@@ -44,7 +45,7 @@ impl Document {
                 }
                 _ => self.file_source.file_extension(),
             };
-            (!extension.is_empty()).then_some(extension)
+            (!extension.is_empty()).then_some(Cow::Borrowed(extension))
         })
     }
 }

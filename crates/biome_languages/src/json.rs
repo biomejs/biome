@@ -305,7 +305,11 @@ impl JsonFileSource {
     pub fn is_well_known_json_allow_comments_and_trailing_commas_file(filename: &str) -> bool {
         // handle all `tsconfig.*.json` files
         // this is a common naming convention for projects that have multiple tsconfig files
-        if filename.starts_with("tsconfig.") && filename.ends_with(".json") {
+        if filename.starts_with("tsconfig.")
+            && filename
+                .rsplit_once('.')
+                .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("json"))
+        {
             return true;
         }
 
@@ -318,29 +322,28 @@ impl JsonFileSource {
     pub fn try_from_well_known(path: &Utf8Path) -> Result<Self, FileSourceError> {
         let file_name = path.file_name().ok_or(FileSourceError::MissingFileName)?;
         let normalized_file_name = file_name.to_ascii_lowercase_cow();
-        let extension = path
+        let extension = Utf8Path::new(normalized_file_name.as_ref())
             .extension()
-            .ok_or(FileSourceError::MissingFileExtension)?
-            .to_ascii_lowercase_cow();
+            .ok_or(FileSourceError::MissingFileExtension)?;
         if ConfigName::matches_file_name(&normalized_file_name) {
-            return Self::try_from_extension(&extension)
+            return Self::try_from_extension(extension)
                 .map(|source| source.with_kind(JsonSourceKind::BiomeJson));
         } else if normalized_file_name == "package.json" {
             return Ok(JsonFileSource::json().with_kind(JsonSourceKind::PackageJson));
         }
 
         if Self::is_well_known_json_allow_comments_and_trailing_commas_file(file_name) {
-            return Ok(Self::json_allow_comments_and_trailing_commas(&extension));
+            return Ok(Self::json_allow_comments_and_trailing_commas(extension));
         }
         if Self::is_well_known_json_allow_comments_file(file_name) {
-            return Ok(Self::json_allow_comments(&extension));
+            return Ok(Self::json_allow_comments(extension));
         }
 
         if let Some(camino::Utf8Component::Normal(parent_dir)) = path.components().rev().nth(1)
             && Self::is_well_known_json_allow_comments_and_trailing_commas_directory(parent_dir)
-            && file_name.ends_with(".json")
+            && extension == "json"
         {
-            return Ok(Self::json_allow_comments_and_trailing_commas(&extension));
+            return Ok(Self::json_allow_comments_and_trailing_commas(extension));
         }
 
         // Only `.json` files in these directories are JSONC.
@@ -349,7 +352,7 @@ impl JsonFileSource {
                 .iter()
                 .any(|dir| path.starts_with(dir))
         {
-            return Ok(Self::json_allow_comments_and_trailing_commas(&extension));
+            return Ok(Self::json_allow_comments_and_trailing_commas(extension));
         }
 
         if Self::is_well_known_json_file(file_name) {
@@ -412,12 +415,9 @@ impl TryFrom<&Utf8Path> for JsonFileSource {
             return Ok(file_source);
         }
 
-        let Some(extension) = path.extension() else {
-            return Err(FileSourceError::MissingFileExtension);
-        };
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        Self::try_from_extension(&extension.to_ascii_lowercase_cow())
+        let extension =
+            biome_fs::normalized_extension(path).ok_or(FileSourceError::MissingFileExtension)?;
+        Self::try_from_extension(&extension)
     }
 }
 
@@ -497,6 +497,15 @@ mod tests {
             assert!(source.allow_comments());
             assert!(source.allow_trailing_commas());
             assert_eq!(source.variant(), JsonFileVariant::Jsonc);
+        }
+    }
+
+    #[test]
+    fn settings_allow_comments_with_mixed_case_extensions() {
+        for path in [".vscode/custom.JSON", "tsconfig.build.JsOn"] {
+            let source = JsonFileSource::try_from(Utf8Path::new(path)).unwrap();
+            assert!(source.allow_comments());
+            assert!(source.allow_trailing_commas());
         }
     }
 

@@ -4,6 +4,7 @@
 //! components without filesystem access, and derives the path's processing role. It does not
 //! canonicalize paths or resolve symbolic links.
 use crate::{ConfigName, PathKind, utils::normalize_path_buf};
+use biome_string_case::StrLikeExtension;
 use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -313,8 +314,10 @@ impl BiomePath {
     /// Returns `true` if the path has one of the recognised extensions for
     /// TypeScript type declarations.
     pub fn is_type_declaration(&self) -> bool {
-        let bytes = self.path.as_os_str().as_encoded_bytes();
-        bytes.ends_with(b".d.ts") || bytes.ends_with(b".d.cts") || bytes.ends_with(b".d.mts")
+        let path = self.path.as_str();
+        path.ends_with_ignore_ascii_case(".d.ts")
+            || path.ends_with_ignore_ascii_case(".d.cts")
+            || path.ends_with_ignore_ascii_case(".d.mts")
     }
 }
 
@@ -432,6 +435,14 @@ mod test {
     use crate::{FileSystem, OsFileSystem};
 
     use super::{BiomePath, FileRole, PathRelation, is_node_modules_path};
+
+    #[test]
+    fn detects_type_declarations_regardless_of_case() {
+        for path in ["index.D.TS", "index.d.Cts", "index.D.mts"] {
+            assert!(BiomePath::new(path).is_type_declaration());
+        }
+        assert!(!BiomePath::new("index.ts").is_type_declaration());
+    }
 
     #[test]
     fn detects_node_modules_paths() {

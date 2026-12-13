@@ -719,6 +719,7 @@ name = "biome_fs"
 version = "0.7.3"
 dependencies = [
  "biome_diagnostics",
+ "biome_string_case",
  "camino",
  "codspeed-divan-compat",
  "crossbeam",

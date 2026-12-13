@@ -84,7 +84,7 @@ pub(crate) fn format(
         return Ok(None);
     }
     if !file_features.supports_full_html_support() {
-        match doc.extension() {
+        match doc.extension().as_deref() {
             Some("astro") => {
                 output = AstroFileHandler::output(input.as_str(), output.as_str());
             }
@@ -174,7 +174,7 @@ pub(crate) fn format_range(
     let Some((format_range, script_offset)) = embedded_format_range(
         format_range,
         file_features.supports_full_html_support(),
-        doc.extension(),
+        doc.extension().as_deref(),
         content.as_str(),
     ) else {
         return Ok(None);

@@ -6935,6 +6935,15 @@ async fn scan_project_describes_nested_root_configuration() -> Result<()> {
 
 #[tokio::test]
 async fn should_correctly_fix_all_astro_files() -> Result<()> {
+    assert_astro_fix_all(uri!("document.astro")).await
+}
+
+#[tokio::test]
+async fn should_correctly_fix_all_mixed_case_astro_files() -> Result<()> {
+    assert_astro_fix_all(uri!("document.AsTrO")).await
+}
+
+async fn assert_astro_fix_all(uri: lsp::Uri) -> Result<()> {
     let factory = ServerFactory::default();
     let (service, client) = factory.create().into_inner();
     let (stream, sink) = client.split();
@@ -6954,7 +6963,7 @@ loop: for (let i = 0; i < 5; i++) {
 }
 ---
 <!doctype html>"#,
-            uri!("document.astro"),
+            uri.clone(),
             "astro",
         )
         .await?;
@@ -6964,9 +6973,7 @@ loop: for (let i = 0; i < 5; i++) {
             "textDocument/codeAction",
             "pull_code_actions",
             CodeActionParams {
-                text_document: TextDocumentIdentifier {
-                    uri: uri!("document.astro"),
-                },
+                text_document: TextDocumentIdentifier { uri: uri.clone() },
                 range: Range {
                     start: Position {
                         line: 1,
@@ -6996,7 +7003,7 @@ loop: for (let i = 0; i < 5; i++) {
     let mut changes = HashMap::default();
 
     changes.insert(
-        uri!("document.astro"),
+        uri,
         vec![TextEdit {
             range: Range {
                 start: Position {

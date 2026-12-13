@@ -1,5 +1,4 @@
 use biome_rowan::FileSourceError;
-use biome_string_case::StrLikeExtension;
 use camino::Utf8Path;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -85,12 +84,9 @@ impl TryFrom<&Utf8Path> for YamlFileSource {
             return Ok(file_source);
         }
 
-        let Some(extension) = path.extension() else {
-            return Err(FileSourceError::MissingFileExtension);
-        };
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        Self::try_from_extension(&extension.to_ascii_lowercase_cow())
+        let extension =
+            biome_fs::normalized_extension(path).ok_or(FileSourceError::MissingFileExtension)?;
+        Self::try_from_extension(&extension)
     }
 }
 

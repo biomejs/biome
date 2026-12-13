@@ -1,7 +1,6 @@
 use biome_rowan::FileSourceError;
 use biome_string_case::StrLikeExtension;
 use camino::Utf8Path;
-use std::borrow::Cow;
 
 /// Enum of the different ECMAScript standard versions.
 /// The versions are ordered in increasing order; The newest version comes last.
@@ -802,7 +801,7 @@ impl JsFileSource {
             }));
         }
 
-        match path.extension() {
+        match Utf8Path::new(file_name.as_ref()).extension() {
             Some(extension) => Self::try_from_extension(extension),
             None => Err(FileSourceError::MissingFileExtension),
         }
@@ -870,34 +869,7 @@ impl TryFrom<&Utf8Path> for JsFileSource {
     type Error = FileSourceError;
 
     fn try_from(path: &Utf8Path) -> Result<Self, Self::Error> {
-        if let Ok(file_source) = Self::try_from_well_known(path) {
-            return Ok(file_source);
-        }
-
-        let filename = path
-            .file_name()
-            // We assume the file extensions are case-insensitive.
-            // Thus, we normalize the filrname to lowercase.
-            .map(|filename| filename.to_ascii_lowercase_cow());
-
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        // TODO: This should be extracted to a dedicated function, maybe in biome_fs
-        // because the same logic is also used in DocumentFileSource::from_path_optional
-        // and we may support more and more extensions with more than one dots.
-        let extension = &match filename {
-            Some(filename) if filename.ends_with(".d.ts") => Cow::Borrowed("d.ts"),
-            Some(filename) if filename.ends_with(".d.mts") => Cow::Borrowed("d.mts"),
-            Some(filename) if filename.ends_with(".d.cts") => Cow::Borrowed("d.cts"),
-            _ => path
-                .extension()
-                // We assume the file extensions are case-insensitive.
-                // Thus, we normalize the extension to lowercase.
-                .map(|ext| ext.to_ascii_lowercase_cow())
-                .ok_or(FileSourceError::MissingFileExtension)?,
-        };
-
-        Self::try_from_extension(extension)
+        Self::try_from_well_known(path)
     }
 }
 

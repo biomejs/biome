@@ -2427,6 +2427,45 @@ fn close_file_and_close_project_evict_cached_parsed_sources() {
 }
 
 #[test]
+fn process_file_preserves_markup_and_diagnostic_offsets_for_mixed_case_extensions() {
+    let (workspace, project_key) =
+        setup_workspace_and_open_project(MemoryFileSystem::default(), "/project");
+    let component = "<script>\ndebugger\n</script>\n<p>Hello</p>\n";
+    for (path, source) in [
+        ("/project/App.VuE", component),
+        ("/project/App.SVELTE", component),
+        ("/project/App.Astro", "---\ndebugger\n---\n<p>Hello</p>\n"),
+        ("/project/store.svelte.ts", "debugger\n"),
+    ] {
+        let result = workspace
+            .process_file(ProcessFileParams {
+                project_key,
+                path: BiomePath::new(path),
+                content: FileContent::from_client(source),
+                categories: RuleCategoriesBuilder::default().with_lint().build(),
+                only: vec![],
+                skip: vec![],
+                enabled_rules: vec![],
+                fix_file_mode: None,
+                suppression_reason: None,
+                format: true,
+                write: true,
+                include_code_fix: false,
+                max_diagnostics: None,
+                diagnostic_level: Severity::Hint,
+                enforce_assist: false,
+                skip_parse_errors: false,
+            })
+            .unwrap();
+
+        let output = result.output.unwrap();
+        assert_eq!(output, source.replace("debugger", "debugger;"), "{path}");
+        let span = result.diagnostics[0].location().span.unwrap();
+        assert_eq!(&output[span], "debugger;", "{path}");
+    }
+}
+
+#[test]
 fn process_file_preserves_embedded_content_after_formatting() {
     const PATH: &str = "/project/file.html";
     const SOURCE: &str = "<style>#id{color:red}</style><div></div>";
@@ -3713,11 +3752,18 @@ fn retrying_workspace_does_not_retry_project_scan() {
 
 #[test]
 fn commonjs_file_rejects_import_statement() {
+    insta::allow_duplicates! {
+        assert_commonjs_import_error("/project/a.js");
+        assert_commonjs_import_error("/project/a.JS");
+    }
+}
+
+fn assert_commonjs_import_error(path: &str) {
     const FILE_CONTENT: &[u8] = b"import 'foo';";
     const MANIFEST_CONTENT: &[u8] = b"{ \"type\": \"commonjs\" }";
 
     let fs = MemoryFileSystem::default();
-    fs.insert(Utf8PathBuf::from("/project/a.js"), FILE_CONTENT);
+    fs.insert(Utf8PathBuf::from(path), FILE_CONTENT);
     fs.insert(Utf8PathBuf::from("/project/package.json"), MANIFEST_CONTENT);
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
@@ -3735,7 +3781,7 @@ fn commonjs_file_rejects_import_statement() {
     workspace
         .open_file(OpenFileParams {
             project_key,
-            path: BiomePath::new("/project/a.js"),
+            path: BiomePath::new(path),
             content: FileContent::FromServer,
             document_file_source: None,
             persist_node_cache: false,
@@ -3744,7 +3790,7 @@ fn commonjs_file_rejects_import_statement() {
         })
         .unwrap();
 
-    match workspace.get_parse("/project/a.js".into()) {
+    match workspace.get_parse(path.into()) {
         Ok(parse) => {
             insta::assert_debug_snapshot!(parse.parse_diagnostics(&workspace.get_db()), @r#"
             [

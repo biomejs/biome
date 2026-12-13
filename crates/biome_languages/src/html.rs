@@ -1,5 +1,4 @@
 use biome_rowan::FileSourceError;
-use biome_string_case::StrLikeExtension;
 use camino::Utf8Path;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -172,10 +171,9 @@ impl HtmlFileSource {
 
     /// Try to return the HTML file source corresponding to this file name from well-known files
     pub fn try_from_well_known(path: &Utf8Path) -> Result<Self, FileSourceError> {
-        match path.extension() {
-            Some(extension) => Self::try_from_extension(extension),
-            None => Err(FileSourceError::MissingFileExtension),
-        }
+        let extension =
+            biome_fs::normalized_extension(path).ok_or(FileSourceError::MissingFileExtension)?;
+        Self::try_from_extension(&extension)
     }
 
     /// Try to return the HTML file source corresponding to this file extension
@@ -220,15 +218,6 @@ impl TryFrom<&Utf8Path> for HtmlFileSource {
     type Error = FileSourceError;
 
     fn try_from(path: &Utf8Path) -> Result<Self, Self::Error> {
-        if let Ok(file_source) = Self::try_from_well_known(path) {
-            return Ok(file_source);
-        }
-
-        let Some(extension) = path.extension() else {
-            return Err(FileSourceError::MissingFileExtension);
-        };
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        Self::try_from_extension(&extension.to_ascii_lowercase_cow())
+        Self::try_from_well_known(path)
     }
 }

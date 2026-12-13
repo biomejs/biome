@@ -7,6 +7,7 @@ use std::{
 };
 
 use biome_diagnostics::{DiagnosticExt, Error, IoError, Severity, category};
+use biome_string_case::StrLikeExtension;
 use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
 use directories::ProjectDirs;
 use tracing::warn;
@@ -35,6 +36,13 @@ pub fn ensure_cache_dir() -> Utf8PathBuf {
     };
 
     Utf8PathBuf::from_path_buf(path).expect("Failed to parse cache directory path")
+}
+
+/// Returns the last extension in ASCII lowercase, borrowing it when already lowercase.
+#[inline]
+pub fn normalized_extension(path: &Utf8Path) -> Option<Cow<'_, str>> {
+    path.extension()
+        .map(StrLikeExtension::to_ascii_lowercase_cow)
 }
 
 /// Normalizes the given `path` without requiring filesystem access.
@@ -251,6 +259,14 @@ fn follow_symlink(
 mod tests {
     use super::{is_normalized_path, normalize_path, normalize_path_buf};
     use camino::Utf8PathBuf;
+
+    #[test]
+    fn normalized_extension_borrows_lowercase_extensions() {
+        assert!(matches!(
+            super::normalized_extension(camino::Utf8Path::new("App.vue")),
+            Some(std::borrow::Cow::Borrowed("vue"))
+        ));
+    }
 
     #[test]
     fn owned_normalization_matches_borrowed_normalization() {

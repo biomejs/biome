@@ -1,7 +1,5 @@
 use biome_rowan::FileSourceError;
-use biome_string_case::StrLikeExtension;
 use camino::Utf8Path;
-use std::borrow::Cow;
 use tracing::instrument;
 
 mod db;
@@ -308,34 +306,16 @@ impl DocumentFileSource {
             return Ok(file_source);
         }
 
-        let filename = path
-            .file_name()
-            // We assume the file extensions are case-insensitive.
-            // Thus, we normalize the filrname to lowercase.
-            .map(|filename| filename.to_ascii_lowercase_cow());
+        if path.file_name().is_some_and(|name| {
+            name.eq_ignore_ascii_case(GIT_IGNORE_FILE_NAME)
+                || name.eq_ignore_ascii_case(IGNORE_FILE_NAME)
+        }) {
+            return Ok(Self::Ignore);
+        }
 
-        // We assume the file extensions are case-insensitive
-        // and we use the lowercase form of them for pattern matching
-        // TODO: This should be extracted to a dedicated function, maybe in biome_fs
-        // because the same logic is also used in JsFileSource::try_from
-        // and we may support more and more extensions with more than one dots.
-        let extension = &match filename {
-            // Ignore files are extensionless files, so they need to be handled in particular way
-            Some(filename) if filename == GIT_IGNORE_FILE_NAME || filename == IGNORE_FILE_NAME => {
-                return Ok(Self::Ignore);
-            }
-            Some(filename) if filename.ends_with(".d.ts") => Cow::Borrowed("d.ts"),
-            Some(filename) if filename.ends_with(".d.mts") => Cow::Borrowed("d.mts"),
-            Some(filename) if filename.ends_with(".d.cts") => Cow::Borrowed("d.cts"),
-            _ => path
-                .extension()
-                // We assume the file extensions are case-insensitive.
-                // Thus, we normalize the extension to lowercase.
-                .map(|ext| ext.to_ascii_lowercase_cow())
-                .ok_or(FileSourceError::MissingFileExtension)?,
-        };
-
-        Self::try_from_extension(extension.as_ref(), experimental_full_html_support)
+        let extension =
+            biome_fs::normalized_extension(path).ok_or(FileSourceError::MissingFileExtension)?;
+        Self::try_from_extension(&extension, experimental_full_html_support)
     }
 
     /// Returns the document file source corresponding to the file path
@@ -613,5 +593,20 @@ impl std::fmt::Display for DocumentFileSource {
 impl biome_console::fmt::Display for DocumentFileSource {
     fn fmt(&self, fmt: &mut biome_console::fmt::Formatter) -> std::io::Result<()> {
         fmt.write_fmt(format_args!("{self}"))
+    }
+}
+
+#[cfg(all(test, feature = "lang_js", feature = "lang_html"))]
+#[test]
+fn component_extension_case_preserves_parser_precedence() {
+    for path in ["App.VuE", "App.SVELTE", "App.Astro"].map(Utf8Path::new) {
+        assert!(matches!(
+            DocumentFileSource::from_path(path, false),
+            DocumentFileSource::Js(_)
+        ));
+        assert!(matches!(
+            DocumentFileSource::from_path(path, true),
+            DocumentFileSource::Html(_)
+        ));
     }
 }
