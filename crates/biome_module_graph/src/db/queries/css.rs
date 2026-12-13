@@ -176,7 +176,8 @@ pub fn transitive_importers_of(db: &dyn ModuleDb, module: ModuleInfo) -> Vec<Utf
 
 /// Returns CSS classes reachable from a JavaScript module and its importers.
 ///
-/// Direct CSS imports of `module` are returned first. The query then traverses
+/// Direct CSS imports of `module`, and the stylesheets they transitively
+/// `@import`, are returned first. The query then traverses
 /// JavaScript and HTML modules that transitively import it, collecting their
 /// direct CSS imports and global HTML style classes. Each importer is visited at
 /// most once, including when the module graph contains cycles.

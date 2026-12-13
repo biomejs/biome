@@ -97,7 +97,8 @@ pub struct ImportTreeNode {
 
 /// Returns the CSS classes that `importer` provides to the modules it imports.
 ///
-/// A JavaScript module provides the CSS files it imports statically. An HTML
+/// A JavaScript module provides the CSS files it imports statically, along with
+/// the stylesheets those files transitively `@import`. An HTML
 /// module provides its linked stylesheets, the CSS files its scripts import,
 /// and the classes of its global inline styles. The global styles step is
 /// returned even when it contains no classes. A CSS module provides nothing.
