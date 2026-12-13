@@ -16,10 +16,6 @@ declare_lint_rule! {
     /// frame. A static HTML title must be non-empty and should describe the frame's purpose. Vue
     /// bindings are accepted without evaluating the value they produce at runtime.
     ///
-    /// The rule ignores an `iframe` whose `title` can come from a spread attribute, such as
-    /// `{...props}` or `v-bind="props"`: an `iframe` without a `title`, or with an empty `title`
-    /// written before the spread attribute.
-    ///
     /// :::note
     /// In `.html` files, this rule matches `iframe` elements case-insensitively (e.g., `<IFRAME>`, `<IFrame>`).
     ///
