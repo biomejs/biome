@@ -1,7 +1,7 @@
 use crate::WorkspaceError;
 use crate::diagnostics::{QueryDiagnostic, SearchError};
 use crate::settings::SettingsWithEditor;
-use crate::workspace::{PatternId, SearchLanguage, SearchQuery};
+use crate::workspace::{PatternId, SearchCapture, SearchLanguage, SearchMatch, SearchQuery};
 use biome_fs::BiomePath;
 use biome_grit_patterns::{
     CompilePatternOptions, CssTargetLanguage, GritQuery, GritQueryEffect, GritTargetFile,
@@ -12,6 +12,8 @@ use biome_parser::AnyParse;
 use biome_rowan::TextRange;
 use papaya::HashMap;
 use rustc_hash::FxBuildHasher;
+use std::collections::BTreeMap;
+use std::fmt::Display;
 
 #[derive(Default)]
 pub struct GritSearchQuery {
@@ -48,29 +50,51 @@ impl SearchQuery for GritSearchQuery {
         parse: AnyParse,
         _settings: &SettingsWithEditor,
         pattern_id: PatternId,
-    ) -> Result<Vec<TextRange>, WorkspaceError> {
+        include_captures: bool,
+    ) -> Result<Vec<SearchMatch>, WorkspaceError> {
         let patterns = self.patterns.pin();
         let query = patterns
             .get(&pattern_id)
             .ok_or_else(WorkspaceError::invalid_pattern)?;
-        let result = query
-            .execute_optimized(GritTargetFile::new(path.as_path(), parse))
-            .map_err(|err| {
-                WorkspaceError::SearchError(SearchError::QueryError(QueryDiagnostic(
-                    err.to_string(),
-                )))
-            })?;
+        let file = GritTargetFile::new(path.as_path(), parse);
+        let (result, mut captures) = if include_captures {
+            query.execute_optimized_with_captures(file)
+        } else {
+            query
+                .execute_optimized(file)
+                .map(|result| (result, BTreeMap::new()))
+        }
+        .map_err(to_search_error)?;
 
-        let matches = result
-            .effects
-            .into_iter()
-            .flat_map(|result| match result {
-                GritQueryEffect::Match(m) => m.ranges,
-                _ => Vec::new(),
-            })
-            .map(|range| TextRange::new(range.start_byte.into(), range.end_byte.into()))
-            .collect();
+        let mut matches = Vec::new();
+        for effect in result.effects {
+            let GritQueryEffect::Match(found) = effect else {
+                continue;
+            };
+            for range in &found.ranges {
+                matches.push(SearchMatch {
+                    range: to_text_range(range.start_byte, range.end_byte),
+                    captures: captures
+                        .remove(range)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|capture| SearchCapture {
+                            name: capture.name,
+                            range: to_text_range(capture.range.start_byte, capture.range.end_byte),
+                        })
+                        .collect(),
+                });
+            }
+        }
 
         Ok(matches)
     }
+}
+
+fn to_search_error(error: impl Display) -> WorkspaceError {
+    WorkspaceError::SearchError(SearchError::QueryError(QueryDiagnostic(error.to_string())))
+}
+
+fn to_text_range(start_byte: u32, end_byte: u32) -> TextRange {
+    TextRange::new(start_byte.into(), end_byte.into())
 }

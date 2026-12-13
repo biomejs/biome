@@ -1,8 +1,9 @@
 use super::{
     ChangeFileParams, CloseFileParams, CloseProjectParams, FileContent, FileFeaturesResult,
     FileGuard, GetFileContentParams, GetModuleGraphParams, GetSyntaxTreeParams, OpenFileParams,
-    OpenProjectParams, OpenProjectResult, PullDiagnosticsParams, ScanKind, ScanProjectParams,
-    UpdateKind, UpdateModuleGraphParams, UpdateSettingsParams, server,
+    OpenProjectParams, OpenProjectResult, ParsePatternParams, PullDiagnosticsParams, ScanKind,
+    ScanProjectParams, SearchLanguage, SearchPatternParams, SearchResults, UpdateKind,
+    UpdateModuleGraphParams, UpdateSettingsParams, server,
 };
 use crate::projects::ProjectKey;
 use crate::settings::ModuleGraphResolutionKind;
@@ -1562,4 +1563,81 @@ export const squash = function squash() {};
     let result = workspace.get_module_graph(GetModuleGraphParams {}).unwrap();
 
     assert_debug_snapshot!(result)
+}
+
+/// Searches `source`, as a JavaScript file, for `pattern`.
+fn search_js(source: &str, pattern: &str, include_captures: bool) -> SearchResults {
+    let (workspace, project_key) = create_server();
+    let path = BiomePath::new("file.js");
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: path.clone(),
+            content: FileContent::from_client(source),
+            document_file_source: Some(DocumentFileSource::from(JsFileSource::default())),
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+    let pattern = workspace
+        .parse_pattern(ParsePatternParams {
+            pattern: pattern.to_string(),
+            default_language: SearchLanguage::Js,
+        })
+        .unwrap()
+        .pattern_id;
+    workspace
+        .search_pattern(SearchPatternParams {
+            project_key,
+            path,
+            pattern,
+            include_captures,
+        })
+        .unwrap()
+}
+
+#[test]
+fn search_pattern_reports_captures_of_each_match_on_request() {
+    const SOURCE: &str = "f(1, 2);\nconst a = f(3, b.c);\n";
+    const PATTERN: &str = "`f($first, $second)`";
+
+    let without_captures = search_js(SOURCE, PATTERN, false);
+    let results = search_js(SOURCE, PATTERN, true);
+
+    assert_eq!(without_captures.matches, results.matches);
+    assert!(without_captures.captures.iter().all(Vec::is_empty));
+
+    let matched: Vec<_> = results
+        .matches
+        .iter()
+        .map(|range| &SOURCE[*range])
+        .collect();
+    let captured: Vec<Vec<_>> = results
+        .captures
+        .iter()
+        .map(|captures| {
+            captures
+                .iter()
+                .map(|capture| (capture.name.as_str(), &SOURCE[capture.range]))
+                .collect()
+        })
+        .collect();
+
+    assert_eq!(matched, ["f(1, 2)", "f(3, b.c)"]);
+    assert_eq!(
+        captured,
+        [
+            [("$first", "1"), ("$second", "2")],
+            [("$first", "3"), ("$second", "b.c")],
+        ]
+    );
+}
+
+#[test]
+fn search_pattern_reports_empty_captures_when_the_pattern_cannot_run_node_by_node() {
+    let results = search_js("f(1);\nf(2);\n", "`f($x)` limit 10", true);
+
+    assert_eq!(results.matches.len(), 2);
+    assert_eq!(results.captures, [Vec::new(), Vec::new()]);
 }

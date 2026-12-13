@@ -48,7 +48,7 @@ use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
     CodeAction, DefinitionReference, FixAction, FixFileMode, GetSyntaxTreeResult,
     GoToDefinitionResult, PatternId, PullActionsResult, PullDiagnosticsAndActionsResult,
-    RenameResult, SearchQuery,
+    RenameResult, SearchMatch, SearchQuery,
 };
 #[cfg(feature = "lang_js")]
 use biome_analyze::RuleExecutionScope;
@@ -1403,15 +1403,19 @@ pub(crate) struct FormatterCapabilities {
 
 type Enabled = fn(&Utf8Path, &SettingsWithEditor) -> bool;
 
-type Search = fn(
-    &BiomePath,
-    &DocumentFileSource,
-    AnalyzedSource,
-    &dyn SearchQuery,
-    &SettingsWithEditor,
-    PatternId,
-    WorkspaceDb,
-) -> Result<Vec<TextRange>, WorkspaceError>;
+pub(crate) struct SearchParams<'a> {
+    pub(crate) path: &'a BiomePath,
+    pub(crate) file_source: &'a DocumentFileSource,
+    pub(crate) parsed_source: AnalyzedSource,
+    pub(crate) provider: &'a dyn SearchQuery,
+    pub(crate) settings: &'a SettingsWithEditor<'a>,
+    pub(crate) pattern_id: PatternId,
+    /// Whether each match also reports the variables that it captured.
+    pub(crate) include_captures: bool,
+    pub(crate) workspace_db: WorkspaceDb,
+}
+
+type Search = fn(SearchParams) -> Result<Vec<SearchMatch>, WorkspaceError>;
 
 #[derive(Default)]
 pub(crate) struct SearchCapabilities {

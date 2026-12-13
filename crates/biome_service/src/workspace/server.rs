@@ -16,8 +16,8 @@ use crate::file_handlers::AstroFileHandler;
 use crate::file_handlers::{
     Capabilities, CodeActionsParams, DiagnosticsAndActionsParams, Features, FixAllParams,
     FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult, ParsedOrigin,
-    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetsIterator,
-    UpdateSnippetsNodes,
+    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SearchParams,
+    SnippetsIterator, UpdateSnippetsNodes,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -5125,6 +5125,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             project_key,
             path,
             pattern,
+            include_captures,
         }: SearchPatternParams,
     ) -> Result<SearchResults, WorkspaceError> {
         self.associate_virtual_document_with_project(project_key, &path)?;
@@ -5144,17 +5145,25 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             self.get_file_source(&path, settings.experimental_full_html_support_enabled());
         let settings = self.settings_handle_with_query(&settings, EditorFeatures::default(), query);
         let provider = self.search_provider.clone();
-        let matches = search(
-            &path,
-            &document_file_source,
-            parse.into(),
-            provider.as_ref(),
-            &settings,
-            pattern,
-            workspace_db.into_untracked_db(),
-        )?;
+        let (matches, captures) = search(SearchParams {
+            path: &path,
+            file_source: &document_file_source,
+            parsed_source: parse.into(),
+            provider: provider.as_ref(),
+            settings: &settings,
+            pattern_id: pattern,
+            include_captures,
+            workspace_db: workspace_db.into_untracked_db(),
+        })?
+        .into_iter()
+        .map(|found| (found.range, found.captures))
+        .unzip();
 
-        Ok(SearchResults { path, matches })
+        Ok(SearchResults {
+            path,
+            matches,
+            captures,
+        })
     }
 
     fn drop_pattern(&self, params: DropPatternParams) -> Result<(), WorkspaceError> {
