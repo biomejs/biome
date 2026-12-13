@@ -142,6 +142,7 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         DefinitionReference::HtmlComponent { .. } => return None,
         DefinitionReference::Local { .. }
         | DefinitionReference::Import { .. }
+        | DefinitionReference::ModulePath { .. }
         | DefinitionReference::CssClass { .. }
         | DefinitionReference::LocalEmbedded { .. } => {}
     }

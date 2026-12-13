@@ -73,6 +73,22 @@ pub fn open_in_scanned_project(
     file_name: &str,
     marked_source: &str,
 ) -> ScannedProjectDocument {
+    open_in_scanned_project_with_configuration(
+        Configuration::default(),
+        files,
+        file_name,
+        marked_source,
+    )
+}
+
+/// Opens `marked_source` as [open_in_scanned_project] does, in a project
+/// with `configuration`.
+pub fn open_in_scanned_project_with_configuration(
+    configuration: Configuration,
+    files: &[(&str, &str)],
+    file_name: &str,
+    marked_source: &str,
+) -> ScannedProjectDocument {
     let fs = MemoryFileSystem::default();
     // The scan indexes only the files on disk, and a document that isn't
     // indexed has no imports to follow.
@@ -93,7 +109,7 @@ pub fn open_in_scanned_project(
         .update_settings(UpdateSettingsParams {
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
+            configuration,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
         })
