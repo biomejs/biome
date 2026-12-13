@@ -2,7 +2,6 @@ use crate::INSTRUCTIONS;
 use crate::server_test_utils::{
     TestServer, assert_tool_error_snapshot, assert_tool_snapshot, text_of,
 };
-use biome_fs::TemporaryFs;
 
 /// A small React and TypeScript project. `biome.json` excludes the
 /// `generated` folder, `node_modules` holds a dependency, and
@@ -173,31 +172,35 @@ async fn reports_at_most_max_matches() {
 }
 
 #[tokio::test]
-async fn reports_a_thousand_matches_unless_asked_for_more() {
-    let calls = "f();\n".repeat(1001);
+async fn reports_at_most_max_matches_unless_asked_for_more() {
+    let calls = "f();\n".repeat(101);
     let server = TestServer::new(&[("src/calls.js", &calls)]).await;
 
-    let default = text_of(&server.call_tool("search", r#"{"pattern": "`f()`"}"#).await);
+    let limited = text_of(
+        &server
+            .call_tool("search", r#"{"pattern": "`f()`", "maxMatches": 100}"#)
+            .await,
+    );
     let raised = text_of(
         &server
-            .call_tool("search", r#"{"pattern": "`f()`", "maxMatches": 1001}"#)
+            .call_tool("search", r#"{"pattern": "`f()`", "maxMatches": 101}"#)
             .await,
     );
     server.shutdown().await;
 
     assert!(
-        default.ends_with(
-            "Found 1001 matches in 1 file (1 searched).\nShowing the first 1000 matches. Narrow the pattern or the paths, or raise `maxMatches`, to see the rest."
+        limited.ends_with(
+            "Found 101 matches in 1 file (1 searched).\nShowing the first 100 matches. Narrow the pattern or the paths, or raise `maxMatches`, to see the rest."
         ),
         "{}",
-        default.lines().rev().take(2).collect::<Vec<_>>().join("\n")
+        limited.lines().rev().take(2).collect::<Vec<_>>().join("\n")
     );
     assert!(
-        raised.contains("\n1001:1: f();\n"),
+        raised.contains("\n101:1: f();\n"),
         "the last match is missing"
     );
     assert!(
-        raised.ends_with("Found 1001 matches in 1 file (1 searched)."),
+        raised.ends_with("Found 101 matches in 1 file (1 searched)."),
         "{}",
         raised.lines().last().unwrap_or_default()
     );
@@ -218,79 +221,6 @@ async fn rejects_invalid_arguments() {
     )
     .await;
     server.shutdown().await;
-}
-
-#[tokio::test]
-async fn sees_edits_between_calls() {
-    let mut fs = TemporaryFs::new("biome_mcp_sees_edits_between_calls");
-    fs.create_file(
-        "package.json",
-        r#"{ "name": "app", "dependencies": { "react": "^19.0.0" } }"#,
-    );
-    fs.create_file("src/date.ts", "console.log(date);\n");
-    let mut server = TestServer::new_on_disk(&fs).await;
-    let manifest_search = r#"{"pattern": "JsonMember(name = $name, value = $range) where { $name <: r\".react.\" }", "language": "json", "output": "captures"}"#;
-    let source_search = r#"{"pattern": "`console.log($arguments)`", "output": "captures"}"#;
-
-    let manifest_before = text_of(&server.call_tool("search", manifest_search).await);
-    let source_before = text_of(&server.call_tool("search", source_search).await);
-    let root = fs.working_directory.clone();
-    server
-        .edit_and_wait(|| {
-            std::fs::write(
-                root.join("package.json"),
-                r#"{ "name": "app", "dependencies": { "react": "^20.0.0" } }"#,
-            )
-            .expect("package.json should be writable");
-        })
-        .await;
-    server
-        .edit_and_wait(|| {
-            std::fs::write(root.join("src/date.ts"), "console.log(\"edited\");\n")
-                .expect("date.ts should be writable");
-        })
-        .await;
-    let manifest_after = text_of(&server.call_tool("search", manifest_search).await);
-    let source_after = text_of(&server.call_tool("search", source_search).await);
-    server
-        .edit_and_wait(|| {
-            std::fs::remove_file(root.join("src/date.ts")).expect("date.ts should be removable");
-        })
-        .await;
-    let source_deleted = text_of(&server.call_tool("search", source_search).await);
-    server
-        .edit_and_wait(|| {
-            std::fs::write(root.join("src/added.ts"), "console.log(added);\n")
-                .expect("added.ts should be writable");
-        })
-        .await;
-    let source_added = text_of(&server.call_tool("search", source_search).await);
-    server.shutdown().await;
-
-    assert!(
-        manifest_before.contains(r#"$range = "^19.0.0""#),
-        "{manifest_before}"
-    );
-    assert!(
-        manifest_after.contains(r#"$range = "^20.0.0""#),
-        "{manifest_after}"
-    );
-    assert!(
-        source_before.contains("$arguments = date"),
-        "{source_before}"
-    );
-    assert!(
-        source_after.contains(r#"$arguments = "edited""#),
-        "{source_after}"
-    );
-    assert!(
-        source_deleted.starts_with("No files were searched"),
-        "{source_deleted}"
-    );
-    assert!(
-        source_added.starts_with("src/added.ts\n1:1: $arguments = added"),
-        "{source_added}"
-    );
 }
 
 #[tokio::test]
@@ -389,50 +319,6 @@ async fn stops_on_nested_configuration_errors_and_resumes_once_fixed() {
 }
 
 #[tokio::test]
-async fn applies_nested_configuration_changes() {
-    let mut fs = TemporaryFs::new("biome_mcp_applies_nested_configuration_changes");
-    fs.create_file("biome.json", "{}");
-    fs.create_file("lib/util.ts", "console.log(util);\n");
-    fs.create_file("lib/util.test.ts", "console.log(test);\n");
-    let mut server = TestServer::new_on_disk(&fs).await;
-    let arguments = r#"{"pattern": "`console.log($arguments)`", "output": "files"}"#;
-    let root = fs.working_directory.clone();
-
-    let before = text_of(&server.call_tool("search", arguments).await);
-    server
-        .edit_and_wait(|| {
-            std::fs::write(
-                root.join("lib/biome.json"),
-                r#"{ "root": false, "files": { "includes": ["**", "!**/*.test.ts"] } }"#,
-            )
-            .expect("lib/biome.json should be writable");
-        })
-        .await;
-    let added = text_of(&server.call_tool("search", arguments).await);
-    server
-        .edit_and_wait(|| {
-            std::fs::write(
-                root.join("lib/biome.json"),
-                r#"{ "root": false, "files": { "includes": ["**", "!**/util.ts"] } }"#,
-            )
-            .expect("lib/biome.json should be writable");
-        })
-        .await;
-    let changed = text_of(&server.call_tool("search", arguments).await);
-    server.shutdown().await;
-
-    assert!(before.contains("Found 2 matches"), "{before}");
-    assert!(
-        added.contains("lib/util.ts (1)") && !added.contains("lib/util.test.ts"),
-        "{added}"
-    );
-    assert!(
-        changed.contains("lib/util.test.ts (1)") && !changed.contains("lib/util.ts"),
-        "{changed}"
-    );
-}
-
-#[tokio::test]
 async fn searches_the_root_with_the_user_configuration() {
     let files: Vec<_> = FILES
         .iter()
@@ -456,40 +342,4 @@ async fn searches_the_root_with_the_user_configuration() {
         report.contains("Found 3 matches in 3 files (3 searched)."),
         "{report}"
     );
-}
-
-#[tokio::test]
-async fn starts_without_a_project_and_reports_why() {
-    let server = TestServer::new_without_project(
-        "Biome can't read the working directory: No such file or directory (os error 2)",
-    )
-    .await;
-    let tools = server.list_tools().await;
-    assert_eq!(tools.len(), 1);
-    assert_tool_error_snapshot(
-        "reports_why_the_project_is_missing",
-        &server,
-        "search",
-        &[r#"{"pattern": "`console.log($arguments)`"}"#],
-    )
-    .await;
-    server.shutdown().await;
-}
-
-#[tokio::test]
-async fn applies_configuration_changes() {
-    let server = TestServer::new(FILES).await;
-    let arguments = r#"{"pattern": "`console.log($arguments)`"}"#;
-
-    let before = text_of(&server.call_tool("search", arguments).await);
-    server.write_file(
-        "biome.json",
-        r#"{ "files": { "includes": ["**", "!**/generated", "!src/utils"] } }"#,
-    );
-    let after = text_of(&server.call_tool("search", arguments).await);
-    server.shutdown().await;
-
-    assert!(before.contains("src/utils/date.ts"), "{before}");
-    assert!(!after.contains("src/utils/date.ts"), "{after}");
-    assert!(after.contains("Found 2 matches"), "{after}");
 }

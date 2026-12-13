@@ -18,12 +18,11 @@ fn new_server(tracker: &Arc<ConnectionTracker>) -> BiomeServer {
         Arc::new(NoopQueryProvider {}),
         None,
     );
-    BiomeServer::with_project(
+    BiomeServer::new(
         Arc::new(workspace),
         Arc::new(DbState::lsp(fs)),
         Utf8PathBuf::from("/project"),
         tracker.connect(),
-        Err(String::from("These tests don't need a project.")),
     )
 }
 
@@ -94,7 +93,7 @@ async fn a_session_that_starts_inline_stops_the_daemon() {
         .read_line(&mut response)
         .await
         .unwrap();
-    assert!(response.contains(r#""tools":[]"#), "{response}");
+    assert!(response.contains(r#""name":"search""#), "{response}");
 
     drop(client_write);
     session

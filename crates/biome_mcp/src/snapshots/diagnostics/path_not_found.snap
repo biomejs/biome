@@ -1,0 +1,9 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The path src/missing.ts doesn't exist.
+  
+  i Pass paths relative to the working directory of the session, or no path to search the whole project.

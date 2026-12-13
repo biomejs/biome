@@ -170,6 +170,20 @@ pub trait ProjectDb: biome_db::Db {
         files
     }
 
+    /// Returns the directories of the nested configurations that the project
+    /// loaded.
+    fn get_nested_configuration_directories(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.get_project(&project_key)
+            .map(|project| {
+                project
+                    .nested_settings(self)
+                    .keys()
+                    .map(|path| path.as_ref().to_path_buf())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Returns whether a path is force-ignored using a forced negation (`!!`)
     /// as part of `files.includes`.
     fn is_force_ignored(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {

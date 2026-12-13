@@ -4,11 +4,14 @@ use biome_deserialize::json::deserialize_from_json_str;
 use biome_fs::{BiomePath, FileSystem, MemoryFileSystem, OsFileSystem};
 use biome_json_parser::JsonParserOptions;
 use camino::{Utf8Path, Utf8PathBuf};
+use parking_lot::Mutex;
 #[cfg(unix)]
 use rustc_hash::FxHashSet;
+use std::sync::Arc;
 
 use crate::WatcherInstruction;
 use crate::Workspace;
+use crate::WorkspaceServer;
 use crate::projects::ProjectKey;
 #[cfg(unix)]
 use crate::scanner::Scanner;
@@ -17,7 +20,7 @@ use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::test_utils::setup_workspace_and_open_project_and_get_watcher_instruction_receiver;
 use crate::workspace::{
-    CloseProjectParams, GetFileContentParams, OpenProjectParams, ScanKind, ScanProjectParams,
+    CloseProjectParams, ConfigurationHook, GetFileContentParams, OpenProjectParams, ScanKind, ScanProjectParams,
     UpdateSettingsParams,
 };
 
@@ -894,4 +897,99 @@ fn get_fixtures_path(joined: &str) -> Utf8PathBuf {
     }
     path.join("crates/biome_service/tests/fixtures")
         .join(joined)
+}
+
+/// Records the project keys that the configuration hooks of `workspace` receive,
+/// until the returned hook drops.
+fn record_configuration_changes(
+    workspace: &WorkspaceServer,
+) -> (ConfigurationHook, Arc<Mutex<Vec<ProjectKey>>>) {
+    let changes = Arc::new(Mutex::new(Vec::new()));
+    let recorded = changes.clone();
+    let hook = workspace.on_configuration_change(move |project_key| {
+        recorded.lock().push(project_key);
+    });
+    (hook, changes)
+}
+
+#[test]
+fn configuration_hooks_see_changed_and_removed_configuration_files() {
+    let mut fs = biome_fs::TemporaryFs::new("configuration_hooks_see_changed_files");
+    fs.create_file("biome.json", "{}");
+    fs.create_file("file.js", "statement();");
+    fs.create_file("lib/biome.json", r#"{ "root": false }"#);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    scan(&workspace, project_key, ScanKind::Project, false, true);
+    let (_hook, changes) = record_configuration_changes(&workspace);
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let root = fs.working_directory.clone();
+
+    bridge
+        .index_file(project_key, BiomePath::new(root.join("file.js")))
+        .unwrap();
+    assert_eq!(*changes.lock(), []);
+
+    bridge
+        .index_file(project_key, BiomePath::new(root.join("biome.json")))
+        .unwrap();
+    bridge
+        .unload_file(&root.join("lib/biome.json"), project_key)
+        .unwrap();
+    assert_eq!(*changes.lock(), [project_key, project_key]);
+
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn configuration_hooks_see_folders_that_add_or_remove_configurations() {
+    let mut fs = biome_fs::TemporaryFs::new("configuration_hooks_see_folders");
+    fs.create_file("biome.json", "{}");
+    fs.create_file("file.js", "statement();");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    scan(&workspace, project_key, ScanKind::Project, false, true);
+    let (_hook, changes) = record_configuration_changes(&workspace);
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let package = fs.working_directory.join("package");
+
+    fs.create_file("package/file.js", "statement();");
+    bridge.index_folder(&package).unwrap();
+    assert_eq!(*changes.lock(), []);
+
+    fs.create_file("package/biome.json", r#"{ "root": false }"#);
+    bridge.index_folder(&package).unwrap();
+    assert_eq!(*changes.lock(), [project_key]);
+
+    // Scanning the folder again finds no configuration that the project
+    // didn't load already.
+    bridge.index_folder(&package).unwrap();
+    assert_eq!(*changes.lock(), [project_key]);
+
+    std::fs::remove_dir_all(&package).unwrap();
+    bridge.unload_path(&package, project_key).unwrap();
+    assert_eq!(*changes.lock(), [project_key, project_key]);
+
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn dropping_a_configuration_hook_unregisters_it() {
+    let mut fs = biome_fs::TemporaryFs::new("dropping_a_configuration_hook");
+    fs.create_file("biome.json", "{}");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    scan(&workspace, project_key, ScanKind::Project, false, true);
+    let (hook, changes) = record_configuration_changes(&workspace);
+
+    drop(hook);
+    ScannerWatcherBridge::new((&workspace.scanner, &workspace))
+        .index_file(
+            project_key,
+            BiomePath::new(fs.working_directory.join("biome.json")),
+        )
+        .unwrap();
+
+    assert_eq!(*changes.lock(), []);
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
 }

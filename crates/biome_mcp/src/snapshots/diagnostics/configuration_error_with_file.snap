@@ -1,0 +1,13 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome stopped because the configuration of the project has errors.
+  
+  Biome couldn't read the following file, maybe for permissions reasons or it doesn't exist: /project/biome.json
+  
+    i In /project/biome.json.
+    
+  i Fix the configuration; the next call loads it again.

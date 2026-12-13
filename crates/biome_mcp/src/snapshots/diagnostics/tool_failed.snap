@@ -1,0 +1,11 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+internalError/panic  INTERNAL  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome failed unexpectedly while running the tool.
+  
+  i Call the tool again. If it keeps failing, report the problem to the Biome team.
+  
+  ! This diagnostic was derived from an internal Biome error. Potential bug, please report it if necessary.

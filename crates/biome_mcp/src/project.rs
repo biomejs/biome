@@ -1,347 +1,296 @@
+use crate::diagnostics::McpDiagnostic;
 use biome_configuration::ConfigurationPathHint;
-use biome_diagnostics::{Diagnostic, Location, PrintDescription, Resource, Severity, serde};
+use biome_diagnostics::{Diagnostic, DiagnosticExt, Error, Severity, serde};
 use biome_fs::BiomePath;
-use biome_resolver::FsWithResolverProxy;
 use biome_service::configuration::{LoadedLocation, load_configuration};
 use biome_service::db::DbState;
 use biome_service::projects::ProjectKey;
 use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
-    GetProjectFilesParams, GritSearchQuery, OpenProjectParams, OpenProjectResult,
-    RetryingWorkspace, ScanKind, ScanProjectParams, ServiceNotification, UpdateSettingsParams,
+    ClientId, CloseProjectParams, ConfigurationHook, OpenProjectParams, OpenProjectResult,
+    RetryingWorkspace, ScanKind, ScanProjectParams, UpdateSettingsParams, WorkspaceServerWithDb,
 };
-use biome_service::{
-    Watcher, WatcherInstructionChannel, WatcherKind, WatcherOptions, Workspace, WorkspaceServer,
-};
+use biome_service::{Workspace, WorkspaceError, WorkspaceServer};
 use camino::{Utf8Path, Utf8PathBuf};
-use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
-use tokio::sync::watch;
+use parking_lot::Mutex;
+use rustc_hash::FxHashSet;
+use std::sync::Arc;
 
-/// The Biome project that the server's tools work on: a workspace that holds
-/// every file of the project, with the project's Biome configuration loaded.
+/// The Biome project of a session: the project of the daemon's shared
+/// workspace that contains the session's working directory.
 ///
-/// The configuration is loaded after the server starts, and the project's files
-/// are then indexed and watched, so the workspace stays up to date when files
-/// change on disk. When the configuration has errors, the project stops: tools
-/// report the errors, and each tool call tries to load the configuration again,
-/// so the project resumes as soon as the configuration is fixed. Changes to the
-/// configuration files are applied the same way.
+/// The session finds the project the way the CLI does, from the configuration
+/// of its working directory. Without a configuration, it joins an open project
+/// that contains the working directory, or else makes the working directory a
+/// project of its own. The session registers as a client of the project, so
+/// the project stays loaded while the session uses it, and the project's
+/// files are indexed and watched by the daemon.
 ///
-/// As in the daemon, the workspace database is owned by the process, so updates
-/// replace the previous content of a file instead of adding to it.
+/// Several clients share a project's settings, and an editor's settings include
+/// its extension options. So the session loads the configuration only while no
+/// other client has the project open, and otherwise uses the settings that are
+/// already there.
+///
+/// When the configuration has errors, tools report them, and each tool call
+/// tries to load the configuration again, so the project resumes as soon as
+/// the configuration is fixed.
+///
+/// The project loads the configuration again when the daemon's watcher sees a
+/// configuration file of the project change. The watcher only sees the files
+/// inside the project, so a change to a configuration that the project extends
+/// from outside it, or to the user's configuration, applies from the next
+/// session.
 pub struct Project {
-    server: Arc<WorkspaceServer>,
+    workspace: Arc<WorkspaceServer>,
     db_state: Arc<DbState>,
-    root: Utf8PathBuf,
-    /// The project as last loaded, or `None` when the configuration hasn't
-    /// been loaded yet or had errors.
-    loaded: Mutex<Option<LoadedProject>>,
-    #[cfg(test)]
-    notifications: watch::Receiver<ServiceNotification>,
-    /// Stops the watcher thread when the project is dropped.
-    _watcher_instructions: WatcherInstructionChannel,
+    /// The client that the session's requests come from.
+    client: ClientId,
+    working_directory: Utf8PathBuf,
+    state: Mutex<State>,
+    /// The projects whose configuration the watcher saw change since the
+    /// last load.
+    changed_projects: Arc<Mutex<FxHashSet<ProjectKey>>>,
+    _configuration_hook: ConfigurationHook,
 }
 
-/// A project whose configuration loaded.
-struct LoadedProject {
-    key: ProjectKey,
-    /// The configuration files that were loaded, with their content at that
-    /// time, or `None` for a file that couldn't be read.
-    configuration_files: Vec<(Utf8PathBuf, Option<String>)>,
+enum State {
+    /// The configuration hasn't been loaded yet, or had errors.
+    Unloaded,
+    /// The configuration of the project loaded.
+    Loaded(ProjectKey),
+    /// The session ended. A tool call that still runs doesn't open the
+    /// project again.
+    Closed,
 }
 
 impl Project {
-    /// Creates the workspace for the project at `root` and starts the file
-    /// watcher with `watcher_options`, or a polling watcher when that one
-    /// can't start. The configuration is loaded later, by
-    /// [Self::ensure_loaded].
-    ///
-    /// ## Errors
-    ///
-    /// Returns an error when neither watcher can start, or when the watcher's
-    /// thread can't start.
+    /// Creates the project of a session that started in `working_directory`.
+    /// Nothing is opened until [Self::ensure_loaded].
     pub fn new(
-        fs: Arc<dyn FsWithResolverProxy>,
-        root: Utf8PathBuf,
-        watcher_options: WatcherOptions,
-    ) -> io::Result<Self> {
-        // The operating system can refuse to watch more files, for example
-        // when other processes use all the inotify instances on Linux. A
-        // polling watcher doesn't need them and still keeps the workspace
-        // current, only with a delay.
-        let (watcher, instruction_channel) = Watcher::new(watcher_options.clone())
-            .or_else(|_| {
-                Watcher::new(WatcherOptions {
-                    watcher_kind: WatcherKind::Polling,
-                    ..watcher_options
-                })
+        workspace: Arc<WorkspaceServer>,
+        db_state: Arc<DbState>,
+        client: ClientId,
+        working_directory: Utf8PathBuf,
+    ) -> Self {
+        let changed_projects = Arc::new(Mutex::new(FxHashSet::default()));
+        let configuration_hook = {
+            let changed_projects = changed_projects.clone();
+            workspace.on_configuration_change(move |project_key| {
+                changed_projects.lock().insert(project_key);
             })
-            .map_err(io::Error::other)?;
-        // The server doesn't use the notifications; tests wait on them.
-        let (notification_sender, _) = watch::channel(ServiceNotification::IndexUpdated);
-        #[cfg(test)]
-        let notifications = notification_sender.subscribe();
-        let db_state = Arc::new(DbState::lsp(fs.clone()));
-        let server = Arc::new(WorkspaceServer::new(
-            fs,
-            instruction_channel.sender.clone(),
-            notification_sender,
-            Arc::new(GritSearchQuery::default()),
-            None,
-        ));
-
-        let watched_server = Arc::clone(&server);
-        let watched_db_state = Arc::clone(&db_state);
-        thread::Builder::new()
-            .name(String::from("biome::mcp::watcher"))
-            .spawn(move || watched_server.start_watcher(&watched_db_state, watcher))?;
-
-        Ok(Self {
-            server,
+        };
+        Self {
+            workspace,
             db_state,
-            root,
-            loaded: Mutex::new(None),
-            #[cfg(test)]
-            notifications,
-            _watcher_instructions: instruction_channel,
-        })
+            client,
+            working_directory,
+            state: Mutex::new(State::Unloaded),
+            changed_projects,
+            _configuration_hook: configuration_hook,
+        }
     }
 
-    /// Returns the key of the project, after loading the configuration and
-    /// indexing the project when that hasn't happened yet, when a
-    /// configuration file changed, or when the configuration had errors.
+    /// Returns the key of the project, after opening it and indexing its files
+    /// when that hasn't happened yet, when a configuration file changed, or
+    /// when the configuration had errors.
     ///
     /// Calls wait for each other, so only one of them loads the configuration.
     ///
     /// ## Errors
     ///
-    /// Returns a message for the agent that lists the configuration errors.
-    pub(crate) fn ensure_loaded(&self) -> Result<ProjectKey, String> {
-        let mut loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(project) = loaded.as_ref()
-            && !self.configuration_changed(project)
-        {
-            return Ok(project.key);
-        }
+    /// Returns a diagnostic that lists the configuration errors, or says that
+    /// the session ended or that the workspace failed.
+    pub(crate) fn ensure_loaded(&self) -> Result<ProjectKey, McpDiagnostic> {
+        let mut state = self.state.lock();
+        let previous_key = match &*state {
+            State::Loaded(key) if !self.changed_projects.lock().contains(key) => {
+                return Ok(*key);
+            }
+            State::Loaded(key) => Some(*key),
+            State::Unloaded => None,
+            State::Closed => return Err(McpDiagnostic::session_ended()),
+        };
 
-        *loaded = None;
-        let project = self.load().map_err(|reasons| {
-            let reasons: Vec<_> = reasons
-                .iter()
-                .map(|reason| format!("- {reason}"))
-                .collect();
-            format!(
-                "Biome stopped because the configuration has errors:\n{}\nFix the configuration; the next call loads it again.",
-                reasons.join("\n")
-            )
-        })?;
-        let key = project.key;
-        *loaded = Some(project);
+        // A change that the watcher reports while the configuration loads
+        // makes the next call load it again.
+        self.changed_projects.lock().clear();
+        // A project that loaded before stays open while it loads again, so
+        // the session remains its client throughout.
+        let key = self.load()?;
+        // A changed configuration can move the project to another folder,
+        // such as when the configuration of the working directory is removed
+        // and one in a parent folder applies.
+        if let Some(previous_key) = previous_key.filter(|previous_key| *previous_key != key) {
+            let _ = self.workspace().close_project(CloseProjectParams {
+                project_key: previous_key,
+            });
+        }
+        *state = State::Loaded(key);
         Ok(key)
     }
 
-    /// Returns a handle to the project's workspace, which retries the
-    /// operations that a concurrent update from the watcher interrupts.
+    /// Stops the session's use of the project: the session is no longer a
+    /// client of it, and later calls of [Self::ensure_loaded] fail. The
+    /// workspace unloads the project when no other client has it open.
     ///
-    /// The project has one workspace server and one database; the handle only
-    /// borrows them, as the LSP session does, so every handle works on the
-    /// same workspace and creating one costs nothing.
+    /// Waits for a load in progress, so that the project it opens is closed.
+    pub(crate) fn close(&self) {
+        let mut state = self.state.lock();
+        if let State::Loaded(project_key) = &*state {
+            let _ = self.workspace().close_project(CloseProjectParams {
+                project_key: *project_key,
+            });
+        }
+        *state = State::Closed;
+    }
+
+    /// Returns a handle to the shared workspace that makes requests as the
+    /// session's client, and retries the operations that a concurrent update
+    /// from the watcher interrupts.
     pub(crate) fn workspace(&self) -> impl Workspace + '_ {
-        RetryingWorkspace::new(self.server.with_db_state(&self.db_state))
+        RetryingWorkspace::new(self.client_workspace())
+    }
+
+    /// Returns the paths of the files of the project `project_key`. See
+    /// [WorkspaceServerWithDb::project_files].
+    pub(crate) fn project_files(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Vec<BiomePath>, WorkspaceError> {
+        self.client_workspace().project_files(project_key)
     }
 
     /// The directory that relative paths in tool arguments are resolved against.
     pub(crate) fn root(&self) -> &Utf8Path {
-        &self.root
+        &self.working_directory
     }
 
-    /// Returns a receiver that changes each time the workspace updates its
-    /// index, for example after the watcher processed a file change.
-    #[cfg(test)]
-    pub(crate) fn notifications(&self) -> watch::Receiver<ServiceNotification> {
-        self.notifications.clone()
+    fn client_workspace(&self) -> WorkspaceServerWithDb<'_> {
+        self.workspace.with_client(&self.db_state, self.client)
     }
 
-    /// Loads the Biome configuration of the root, opens the project, and
-    /// indexes and watches all of its files.
+    /// Loads the Biome configuration of the working directory, opens the
+    /// project as the session's client, loads the configuration into it when
+    /// no other client has it open, and asks for a full, watched scan.
     ///
-    /// Returns the descriptions of the configuration errors when there are any,
-    /// including errors in the nested configurations that the scan finds.
-    fn load(&self) -> Result<LoadedProject, Vec<String>> {
+    /// ## Errors
+    ///
+    /// Returns a diagnostic that lists the configuration errors when there are
+    /// any, including errors in the nested configurations that the scan finds,
+    /// or the error of the workspace operation that failed.
+    fn load(&self) -> Result<ProjectKey, McpDiagnostic> {
         let workspace = self.workspace();
         let loaded_configuration = load_configuration(
             workspace.fs(),
-            ConfigurationPathHint::FromWorkspace(self.root.clone()),
+            ConfigurationPathHint::FromWorkspace(self.working_directory.clone()),
         )
-        .map_err(|error| vec![PrintDescription(&error).to_string()])?;
+        .map_err(|error| McpDiagnostic::configuration_error(vec![Error::from(error)]))?;
         if loaded_configuration.has_errors() {
-            let configuration_path = loaded_configuration.file_path();
-            return Err(loaded_configuration
-                .as_diagnostics_iter()
-                .map(|diagnostic| {
-                    describe(
-                        PrintDescription(diagnostic).to_string(),
-                        diagnostic.location(),
-                        &self.root,
-                        configuration_path,
-                    )
+            // Errors that name no file are about the configuration file.
+            let configuration_path = loaded_configuration.file_path().map(Utf8Path::to_path_buf);
+            let errors = loaded_configuration
+                .diagnostics
+                .into_iter()
+                .map(|error| match &configuration_path {
+                    Some(path) => error.with_file_path(path.as_str()),
+                    None => error,
                 })
-                .collect());
+                .collect();
+            return Err(McpDiagnostic::configuration_error(errors));
         }
 
-        let extended_configurations = loaded_configuration.extended_configurations();
-        let mut configuration_files: Vec<_> = loaded_configuration
-            .file_path()
-            .map(Utf8Path::to_path_buf)
-            .into_iter()
-            .chain(extended_configurations.iter().map(|(path, _)| path.clone()))
-            .collect();
-        let configuration = loaded_configuration.resolved_configuration();
-        // A configuration found in a parent folder makes that folder the
-        // project's directory, so the project holds every file that the
-        // configuration applies to. A configuration from the user's
-        // configuration folder applies to the root instead.
         let project_directory = match (
             &loaded_configuration.loaded_location,
             loaded_configuration.directory_path(),
         ) {
+            // A configuration found in a parent folder makes that folder the
+            // project's directory, so the project holds every file that the
+            // configuration applies to.
             (LoadedLocation::ParentFolder, Some(directory)) => directory.to_path_buf(),
-            _ => self.root.clone(),
+            // Without a configuration, the session joins the open project
+            // that contains its working directory, so that no file belongs
+            // to two projects.
+            _ if loaded_configuration.file_path().is_none() => {
+                let workspace = self.client_workspace();
+                workspace
+                    .find_project_for_path(&self.working_directory)
+                    .and_then(|project_key| workspace.project_get_path(project_key))
+                    .unwrap_or_else(|| self.working_directory.clone())
+            }
+            // A configuration in the working directory, or in the user's
+            // configuration folder, applies to the working directory.
+            _ => self.working_directory.clone(),
         };
 
-        // Opening the same directory again returns the key it already has.
+        // Opening a directory that is already open returns the key it has,
+        // and records the session as one of its clients.
         let OpenProjectResult { project_key } = workspace
             .open_project(OpenProjectParams {
                 path: BiomePath::new(&project_directory),
                 open_uninitialized: true,
-            })
-            .map_err(|error| vec![PrintDescription(&error).to_string()])?;
+            })?;
 
-        // Indexes every file of the project, so the tools can work on the
-        // workspace's documents, which the watcher keeps current.
-        let scan_kind = ScanKind::Project;
-        let settings = workspace
-            .update_settings(UpdateSettingsParams {
-                project_key,
-                workspace_directory: Some(BiomePath::new(&project_directory)),
-                configuration,
-                extended_configurations: extended_configurations
-                    .into_iter()
-                    .map(|(path, configuration)| (BiomePath::from(path), configuration))
-                    .collect(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
-            })
-            .map_err(|error| vec![PrintDescription(&error).to_string()])?;
-        configuration_errors(&settings.diagnostics, &self.root)?;
+        let loads_settings = !self.client_workspace().has_other_clients(project_key);
+        if loads_settings {
+            let settings = workspace
+                .update_settings(UpdateSettingsParams {
+                    project_key,
+                    workspace_directory: Some(BiomePath::new(&project_directory)),
+                    configuration: loaded_configuration.resolved_configuration(),
+                    extended_configurations: loaded_configuration
+                        .extended_configurations()
+                        .into_iter()
+                        .map(|(path, configuration)| (BiomePath::from(path), configuration))
+                        .collect(),
+                    module_graph_resolution_kind: ModuleGraphResolutionKind::from(
+                        &ScanKind::Project,
+                    ),
+                })?;
+            configuration_errors(&settings.diagnostics)?;
+        }
+
+        // A scan that isn't forced does nothing in a watched project, so the
+        // scan is forced when new settings must apply to the indexed files, or
+        // when an earlier, narrower scan didn't index every file.
+        let indexed_fully = self
+            .workspace
+            .scan_kind(project_key)
+            .is_some_and(|scan_kind| scan_kind >= ScanKind::Project);
         let scan = workspace
             .scan_project(ScanProjectParams {
                 project_key,
                 watch: true,
-                // A reload must apply the new configuration to files that are
-                // already indexed and watched.
-                force: true,
-                scan_kind,
+                force: loads_settings || !indexed_fully,
+                scan_kind: ScanKind::Project,
                 verbose: false,
-            })
-            .map_err(|error| vec![PrintDescription(&error).to_string()])?;
-        configuration_errors(&scan.diagnostics, &self.root)?;
+            })?;
+        configuration_errors(&scan.diagnostics)?;
 
-        configuration_files.extend(
-            scan.configuration_files
-                .iter()
-                .map(|path| path.as_path().to_path_buf()),
-        );
-        let fs = workspace.fs();
-        let configuration_files = configuration_files
-            .into_iter()
-            .map(|path| {
-                let content = fs.read_file_from_path(&path).ok();
-                (path, content)
-            })
-            .collect();
-        Ok(LoadedProject {
-            key: project_key,
-            configuration_files,
-        })
-    }
-
-    /// Returns whether a configuration file of `project` changed on disk since
-    /// it was loaded, or a new configuration file, such as a nested
-    /// `biome.json`, appeared in the project.
-    fn configuration_changed(&self, project: &LoadedProject) -> bool {
-        let workspace = self.workspace();
-        let fs = workspace.fs();
-        let file_changed = project
-            .configuration_files
-            .iter()
-            .any(|(path, content)| fs.read_file_from_path(path).ok() != *content);
-        if file_changed {
-            return true;
-        }
-
-        workspace
-            .get_project_files(GetProjectFilesParams {
-                project_key: project.key,
-            })
-            .is_ok_and(|result| {
-                result.paths.iter().any(|path| {
-                    path.is_config()
-                        && !project
-                            .configuration_files
-                            .iter()
-                            .any(|(known, _)| known == path.as_path())
-                })
-            })
+        Ok(project_key)
     }
 }
 
-/// Returns the descriptions of the configuration errors in `diagnostics`, if
+/// Returns a diagnostic for the configuration errors in `diagnostics`, if
 /// there are any.
 ///
 /// Errors that aren't about the configuration, such as a failure of the parser
 /// in one file, are tagged as internal and don't stop the project.
-fn configuration_errors(
-    diagnostics: &[serde::Diagnostic],
-    root: &Utf8Path,
-) -> Result<(), Vec<String>> {
+fn configuration_errors(diagnostics: &[serde::Diagnostic]) -> Result<(), McpDiagnostic> {
     let errors: Vec<_> = diagnostics
         .iter()
         .filter(|diagnostic| {
             diagnostic.severity() >= Severity::Error && !diagnostic.tags().is_internal()
         })
-        .map(|diagnostic| {
-            describe(
-                PrintDescription(diagnostic).to_string(),
-                diagnostic.location(),
-                root,
-                None,
-            )
-        })
+        .cloned()
+        .map(Error::from)
         .collect();
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors)
+        Err(McpDiagnostic::configuration_error(errors))
     }
 }
 
-/// Returns `description` after the path of the file it's about, relative to
-/// `root`. The path comes from `location`, or from `default_path` when
-/// `location` has none.
-fn describe(
-    description: String,
-    location: Location,
-    root: &Utf8Path,
-    default_path: Option<&Utf8Path>,
-) -> String {
-    let path = match location.resource {
-        Some(Resource::File(path)) => Some(Utf8Path::new(path)),
-        _ => default_path,
-    };
-    match path {
-        Some(path) => format!("{}: {description}", path.strip_prefix(root).unwrap_or(path)),
-        None => description,
-    }
-}
+#[cfg(test)]
+#[path = "project.tests.rs"]
+mod tests;

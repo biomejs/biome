@@ -4,6 +4,7 @@
 //! configuration decides which files are searched, and the workspace's file
 //! watcher keeps their content current while the agent edits them.
 
+use crate::diagnostics::McpDiagnostic;
 use crate::project::Project;
 use biome_diagnostics::display::SourceFile;
 use biome_diagnostics::{PrintDescription, SourceCode};
@@ -11,8 +12,7 @@ use biome_fs::BiomePath;
 use biome_languages::DocumentFileSource;
 use biome_service::projects::ProjectKey;
 use biome_service::workspace::{
-    DropPatternParams, FeaturesBuilder, FileFeaturesResult, GetFileContentParams,
-    GetProjectFilesParams, IgnoreKind, ParsePatternParams, PatternId, SearchCapture,
+    DropPatternParams, FeaturesBuilder, FileFeaturesResult, GetFileContentParams, IgnoreKind, ParsePatternParams, PatternId, SearchCapture,
     SearchLanguage, SearchPatternParams, SupportsFeatureParams,
 };
 use biome_service::{Workspace, WorkspaceError};
@@ -128,10 +128,10 @@ impl PatternLanguage {
 ///
 /// ## Errors
 ///
-/// Returns a message for the agent when the configuration has errors, when the
-/// pattern is invalid, or when a path is outside the project root or doesn't
-/// exist.
-pub(crate) fn search(project: &Project, params: SearchParams) -> Result<String, String> {
+/// Returns a diagnostic when the configuration has errors, when the pattern is
+/// invalid, when a path is outside the project root or doesn't exist, or when
+/// the workspace fails.
+pub(crate) fn search(project: &Project, params: SearchParams) -> Result<String, McpDiagnostic> {
     let project_key = project.ensure_loaded()?;
     let workspace = project.workspace();
     let paths = resolve_paths(project.root(), &params.paths)?;
@@ -141,20 +141,17 @@ pub(crate) fn search(project: &Project, params: SearchParams) -> Result<String, 
         .zip(&paths)
         .find(|(_, path)| workspace.fs().path_kind(path).is_err())
     {
-        return Err(format!("The path `{}` doesn't exist.", missing.0));
+        return Err(McpDiagnostic::path_not_found(missing.0));
     }
     let max_matches = params.max_matches.unwrap_or(DEFAULT_MAX_MATCHES).max(1);
 
-    let project_files = workspace
-        .get_project_files(GetProjectFilesParams { project_key })
-        .map_err(|error| PrintDescription(&error).to_string())?
-        .paths;
+    let project_files = project.project_files(project_key)?;
     let pattern = workspace
         .parse_pattern(ParsePatternParams {
             pattern: params.pattern,
             default_language: params.language.search_language(),
         })
-        .map_err(|error| format!("The pattern is invalid: {}", PrintDescription(&error)))?
+        .map_err(McpDiagnostic::invalid_pattern)?
         .pattern_id;
 
     let mut report = Report::default();
@@ -200,7 +197,7 @@ pub(crate) fn search(project: &Project, params: SearchParams) -> Result<String, 
 
 /// Returns the paths to search: `paths` resolved against `root`, or `root`
 /// itself when `paths` is empty.
-fn resolve_paths(root: &Utf8Path, paths: &[String]) -> Result<Vec<Utf8PathBuf>, String> {
+fn resolve_paths(root: &Utf8Path, paths: &[String]) -> Result<Vec<Utf8PathBuf>, McpDiagnostic> {
     if paths.is_empty() {
         return Ok(vec![root.to_path_buf()]);
     }
@@ -214,9 +211,7 @@ fn resolve_paths(root: &Utf8Path, paths: &[String]) -> Result<Vec<Utf8PathBuf>, 
                     .components()
                     .any(|component| component == Utf8Component::ParentDir);
             if escapes_root {
-                Err(format!(
-                    "The path `{path}` is outside the project root `{root}`."
-                ))
+                Err(McpDiagnostic::path_outside_project(path, root.as_str()))
             } else {
                 Ok(resolved)
             }

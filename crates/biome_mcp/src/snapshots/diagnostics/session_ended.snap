@@ -1,0 +1,9 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The session has ended.
+  
+  i Start a new session to keep using the tools.

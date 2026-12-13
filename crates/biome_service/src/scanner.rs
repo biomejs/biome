@@ -77,10 +77,7 @@ use std::thread;
 use std::time::Duration;
 use tracing::instrument;
 
-pub use watcher::{
-    Watcher, WatcherInstruction, WatcherInstructionChannel, WatcherKind, WatcherOptions,
-    watcher_options,
-};
+pub use watcher::{Watcher, WatcherInstruction, WatcherKind, WatcherOptions, watcher_options};
 pub(crate) use workspace_bridges::{
     ScannerWatcherBridge, WorkspaceScannerBridge, WorkspaceWatcherBridge,
 };
@@ -1153,7 +1150,21 @@ impl Scanner {
                 }
             }));
 
+            // The watcher indexes a new folder with a scan, which finds the
+            // nested configurations that the folder brings.
+            let adds_configuration = ctx.trigger == IndexTrigger::Update && {
+                let project_path = workspace.get_project_path(ctx.project_key);
+                let known_directories =
+                    workspace.get_nested_configuration_directories(ctx.project_key);
+                configs.iter().filter_map(|path| path.parent()).any(|directory| {
+                    project_path.as_deref() != Some(directory)
+                        && !known_directories.iter().any(|known| known == directory)
+                })
+            };
             let result = workspace.update_project_config_files(ctx.project_key, &configs);
+            if adds_configuration {
+                workspace.notify_configuration_change(ctx.project_key);
+            }
             match result {
                 Ok(diagnostics) => {
                     for diagnostic in diagnostics {

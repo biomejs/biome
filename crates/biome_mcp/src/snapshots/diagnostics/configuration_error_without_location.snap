@@ -1,0 +1,11 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome stopped because the configuration of the project has errors.
+  
+  Biome attempted to perform an operation on the registered project, but no project was registered. This is a bug in Biome. If this problem persists, please report here: https://github.com/biomejs/biome/issues/
+  
+  i Fix the configuration; the next call loads it again.

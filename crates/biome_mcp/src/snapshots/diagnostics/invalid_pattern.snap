@@ -1,0 +1,12 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The pattern is invalid.
+    
+    Caused by:
+      Invalid pattern -- this is a bug in Biome.
+  
+  i Fix the GritQL pattern. Write the code to find between backticks, with `$name` variables for the parts that vary.

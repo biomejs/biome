@@ -2,7 +2,7 @@ use crate::capabilities::{DEFAULT_CODE_ACTION_CAPABILITIES, server_capabilities}
 use crate::diagnostics::{LspError, handle_lsp_error};
 use crate::requests::syntax_tree::{SYNTAX_TREE_REQUEST, SyntaxTreePayload};
 use crate::session::{
-    CapabilitySet, CapabilityStatus, ClientInformation, Session, SessionHandle, SessionKey,
+    CapabilitySet, CapabilityStatus, ClientInformation, Session, SessionHandle,
 };
 use crate::utils::{
     cancelled_to_lsp_error, into_lsp_error, panic_to_lsp_error, workspace_cancelled_to_lsp_error,
@@ -17,7 +17,7 @@ use biome_fs::{ConfigName, MemoryFileSystem};
 use biome_resolver::FsWithResolverProxy;
 use biome_service::db::DbState;
 use biome_service::workspace::{
-    CloseProjectParams, GritSearchQuery, RageEntry, RageParams, RageResult, ServiceNotification,
+    ClientId, CloseProjectParams, GritSearchQuery, RageEntry, RageParams, RageResult, ServiceNotification,
 };
 use biome_service::{
     ConnectionTracker, TrackedConnection, WatcherInstruction, Workspace, WorkspaceServer,
@@ -29,7 +29,7 @@ use rustc_hash::FxHashMap;
 use serde_json::json;
 use std::panic::{AssertUnwindSafe, RefUnwindSafe};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -190,7 +190,7 @@ impl LSPServer {
                 ));
 
             for (key, session) in sessions.iter() {
-                if &self.session.key == key {
+                if &self.session.client_id == key {
                     // Already printed above
                     continue;
                 }
@@ -664,10 +664,10 @@ impl Drop for LSPServer {
 }
 
 /// Map of active sessions connected to a [ServerFactory].
-type Sessions = Arc<Mutex<FxHashMap<SessionKey, SessionHandle>>>;
+type Sessions = Arc<Mutex<FxHashMap<ClientId, SessionHandle>>>;
 
 struct SessionLifecycle {
-    session_key: SessionKey,
+    client_id: ClientId,
     sessions: Sessions,
     connection: TrackedConnection,
     is_disconnected: AtomicBool,
@@ -687,7 +687,7 @@ impl SessionLifecycle {
             let Ok(mut sessions) = self.sessions.lock() else {
                 return;
             };
-            let removed = sessions.remove(&self.session_key);
+            let removed = sessions.remove(&self.client_id);
             debug_assert!(removed.is_some(), "Session did not exist.");
             removed
         };
@@ -833,11 +833,8 @@ pub struct ServerFactory {
     /// Database state shared by LSP sessions and the watcher.
     db_state: Arc<DbState>,
 
-    /// The sessions of the connected clients indexed by session key.
+    /// The sessions of the connected clients, by client.
     sessions: Sessions,
-
-    /// Session key generator. Stores the key of the next session.
-    next_session_key: AtomicU64,
 
     /// Receiver for service notifications.
     ///
@@ -871,7 +868,6 @@ impl ServerFactory {
             workspace,
             db_state,
             sessions: Sessions::default(),
-            next_session_key: AtomicU64::new(0),
             // The test constructors replace it with the sender of their
             // workspace.
             #[cfg(test)]
@@ -938,9 +934,9 @@ impl ServerFactory {
         let workspace = self.workspace.clone();
         let db_state = self.db_state.clone();
 
-        let session_key = SessionKey(self.next_session_key.fetch_add(1, Ordering::Relaxed));
+        let client_id = self.workspace.allocate_client_id();
         let lifecycle = Arc::new(SessionLifecycle {
-            session_key,
+            client_id,
             sessions: self.sessions.clone(),
             connection,
             is_disconnected: AtomicBool::new(false),
@@ -949,7 +945,7 @@ impl ServerFactory {
 
         let mut builder = LspService::build(move |client| {
             let session = Session::new(
-                session_key,
+                client_id,
                 client,
                 workspace,
                 db_state,
@@ -959,7 +955,7 @@ impl ServerFactory {
             let handle = Arc::new(session);
 
             let mut sessions = self.sessions.lock().unwrap();
-            sessions.insert(session_key, handle.clone());
+            sessions.insert(client_id, handle.clone());
 
             LSPServer::new(handle, self.sessions.clone(), server_lifecycle)
         });
@@ -988,7 +984,6 @@ impl ServerFactory {
         workspace_method!(builder, get_formatter_ir);
         workspace_method!(builder, get_semantic_model);
         workspace_method!(builder, get_module_graph);
-        workspace_method!(builder, get_project_files);
         workspace_method!(builder, get_type_info);
         workspace_method!(builder, change_file);
         workspace_method!(builder, process_file);

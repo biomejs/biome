@@ -11,7 +11,14 @@ search {"pattern": "`console.log("}
 ## Output
 
 ```text
-The pattern is invalid: Missing closing quote
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The pattern is invalid.
+    
+    Caused by:
+      Missing closing quote
+  
+  i Fix the GritQL pattern. Write the code to find between backticks, with `$name` variables for the parts that vary.
 ```
 
 ## Input
@@ -23,7 +30,11 @@ search {"pattern": "`console.log($arguments)`", "paths": ["../other"]}
 ## Output
 
 ```text
-The path `../other` is outside the project root `/project`.
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The path ../other is outside the project root /project.
+  
+  i Pass paths inside the project, or no path to search the whole project.
 ```
 
 ## Input
@@ -35,5 +46,9 @@ search {"pattern": "`console.log($arguments)`", "paths": ["src/missing.ts"]}
 ## Output
 
 ```text
-The path `src/missing.ts` doesn't exist.
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The path src/missing.ts doesn't exist.
+  
+  i Pass paths relative to the working directory of the session, or no path to search the whole project.
 ```

@@ -1,14 +1,15 @@
 use super::{
     ChangeFileParams, CloseFileParams, CloseProjectParams, FileContent, FileFeaturesResult,
-    FileGuard, GetFileContentParams, GetModuleGraphParams, GetProjectFilesParams,
-    GetProjectFilesResult, GetSyntaxTreeParams, OpenFileParams, OpenProjectParams,
-    OpenProjectResult, ParsePatternParams, PullDiagnosticsParams, ScanKind, ScanProjectParams,
-    SearchLanguage, SearchPatternParams, SearchResults, UpdateKind, UpdateModuleGraphParams,
-    UpdateSettingsParams, server,
+    FileGuard, GetFileContentParams, GetModuleGraphParams, GetSyntaxTreeParams, NoopQueryProvider,
+    OpenFileParams, OpenProjectParams, OpenProjectResult, ParsePatternParams,
+    PullDiagnosticsParams, ScanKind, ScanProjectParams, SearchLanguage, SearchPatternParams,
+    SearchResults, ServiceNotification, UpdateKind, UpdateModuleGraphParams, UpdateSettingsParams,
+    server,
 };
+use crate::db::DbState;
 use crate::projects::ProjectKey;
 use crate::settings::ModuleGraphResolutionKind;
-use crate::{Workspace, WorkspaceError};
+use crate::{Workspace, WorkspaceError, WorkspaceServer};
 use biome_analyze::RuleCategories;
 use biome_configuration::analyzer::{AnalyzerSelector, RuleGroup, RuleSelector};
 use biome_configuration::{
@@ -1644,7 +1645,7 @@ fn search_pattern_reports_empty_captures_when_the_pattern_cannot_run_node_by_nod
 }
 
 #[test]
-fn get_project_files_lists_the_indexed_files_of_the_project() {
+fn project_files_lists_the_indexed_files_of_the_project() {
     let fs = MemoryFileSystem::default();
     for (path, content) in [
         ("/project/a.ts", "export const value = 0;"),
@@ -1662,7 +1663,17 @@ fn get_project_files_lists_the_indexed_files_of_the_project() {
     }
 
     let fs = Arc::new(fs);
-    let workspace = server(fs.clone(), None);
+    let (watcher_tx, _) = crossbeam::channel::bounded(0);
+    let (service_tx, _) = tokio::sync::watch::channel(ServiceNotification::IndexUpdated);
+    let server = WorkspaceServer::new(
+        fs.clone(),
+        watcher_tx,
+        service_tx,
+        Arc::new(NoopQueryProvider {}),
+        None,
+    );
+    let db_state = DbState::new(fs.clone());
+    let workspace = server.with_db_state(&db_state);
     let OpenProjectResult { project_key } = workspace
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
@@ -1699,9 +1710,7 @@ fn get_project_files_lists_the_indexed_files_of_the_project() {
 
     fs.remove(Utf8Path::new("/project/src/style.css"));
 
-    let GetProjectFilesResult { paths } = workspace
-        .get_project_files(GetProjectFilesParams { project_key })
-        .unwrap();
+    let paths = workspace.project_files(project_key).unwrap();
     let paths: Vec<_> = paths.iter().map(|path| path.as_str()).collect();
 
     assert_eq!(

@@ -60,6 +60,10 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
     /// it is complete only once the configuration files are loaded.
     fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf>;
 
+    /// Returns the directories of the nested configurations that the project
+    /// with the given `project_key` loaded.
+    fn get_nested_configuration_directories(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf>;
+
     /// Returns whether the given `path` has been indexed.
     fn is_indexed(&self, path: &Utf8Path) -> bool;
 
@@ -112,6 +116,17 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
 
     /// Sends the given `notification` to any service notification listeners.
     fn notify(&self, notification: ServiceNotification);
+
+    /// Calls the hooks registered with
+    /// [`WorkspaceServer::on_configuration_change()`], when the watcher sees a
+    /// configuration file of the project with the given `project_key` change.
+    ///
+    /// The watcher calls it before the workspace processes the change, so a
+    /// client that waits for the [`ServiceNotification`] of the change finds
+    /// the hook already called.
+    ///
+    /// [`WorkspaceServer::on_configuration_change()`]: crate::WorkspaceServer::on_configuration_change
+    fn notify_configuration_change(&self, project_key: ProjectKey);
 
     /// Unloads the index of the file with the given `path` within the
     /// workspace.
@@ -369,6 +384,9 @@ where
         // The file is indexed with the refreshed path info, so its imports resolve
         // against the current filesystem.
         let manifest_changed = self.workspace.sync_path_info(path.as_path());
+        if path.is_config() {
+            self.workspace.notify_configuration_change(project_key);
+        }
         let (dependencies, diagnostics) =
             self.workspace
                 .index_file(project_key, path, IndexTrigger::Update)?;
@@ -472,6 +490,9 @@ where
         path: &Utf8Path,
         project_key: ProjectKey,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        if self.workspace.fs().biome_path(path).is_config() {
+            self.workspace.notify_configuration_change(project_key);
+        }
         let mut diagnostics = self.workspace.unload_file(path, project_key)?;
         if self.workspace.sync_path_info(path) {
             diagnostics.extend(self.workspace.index_new_module_dependencies(project_key)?);
@@ -484,6 +505,17 @@ where
         path: &Utf8Path,
         project_key: ProjectKey,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        // A removed folder can contain nested configurations, which the
+        // watcher reports no event for.
+        let removes_configuration = self.workspace.fs().biome_path(path).is_config()
+            || self
+                .workspace
+                .get_nested_configuration_directories(project_key)
+                .iter()
+                .any(|directory| directory.starts_with(path));
+        if removes_configuration {
+            self.workspace.notify_configuration_change(project_key);
+        }
         let mut diagnostics = self.workspace.unload_path(path, project_key)?;
         // Renames and directory removals also unload manifests, which may make
         // other dependencies reachable.

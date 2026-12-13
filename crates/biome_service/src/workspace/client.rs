@@ -2,7 +2,7 @@ use super::{
     ChangeFileParams, ChangeFileResult, CloseFileParams, FileExistsParams, FixFileParams,
     FixFileResult, FormatFileParams, FormatOnTypeParams, FormatRangeParams,
     GetControlFlowGraphParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
-    GetProjectFilesParams, GetProjectFilesResult, GetSemanticModelParams, GetSyntaxTreeParams,
+    GetSemanticModelParams, GetSyntaxTreeParams,
     GetSyntaxTreeResult, GoToDefinitionParams, GoToDefinitionResult, OpenFileParams,
     OpenFileResult, ProcessFileParams, ProcessFileResult, PullActionsParams, PullActionsResult,
     PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult, PullDiagnosticsParams,
@@ -305,13 +305,6 @@ where
         params: GetModuleGraphParams,
     ) -> Result<GetModuleGraphResult, WorkspaceError> {
         self.request("biome/get_module_graph", params)
-    }
-
-    fn get_project_files(
-        &self,
-        params: GetProjectFilesParams,
-    ) -> Result<GetProjectFilesResult, WorkspaceError> {
-        self.request("biome/get_project_files", params)
     }
 
     fn rage(&self, params: RageParams) -> Result<RageResult, WorkspaceError> {

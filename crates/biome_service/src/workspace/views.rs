@@ -36,14 +36,16 @@ pub(crate) fn new_views_map<V, S>(hasher: S) -> HashMap<Utf8PathBuf, V, S> {
 ///
 /// The default client stands for the in-process uses of the workspace, such as
 /// the CLI without a daemon, or the scanner and the watcher of the daemon. It
-/// is distinct from every client that [Self::new] creates.
+/// is distinct from every client that
+/// [WorkspaceServer::allocate_client_id] returns.
+///
+/// [WorkspaceServer::allocate_client_id]: super::WorkspaceServer::allocate_client_id
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct ClientId(Option<u64>);
 
 impl ClientId {
-    /// Creates the identifier of the client `id`, such as the number of a
-    /// connection to the daemon.
-    pub fn new(id: u64) -> Self {
+    /// Creates the identifier of the client `id`.
+    pub(crate) fn new(id: u64) -> Self {
         Self(Some(id))
     }
 }

@@ -1,5 +1,6 @@
 use super::{
     document::{Document, DocumentView},
+    configuration_hooks::ConfigurationHooks,
     views::new_views_map,
     *,
 };
@@ -45,8 +46,7 @@ use crate::workspace::{
     CloseProjectParams, DropPatternParams, FeaturesBuilder, FileContent, FileExistsParams,
     FileFeaturesResult, FixFileParams, FixFileResult, FormatFileParams, FormatOnTypeParams,
     FormatRangeParams, GetControlFlowGraphParams, GetFileContentParams, GetFormatterIRParams,
-    GetModuleGraphParams, GetModuleGraphResult, GetProjectFilesParams, GetProjectFilesResult,
-    GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
+    GetModuleGraphParams, GetModuleGraphResult, GetRegisteredTypesParams, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
     GetTypeInfoParams, GoToDefinitionParams, GoToDefinitionResult, IgnoreKind, OpenFileParams,
     OpenFileResult, OpenProjectParams, OpenProjectResult, ParsePatternParams, ParsePatternResult,
     PathIsIgnoredParams, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
@@ -116,8 +116,9 @@ use std::panic::RefUnwindSafe;
 #[cfg(feature = "module_graph")]
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(test)]
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{instrument, warn};
@@ -161,8 +162,13 @@ pub struct WorkspaceServer {
     /// removes the view itself, or the close finds the view and removes it.
     closed_clients: Mutex<FxHashSet<ClientId>>,
 
+    /// The number of the next client that [Self::allocate_client_id] returns.
+    next_client_id: AtomicU64,
+
     /// Tracks which clients still use each project so one client cannot unload another's context.
     project_clients: Mutex<FxHashMap<ProjectKey, FxHashSet<ClientId>>>,
+
+    configuration_hooks: Arc<ConfigurationHooks>,
 
     #[cfg(test)]
     cancel_change_file_after_document_update: AtomicBool,
@@ -644,7 +650,9 @@ impl WorkspaceServer {
             fs,
             notification_tx,
             closed_clients: Default::default(),
+            next_client_id: AtomicU64::new(0),
             project_clients: Default::default(),
+            configuration_hooks: Default::default(),
             #[cfg(test)]
             cancel_change_file_after_document_update: AtomicBool::new(false),
             #[cfg(test)]
@@ -681,6 +689,12 @@ impl WorkspaceServer {
         }
     }
 
+    /// Returns an identifier that no other client of this workspace has, for
+    /// a client such as a connection to the daemon.
+    pub fn allocate_client_id(&self) -> ClientId {
+        ClientId::new(self.next_client_id.fetch_add(1, Ordering::Relaxed))
+    }
+
     /// Forgets that the files of `client` were closed. See
     /// [WorkspaceServerWithDb::close_client_files].
     ///
@@ -689,6 +703,20 @@ impl WorkspaceServer {
     /// keep a record of every client that disconnected.
     pub fn forget_closed_client(&self, client: ClientId) {
         self.closed_clients.lock().remove(&client);
+    }
+
+    /// Registers `hook`, which the watcher calls with the key of a project
+    /// when it sees a configuration file of the project created, changed or
+    /// removed, including a nested one. The hook stays registered until the
+    /// returned handle drops.
+    ///
+    /// The watcher only sees the files inside a project, so the hook isn't
+    /// called for a configuration that the project extends from outside it.
+    pub fn on_configuration_change(
+        &self,
+        hook: impl Fn(ProjectKey) + Send + Sync + 'static,
+    ) -> ConfigurationHook {
+        self.configuration_hooks.register(hook)
     }
 
     /// Starts the watcher.
@@ -707,6 +735,13 @@ impl WorkspaceServer {
     /// Blocks until no scan of the project runs, or until `timeout` passes.
     pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
         self.scanner.wait_for_scan(project_key, timeout)
+    }
+
+    /// Returns the scan kind that the project keeps while it's open, which is
+    /// the widest kind of the scans that indexed it, or `None` if no scan of
+    /// the project finished since it opened.
+    pub fn scan_kind(&self, project_key: ProjectKey) -> Option<ScanKind> {
+        self.scanner.get_scan_kind_for_project(project_key)
     }
 }
 
@@ -2863,7 +2898,9 @@ impl WorkspaceServerWithDb<'_> {
     // #endregion
 
     // #region Project methods
-    pub(crate) fn project_get_path(&self, project_key: ProjectKey) -> Option<Utf8PathBuf> {
+    /// Returns the folder of the project `project_key`, or `None` when the
+    /// project isn't open.
+    pub fn project_get_path(&self, project_key: ProjectKey) -> Option<Utf8PathBuf> {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
         project_db.get_project_path(project_key)
@@ -2952,7 +2989,9 @@ impl WorkspaceServerWithDb<'_> {
         )
     }
 
-    pub(crate) fn find_project_for_path(&self, path: &Utf8Path) -> Option<ProjectKey> {
+    /// Returns the open project whose folder is the closest ancestor of
+    /// `path`, or `None` when no open project contains it.
+    pub fn find_project_for_path(&self, path: &Utf8Path) -> Option<ProjectKey> {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
         project_db.find_project_for_path(path)
@@ -3227,7 +3266,6 @@ impl Workspace for LocalWorkspace {
         fn get_registered_types(params: GetRegisteredTypesParams) -> Result<String, WorkspaceError>;
         fn get_semantic_model(params: GetSemanticModelParams) -> Result<String, WorkspaceError>;
         fn get_module_graph(params: GetModuleGraphParams) -> Result<GetModuleGraphResult, WorkspaceError>;
-        fn get_project_files(params: GetProjectFilesParams) -> Result<GetProjectFilesResult, WorkspaceError>;
     }
 
     fn fs(&self) -> &dyn FsWithResolverProxy {
@@ -3251,6 +3289,45 @@ enum ScanSetupOutcome {
 }
 
 impl WorkspaceServerWithDb<'_> {
+    /// Returns the paths of the files that the workspace holds for the project
+    /// `project_key`, in path order: the files that a scan indexed and that
+    /// still exist on disk, and the files that clients opened. Files of
+    /// dependencies, such as the ones in `node_modules`, are not included.
+    ///
+    /// After a scan with [ScanKind::Project], these are all the files of the
+    /// project that its configuration doesn't ignore, plus the ignored files
+    /// that those files import. Use [Workspace::file_features] to find out
+    /// whether a file is ignored.
+    pub fn project_files(&self, project_key: ProjectKey) -> Result<Vec<BiomePath>, WorkspaceError> {
+        let project_path = self
+            .project_get_path(project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        // The watcher doesn't remove the documents of deleted files, so a
+        // document that no client opened is listed only while its file exists.
+        let mut paths: Vec<_> = self
+            .documents
+            .pin()
+            .iter()
+            .filter(|(path, document)| {
+                path.starts_with(&project_path)
+                    && (document.has_editors() || self.fs.path_exists(path))
+            })
+            .map(|(path, _)| BiomePath::new(path))
+            .filter(|path| !path.is_dependency())
+            .collect();
+        paths.sort_unstable_by(|left, right| left.as_path().cmp(right.as_path()));
+        Ok(paths)
+    }
+
+    /// Returns whether a client other than the one of this workspace has the
+    /// project `project_key` open.
+    pub fn has_other_clients(&self, project_key: ProjectKey) -> bool {
+        self.project_clients
+            .lock()
+            .get(&project_key)
+            .is_some_and(|clients| clients.iter().any(|client| *client != self.client))
+    }
+
     /// Returns this workspace for the same client, reading from `db_state`,
     /// such as the view of a scan.
     fn with_db_state<'a>(&'a self, db_state: &'a DbState) -> WorkspaceServerWithDb<'a> {
@@ -5209,30 +5286,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         };
         Ok(GetModuleGraphResult { data })
     }
-
-    fn get_project_files(
-        &self,
-        GetProjectFilesParams { project_key }: GetProjectFilesParams,
-    ) -> Result<GetProjectFilesResult, WorkspaceError> {
-        let project_path = self
-            .project_get_path(project_key)
-            .ok_or_else(WorkspaceError::no_project)?;
-        // The watcher doesn't remove the documents of deleted files, so a
-        // document that no client opened is listed only while its file exists.
-        let mut paths: Vec<_> = self
-            .documents
-            .pin()
-            .iter()
-            .filter(|(path, document)| {
-                path.starts_with(&project_path)
-                    && (document.has_editors() || self.fs.path_exists(path))
-            })
-            .map(|(path, _)| BiomePath::new(path))
-            .filter(|path| !path.is_dependency())
-            .collect();
-        paths.sort_unstable_by(|left, right| left.as_path().cmp(right.as_path()));
-        Ok(GetProjectFilesResult { paths })
-    }
 }
 
 impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
@@ -5296,6 +5349,12 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
     #[inline]
     fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
         self.project_get_referenced_files(project_key)
+    }
+
+    fn get_nested_configuration_directories(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let db = self.db_state.fork();
+        let project_db: &dyn ProjectDb = db.deref();
+        project_db.get_nested_configuration_directories(project_key)
     }
 
     #[inline]
@@ -5529,6 +5588,10 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
         let _ = self.notification_tx.send(notification);
     }
 
+    fn notify_configuration_change(&self, project_key: ProjectKey) {
+        self.configuration_hooks.notify(project_key);
+    }
+
     fn unload_file(
         &self,
         path: &Utf8Path,
@@ -5666,6 +5729,12 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     }
 
     #[inline]
+    fn get_nested_configuration_directories(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        self.as_workspace()
+            .get_nested_configuration_directories(project_key)
+    }
+
+    #[inline]
     fn is_indexed(&self, path: &Utf8Path) -> bool {
         self.as_workspace().is_indexed(path)
     }
@@ -5701,6 +5770,11 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     #[inline]
     fn notify(&self, notification: ServiceNotification) {
         self.server.notification_tx.send(notification).ok();
+    }
+
+    #[inline]
+    fn notify_configuration_change(&self, project_key: ProjectKey) {
+        self.server.configuration_hooks.notify(project_key);
     }
 
     fn unload_file(

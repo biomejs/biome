@@ -1002,6 +1002,7 @@ define_categories! {
     "reporter/format",
     "reporter/violations",
     "reporter/profiler",
+    "mcp",
     // parse categories
     "parse",
 

@@ -68,10 +68,6 @@ pub(crate) struct ClientInformation {
     pub(crate) version: Option<String>,
 }
 
-/// Key, uniquely identifying a LSP session.
-#[derive(Clone, Copy, Eq, PartialEq, Hash, Debug)]
-pub(crate) struct SessionKey(pub u64);
-
 #[derive(Clone, Hash, PartialEq, Eq)]
 struct ConfigurationCacheKey {
     base_path: Utf8PathBuf,
@@ -105,8 +101,9 @@ impl DiagnosticsEntry {
 
 /// Represents the state of an LSP server session.
 pub(crate) struct Session {
-    /// The unique key identifying this session.
-    pub(crate) key: SessionKey,
+    /// Identifies this session among the clients of the workspace, which
+    /// gives it its own view of the files it opens.
+    pub(crate) client_id: ClientId,
 
     /// The LSP client for this session.
     pub(crate) client: Client,
@@ -297,7 +294,7 @@ impl Drop for Session {
                 .close_project(CloseProjectParams { project_key });
         }
         self.workspace
-            .forget_closed_client(ClientId::new(self.key.0));
+            .forget_closed_client(self.client_id);
         if let Some(task) = self.diagnostics_refresh.get() {
             task.abort();
         }
@@ -306,7 +303,7 @@ impl Drop for Session {
 
 impl Session {
     pub(crate) fn new(
-        key: SessionKey,
+        client_id: ClientId,
         client: Client,
         workspace: Arc<WorkspaceServer>,
         db_state: Arc<DbState>,
@@ -315,7 +312,7 @@ impl Session {
     ) -> Self {
         let config = RwLock::new(ExtensionSettings::new());
         Self {
-            key,
+            client_id,
             client,
             initialize_params: OnceCell::default(),
             workspace,
@@ -377,10 +374,8 @@ impl Session {
     /// edit. Answering with `ContentModified` instead makes the editor
     /// re-send the request with fresh positions, if it still needs it.
     pub(crate) fn workspace_for_request(&self) -> impl Workspace + '_ {
-        // Every connection is a separate client with its own view of the files
-        // it opens.
         self.workspace
-            .with_client(&self.db_state, ClientId::new(self.key.0))
+            .with_client(&self.db_state, self.client_id)
     }
 
     /// Closes the files that this session has open, so that their content
@@ -388,7 +383,7 @@ impl Session {
     pub(crate) fn close_files(&self) {
         let result = self
             .workspace
-            .with_client(&self.db_state, ClientId::new(self.key.0))
+            .with_client(&self.db_state, self.client_id)
             .close_client_files();
         if let Err(error) = result {
             error!("Failed to close the files of a disconnected client: {error}");
@@ -1709,7 +1704,7 @@ impl Session {
         if result.is_ok() {
             let project_vcs_watch_paths = self
                 .workspace
-                .with_client(&self.db_state, ClientId::new(self.key.0))
+                .with_client(&self.db_state, self.client_id)
                 .project_vcs_watch_paths(project_key);
             let paths = self.vcs_watch_paths.pin();
             if project_vcs_watch_paths.is_empty() {
@@ -1987,7 +1982,7 @@ mod tests {
 
         let (service, socket) = LspService::build(move |client| {
             let session = Arc::new(Session::new(
-                SessionKey(0),
+                workspace.allocate_client_id(),
                 client,
                 workspace.clone(),
                 db_state.clone(),

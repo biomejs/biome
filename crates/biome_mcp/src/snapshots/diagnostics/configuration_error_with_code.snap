@@ -1,0 +1,23 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome stopped because the configuration of the project has errors.
+  
+  includes has an incorrect type, expected an array, but received a number.
+  
+    i In /project/biome.json.
+    
+    > 1 │ { "files": { "includes": 42 }, "formatter": { "indentWidth": "wide" } }
+        │                          ^^
+    
+  indentWidth has an incorrect type, expected a number, but received a string.
+  
+    i In /project/biome.json.
+    
+    > 1 │ { "files": { "includes": 42 }, "formatter": { "indentWidth": "wide" } }
+        │                                                              ^^^^^^
+    
+  i Fix the configuration; the next call loads it again.

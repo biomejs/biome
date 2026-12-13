@@ -1,0 +1,9 @@
+---
+source: crates/biome_mcp/src/diagnostics.tests.rs
+expression: text
+---
+mcp ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The path ../other is outside the project root /project.
+  
+  i Pass paths inside the project, or no path to search the whole project.

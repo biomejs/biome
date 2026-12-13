@@ -11,7 +11,16 @@ search {"pattern": "`console.log($arguments)`"}
 ## Output
 
 ```text
-Biome stopped because the configuration has errors:
-- src/styles/biome.json: includes has an incorrect type, expected an array, but received a number.
-Fix the configuration; the next call loads it again.
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome stopped because the configuration of the project has errors.
+  
+  includes has an incorrect type, expected an array, but received a number.
+  
+    i In /project/src/styles/biome.json.
+    
+    > 1 │ { "root": false, "files": { "includes": 42 } }
+        │                                         ^^
+    
+  i Fix the configuration; the next call loads it again.
 ```
