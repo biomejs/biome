@@ -105,29 +105,35 @@ pub(crate) fn provided_css_class_steps(
     db: &dyn ModuleDb,
     importer: ModuleInfo,
 ) -> Vec<CssClassStep> {
+    let mut visited = FxHashSet::default();
+    let mut items = Vec::new();
     match importer.kind(db) {
-        ModuleInfoKind::Js(js_info) => js_info
-            .import_paths
-            .iter()
-            .filter(|import| import.kind.is_static())
-            .filter_map(|import_path| {
-                let resolved = import_path.resolve_js(db, importer);
-                css_class_step(db, resolved.path().as_path()?)
-            })
-            .collect(),
-        ModuleInfoKind::Html(html_info) => {
-            let mut items = html_info
-                .imported_stylesheets
+        ModuleInfoKind::Js(js_info) => {
+            for import_path in js_info
+                .import_paths
                 .iter()
-                .filter_map(|import_path| {
-                    let resolved = import_path.resolve_css(db, importer);
-                    css_class_step(db, resolved.path().as_path()?)
-                })
-                .collect::<Vec<_>>();
-            items.extend(html_info.import_paths.iter().filter_map(|import_path| {
+                .filter(|import| import.kind.is_static())
+            {
+                let resolved = import_path.resolve_js(db, importer);
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut items);
+                }
+            }
+            items
+        }
+        ModuleInfoKind::Html(html_info) => {
+            for import_path in &html_info.imported_stylesheets {
+                let resolved = import_path.resolve_css(db, importer);
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut items);
+                }
+            }
+            for import_path in html_info.import_paths.iter() {
                 let resolved = import_path.resolve_html(db, importer);
-                css_class_step(db, resolved.path().as_path()?)
-            }));
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut items);
+                }
+            }
             items.push(CssClassStep {
                 css_path: importer.path(db).to_path_buf(),
                 css_classes: html_info.get_global_styles(),
@@ -705,14 +711,38 @@ fn js_import_paths_in_source_order(
         .filter(|import| import.kind.is_dynamic() || import.phase != JsImportPhase::Type)
 }
 
-/// Returns the CSS classes defined by the module at `path`, or `None` when the
-/// path does not identify a CSS module.
-fn css_class_step(db: &dyn ModuleDb, path: &Utf8Path) -> Option<CssClassStep> {
-    let info = db.css_module_info_for_path(path)?;
-    Some(CssClassStep {
-        css_path: path.to_path_buf(),
-        css_classes: info.classes.clone(),
-    })
+/// Collects CSS classes defined by `start_path` and any CSS modules it
+/// transitively imports via `@import`/`@use`/`@forward`.
+pub(crate) fn collect_css_class_steps(
+    db: &dyn ModuleDb,
+    start_path: &Utf8Path,
+    visited: &mut FxHashSet<Utf8PathBuf>,
+    results: &mut Vec<CssClassStep>,
+) {
+    let mut queue = std::collections::VecDeque::new();
+    queue.push_back(start_path.to_path_buf());
+
+    while let Some(path) = queue.pop_front() {
+        if !visited.insert(path.clone()) {
+            continue;
+        }
+        let Some(css_module) = db.module_for_path(&path) else {
+            continue;
+        };
+        let ModuleInfoKind::Css(css_info) = css_module.kind(db) else {
+            continue;
+        };
+        results.push(CssClassStep {
+            css_path: path,
+            css_classes: css_info.classes.clone(),
+        });
+        for import in css_info.imports.iter() {
+            let resolved = import.resolve_css(db, css_module);
+            if let Some(imported_path) = resolved.path().as_path() {
+                queue.push_back(imported_path.to_path_buf());
+            }
+        }
+    }
 }
 
 /// Newtype for displaying ImportTreeNode with working directory context

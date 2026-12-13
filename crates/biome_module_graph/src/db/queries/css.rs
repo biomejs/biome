@@ -2,8 +2,8 @@ use super::js_scc::compute_sccs;
 use super::{SymbolFromModuleInfo, module_importers};
 use crate::css_module_info::TailwindPosition;
 use crate::css_module_info::traverse::{
-    CssClassStep, CssPropertyBranch, CssPropertyTraversal, css_class_import_paths,
-    provided_css_class_steps, provides_css_classes,
+    CssClassStep, CssPropertyBranch, CssPropertyTraversal, collect_css_class_steps,
+    css_class_import_paths, provided_css_class_steps, provides_css_classes,
 };
 use crate::traverse::UpwardTraversalVisitor;
 use crate::{
@@ -186,6 +186,7 @@ pub fn traverse_import_tree_for_classes(
     module: ModuleInfo,
 ) -> Vec<CssClassStep> {
     let mut results = Vec::new();
+    let mut visited = FxHashSet::default();
 
     if let Some(owner) = db.module_for_path(module.path(db)) {
         let owner_kind = owner.kind(db);
@@ -196,13 +197,8 @@ pub fn traverse_import_tree_for_classes(
                 .filter(|import| import.kind.is_static())
             {
                 let resolved = import_path.resolve_js(db, owner);
-                if let Some(path) = resolved.path().as_path()
-                    && let Some(css_info) = db.css_module_info_for_path(path)
-                {
-                    results.push(CssClassStep {
-                        css_path: path.to_path_buf(),
-                        css_classes: css_info.classes.clone(),
-                    });
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut results);
                 }
             }
         }
@@ -225,6 +221,7 @@ pub fn traverse_import_tree_for_html_classes(
 ) -> Vec<CssClassStep> {
     let mut inline_steps = Vec::new();
     let mut linked_steps = Vec::new();
+    let mut visited = FxHashSet::default();
 
     if let Some(owner) = db.module_for_path(module.path(db)) {
         let owner_kind = owner.kind(db);
@@ -243,25 +240,15 @@ pub fn traverse_import_tree_for_html_classes(
 
             for stylesheet_path in &html_info.imported_stylesheets {
                 let resolved = stylesheet_path.resolve_css(db, owner);
-                if let Some(path) = resolved.path().as_path()
-                    && let Some(css_info) = db.css_module_info_for_path(path)
-                {
-                    linked_steps.push(CssClassStep {
-                        css_path: path.to_path_buf(),
-                        css_classes: css_info.classes.clone(),
-                    });
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut linked_steps);
                 }
             }
 
             for import_path in html_info.import_paths.iter() {
                 let resolved = import_path.resolve_html(db, owner);
-                if let Some(path) = resolved.path().as_path()
-                    && let Some(css_info) = db.css_module_info_for_path(path)
-                {
-                    linked_steps.push(CssClassStep {
-                        css_path: path.to_path_buf(),
-                        css_classes: css_info.classes.clone(),
-                    });
+                if let Some(path) = resolved.path().as_path() {
+                    collect_css_class_steps(db, path, &mut visited, &mut linked_steps);
                 }
             }
         }
