@@ -32,8 +32,6 @@ declare_lint_rule! {
     ///
     /// In Vue, Svelte, and Astro files, the rule ignores `type` values bound to an expression,
     /// such as `:type="buttonType"` or `type={buttonType}`, because their value can't be known statically.
-    /// It also ignores a `button` without a `type` that has a spread attribute, such as `{...props}`
-    /// or `v-bind="props"`, because the spread attribute can provide the `type`.
     ///
     /// ## Examples
     ///
