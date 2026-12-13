@@ -24,4 +24,9 @@
   <!-- v-html / v-text render the heading text at runtime -->
   <h1 v-html="heading"></h1>
   <h2 v-text="heading"></h2>
+
+  <!-- A slot renders the content passed in by the parent component -->
+  <h1><slot /></h1>
+  <h2><slot></slot></h2>
+  <h3><slot name="title" /></h3>
 </template>

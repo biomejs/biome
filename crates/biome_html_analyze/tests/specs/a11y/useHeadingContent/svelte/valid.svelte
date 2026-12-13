@@ -13,3 +13,8 @@
 <!-- PascalCase: custom components, should NOT trigger the rule -->
 <H1></H1>
 <MyHeading></MyHeading>
+
+<!-- A slot renders the content passed in by the parent component -->
+<h1><slot /></h1>
+<h2><slot></slot></h2>
+<h3><slot name="title" /></h3>

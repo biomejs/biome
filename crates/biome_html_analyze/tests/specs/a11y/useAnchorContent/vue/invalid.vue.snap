@@ -32,6 +32,10 @@ expression: invalid.vue
   <a aria-labelledby="dashboard-label"></a>
   <a :aria-label="label" />
   <a :title="label">    </a>
+
+  <!-- A hidden slot is still hidden -->
+  <a><slot aria-hidden="true" /></a>
+  <a><slot aria-hidden="true"></slot></a>
 </template>
 
 ```
@@ -345,7 +349,7 @@ invalid.vue:27:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━
   > 27 │   <a :aria-label="label" />
        │   ^^^^^^^^^^^^^^^^^^^^^^^^^
     28 │   <a :title="label">    </a>
-    29 │ </template>
+    29 │ 
   
   i All links on a page should have content that is accessible to screen readers.
   
@@ -367,8 +371,53 @@ invalid.vue:28:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━
     27 │   <a :aria-label="label" />
   > 28 │   <a :title="label">    </a>
        │   ^^^^^^^^^^^^^^^^^^^^^^^^^^
-    29 │ </template>
-    30 │ 
+    29 │ 
+    30 │   <!-- A hidden slot is still hidden -->
+  
+  i All links on a page should have content that is accessible to screen readers.
+  
+  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
+  
+  i Follow these links for more information,
+     WCAG 2.4.4
+     WCAG 4.1.2
+  
+
+```
+
+```
+invalid.vue:31:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using a elements.
+  
+    30 │   <!-- A hidden slot is still hidden -->
+  > 31 │   <a><slot aria-hidden="true" /></a>
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    32 │   <a><slot aria-hidden="true"></slot></a>
+    33 │ </template>
+  
+  i All links on a page should have content that is accessible to screen readers.
+  
+  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
+  
+  i Follow these links for more information,
+     WCAG 2.4.4
+     WCAG 4.1.2
+  
+
+```
+
+```
+invalid.vue:32:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using a elements.
+  
+    30 │   <!-- A hidden slot is still hidden -->
+    31 │   <a><slot aria-hidden="true" /></a>
+  > 32 │   <a><slot aria-hidden="true"></slot></a>
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    33 │ </template>
+    34 │ 
   
   i All links on a page should have content that is accessible to screen readers.
   

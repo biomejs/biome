@@ -28,4 +28,9 @@ expression: valid.astro
 <h3 set:html={heading}></h3>
 <h4 set:text={heading}></h4>
 
+<!-- A slot renders the content passed in by the parent component -->
+<h1><slot /></h1>
+<h2><slot></slot></h2>
+<h3><slot name="title" /></h3>
+
 ```

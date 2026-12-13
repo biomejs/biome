@@ -9,7 +9,7 @@
 
 use biome_aria::event_handlers::matches_event_handler;
 use biome_html_syntax::element_ext::AnyHtmlTagElement;
-use biome_html_syntax::{AnyHtmlAttribute, AnyVueDirective};
+use biome_html_syntax::{AnyHtmlAttribute, AnyHtmlElement, AnyVueDirective, T};
 use biome_rowan::AstNodeList;
 
 // ============================================================================
@@ -257,6 +257,14 @@ pub(crate) fn html_self_closing_element_has_non_empty_attribute(
     }
 
     false
+}
+
+/// Checks if the element is a `<slot>`.
+///
+/// A slot renders the content that the parent component passes in. Rules that require content
+/// can't see it, so they treat a slot as content.
+pub(crate) fn is_slot_element(element: &AnyHtmlElement) -> bool {
+    element.tag_name_kind() == Some(T![slot])
 }
 
 /// Check if the element is `contentEditable`
