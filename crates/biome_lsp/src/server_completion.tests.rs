@@ -455,3 +455,63 @@ async fn answers_nothing_while_a_required_configuration_is_missing() -> Result<(
 
     client.shutdown().await
 }
+
+#[tokio::test]
+async fn completes_references_outside_expressions_through_the_protocol() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true),
+        settings_with_completion(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_completion_registration).await;
+
+    client
+        .server
+        .open_named_document(
+            "type Theme = {};\n\
+             const colors = 1;\n\
+             function isTheme(value: unknown): val is Theme { return true; }\n\
+             type Colors = typeof col;\n\
+             export { col };\n",
+            uri!("document.ts"),
+            "typescript",
+        )
+        .await?;
+
+    for (position, expected, reference) in [
+        (position(2, 37), &["value"][..], "a type predicate"),
+        (
+            position(3, 24),
+            &["colors", "isTheme"],
+            "`typeof` in a type",
+        ),
+        (
+            position(4, 12),
+            &["Colors", "Theme", "colors", "isTheme"],
+            "an export specifier",
+        ),
+    ] {
+        let items = completion_items(client.complete(uri!("document.ts"), position).await?);
+        assert_eq!(labels(&items), expected, "{reference}");
+        for item in &items {
+            let Some(lsp::CompletionTextEdit::Edit(edit)) = &item.text_edit else {
+                panic!("{} should have a text edit in {reference}", item.label);
+            };
+            assert_eq!(
+                edit.range,
+                Range {
+                    start: lsp::Position {
+                        character: position.character - 3,
+                        ..position
+                    },
+                    end: position,
+                },
+                "{} should replace the name in {reference}",
+                item.label
+            );
+        }
+    }
+
+    client.shutdown().await
+}
