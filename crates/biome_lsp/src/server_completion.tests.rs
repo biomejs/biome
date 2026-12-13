@@ -561,3 +561,44 @@ async fn completes_a_jsx_component_through_the_protocol() -> Result<()> {
 
     client.shutdown().await
 }
+
+#[tokio::test]
+async fn completes_types_through_the_protocol() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true),
+        settings_with_completion(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_completion_registration).await;
+
+    client
+        .server
+        .open_named_document(
+            "type Palette = {};\n\
+             const palette = 1;\n\
+             let theme: Pa;\n\
+             let other: \n",
+            uri!("document.ts"),
+            "typescript",
+        )
+        .await?;
+
+    for (start, end, reference) in [
+        (position(2, 11), position(2, 13), "a name in a type"),
+        (position(3, 11), position(3, 11), "an empty type position"),
+    ] {
+        let items = completion_items(client.complete(uri!("document.ts"), end).await?);
+        assert_eq!(labels(&items), ["Palette"], "{reference}");
+        assert_eq!(
+            items[0].text_edit,
+            Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
+                range: Range { start, end },
+                new_text: String::from("Palette"),
+            })),
+            "{reference}"
+        );
+    }
+
+    client.shutdown().await
+}

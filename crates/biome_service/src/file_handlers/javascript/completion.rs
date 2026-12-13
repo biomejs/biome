@@ -95,30 +95,31 @@ fn completions_at(
                             .find_map(|node| node.children().find_map(JsParameters::cast))?,
                     )
                 }
+                // `let theme: Pal<|>`, `Array<Pal<|>>`, `T extends Pal<|>`,
+                // `A | Pal<|>`, `implements Pal<|>` and `Pal<|>.Swatch`: a
+                // type, or a namespace that holds one.
+                (JS_REFERENCE_IDENTIFIER, TS_REFERENCE_TYPE) => {
+                    Referents::Types(model.scope(&parent))
+                }
                 _ => return None,
             };
             (name.text_trimmed_range(), referents)
         }
         CursorPosition::Gap(previous) => (
             TextRange::empty(offset),
-            Referents::Values(scope_of_expression_after(
-                model,
-                diagnostics,
-                previous.as_ref(),
-                offset,
-            )?),
+            referents_after(model, diagnostics, previous.as_ref(), offset)?,
         ),
-        // The keyword is replaced like a name, where an expression can start
-        // in its place.
+        // The keyword is replaced like a name, where a name can start in its
+        // place.
         CursorPosition::Keyword(keyword) => {
             let range = keyword.text_trimmed_range();
-            let scope = scope_of_expression_after(
+            let referents = referents_after(
                 model,
                 diagnostics,
                 keyword.prev_token().as_ref(),
                 range.start(),
             )?;
-            (range, Referents::Values(scope))
+            (range, referents)
         }
     };
 
@@ -153,6 +154,18 @@ fn completions_at(
         Referents::ValuesAndTypes(scope) => scope
             .ancestors()
             .flat_map(|scope| scope.bindings())
+            .filter_map(|binding| binding.tree().name_token().ok())
+            .collect(),
+        // A type parameter shadows a type of the same name declared further
+        // out, because the innermost declaration of a name is the one kept. A
+        // declaration of a value, such as a `const`, doesn't hide a type.
+        Referents::Types(scope) => scope
+            .ancestors()
+            .flat_map(|scope| scope.bindings())
+            .filter(|binding| {
+                let kind = binding.declaration_kind();
+                kind.declares_type() || kind.declares_namespace()
+            })
             .filter_map(|binding| binding.tree().name_token().ok())
             .collect(),
         // A type predicate can't refer to a rest parameter, or to a parameter
@@ -197,6 +210,9 @@ enum Referents {
     ValuesAndTypes(Scope),
     /// The parameters of a function, for the subject of a type predicate.
     Parameters(JsParameters),
+    /// The types visible in a scope, and the namespaces that hold types, for a
+    /// name in a type.
+    Types(Scope),
 }
 
 enum CursorPosition {
@@ -263,28 +279,29 @@ impl CursorPosition {
     }
 }
 
-/// Returns the scope of an expression written at `offset`, in a gap right
-/// after the token `previous`, or `None` when no expression can be written
-/// there. `previous` is `None` at the start of the document. `diagnostics` are
-/// the errors of the parse that `previous` belongs to.
-fn scope_of_expression_after(
+/// Returns the declarations that a name written at `offset`, in a gap right
+/// after the token `previous`, can refer to, or `None` when no name that
+/// refers to a declaration can be written there. `previous` is `None` at the
+/// start of the document. `diagnostics` are the errors of the parse that
+/// `previous` belongs to.
+fn referents_after(
     model: &SemanticModel,
     diagnostics: &[ParseDiagnostic],
     previous: Option<&JsSyntaxToken>,
     offset: TextSize,
-) -> Option<Scope> {
+) -> Option<Referents> {
     // `<|>` at the start of the document, where a statement can start.
     let Some(previous) = previous else {
-        return Some(model.global_scope());
+        return Some(Referents::Values(model.global_scope()));
     };
     // In incomplete code the parser still builds the node that holds the
-    // missing expression and leaves its slot empty, with `previous` as a child
-    // of that node. In `const a = `, `previous` is `=` and its parent is the
-    // initializer clause. Each arm pairs a node with a token after which its
-    // grammar places an expression, or a statement, which can start with an
-    // expression. The node matters because the same token can lead to
-    // something else, such as a type after the `=` of `type A = ` or a
-    // parameter after the `,` of `function f(a, `.
+    // missing expression or type and leaves its slot empty, with `previous` as
+    // a child of that node. In `const a = `, `previous` is `=` and its parent
+    // is the initializer clause. Each arm pairs a node with a token after
+    // which its grammar places an expression, a statement, which can start
+    // with an expression, or a type. The node matters because the same token
+    // can lead to something else, such as a type after the `=` of `type A = `
+    // or a parameter after the `,` of `function f(a, `.
     let parent = previous.parent()?;
     match (parent.kind(), previous.kind()) {
         // `a + <|>`, `a && <|>`, `a = <|>`, `a in <|>`, `a instanceof <|>`,
@@ -374,7 +391,20 @@ fn scope_of_expression_after(
             T![')'],
         )
         | (JS_ELSE_CLAUSE, T![else])
-        | (JS_DO_WHILE_STATEMENT, T![do]) => Some(model.scope(&parent)),
+        | (JS_DO_WHILE_STATEMENT, T![do]) => Some(Referents::Values(model.scope(&parent))),
+
+        // `let a: <|>`, `function f(): <|>`, `type A = <|>`, `<T = <|>>`,
+        // `Array<<|>`, `Map<A, <|>`, `implements A, <|>`, `<T extends <|>>`,
+        // `interface A extends <|>`, `implements <|>`, `A | <|>` and `A & <|>`,
+        // where a type can start.
+        (TS_TYPE_ANNOTATION | TS_RETURN_TYPE_ANNOTATION, T![:])
+        | (TS_TYPE_ALIAS_DECLARATION | TS_DEFAULT_TYPE_CLAUSE, T![=])
+        | (TS_TYPE_ARGUMENTS, T![<])
+        | (TS_TYPE_ARGUMENT_LIST | TS_TYPE_LIST, T![,])
+        | (TS_TYPE_CONSTRAINT_CLAUSE | TS_EXTENDS_CLAUSE, T![extends])
+        | (TS_IMPLEMENTS_CLAUSE, T![implements])
+        | (TS_UNION_TYPE_VARIANT_LIST, T![|])
+        | (TS_INTERSECTION_TYPE_ELEMENT_LIST, T![&]) => Some(Referents::Types(model.scope(&parent))),
 
         // `a;<|>`, `if (a) {}<|>`, `a\n<|>`: a statement can start after a
         // complete statement.
@@ -420,7 +450,7 @@ fn scope_of_expression_after(
             if is_incomplete {
                 return None;
             }
-            Some(model.scope(&statement.parent()?))
+            Some(Referents::Values(model.scope(&statement.parent()?)))
         }
     }
 }
