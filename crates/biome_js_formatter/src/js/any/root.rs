@@ -12,6 +12,7 @@ impl FormatRule<AnyJsRoot> for FormatAnyJsRoot {
             AnyJsRoot::JsExpressionTemplateRoot(node) => node.format().fmt(f),
             AnyJsRoot::JsModule(node) => node.format().fmt(f),
             AnyJsRoot::JsScript(node) => node.format().fmt(f),
+            AnyJsRoot::JsSvelteAwaitBindingRoot(node) => node.format().fmt(f),
             AnyJsRoot::JsSvelteDeclarationRoot(node) => node.format().fmt(f),
             AnyJsRoot::JsSvelteEachBindingRoot(node) => node.format().fmt(f),
             AnyJsRoot::JsSvelteLegacyConstRoot(node) => node.format().fmt(f),

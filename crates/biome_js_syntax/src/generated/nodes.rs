@@ -6508,6 +6508,51 @@ pub struct JsSuperExpressionFields {
     pub super_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct JsSvelteAwaitBindingRoot {
+    pub(crate) syntax: SyntaxNode,
+}
+impl JsSvelteAwaitBindingRoot {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> JsSvelteAwaitBindingRootFields {
+        JsSvelteAwaitBindingRootFields {
+            binding: self.binding(),
+            type_annotation: self.type_annotation(),
+            eof_token: self.eof_token(),
+        }
+    }
+    pub fn binding(&self) -> SyntaxResult<AnyJsBindingPattern> {
+        support::required_node(&self.syntax, 0usize)
+    }
+    pub fn type_annotation(&self) -> Option<TsTypeAnnotation> {
+        support::node(&self.syntax, 1usize)
+    }
+    pub fn eof_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for JsSvelteAwaitBindingRoot {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct JsSvelteAwaitBindingRootFields {
+    pub binding: SyntaxResult<AnyJsBindingPattern>,
+    pub type_annotation: Option<TsTypeAnnotation>,
+    pub eof_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct JsSvelteDeclarationRoot {
     pub(crate) syntax: SyntaxNode,
 }
@@ -15680,6 +15725,7 @@ pub enum AnyJsRoot {
     JsExpressionTemplateRoot(JsExpressionTemplateRoot),
     JsModule(JsModule),
     JsScript(JsScript),
+    JsSvelteAwaitBindingRoot(JsSvelteAwaitBindingRoot),
     JsSvelteDeclarationRoot(JsSvelteDeclarationRoot),
     JsSvelteEachBindingRoot(JsSvelteEachBindingRoot),
     JsSvelteLegacyConstRoot(JsSvelteLegacyConstRoot),
@@ -15711,6 +15757,12 @@ impl AnyJsRoot {
     pub fn as_js_script(&self) -> Option<&JsScript> {
         match &self {
             Self::JsScript(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_js_svelte_await_binding_root(&self) -> Option<&JsSvelteAwaitBindingRoot> {
+        match &self {
+            Self::JsSvelteAwaitBindingRoot(item) => Some(item),
             _ => None,
         }
     }
@@ -22160,6 +22212,42 @@ impl From<JsSuperExpression> for SyntaxNode {
 }
 impl From<JsSuperExpression> for SyntaxElement {
     fn from(n: JsSuperExpression) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for JsSvelteAwaitBindingRoot {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(JS_SVELTE_AWAIT_BINDING_ROOT as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == JS_SVELTE_AWAIT_BINDING_ROOT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for JsSvelteAwaitBindingRoot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<JsSvelteAwaitBindingRoot> for SyntaxNode {
+    fn from(n: JsSvelteAwaitBindingRoot) -> Self {
+        n.syntax
+    }
+}
+impl From<JsSvelteAwaitBindingRoot> for SyntaxElement {
+    fn from(n: JsSvelteAwaitBindingRoot) -> Self {
         n.syntax.into()
     }
 }
@@ -32306,6 +32394,11 @@ impl From<JsScript> for AnyJsRoot {
         Self::JsScript(node)
     }
 }
+impl From<JsSvelteAwaitBindingRoot> for AnyJsRoot {
+    fn from(node: JsSvelteAwaitBindingRoot) -> Self {
+        Self::JsSvelteAwaitBindingRoot(node)
+    }
+}
 impl From<JsSvelteDeclarationRoot> for AnyJsRoot {
     fn from(node: JsSvelteDeclarationRoot) -> Self {
         Self::JsSvelteDeclarationRoot(node)
@@ -32352,6 +32445,7 @@ impl AstNode for AnyJsRoot {
         .union(JsExpressionTemplateRoot::KIND_SET)
         .union(JsModule::KIND_SET)
         .union(JsScript::KIND_SET)
+        .union(JsSvelteAwaitBindingRoot::KIND_SET)
         .union(JsSvelteDeclarationRoot::KIND_SET)
         .union(JsSvelteEachBindingRoot::KIND_SET)
         .union(JsSvelteLegacyConstRoot::KIND_SET)
@@ -32367,6 +32461,7 @@ impl AstNode for AnyJsRoot {
                 | JS_EXPRESSION_TEMPLATE_ROOT
                 | JS_MODULE
                 | JS_SCRIPT
+                | JS_SVELTE_AWAIT_BINDING_ROOT
                 | JS_SVELTE_DECLARATION_ROOT
                 | JS_SVELTE_EACH_BINDING_ROOT
                 | JS_SVELTE_LEGACY_CONST_ROOT
@@ -32385,6 +32480,9 @@ impl AstNode for AnyJsRoot {
             }
             JS_MODULE => Self::JsModule(JsModule { syntax }),
             JS_SCRIPT => Self::JsScript(JsScript { syntax }),
+            JS_SVELTE_AWAIT_BINDING_ROOT => {
+                Self::JsSvelteAwaitBindingRoot(JsSvelteAwaitBindingRoot { syntax })
+            }
             JS_SVELTE_DECLARATION_ROOT => {
                 Self::JsSvelteDeclarationRoot(JsSvelteDeclarationRoot { syntax })
             }
@@ -32409,6 +32507,7 @@ impl AstNode for AnyJsRoot {
             Self::JsExpressionTemplateRoot(it) => it.syntax(),
             Self::JsModule(it) => it.syntax(),
             Self::JsScript(it) => it.syntax(),
+            Self::JsSvelteAwaitBindingRoot(it) => it.syntax(),
             Self::JsSvelteDeclarationRoot(it) => it.syntax(),
             Self::JsSvelteEachBindingRoot(it) => it.syntax(),
             Self::JsSvelteLegacyConstRoot(it) => it.syntax(),
@@ -32425,6 +32524,7 @@ impl AstNode for AnyJsRoot {
             Self::JsExpressionTemplateRoot(it) => it.into_syntax(),
             Self::JsModule(it) => it.into_syntax(),
             Self::JsScript(it) => it.into_syntax(),
+            Self::JsSvelteAwaitBindingRoot(it) => it.into_syntax(),
             Self::JsSvelteDeclarationRoot(it) => it.into_syntax(),
             Self::JsSvelteEachBindingRoot(it) => it.into_syntax(),
             Self::JsSvelteLegacyConstRoot(it) => it.into_syntax(),
@@ -32448,6 +32548,7 @@ impl From<AnyJsRoot> for SyntaxNode {
             AnyJsRoot::JsExpressionTemplateRoot(it) => it.into_syntax(),
             AnyJsRoot::JsModule(it) => it.into_syntax(),
             AnyJsRoot::JsScript(it) => it.into_syntax(),
+            AnyJsRoot::JsSvelteAwaitBindingRoot(it) => it.into_syntax(),
             AnyJsRoot::JsSvelteDeclarationRoot(it) => it.into_syntax(),
             AnyJsRoot::JsSvelteEachBindingRoot(it) => it.into_syntax(),
             AnyJsRoot::JsSvelteLegacyConstRoot(it) => it.into_syntax(),
@@ -36912,6 +37013,11 @@ impl std::fmt::Display for JsStringLiteralExpression {
     }
 }
 impl std::fmt::Display for JsSuperExpression {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for JsSvelteAwaitBindingRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -41740,6 +41846,7 @@ impl support::DebugNodeShapes for DebugShapes {
         "nJsStaticModifier,modifier_token\n",
         "nJsStringLiteralExpression,value_token\n",
         "nJsSuperExpression,super_token\n",
+        "nJsSvelteAwaitBindingRoot,binding,?type_annotation,eof_token\n",
         "nJsSvelteDeclarationRoot,declaration,?semicolon_token,eof_token\n",
         "nJsSvelteEachBindingRoot,context,?type_annotation,?index,?key,eof_token\n",
         "nJsSvelteEachIndex,comma_token,binding\n",
@@ -42097,222 +42204,223 @@ impl support::DebugNodeShapes for DebugShapes {
             JS_STATIC_MODIFIER => 8437u32,
             JS_STRING_LITERAL_EXPRESSION => 8470u32,
             JS_SUPER_EXPRESSION => 8509u32,
-            JS_SVELTE_DECLARATION_ROOT => 8540u32,
-            JS_SVELTE_EACH_BINDING_ROOT => 8604u32,
-            JS_SVELTE_EACH_INDEX => 8676u32,
-            JS_SVELTE_EACH_KEY => 8715u32,
-            JS_SVELTE_LEGACY_CONST_ROOT => 8771u32,
-            JS_SVELTE_SNIPPET_ROOT => 8817u32,
-            JS_SWITCH_STATEMENT => 8881u32,
-            JS_TEMPLATE_CHUNK_ELEMENT => 8988u32,
-            JS_TEMPLATE_ELEMENT => 9033u32,
-            JS_TEMPLATE_EXPRESSION => 9096u32,
-            JS_THIS_EXPRESSION => 9174u32,
-            JS_THROW_STATEMENT => 9203u32,
-            JS_TRY_FINALLY_STATEMENT => 9259u32,
-            JS_TRY_STATEMENT => 9326u32,
-            JS_UNARY_EXPRESSION => 9370u32,
-            JS_VARIABLE_DECLARATION => 9413u32,
-            JS_VARIABLE_DECLARATION_CLAUSE => 9466u32,
-            JS_VARIABLE_DECLARATOR => 9524u32,
-            JS_VARIABLE_STATEMENT => 9583u32,
-            JS_VUE_GENERIC_ROOT => 9633u32,
-            JS_VUE_SLOT_PROPS_ROOT => 9667u32,
-            JS_WHILE_STATEMENT => 9708u32,
-            JS_WITH_STATEMENT => 9776u32,
-            JS_YIELD_ARGUMENT => 9844u32,
-            JS_YIELD_EXPRESSION => 9884u32,
-            JSX_ATTRIBUTE => 9925u32,
-            JSX_ATTRIBUTE_INITIALIZER_CLAUSE => 9957u32,
-            JSX_CLOSING_ELEMENT => 10003u32,
-            JSX_CLOSING_FRAGMENT => 10067u32,
-            JSX_ELEMENT => 10127u32,
-            JSX_EXPRESSION_ATTRIBUTE_VALUE => 10180u32,
-            JSX_EXPRESSION_CHILD => 10248u32,
-            JSX_FRAGMENT => 10308u32,
-            JSX_MEMBER_NAME => 10364u32,
-            JSX_NAME => 10403u32,
-            JSX_NAMESPACE_NAME => 10424u32,
-            JSX_OPENING_ELEMENT => 10469u32,
-            JSX_OPENING_FRAGMENT => 10548u32,
-            JSX_REFERENCE_IDENTIFIER => 10596u32,
-            JSX_SELF_CLOSING_ELEMENT => 10632u32,
-            JSX_SHORTHAND_ATTRIBUTE => 10728u32,
-            JSX_SINGLE_TAG_ROOT => 10790u32,
-            JSX_SPREAD_ATTRIBUTE => 10822u32,
-            JSX_SPREAD_CHILD => 10895u32,
-            JSX_STRING => 10966u32,
-            JSX_TAG_EXPRESSION => 10989u32,
-            JSX_TEXT => 11011u32,
-            TS_ABSTRACT_MODIFIER => 11032u32,
-            TS_ACCESSIBILITY_MODIFIER => 11067u32,
-            TS_ANY_TYPE => 11107u32,
-            TS_ARRAY_TYPE => 11128u32,
-            TS_AS_ASSIGNMENT => 11182u32,
-            TS_AS_EXPRESSION => 11221u32,
-            TS_ASSERTS_CONDITION => 11260u32,
-            TS_ASSERTS_RETURN_TYPE => 11292u32,
-            TS_BIGINT_LITERAL_TYPE => 11353u32,
-            TS_BIGINT_TYPE => 11401u32,
-            TS_BOOLEAN_LITERAL_TYPE => 11428u32,
-            TS_BOOLEAN_TYPE => 11458u32,
-            TS_CALL_SIGNATURE_TYPE_MEMBER => 11487u32,
-            TS_CONDITIONAL_TYPE => 11583u32,
-            TS_CONST_MODIFIER => 11693u32,
-            TS_CONSTRUCT_SIGNATURE_TYPE_MEMBER => 11725u32,
-            TS_CONSTRUCTOR_SIGNATURE_CLASS_MEMBER => 11829u32,
-            TS_CONSTRUCTOR_TYPE => 11907u32,
-            TS_DECLARATION_MODULE => 12008u32,
-            TS_DECLARE_FUNCTION_DECLARATION => 12086u32,
-            TS_DECLARE_FUNCTION_EXPORT_DEFAULT_DECLARATION => 12216u32,
-            TS_DECLARE_MODIFIER => 12360u32,
-            TS_DECLARE_STATEMENT => 12394u32,
-            TS_DEFAULT_TYPE_CLAUSE => 12440u32,
-            TS_DEFINITE_PROPERTY_ANNOTATION => 12473u32,
-            TS_DEFINITE_VARIABLE_ANNOTATION => 12530u32,
-            TS_EMPTY_EXTERNAL_MODULE_DECLARATION_BODY => 12587u32,
-            TS_ENUM_DECLARATION => 12641u32,
-            TS_ENUM_MEMBER => 12723u32,
-            TS_EXPORT_AS_NAMESPACE_CLAUSE => 12755u32,
-            TS_EXPORT_ASSIGNMENT_CLAUSE => 12829u32,
-            TS_EXPORT_DECLARE_CLAUSE => 12892u32,
-            TS_EXTENDS_CLAUSE => 12941u32,
-            TS_EXTERNAL_MODULE_DECLARATION => 12978u32,
-            TS_EXTERNAL_MODULE_REFERENCE => 13033u32,
-            TS_FUNCTION_TYPE => 13109u32,
-            TS_GETTER_SIGNATURE_CLASS_MEMBER => 13181u32,
-            TS_GETTER_SIGNATURE_TYPE_MEMBER => 13294u32,
-            TS_GLOBAL_DECLARATION => 13400u32,
-            TS_IDENTIFIER_BINDING => 13439u32,
-            TS_IMPLEMENTS_CLAUSE => 13471u32,
-            TS_IMPORT_EQUALS_DECLARATION => 13514u32,
-            TS_IMPORT_TYPE => 13612u32,
-            TS_IMPORT_TYPE_ARGUMENTS => 13697u32,
-            TS_IMPORT_TYPE_ASSERTION => 13802u32,
-            TS_IMPORT_TYPE_ASSERTION_BLOCK => 13887u32,
-            TS_IMPORT_TYPE_QUALIFIER => 13958u32,
-            TS_IN_MODIFIER => 13997u32,
-            TS_INDEX_SIGNATURE_CLASS_MEMBER => 14026u32,
-            TS_INDEX_SIGNATURE_PARAMETER => 14136u32,
-            TS_INDEX_SIGNATURE_TYPE_MEMBER => 14187u32,
-            TS_INDEXED_ACCESS_TYPE => 14302u32,
-            TS_INFER_TYPE => 14374u32,
-            TS_INITIALIZED_PROPERTY_SIGNATURE_CLASS_MEMBER => 14416u32,
-            TS_INSTANTIATION_EXPRESSION => 14518u32,
-            TS_INTERFACE_DECLARATION => 14566u32,
-            TS_INTERSECTION_TYPE => 14678u32,
-            TS_LITERAL_ENUM_MEMBER_NAME => 14729u32,
-            TS_MAPPED_TYPE => 14760u32,
-            TS_MAPPED_TYPE_AS_CLAUSE => 14942u32,
-            TS_MAPPED_TYPE_OPTIONAL_MODIFIER_CLAUSE => 14976u32,
-            TS_MAPPED_TYPE_READONLY_MODIFIER_CLAUSE => 15048u32,
-            TS_METHOD_SIGNATURE_CLASS_MEMBER => 15115u32,
-            TS_METHOD_SIGNATURE_TYPE_MEMBER => 15263u32,
-            TS_MODULE_BLOCK => 15382u32,
-            TS_MODULE_DECLARATION => 15431u32,
-            TS_NAMED_TUPLE_TYPE_ELEMENT => 15482u32,
-            TS_NEVER_TYPE => 15565u32,
-            TS_NON_NULL_ASSERTION_ASSIGNMENT => 15590u32,
-            TS_NON_NULL_ASSERTION_EXPRESSION => 15642u32,
-            TS_NON_PRIMITIVE_TYPE => 15694u32,
-            TS_NULL_LITERAL_TYPE => 15727u32,
-            TS_NUMBER_LITERAL_TYPE => 15760u32,
-            TS_NUMBER_TYPE => 15808u32,
-            TS_OBJECT_TYPE => 15835u32,
-            TS_OPTIONAL_PROPERTY_ANNOTATION => 15885u32,
-            TS_OPTIONAL_TUPLE_TYPE_ELEMENT => 15952u32,
-            TS_OUT_MODIFIER => 16003u32,
-            TS_OVERRIDE_MODIFIER => 16033u32,
-            TS_PARENTHESIZED_TYPE => 16068u32,
-            TS_PREDICATE_RETURN_TYPE => 16120u32,
-            TS_PROPERTY_PARAMETER => 16170u32,
-            TS_PROPERTY_SIGNATURE_CLASS_MEMBER => 16229u32,
-            TS_PROPERTY_SIGNATURE_TYPE_MEMBER => 16314u32,
-            TS_QUALIFIED_MODULE_NAME => 16416u32,
-            TS_QUALIFIED_NAME => 16460u32,
-            TS_READONLY_MODIFIER => 16498u32,
-            TS_REFERENCE_TYPE => 16533u32,
-            TS_REST_TUPLE_TYPE_ELEMENT => 16571u32,
-            TS_RETURN_TYPE_ANNOTATION => 16614u32,
-            TS_SATISFIES_ASSIGNMENT => 16653u32,
-            TS_SATISFIES_EXPRESSION => 16706u32,
-            TS_SETTER_SIGNATURE_CLASS_MEMBER => 16759u32,
-            TS_SETTER_SIGNATURE_TYPE_MEMBER => 16882u32,
-            TS_STRING_LITERAL_TYPE => 16994u32,
-            TS_STRING_TYPE => 17029u32,
-            TS_SYMBOL_TYPE => 17056u32,
-            TS_TEMPLATE_CHUNK_ELEMENT => 17083u32,
-            TS_TEMPLATE_ELEMENT => 17128u32,
-            TS_TEMPLATE_LITERAL_TYPE => 17183u32,
-            TS_THIS_PARAMETER => 17241u32,
-            TS_THIS_TYPE => 17286u32,
-            TS_TUPLE_TYPE => 17309u32,
-            TS_TYPE_ALIAS_DECLARATION => 17359u32,
-            TS_TYPE_ANNOTATION => 17459u32,
-            TS_TYPE_ARGUMENTS => 17492u32,
-            TS_TYPE_ASSERTION_ASSIGNMENT => 17559u32,
-            TS_TYPE_ASSERTION_EXPRESSION => 17628u32,
-            TS_TYPE_CONSTRAINT_CLAUSE => 17697u32,
-            TS_TYPE_OPERATOR_TYPE => 17738u32,
-            TS_TYPE_PARAMETER => 17776u32,
-            TS_TYPE_PARAMETER_NAME => 17829u32,
-            TS_TYPE_PARAMETERS => 17862u32,
-            TS_TYPEOF_TYPE => 17914u32,
-            TS_UNDEFINED_TYPE => 17973u32,
-            TS_UNION_TYPE => 18006u32,
-            TS_UNKNOWN_TYPE => 18050u32,
-            TS_VOID_TYPE => 18079u32,
-            JS_BOGUS => 18102u32,
-            JS_BOGUS_ASSIGNMENT => 18111u32,
-            JS_BOGUS_BINDING => 18130u32,
-            JS_BOGUS_EXPRESSION => 18146u32,
-            JS_BOGUS_IMPORT_ASSERTION_ENTRY => 18165u32,
-            JS_BOGUS_MEMBER => 18194u32,
-            JS_BOGUS_NAMED_IMPORT_SPECIFIER => 18209u32,
-            JS_BOGUS_PARAMETER => 18238u32,
-            JS_BOGUS_STATEMENT => 18256u32,
-            JS_BOGUS_VARIABLE_DECLARATION => 18274u32,
-            TS_BOGUS_TYPE => 18302u32,
-            JS_ARRAY_ASSIGNMENT_PATTERN_ELEMENT_LIST => 18315u32,
-            JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST => 18352u32,
-            JS_ARRAY_ELEMENT_LIST => 18386u32,
-            JS_CALL_ARGUMENT_LIST => 18406u32,
-            JS_CLASS_MEMBER_LIST => 18426u32,
-            JS_CONSTRUCTOR_MODIFIER_LIST => 18445u32,
-            JS_CONSTRUCTOR_PARAMETER_LIST => 18472u32,
-            JS_DECORATOR_LIST => 18500u32,
-            JS_DIRECTIVE_LIST => 18517u32,
-            JS_EXPORT_NAMED_FROM_SPECIFIER_LIST => 18534u32,
-            JS_EXPORT_NAMED_SPECIFIER_LIST => 18566u32,
-            JS_IMPORT_ASSERTION_ENTRY_LIST => 18594u32,
-            JS_METHOD_MODIFIER_LIST => 18622u32,
-            JS_MODULE_ITEM_LIST => 18644u32,
-            JS_NAMED_IMPORT_SPECIFIER_LIST => 18662u32,
-            JS_OBJECT_ASSIGNMENT_PATTERN_PROPERTY_LIST => 18690u32,
-            JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST => 18729u32,
-            JS_OBJECT_MEMBER_LIST => 18765u32,
-            JS_PARAMETER_LIST => 18785u32,
-            JS_PROPERTY_MODIFIER_LIST => 18802u32,
-            JS_STATEMENT_LIST => 18826u32,
-            JS_SWITCH_CASE_LIST => 18843u32,
-            JS_TEMPLATE_ELEMENT_LIST => 18861u32,
-            JS_VARIABLE_DECLARATOR_LIST => 18884u32,
-            JSX_ATTRIBUTE_LIST => 18910u32,
-            JSX_CHILD_LIST => 18928u32,
-            TS_ENUM_MEMBER_LIST => 18942u32,
-            TS_INDEX_SIGNATURE_MODIFIER_LIST => 18960u32,
-            TS_INTERSECTION_TYPE_ELEMENT_LIST => 18990u32,
-            TS_METHOD_SIGNATURE_MODIFIER_LIST => 19021u32,
-            TS_PROPERTY_PARAMETER_MODIFIER_LIST => 19052u32,
-            TS_PROPERTY_SIGNATURE_MODIFIER_LIST => 19085u32,
-            TS_TEMPLATE_ELEMENT_LIST => 19118u32,
-            TS_TUPLE_TYPE_ELEMENT_LIST => 19141u32,
-            TS_TYPE_ARGUMENT_LIST => 19165u32,
-            TS_TYPE_LIST => 19185u32,
-            TS_TYPE_MEMBER_LIST => 19197u32,
-            TS_TYPE_PARAMETER_LIST => 19215u32,
-            TS_TYPE_PARAMETER_MODIFIER_LIST => 19236u32,
-            TS_UNION_TYPE_VARIANT_LIST => 19265u32,
+            JS_SVELTE_AWAIT_BINDING_ROOT => 8540u32,
+            JS_SVELTE_DECLARATION_ROOT => 8601u32,
+            JS_SVELTE_EACH_BINDING_ROOT => 8665u32,
+            JS_SVELTE_EACH_INDEX => 8737u32,
+            JS_SVELTE_EACH_KEY => 8776u32,
+            JS_SVELTE_LEGACY_CONST_ROOT => 8832u32,
+            JS_SVELTE_SNIPPET_ROOT => 8878u32,
+            JS_SWITCH_STATEMENT => 8942u32,
+            JS_TEMPLATE_CHUNK_ELEMENT => 9049u32,
+            JS_TEMPLATE_ELEMENT => 9094u32,
+            JS_TEMPLATE_EXPRESSION => 9157u32,
+            JS_THIS_EXPRESSION => 9235u32,
+            JS_THROW_STATEMENT => 9264u32,
+            JS_TRY_FINALLY_STATEMENT => 9320u32,
+            JS_TRY_STATEMENT => 9387u32,
+            JS_UNARY_EXPRESSION => 9431u32,
+            JS_VARIABLE_DECLARATION => 9474u32,
+            JS_VARIABLE_DECLARATION_CLAUSE => 9527u32,
+            JS_VARIABLE_DECLARATOR => 9585u32,
+            JS_VARIABLE_STATEMENT => 9644u32,
+            JS_VUE_GENERIC_ROOT => 9694u32,
+            JS_VUE_SLOT_PROPS_ROOT => 9728u32,
+            JS_WHILE_STATEMENT => 9769u32,
+            JS_WITH_STATEMENT => 9837u32,
+            JS_YIELD_ARGUMENT => 9905u32,
+            JS_YIELD_EXPRESSION => 9945u32,
+            JSX_ATTRIBUTE => 9986u32,
+            JSX_ATTRIBUTE_INITIALIZER_CLAUSE => 10018u32,
+            JSX_CLOSING_ELEMENT => 10064u32,
+            JSX_CLOSING_FRAGMENT => 10128u32,
+            JSX_ELEMENT => 10188u32,
+            JSX_EXPRESSION_ATTRIBUTE_VALUE => 10241u32,
+            JSX_EXPRESSION_CHILD => 10309u32,
+            JSX_FRAGMENT => 10369u32,
+            JSX_MEMBER_NAME => 10425u32,
+            JSX_NAME => 10464u32,
+            JSX_NAMESPACE_NAME => 10485u32,
+            JSX_OPENING_ELEMENT => 10530u32,
+            JSX_OPENING_FRAGMENT => 10609u32,
+            JSX_REFERENCE_IDENTIFIER => 10657u32,
+            JSX_SELF_CLOSING_ELEMENT => 10693u32,
+            JSX_SHORTHAND_ATTRIBUTE => 10789u32,
+            JSX_SINGLE_TAG_ROOT => 10851u32,
+            JSX_SPREAD_ATTRIBUTE => 10883u32,
+            JSX_SPREAD_CHILD => 10956u32,
+            JSX_STRING => 11027u32,
+            JSX_TAG_EXPRESSION => 11050u32,
+            JSX_TEXT => 11072u32,
+            TS_ABSTRACT_MODIFIER => 11093u32,
+            TS_ACCESSIBILITY_MODIFIER => 11128u32,
+            TS_ANY_TYPE => 11168u32,
+            TS_ARRAY_TYPE => 11189u32,
+            TS_AS_ASSIGNMENT => 11243u32,
+            TS_AS_EXPRESSION => 11282u32,
+            TS_ASSERTS_CONDITION => 11321u32,
+            TS_ASSERTS_RETURN_TYPE => 11353u32,
+            TS_BIGINT_LITERAL_TYPE => 11414u32,
+            TS_BIGINT_TYPE => 11462u32,
+            TS_BOOLEAN_LITERAL_TYPE => 11489u32,
+            TS_BOOLEAN_TYPE => 11519u32,
+            TS_CALL_SIGNATURE_TYPE_MEMBER => 11548u32,
+            TS_CONDITIONAL_TYPE => 11644u32,
+            TS_CONST_MODIFIER => 11754u32,
+            TS_CONSTRUCT_SIGNATURE_TYPE_MEMBER => 11786u32,
+            TS_CONSTRUCTOR_SIGNATURE_CLASS_MEMBER => 11890u32,
+            TS_CONSTRUCTOR_TYPE => 11968u32,
+            TS_DECLARATION_MODULE => 12069u32,
+            TS_DECLARE_FUNCTION_DECLARATION => 12147u32,
+            TS_DECLARE_FUNCTION_EXPORT_DEFAULT_DECLARATION => 12277u32,
+            TS_DECLARE_MODIFIER => 12421u32,
+            TS_DECLARE_STATEMENT => 12455u32,
+            TS_DEFAULT_TYPE_CLAUSE => 12501u32,
+            TS_DEFINITE_PROPERTY_ANNOTATION => 12534u32,
+            TS_DEFINITE_VARIABLE_ANNOTATION => 12591u32,
+            TS_EMPTY_EXTERNAL_MODULE_DECLARATION_BODY => 12648u32,
+            TS_ENUM_DECLARATION => 12702u32,
+            TS_ENUM_MEMBER => 12784u32,
+            TS_EXPORT_AS_NAMESPACE_CLAUSE => 12816u32,
+            TS_EXPORT_ASSIGNMENT_CLAUSE => 12890u32,
+            TS_EXPORT_DECLARE_CLAUSE => 12953u32,
+            TS_EXTENDS_CLAUSE => 13002u32,
+            TS_EXTERNAL_MODULE_DECLARATION => 13039u32,
+            TS_EXTERNAL_MODULE_REFERENCE => 13094u32,
+            TS_FUNCTION_TYPE => 13170u32,
+            TS_GETTER_SIGNATURE_CLASS_MEMBER => 13242u32,
+            TS_GETTER_SIGNATURE_TYPE_MEMBER => 13355u32,
+            TS_GLOBAL_DECLARATION => 13461u32,
+            TS_IDENTIFIER_BINDING => 13500u32,
+            TS_IMPLEMENTS_CLAUSE => 13532u32,
+            TS_IMPORT_EQUALS_DECLARATION => 13575u32,
+            TS_IMPORT_TYPE => 13673u32,
+            TS_IMPORT_TYPE_ARGUMENTS => 13758u32,
+            TS_IMPORT_TYPE_ASSERTION => 13863u32,
+            TS_IMPORT_TYPE_ASSERTION_BLOCK => 13948u32,
+            TS_IMPORT_TYPE_QUALIFIER => 14019u32,
+            TS_IN_MODIFIER => 14058u32,
+            TS_INDEX_SIGNATURE_CLASS_MEMBER => 14087u32,
+            TS_INDEX_SIGNATURE_PARAMETER => 14197u32,
+            TS_INDEX_SIGNATURE_TYPE_MEMBER => 14248u32,
+            TS_INDEXED_ACCESS_TYPE => 14363u32,
+            TS_INFER_TYPE => 14435u32,
+            TS_INITIALIZED_PROPERTY_SIGNATURE_CLASS_MEMBER => 14477u32,
+            TS_INSTANTIATION_EXPRESSION => 14579u32,
+            TS_INTERFACE_DECLARATION => 14627u32,
+            TS_INTERSECTION_TYPE => 14739u32,
+            TS_LITERAL_ENUM_MEMBER_NAME => 14790u32,
+            TS_MAPPED_TYPE => 14821u32,
+            TS_MAPPED_TYPE_AS_CLAUSE => 15003u32,
+            TS_MAPPED_TYPE_OPTIONAL_MODIFIER_CLAUSE => 15037u32,
+            TS_MAPPED_TYPE_READONLY_MODIFIER_CLAUSE => 15109u32,
+            TS_METHOD_SIGNATURE_CLASS_MEMBER => 15176u32,
+            TS_METHOD_SIGNATURE_TYPE_MEMBER => 15324u32,
+            TS_MODULE_BLOCK => 15443u32,
+            TS_MODULE_DECLARATION => 15492u32,
+            TS_NAMED_TUPLE_TYPE_ELEMENT => 15543u32,
+            TS_NEVER_TYPE => 15626u32,
+            TS_NON_NULL_ASSERTION_ASSIGNMENT => 15651u32,
+            TS_NON_NULL_ASSERTION_EXPRESSION => 15703u32,
+            TS_NON_PRIMITIVE_TYPE => 15755u32,
+            TS_NULL_LITERAL_TYPE => 15788u32,
+            TS_NUMBER_LITERAL_TYPE => 15821u32,
+            TS_NUMBER_TYPE => 15869u32,
+            TS_OBJECT_TYPE => 15896u32,
+            TS_OPTIONAL_PROPERTY_ANNOTATION => 15946u32,
+            TS_OPTIONAL_TUPLE_TYPE_ELEMENT => 16013u32,
+            TS_OUT_MODIFIER => 16064u32,
+            TS_OVERRIDE_MODIFIER => 16094u32,
+            TS_PARENTHESIZED_TYPE => 16129u32,
+            TS_PREDICATE_RETURN_TYPE => 16181u32,
+            TS_PROPERTY_PARAMETER => 16231u32,
+            TS_PROPERTY_SIGNATURE_CLASS_MEMBER => 16290u32,
+            TS_PROPERTY_SIGNATURE_TYPE_MEMBER => 16375u32,
+            TS_QUALIFIED_MODULE_NAME => 16477u32,
+            TS_QUALIFIED_NAME => 16521u32,
+            TS_READONLY_MODIFIER => 16559u32,
+            TS_REFERENCE_TYPE => 16594u32,
+            TS_REST_TUPLE_TYPE_ELEMENT => 16632u32,
+            TS_RETURN_TYPE_ANNOTATION => 16675u32,
+            TS_SATISFIES_ASSIGNMENT => 16714u32,
+            TS_SATISFIES_EXPRESSION => 16767u32,
+            TS_SETTER_SIGNATURE_CLASS_MEMBER => 16820u32,
+            TS_SETTER_SIGNATURE_TYPE_MEMBER => 16943u32,
+            TS_STRING_LITERAL_TYPE => 17055u32,
+            TS_STRING_TYPE => 17090u32,
+            TS_SYMBOL_TYPE => 17117u32,
+            TS_TEMPLATE_CHUNK_ELEMENT => 17144u32,
+            TS_TEMPLATE_ELEMENT => 17189u32,
+            TS_TEMPLATE_LITERAL_TYPE => 17244u32,
+            TS_THIS_PARAMETER => 17302u32,
+            TS_THIS_TYPE => 17347u32,
+            TS_TUPLE_TYPE => 17370u32,
+            TS_TYPE_ALIAS_DECLARATION => 17420u32,
+            TS_TYPE_ANNOTATION => 17520u32,
+            TS_TYPE_ARGUMENTS => 17553u32,
+            TS_TYPE_ASSERTION_ASSIGNMENT => 17620u32,
+            TS_TYPE_ASSERTION_EXPRESSION => 17689u32,
+            TS_TYPE_CONSTRAINT_CLAUSE => 17758u32,
+            TS_TYPE_OPERATOR_TYPE => 17799u32,
+            TS_TYPE_PARAMETER => 17837u32,
+            TS_TYPE_PARAMETER_NAME => 17890u32,
+            TS_TYPE_PARAMETERS => 17923u32,
+            TS_TYPEOF_TYPE => 17975u32,
+            TS_UNDEFINED_TYPE => 18034u32,
+            TS_UNION_TYPE => 18067u32,
+            TS_UNKNOWN_TYPE => 18111u32,
+            TS_VOID_TYPE => 18140u32,
+            JS_BOGUS => 18163u32,
+            JS_BOGUS_ASSIGNMENT => 18172u32,
+            JS_BOGUS_BINDING => 18191u32,
+            JS_BOGUS_EXPRESSION => 18207u32,
+            JS_BOGUS_IMPORT_ASSERTION_ENTRY => 18226u32,
+            JS_BOGUS_MEMBER => 18255u32,
+            JS_BOGUS_NAMED_IMPORT_SPECIFIER => 18270u32,
+            JS_BOGUS_PARAMETER => 18299u32,
+            JS_BOGUS_STATEMENT => 18317u32,
+            JS_BOGUS_VARIABLE_DECLARATION => 18335u32,
+            TS_BOGUS_TYPE => 18363u32,
+            JS_ARRAY_ASSIGNMENT_PATTERN_ELEMENT_LIST => 18376u32,
+            JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST => 18413u32,
+            JS_ARRAY_ELEMENT_LIST => 18447u32,
+            JS_CALL_ARGUMENT_LIST => 18467u32,
+            JS_CLASS_MEMBER_LIST => 18487u32,
+            JS_CONSTRUCTOR_MODIFIER_LIST => 18506u32,
+            JS_CONSTRUCTOR_PARAMETER_LIST => 18533u32,
+            JS_DECORATOR_LIST => 18561u32,
+            JS_DIRECTIVE_LIST => 18578u32,
+            JS_EXPORT_NAMED_FROM_SPECIFIER_LIST => 18595u32,
+            JS_EXPORT_NAMED_SPECIFIER_LIST => 18627u32,
+            JS_IMPORT_ASSERTION_ENTRY_LIST => 18655u32,
+            JS_METHOD_MODIFIER_LIST => 18683u32,
+            JS_MODULE_ITEM_LIST => 18705u32,
+            JS_NAMED_IMPORT_SPECIFIER_LIST => 18723u32,
+            JS_OBJECT_ASSIGNMENT_PATTERN_PROPERTY_LIST => 18751u32,
+            JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST => 18790u32,
+            JS_OBJECT_MEMBER_LIST => 18826u32,
+            JS_PARAMETER_LIST => 18846u32,
+            JS_PROPERTY_MODIFIER_LIST => 18863u32,
+            JS_STATEMENT_LIST => 18887u32,
+            JS_SWITCH_CASE_LIST => 18904u32,
+            JS_TEMPLATE_ELEMENT_LIST => 18922u32,
+            JS_VARIABLE_DECLARATOR_LIST => 18945u32,
+            JSX_ATTRIBUTE_LIST => 18971u32,
+            JSX_CHILD_LIST => 18989u32,
+            TS_ENUM_MEMBER_LIST => 19003u32,
+            TS_INDEX_SIGNATURE_MODIFIER_LIST => 19021u32,
+            TS_INTERSECTION_TYPE_ELEMENT_LIST => 19051u32,
+            TS_METHOD_SIGNATURE_MODIFIER_LIST => 19082u32,
+            TS_PROPERTY_PARAMETER_MODIFIER_LIST => 19113u32,
+            TS_PROPERTY_SIGNATURE_MODIFIER_LIST => 19146u32,
+            TS_TEMPLATE_ELEMENT_LIST => 19179u32,
+            TS_TUPLE_TYPE_ELEMENT_LIST => 19202u32,
+            TS_TYPE_ARGUMENT_LIST => 19226u32,
+            TS_TYPE_LIST => 19246u32,
+            TS_TYPE_MEMBER_LIST => 19258u32,
+            TS_TYPE_PARAMETER_LIST => 19276u32,
+            TS_TYPE_PARAMETER_MODIFIER_LIST => 19297u32,
+            TS_UNION_TYPE_VARIANT_LIST => 19326u32,
             _ => u32::MAX,
         }
     }

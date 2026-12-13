@@ -188,6 +188,9 @@ impl JsAstNode {
             JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT => {
                 js_string!("JS_SVELTE_EACH_BINDING_ROOT")
             }
+            JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT => {
+                js_string!("JS_SVELTE_AWAIT_BINDING_ROOT")
+            }
             JsSyntaxKind::JS_SVELTE_EACH_INDEX => js_string!("JS_SVELTE_EACH_INDEX"),
             JsSyntaxKind::JS_SVELTE_EACH_KEY => js_string!("JS_SVELTE_EACH_KEY"),
             JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT => {
@@ -1211,6 +1214,7 @@ impl JsAstNode {
             "JS_STATIC_MODIFIER" => JsSyntaxKind::JS_STATIC_MODIFIER,
             "JS_STRING_LITERAL_EXPRESSION" => JsSyntaxKind::JS_STRING_LITERAL_EXPRESSION,
             "JS_SUPER_EXPRESSION" => JsSyntaxKind::JS_SUPER_EXPRESSION,
+            "JS_SVELTE_AWAIT_BINDING_ROOT" => JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT,
             "JS_SVELTE_DECLARATION_ROOT" => JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT,
             "JS_SVELTE_EACH_BINDING_ROOT" => JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT,
             "JS_SVELTE_EACH_INDEX" => JsSyntaxKind::JS_SVELTE_EACH_INDEX,
@@ -1635,6 +1639,7 @@ impl JsAstNode {
             JsSyntaxKind::JS_STATIC_MODIFIER => &JS_STATIC_MODIFIER_FIELDS,
             JsSyntaxKind::JS_STRING_LITERAL_EXPRESSION => &JS_STRING_LITERAL_EXPRESSION_FIELDS,
             JsSyntaxKind::JS_SUPER_EXPRESSION => &JS_SUPER_EXPRESSION_FIELDS,
+            JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT => &JS_SVELTE_AWAIT_BINDING_ROOT_FIELDS,
             JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT => &JS_SVELTE_DECLARATION_ROOT_FIELDS,
             JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT => &JS_SVELTE_EACH_BINDING_ROOT_FIELDS,
             JsSyntaxKind::JS_SVELTE_EACH_INDEX => &JS_SVELTE_EACH_INDEX_FIELDS,
@@ -6900,6 +6905,39 @@ static JS_SUPER_EXPRESSION_FIELDS: JsAstNodeFields = JsAstNodeFields {
             expected: "\"super\"",
         },
     }],
+};
+static JS_SVELTE_AWAIT_BINDING_ROOT_FIELDS: JsAstNodeFields = JsAstNodeFields {
+    kind: JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT,
+    name: "JsSvelteAwaitBindingRoot",
+    fields: &[
+        JsAstField {
+            property: "binding",
+            updater: "withBinding",
+            optional: false,
+            value: JsAstFieldValue::Node {
+                ty: "AnyJsBindingPattern",
+                can_cast: AnyJsBindingPattern::can_cast,
+            },
+        },
+        JsAstField {
+            property: "typeAnnotation",
+            updater: "withTypeAnnotation",
+            optional: true,
+            value: JsAstFieldValue::Node {
+                ty: "TsTypeAnnotation",
+                can_cast: TsTypeAnnotation::can_cast,
+            },
+        },
+        JsAstField {
+            property: "eofToken",
+            updater: "withEofToken",
+            optional: false,
+            value: JsAstFieldValue::Token {
+                kinds: &[T![EOF]],
+                expected: "\"EOF\"",
+            },
+        },
+    ],
 };
 static JS_SVELTE_DECLARATION_ROOT_FIELDS: JsAstNodeFields = JsAstNodeFields {
     kind: JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT,

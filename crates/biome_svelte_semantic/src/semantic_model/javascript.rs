@@ -141,6 +141,8 @@ fn binding_placement(
                 },
             )
         }
+        SnippetHost::AwaitValue => (placement.scope, SymbolKind::AwaitValue),
+        SnippetHost::AwaitError => (placement.scope, SymbolKind::AwaitError),
         SnippetHost::SnippetSignature => {
             let is_name = JsSvelteSnippetRoot::cast_ref(root.syntax())
                 .and_then(|root| root.name().ok())

@@ -1,0 +1,161 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#if foo}
+	<p>foo</p>
+{:else}
+	<p>not foo</p>
+{/if}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteIfBlock {
+            opening_block: SvelteIfOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                if_token: IF_KW@2..5 "if" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@5..8 "foo" [] [],
+                },
+                r_curly_token: R_CURLY@8..9 "}" [] [],
+                children: HtmlElementList [
+                    HtmlElement {
+                        opening_element: HtmlOpeningElement {
+                            l_angle_token: L_ANGLE@9..12 "<" [Newline("\n"), Whitespace("\t")] [],
+                            name: HtmlTagName {
+                                value_token: P_KW@12..13 "p" [] [],
+                            },
+                            attributes: HtmlAttributeList [],
+                            r_angle_token: R_ANGLE@13..14 ">" [] [],
+                        },
+                        children: HtmlElementList [
+                            HtmlContent {
+                                value_token: HTML_LITERAL@14..17 "foo" [] [],
+                            },
+                        ],
+                        closing_element: HtmlClosingElement {
+                            l_angle_token: L_ANGLE@17..18 "<" [] [],
+                            slash_token: SLASH@18..19 "/" [] [],
+                            name: HtmlTagName {
+                                value_token: P_KW@19..20 "p" [] [],
+                            },
+                            r_angle_token: R_ANGLE@20..21 ">" [] [],
+                        },
+                    },
+                ],
+            },
+            else_if_clauses: SvelteElseIfClauseList [],
+            else_clause: SvelteElseClause {
+                sv_curly_colon_token: SV_CURLY_COLON@21..24 "{:" [Newline("\n")] [],
+                else_token: ELSE_KW@24..28 "else" [] [],
+                r_curly_token: R_CURLY@28..29 "}" [] [],
+                children: HtmlElementList [
+                    HtmlElement {
+                        opening_element: HtmlOpeningElement {
+                            l_angle_token: L_ANGLE@29..32 "<" [Newline("\n"), Whitespace("\t")] [],
+                            name: HtmlTagName {
+                                value_token: P_KW@32..33 "p" [] [],
+                            },
+                            attributes: HtmlAttributeList [],
+                            r_angle_token: R_ANGLE@33..34 ">" [] [],
+                        },
+                        children: HtmlElementList [
+                            HtmlContent {
+                                value_token: HTML_LITERAL@34..41 "not foo" [] [],
+                            },
+                        ],
+                        closing_element: HtmlClosingElement {
+                            l_angle_token: L_ANGLE@41..42 "<" [] [],
+                            slash_token: SLASH@42..43 "/" [] [],
+                            name: HtmlTagName {
+                                value_token: P_KW@43..44 "p" [] [],
+                            },
+                            r_angle_token: R_ANGLE@44..45 ">" [] [],
+                        },
+                    },
+                ],
+            },
+            closing_block: SvelteIfClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@45..48 "{/" [Newline("\n")] [],
+                if_token: IF_KW@48..50 "if" [] [],
+                r_curly_token: R_CURLY@50..51 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@51..52 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..52
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..51
+    0: SVELTE_IF_BLOCK@0..51
+      0: SVELTE_IF_OPENING_BLOCK@0..21
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: IF_KW@2..5 "if" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@5..8
+          0: HTML_LITERAL@5..8 "foo" [] []
+        3: R_CURLY@8..9 "}" [] []
+        4: HTML_ELEMENT_LIST@9..21
+          0: HTML_ELEMENT@9..21
+            0: HTML_OPENING_ELEMENT@9..14
+              0: L_ANGLE@9..12 "<" [Newline("\n"), Whitespace("\t")] []
+              1: HTML_TAG_NAME@12..13
+                0: P_KW@12..13 "p" [] []
+              2: HTML_ATTRIBUTE_LIST@13..13
+              3: R_ANGLE@13..14 ">" [] []
+            1: HTML_ELEMENT_LIST@14..17
+              0: HTML_CONTENT@14..17
+                0: HTML_LITERAL@14..17 "foo" [] []
+            2: HTML_CLOSING_ELEMENT@17..21
+              0: L_ANGLE@17..18 "<" [] []
+              1: SLASH@18..19 "/" [] []
+              2: HTML_TAG_NAME@19..20
+                0: P_KW@19..20 "p" [] []
+              3: R_ANGLE@20..21 ">" [] []
+      1: SVELTE_ELSE_IF_CLAUSE_LIST@21..21
+      2: SVELTE_ELSE_CLAUSE@21..45
+        0: SV_CURLY_COLON@21..24 "{:" [Newline("\n")] []
+        1: ELSE_KW@24..28 "else" [] []
+        2: R_CURLY@28..29 "}" [] []
+        3: HTML_ELEMENT_LIST@29..45
+          0: HTML_ELEMENT@29..45
+            0: HTML_OPENING_ELEMENT@29..34
+              0: L_ANGLE@29..32 "<" [Newline("\n"), Whitespace("\t")] []
+              1: HTML_TAG_NAME@32..33
+                0: P_KW@32..33 "p" [] []
+              2: HTML_ATTRIBUTE_LIST@33..33
+              3: R_ANGLE@33..34 ">" [] []
+            1: HTML_ELEMENT_LIST@34..41
+              0: HTML_CONTENT@34..41
+                0: HTML_LITERAL@34..41 "not foo" [] []
+            2: HTML_CLOSING_ELEMENT@41..45
+              0: L_ANGLE@41..42 "<" [] []
+              1: SLASH@42..43 "/" [] []
+              2: HTML_TAG_NAME@43..44
+                0: P_KW@43..44 "p" [] []
+              3: R_ANGLE@44..45 ">" [] []
+      3: SVELTE_IF_CLOSING_BLOCK@45..51
+        0: SV_CURLY_SLASH@45..48 "{/" [Newline("\n")] []
+        1: IF_KW@48..50 "if" [] []
+        2: R_CURLY@50..51 "}" [] []
+  3: EOF@51..52 "" [Newline("\n")] []
+
+```

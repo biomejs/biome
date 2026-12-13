@@ -209,6 +209,16 @@ pub(crate) fn template_expression_trailing_code(p: &JsParser, range: TextRange) 
     .with_hint("Remove the extra code or split into multiple template expressions.")
 }
 
+/// Code after the binding of a Svelte each or await block that the block
+/// syntax doesn't allow there.
+pub(crate) fn svelte_block_binding_trailing_code(
+    p: &JsParser,
+    range: TextRange,
+) -> ParseDiagnostic {
+    p.err_builder("Unexpected code after the binding of this block", range)
+        .with_hint("Remove the extra code.")
+}
+
 /// A statement other than `import` or `export` in an MDX ESM block.
 pub(crate) fn mdx_esm_unexpected_statement(p: &JsParser, range: TextRange) -> ParseDiagnostic {
     p.err_builder(

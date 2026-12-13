@@ -1,6 +1,6 @@
 ---
 source: crates/biome_svelte_semantic/src/tests.rs
-assertion_line: 210
+assertion_line: 209
 expression: "snapshot(r#\"<script>\n\tlet items = $state([]);\n\tlet promise = fetch(\"/\");\n</script>\n\n{#each items as { id, label }, index (id)}\n\t{@const text = `${index}: ${label}`}\n\t<p>{text}</p>\n{:else}\n\t<p>{label}</p>\n{/each}\n\n{#await promise then response}\n\t{response.status}\n{:catch error}\n\t{error.message}\n{/await}\n\n{#snippet row(item: string)}\n\t<td>{item}</td>\n{/snippet}\n\n<table>\n\t{#snippet header()}<th>{items.length}</th>{/snippet}\n\t{@render header()}\n\t{@render row(\"cell\")}\n</table>\n{@render header()}\n\"#)"
 ---
 ## Input
@@ -48,15 +48,17 @@ snippet#3 124..151 Declaration source=LegacyConst scope#3
 snippet#4 158..162 Expression source=Expression scope#4
 snippet#5 181..186 Expression source=Expression scope#6
 snippet#6 208..217 Expression source=Expression scope#2
-snippet#7 234..249 Expression source=Expression scope#7
-snippet#8 268..281 Expression source=Expression scope#8
-snippet#9 303..320 SnippetSignature source=SnippetSignature scope#9
-snippet#10 328..332 Expression source=Expression scope#10
-snippet#11 370..378 SnippetSignature source=SnippetSignature scope#12
-snippet#12 384..396 Expression source=Expression scope#13
-snippet#13 423..431 Expression source=Expression scope#11
-snippet#14 443..454 Expression source=Expression scope#11
-snippet#15 474..482 Expression source=Expression scope#2
+snippet#7 222..230 AwaitValue source=AwaitBinding scope#7
+snippet#8 234..249 Expression source=Expression scope#7
+snippet#9 259..264 AwaitError source=AwaitBinding scope#8
+snippet#10 268..281 Expression source=Expression scope#8
+snippet#11 303..320 SnippetSignature source=SnippetSignature scope#9
+snippet#12 328..332 Expression source=Expression scope#10
+snippet#13 370..378 SnippetSignature source=SnippetSignature scope#12
+snippet#14 384..396 Expression source=Expression scope#13
+snippet#15 423..431 Expression source=Expression scope#11
+snippet#16 443..454 Expression source=Expression scope#11
+snippet#17 474..482 Expression source=Expression scope#2
 scope#0 Module
   Snippet row 303..306
 scope#1 Instance parent=scope#0

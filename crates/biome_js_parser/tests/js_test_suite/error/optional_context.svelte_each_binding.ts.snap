@@ -1,5 +1,6 @@
 ---
 source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
 expression: snapshot
 ---
 
@@ -51,12 +52,12 @@ JsSvelteEachBindingRoot {
 ```
 optional_context.svelte_each_binding.ts:1:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × Template expressions can only contain a single expression
+  × Unexpected code after the binding of this block
   
   > 1 │ item?: Item
       │     ^
     2 │ 
   
-  i Remove the extra code or split into multiple template expressions.
+  i Remove the extra code.
   
 ```

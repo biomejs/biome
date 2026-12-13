@@ -399,6 +399,7 @@ pub fn native_kind_by_name(node_name: &str) -> Option<JsSyntaxKind> {
         "JsStaticModifier" => lang::JsStaticModifier::KIND_SET.iter().next(),
         "JsStringLiteralExpression" => lang::JsStringLiteralExpression::KIND_SET.iter().next(),
         "JsSuperExpression" => lang::JsSuperExpression::KIND_SET.iter().next(),
+        "JsSvelteAwaitBindingRoot" => lang::JsSvelteAwaitBindingRoot::KIND_SET.iter().next(),
         "JsSvelteDeclarationRoot" => lang::JsSvelteDeclarationRoot::KIND_SET.iter().next(),
         "JsSvelteEachBindingRoot" => lang::JsSvelteEachBindingRoot::KIND_SET.iter().next(),
         "JsSvelteEachIndex" => lang::JsSvelteEachIndex::KIND_SET.iter().next(),
@@ -812,6 +813,7 @@ pub fn native_slots_for_name(node_name: &str) -> &'static [(&'static str, u32)] 
         "JsStaticInitializationBlockClassMember" => &[("statements", 2)],
         "JsStaticMemberAssignment" => &[("object", 0), ("member", 2)],
         "JsStaticMemberExpression" => &[("object", 0), ("member", 2)],
+        "JsSvelteAwaitBindingRoot" => &[("binding", 0), ("type_annotation", 1)],
         "JsSvelteDeclarationRoot" => &[("declaration", 0)],
         "JsSvelteEachBindingRoot" => &[
             ("context", 0),

@@ -137,6 +137,7 @@ fn embedding_kind(kind: &JsEmbeddingKind, context: &mut Context) -> JsValue {
                 SvelteEmbeddingKind::TextInterpolation => js_string!("textInterpolation"),
                 SvelteEmbeddingKind::SnippetSignature => js_string!("snippetSignature"),
                 SvelteEmbeddingKind::EachBinding => js_string!("eachBinding"),
+                SvelteEmbeddingKind::AwaitBinding => js_string!("awaitBinding"),
                 SvelteEmbeddingKind::LegacyConst => js_string!("legacyConst"),
                 SvelteEmbeddingKind::Declaration => js_string!("declaration"),
                 SvelteEmbeddingKind::Generics => js_string!("generics"),
