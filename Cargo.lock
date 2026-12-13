@@ -1082,6 +1082,7 @@ dependencies = [
  "biome_parser",
  "biome_rowan",
  "biome_string_case",
+ "biome_unicode_table",
  "camino",
  "schemars",
  "serde",

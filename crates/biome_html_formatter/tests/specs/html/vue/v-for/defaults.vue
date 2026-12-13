@@ -5,4 +5,5 @@
 	<div v-for='{ text = "quoted" } in rows'>{{ text }}</div>
 	<div v-for='{ text = `say "hi"` } in rows'>{{ text }}</div>
 	<div v-for="{ key = 'k'in obj } in rows">{{ key }}</div>
+	<div v-for="{ b=   [2,3]    } in rows">{{ b }}</div>
 </template>

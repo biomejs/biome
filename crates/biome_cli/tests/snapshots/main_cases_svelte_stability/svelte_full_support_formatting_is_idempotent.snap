@@ -1,0 +1,81 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+assertion_line: 716
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome format --write stability.svelte
+biome check stability.svelte
+biome format --write stability.svelte
+```
+
+## `biome.json`
+
+```json
+{
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": { "enabled": true }
+  },
+  "linter": { "enabled": false },
+  "assist": { "enabled": false }
+}
+```
+
+## `stability.svelte`
+
+```svelte
+<script module lang="ts">
+export type Item = { id: number; label: string };
+</script>
+<script lang="ts">
+import Row from "./Row.svelte";
+let { items = [], title }: { items: Item[]; title: string } = $props();
+let count = $state(0);
+const doubled = $derived(count * 2);
+let promise = Promise.resolve({ data: "ready" });
+</script>
+<svelte:head><title>{title}</title></svelte:head>
+{#snippet row(item: Item)}
+	<Row {item} label={item.label} />
+{/snippet}
+<ul class:empty={items.length === 0}>
+	{#each items as item, index (item.id)}
+		<li>{index}: {@render row(item)}</li>
+	{:else}
+		<li>none</li>
+	{/each}
+</ul>
+{#await promise then { data }}
+	<p>{data}</p>
+{:catch error}
+	<p>{error.message}</p>
+{/await}
+{#if count > 1}
+	{@const label = `count ${doubled}`}
+	<p>{label}</p>
+{/if}
+<button onclick={() => count++} disabled={count > 9}>{count}</button>
+<style>
+ul {
+	display: grid;
+}
+</style>
+
+```
+
+# Emitted Messages
+
+```block
+Formatted 1 file in <TIME>. Fixed 1 file.
+```
+
+```block
+Checked 1 file in <TIME>. No fixes applied.
+```
+
+```block
+Formatted 1 file in <TIME>. No fixes applied.
+```
