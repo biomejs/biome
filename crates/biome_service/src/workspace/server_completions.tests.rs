@@ -567,3 +567,71 @@ fn offers_nothing_in_the_name_of_a_new_declaration() {
         );
     }
 }
+
+#[test]
+fn offers_visible_values_in_a_jsx_component_tag() {
+    for marked_source in [
+        "<Pa<|>",
+        "<Pa<|> />;",
+        "<Pa<|>></Palette>;",
+        "<Palette></Pa<|>>;",
+        "<Pa<|>.Swatch />;",
+    ] {
+        let (result, cursor) = completions_at(
+            "file.tsx",
+            &format!(
+                "import {{ Palette }} from './palette';\n\
+                 function Panel() {{ return null; }}\n\
+                 const colors = 1;\n\
+                 {marked_source}"
+            ),
+        );
+
+        let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+        assert_eq!(
+            candidate_names(&result),
+            ["Palette", "Panel", "colors"],
+            "{marked_source:?}"
+        );
+        assert_eq!(
+            result.range,
+            TextRange::new(cursor - TextSize::from(2), cursor),
+            "the candidate should replace `Pa` in {marked_source:?}"
+        );
+    }
+}
+
+#[test]
+fn replaces_the_whole_component_name_from_a_cursor_in_its_middle() {
+    let (result, cursor) = completions_at(
+        "file.tsx",
+        "import { Palette } from './palette';\n<Pa<|>lte />;\n",
+    );
+
+    let result = result.expect("a component tag should have completions");
+    assert_eq!(
+        result.range,
+        TextRange::new(cursor - TextSize::from(2), cursor + TextSize::from(3)),
+        "the candidate should replace `Palte`"
+    );
+}
+
+#[test]
+fn offers_nothing_for_an_intrinsic_element_or_a_member_of_a_component() {
+    for marked_source in [
+        "<di<|> />;",
+        "<div<|>></div>;",
+        "<Palette.Sw<|> />;",
+        "<svg:re<|> />;",
+        "<Palette ti<|>=\"\" />;",
+    ] {
+        let (result, _) = completions_at(
+            "file.tsx",
+            &format!("import {{ Palette }} from './palette';\n{marked_source}"),
+        );
+        assert!(
+            result.is_none(),
+            "expected no completions in {marked_source:?}, got {result:?}"
+        );
+    }
+}

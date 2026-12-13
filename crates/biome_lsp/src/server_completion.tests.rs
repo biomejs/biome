@@ -515,3 +515,49 @@ async fn completes_references_outside_expressions_through_the_protocol() -> Resu
 
     client.shutdown().await
 }
+
+#[tokio::test]
+async fn completes_a_jsx_component_through_the_protocol() -> Result<()> {
+    let mut client = TestClient::start(
+        ServerFactory::default(),
+        client_capabilities(true),
+        settings_with_completion(true),
+    )
+    .await?;
+    wait_for_notification(&mut client.notifications, is_completion_registration).await;
+
+    client
+        .server
+        .open_named_document(
+            "import { Palette } from './palette';\n\
+             function Panel() { return null; }\n\
+             <Palte />;\n",
+            uri!("document.tsx"),
+            "typescriptreact",
+        )
+        .await?;
+    let items = completion_items(
+        client
+            .complete(uri!("document.tsx"), position(2, 3))
+            .await?,
+    );
+
+    assert_eq!(labels(&items), ["Palette", "Panel"]);
+    let palette = items
+        .iter()
+        .find(|item| item.label == "Palette")
+        .expect("`Palette` should be a candidate");
+    assert_eq!(
+        palette.text_edit,
+        Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
+            range: Range {
+                start: position(2, 1),
+                end: position(2, 6),
+            },
+            new_text: String::from("Palette"),
+        })),
+        "accepting `Palette` should replace the whole of `Palte`"
+    );
+
+    client.shutdown().await
+}
