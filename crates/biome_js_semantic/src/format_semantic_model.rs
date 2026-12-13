@@ -182,8 +182,8 @@ impl Format<FormatSemanticModelContext> for Binding {
                 [token("ident: "), text(&full_text, None), hard_line_break()]
             )?;
 
-            if let Some(jsdoc) = self.to_fmt_jsonc() {
-                write!(f, [token("JsDoc Comments: "), text(jsdoc.as_str(), None)])?;
+            if let Some(jsdoc) = self.jsdoc() {
+                write!(f, [jsdoc.debug()])?;
             }
 
             Ok(())
