@@ -117,26 +117,36 @@ fn identifier_is_global_document(
     name.text() == "document" && model.binding(reference).is_none()
 }
 
-/// Check `expr` is `document`
+/// Check `expr` is `document`, following `const foo = document;` aliases.
 fn is_global_document(expr: &AnyJsExpression, model: &SemanticModel) -> Option<()> {
-    let (reference, name) = global_identifier(&expr.as_any_global_identifier_expression()?)?;
+    let mut expr = expr.clone();
+    // Aliases can form a cycle (`var a = b, b = a;`), so stop at a binding
+    // that was already visited instead of recursing forever.
+    let mut visited = Vec::new();
+    loop {
+        let (reference, name) = global_identifier(&expr.as_any_global_identifier_expression()?)?;
 
-    // `expr` is global document
-    if identifier_is_global_document(&reference, &name, model) {
-        Some(())
-    } else {
-        // Check binding declaration recursively
+        // `expr` is global document
+        if identifier_is_global_document(&reference, &name, model) {
+            return Some(());
+        }
+
+        // Check binding declaration
         let bind = model.binding(&reference)?;
         let decl = bind.tree().declaration()?;
         let decl = decl.parent_binding_pattern_declaration().unwrap_or(decl);
         match decl {
             // const foo = document;
             AnyJsBindingDeclaration::JsVariableDeclarator(declarator) => {
+                let range = declarator.syntax().text_trimmed_range();
+                if visited.contains(&range) {
+                    return None;
+                }
+                visited.push(range);
                 let initializer = declarator.initializer()?;
-                let right_expr = initializer.expression().ok()?;
-                is_global_document(&right_expr, model)
+                expr = initializer.expression().ok()?;
             }
-            _ => None,
+            _ => return None,
         }
     }
 }
