@@ -6,3 +6,4 @@
 <button type="incorrectType" />
 <button type>Do something</button>
 <button type="" />
+<button {...rest} type="incorrectType">Do something</button>

@@ -252,6 +252,7 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noMisusedPromises"),
         RuleFilter::Rule("nursery", "noMisusedSpread"),
         RuleFilter::Rule("nursery", "noTanstackQueryVoidQueryFn"),
+        RuleFilter::Rule("nursery", "noUnsafeMemberAccess"),
         RuleFilter::Rule("nursery", "noUnsafePlusOperands"),
         RuleFilter::Rule("nursery", "noUnsafeReturn"),
         RuleFilter::Rule("nursery", "noUnsafeUnaryMinus"),
@@ -439,7 +440,7 @@ impl DomainSelector {
             "turborepo" => TURBOREPO_FILTERS.clone(),
             "types" => TYPES_FILTERS.clone(),
             "vue" => VUE_FILTERS.clone(),
-            _ => unreachable!("DomainFilter::as_rule_filters: domain {} not found", self.0),
+            _ => Vec::new(),
         }
     }
     pub fn match_rule<R>(&self) -> bool

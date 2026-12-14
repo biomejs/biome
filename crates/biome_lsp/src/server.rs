@@ -1079,5 +1079,9 @@ mod server_astro;
 mod server_goto;
 
 #[cfg(test)]
+#[path = "server_svelte.tests.rs"]
+mod server_svelte;
+
+#[cfg(test)]
 #[path = "server_type_on_format.tests.rs"]
 mod server_type_on_format;

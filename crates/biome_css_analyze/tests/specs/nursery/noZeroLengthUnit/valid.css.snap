@@ -57,5 +57,6 @@ a { font: normal normal 400 16px/ 0px cursive; }
 a { font: normal normal 400 16px /0px cursive; }
 a { FONT: 16px/0px cursive; }
 a { font: var(--foo, normal normal 400 16px/0px cursive); }
+a { width: -WEBKIT-CALC(100% - 0px); }
 
 ```

@@ -1847,19 +1847,26 @@ impl AnyJsObjectMember {
     /// Returns the member name of the current node
     /// if it is a literal member name or a computed member with a literal value.
     pub fn name(&self) -> Option<TokenText> {
+        Some(inner_string_text(&self.name_token()?))
+    }
+
+    /// Returns the token that holds the text of [Self::name].
+    ///
+    /// The token text can include the quotes around the name.
+    pub fn name_token(&self) -> Option<JsSyntaxToken> {
         let name = match self {
             Self::JsGetterObjectMember(member) => member.name(),
             Self::JsMethodObjectMember(member) => member.name(),
             Self::JsPropertyObjectMember(member) => member.name(),
             Self::JsSetterObjectMember(member) => member.name(),
             Self::JsShorthandPropertyObjectMember(member) => {
-                return Some(member.name().ok()?.value_token().ok()?.token_text_trimmed());
+                return member.name().ok()?.value_token().ok();
             }
             Self::JsBogusMember(_) | Self::JsSpread(_) | Self::JsMetavariable(_) => {
                 return None;
             }
         };
-        name.ok()?.name()
+        name.ok()?.name_token()
     }
 }
 

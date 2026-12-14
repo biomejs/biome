@@ -1,6 +1,6 @@
 use crate::{
     JsRuleAction,
-    ast_utils::{keyword_directly_before, starts_unterminated_statement},
+    ast_utils::{ASI_HAZARD_KINDS, keyword_directly_before, starts_unterminated_statement},
 };
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
@@ -12,8 +12,8 @@ use biome_js_syntax::{
     AnyJsExpression, AnyJsStatement, JsArrowFunctionExpression, JsAwaitExpression,
     JsBinaryExpression, JsBinaryOperator, JsExportDefaultExpressionClause, JsExpressionStatement,
     JsInExpression, JsInstanceofExpression, JsLanguage, JsParenthesizedExpression, JsSyntaxKind,
-    JsSyntaxKind::JS_REGEX_LITERAL, JsUnaryExpression, JsUnaryOperator, T, TsAsExpression,
-    TsNonNullAssertionExpression, TsSatisfiesExpression, TsTypeAssertionExpression, is_negation,
+    JsUnaryExpression, JsUnaryOperator, T, TsAsExpression, TsNonNullAssertionExpression,
+    TsSatisfiesExpression, TsTypeAssertionExpression, is_negation,
 };
 use biome_parser::{TokenSet, token_set};
 use biome_rowan::{
@@ -328,21 +328,6 @@ const OPERAND_PARENT_KINDS: SyntaxKindSet<JsLanguage> = JsBinaryExpression::KIND
 /// The first tokens that change meaning at the start of a statement.
 const STATEMENT_START_HAZARD_KINDS: TokenSet<JsSyntaxKind> =
     token_set![T!['{'], T![function], T![class], T![async], T![let]];
-
-/// The first tokens that continue the previous statement when it has no semicolon.
-const ASI_HAZARD_KINDS: TokenSet<JsSyntaxKind> = token_set![
-    T!['('],
-    T!['['],
-    T!['`'],
-    T![+],
-    T![-],
-    T![++],
-    T![--],
-    T![/],
-    T![/=],
-    T![<],
-    JS_REGEX_LITERAL
-];
 
 /// The keywords after which a line break ends the statement.
 const LINE_BREAK_SENSITIVE_KEYWORDS: TokenSet<JsSyntaxKind> =

@@ -77,17 +77,7 @@ pub const STMT_RECOVERY_SET: TokenSet<JsSyntaxKind> = token_set![
 
 /// Consume an explicit semicolon, or try to automatically insert one,
 /// or add an error to the parser if there was none and it could not be inserted
-// test js semicolons
-// let foo = bar;
-// let foo2 = b;
-// let foo3;
-// let foo4
-// let foo5
-// function foo6() { return true }
 pub(crate) fn semi(p: &mut JsParser, err_range: TextRange) -> bool {
-    // test_err js semicolons_err
-    // let foo = bar throw foo
-
     if !optional_semi(p) {
         let err = p
             .err_builder(
@@ -157,11 +147,6 @@ impl StatementContext {
 /// If not passed, [STMT_RECOVERY_SET] will be used as recovery set
 pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> ParsedSyntax {
     match p.cur() {
-        // test_err js import_decl_not_top_level
-        // {
-        //  import foo from "bar";
-        // }
-
         // make sure we dont try parsing import.meta or import() as declarations
         T![import] if !token_set![T![.], T!['(']].contains(p.nth(1)) => {
             let mut import = parse_import_or_import_equals_declaration(p).unwrap();
@@ -190,10 +175,6 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
             p.error(error);
             Present(import)
         }
-        // test_err js export_decl_not_top_level
-        // {
-        //  export { pain } from "life";
-        // }
         T![export] => parse_non_top_level_export(p, Absent),
         T![;] => parse_empty_statement(p),
         T!['{'] => parse_block_stmt(p),
@@ -201,8 +182,6 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
         T![with] => parse_with_statement(p),
         T![while] => parse_while_statement(p),
         T![const] | T![enum] if is_at_ts_enum_declaration(p) => {
-            // test_err js enum_in_js
-            // enum A {}
             TypeScript.parse_exclusive_syntax(p, parse_ts_enum_declaration, |p, declaration| {
                 ts_only_syntax_error(p, "'enum's", declaration.range(p))
             })
@@ -238,32 +217,10 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
 
             match p.cur() {
                 T![export] if p.nth_at(1, T![class]) => {
-                    // test_err js decorator_export
-                    // function foo() {
-                    //      @decorator
-                    //      export class Foo { }
-                    //      @first.field @second @(() => decorator)()
-                    //      export class Bar {}
-                    // }
                     parse_non_top_level_export(p, decorator_list)
                 }
-                T![class] => {
-                    // test js decorator_class_declaration
-                    // function foo() {
-                    //      @decorator
-                    //      class Foo { }
-                    //      @first.field @second @(() => decorator)()
-                    //      class Bar {}
-                    // }
-                    parse_class_declaration(p, decorator_list, context)
-                }
+                T![class] => parse_class_declaration(p, decorator_list, context),
                 T![abstract] if is_at_ts_abstract_class_declaration(p, LineBreak::DoCheck) => {
-                    // test ts decorator_abstract_class_declaration
-                    // function foo() {
-                    //      @decorator abstract class A {}
-                    //      @first.field @second @(() => decorator)()
-                    //      abstract class Bar {}
-                    // }
                     TypeScript.parse_exclusive_syntax(
                         p,
                         |p| parse_class_declaration(p, decorator_list, context),
@@ -273,13 +230,6 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
                     )
                 }
                 _ => {
-                    // test_err js decorator_class_declaration
-                    // function bar() {
-                    //      @decorator
-                    //      let a;
-                    //      @decorator @decorator2
-                    //      function Foo() { }
-                    // }
                     decorator_list
                         .add_diagnostic_if_present(p, decorators_not_allowed)
                         .map(|mut marker| {
@@ -291,40 +241,20 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
                 }
             }
         }
-        T![abstract] if is_at_ts_abstract_class_declaration(p, LineBreak::DoCheck) => {
-            // test_err js abstract_class_in_js
-            // abstract class A {}
-            TypeScript.parse_exclusive_syntax(
+        T![abstract] if is_at_ts_abstract_class_declaration(p, LineBreak::DoCheck) => TypeScript
+            .parse_exclusive_syntax(
                 p,
                 |p| parse_class_declaration(p, Absent, context),
                 |p, abstract_class| {
                     ts_only_syntax_error(p, "abstract classes", abstract_class.range(p))
                 },
-            )
-        }
+            ),
         T![ident] if p.nth_at(1, T![:]) => parse_labeled_statement(p, context),
         _ if is_at_identifier(p) && p.nth_at(1, T![:]) => parse_labeled_statement(p, context),
         T![let]
             if is_nth_at_let_variable_statement(p, 0)
                 && (p.cur_text() == "let" || !p.has_nth_preceding_line_break(1)) =>
         {
-            // test_err js let_newline_in_async_function
-            // async function f() {
-            //   let
-            //   await 0;
-            // }
-
-            // test js let_asi_rule
-            // // SCRIPT
-            // let // NO ASI
-            // x = 1;
-            // for await (var x of []) let // ASI
-            // x = 1;
-
-            // test_err js let_array_with_new_line
-            // // SCRIPT
-            // L: let
-            // [a] = 0;
             if p.nth_at(1, T!['['])
                 || context.is_statement_list()
                 || !p.has_nth_preceding_line_break(1)
@@ -338,9 +268,6 @@ pub(crate) fn parse_statement(p: &mut JsParser, context: StatementContext) -> Pa
             if !p.has_nth_preceding_line_break(1)
                 && (is_nth_at_identifier(p, 1) || is_nth_at_metavariable(p, 1)) =>
         {
-            // test ts ts_type_variable
-            // let type;
-            // type = getFlowTypeInConstructor(symbol, getDeclaringConstructor(symbol)!);
             TypeScript.parse_exclusive_syntax(
                 p,
                 parse_ts_type_alias_declaration,
@@ -405,24 +332,6 @@ pub(crate) fn parse_non_top_level_export(
     })
 }
 
-// test js labeled_statement
-// label1: 1
-// label1: 1
-// label2: 2
-//
-// test_err js double_label
-// label1: {
-//   label2: {
-//     label1: {}
-//   }
-// }
-//
-// test js labelled_function_declaration
-// // SCRIPT
-// label1: function a() {}
-//
-// test_err js labelled_function_declaration_strict_mode
-// label1: function a() {}
 fn parse_labeled_statement(p: &mut JsParser, context: StatementContext) -> ParsedSyntax {
     let labelled_statement = p.start();
     let x = parse_identifier(p, JS_LABEL).map(|identifier| {
@@ -473,13 +382,9 @@ fn parse_labeled_statement(p: &mut JsParser, context: StatementContext) -> Parse
 
         match body.or_add_diagnostic(p, expected_statement) {
             Some(mut body) if context.is_single_statement() && body.kind(p) == JS_FUNCTION_DECLARATION => {
-                // test_err js labelled_function_decl_in_single_statement_context
-                // if (true) label1: label2: function a() {}
                 p.error(p.err_builder("Labelled function declarations are only allowed at top-level or inside a block", body.range(p)).with_hint( "Wrap the labelled statement in a block statement"));
                 body.change_to_bogus(p);
             },
-            // test js labelled_statement_in_single_statement_context
-            // if (true) label1: var a = 10;
             _ => {}
         }
         identifier
@@ -492,21 +397,6 @@ fn parse_labeled_statement(p: &mut JsParser, context: StatementContext) -> Parse
     }
 }
 
-// test js ts_keyword_assignments
-// declare = 1;
-// abstract = 2;
-// namespace = 3;
-// type = 4;
-// module = 5;
-// global = 6;
-//
-// test js ts_keywords_assignments_script
-// // SCRIPT
-// interface = 1;
-// private = 2;
-// protected = 3;
-// public = 4;
-// implements = 5;
 fn parse_expression_statement(p: &mut JsParser) -> ParsedSyntax {
     let start = p.cur_range().start();
 
@@ -522,16 +412,6 @@ fn parse_expression_statement(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js debugger_stmt
-// debugger;
-
-// test_err js debugger_stmt
-// function foo() {
-//   debugger {
-//     var something = "lorem";
-//   }
-// }
-
 /// A debugger statement such as `debugger;`
 fn parse_debugger_statement(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![debugger]) {
@@ -545,14 +425,7 @@ fn parse_debugger_statement(p: &mut JsParser) -> ParsedSyntax {
 }
 
 /// A throw statement such as `throw new Error("uh oh");`
-// test js throw_stmt
-// throw new Error("foo");
-// throw "foo"
 fn parse_throw_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js throw_stmt_err
-    // throw
-    // new Error("oh no :(")
-    // throw;
     if !p.at(T![throw]) {
         return Absent;
     }
@@ -579,23 +452,6 @@ fn parse_throw_statement(p: &mut JsParser) -> ParsedSyntax {
     semi(p, TextRange::new(start, p.cur_range().end()));
     Present(m.complete(p, JS_THROW_STATEMENT))
 }
-
-// test js break_stmt
-// while (true) {
-//   break;
-//   foo: {
-//    break foo;
-//   }
-// }
-// out: while (true) {
-//   break out;
-// }
-
-// test_err js break_stmt
-// function foo() { break; }
-// while (true) {
-//   break foo;
-// }
 
 /// A break statement with an optional label such as `break a;`
 fn parse_break_statement(p: &mut JsParser) -> ParsedSyntax {
@@ -637,23 +493,6 @@ fn parse_break_statement(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js continue_stmt
-// outer: while(true) {
-// while (true) {
-//   continue;
-//     continue outer;
-//    }
-//   continue
-// }
-
-// test_err js continue_stmt
-// function foo() { continue; }
-// while (true) {
-//   continue foo;
-// }
-// foo: {
-//   continue foo;
-// }
 /// A continue statement with an optional label such as `continue a;`
 fn parse_continue_statement(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![continue]) {
@@ -663,8 +502,6 @@ fn parse_continue_statement(p: &mut JsParser) -> ParsedSyntax {
     let start = p.cur_range();
     p.expect(T![continue]); // continue keyword
 
-    // test js async_continue_stmt
-    // async: for(a of b) continue async;
     let error = if !p.has_preceding_line_break() && is_at_identifier(p) {
         let label_name = p.cur_text();
 
@@ -708,17 +545,8 @@ fn parse_continue_statement(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js return_stmt
-// () => {
-//   return;
-//   return foo;
-//   return
-// }
 /// A return statement with an optional value such as `return a;`
 fn parse_return_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js return_stmt_err
-    // return;
-    // return foo;
     if !p.at(T![return]) {
         return Absent;
     }
@@ -745,8 +573,6 @@ fn parse_return_statement(p: &mut JsParser) -> ParsedSyntax {
     Present(complete)
 }
 
-// test js empty_stmt
-// ;
 /// An empty statement denoted by a single semicolon.
 fn parse_empty_statement(p: &mut JsParser) -> ParsedSyntax {
     if p.at(T![;]) {
@@ -758,10 +584,6 @@ fn parse_empty_statement(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js block_stmt
-// {}
-// {{{{}}}}
-// { foo = bar; }
 /// A block statement consisting of statements wrapped in curly brackets.
 pub(crate) fn parse_block_stmt(p: &mut JsParser) -> ParsedSyntax {
     parse_block_impl(p, JS_BLOCK_STATEMENT)
@@ -793,46 +615,6 @@ pub(super) fn parse_block_impl(p: &mut JsParser, block_kind: JsSyntaxKind) -> Pa
     Present(m.complete(p, block_kind))
 }
 
-// test js directives
-// // SCRIPT
-// "use new"
-// let a = 10;
-// "use strict"; // not a directive
-// function test() {
-//   'use strict';
-//   let b = 10;
-//   'use strict'; // not a directive
-// }
-// (function () {
-//   "use strict";
-//   "use strict"
-//     .length; // not a directive
-//   let c = 10;
-//   "use strict"; // not a directive
-// });
-// let b = () => {
-//   "use strict";
-//   let e = 10;
-//   "use strict";  // not a directive
-// }
-// {
-//   "use strict"; // not a directive
-// }
-//
-//
-// test js directives_redundant
-// // SCRIPT
-// function test() {
-//   "use strict";
-//   function inner_a() {
-//     "use strict";
-//   }
-//   function inner_b() {
-//     function inner_inner() {
-//       "use strict";
-//     }
-//   }
-// }
 /// Parses the directives and returns
 /// * The marker for the following statement list. May already contain a parsed out expression statement
 /// * A checkpoint containing the previous strict mode
@@ -891,12 +673,6 @@ pub(crate) fn parse_directives(p: &mut JsParser) -> (Marker, Option<EnableStrict
 pub(crate) fn parse_statements(p: &mut JsParser, stop_on_r_curly: bool, statement_list: Marker) {
     let mut progress = ParserProgress::default();
 
-    // test_err js statements_closing_curly
-    // {
-    // "name": "troublesome-lib",
-    // "typings": "lib/index.d.ts",
-    // "version": "0.0.1"
-    // }
     let recovery_set = if stop_on_r_curly {
         // Don't eat over the closing '}'
         STMT_RECOVERY_SET.union(token_set![T!['}']])
@@ -944,18 +720,7 @@ fn parenthesized_expression(p: &mut JsParser) -> bool {
 }
 
 /// An if statement such as `if (foo) { bar(); }`
-// test js if_stmt
-// if (true) {} else {}
-// if (true) {}
-// if (true) false
-// if (bar) {} else if (true) {} else {}
 fn parse_if_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js if_stmt_err
-    // if (true) else {}
-    // if (true) else
-    // if else {}
-    // if () {} else {}
-    // if (true)}}}} {}
     if !p.at(T![if]) {
         return Absent;
     }
@@ -980,13 +745,6 @@ fn parse_if_statement(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_IF_STATEMENT))
 }
 
-// test js with_statement
-// // SCRIPT
-// function f(x, o) {
-//   with (o) {
-//     console.log(x);
-//   }
-// }
 /// A with statement such as `with (foo) something()`
 fn parse_with_statement(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![with]) {
@@ -1012,15 +770,7 @@ fn parse_with_statement(p: &mut JsParser) -> ParsedSyntax {
 }
 
 /// A while statement such as `while(true) { do_something() }`
-// test js while_stmt
-// while (true) {}
-// while (5) {}
 fn parse_while_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js while_stmt_err
-    // while true {}
-    // while {}
-    // while (true {}
-    // while true) }
     if !p.at(T![while]) {
         return Absent;
     }
@@ -1067,57 +817,10 @@ pub(crate) fn is_nth_at_let_variable_statement(p: &mut JsParser, n: usize) -> bo
 }
 
 /// A var, const, using or let declaration statement such as `var a = 5, b;` or `let {a, b} = foo;`
-// test js var_decl
-// var a = 5;
-// let { foo, bar } = 5;
-// let bar2, foo2;
-// const b = 5;
-// const { foo5: [bar11], baz6 } = {};
-// let foo6 = "lorem", bar7 = "ipsum", third8 = "value", fourth = 6;
-// var q, w, e, r, t;
-//
-// test js using_declaration_statement
-// using a = b;
-// using c = d, e = _;
-// using [g] = h;
-// using [j]
-// = k;
-// await using l = m;
-// await
-// using p = q;
-// await using[r];
-// await using ([s] = t);
-// await (using [u] = v);
-// using w = {};
-// using x = null;
-// using y = undefined;
-// using z = (foo, bar);
-//
-// test_err js variable_declaration_statement_err
-// let a, { b } = { a: 10 }
-// const c = 1, { d } = { a: 10 }
-// const e;
-// let [f];
-// const { g };
-//
-// test_err js using_declaration_statement_err
-// using a;
-// using {b};
-// using c = d, e;
-// export using m = n;
-// await using f;
-// await using g = h, j;
-// await using [o] = p;
-// export await using q = r;
-// await let s;
-// await const t = 1;
 pub(crate) fn parse_variable_statement(
     p: &mut JsParser,
     context: StatementContext,
 ) -> ParsedSyntax {
-    // test_err js var_decl_err
-    // var a =;
-    // const b = 5 let c = 5;
     let start = p.cur_range().start();
     let is_var = p.at(T![var]);
     let is_await_using = p.at(T![await]) && p.nth_at(1, T![using]);
@@ -1129,12 +832,6 @@ pub(crate) fn parse_variable_statement(
         let mut statement = m.complete(p, JS_VARIABLE_STATEMENT);
 
         if !is_var && context.is_single_statement() {
-            // test js hoisted_declaration_in_single_statement_context
-            // if (true) var a;
-            //
-            // test_err js lexical_declaration_in_single_statement_context
-            // if (true) let a;
-            // while (true) const b = 5;
             p.error(
                 p.err_builder(
                     "Lexical declaration cannot appear in a single-statement context",
@@ -1148,10 +845,6 @@ pub(crate) fn parse_variable_statement(
         let is_top_level_module_or_async_fn =
             p.state().in_async() && (p.state().is_top_level() || p.state().in_function());
         if is_await_using && !is_top_level_module_or_async_fn {
-            // test_err js await_using_declaration_only_allowed_inside_an_async_function
-            // function foo() { await using x = y };
-            // foo = function() { await using x = y };
-            // foo = () => { await using x = y };
             p.error(
                 p.err_builder(
                     "`await using` declarations are only allowed at top-level or inside an async function",
@@ -1256,12 +949,6 @@ struct VariableDeclaratorList {
     remaining_declarator_range: Option<TextRange>,
 }
 
-// test_err js variable_declarator_list_incomplete
-// const a = 1,
-//
-// test_err js variable_declarator_list_empty
-// const;
-// const
 impl ParseSeparatedList for VariableDeclaratorList {
     type Kind = JsSyntaxKind;
     type Parser<'source> = JsParser<'source>;
@@ -1345,23 +1032,6 @@ impl VariableDeclaratorContext {
     }
 }
 
-// test js scoped_declarations
-// let a = {
-//   test() {
-//     let a = "inner";
-//   }
-// };
-//
-// test js using_declarations_inside_for_statement
-// for (using x of y) {};
-// for await (using x of y) {};
-// for (await using x of y) {};
-// for await (await using x of y) {};
-//
-// test_err js invalid_using_declarations_inside_for_statement
-// for (await using of x) {};
-// for await (await using of x) {};
-//
 // A single declarator, either `ident` or `ident = assign_expr`
 fn parse_variable_declarator(
     p: &mut JsParser,
@@ -1401,8 +1071,6 @@ fn parse_variable_declarator(
         if let (Some(initializer), Some(ts_annotation)) =
             (initializer.as_mut(), ts_annotation.as_ref())
             && ts_annotation.kind(p) == TS_DEFINITE_VARIABLE_ANNOTATION {
-                // test_err ts ts_definite_variable_with_initializer
-                // let a!: string = "test";
                 p.error(
                     p
                         .err_builder("Declarations with initializers cannot also have definite assignment assertions.", initializer.range(p))
@@ -1431,9 +1099,6 @@ fn parse_variable_declarator(
                 }
 
 
-            // test_err js using_declaration_not_allowed_in_for_in_statement
-            // for (using x in y) {};
-            // for (await using x in y) {};
             if context.is_using() && is_in_for_in {
                 let err = p
                     .err_builder("The left-hand side of a 'for...in' statement cannot be a 'using' declaration", id_range);
@@ -1444,29 +1109,8 @@ fn parse_variable_declarator(
                 // Initializers are disallowed for `for..in` and `for..of`,
                 // except for `for(var ... in ...)` in loose mode
 
-                // test js for_in_initializer_loose_mode
-                // // SCRIPT
-                // for (var i = 0 in []) {}
 
-                // test_err js for_in_and_of_initializer_loose_mode
-                // // SCRIPT
-                // for (let i = 0 in []) {}
-                // for (const i = 0 in []) {}
-                // for (var i = 0 of []) {}
-                // for (let i = 0 of []) {}
-                // for (const i = 0 of []) {}
 
-                // test_err js for_in_and_of_initializer_strict_mode
-                // for (var i = 0 in []) {}
-                // for (let i = 0 in []) {}
-                // for (const i = 0 in []) {}
-                // for (var i = 0 of []) {}
-                // for (let i = 0 of []) {}
-                // for (const i = 0 of []) {}
-                // for (using x = y of z) {};
-                // for await (using x = y of z) {};
-                // for (await using x = y of z) {};
-                // for await (await using x = y of z) {};
 
                 let is_strict = StrictMode.is_supported(p);
 
@@ -1513,16 +1157,6 @@ fn parse_variable_declarator(
     })
 }
 
-// test_err js js_type_variable_annotation
-// let a: string, b!: number;
-//
-// test_err ts ts_variable_annotation_err
-// let a!;
-//
-// test ts ts_type_variable_annotation
-// let a: string = "test", b!: number;
-// let a // ASI
-// !function test() {}
 fn parse_ts_variable_annotation(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![!]) {
         return parse_ts_type_annotation(p, TypeContext::default());
@@ -1543,31 +1177,7 @@ fn parse_ts_variable_annotation(p: &mut JsParser) -> ParsedSyntax {
 
 // A do.. while statement, such as `do {} while (true)`
 
-// test js do_while_statement
-// do console.log("test"); while(true)
-// do {
-//   console.log("test")
-// } while (true);
-// let a = 1;
-// do
-// do {
-//   a = a + 1
-// } while(a < 5)
-// while (a < 100)
-//
-// test js do_while_stmt
-// do { } while (true)
-// do { throw Error("foo") } while (true)
-// do { break; } while (true)
 fn parse_do_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js do_while_stmt_err
-    // do while (true)
-    // do while ()
-    // do while true
-
-    // test_err js do_while_no_continue_break
-    // do { } break (continue)
-    // do { } continue (break)
     if !p.at(T![do]) {
         return Absent;
     }
@@ -1582,9 +1192,6 @@ fn parse_do_statement(p: &mut JsParser) -> ParsedSyntax {
 
     p.expect(T![while]);
 
-    // test js do-while-asi
-    // do do do ; while (x) while (x) while (x) x = 39;
-    // do do ; while (x); while (x) x = 39
     if parenthesized_expression(p) {
         optional_semi(p);
     } else {
@@ -1671,15 +1278,6 @@ fn parse_for_head(p: &mut JsParser, has_l_paren: bool, is_for_await: bool) -> Js
                     //  for ( [lookahead ∉ { let, async of }] LeftHandSideExpression[?Yield, ?Await] of AssignmentExpression[+In, ?Yield, ?Await] ) Statement[?Yield, ?Await, ?Return]
                     // [+Await] for await ( [lookahead ≠ let] LeftHandSideExpression[?Yield, ?Await] of AssignmentExpression[+In, ?Yield, ?Await] ) Statement[?Yield, ?Await, ?Return]
 
-                    // test js for_await_async_identifier
-                    // let async;
-                    // async function fn() {
-                    //   for await (async of [7]);
-                    // }
-
-                    // test_err js for_of_async_identifier
-                    // let async;
-                    // for (async of [1]) ;
                     p.error(p.err_builder(
                         "The left-hand side of a `for...of` statement may not be `async`",
                         assignment.range(p),
@@ -1737,24 +1335,7 @@ fn parse_for_of_or_in_head(p: &mut JsParser) -> JsSyntaxKind {
 }
 
 /// Either a traditional for statement or a for.. in statement
-// test js for_stmt
-// for (let i = 5; i < 10; i++) {}
-// for (let { foo, bar } of {}) {}
-// for (foo in {}) {}
-// for (;;) {}
-// for (let foo of []) {}
-// for (let i = 5, j = 6; i < j; ++j) {}
-// for await (let a of []) {}
 fn parse_for_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js for_stmt_err
-    // for ;; {}
-    // for let i = 5; i < 10; i++ {}
-    // for let i = 5; i < 10; ++i {}
-    // for (in []) {}
-    // for (let i, j = 6 of []) {}
-    // for await (let a in []) {}
-    // for await (let i = 0; i < 10; ++i) {}
-    // for (let [a];;) {}
     if !p.at(T![for]) {
         return Absent;
     }
@@ -1949,23 +1530,7 @@ impl ParseNodeList for SwitchCasesList {
 ///         bar();
 /// }
 /// ```
-// test js switch_stmt
-// switch (foo) {
-//  case bar:
-//  default:
-// }
 fn parse_switch_statement(p: &mut JsParser) -> ParsedSyntax {
-    // test_err js switch_stmt_err
-    // switch foo {}
-    // switch {}
-    // switch { var i = 0 }
-    // switch { var i = 0; case "bar": {} }
-    // switch (foo) {
-    //   default: {}
-    //   default: {}
-    // }
-    // switch (foo) { case : }
-
     if !p.at(T![switch]) {
         return Absent;
     }
@@ -2006,12 +1571,7 @@ fn parse_catch_declaration(p: &mut JsParser) -> ParsedSyntax {
     p.bump_any(); // bump (
     parse_binding_pattern(p, ExpressionContext::default()).or_add_diagnostic(p, expected_binding);
 
-    // test ts ts_catch_declaration
-    // try {} catch (error: any) {}
-    // try {} catch (error: unknown) {}
     if p.at(T![:]) && is_nth_at_identifier(p, 1) {
-        // test_err ts ts_catch_declaration_non_any_unknown_type_annotation
-        // try {} catch (error: Error) {}
         JsSyntaxFeature::TypeScript
             .parse_exclusive_syntax(
                 p,
@@ -2050,12 +1610,6 @@ fn parse_catch_declaration(p: &mut JsParser) -> ParsedSyntax {
 ///
 /// }
 /// ```
-// test js try_stmt
-// try {} catch {}
-// try {} catch (e) {}
-// try {} catch {} finally {}
-// try {} catch (e) {} finally {}
-// try {} finally {}
 pub(crate) fn parse_try_statement(p: &mut JsParser) -> ParsedSyntax {
     // TODO: recover from `try catch` and `try finally`. The issue is block_items
     // will cause infinite recursion because parsing a stmt would not consume the catch token

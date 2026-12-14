@@ -1,4 +1,6 @@
-use crate::utils::{AnyPropertyStatement, nested_property_name, vender_prefix};
+use crate::utils::{
+    AnyPropertyStatement, nested_property_name, strip_vendor_prefix_ignore_ascii_case,
+};
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -191,9 +193,10 @@ fn is_time_property_value(dimension: &CssRegularDimension) -> bool {
 }
 
 fn is_time_property_name(name: &str) -> bool {
-    let name = name.to_ascii_lowercase_cow();
-    let name = name.strip_prefix(vender_prefix(&name)).unwrap_or(&name);
-    TIME_PROPERTIES.binary_search(&name).is_ok()
+    let name = strip_vendor_prefix_ignore_ascii_case(name);
+    TIME_PROPERTIES
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(name))
+        .is_ok()
 }
 
 /// The properties whose times are checked, without browser prefix.

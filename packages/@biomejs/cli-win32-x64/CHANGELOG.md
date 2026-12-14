@@ -1,5 +1,9 @@
 # @biomejs/cli-win32-x64
 
+## 2.6.11
+
+No changes in this release.
+
 ## 2.6.10
 
 No changes in this release.

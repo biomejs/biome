@@ -1,0 +1,88 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```ts
+[first, second]: [number, string]
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsArrayBindingPattern {
+        l_brack_token: L_BRACK@0..1 "[" [] [],
+        elements: JsArrayBindingPatternElementList [
+            JsArrayBindingPatternElement {
+                pattern: JsIdentifierBinding {
+                    name_token: IDENT@1..6 "first" [] [],
+                },
+                init: missing (optional),
+            },
+            COMMA@6..8 "," [] [Whitespace(" ")],
+            JsArrayBindingPatternElement {
+                pattern: JsIdentifierBinding {
+                    name_token: IDENT@8..14 "second" [] [],
+                },
+                init: missing (optional),
+            },
+        ],
+        r_brack_token: R_BRACK@14..15 "]" [] [],
+    },
+    type_annotation: TsTypeAnnotation {
+        colon_token: COLON@15..17 ":" [] [Whitespace(" ")],
+        ty: TsTupleType {
+            l_brack_token: L_BRACK@17..18 "[" [] [],
+            elements: TsTupleTypeElementList [
+                TsNumberType {
+                    number_token: NUMBER_KW@18..24 "number" [] [],
+                },
+                COMMA@24..26 "," [] [Whitespace(" ")],
+                TsStringType {
+                    string_token: STRING_KW@26..32 "string" [] [],
+                },
+            ],
+            r_brack_token: R_BRACK@32..33 "]" [] [],
+        },
+    },
+    eof_token: EOF@33..34 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..34
+  0: JS_ARRAY_BINDING_PATTERN@0..15
+    0: L_BRACK@0..1 "[" [] []
+    1: JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST@1..14
+      0: JS_ARRAY_BINDING_PATTERN_ELEMENT@1..6
+        0: JS_IDENTIFIER_BINDING@1..6
+          0: IDENT@1..6 "first" [] []
+        1: (empty)
+      1: COMMA@6..8 "," [] [Whitespace(" ")]
+      2: JS_ARRAY_BINDING_PATTERN_ELEMENT@8..14
+        0: JS_IDENTIFIER_BINDING@8..14
+          0: IDENT@8..14 "second" [] []
+        1: (empty)
+    2: R_BRACK@14..15 "]" [] []
+  1: TS_TYPE_ANNOTATION@15..33
+    0: COLON@15..17 ":" [] [Whitespace(" ")]
+    1: TS_TUPLE_TYPE@17..33
+      0: L_BRACK@17..18 "[" [] []
+      1: TS_TUPLE_TYPE_ELEMENT_LIST@18..32
+        0: TS_NUMBER_TYPE@18..24
+          0: NUMBER_KW@18..24 "number" [] []
+        1: COMMA@24..26 "," [] [Whitespace(" ")]
+        2: TS_STRING_TYPE@26..32
+          0: STRING_KW@26..32 "string" [] []
+      2: R_BRACK@32..33 "]" [] []
+  2: EOF@33..34 "" [Newline("\n")] []
+
+```

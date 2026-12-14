@@ -19,7 +19,7 @@
 use super::nodes::{HtmlNodeId, JsNodeId};
 use biome_html_syntax::HtmlLanguage;
 use biome_js_syntax::JsLanguage;
-use biome_rowan::{SyntaxNodePtr, TextRange, TextSize, TokenText};
+use biome_rowan::{SyntaxNodePtr, Text, TextRange, TextSize, TokenText};
 use biome_semantic::{Id, Table};
 use enumflags2::{BitFlags, bitflags};
 use std::borrow::Cow;
@@ -158,7 +158,7 @@ pub(crate) struct ElementData {
     pub(crate) range: TextRange,
     pub(crate) start_tag: TextRange,
     pub(crate) parent: Option<ElementId>,
-    pub(crate) tag: TokenText,
+    pub(crate) tag: Text,
     pub(crate) is_component: bool,
     pub(crate) tag_ref: Option<ReferenceId>,
     pub(crate) attrs: Range<u32>,
@@ -232,7 +232,7 @@ pub(crate) enum AttrName {
     Directive {
         kind: DirectiveKind,
         /// The directive name in its long form, such as `v-bind`.
-        name: TokenText,
+        name: Text,
         arg: DirectiveArg,
         modifiers: Box<[TokenText]>,
         shorthand: bool,
@@ -668,7 +668,7 @@ pub(crate) enum Detail {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolData {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     /// The range of the name.
     pub(crate) range: TextRange,
     /// The range of the whole declaration.
@@ -755,7 +755,7 @@ pub enum Resolution {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ReferenceData {
     pub(crate) range: TextRange,
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) snippet: Option<SnippetId>,
     pub(crate) site: RefSite,
     pub(crate) namespace: Namespace,

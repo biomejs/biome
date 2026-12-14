@@ -10,16 +10,28 @@ on:
       - 'Cargo.lock'
       - 'crates/biome_css_factory/**'
       - 'crates/biome_css_parser/**'
+      - 'crates/biome_css_formatter/**'
       - 'crates/biome_css_syntax/**'
+      - 'crates/biome_embeds/**'
+      - 'crates/biome_formatter/**'
+      - 'crates/biome_html_factory/**'
+      - 'crates/biome_html_formatter/**'
+      - 'crates/biome_html_parser/**'
+      - 'crates/biome_html_syntax/**'
       - 'crates/biome_js_syntax/**'
       - 'crates/biome_js_factory/**'
+      - 'crates/biome_js_formatter/**'
       - 'crates/biome_js_semantic/**'
       - 'crates/biome_js_parser/**'
+      - 'crates/biome_languages/**'
       - 'crates/biome_markdown_factory/**'
       - 'crates/biome_markdown_parser/**'
       - 'crates/biome_markdown_syntax/**'
       - 'crates/biome_parser/**'
       - 'crates/biome_rowan/**'
+      - 'crates/biome_service/src/embed/**'
+      - 'crates/biome_service/src/file_handlers/**'
+      - 'crates/biome_service/src/workspace/**'
       - 'crates/biome_yaml_factory/**'
       - 'crates/biome_yaml_parser/**'
       - 'crates/biome_yaml_syntax/**'
@@ -80,6 +92,31 @@ jobs:
               - 'crates/biome_yaml_parser/**'
               - 'crates/biome_yaml_syntax/**'
               - 'xtask/coverage/**'
+            svelte:
+              - '.github/workflows/parser_conformance.yml'
+              - 'Cargo.lock'
+              - 'crates/biome_css_factory/**'
+              - 'crates/biome_css_formatter/**'
+              - 'crates/biome_css_parser/**'
+              - 'crates/biome_css_syntax/**'
+              - 'crates/biome_embeds/**'
+              - 'crates/biome_formatter/**'
+              - 'crates/biome_html_factory/**'
+              - 'crates/biome_html_formatter/**'
+              - 'crates/biome_html_parser/**'
+              - 'crates/biome_html_syntax/**'
+              - 'crates/biome_js_factory/**'
+              - 'crates/biome_js_formatter/**'
+              - 'crates/biome_js_parser/**'
+              - 'crates/biome_js_semantic/**'
+              - 'crates/biome_js_syntax/**'
+              - 'crates/biome_languages/**'
+              - 'crates/biome_parser/**'
+              - 'crates/biome_rowan/**'
+              - 'crates/biome_service/src/embed/**'
+              - 'crates/biome_service/src/file_handlers/**'
+              - 'crates/biome_service/src/workspace/**'
+              - 'xtask/coverage/**'
 
       - name: Set coverage suites
         id: outputs
@@ -90,12 +127,14 @@ jobs:
           SCSS: ${{ steps.filter.outputs.scss }}
           MARKDOWN: ${{ steps.filter.outputs.markdown }}
           YAML: ${{ steps.filter.outputs.yaml }}
+          SVELTE: ${{ steps.filter.outputs.svelte }}
         run: |
           if [ "$EVENT_NAME" = 'merge_group' ]; then
             JAVASCRIPT=true
             SCSS=true
             MARKDOWN=true
             YAML=true
+            SVELTE=true
           fi
 
           SUITES=()
@@ -110,6 +149,9 @@ jobs:
           fi
           if [ "$YAML" = 'true' ]; then
             SUITES+=(yaml)
+          fi
+          if [ "$SVELTE" = 'true' ]; then
+            SUITES+=(svelte)
           fi
 
           SUITES_CSV=$(IFS=,; echo "${SUITES[*]}")

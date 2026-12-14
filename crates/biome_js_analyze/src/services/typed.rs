@@ -316,6 +316,11 @@ impl TypedService {
         Some(InferredType::new(typed_module.db.as_ref(), ty))
     }
 
+    /// Returns the semantic model of the analyzed file, or `None` if it wasn't built.
+    pub fn model(&self) -> Option<&SemanticModel> {
+        self.model.as_ref()
+    }
+
     pub fn has_binding(&self, reference: &JsReferenceIdentifier) -> bool {
         self.model
             .as_ref()

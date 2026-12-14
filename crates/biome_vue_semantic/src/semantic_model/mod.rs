@@ -219,7 +219,7 @@ pub fn sfc_model(host: &HtmlRoot, snippets: &[SfcSnippet]) -> VueSemanticModel {
     for (input, components) in &inputs {
         collect_script_references(&mut builder, input, components);
     }
-    collect_markup_references(&mut builder, &scopes);
+    collect_markup_references(&mut builder, snippets, &ids, &scopes);
 
     // Classes were collected by two passes. Store them grouped by element.
     layout.class_entries.sort_by_key(|(element, _)| *element);

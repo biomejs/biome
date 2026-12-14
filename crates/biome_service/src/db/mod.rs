@@ -2154,12 +2154,7 @@ mod tests {
         let source = JsFileSource::js_module();
         take_events(&events);
 
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2168,12 +2163,7 @@ mod tests {
             ),
             1
         );
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2185,12 +2175,7 @@ mod tests {
 
         db.upsert_file(Utf8Path::new("project/file.js"), "let a = 1;", js());
         take_events(&events);
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2206,12 +2191,7 @@ mod tests {
             ProjectUpdateMode::Setters,
         );
         take_events(&events);
-        resolve_js_format_options(
-            &BiomePath::new("project/file.js"),
-            &DocumentFileSource::Js(source),
-            &handle,
-            &db,
-        );
+        resolve_js_format_options(&DocumentFileSource::Js(source), &handle, &db);
         assert_eq!(
             function_query_will_execute_count_by_name(
                 &db,
@@ -2666,7 +2646,6 @@ mod tests {
                 &DocumentFileSource::Js(JsFileSource::js_module()),
             );
             resolve_js_format_options(
-                &BiomePath::new("project/file.js"),
                 &DocumentFileSource::Js(JsFileSource::js_module()),
                 &handle,
                 &db,

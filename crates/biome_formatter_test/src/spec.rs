@@ -309,7 +309,10 @@ impl<'a> SpecSnapshot<'a> {
                 inline_config: None,
             }) {
                 Ok(printed) => printed,
-                Err(_) => return, // Re-formatting failed (e.g., file with errors), skip check
+                // The input has no syntax errors, so the output must have none.
+                Err(error) => {
+                    panic!("Formatter output can't be formatted again: {error:?}\n\n{output_code}")
+                }
             };
 
             if re_printed.as_code() != output_code && !re_printed.as_code().is_empty() {

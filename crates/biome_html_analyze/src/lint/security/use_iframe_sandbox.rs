@@ -51,7 +51,7 @@ impl Rule for UseIframeSandbox {
             return None;
         }
 
-        if element.find_attribute_by_name("sandbox").is_none() {
+        if element.find_attribute_by_name("sandbox").is_none() && !element.has_dynamic_spread() {
             return Some(());
         }
 

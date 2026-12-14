@@ -446,7 +446,9 @@ fn is_allowed_property_value(
 }
 
 fn is_color_keyword(name: &str) -> bool {
-    COLOR_KEYWORDS.binary_search(&name).is_ok()
+    COLOR_KEYWORDS
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(name))
+        .is_ok()
 }
 
 fn check_property(
@@ -502,7 +504,7 @@ fn check_property(
             let val_text = tok.token_text_trimmed();
 
             // Skip named colors
-            if is_color_keyword(&val_text.to_ascii_lowercase_cow()) {
+            if is_color_keyword(&val_text) {
                 continue;
             }
 

@@ -6,7 +6,8 @@
 //! parallel work runs is deterministic.
 
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
 
 use biome_deserialize::json::deserialize_from_json_str;
 use biome_fs::{
@@ -15,6 +16,7 @@ use biome_fs::{
 };
 use biome_json_parser::JsonParserOptions;
 use camino::{Utf8Path, Utf8PathBuf};
+use parking_lot::Mutex;
 use rustc_hash::FxHashMap;
 
 use crate::projects::ProjectKey;
@@ -165,7 +167,7 @@ fn scan_project_on_one_thread(workspace: &LocalWorkspace, project_key: ProjectKe
 #[derive(Default)]
 struct OpenCountingFileSystem {
     inner: MemoryFileSystem,
-    open_counts: Mutex<FxHashMap<Utf8PathBuf, usize>>,
+    open_counts: AssertUnwindSafe<Mutex<FxHashMap<Utf8PathBuf, usize>>>,
 }
 
 impl OpenCountingFileSystem {
@@ -176,7 +178,6 @@ impl OpenCountingFileSystem {
     fn open_count(&self, path: &str) -> usize {
         self.open_counts
             .lock()
-            .unwrap()
             .get(Utf8Path::new(path))
             .copied()
             .unwrap_or_default()
@@ -192,7 +193,6 @@ impl FileSystem for OpenCountingFileSystem {
         *self
             .open_counts
             .lock()
-            .unwrap()
             .entry(path.to_path_buf())
             .or_default() += 1;
         self.inner.open_with_options(path, options)

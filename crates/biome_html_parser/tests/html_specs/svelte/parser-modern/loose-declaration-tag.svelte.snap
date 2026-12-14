@@ -1,0 +1,109 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#if true}
+	{let }
+	{const x = }
+	{let x = a / }
+{/if}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteIfBlock {
+            opening_block: SvelteIfOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                if_token: IF_KW@2..5 "if" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@5..9 "true" [] [],
+                },
+                r_curly_token: R_CURLY@9..10 "}" [] [],
+                children: HtmlElementList [
+                    SvelteDeclarationBlock {
+                        l_curly_token: L_CURLY@10..13 "{" [Newline("\n"), Whitespace("\t")] [],
+                        declaration: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@13..17 "let " [] [],
+                        },
+                        r_curly_token: R_CURLY@17..18 "}" [] [],
+                    },
+                    SvelteDeclarationBlock {
+                        l_curly_token: L_CURLY@18..21 "{" [Newline("\n"), Whitespace("\t")] [],
+                        declaration: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@21..31 "const x = " [] [],
+                        },
+                        r_curly_token: R_CURLY@31..32 "}" [] [],
+                    },
+                    SvelteDeclarationBlock {
+                        l_curly_token: L_CURLY@32..35 "{" [Newline("\n"), Whitespace("\t")] [],
+                        declaration: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@35..47 "let x = a / " [] [],
+                        },
+                        r_curly_token: R_CURLY@47..48 "}" [] [],
+                    },
+                ],
+            },
+            else_if_clauses: SvelteElseIfClauseList [],
+            else_clause: missing (optional),
+            closing_block: SvelteIfClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@48..51 "{/" [Newline("\n")] [],
+                if_token: IF_KW@51..53 "if" [] [],
+                r_curly_token: R_CURLY@53..54 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@54..55 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..55
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..54
+    0: SVELTE_IF_BLOCK@0..54
+      0: SVELTE_IF_OPENING_BLOCK@0..48
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: IF_KW@2..5 "if" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@5..9
+          0: HTML_LITERAL@5..9 "true" [] []
+        3: R_CURLY@9..10 "}" [] []
+        4: HTML_ELEMENT_LIST@10..48
+          0: SVELTE_DECLARATION_BLOCK@10..18
+            0: L_CURLY@10..13 "{" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TEXT_EXPRESSION@13..17
+              0: HTML_LITERAL@13..17 "let " [] []
+            2: R_CURLY@17..18 "}" [] []
+          1: SVELTE_DECLARATION_BLOCK@18..32
+            0: L_CURLY@18..21 "{" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TEXT_EXPRESSION@21..31
+              0: HTML_LITERAL@21..31 "const x = " [] []
+            2: R_CURLY@31..32 "}" [] []
+          2: SVELTE_DECLARATION_BLOCK@32..48
+            0: L_CURLY@32..35 "{" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TEXT_EXPRESSION@35..47
+              0: HTML_LITERAL@35..47 "let x = a / " [] []
+            2: R_CURLY@47..48 "}" [] []
+      1: SVELTE_ELSE_IF_CLAUSE_LIST@48..48
+      2: (empty)
+      3: SVELTE_IF_CLOSING_BLOCK@48..54
+        0: SV_CURLY_SLASH@48..51 "{/" [Newline("\n")] []
+        1: IF_KW@51..53 "if" [] []
+        2: R_CURLY@53..54 "}" [] []
+  3: EOF@54..55 "" [Newline("\n")] []
+
+```

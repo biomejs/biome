@@ -1,0 +1,15 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: validSvelteStoreWrite.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script lang="ts">
+import { writable } from "svelte/store";
+const store = writable(0);
+$store = 1;
+</script>
+
+```

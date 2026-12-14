@@ -1819,6 +1819,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "noUnknownAtRuleDescriptor",
+        TypeId::of::<
+            biome_rule_options::no_unknown_at_rule_descriptor::NoUnknownAtRuleDescriptorOptions,
+        >(),
+    ));
+    result.push((
         "suspicious",
         "noUnknownAtRules",
         TypeId::of::<biome_rule_options::no_unknown_at_rules::NoUnknownAtRulesOptions>(),
@@ -1938,6 +1945,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "nursery",
         "noUnsafeIframeSandbox",
         TypeId::of::<biome_rule_options::no_unsafe_iframe_sandbox::NoUnsafeIframeSandboxOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "noUnsafeMemberAccess",
+        TypeId::of::<biome_rule_options::no_unsafe_member_access::NoUnsafeMemberAccessOptions>(),
     ));
     result.push((
         "suspicious",
@@ -2672,6 +2684,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useAwaitInsteadOfThen",
+        TypeId::of::<biome_rule_options::use_await_instead_of_then::UseAwaitInsteadOfThenOptions>(),
+    ));
+    result.push((
+        "nursery",
         "useAwaitThenable",
         TypeId::of::<biome_rule_options::use_await_thenable::UseAwaitThenableOptions>(),
     ));
@@ -2809,6 +2826,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
             biome_rule_options::use_consistent_function_style::UseConsistentFunctionStyleOptions,
         >(),
     ));
+    result.push(("nursery", "useConsistentGenericConstructors", TypeId::of::<biome_rule_options::use_consistent_generic_constructors::UseConsistentGenericConstructorsOptions>()));
     result.push(("style", "useConsistentGraphqlDescriptions", TypeId::of::<biome_rule_options::use_consistent_graphql_descriptions::UseConsistentGraphqlDescriptionsOptions>()));
     result.push((
         "nursery",
@@ -3413,11 +3431,21 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "usePackageJsonValidOs",
+        TypeId::of::<biome_rule_options::use_package_json_valid_os::UsePackageJsonValidOsOptions>(),
+    ));
+    result.push((
         "correctness",
         "useParseIntRadix",
         TypeId::of::<biome_rule_options::use_parse_int_radix::UseParseIntRadixOptions>(),
     ));
     result.push(("correctness", "usePlaywrightValidDescribeCallback", TypeId::of::<biome_rule_options::use_playwright_valid_describe_callback::UsePlaywrightValidDescribeCallbackOptions>()));
+    result.push((
+        "nursery",
+        "usePromiseParamNames",
+        TypeId::of::<biome_rule_options::use_promise_param_names::UsePromiseParamNamesOptions>(),
+    ));
     result.push((
         "nursery",
         "usePromiseRejectErrors",
@@ -3489,6 +3517,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         ),
     ));
     result.push((
+        "nursery",
+        "useRegexIgnoreCase",
+        TypeId::of::<biome_rule_options::use_regex_ignore_case::UseRegexIgnoreCaseOptions>(),
+    ));
+    result.push((
         "complexity",
         "useRegexLiterals",
         TypeId::of::<biome_rule_options::use_regex_literals::UseRegexLiteralsOptions>(),
@@ -3523,6 +3556,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "a11y",
         "useSemanticElements",
         TypeId::of::<biome_rule_options::use_semantic_elements::UseSemanticElementsOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "useSetHas",
+        TypeId::of::<biome_rule_options::use_set_has::UseSetHasOptions>(),
     ));
     result.push((
         "nursery",

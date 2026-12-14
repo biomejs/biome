@@ -1,0 +1,204 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<script lang="ts">
+	let arr = [];
+</script>
+
+{#each arr as [key, value = 'default']}
+	<div>{key}: {value}</div>
+{/each}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@8..12 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@12..13 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@13..17 "\"ts\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@17..18 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@18..34 "\n\tlet arr = [];\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@34..35 "<" [] [],
+                slash_token: SLASH@35..36 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@36..42 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@42..43 ">" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@43..47 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@47..51 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@51..56 " arr " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@56..59 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@59..83 "[key, value = 'default']" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@83..84 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@84..87 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: DIV_KW@87..90 "div" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@90..91 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@91..92 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@92..95 "key" [] [],
+                            },
+                            r_curly_token: R_CURLY@95..96 "}" [] [],
+                        },
+                        HtmlContent {
+                            value_token: HTML_LITERAL@96..98 ":" [] [Whitespace(" ")],
+                        },
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@98..99 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@99..104 "value" [] [],
+                            },
+                            r_curly_token: R_CURLY@104..105 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@105..106 "<" [] [],
+                        slash_token: SLASH@106..107 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: DIV_KW@107..110 "div" [] [],
+                        },
+                        r_angle_token: R_ANGLE@110..111 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@111..114 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@114..118 "each" [] [],
+                r_curly_token: R_CURLY@118..119 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@119..120 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..120
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..119
+    0: HTML_ELEMENT@0..43
+      0: HTML_OPENING_ELEMENT@0..18
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..8
+          0: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@8..17
+          0: HTML_ATTRIBUTE@8..17
+            0: HTML_ATTRIBUTE_NAME@8..12
+              0: HTML_LITERAL@8..12 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@12..17
+              0: EQ@12..13 "=" [] []
+              1: HTML_STRING@13..17
+                0: HTML_STRING_LITERAL@13..17 "\"ts\"" [] []
+        3: R_ANGLE@17..18 ">" [] []
+      1: HTML_ELEMENT_LIST@18..34
+        0: HTML_EMBEDDED_CONTENT@18..34
+          0: HTML_LITERAL@18..34 "\n\tlet arr = [];\n" [] []
+      2: HTML_CLOSING_ELEMENT@34..43
+        0: L_ANGLE@34..35 "<" [] []
+        1: SLASH@35..36 "/" [] []
+        2: HTML_TAG_NAME@36..42
+          0: SCRIPT_KW@36..42 "script" [] []
+        3: R_ANGLE@42..43 ">" [] []
+    1: SVELTE_EACH_BLOCK@43..119
+      0: SVELTE_EACH_OPENING_BLOCK@43..84
+        0: SV_CURLY_HASH@43..47 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@47..51 "each" [] []
+        2: HTML_TEXT_EXPRESSION@51..56
+          0: HTML_LITERAL@51..56 " arr " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@56..83
+          0: AS_KW@56..59 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@59..83
+            0: HTML_LITERAL@59..83 "[key, value = 'default']" [] []
+        4: R_CURLY@83..84 "}" [] []
+      1: HTML_ELEMENT_LIST@84..111
+        0: HTML_ELEMENT@84..111
+          0: HTML_OPENING_ELEMENT@84..91
+            0: L_ANGLE@84..87 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@87..90
+              0: DIV_KW@87..90 "div" [] []
+            2: HTML_ATTRIBUTE_LIST@90..90
+            3: R_ANGLE@90..91 ">" [] []
+          1: HTML_ELEMENT_LIST@91..105
+            0: HTML_SINGLE_TEXT_EXPRESSION@91..96
+              0: L_CURLY@91..92 "{" [] []
+              1: HTML_TEXT_EXPRESSION@92..95
+                0: HTML_LITERAL@92..95 "key" [] []
+              2: R_CURLY@95..96 "}" [] []
+            1: HTML_CONTENT@96..98
+              0: HTML_LITERAL@96..98 ":" [] [Whitespace(" ")]
+            2: HTML_SINGLE_TEXT_EXPRESSION@98..105
+              0: L_CURLY@98..99 "{" [] []
+              1: HTML_TEXT_EXPRESSION@99..104
+                0: HTML_LITERAL@99..104 "value" [] []
+              2: R_CURLY@104..105 "}" [] []
+          2: HTML_CLOSING_ELEMENT@105..111
+            0: L_ANGLE@105..106 "<" [] []
+            1: SLASH@106..107 "/" [] []
+            2: HTML_TAG_NAME@107..110
+              0: DIV_KW@107..110 "div" [] []
+            3: R_ANGLE@110..111 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@111..119
+        0: SV_CURLY_SLASH@111..114 "{/" [Newline("\n")] []
+        1: EACH_KW@114..118 "each" [] []
+        2: R_CURLY@118..119 "}" [] []
+  3: EOF@119..120 "" [Newline("\n")] []
+
+```

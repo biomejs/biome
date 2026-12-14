@@ -33,6 +33,7 @@ mod eslint_any_rule_to_biome;
 mod eslint_eslint;
 mod eslint_jest;
 mod eslint_jsxa11y;
+mod eslint_plugin_names;
 mod eslint_react;
 mod eslint_svelte;
 mod eslint_to_biome;

@@ -1,4 +1,6 @@
 #[cfg(feature = "md_embeds")]
+mod fix_embedded_nodes;
+#[cfg(feature = "md_embeds")]
 mod format_embedded_nodes;
 #[cfg(feature = "md_embeds")]
 mod lint_embedded_nodes;
@@ -16,9 +18,12 @@ use super::{
     CodeActionsParams, DebugCapabilities, DocumentFileSource, EditorCapabilities, EnabledForPath,
     ExtensionHandler, FixAllParams, FixedFileResult, FormatterCapabilities, LintParams,
     LintResults, ParseResult, ParserCapabilities, ProcessFixAll, ProcessLint, SearchCapabilities,
+    format_on_type_noop, matches_on_type_char,
 };
 #[cfg(not(feature = "md_embeds"))]
 use super::{ParseEmbedResult, ParseEmbeddedParams};
+#[cfg(feature = "md_embeds")]
+use super::{SnippetFixAllParams, fix_snippets_in_host};
 use crate::WorkspaceError;
 use crate::configuration::to_analyzer_rules_by_indices;
 use crate::db::WorkspaceDb;
@@ -39,7 +44,9 @@ use biome_configuration::markdown::{
     MarkdownParseFrontmatter, MarkdownParseGfm, MarkdownParserConfiguration,
 };
 use biome_formatter::rowan::Printed;
-use biome_formatter::{IndentStyle, IndentWidth, LineEnding, LineWidth, TrailingNewline};
+use biome_formatter::{
+    FormatError, IndentStyle, IndentWidth, LineEnding, LineWidth, TrailingNewline,
+};
 use biome_fs::BiomePath;
 #[cfg(feature = "md_embeds")]
 use biome_markdown_analyze::analyze_with_snippets;
@@ -50,7 +57,7 @@ use biome_markdown_parser::{MarkdownParserOptions, parse_markdown_with_cache};
 use biome_markdown_syntax::{MarkdownLanguage, MarkdownSyntaxNode, MdRoot};
 use biome_parser::NodeParse;
 use biome_parser::db::AnalyzedSource;
-use biome_rowan::{AstNode, NodeCache};
+use biome_rowan::{AstNode, NodeCache, SyntaxKind, TextRange, TextSize, TokenAtOffset};
 use camino::Utf8Path;
 use std::borrow::Cow;
 use tracing::{debug, debug_span, error};
@@ -134,9 +141,18 @@ impl ServiceLanguage for MarkdownLanguage {
     }
 
     fn resolve_parse_options(
-        _overrides: &OverrideSettings,
+        overrides: &OverrideSettings,
         language: &Self::ParserSettings,
         _path: &BiomePath,
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        Self::resolve_parse_options_by_indices(overrides, language, &[], file_source)
+    }
+
+    fn resolve_parse_options_by_indices(
+        _overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        _override_indices: &[usize],
         file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
         let markdown_source = file_source.to_markdown_file_source();
@@ -260,6 +276,27 @@ impl ServiceLanguage for MarkdownLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.markdown.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.markdown.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -325,7 +362,6 @@ fn resolved_markdown_analyzer_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -385,6 +421,9 @@ impl ExtensionHandler for MarkdownFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: None,
+                embedded_formatter: Some(format_embeds_enabled),
+                embedded_linter: Some(analyze_embeds_enabled),
+                embedded_assist: Some(analyze_embeds_enabled),
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -404,12 +443,16 @@ impl ExtensionHandler for MarkdownFileHandler {
                 fix_all: Some(fix_all),
                 rename: None,
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "md_embeds")]
+                fix_all_snippets: Some(fix_all_snippets),
+                #[cfg(not(feature = "md_embeds"))]
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
                 format: Some(format),
-                format_range: None,
-                format_on_type: None,
+                format_range: Some(format_range),
+                format_on_type: Some(format_on_type),
                 format_embedded: Some(format_embedded),
             },
             search: SearchCapabilities { search: None },
@@ -427,8 +470,9 @@ fn parse_embedded_nodes(_params: ParseEmbeddedParams) -> ParseEmbedResult {
 }
 
 /// Returns whether the formatter formats the snippets of the Markdown file at
-/// `path`, applying the last matching override.
-pub(crate) fn format_embeds_enabled(settings: &Settings, path: &Utf8Path) -> bool {
+/// `path`, applying the last matching override that sets `formatEmbeds`.
+fn format_embeds_enabled(path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+    let settings = settings.effective_settings();
     settings
         .override_settings
         .patterns
@@ -448,8 +492,10 @@ pub(crate) fn format_embeds_enabled(settings: &Settings, path: &Utf8Path) -> boo
 }
 
 /// Returns whether lint rules and assist actions analyze the snippets of the
-/// Markdown file at `path`, applying the last matching override.
-pub(crate) fn analyze_embeds_enabled(settings: &Settings, path: &Utf8Path) -> bool {
+/// Markdown file at `path`, applying the last matching override that sets
+/// `analyzeEmbeds`.
+fn analyze_embeds_enabled(path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+    let settings = settings.effective_settings();
     settings
         .override_settings
         .patterns
@@ -512,13 +558,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -528,41 +573,100 @@ fn debug_formatter_ir(
 }
 
 pub(crate) fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
     match formatted.print() {
         Ok(printed) => Ok(printed),
         Err(error) => {
-            error!("The file {} couldn't be formatted", biome_path.as_str());
+            error!("The file couldn't be formatted");
             Err(WorkspaceError::FormatError(error.into()))
         }
     }
 }
 
+fn format_range(
+    document_file_source: &DocumentFileSource,
+    parse: AnalyzedSource,
+    settings: &SettingsWithEditor,
+    range: TextRange,
+    workspace_db: WorkspaceDb,
+) -> Result<Printed, WorkspaceError> {
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
+
+    let tree = parse.syntax(&workspace_db);
+    let printed = biome_markdown_formatter::format_range(options, &tree, range)?;
+    Ok(printed)
+}
+
+fn format_on_type(
+    document_file_source: &DocumentFileSource,
+    parse: AnalyzedSource,
+    settings: &SettingsWithEditor,
+    offset: TextSize,
+    workspace_db: WorkspaceDb,
+) -> Result<Printed, WorkspaceError> {
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
+
+    let tree = parse.syntax(&workspace_db);
+
+    let range = tree.text_range_with_trivia();
+    if offset < range.start() || offset > range.end() {
+        return Err(WorkspaceError::FormatError(FormatError::RangeError {
+            input: TextRange::at(offset, TextSize::from(0)),
+            tree: range,
+        }));
+    }
+
+    let token = match tree.token_at_offset(offset) {
+        // File is empty, do nothing
+        TokenAtOffset::None => panic!("empty file"),
+        TokenAtOffset::Single(token) => token,
+        // The cursor should be right after the closing character that was just typed,
+        // select the previous token as the correct one
+        TokenAtOffset::Between(token, _) => token,
+    };
+
+    if token.text_trimmed_range().end() != offset {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    if !matches_on_type_char(token.text_trimmed()) {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    let root_node = match token.parent() {
+        Some(node) => node,
+        None => panic!("found a token with no parent"),
+    };
+
+    if root_node
+        .ancestors()
+        .any(|node: MarkdownSyntaxNode| node.kind().is_bogus())
+    {
+        return Ok(format_on_type_noop(offset));
+    }
+
+    let printed =
+        biome_markdown_formatter::format_range(options, &tree, root_node.text_trimmed_range())?;
+    Ok(printed)
+}
+
 #[cfg(not(feature = "md_embeds"))]
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     _embedded_nodes: Vec<super::ParsedSnippetOrigin>,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    format(
-        biome_path,
-        document_file_source,
-        parse,
-        settings,
-        workspace_db,
-    )
+    format(document_file_source, parse, settings, workspace_db)
 }
 
 fn lint(params: LintParams) -> LintResults {
@@ -658,8 +762,7 @@ pub(crate) fn lint_with_inspector(
             .for_analysis(
                 &params.parsed_source,
                 params.language,
-                params.settings.as_ref(),
-                params.path.as_path(),
+                params.analyze_embeds,
                 &params.workspace_db,
             )
             .map(|snippet| snippet.content_range())
@@ -774,8 +877,11 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    _inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: MdRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(
@@ -883,6 +989,46 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Fixes the snippets of a Markdown file. The ignore comments of the file
+/// apply to the findings of the snippets.
+#[cfg(feature = "md_embeds")]
+fn fix_all_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    fix_snippets_in_host(snippets, fix_embedded_nodes::snippet_fixer, |fixers| {
+        let root: MdRoot = params.parsed_source.tree(&params.workspace_db);
+        let analyzer_options = resolve_analyzer_options(
+            params.biome_path,
+            params.working_directory,
+            &params.document_file_source,
+            params.suppression_reason.as_deref(),
+            params.settings,
+            &params.workspace_db,
+        );
+        let file_source = params
+            .document_file_source
+            .to_markdown_file_source()
+            .unwrap_or_default();
+        // No rule of the file is enabled: the analyzer reads the ignore
+        // comments of the file and runs the fixers.
+        let filter = AnalysisFilter {
+            categories: params.rule_categories,
+            enabled_rules: Some(&[]),
+            disabled_rules: &[],
+            range: None,
+        };
+        let (_, _) = analyze_with_snippets(
+            &root,
+            filter,
+            &analyzer_options,
+            file_source,
+            fixers,
+            |_| ControlFlow::<Never>::Continue(()),
+        );
+    })
 }
 
 /// Returns whether `snippet` is the JavaScript of an MDX construct that spans

@@ -73,9 +73,9 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@biomejs/wasm-bundler": "^2.6.10",
-    "@biomejs/wasm-nodejs": "^2.6.10",
-    "@biomejs/wasm-web": "^2.6.10"
+    "@biomejs/wasm-bundler": "^2.6.11",
+    "@biomejs/wasm-nodejs": "^2.6.11",
+    "@biomejs/wasm-web": "^2.6.11"
   },
   "peerDependenciesMeta": {
     "@biomejs/wasm-bundler": {

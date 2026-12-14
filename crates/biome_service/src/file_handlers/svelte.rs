@@ -6,8 +6,8 @@ use crate::WorkspaceError;
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{
     AnalyzerCapabilities, Capabilities, CodeActionsParams, DebugCapabilities, EnabledForPath,
-    ExtensionHandler, FixAllParams, FixedFileResult, FormatterCapabilities, LintParams,
-    LintResults, ParseResult, ParserCapabilities, html, javascript,
+    ExtensionHandler, FormatterCapabilities, LintParams, LintResults, ParseResult,
+    ParserCapabilities, html, javascript,
 };
 use crate::settings::SettingsWithEditor;
 use crate::workspace::PullActionsResult;
@@ -105,6 +105,9 @@ impl ExtensionHandler for SvelteFileHandler {
                 search: Some(javascript::search_enabled),
                 assist: Some(javascript::assist_enabled),
                 linter: Some(javascript::linter_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -122,8 +125,9 @@ impl ExtensionHandler for SvelteFileHandler {
                 lint: Some(lint),
                 code_actions: Some(code_actions),
                 rename: None,
-                fix_all: Some(fix_all),
+                fix_all: Some(javascript::fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -176,20 +180,13 @@ fn parse(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = javascript::resolve_format_options(
-        biome_path,
-        document_file_source,
-        settings,
-        &workspace_db,
-    );
-    let html_options =
-        html::resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = javascript::resolve_format_options(document_file_source, settings, &workspace_db);
+    let html_options = html::resolve_format_options(document_file_source, settings, &workspace_db);
     let indent_amount = if *html_options.indent_script_and_style() {
         1
     } else {
@@ -200,45 +197,29 @@ fn format(
     match formatted.print_with_indent(indent_amount, SourceMapGeneration::Disabled) {
         Ok(printed) => Ok(printed),
         Err(error) => {
-            error!("The file {} couldn't be formatted", biome_path.as_str());
+            error!("The file couldn't be formatted");
             Err(WorkspaceError::FormatError(error.into()))
         }
     }
 }
 pub(crate) fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    javascript::format_range(
-        biome_path,
-        document_file_source,
-        parse,
-        settings,
-        range,
-        workspace_db,
-    )
+    javascript::format_range(document_file_source, parse, settings, range, workspace_db)
 }
 
 pub(crate) fn format_on_type(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    javascript::format_on_type(
-        biome_path,
-        document_file_source,
-        parse,
-        settings,
-        offset,
-        workspace_db,
-    )
+    javascript::format_on_type(document_file_source, parse, settings, offset, workspace_db)
 }
 
 pub(crate) fn lint(params: LintParams) -> LintResults {
@@ -247,10 +228,6 @@ pub(crate) fn lint(params: LintParams) -> LintResults {
 
 pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     javascript::code_actions(params)
-}
-
-fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
-    javascript::fix_all(params)
 }
 
 #[cfg(test)]

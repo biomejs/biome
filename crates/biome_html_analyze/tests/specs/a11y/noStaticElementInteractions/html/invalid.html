@@ -71,3 +71,7 @@
 <div role="structure" onclick="() => {}"></div>
 <div role="widget" onclick="() => {}"></div>
 <div role="window" onclick="() => {}"></div>
+
+<!-- Vue component rules do not apply outside Vue files -->
+<component onclick="() => {}"></component>
+<div is="vue:my-button" onclick="() => {}"></div>

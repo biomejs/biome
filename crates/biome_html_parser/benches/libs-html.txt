@@ -1,1 +1,4 @@
 https://raw.githubusercontent.com/dyc3/opentogethertube/e6b44c716289a8babb2f70624e452542e45c2a1b/client/index.html
+https://raw.githubusercontent.com/dyc3/opentogethertube/b58270368ba1f643de93df1f23735aa3df6db362/src/views/Room.vue
+https://raw.githubusercontent.com/dyc3/opentogethertube/a20c91efc490cd8162bfdabeb1d3471fea75fe19/client/src/views/Room.vue
+https://raw.githubusercontent.com/dyc3/opentogethertube/a20c91efc490cd8162bfdabeb1d3471fea75fe19/client/src/components/VideoQueueItem.vue

@@ -1,14 +1,12 @@
 use crate::WorkspaceError;
 use crate::db::WorkspaceDb;
-use crate::file_handlers::{ParsedOrigin, UpdateSnippetsNodes};
+use crate::file_handlers::{ParsedOrigin, UpdateSnippetsNodes, UpdatedSnippets};
 use biome_markdown_syntax::{
     MarkdownLanguage, MarkdownSyntaxNode, MarkdownSyntaxToken, MdFencedCodeBlock, MdFrontmatter,
     MdHtmlBlock, MdRoot,
 };
 use biome_rowan::syntax::SyntaxTrivia;
-use biome_rowan::{
-    AstNode, AstNodeList, BatchMutation, NodeOrToken, SendNode, TextRange, TriviaPiece,
-};
+use biome_rowan::{AstNode, AstNodeList, BatchMutation, NodeOrToken, TextRange, TriviaPiece};
 
 /// Writes the fixed code of snippets back into the Markdown document.
 ///
@@ -20,11 +18,12 @@ pub(crate) fn update_snippets(
     root: ParsedOrigin,
     workspace_db: WorkspaceDb,
     new_snippets: Vec<UpdateSnippetsNodes>,
-) -> Result<SendNode, WorkspaceError> {
+) -> Result<UpdatedSnippets, WorkspaceError> {
     let tree: MdRoot = root.tree(&workspace_db);
     let mut mutation = BatchMutation::new(tree.syntax().clone());
+    let mut written = vec![false; new_snippets.len()];
 
-    for snippet in new_snippets {
+    for (snippet, written) in new_snippets.iter().zip(&mut written) {
         let Some(token) = snippet_literal(tree.syntax(), snippet.range) else {
             continue;
         };
@@ -32,12 +31,16 @@ pub(crate) fn update_snippets(
             continue;
         };
         mutation.replace_token(token, new_token);
+        *written = true;
     }
 
     let root = mutation.commit();
-    Ok(root
-        .as_send()
-        .expect("the root of a committed mutation is a root node"))
+    Ok(UpdatedSnippets {
+        root: root
+            .as_send()
+            .expect("the root of a committed mutation is a root node"),
+        written,
+    })
 }
 
 /// Returns the literal token holding the code of the snippet whose block spans

@@ -6,10 +6,12 @@ use super::{
     ExtensionHandler, FixedFileResult, FormatterCapabilities, LintParams, LintResults,
     ParseEmbedResult, ParseEmbeddedParams, ParseResult, ParserCapabilities,
     ProcessDiagnosticsAndActions, ProcessFixAll, ProcessLint, SearchCapabilities,
-    UpdateSnippetsNodes, format_on_type_noop, matches_on_type_char,
+    UpdateSnippetsNodes, UpdatedSnippets, format_on_type_noop, matches_on_type_char,
 };
 #[cfg(feature = "js_embeds")]
-use super::{LintSnippetAnalyzer, css, graphql};
+use super::{
+    LintSnippetAnalyzer, SnippetFixAllParams, SnippetFixer, css, fix_snippets_in_host, graphql,
+};
 use crate::configuration::to_analyzer_rules_by_indices;
 use crate::db::WorkspaceDb;
 #[cfg(feature = "js_embeds")]
@@ -36,8 +38,8 @@ use biome_analyze::ActionFilter;
 use biome_analyze::SnippetAnalyzer;
 use biome_analyze::options::{PreferredIndentation, PreferredQuote};
 use biome_analyze::{
-    AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, EmbeddedSignalInspector,
-    Never,
+    AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerPluginSlice, AnalyzerSignal,
+    ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::javascript::{
     JsAssistConfiguration, JsAssistEnabled, JsFormatterConfiguration, JsFormatterEnabled,
@@ -109,7 +111,7 @@ use biome_rowan::AstNodeList;
 use biome_rowan::SyntaxKind;
 #[cfg(feature = "js_embeds")]
 use biome_rowan::TokenText;
-use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Direction, NodeCache, SendNode};
+use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Direction, NodeCache};
 #[cfg(feature = "type_inference")]
 use biome_rowan::{SyntaxKindSet, WalkEvent};
 use camino::Utf8Path;
@@ -288,6 +290,24 @@ impl ServiceLanguage for JsLanguage {
         };
 
         overrides.apply_override_js_parser_options(path.as_path(), &mut options);
+
+        options
+    }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        _file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let mut options = JsParserOptions {
+            parse_class_parameter_decorators: language
+                .parse_class_parameter_decorators
+                .unwrap_or_default()
+                .into(),
+        };
+
+        overrides.apply_override_js_parser_options_by_indices(override_indices, &mut options);
 
         options
     }
@@ -538,6 +558,27 @@ impl ServiceLanguage for JsLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.javascript.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.javascript.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -603,7 +644,6 @@ fn resolved_js_analyzer_options<'db>(
 }
 
 pub(crate) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -663,6 +703,9 @@ impl ExtensionHandler for JsFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -682,6 +725,10 @@ impl ExtensionHandler for JsFileHandler {
                 fix_all: Some(fix_all),
                 rename: Some(rename),
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "js_embeds")]
+                fix_all_snippets: Some(fix_all_snippets),
+                #[cfg(not(feature = "js_embeds"))]
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: Some(pull_diagnostics_and_actions),
             },
             formatter: FormatterCapabilities {
@@ -747,6 +794,7 @@ fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedResult {
         file_source,
         settings,
         node_cache,
+        ..
     } = params;
     if !settings
         .as_ref()
@@ -1065,13 +1113,12 @@ fn debug_control_flow(
 }
 
 fn debug_formatter_ir(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -1349,8 +1396,7 @@ pub(super) fn lint_with_inspector(
             .for_analysis(
                 &params.parsed_source,
                 params.language,
-                params.settings.as_ref(),
-                params.path.as_path(),
+                params.analyze_embeds,
                 &params.workspace_db,
             )
         {
@@ -1568,8 +1614,16 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-/// If applies all the safe fixes to the given syntax tree.
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+/// Fixes JavaScript. When `inspector` is set, the JavaScript is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
     let mut parsed_source = match &params.parsed_source {
         super::ParsedOrigin::Workspace(source) => Some(source),
@@ -1620,6 +1674,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         // Suppressions apply to all rules -- keep original single-phase loop
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let services = js_analyzer_services_for_fix(
                 &tree,
                 parsed_source,
@@ -1630,12 +1691,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 &params.plugins,
                 services,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -1673,6 +1735,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         range: None,
     };
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let services = js_analyzer_services_for_fix(
             &tree,
             parsed_source,
@@ -1683,12 +1752,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             &params.plugins,
             services,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -1744,12 +1814,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             tree_is_edited,
         );
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             &params.plugins,
             services,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -1759,21 +1830,49 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     ))
 }
 
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &AnyJsRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    plugins: AnalyzerPluginSlice<'a>,
+    services: JsAnalyzerServices,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<JsLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            plugins,
+            services,
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(root, filter, options, plugins, services, emit_signal),
+    }
+}
+
 pub(crate) fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
     match formatted.print() {
         Ok(printed) => Ok(printed),
         Err(error) => {
-            error!("The file {} couldn't be formatted", biome_path.as_str());
+            error!("The file couldn't be formatted");
             Err(WorkspaceError::FormatError(error.into()))
         }
     }
@@ -1784,14 +1883,13 @@ pub(crate) fn format(
     skip(parse, settings, document_file_source, workspace_db)
 )]
 pub(crate) fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
     let printed = biome_js_formatter::format_range(options, &tree, range)?;
@@ -1803,14 +1901,13 @@ pub(crate) fn format_range(
     skip(parse, settings, document_file_source, workspace_db)
 )]
 pub(crate) fn format_on_type(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     debug!("{:?}", &options);
     let tree = parse.syntax(&workspace_db);
 
@@ -1856,7 +1953,6 @@ pub(crate) fn format_on_type(
 }
 
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -1866,8 +1962,7 @@ fn format_embedded(
     #[cfg(feature = "js_embeds")]
     {
         let tree = parse.syntax(&workspace_db);
-        let options =
-            resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+        let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
         // Hand the snippet ranges to the formatter, so it only emits embedded
         // tags for chunks that were actually parsed as embedded languages.
@@ -1882,7 +1977,6 @@ fn format_embedded(
         host_ranges.sort_unstable_by_key(|range| (range.start(), std::cmp::Reverse(range.end())));
 
         let embedded_formatter = EmbeddedSnippetFormatter {
-            biome_path,
             settings,
             workspace_db: &workspace_db,
             host_contents,
@@ -1904,7 +1998,6 @@ fn format_embedded(
     #[cfg(not(feature = "js_embeds"))]
     {
         let _ = (
-            biome_path,
             document_file_source,
             parse,
             settings,
@@ -1918,7 +2011,6 @@ fn format_embedded(
 /// Formats the snippets embedded in a JavaScript document.
 #[cfg(feature = "js_embeds")]
 struct EmbeddedSnippetFormatter<'a, 'settings> {
-    biome_path: &'a BiomePath,
     settings: &'a SettingsWithEditor<'settings>,
     workspace_db: &'a WorkspaceDb,
     snippets: FxHashMap<TextRange, super::ParsedSnippetOrigin>,
@@ -1938,8 +2030,7 @@ impl EmbeddedSnippetFormatter<'_, '_> {
         let snippet_file_source = snippet.file_source(self.workspace_db)?;
         let document = match snippet_file_source {
             DocumentFileSource::Css(_) => {
-                let css_options = super::css::resolve_format_options(
-                    self.biome_path,
+                let css_options = css::resolve_format_options(
                     &snippet_file_source,
                     self.settings,
                     self.workspace_db,
@@ -1962,7 +2053,6 @@ impl EmbeddedSnippetFormatter<'_, '_> {
             #[cfg(feature = "lang_graphql")]
             DocumentFileSource::Graphql(_) => {
                 let graphql_options = super::graphql::resolve_format_options(
-                    self.biome_path,
                     &snippet_file_source,
                     self.settings,
                     self.workspace_db,
@@ -2151,36 +2241,106 @@ fn rename(
     }
 }
 
+/// Fixes the snippets of a JavaScript file. The ignore comments of the file
+/// apply to the findings of the snippets.
+#[cfg(feature = "js_embeds")]
+fn fix_all_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    fix_snippets_in_host(
+        snippets,
+        |language| {
+            if language.to_css_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_css_analyze::METADATA,
+                    css::fix_all,
+                ))
+            } else if language.to_graphql_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_graphql_analyze::METADATA,
+                    graphql::fix_all,
+                ))
+            } else {
+                None
+            }
+        },
+        |fixers| {
+            let tree: AnyJsRoot = params.parsed_source.tree(&params.workspace_db);
+            let analyzer_options = resolve_analyzer_options(
+                params.biome_path,
+                params.working_directory,
+                &params.document_file_source,
+                params.suppression_reason.as_deref(),
+                params.settings,
+                &params.workspace_db,
+            );
+            let file_source = params
+                .document_file_source
+                .to_js_file_source()
+                .unwrap_or_default();
+            let parsed_source = match &params.parsed_source {
+                super::ParsedOrigin::Workspace(source) => Some(source),
+                super::ParsedOrigin::Interned { .. } => None,
+            };
+            let services =
+                js_analyzer_services_for_fix(&tree, parsed_source, &params, file_source, false);
+            // No rule of the file is enabled: the analyzer reads the ignore
+            // comments of the file and runs the fixers.
+            let filter = AnalysisFilter {
+                categories: params.rule_categories,
+                enabled_rules: Some(&[]),
+                disabled_rules: &[],
+                range: None,
+            };
+            let (_, _) = analyze_with_snippets(
+                &tree,
+                filter,
+                &analyzer_options,
+                &[],
+                services,
+                fixers,
+                |_| ControlFlow::<Never>::Continue(()),
+            );
+        },
+    )
+}
+
 #[instrument(level = "debug", skip_all)]
 fn update_snippets(
     root: super::ParsedOrigin,
     workspace_db: WorkspaceDb,
     new_snippets: Vec<UpdateSnippetsNodes>,
-) -> Result<SendNode, WorkspaceError> {
+) -> Result<UpdatedSnippets, WorkspaceError> {
     let tree: AnyJsRoot = root.tree(&workspace_db);
     let mut mutation = BatchMutation::new(tree.syntax().clone());
+    let mut written = vec![false; new_snippets.len()];
     let iterator = tree
         .syntax()
         .descendants()
         .filter_map(JsTemplateChunkElement::cast);
 
     for element in iterator {
-        let Some(snippet) = new_snippets
+        let Some(index) = new_snippets
             .iter()
-            .find(|snippet| snippet.range == element.range())
+            .position(|snippet| snippet.range == element.range())
         else {
             continue;
         };
 
         if let Ok(value_token) = element.template_chunk_token() {
-            let new_token = ident(snippet.new_code.as_str());
+            let new_token = ident(new_snippets[index].new_code.as_str());
             mutation.replace_token(value_token, new_token);
+            written[index] = true;
         }
     }
 
     let root = mutation.commit();
 
-    Ok(root.as_send().unwrap())
+    Ok(UpdatedSnippets {
+        root: root.as_send().unwrap(),
+        written,
+    })
 }
 
 fn search(

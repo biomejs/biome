@@ -201,28 +201,6 @@ pub(crate) fn parse_expression_or_recover_to_next_statement(
 /// A literal expression.
 ///
 /// `TRUE | FALSE | NUMBER | STRING | NULL`
-// test js literals
-// 5
-// true
-// false
-// 5n
-// "foo"
-// 'bar'
-// null
-// 0, 0.0, 0n, 0e00
-// "test\
-// new-line";
-// /^[يفمئامئ‍ئاسۆند]/i; //regex with unicode
-// /[\p{Control}--[\t\n]]/v;
-// /\’/; // regex with escaped non-ascii chars (issue #1941)
-// test_err js literals
-// 00, 012, 08, 091, 0789 // parser errors
-// 01n, 0_0, 01.2 // lexer errors
-// "test
-// continues" // unterminated string literal
-// test_err js regex
-// /[\p{Control}--[\t\n]]/vv;
-// /[\p{Control}--[\t\n]]/uv;
 pub(super) fn parse_literal_expression(p: &mut JsParser) -> ParsedSyntax {
     let literal_kind = match p.cur() {
         JsSyntaxKind::JS_NUMBER_LITERAL => {
@@ -301,11 +279,6 @@ fn parse_assignment_expression_or_higher_base(
     p: &mut JsParser,
     context: ExpressionContext,
 ) -> ParsedSyntax {
-    // test js reparse_yield_as_identifier
-    // // SCRIPT
-    // function foo() { yield *bar; }
-    // function bar() { yield; }
-    // function baz() { yield }
     if p.at(T![yield]) && (p.state().in_generator() || is_nth_at_expression(p, 1)) {
         return Present(parse_yield_expression(p, context));
     }
@@ -322,35 +295,6 @@ pub(crate) fn parse_assignment_expression_or_higher_no_arrow(
     parse_assignment_expression_or_higher_base(p, context)
 }
 
-// test js assign_expr
-// foo += bar = b ??= 3;
-// foo -= bar;
-// (foo = bar);
-// [foo, bar] = baz;
-// [foo, bar = "default", ...rest] = baz;
-// [,,,foo,bar] = baz;
-// ({ bar, baz } = {});
-// ({ bar: [baz = "baz"], foo = "foo", ...rest } = {});
-
-// test_err js assign_expr_right
-// (foo = );
-
-// test_err js assign_expr_left
-// ( = foo);
-
-// test js assign_eval_member_or_computed_expr
-// eval.foo = 10
-// arguments[1] = "baz"
-// eval[2] = "Chungking Express"
-
-// test_err js assign_eval_or_arguments
-// eval = 0
-// eval ??= 2
-// eval *= 4
-// arguments = "foo"
-// arguments ||= "baz"
-// ({ eval } = o)
-// ({ foo: { eval }}) = o
 fn parse_assign_expr_recursive(
     p: &mut JsParser,
     mut target: CompletedMarker,
@@ -409,23 +353,11 @@ fn is_assign_token(kind: JsSyntaxKind) -> bool {
     )
 }
 
-// test js yield_expr
-// function *foo() {
-//  yield foo;
-//  yield* foo;
-//  yield;
-//  yield
-//  yield
-// }
 fn parse_yield_expression(p: &mut JsParser, context: ExpressionContext) -> CompletedMarker {
     let m = p.start();
     let yield_range = p.cur_range();
     p.expect(T![yield]);
 
-    // test js yield_in_generator_function
-    // function* foo() { yield 10; }
-    // function* foo() { yield *bar; }
-    // function* foo() { yield; }
     if !is_semi(p, 0) && (p.at(T![*]) || is_at_expression(p)) {
         let argument = p.start();
         p.eat(T![*]);
@@ -435,26 +367,7 @@ fn parse_yield_expression(p: &mut JsParser, context: ExpressionContext) -> Compl
 
     let mut yield_expr = m.complete(p, JS_YIELD_EXPRESSION);
 
-    // test_err js yield_at_top_level_module
-    // yield 10;
-
-    // test_err js yield_at_top_level_script
-    // // SCRIPT
-    // yield 10;
-
-    // test_err js yield_in_non_generator_function_script
-    // // SCRIPT
-    // function foo() { yield bar; }
-    // function foo() { yield 10; }
-
-    // test_err js yield_in_non_generator_function_module
-    // function foo() { yield; }
-    // function foo() { yield foo; }
-    // function foo() { yield *foo; }
     if !(p.state().in_generator() && p.state().in_function()) {
-        // test_err js yield_expr_in_parameter_initializer
-        // function* test(a = yield "test") {}
-        // function test2(a = yield "test") {}
         p.error(p.err_builder(
             "`yield` is only allowed within generator functions.",
             yield_range,
@@ -466,14 +379,7 @@ fn parse_yield_expression(p: &mut JsParser, context: ExpressionContext) -> Compl
 }
 
 /// A conditional expression such as `foo ? bar : baz`
-// test js conditional_expr
-// foo ? bar : baz
-// foo ? bar : baz ? bar : baz
 pub(super) fn parse_conditional_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
-    // test_err js conditional_expr_err
-    // foo ? bar baz
-    // foo ? bar baz ? foo : bar
-    // foo ? bar :
     let lhs = parse_binary_or_logical_expression(p, OperatorPrecedence::lowest(), context);
 
     if !p.at(T![?]) {
@@ -500,12 +406,6 @@ pub(super) fn parse_conditional_expr(p: &mut JsParser, context: ExpressionContex
 /// Specialized version of [parse_assignment_expression_or_higher].
 /// We need to make sure that on a successful arrow expression parse that
 /// the next token is `:`.
-// test js arrow_expr_in_alternate
-// a ? (b) : a => {};
-// test ts ts_arrow_exrp_in_alternate
-// a ? (b) : a => {};
-// test jsx jsx_arrow_exrp_in_alternate
-// bar ? (foo) : (<a>{() => {}}</a>);
 fn parse_conditional_expr_consequent(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     let checkpoint = p.checkpoint();
 
@@ -695,22 +595,11 @@ fn parse_binary_or_logical_expression(
 }
 
 /// A member or new expression with subscripts. e.g. `new foo`, `new Foo()`, `foo`, or `foo().bar[5]`
-// test js new_exprs
-// new Foo()
-// new foo;
-// new.target
-// new new new new Foo();
-// new Foo(bar, baz, 6 + 6, foo[bar] + ((foo) => {}) * foo?.bar)
-// test_err js new_exprs
-// new;
 fn parse_member_expression_or_higher(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     parse_primary_expression(p, context)
         .map(|lhs| parse_member_expression_rest(p, lhs, context, true, &mut false))
 }
 
-// test_err js subscripts_err
-// foo()?.baz[].;
-// BAR`b
 fn parse_member_expression_rest(
     p: &mut JsParser,
     lhs: CompletedMarker,
@@ -748,13 +637,6 @@ fn parse_member_expression_rest(
                 completed
             }
             T![!] if !p.has_preceding_line_break() => {
-                // test ts ts_non_null_assertion_expression
-                // let a = { b: {} };
-                // a!;
-                // function test() {}
-                // test()!
-                // 	a.b.c!;
-                // a!!!!!!;
                 let m = lhs.precede(p);
                 p.bump(T![!]);
 
@@ -772,8 +654,6 @@ fn parse_member_expression_rest(
                 non_null
             }
             BACKTICK => {
-                // test ts ts_optional_chain_call
-                // (<A, B>() => {})?.<A, B>();
                 let m = match lhs.kind(p) {
                     TS_INSTANTIATION_EXPRESSION => lhs.undo_completion(p),
                     _ => lhs.precede(p),
@@ -806,14 +686,6 @@ fn parse_member_expression_rest(
     lhs
 }
 
-// test_err ts ts_new_operator
-// new A<test><test>();
-
-// test ts ts_new_operator
-// var c2 = new T<string>;  // Ok
-// var x1 = new SS<number>(); // OK
-// var x3 = new SS();         // OK
-// var x4 = new SS;           // OK
 fn parse_new_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     if !p.at(T![new]) {
         return Absent;
@@ -849,13 +721,6 @@ fn parse_new_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax 
         .or_add_diagnostic(p, expected_expression)
         .map(|expr| parse_member_expression_rest(p, expr, context, false, &mut false))
     {
-        // test_err ts invalid_optional_chain_from_new_expressions
-        // new Test<string>?.test();
-        // new Test?.test();
-        // new A.b?.c()
-        // new (A.b)?.c()
-        // new (A.b?.()).c()
-        // new A.b?.()()
         if p.at(T![?.]) {
             let error = p
                 .err_builder("Invalid optional chain from new expression.", p.cur_range())
@@ -868,10 +733,6 @@ fn parse_new_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax 
         };
     }
 
-    // test ts ts_new_with_type_arguments
-    // class Test<A, B, C> {}
-    // new Test<A, B, C>();
-
     if p.at(T!['(']) {
         parse_call_arguments(p).unwrap();
     }
@@ -879,25 +740,6 @@ fn parse_new_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax 
     Present(m.complete(p, JS_NEW_EXPRESSION))
 }
 
-// test js super_expression
-// class Test extends B {
-//   constructor() {
-//     super();
-//   }
-//   test() {
-//     super.test(a, b);
-//     super[1];
-//   }
-// }
-//
-// test_err js super_expression_err
-// class Test extends B {
-//   test() {
-//     super();
-//     super?.test();
-//   }
-// }
-// super();
 fn parse_super_expression(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![super]) {
         return Absent;
@@ -926,44 +768,13 @@ fn parse_super_expression(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js subscripts
-// foo`bar`
-// foo(bar)(baz)(baz)[bar]
-
 /// A static member expression for accessing a property
-// test js static_member_expression
-// foo.bar
-// foo.await
-// foo.yield
-// foo.for
-// foo?.for
-// foo?.bar
-// class Test {
-//   #bar
-//   test(other) {
-//     this.#bar;
-//     this?.#bar;
-//     other.#bar;
-//     other?.#bar;
-//   }
-// }
 fn parse_static_member_expression(
     p: &mut JsParser,
     lhs: CompletedMarker,
     operator: JsSyntaxKind,
 ) -> ParsedSyntax {
-    // test ts ts_instantiation_expression_property_access
-    // f<b>?.(c);
-    // f<b>?.[c];
-    // (f<b>).c;
-    // (f<b>)?.c;
-    // (f<b>)?.[c];
     if lhs.kind(p) == TS_INSTANTIATION_EXPRESSION {
-        // test_err ts ts_instantiation_expression_property_access
-        // f<b>.c;
-        // f<b>?.c;
-        // a?.f<c>.d;
-        // f<a>.g<b>;
         p.error(p.err_builder(
             "An instantiation expression cannot be followed by a property access.",
             lhs.range(p),
@@ -988,10 +799,6 @@ pub(super) fn parse_private_name(p: &mut JsParser) -> ParsedSyntax {
     p.expect(T![#]);
 
     if (is_nth_at_identifier_or_keyword(p, 0)) && hash_end != p.cur_range().start() {
-        // test_err js private_name_with_space
-        // class A {
-        // 	# test;
-        // }
         p.error(
             p.err_builder(
                 "Unexpected space or comment between `#` and identifier",
@@ -1021,29 +828,17 @@ pub(super) fn parse_any_name(p: &mut JsParser) -> ParsedSyntax {
 }
 
 /// An array expression for property access or indexing, such as `foo[0]` or `foo?.["bar"]`
-// test js computed_member_expression
-// foo[bar]
-// foo[5 + 5]
-// foo["bar"]
-// foo[bar][baz]
-// foo?.[bar]
 fn parse_computed_member_expression(
     p: &mut JsParser,
     lhs: CompletedMarker,
     optional_chain: bool,
 ) -> ParsedSyntax {
-    // test_err js bracket_expr_err
-    // foo[]
-    // foo?.[]
-    // foo[
     let m = lhs.precede(p);
     if optional_chain {
         p.expect(T![?.]);
     }
 
     p.expect(T!['[']);
-    // test js computed_member_in
-    // for ({}["x" in {}];;) {}
     parse_expression(p, ExpressionContext::default()).or_add_diagnostic(p, expected_expression);
 
     p.expect(T![']']);
@@ -1065,29 +860,10 @@ pub(super) fn parse_name(p: &mut JsParser) -> ParsedSyntax {
 /// Arguments to a function.
 ///
 /// `"(" (AssignExpr ",")* ")"`
-// test js call_arguments
-// function foo(...args) {}
-// let a, b, c, d;
-// foo(a);
-// foo(a, b,);
-// foo(a, b, ...c);
-// foo(...a, ...b, c, ...d,);
-//
-// test_err js invalid_arg_list
-// function foo(...args) {}
-// let a, b, c;
-// foo(a,b;
-// foo(a,b var;
-// foo (,,b);
-// foo (a, ...);
 fn parse_call_arguments(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T!['(']) {
         return Absent;
     }
-
-    // test js in_expr_in_arguments
-    // function foo() {}
-    // for (foo("call" in foo);;) {}
 
     let m = p.start();
     p.bump(T!['(']);
@@ -1142,21 +918,6 @@ fn parse_call_arguments(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_CALL_ARGUMENTS))
 }
 
-// test js parenthesized_sequence_expression
-// (a, b);
-// (a, b, c);
-// (a, b, c, d, e, f);
-// (a, b, c, d, e, f)
-// (a, b, c)
-
-// test_err js incomplete_parenthesized_sequence_expression
-// (a,;
-// (a, b, c;
-
-// test js js_parenthesized_expression
-// ((foo))
-// (foo)
-
 fn parse_parenthesized_expression(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T!['(']) {
         return Absent;
@@ -1165,11 +926,7 @@ fn parse_parenthesized_expression(p: &mut JsParser) -> ParsedSyntax {
     let m = p.start();
     p.bump(T!['(']);
 
-    // test js for_with_in_in_parenthesized_expression
-    // for((true,"selectionStart"in true);;) {}
     if p.at(T![')']) {
-        // test_err js empty_parenthesized_expression
-        // ();
         p.error(
             p.err_builder(
                 "Parenthesized expression didn't contain anything",
@@ -1205,11 +962,6 @@ pub(crate) fn parse_expression(p: &mut JsParser, context: ExpressionContext) -> 
     }
 }
 
-// test js sequence_expr
-// 1, 2, 3, 4, 5
-
-// test_err js sequence_expr
-// 1, 2, , 4
 fn parse_sequence_expression_recursive(
     p: &mut JsParser,
     left: ParsedSyntax,
@@ -1287,9 +1039,6 @@ fn parse_primary_expression(p: &mut JsParser, context: ExpressionContext) -> Par
     let complete = match p.cur() {
         t if t.is_metavariable() => return parse_metavariable(p),
         T![this] => {
-            // test js this_expr
-            // this
-            // this.foo
             let m = p.start();
             p.expect(T![this]);
             m.complete(p, JS_THIS_EXPRESSION)
@@ -1298,19 +1047,8 @@ fn parse_primary_expression(p: &mut JsParser, context: ExpressionContext) -> Par
             let decorator_list = parse_decorators(p);
 
             return match p.cur() {
-                T![class] => {
-                    // test js decorator_expression_class
-                    // let a = @decorator class {};
-                    // let b = @first @second class foo {
-                    //  constructor() {}
-                    // }
-                    parse_class_expression(p, decorator_list)
-                }
+                T![class] => parse_class_expression(p, decorator_list),
                 _ => {
-                    // test_err js decorator_expression_class
-                    // let a = @decorator () => {};
-                    // let b = @first @second function foo() {}
-                    // let a = @decorator ( () => {} )
                     decorator_list
                         .add_diagnostic_if_present(p, decorators_not_allowed)
                         .map(|mut marker| {
@@ -1321,39 +1059,15 @@ fn parse_primary_expression(p: &mut JsParser, context: ExpressionContext) -> Par
                 }
             };
         }
-        T![class] => {
-            // test js class_expr
-            // let a = class {};
-            // let b = class foo {
-            //  constructor() {}
-            // }
-            // foo[class {}]
-            parse_class_expression(p, Absent).unwrap()
-        }
-        // test js async_ident
-        // let a = async;
+        T![class] => parse_class_expression(p, Absent).unwrap(),
         T![async] if is_at_async_function(p, LineBreak::DoCheck) => {
-            // test js async_function_expr
-            // let a = async function() {};
-            // let b = async function foo() {};
             parse_function_expression(p).unwrap()
         }
-        T![function] => {
-            // test js function_expr
-            // let a = function() {}
-            // let b = function foo() {}
-
-            parse_function_expression(p).unwrap()
-        }
-        // test js grouping_expr
-        // ((foo))
-        // (foo)
+        T![function] => parse_function_expression(p).unwrap(),
         T!['('] => parse_parenthesized_expression(p).unwrap(),
         T!['['] => parse_array_expr(p).unwrap(),
         T!['{'] if context.is_object_expression_allowed() => parse_object_expression(p).unwrap(),
 
-        // test_err js import_keyword_in_expression_position
-        // let a = import;
         T![import] if matches!(p.nth(1), T![.] | T!['(']) => {
             let m = p.start();
             p.bump_any();
@@ -1426,27 +1140,10 @@ fn parse_primary_expression(p: &mut JsParser, context: ExpressionContext) -> Par
             m.complete(p, JS_BOGUS)
         }
         T![ident] => parse_identifier_expression(p).unwrap(),
-        // test jsx jsx_primary_expression
-        // let a = <test>abcd</test>.c;
 
-        // test ts type_assertion_primary_expression
-        // let a = <number>undefined;
-
-        // test_err ts ts_type_assertions_not_valid_at_new_expr
-        // var test2 = new <any>Test2();
-
-        // test ts ts_type_assertion
-        // let a = <number>b;
         T![<] if Jsx.is_supported(p) => return parse_jsx_tag_expression(p),
 
-        // test_err js primary_expr_invalid_recovery
-        // let a = \; foo();
         t if t.is_contextual_keyword() || t.is_future_reserved_keyword() => {
-            // test js identifier_reference
-            // // SCRIPT
-            // foo;
-            // yield;
-            // await;
             parse_identifier_expression(p).unwrap()
         }
         _ => {
@@ -1462,9 +1159,6 @@ fn parse_identifier_expression(p: &mut JsParser) -> ParsedSyntax {
         .map(|identifier| identifier.precede(p).complete(p, JS_IDENTIFIER_EXPRESSION))
 }
 
-// test_err js identifier
-// yield;
-// await;
 pub(crate) fn parse_reference_identifier(p: &mut JsParser) -> ParsedSyntax {
     parse_identifier(p, JS_REFERENCE_IDENTIFIER)
 }
@@ -1472,25 +1166,6 @@ pub(crate) fn parse_reference_identifier(p: &mut JsParser) -> ParsedSyntax {
 pub(crate) fn is_nth_at_reference_identifier(p: &mut JsParser, n: usize) -> bool {
     is_nth_at_identifier(p, n)
 }
-
-// test js identifier_loose_mode
-// // SCRIPT
-// foo;
-// yield;
-// await;
-//
-// test js identifier
-// foo;
-// let accessor = 5;
-//
-// test_err js identifier_err
-// yield;
-// await;
-// async function test(await) {}
-// function* test(yield) {}
-// enum;
-// implements;
-// interface;
 
 /// Parses an identifier if it is valid in this context or returns `Invalid` if the context isn't valid in this context.
 /// An identifier is invalid if:
@@ -1523,8 +1198,6 @@ pub(super) fn parse_identifier(p: &mut JsParser, kind: JsSyntaxKind) -> ParsedSy
                 None
             }
         }
-        // test ts await_in_ambient_context
-        // declare const await: any;
         T![await] if !p.state().in_ambient_context() => {
             if p.state().in_async() {
                 Some(p.err_builder(
@@ -1573,15 +1246,6 @@ pub(crate) fn is_nth_at_identifier_or_keyword(p: &mut JsParser, n: usize) -> boo
 }
 
 /// A template literal such as "`abcd ${efg}`"
-// test js template_literal
-// let a = `foo ${bar}`;
-// let b = ``;
-// let c = `${foo}`;
-// let d = `foo`;
-// let e = `${{ a: "string" }}`;
-// test_err js template_literal
-// let a = `foo ${}`
-// let b = `${a a}`
 pub(crate) fn parse_template_literal(
     p: &mut JsParser,
     marker: Marker,
@@ -1604,17 +1268,10 @@ pub(crate) fn parse_template_literal(
 
     elements_list.complete(p, JS_TEMPLATE_ELEMENT_LIST);
 
-    // test_err js template_literal_unterminated
-    // let a = `${foo} bar
-
     // The lexer emits an error for unterminated template literals
     p.eat(BACKTICK);
     let mut completed = marker.complete(p, JS_TEMPLATE_EXPRESSION);
 
-    // test_err js template_after_optional_chain
-    // obj.val?.prop`template`
-    // obj.val?.[expr]`template`
-    // obj.func?.(args)`template`
     if in_optional_chain {
         p.error(p.err_builder(
             "Tagged template expressions are not permitted in an optional chain.",
@@ -1719,15 +1376,6 @@ impl ParseSeparatedList for ArrayElementsList {
 }
 
 /// An array literal such as `[foo, bar, ...baz]`.
-// test js array_expr
-// [foo, bar];
-// [foo];
-// [,foo];
-// [foo,];
-// [,,,,,foo,,,,];
-// [...a, ...b];
-// test_err js array_expr_incomplete
-// let a = [
 fn parse_array_expr(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T!['[']) {
         return Absent;
@@ -1735,16 +1383,12 @@ fn parse_array_expr(p: &mut JsParser) -> ParsedSyntax {
     let m = p.start();
     p.bump(T!['[']);
 
-    // test js array_element_in_expr
-    // for(["a" in {}];;) {}
     ArrayElementsList.parse_list(p);
 
     p.expect(T![']']);
     Present(m.complete(p, JS_ARRAY_EXPRESSION))
 }
 
-// test_err js spread
-// [...]
 /// A spread element consisting of three dots and an assignment expression such as `...foo`
 pub(crate) fn parse_spread_element(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     if !p.at(T![...]) {
@@ -1760,10 +1404,6 @@ pub(crate) fn parse_spread_element(p: &mut JsParser, context: ExpressionContext)
 /// A left hand side expression, either a member expression or a call expression such as `foo()`.
 pub(super) fn parse_lhs_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     // super.foo and super[bar]
-    // test js super_property_access
-    // super.foo
-    // super[bar]
-    // super[foo][bar]
     let lhs = if p.at(T![super]) {
         parse_super_expression(p)
     } else {
@@ -1798,20 +1438,9 @@ fn parse_call_expression_rest(
         let optional_chain_call = p.eat(T![?.]);
         in_optional_chain = in_optional_chain || optional_chain_call;
 
-        // test ts ts_call_expr_with_type_arguments
-        // function a<A, B, C>() {}
-        // a<A, B, C>();
-        // (() => { a }).a<A, B, C>()
-        // (() => a)<A, B, C>();
-        // type A<T> = T;
-        // a<<T>(arg: T) => number, number, string>();
-
         let type_arguments = if optional_chain_call {
             let type_arguments = parse_ts_type_arguments_in_expression(p, context).ok();
             if p.cur() == BACKTICK {
-                // test ts ts_tagged_template_literal
-                // html<A, B>`abcd`
-                // html<A, B>`abcd`._string
                 lhs = parse_template_literal(p, m, optional_chain_call, true);
                 continue;
             }
@@ -1829,17 +1458,9 @@ fn parse_call_expression_rest(
                 // If the `?.` is present and what followed was neither a valid type arguments nor valid arguments.
                 // In this case, parse this as a static member access with an optional chain
 
-                // test_err ts optional_chain_call_without_arguments
-                // let a = { test: null };
-                // a.test?.;
-                // a.test?.<ab;
                 p.error(expected_identifier(p, p.cur_range()));
                 m.complete(p, JS_STATIC_MEMBER_EXPRESSION)
             } else {
-                // test ts optional_chain_call_less_than
-                // String(item)?.b < 0;
-                // String(item)?.b <aBcd;
-
                 // Safety:
                 // * The method initially checks if the parsers at a '<', '(', or '?.' token.
                 // * if the parser is at '?.': It takes the branch right above, ensuring that no token was consumed
@@ -1854,17 +1475,11 @@ fn parse_call_expression_rest(
 }
 
 /// A postifx expression, either `LHSExpr [no linebreak] ++` or `LHSExpr [no linebreak] --`.
-// test js postfix_expr
-// foo++
-// foo--
 fn parse_postfix_expr(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
     let checkpoint = p.checkpoint();
     let lhs = parse_lhs_expr(p, context);
     lhs.map(|marker| {
         if !p.has_preceding_line_break() {
-            // test js post_update_expr
-            // foo++
-            // foo--
             match p.cur() {
                 T![++] => {
                     let assignment_target = expression_to_assignment(p, marker, checkpoint);
@@ -1892,20 +1507,6 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
         token_set![T![delete], T![void], T![typeof], T![+], T![-], T![~], T![!]];
 
     if p.at(T![await]) {
-        // test js await_expression
-        // async function test() {
-        //   await inner();
-        //   await (inner()) + await inner();
-        // }
-        // async function inner() {
-        //   return 4;
-        // }
-        // await test();
-
-        // test_err js no_top_level_await_in_scripts
-        // // SCRIPT
-        // async function test() {}
-        // await test();
         let m = p.start();
         let checkpoint = p.checkpoint();
         let await_range = p.cur_range();
@@ -1916,31 +1517,12 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
             p.state().in_async() && (p.state().is_top_level() || p.state().in_function());
 
         if !is_top_level_module_or_async_fn {
-            // test js reparse_await_as_identifier
-            // // SCRIPT
-            // function test() { a = await; }
-            // function test2() { return await; }
             if unary.is_absent() {
                 p.rewind(checkpoint);
                 m.abandon(p);
                 return parse_identifier_expression(p);
             }
 
-            // test_err js await_in_parameter_initializer
-            // async function test(a = await b()) {}
-            // function test2(a = await b()) {}
-
-            // test_err js await_in_static_initialization_block_member
-            // // SCRIPT
-            // class A { static { await; } }
-            // class B { static { await 10; } }
-
-            // test_err js await_in_non_async_function
-            // function test() { await 10; }
-
-            // test_err js await_in_module
-            // let await = 10;
-            // console.log(await);
             p.error(p.err_builder(
                 "`await` is only allowed within async functions and at the top levels of modules.",
                 await_range,
@@ -1965,9 +1547,6 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
         );
     }
 
-    // test js pre_update_expr
-    // ++foo
-    // --foo
     if p.at(T![++]) {
         let m = p.start();
         p.bump(T![++]);
@@ -1985,21 +1564,6 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
         return Present(complete);
     }
 
-    // test js js_unary_expressions
-    // delete a['test'];
-    // void a;
-    // typeof a;
-    // +1;
-    // -1;
-    // ~1;
-    // !true;
-    // -a + -b + +a;
-
-    // test_err js unary_expr
-    // ++ ;
-    // -- ;
-    // -;
-
     if p.at_ts(UNARY_SINGLE) {
         let m = p.start();
         let op = p.cur();
@@ -2011,58 +1575,6 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
         } else {
             p.bump_any();
         }
-
-        // test js unary_delete
-        // delete obj.key;
-        // delete (obj).key;
-        // delete obj.#member.key;
-        // delete (obj.#member).key;
-        // delete func().#member.key;
-        // delete (func().#member).key;
-        // delete obj?.#member.key;
-        // delete (obj?.#member).key;
-        // delete obj?.inner.#member.key;
-        // delete (obj?.inner.#member).key;
-        // delete obj[key];
-        // delete (obj)[key];
-        // delete obj.#member[key];
-        // delete (obj.#member)[key];
-        // delete func().#member[key];
-        // delete (func().#member)[key];
-        // delete obj?.#member[key];
-        // delete (obj?.#member)[key];
-        // delete obj?.inner.#member[key];
-        // delete (obj?.inner.#member)[key];
-        // delete (obj.#key, obj.key);
-        // delete (#key in obj);
-        // delete (obj.key);
-        // delete (console.log(1));
-        // delete (() => {});
-
-        // test js unary_delete_nested
-        // class TestClass { #member = true; method() { delete func(this.#member) } }
-        // class TestClass { #member = true; method() { delete [this.#member] } }
-        // class TestClass { #member = true; method() { delete { key: this.#member } } }
-        // class TestClass { #member = true; method() { delete (() => { this.#member; }) } }
-        // class TestClass { #member = true; method() { delete (param => { this.#member; }) } }
-        // class TestClass { #member = true; method() { delete (async () => { this.#member; }) } }
-
-        // test_err js unary_delete
-        // delete ident;
-        // delete obj.#member;
-        // delete func().#member;
-        // delete obj?.#member;
-        // delete obj?.inner.#member;
-
-        // test_err js unary_delete_parenthesized
-        // delete (ident);
-        // delete ((ident));
-        // delete (obj.key, ident);
-        // delete (obj.#member);
-        // delete (func().#member);
-        // delete (obj?.#member);
-        // delete (obj?.inner.#member);
-        // delete (obj.key, obj.#key);
 
         let mut kind = JS_UNARY_EXPRESSION;
 

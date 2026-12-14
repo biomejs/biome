@@ -44,11 +44,6 @@ use super::js_parse_error::{
 };
 use super::metavariable::{is_at_metavariable, parse_metavariable};
 
-// test js module
-// import a from "b";
-// export { a };
-// c();
-// import { c } from "c";
 pub(crate) fn parse_module_body(p: &mut JsParser, statement_list: Marker) {
     parse_module_item_list(p, ModuleItemListParent::Module, statement_list);
 }
@@ -86,13 +81,6 @@ pub(crate) fn parse_module_item_list(
     let recovery_set = if parent.is_module() {
         STMT_RECOVERY_SET
     } else {
-        // test_err ts module_closing_curly
-        // declare module A {
-        //  "name": "troublesome-lib",
-        //  "typings": "lib/index.d.ts",
-        //  "version": "0.0.1"
-        // }
-
         // don't eat the closing `}` if inside a block
         STMT_RECOVERY_SET.union(token_set!(T!['}']))
     };
@@ -142,52 +130,12 @@ fn parse_module_item(p: &mut JsParser) -> ParsedSyntax {
                     if is_at_export_class_declaration(p)
                         || is_at_export_default_class_declaration(p) =>
                 {
-                    // test js decorator_export_top_level
-                    // @decorator
-                    // export class Foo { }
-                    // @first.field @second @(() => decorator)()
-                    // export class Bar {}
-                    // @before
-                    // export @after class Foo { }
-                    //  @before
-                    //  export abstract class Foo { }
-                    //  @before
-                    //  export @after abstract class Foo { }
-
-                    // test ts decorator_export_default_top_level_1
-                    // @decorator
-                    // export default class Foo { }
-
-                    // test ts decorator_export_default_top_level_2
-                    // @first.field @second @(() => decorator)()
-                    // export default class Bar {}
-
-                    // test ts decorator_export_default_top_level_3
-                    // @before
-                    // export default @after class Foo { }
-
-                    // test ts decorator_export_default_top_level_4
-                    //  @before
-                    //  export default abstract class Foo { }
-
-                    // test ts decorator_export_default_top_level_5
-                    //  @before
-                    //  export default @after abstract class Foo { }
                     parse_export(p, decorator_list)
                 }
                 T![class] => {
-                    // test js decorator_class_declaration_top_level
-                    // @decorator
-                    // class Foo { }
-                    // @first.field @second @(() => decorator)()
-                    // class Bar {}
                     parse_class_declaration(p, decorator_list, StatementContext::StatementList)
                 }
                 T![abstract] if is_at_ts_abstract_class_declaration(p, LineBreak::DoCheck) => {
-                    // test ts decorator_abstract_class_declaration_top_level
-                    // @decorator abstract class A {}
-                    // @first.field @second @(() => decorator)()
-                    // abstract class Bar {}
                     TypeScript.parse_exclusive_syntax(
                         p,
                         |p| {
@@ -203,11 +151,6 @@ fn parse_module_item(p: &mut JsParser) -> ParsedSyntax {
                     )
                 }
                 _ => {
-                    // test_err js decorator_class_declaration_top_level
-                    // @decorator
-                    // let a;
-                    // @decorator1 @decorator2
-                    // function Foo() { }
                     decorator_list
                         .add_diagnostic_if_present(p, decorators_not_allowed)
                         .map(|mut marker| {
@@ -464,19 +407,6 @@ impl ParseSeparatedList for NamedImportSpecifierList {
     }
 }
 
-// test ts ts_named_import_specifier_with_type
-// import { type, type as } from "./mod";
-// import { type as other } from "./mod"
-// import { type as as } from "./mod";
-// import { type as as as } from "./mod"
-// import { type "test-abcd" as test } from "./mod";
-//
-// test_err ts ts_named_import_specifier_error
-// import { default } from "./mod";
-// import { type default } from "./mod";
-// import { "literal-name" } from "./mod";
-// import { type "literal-name" } from "./mod";
-// import {
 fn parse_any_named_import_specifier(p: &mut JsParser) -> ParsedSyntax {
     if !is_nth_at_literal_export_name(p, 0) {
         // covers `type` and `as` too
@@ -498,15 +428,11 @@ fn parse_any_named_import_specifier(p: &mut JsParser) -> ParsedSyntax {
     let specifier =
         if metadata.has_alias || p.at(JS_STRING_LITERAL) || p.cur().is_non_contextual_keyword() {
             if metadata.is_local_name_missing {
-                // test_err js import_as_identifier_err
-                // import { as c } from "test";
                 p.error(expected_literal_export_name(
                     p,
                     TextRange::new(p.cur_range().start(), p.cur_range().start()),
                 ));
             } else {
-                // test js import_as_as_as_identifier
-                // import { as as as } from "test";
                 parse_any_literal_export_name(p).or_add_diagnostic(p, expected_literal_export_name);
             }
 
@@ -514,8 +440,6 @@ fn parse_any_named_import_specifier(p: &mut JsParser) -> ParsedSyntax {
             parse_binding(p).or_add_diagnostic(p, expected_binding);
             m.complete(p, JS_NAMED_IMPORT_SPECIFIER)
         } else {
-            // test js import_as_identifier
-            // import { as } from "test";
             parse_binding(p).or_add_diagnostic(p, expected_identifier);
             m.complete(p, JS_SHORTHAND_NAMED_IMPORT_SPECIFIER)
         };
@@ -529,22 +453,6 @@ fn parse_any_named_import_specifier(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js import_attribute
-// import "x" with { type: "json" }
-// import "foo" with { "type": "json" };
-// import foo from "foo.json" with { type: "json" };
-// import {test} from "foo.json" with { for: "for" }
-// import foo_json from "foo.json" with { type: "json", hasOwnProperty: "true" };
-// import "x" with
-// { type: "json" }
-
-// test_err js import_attribute_err
-// import "foo" with { type, "json" };
-// import { foo } with { type: "json" };
-// import foo2 from "foo.json" with { "type": "json", type: "html", "type": "js" };
-// import "x" with;
-// import ipsum from "ipsum.json" with { type: "json", lazy: true, startAtLine: 1 };
-// import { a } from "a.json" with
 fn parse_import_attribute(p: &mut JsParser) -> ParsedSyntax {
     if p.has_preceding_line_break() {
         return Absent;
@@ -672,21 +580,6 @@ fn parse_import_attribute_entry(
     Present(entry)
 }
 
-// test_err js export_err
-// export
-//
-// test_err js ts_export_syntax_in_js
-// let a, b, c;
-// export type { a };
-// export { type b };
-// export { type c as cc };
-// export type { d } from "./d";
-// export { type e } from "./e";
-// export { type e as ee } from "./e";
-
-// test_err js export_huge_function_in_script
-// // SCRIPT
-// export function A () { return "Kinsmen hot Moria tea serves. Sticky camp spell covering forged they're Oakenshield vines. Admirable relatives march regained wheel Ere eternally on rest parts unhappy? Leave hundreds market's Argonath answered avail grieve doing goodness! Wrong miserable well-wishers wander stood immediately neither Agreed goat poison holes fire? Nobody tosses a Dwarf. Brigands Bilbo Baggins prisoner stinker birthday injuries. Kili's loosened shy spiders till. Gandalf's death was not in vain. Nor would he have you give up hope. Bread kindly ghost Beorn's jelly. Andûril two-faced bitterness biding seemed says drinking splendor feed light unnoticed one! Carven nearest Eärendil fireworks former. Mattress smelling wandering teaching appear taste wise Mithril uprooted winter forebearers wheel. Let's beside Proudfoots succumbed! Excuse Anárion stolen helpless nudge study shown holding form? Changes point Snowbourn material side outer highest eaves flash-flame relic descendant lurking. Thousand death Agreed oppose whole? Glóin head's hurts feasting fight shiny legacy. Thror's broken odds suffice believe well-protected? Rightfully manners begged Maggot's fairer. Unheard-of grog shields sad wondering gardener killed gone Galadriel! Pan Frodo fingers spreads magic parting amount interest idly naked. It's some form of Elvish. I can't read it. Silverwork Wraiths riddled enchantment apple anywhere."; }
 pub(super) fn parse_export(p: &mut JsParser, decorators_list: ParsedSyntax) -> ParsedSyntax {
     if !p.at(T![export]) {
         return Absent;
@@ -700,22 +593,6 @@ pub(super) fn parse_export(p: &mut JsParser, decorators_list: ParsedSyntax) -> P
     p.bump(T![export]);
 
     let clause = if is_nth_at_declaration_clause(p, 0) {
-        // test js export_class_clause
-        // export class A {}
-        // export class A extends B {}
-
-        // test js export_function_clause
-        // export function test(a, b) {}
-        // export function* test2(a, b) {}
-        // export async function test3(a, b, ) {}
-
-        // test ts ts_export_enum_declaration
-        // export enum A { X, Y }
-        // export const enum B { X, Y }
-
-        // test ts ts_export_interface_declaration
-        // export interface A {}
-
         parse_declaration_clause(p, stmt_start)
     } else {
         match p.cur() {
@@ -761,26 +638,6 @@ fn parse_export_named_or_named_from_clause(p: &mut JsParser) -> ParsedSyntax {
     }
 }
 
-// test js export_named_clause
-// export { a };
-// export { a as z, b as "y", c as default }
-// export { as };
-//
-// test_err js export_named_clause_err
-// export { default as "b" };
-// export { "a" as b };
-// export { as b };
-// export { a as 5 };
-// export { a b c };
-//
-// test ts ts_export_type_named
-// type A = string;
-// export type { A };
-//
-// export {
-//
-// test_err ts ts_export_type
-// export type
 fn parse_export_named_clause(p: &mut JsParser) -> ParsedSyntax {
     if !matches!(p.cur(), T!['{'] | T![type]) {
         return Absent;
@@ -857,16 +714,9 @@ fn parse_any_export_named_specifier(p: &mut JsParser) -> ParsedSyntax {
         is_nth_at_literal_export_name,
     );
 
-    // test ts ts_export_named_type_specifier
-    // export { type }
-    // export { type type }
-    // export { type as somethingElse }
     if metadata.is_type {
         p.expect(T![type]);
     }
-
-    // test_err js export_as_identifier_err
-    // export { as c }
 
     if metadata.is_local_name_missing {
         p.error(expected_identifier(
@@ -901,10 +751,6 @@ fn parse_any_export_named_specifier(p: &mut JsParser) -> ParsedSyntax {
         }
     }
 
-    // test js export_as_identifier
-    // export { as };
-    // export { as as as }
-    //
     let specifier = if metadata.has_alias {
         p.expect(T![as]);
         parse_any_literal_export_name(p).or_add_diagnostic(p, expected_literal_export_name);
@@ -933,17 +779,6 @@ struct SpecifierMetadata {
     is_local_name_missing: bool,
 }
 
-// test ts ts_export_type_specifier
-// let as;
-// let type;
-// let a;
-// export { type };
-// export { type as as };
-// export { as as as };
-// export { type as as as }
-// export { type type };
-// export { type as };
-// export { type a as aa };
 fn specifier_metadata<LocalNamePred, AliasPred>(
     p: &mut JsParser,
     is_nth_name: LocalNamePred,
@@ -1003,26 +838,6 @@ where
     metadata
 }
 
-// test js export_from_clause
-// export {
-//     default as a } from "b";
-// export { default as a } from "b";
-// export * from "a";
-// export * as c from "b";
-// export * as default from "b"
-// export * from "mod" with { type: "json" }
-// export type * from "types";
-// export type * as types from "types";
-//
-// test_err js export_from_clause_err
-// export *;
-// export * from 5;
-// export as from "test";
-// export from "test";
-// export type *;
-// export type * from;
-// export type * as from;
-// export type * as ns from;
 fn parse_export_from_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![type]) && !p.at(T![*]) && !p.at(T![from]) && !p.nth_at(1, T![from]) {
         return Absent;
@@ -1043,29 +858,6 @@ fn parse_export_from_clause(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_EXPORT_FROM_CLAUSE))
 }
 
-// test js export_named_from_clause
-// export { a, default } from "mod";
-// export { a as z, b as "y", c as default } from "mod"
-// export { as } from "mod";
-// export { default as "b" } from "mod";
-// export { "a" as b } from "mod";
-// export { a } from "mod" with { type: "json" }
-// export { "a" } from "./mod";
-// export {
-//      "a"
-// } from "./mod";
-//
-// test_err js export_named_from_clause_err
-// export { as b } from "mod";
-// export { a as 5 } from "mod";
-// export { a b c } from "mod";
-// export { 5 as b } from "mod";
-//
-// test ts ts_export_type_named_from
-// export type { A } from "a";
-//
-// test_err js escaped_from
-// export {} \u0066rom "./escaped-from.js";
 fn parse_export_named_from_clause(p: &mut JsParser) -> ParsedSyntax {
     if !matches!(p.cur(), T!['{'] | T![type]) {
         return Absent;
@@ -1135,9 +927,6 @@ impl ParseSeparatedList for ExportNamedFromSpecifierList {
     }
 }
 
-// test ts ts_export_named_from_specifier_with_type
-// export { type A } from "a"
-// export { type } from "./type";
 fn parse_export_named_from_specifier(p: &mut JsParser) -> ParsedSyntax {
     if !matches!(p.cur(), T![type] | T![as]) && !is_nth_at_literal_export_name(p, 0) {
         return Absent;
@@ -1192,14 +981,8 @@ fn parse_export_default_clause(p: &mut JsParser) -> ParsedSyntax {
             let decorator_list = parse_decorators(p);
 
             match p.cur() {
-                // test ts decorator_class_export_default_declaration_clause
-                // @decorator
-                // export default class Foo { }
                 T![class] => parse_class_export_default_declaration_clause(p, m, decorator_list),
                 T![abstract] if p.nth_at(1, T![class]) => {
-                    // test ts decorator_abstract_class_export_default_declaration_clause
-                    // @decorator
-                    // export default abstract class Foo { }
                     parse_class_export_default_declaration_clause(p, m, decorator_list)
                 }
                 _ => {
@@ -1211,30 +994,15 @@ fn parse_export_default_clause(p: &mut JsParser) -> ParsedSyntax {
                         });
 
                     match p.cur() {
-                        // test_err ts decorator_function_export_default_declaration_clause
-                        // @decorator
-                        // export default function foo() { }
                         T![function] => parse_function_export_default_declaration_clause(p, m),
-                        // test_err ts decorator_async_function_export_default_declaration_clause
-                        // @decorator
-                        // export default async function foo() { }
                         T![async] if p.nth_at(1, T![function]) => {
                             parse_function_export_default_declaration_clause(p, m)
                         }
-                        // test_err ts decorator_interface_export_default_declaration_clause
-                        // @decorator
-                        // export default interface A { }
                         T![interface] if !p.has_nth_preceding_line_break(1) => {
                             parse_ts_interface_export_default_declaration_clause(p, m)
                         }
-                        // test_err ts decorator_enum_export_default_declaration_clause
-                        // @decorator
-                        // export default enum A { X, Y, Z }
                         T![enum] => parse_ts_enum_export_default_declaration_clause(p, m),
                         _ => (
-                            // test_err ts decorator_export_default_expression_clause
-                            // @decorator
-                            // export default a;
                             parse_export_default_expression_clause(p, m, start),
                             ExportDefaultItemKind::Expression,
                         ),
@@ -1261,10 +1029,6 @@ fn parse_export_default_clause(p: &mut JsParser) -> ParsedSyntax {
     };
 
     clause.map(|mut clause| {
-        // test_err js multiple_default_exports_err
-        // export default (class {})
-        // export default a + b;
-        // export default (function a() {})
         if let Some(existing_default_item) =
             p.state().default_item.as_ref().filter(|_| p.is_module())
         {
@@ -1289,11 +1053,6 @@ fn parse_export_default_clause(p: &mut JsParser) -> ParsedSyntax {
             }
         }
         // TypeScript supports multiple `export default interface` They all get merged together
-
-        // test ts ts_export_default_multiple_interfaces
-        // export default interface A { a: string; }
-        // export default interface B { a: string }
-        // export default function test() {}
         else if !default_item_kind.is_interface() {
             p.state_mut().default_item = Some(ExportDefaultItem {
                 range: clause.range(p).into(),
@@ -1345,8 +1104,6 @@ fn parse_ts_interface_export_default_declaration_clause(
     p: &mut JsParser,
     m: Marker,
 ) -> (ParsedSyntax, ExportDefaultItemKind) {
-    // test ts ts_export_default_interface
-    // export default interface A { }
     let declaration =
         TypeScript.parse_exclusive_syntax(p, parse_ts_interface_declaration, |p, interface| {
             ts_only_syntax_error(p, "interface", interface.range(p))
@@ -1364,8 +1121,6 @@ fn parse_ts_enum_export_default_declaration_clause(
     p: &mut JsParser,
     m: Marker,
 ) -> (ParsedSyntax, ExportDefaultItemKind) {
-    // test_err ts ts_export_default_enum
-    // export default enum A { X, Y, Z }
     let declaration = parse_ts_enum_declaration(p).map(|enum_declaration| {
         p.error(
             p.err_builder(
@@ -1384,22 +1139,12 @@ fn parse_ts_enum_export_default_declaration_clause(
     )
 }
 
-// test js export_default_expression_clause
-// export default a;
-//
-// test_err js export_default_expression_clause_err
-// export default a, b;
 fn parse_export_default_expression_clause(
     p: &mut JsParser,
     m: Marker,
     start: TextSize,
 ) -> ParsedSyntax {
     if !is_at_expression(p) {
-        // test_err js export_default_expression_broken
-        // export default ;
-        // export default @decorator
-        // export default
-        // export default @decorator
         m.abandon(p);
         return Absent;
     }
@@ -1424,9 +1169,6 @@ fn parse_export_as_clause(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_EXPORT_AS_CLAUSE))
 }
 
-// test ts ts_export_namespace_clause
-// export function isPrime(x: number): boolean;
-// export as namespace mathLib;
 fn parse_ts_export_namespace_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![as]) && !p.nth_at(1, T![namespace]) {
         return Absent;
@@ -1442,16 +1184,6 @@ fn parse_ts_export_namespace_clause(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, TS_EXPORT_AS_NAMESPACE_CLAUSE))
 }
 
-// test ts ts_export_assignment_identifier
-// declare const a: { b: string }
-// export = a;
-// export = class {}
-// export = function () {}
-// export = 4 + 3 + a;
-//
-// test ts ts_export_assignment_qualified_name
-// declare const a: { b: string }
-// export = a.b;
 fn parse_ts_export_assignment_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![=]) {
         return Absent;
@@ -1466,13 +1198,6 @@ fn parse_ts_export_assignment_clause(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, TS_EXPORT_ASSIGNMENT_CLAUSE))
 }
 
-// test ts ts_export_declare
-// export declare const a: string;
-// export declare interface A {}
-// export declare enum B {}
-// export declare type C = string;
-// export declare class D {}
-// export declare function e()
 fn parse_ts_export_declare_clause(p: &mut JsParser, stmt_start: TextSize) -> ParsedSyntax {
     if !p.at(T![declare]) {
         return Absent;
@@ -1481,9 +1206,6 @@ fn parse_ts_export_declare_clause(p: &mut JsParser, stmt_start: TextSize) -> Par
     let m = p.start();
     p.expect(T![declare]);
     p.with_state(EnterAmbientContext, |p| {
-        // test_err ts ts_export_declare
-        // export declare @decorator class D {}
-        // export declare @decorator abstract class D {}
         parse_declaration_clause(p, stmt_start).or_add_diagnostic(p, expected_declaration)
     });
 

@@ -16,8 +16,8 @@ use crate::file_handlers::AstroFileHandler;
 use crate::file_handlers::{
     Capabilities, CodeActionsParams, DiagnosticsAndActionsParams, Features, FixAllParams,
     FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult, ParsedOrigin,
-    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetsIterator,
-    UpdateSnippetsNodes,
+    ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams, SnippetFixAllParams,
+    SnippetsIterator, UpdateSnippetsNodes, UpdatedSnippets,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -35,14 +35,15 @@ use crate::projects::{
     is_ignored_by_files_config_for_settings,
 };
 use crate::scanner::{
-    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, Scanner, ScannerWatcherBridge,
-    WatcherInstruction, WorkspaceScannerBridge,
+    IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
+    ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
 };
 use crate::settings::{
     EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
     SettingsEditorState, SettingsHandle, SettingsIdentity, SettingsQuery, SettingsSelectionKey,
     SettingsWithEditor, VcsIgnoredPatterns, settings_without_overrides,
 };
+use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
     ChangeFileParams, ChangeFileResult, CheckFileSizeParams, CheckFileSizeResult, CloseFileParams,
     CloseProjectParams, DropPatternParams, FeaturesBuilder, FileContent, FileExistsParams,
@@ -60,6 +61,7 @@ use crate::workspace::{
     UpdateSettingsResult,
 };
 use crate::{Workspace, WorkspaceError};
+use biome_analyze::RuleError;
 use biome_configuration::bool::Bool;
 use biome_configuration::max_size::MaxSize;
 use biome_configuration::vcs::VcsClientKind;
@@ -116,6 +118,7 @@ use crossbeam::channel::Sender;
 use papaya::{Compute, HashMap, HashSet, HashSetRef, LocalGuard, Operation};
 use parking_lot::Mutex;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 use std::hash::RandomState;
@@ -377,8 +380,10 @@ impl ProcessFileState {
 
     /// Counts the syntax errors of the document and of the snippets whose errors
     /// count for it: the snippets that stop formatting the document, and when
-    /// `analyzed` is `true`, the snippets that the linter analyzes.
-    fn error_count(&self, settings: &Settings, path: &BiomePath, analyzed: bool) -> usize {
+    /// `analyzed` is `true`, the snippets that the linter analyzes. When
+    /// `analyze_embeds` is `false`, the linter analyzes only the JavaScript of
+    /// MDX constructs.
+    fn error_count(&self, analyzed: bool, analyze_embeds: bool) -> usize {
         let mut counted: FxHashSet<_> = self
             .iter_snippets()
             .blocking_formatting(self.file_source, &self.db)
@@ -387,13 +392,7 @@ impl ProcessFileState {
         if analyzed {
             counted.extend(
                 self.iter_snippets()
-                    .for_analysis(
-                        &self.parsed,
-                        self.file_source,
-                        settings,
-                        path.as_path(),
-                        &self.db,
-                    )
+                    .for_analysis(&self.parsed, self.file_source, analyze_embeds, &self.db)
                     .map(|snippet| snippet.content_range()),
             );
         }
@@ -1059,6 +1058,17 @@ impl WorkspaceServer {
     /// This method will not return until the watcher stops.
     pub fn start_watcher(&self, db_state: &DbState, watcher: Watcher) {
         self.with_db_state(db_state).start_watcher(watcher);
+    }
+
+    /// Returns the progress of the latest scans of the project, or `None` if
+    /// no scan of the project started since it opened.
+    pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
+        self.scanner.scan_progress(project_key)
+    }
+
+    /// Blocks until no scan of the project runs, or until `timeout` passes.
+    pub fn wait_for_scan(&self, project_key: ProjectKey, timeout: Duration) -> ScanWait {
+        self.scanner.wait_for_scan(project_key, timeout)
     }
 }
 
@@ -1852,6 +1862,9 @@ impl WorkspaceServerWithDb<'_> {
             file_source,
             settings,
             node_cache,
+            process_embeds: capabilities
+                .enabled_for_path
+                .processes_embeds(path.as_path(), settings),
         });
 
         Ok(result.nodes)
@@ -2016,7 +2029,7 @@ impl WorkspaceServerWithDb<'_> {
             inline_config,
         } = params;
         #[cfg(feature = "html_embeds")]
-        let embedded_data = state.collect_embedded_data();
+        let mut embedded_data = state.collect_embedded_data();
         let (working_directory, settings, query_context) = self
             .project_get_settings_query(&state.db, project_key, &path, inline_config)
             .ok_or_else(WorkspaceError::no_project)?;
@@ -2051,167 +2064,285 @@ impl WorkspaceServerWithDb<'_> {
             #[cfg(feature = "lang_md")]
             let should_format =
                 should_format && state.file_source.to_markdown_file_source().is_none();
-            let embedded_snippets: Vec<_> = state
-                .iter_snippets()
-                .for_analysis(
-                    &state.parsed,
-                    state.file_source,
-                    settings.as_ref(),
-                    path.as_path(),
-                    &state.db,
-                )
-                .collect();
-            let mut new_snippets = Vec::new();
-            for embedded_snippet in embedded_snippets {
-                let Some(document_file_source) = embedded_snippet.file_source(&state.db) else {
-                    continue;
-                };
-                let capabilities = self
-                    .features
-                    .get_deprecated_capabilities(document_file_source);
-                let Some(fix_all) = capabilities.analyzer.fix_all else {
-                    continue;
-                };
-                let Some(results) = fix_all(FixAllParams {
-                    parsed_source: embedded_snippet.parsed_origin(),
-                    fix_file_mode,
-                    settings: &settings,
-                    biome_path: &path,
-                    workspace_db: state.db.clone(),
-                    #[cfg(feature = "html_embeds")]
-                    embedded_data: embedded_data.clone(),
-                    #[cfg(feature = "module_graph")]
-                    module_db: module_db.clone(),
-                    project_layout: self.project_layout.clone(),
-                    document_file_source,
-                    only: &only,
-                    skip: &skip,
-                    rule_categories,
-                    suppression_reason: suppression_reason.clone(),
-                    enabled_rules: &enabled_rules,
-                    plugins: plugins.clone(),
-                    working_directory: Some(working_directory.as_path()),
-                    collect_final_diagnostics,
-                })?
-                else {
-                    continue;
+            let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+                rule_categories,
+                path.as_path(),
+                &settings,
+            );
+            // A fix in a snippet leaves the framework model of the host
+            // outdated for the rest of that snippet's fix loop, so rules that
+            // need the model, such as `noUnusedImports` in a component script,
+            // stop there. A snippet that an ignore comment of the host covers
+            // also stops after the fixes of one rule, because the comment no
+            // longer lines up with the fixed code. Writing the snippets back
+            // and parsing the host again makes the model and the comments
+            // current, so the snippets are fixed again until a pass applies
+            // nothing. A host that comes back to an earlier text ends the
+            // passes, because its fixes undo each other.
+            let mut seen_hosts = FxHashSet::default();
+            let mut host_growth: Option<GrowthGuard> = None;
+            let mut withhold_fixes = false;
+            loop {
+                let embedded_snippets: Vec<_> = state
+                    .iter_snippets()
+                    .for_analysis(&state.parsed, state.file_source, analyze_embeds, &state.db)
+                    .collect();
+                // The snippets that have a fixer, and the parameters to fix each one.
+                let mut fixable_snippets = Vec::new();
+                let mut snippet_params = Vec::new();
+                for embedded_snippet in embedded_snippets {
+                    let Some(document_file_source) = embedded_snippet.file_source(&state.db) else {
+                        continue;
+                    };
+                    let capabilities = self
+                        .features
+                        .get_deprecated_capabilities(document_file_source);
+                    let Some(fix_all) = capabilities.analyzer.fix_all else {
+                        continue;
+                    };
+                    snippet_params.push(SnippetFixAllParams {
+                        params: FixAllParams {
+                            parsed_source: embedded_snippet.parsed_origin(),
+                            fix_file_mode,
+                            settings: &settings,
+                            biome_path: &path,
+                            workspace_db: state.db.clone(),
+                            #[cfg(feature = "html_embeds")]
+                            embedded_data: embedded_data.clone(),
+                            #[cfg(feature = "module_graph")]
+                            module_db: module_db.clone(),
+                            project_layout: self.project_layout.clone(),
+                            document_file_source,
+                            only: &only,
+                            skip: &skip,
+                            rule_categories,
+                            suppression_reason: suppression_reason.clone(),
+                            enabled_rules: &enabled_rules,
+                            plugins: plugins.clone(),
+                            working_directory: Some(working_directory.as_path()),
+                            collect_final_diagnostics,
+                            withhold_fixes,
+                        },
+                        fix_all,
+                        content_offset: embedded_snippet.content_offset(),
+                        content_len: embedded_snippet.content_range().len(),
+                    });
+                    fixable_snippets.push((embedded_snippet, document_file_source, capabilities));
+                }
+                let snippet_results = match capabilities.analyzer.fix_all_snippets {
+                    Some(fix_all_snippets) => fix_all_snippets(
+                        FixAllParams {
+                            parsed_source: state.parsed.clone(),
+                            fix_file_mode,
+                            settings: &settings,
+                            biome_path: &path,
+                            workspace_db: state.db.clone(),
+                            #[cfg(feature = "html_embeds")]
+                            embedded_data: embedded_data.clone(),
+                            #[cfg(feature = "module_graph")]
+                            module_db: module_db.clone(),
+                            project_layout: self.project_layout.clone(),
+                            document_file_source: state.file_source,
+                            only: &only,
+                            skip: &skip,
+                            rule_categories,
+                            suppression_reason: suppression_reason.clone(),
+                            enabled_rules: &enabled_rules,
+                            plugins: plugins.clone(),
+                            working_directory: Some(working_directory.as_path()),
+                            collect_final_diagnostics,
+                            withhold_fixes,
+                        },
+                        snippet_params,
+                    ),
+                    None => snippet_params
+                        .into_iter()
+                        .map(|snippet| (snippet.fix_all)(snippet.params, None))
+                        .collect(),
                 };
 
-                let FixedFileResult {
-                    root,
-                    skipped_suggested_fixes: snippet_skipped_suggested_fixes,
-                    actions: snippet_actions,
-                    errors: snippet_errors,
-                } = results;
-                let reconstruct_snippet = should_format || !snippet_actions.is_empty();
-                let new_code = if reconstruct_snippet {
-                    if should_format {
-                        let fixed_snippet = ParsedOrigin::interned(
-                            AnyParse::from(root),
-                            Some(embedded_snippet.content_offset()),
-                        );
-                        let format = capabilities
-                            .formatter
-                            .format
-                            .ok_or_else(self.build_capability_error(&path))?;
-                        format(
-                            &path,
-                            &document_file_source,
-                            fixed_snippet,
-                            &settings,
-                            state.db.clone(),
-                        )?
-                        .into_code()
+                let mut new_snippets = Vec::new();
+                // The actions of each snippet in `new_snippets`, counted only once
+                // the host writes the snippet back.
+                let mut new_snippet_actions = Vec::new();
+                // The snippets were analyzed again, so their counts replace
+                // those of the previous pass.
+                errors = 0;
+                skipped_suggested_fixes = 0;
+                for ((embedded_snippet, document_file_source, capabilities), results) in
+                    fixable_snippets.into_iter().zip(snippet_results)
+                {
+                    let Some(results) = results? else {
+                        continue;
+                    };
+
+                    let FixedFileResult {
+                        root,
+                        skipped_suggested_fixes: snippet_skipped_suggested_fixes,
+                        actions: snippet_actions,
+                        errors: snippet_errors,
+                    } = results;
+                    let reconstruct_snippet = should_format || !snippet_actions.is_empty();
+                    let fixed_code = if reconstruct_snippet {
+                        root.clone().into_source_text()
                     } else {
-                        root.into_source_text()
-                    }
-                } else {
-                    String::new()
-                };
-                actions.extend(snippet_actions);
-                errors += snippet_errors;
-                skipped_suggested_fixes += snippet_skipped_suggested_fixes;
-                if reconstruct_snippet {
-                    let verbatim_ranges = cfg_select! {
-                        feature = "html_embeds" => {
-                            if should_format {
-                                // Use the trimmed code — the same slice passed to
-                                // reindent_embedded_code — so byte offsets match.
-                                let trimmed = new_code.trim();
-                                match document_file_source {
-                                    DocumentFileSource::Js(_) => {
-                                        crate::file_handlers::html::js_verbatim_ranges(trimmed)
+                        String::new()
+                    };
+                    let new_code = if reconstruct_snippet {
+                        if should_format {
+                            let fixed_snippet = ParsedOrigin::interned(
+                                AnyParse::from(root),
+                                Some(embedded_snippet.content_offset()),
+                            );
+                            let format = capabilities
+                                .formatter
+                                .format
+                                .ok_or_else(self.build_capability_error(&path))?;
+                            format(
+                                &document_file_source,
+                                fixed_snippet,
+                                &settings,
+                                state.db.clone(),
+                            )?
+                            .into_code()
+                        } else {
+                            fixed_code.clone()
+                        }
+                    } else {
+                        String::new()
+                    };
+                    errors += snippet_errors;
+                    skipped_suggested_fixes += snippet_skipped_suggested_fixes;
+                    if reconstruct_snippet {
+                        let verbatim_ranges = cfg_select! {
+                            feature = "html_embeds" => {
+                                if should_format {
+                                    // Use the trimmed code — the same slice passed to
+                                    // reindent_embedded_code — so byte offsets match.
+                                    let trimmed = new_code.trim();
+                                    match document_file_source {
+                                        DocumentFileSource::Js(_) => {
+                                            crate::file_handlers::html::js_verbatim_ranges(trimmed)
+                                        }
+                                        DocumentFileSource::Css(_) => {
+                                            crate::file_handlers::html::css_verbatim_ranges(trimmed)
+                                        }
+                                        _ => vec![],
                                     }
-                                    DocumentFileSource::Css(_) => {
-                                        crate::file_handlers::html::css_verbatim_ranges(trimmed)
-                                    }
-                                    _ => vec![],
+                                } else {
+                                    vec![]
                                 }
-                            } else {
+                            }
+                            _ => {
                                 vec![]
                             }
-                        }
-                        _ => {
-                            vec![]
-                        }
-                    };
-                    new_snippets.push(UpdateSnippetsNodes {
-                        range: embedded_snippet.element_range(),
-                        new_code,
-                        needs_reindent: should_format,
-                        verbatim_ranges,
-                    });
+                        };
+                        new_snippets.push(UpdateSnippetsNodes {
+                            range: embedded_snippet.element_range(),
+                            new_code,
+                            fixed_code,
+                            needs_reindent: should_format,
+                            verbatim_ranges,
+                        });
+                        new_snippet_actions.push(snippet_actions);
+                    }
                 }
-            }
 
-            if !new_snippets.is_empty() {
-                let new_root =
-                    update_snippets(state.parsed.clone(), state.db.clone(), new_snippets)?;
-                let parse = AnyParse::from(new_root);
-                let snippets = self.parse_embedded_language_snippets(
-                    &path,
-                    &state.file_source,
-                    &parse,
-                    &mut NodeCache::default(),
-                    &settings,
-                )?;
-                state.parsed = ParsedOrigin::interned_document(
-                    parse,
-                    snippets
-                        .into_iter()
-                        .map(
-                            |(parse, content, file_source)| ParsedSnippetOrigin::Interned {
-                                parse,
-                                content,
-                                file_source,
+                if !new_snippets.is_empty() {
+                    // The text of the request is an earlier text too.
+                    if seen_hosts.is_empty() {
+                        seen_hosts.insert(state.parsed.send_node(&state.db).into_source_text());
+                    }
+                    let UpdatedSnippets {
+                        root: new_root,
+                        written,
+                    } = update_snippets(state.parsed.clone(), state.db.clone(), new_snippets)?;
+                    let mut applied_fixes = false;
+                    let mut discarded_fixes = false;
+                    for (snippet_actions, written) in new_snippet_actions.into_iter().zip(written) {
+                        if written {
+                            applied_fixes |= !snippet_actions.is_empty();
+                            actions.extend(snippet_actions);
+                        } else {
+                            discarded_fixes |= !snippet_actions.is_empty();
+                        }
+                    }
+                    let host_text = new_root.clone().into_source_text();
+                    let parse = AnyParse::from(new_root);
+                    let snippets = self.parse_embedded_language_snippets(
+                        &path,
+                        &state.file_source,
+                        &parse,
+                        &mut NodeCache::default(),
+                        &settings,
+                    )?;
+                    state.parsed = ParsedOrigin::interned_document(
+                        parse,
+                        snippets
+                            .into_iter()
+                            .map(
+                                |(parse, content, file_source)| ParsedSnippetOrigin::Interned {
+                                    parse,
+                                    content,
+                                    file_source,
+                                },
+                            )
+                            .collect(),
+                    );
+                    #[cfg(feature = "html_embeds")]
+                    {
+                        embedded_data = state.collect_embedded_data();
+                    }
+
+                    let host_len = host_text.len() as u32;
+                    let host_growth = host_growth.get_or_insert_with(|| GrowthGuard::new(host_len));
+                    if !host_growth.check(host_len) {
+                        return Err(WorkspaceError::RuleError(
+                            RuleError::ConflictingRuleFixesError {
+                                rules: recent_rule_names(&actions),
                             },
-                        )
-                        .collect(),
-                );
+                        ));
+                    }
+                    if applied_fixes && seen_hosts.insert(host_text) {
+                        continue;
+                    }
+                    // A snippet counted its errors and skipped fixes on fixed
+                    // code that the host didn't keep. One more pass counts
+                    // them on the code as it stays.
+                    if discarded_fixes && !withhold_fixes {
+                        withhold_fixes = true;
+                        continue;
+                    }
+                }
+                break;
             }
         }
 
-        let Some(fix_result) = fix_all(FixAllParams {
-            parsed_source: state.parsed.clone(),
-            fix_file_mode,
-            settings: &settings,
-            biome_path: &path,
-            workspace_db: state.db.clone(),
-            #[cfg(feature = "html_embeds")]
-            embedded_data,
-            #[cfg(feature = "module_graph")]
-            module_db,
-            project_layout: self.project_layout.clone(),
-            document_file_source: state.file_source,
-            only: &only,
-            skip: &skip,
-            rule_categories,
-            suppression_reason,
-            enabled_rules: &enabled_rules,
-            plugins,
-            working_directory: Some(working_directory.as_path()),
-            collect_final_diagnostics,
-        })?
+        let Some(fix_result) = fix_all(
+            FixAllParams {
+                parsed_source: state.parsed.clone(),
+                fix_file_mode,
+                settings: &settings,
+                biome_path: &path,
+                workspace_db: state.db.clone(),
+                #[cfg(feature = "html_embeds")]
+                embedded_data,
+                #[cfg(feature = "module_graph")]
+                module_db,
+                project_layout: self.project_layout.clone(),
+                document_file_source: state.file_source,
+                only: &only,
+                skip: &skip,
+                rule_categories,
+                suppression_reason,
+                enabled_rules: &enabled_rules,
+                plugins,
+                working_directory: Some(working_directory.as_path()),
+                collect_final_diagnostics,
+                withhold_fixes: false,
+            },
+            None,
+        )?
         else {
             return Ok(None);
         };
@@ -2253,10 +2384,17 @@ impl WorkspaceServerWithDb<'_> {
             .ok_or_else(self.build_capability_error(path))?;
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
-        let embedded_nodes: Vec<_> = state.iter_snippets().collect();
+        let embedded_nodes: Vec<_> = state
+            .iter_snippets()
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &state.db,
+            )
+            .collect();
         let printed = if embedded_nodes.is_empty() {
             format(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -2268,7 +2406,6 @@ impl WorkspaceServerWithDb<'_> {
                 .format_embedded
                 .ok_or_else(self.build_capability_error(path))?;
             format_embedded(
-                path,
                 &state.file_source,
                 state.parsed.clone(),
                 &settings,
@@ -2303,10 +2440,16 @@ impl WorkspaceServerWithDb<'_> {
             .project_get_settings_query(&state.db, project_key, &path, inline_config)
             .ok_or_else(WorkspaceError::no_project)?;
         let capabilities = self.features.get_deprecated_capabilities(state.file_source);
+        let settings_handle =
+            self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let analyze_embeds = capabilities.enabled_for_path.analyzes_embeds(
+            categories,
+            path.as_path(),
+            &settings_handle,
+        );
         let parse_errors = state.error_count(
-            &settings,
-            &path,
             categories.is_lint() || categories.is_assist(),
+            analyze_embeds,
         );
 
         let (diagnostics, errors, warnings, infos, skipped_diagnostics) = if (categories.is_lint()
@@ -2329,11 +2472,6 @@ impl WorkspaceServerWithDb<'_> {
                 }
                 _ => Vec::new(),
             };
-            let settings = self.settings_handle_with_query(
-                &settings,
-                EditorFeatures::default(),
-                query_context,
-            );
             let LintResults {
                 diagnostics,
                 errors,
@@ -2342,7 +2480,7 @@ impl WorkspaceServerWithDb<'_> {
                 infos,
             } = lint(LintParams {
                 parsed_source: state.parsed.clone(),
-                settings: &settings,
+                settings: &settings_handle,
                 path: &path,
                 only: &only,
                 skip: &skip,
@@ -2363,6 +2501,7 @@ impl WorkspaceServerWithDb<'_> {
                 max_diagnostics,
                 diagnostic_level,
                 enforce_assist,
+                analyze_embeds,
             });
             (diagnostics, errors, warnings, infos, skipped_diagnostics)
         } else {
@@ -3776,6 +3915,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        // A scan of a project that isn't open fails, and closing the project
+        // already removed what the scanner tracks for it.
+        let _running_scan = self
+            .project_get_path(params.project_key)
+            .map(|_| self.scanner.start_scan(params.project_key));
         #[cfg(test)]
         self.scanner_test_state.enter_project_scan();
 
@@ -4237,7 +4381,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         debug_formatter_ir(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -4538,9 +4681,11 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             let mut fixed_source = None;
             let can_transform = !(skip_parse_errors
                 && state.error_count(
-                    &settings,
-                    &path,
                     categories.is_lint() || categories.is_assist(),
+                    self.features
+                        .get_deprecated_capabilities(state.file_source)
+                        .enabled_for_path
+                        .analyzes_embeds(categories, path.as_path(), &settings_handle),
                 ) > 0);
             let format_with_errors_disabled = can_transform
                 && format
@@ -4808,11 +4953,14 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 working_directory: Some(working_directory.as_path()),
             });
 
+            let analyze_embeds =
+                capabilities
+                    .enabled_for_path
+                    .analyzes_embeds(categories, path.as_path(), &handle);
             for embedded_node in SnippetsIterator::from_source(parse, &workspace_db).for_analysis(
                 &parse.into(),
                 language,
-                handle.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             ) {
                 let ParsedSnippetOrigin::Workspace(embedded_node) = embedded_node else {
@@ -4958,12 +5106,15 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             }
         }
 
+        let analyze_embeds =
+            capabilities
+                .enabled_for_path
+                .analyzes_embeds(categories, path.as_path(), &settings);
         for embedded_snippet in SnippetsIterator::from_source(parsed_source, &workspace_db)
             .for_analysis(
                 &parsed_source.into(),
                 language,
-                settings.as_ref(),
-                path.as_path(),
+                analyze_embeds,
                 &workspace_db,
             )
         {
@@ -5066,15 +5217,18 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
+        let embedded_nodes: Vec<_> = SnippetsIterator::Workspace(embedded_nodes.into_iter())
+            .for_formatting(
+                capabilities
+                    .enabled_for_path
+                    .formats_embeds(path.as_path(), &settings),
+                &workspace_db,
+            )
+            .collect();
 
         if !embedded_nodes.is_empty() {
             let format_embedded = format_embedded.ok_or_else(self.build_capability_error(&path))?;
-            let embedded_nodes = embedded_nodes
-                .into_iter()
-                .map(ParsedSnippetOrigin::Workspace)
-                .collect();
             return format_embedded(
-                &path,
                 &document_file_source,
                 parse.into(),
                 &settings,
@@ -5083,7 +5237,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             );
         }
         format(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -5126,7 +5279,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_range(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -5171,7 +5323,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let settings =
             self.settings_handle_with_query(&settings, EditorFeatures::default(), query_context);
         format_on_type(
-            &path,
             &document_file_source,
             parse.into(),
             &settings,
@@ -6075,3 +6226,17 @@ mod md_embeds_tests;
 #[cfg(all(test, feature = "plugins"))]
 #[path = "server_plugin_cache.tests.rs"]
 mod plugin_cache_tests;
+
+/// Returns the names of the rules behind the last fixes in `actions`, for a
+/// diagnostic about fixes that undo or keep extending each other.
+fn recent_rule_names(
+    actions: &[crate::workspace::FixAction],
+) -> Vec<(Cow<'static, str>, Cow<'static, str>)> {
+    let names: FxHashSet<_> = actions
+        .iter()
+        .rev()
+        .take(10)
+        .filter_map(|action| action.rule_name.clone())
+        .collect();
+    names.into_iter().collect()
+}

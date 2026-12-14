@@ -20,7 +20,8 @@ use crate::workspace::{FixFileMode, SearchQuery};
 use crate::{WorkspaceError, extension_error};
 use biome_analyze::options::PreferredQuote;
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, Never,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerPluginSlice,
+    AnalyzerSignal, ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::Configuration;
 use biome_configuration::json::{
@@ -208,6 +209,29 @@ impl ServiceLanguage for JsonLanguage {
         }
     }
 
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let optional_json_file_source = file_source.to_json_file_source();
+        let mut options = JsonParserOptions {
+            allow_comments: language.allow_comments.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_comments()),
+                |value| value.value(),
+            ),
+            allow_trailing_commas: language.allow_trailing_commas.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_trailing_commas()),
+                |value| value.value(),
+            ),
+        };
+
+        overrides.apply_override_json_parser_options_by_indices(override_indices, &mut options);
+
+        options
+    }
+
     fn resolve_format_options(
         global: &FormatSettings,
         overrides: &OverrideSettings,
@@ -344,6 +368,27 @@ impl ServiceLanguage for JsonLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.json.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.json.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -432,6 +477,9 @@ impl ExtensionHandler for JsonFileHandler {
                 search: Some(search_enabled),
                 assist: Some(assist_enabled),
                 linter: Some(linter_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -451,6 +499,7 @@ impl ExtensionHandler for JsonFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -517,7 +566,6 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
@@ -534,7 +582,6 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -552,7 +599,6 @@ fn format(
 }
 
 fn format_range(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
@@ -567,7 +613,6 @@ fn format_range(
 }
 
 fn format_on_type(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
@@ -828,8 +873,17 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
+/// Fixes JSON. When `inspector` is set, the JSON is embedded in another file,
+/// whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
 #[instrument(level = "debug", skip_all)]
-fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: JsonRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(
@@ -873,6 +927,13 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let services = JsonAnalyzeServices {
                 file_source,
                 configuration_provider: params.settings.configuration_provider(),
@@ -880,12 +941,13 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
             };
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 services,
                 &params.plugins,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -920,6 +982,13 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let services = JsonAnalyzeServices {
             file_source,
             configuration_provider: params.settings.configuration_provider(),
@@ -927,12 +996,13 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
         };
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             services,
             &params.plugins,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -982,12 +1052,13 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
             project_layout: Some(params.project_layout.clone()),
         };
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             services,
             &params.plugins,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -995,6 +1066,35 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &JsonRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    services: JsonAnalyzeServices,
+    plugins: AnalyzerPluginSlice<'a>,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<JsonLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            services,
+            plugins,
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(root, filter, options, services, plugins, emit_signal),
+    }
 }
 
 fn search(

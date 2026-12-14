@@ -1,4 +1,3 @@
-use super::{analyze_embeds_enabled, format_embeds_enabled};
 use crate::embed::EmbedContent;
 use crate::embed::markdown::{EmbedCandidate, EmbedDetectorsRegistry, EmbedMatch};
 use crate::file_handlers::{ParseEmbedResult, ParseEmbeddedParams};
@@ -7,7 +6,6 @@ use crate::settings::SettingsWithEditor;
 use biome_css_parser::parse_css_with_offset_and_cache;
 #[cfg(feature = "lang_css")]
 use biome_css_syntax::CssLanguage;
-use biome_fs::BiomePath;
 #[cfg(feature = "lang_graphql")]
 use biome_graphql_parser::parse_graphql_with_offset_and_cache;
 #[cfg(feature = "lang_grit")]
@@ -44,17 +42,17 @@ use std::borrow::Cow;
 
 struct EmbedParseContext<'a, 'settings> {
     cache: &'a mut NodeCache,
-    path: &'a BiomePath,
     settings: &'a SettingsWithEditor<'settings>,
 }
 
 pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedResult {
     let ParseEmbeddedParams {
         any_parse,
-        path,
         file_source,
         settings,
         node_cache,
+        process_embeds,
+        ..
     } = params;
 
     let Some(markdown_source) = file_source.to_markdown_file_source() else {
@@ -62,9 +60,7 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
     };
     // Snippets are only parsed to format or lint their code, except for the
     // JavaScript of MDX constructs, whose syntax errors belong to the document.
-    let embeds_enabled = format_embeds_enabled(settings.as_ref(), path.as_path())
-        || analyze_embeds_enabled(settings.as_ref(), path.as_path());
-    if !embeds_enabled && !markdown_source.is_mdx() {
+    if !process_embeds && !markdown_source.is_mdx() {
         return ParseEmbedResult::default();
     }
 
@@ -72,7 +68,6 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
     let mut nodes = Vec::new();
     let mut context = EmbedParseContext {
         cache: node_cache,
-        path,
         settings,
     };
 
@@ -80,7 +75,7 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
     if markdown_source.is_mdx() {
         push_mdx_snippets(&root, &mut context, &mut nodes);
     }
-    if !embeds_enabled {
+    if !process_embeds {
         return ParseEmbedResult { nodes };
     }
 
@@ -251,18 +246,17 @@ fn parse_matched_embed(
 }
 
 /// Parses `code` with the parser of `file_source` and the parser options of the
-/// Markdown file at `path`, as code that starts at `offset` in that file.
+/// Markdown file that `settings` was queried for, as code that starts at
+/// `offset` in that file.
 pub(super) fn parse_snippet_code(
     code: &str,
     offset: TextSize,
     file_source: DocumentFileSource,
-    path: &BiomePath,
     settings: &SettingsWithEditor,
 ) -> Option<AnyParse> {
     let mut cache = NodeCache::default();
     let mut context = EmbedParseContext {
         cache: &mut cache,
-        path,
         settings,
     };
     parse_code(code, offset, file_source, &mut context)
@@ -279,20 +273,20 @@ fn parse_code(
         DocumentFileSource::Js(js_source) => {
             let options = context
                 .settings
-                .parse_options::<JsLanguage>(context.path, &file_source);
+                .parse_options_by_query::<JsLanguage>(&file_source);
             parse_js_with_offset_and_cache(code, offset, js_source, options, context.cache).into()
         }
         DocumentFileSource::Json(_) => {
             let options = context
                 .settings
-                .parse_options::<JsonLanguage>(context.path, &file_source);
+                .parse_options_by_query::<JsonLanguage>(&file_source);
             parse_json_with_offset_and_cache(code, offset, context.cache, options).into()
         }
         #[cfg(feature = "lang_css")]
         DocumentFileSource::Css(css_source) => {
             let options = context
                 .settings
-                .parse_options::<CssLanguage>(context.path, &file_source);
+                .parse_options_by_query::<CssLanguage>(&file_source);
             parse_css_with_offset_and_cache(code, css_source, offset, context.cache, options, &[])
                 .into()
         }
@@ -304,7 +298,7 @@ fn parse_code(
         DocumentFileSource::Html(_) => {
             let options = context
                 .settings
-                .parse_options::<HtmlLanguage>(context.path, &file_source);
+                .parse_options_by_query::<HtmlLanguage>(&file_source);
             parse_html_with_offset_and_cache(code, offset, context.cache, options).into()
         }
         #[cfg(feature = "lang_grit")]
@@ -314,7 +308,7 @@ fn parse_code(
         DocumentFileSource::Markdown(_) => {
             let options = context
                 .settings
-                .parse_options::<MarkdownLanguage>(context.path, &file_source);
+                .parse_options_by_query::<MarkdownLanguage>(&file_source);
             parse_markdown_with_offset_and_cache(code, offset, context.cache, options).into()
         }
         #[cfg(feature = "lang_yaml")]

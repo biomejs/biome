@@ -20,8 +20,7 @@ pub(super) fn snippet_analyzers<'a>(
         .for_analysis(
             &params.parsed_source,
             params.language,
-            params.settings.as_ref(),
-            params.path.as_path(),
+            params.analyze_embeds,
             &params.workspace_db,
         )
         .collect();

@@ -15,7 +15,7 @@ use biome_html_syntax::{
         self, AUDIO_KW, BODY_KW, HEAD_KW, HTML_KW, OBJECT_KW, OL_KW, SCRIPT_KW, SELECT_KW,
         STYLE_KW, TEMPLATE_KW, UL_KW, VIDEO_KW,
     },
-    HtmlSyntaxToken,
+    HtmlSyntaxToken, inner_string_text,
 };
 use biome_parser::{TokenSet, token_set};
 
@@ -34,6 +34,31 @@ use super::{
 fn is_verbatim_tag(tag_name: &AnyHtmlTagName) -> bool {
     matches!(tag_name.tag_name_kind(), Some(SCRIPT_KW | STYLE_KW))
         || get_css_whitespace(tag_name).preserves_content()
+}
+
+/// Returns whether the `lang` or `type` attribute of `element` names a language other than
+/// HTML, such as `lang="pug"` or `type="text/pug"`.
+fn names_another_template_language(element: &HtmlElement) -> bool {
+    let names_another_language = |attribute_name: &str, markup: &str| {
+        element
+            .find_attribute_by_name(attribute_name)
+            .and_then(|attribute| {
+                attribute
+                    .as_html_attribute()?
+                    .initializer()?
+                    .value()
+                    .ok()?
+                    .as_html_string()?
+                    .value_token()
+                    .ok()
+            })
+            .is_some_and(|token| {
+                let value = inner_string_text(&token);
+                let value = value.trim();
+                !value.is_empty() && !value.eq_ignore_ascii_case(markup)
+            })
+    };
+    names_another_language("lang", "html") || names_another_language("type", "text/html")
 }
 
 const STRUCTURAL_FALLBACK_ELEMENTS: TokenSet<HtmlSyntaxKind> =
@@ -188,7 +213,15 @@ impl FormatHtmlElement {
                 AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlEmbeddedContent(_))
             )
         });
-        let should_be_verbatim = has_embedded_content || is_verbatim_tag(&tag_name);
+        // A Svelte preprocessor replaces such a template with markup before Svelte reads the
+        // component, so its content isn't markup, and its indentation can carry meaning, as in
+        // Pug.
+        let is_preprocessed_template = is_root_element_list
+            && is_template_element
+            && f.options().file_source().is_svelte()
+            && names_another_template_language(node);
+        let should_be_verbatim =
+            has_embedded_content || is_preprocessed_template || is_verbatim_tag(&tag_name);
 
         let should_format_embedded_nodes = if f.context().should_delegate_fmt_embedded_nodes() {
             // Only delegate for supported <script> or <style> content

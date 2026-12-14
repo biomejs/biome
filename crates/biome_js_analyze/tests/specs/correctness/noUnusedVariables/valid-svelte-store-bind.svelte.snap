@@ -1,0 +1,18 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: valid-svelte-store-bind.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<script>
+import { writable } from "svelte/store";
+const count = writable(0);
+const name = writable("");
+</script>
+
+<input bind:value={$name} />
+{$count}
+
+```

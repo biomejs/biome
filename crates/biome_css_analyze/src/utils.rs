@@ -38,6 +38,19 @@ pub fn vender_prefix(prop: &str) -> &'static str {
     ""
 }
 
+/// Returns `prop` without its vendor prefix, matching the prefix case-insensitively for ASCII
+/// letters.
+pub fn strip_vendor_prefix_ignore_ascii_case(prop: &str) -> &str {
+    VENDOR_PREFIXES
+        .iter()
+        .find_map(|prefix| {
+            let head = prop.get(..prefix.len())?;
+            head.eq_ignore_ascii_case(prefix)
+                .then(|| &prop[prefix.len()..])
+        })
+        .unwrap_or(prop)
+}
+
 pub fn is_pseudo_elements(prop: &str) -> bool {
     LEVEL_ONE_AND_TWO_PSEUDO_ELEMENTS
         .binary_search(&prop)
@@ -97,26 +110,19 @@ pub fn vendor_prefixed(props: &str) -> bool {
 
 /// Check if the input string is a media feature name.
 pub fn is_media_feature_name(prop: &str) -> bool {
-    let input = prop.to_ascii_lowercase_cow();
-    let count = MEDIA_FEATURE_NAMES.binary_search(&input.as_ref());
-    if count.is_ok() {
+    if MEDIA_FEATURE_NAMES
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(prop))
+        .is_ok()
+    {
         return true;
     }
-    let mut has_vendor_prefix = false;
-    for prefix in VENDOR_PREFIXES.iter() {
-        if input.starts_with(prefix) {
-            has_vendor_prefix = true;
-            break;
-        }
-    }
-    if has_vendor_prefix {
-        for feature_name in MEDIA_FEATURE_NAMES.iter() {
-            if input.ends_with(feature_name) {
-                return true;
-            }
-        }
-    }
-    false
+    let has_vendor_prefix = strip_vendor_prefix_ignore_ascii_case(prop).len() != prop.len();
+    has_vendor_prefix
+        && MEDIA_FEATURE_NAMES.iter().any(|feature_name| {
+            prop.len() >= feature_name.len()
+                && prop.as_bytes()[prop.len() - feature_name.len()..]
+                    .eq_ignore_ascii_case(feature_name.as_bytes())
+        })
 }
 
 pub fn get_longhand_sub_properties(shorthand_property: &str) -> &'static [&'static str] {
@@ -141,10 +147,13 @@ fn is_custom_element(prop: &str) -> bool {
 
 /// Check if the input string is a known type selector.
 pub fn is_known_type_selector(prop: &str) -> bool {
-    let input = prop.to_ascii_lowercase_cow();
-    HTML_TAGS.binary_search(&input.as_ref()).is_ok()
+    HTML_TAGS
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(prop))
+        .is_ok()
         || SVG_TAGS.binary_search(&prop).is_ok()
-        || MATH_ML_TAGS.binary_search(&input.as_ref()).is_ok()
+        || MATH_ML_TAGS
+            .binary_search_by(|item| item.cmp_ignore_ascii_case(prop))
+            .is_ok()
         || is_custom_element(prop)
 }
 

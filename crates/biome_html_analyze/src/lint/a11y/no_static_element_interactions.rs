@@ -2,12 +2,14 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::element_ext::AnyHtmlTagElement;
+use biome_languages::HtmlFileSource;
 use biome_rowan::AstNode;
 use biome_rule_options::no_static_element_interactions::NoStaticElementInteractionsOptions;
 
 use crate::{
     Aria,
     a11y::{has_event_handler, is_hidden_from_screen_reader},
+    vue,
 };
 
 declare_lint_rule! {
@@ -70,6 +72,11 @@ impl Rule for NoStaticElementInteractions {
 
         // Custom components are not checked because we do not know what DOM will be used.
         if node.is_custom_component() {
+            return None;
+        }
+
+        // Vue also renders `<component>`, unknown tags, and `is="vue:..."` elements as components.
+        if ctx.source_type::<HtmlFileSource>().is_vue() && vue::is_component(node) {
             return None;
         }
 

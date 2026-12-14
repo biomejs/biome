@@ -1,0 +1,21 @@
+{
+	"name": "my-package",
+	"os": [
+		"",
+		"  ",
+		true,
+		32,
+		null,
+		{},
+		["linux"],
+		"windows",
+		"Linux",
+		"linux ",
+		"macos",
+		"win64",
+		"any",
+		"!windows",
+		"!",
+		"!!linux"
+	]
+}

@@ -560,10 +560,7 @@ declare module "./js_ast" {
  * `"multiLineComment"`.
  */
 export type TriviaKind =
-	| "newline"
-	| "whitespace"
-	| "singleLineComment"
-	| "multiLineComment";
+	"newline" | "whitespace" | "singleLineComment" | "multiLineComment";
 
 /**
  * A piece of whitespace, a line break, or a comment.

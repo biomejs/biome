@@ -5,7 +5,7 @@ use crate::workspace::{FileContent, OpenFileParams, PullDiagnosticsParams, Updat
 use crate::{LocalWorkspace, Workspace};
 use biome_analyze::RuleCategoriesBuilder;
 use biome_configuration::{Configuration, HtmlConfiguration};
-use biome_diagnostics::{Diagnostic, Severity};
+use biome_diagnostics::{Diagnostic, PrintDescription, Severity};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_parser::prelude::ParseDiagnostic;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -126,9 +126,9 @@ fn snippet_svelte_incorrect() {
     assert_diagnostics(FILE_PATH, FILE_CONTENT);
 }
 
-fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
+fn pull_all_diagnostics(file: &str, content: &str) -> Vec<biome_diagnostics::serde::Diagnostic> {
     let (workspace, project_key) = prepare_workspace(file, content);
-    let diagnostics = workspace
+    workspace
         .pull_diagnostics(PullDiagnosticsParams {
             project_key,
             path: BiomePath::new(file),
@@ -143,8 +143,11 @@ fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
             enforce_assist: false,
         })
         .unwrap()
-        .diagnostics;
+        .diagnostics
+}
 
+fn assert_diagnostic_text(file: &str, content: &str, expected: &str) {
+    let diagnostics = pull_all_diagnostics(file, content);
     assert!(
         diagnostics.iter().any(|diagnostic| {
             diagnostic
@@ -206,6 +209,109 @@ fn svelte_each_binding_diagnostic_uses_host_range() {
     const FILE_CONTENT: &str = "{#each items as item = fallback}{item}{/each}";
 
     assert_diagnostic_text(FILE_PATH, FILE_CONTENT, "=");
+}
+
+fn assert_no_syntax_errors(file: &str, content: &str) {
+    let (workspace, project_key) = prepare_workspace(file, content);
+    let diagnostics = workspace
+        .pull_diagnostics(PullDiagnosticsParams {
+            project_key,
+            path: BiomePath::new(file),
+            categories: RuleCategoriesBuilder::default().with_syntax().build(),
+            only: vec![],
+            skip: vec![],
+            enabled_rules: vec![],
+            include_code_fix: false,
+            inline_config: None,
+            max_diagnostics: None,
+            diagnostic_level: Severity::Error,
+            enforce_assist: false,
+        })
+        .unwrap()
+        .diagnostics;
+
+    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+}
+
+#[test]
+fn svelte_component_is_typescript_when_its_first_lang_is_ts() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script module lang="ts">
+export type Id = number;
+</script>
+<script>
+import type { Item } from "./item";
+let id: Id = 1;
+</script>
+{id satisfies Id}"#,
+    );
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script lang="ts"></script>
+{#snippet row(id: number)}{id}{/snippet}"#,
+    );
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script lang="ts">export type Id = number;</script>
+<script module lang="js">export const id: Id = 1;</script>"#,
+    );
+}
+
+#[test]
+fn svelte_script_in_another_language_is_not_parsed_as_typescript() {
+    assert_no_syntax_errors(
+        "/project/file.svelte",
+        r#"<script module lang="ts">export type Id = number;</script>
+<script lang="coffee">let = ;</script>"#,
+    );
+}
+
+#[test]
+fn svelte_nested_script_keeps_its_own_language() {
+    assert_diagnostic_text(
+        "/project/file.svelte",
+        r#"<script lang="ts"></script>
+<svelte:head><script>const id: number = 1;</script></svelte:head>"#,
+        ": number",
+    );
+}
+
+#[test]
+fn svelte_component_without_ts_lang_rejects_typescript() {
+    assert_diagnostic_text(
+        "/project/file.svelte",
+        "<script>\nlet id: number = 1;\n</script>{id}",
+        ": number",
+    );
+}
+
+#[test]
+fn svelte_each_expression_without_item_reports_guest_errors() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_diagnostic_text(FILE_PATH, "{#each items item}{/each}", "item");
+    assert_diagnostic_text(FILE_PATH, "{#each somethi{}}{/each}", "{");
+
+    let diagnostics =
+        pull_all_diagnostics(FILE_PATH, "{#each items.filter((item) => item.ok}{/each}");
+    assert!(
+        diagnostics.iter().any(|diagnostic| {
+            PrintDescription(diagnostic).to_string() == "expected `)` but instead the file ends"
+        }),
+        "{diagnostics:#?}"
+    );
+}
+
+#[test]
+fn svelte_await_binding_diagnostics_use_host_ranges() {
+    const FILE_PATH: &str = "/project/file.svelte";
+
+    assert_diagnostic_text(FILE_PATH, "{#await p then value = a}{/await}", "=");
+    assert_diagnostic_text(FILE_PATH, "{#await p}{:then value, index}{/await}", ",");
+    assert_diagnostic_text(FILE_PATH, "{#await p}{:catch error?}{/await}", "?");
 }
 
 #[test]

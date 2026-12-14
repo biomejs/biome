@@ -106,8 +106,10 @@ impl Rule for UseButtonType {
 
         // If no regular attribute found, check for Svelte shorthand syntax
         let Some(attribute) = type_attribute else {
-            // No regular attribute and no shorthand - missing type attribute
-            return Some(UseButtonTypeState { missing_prop: true });
+            // No regular attribute and no shorthand - missing type attribute,
+            // unless a spread attribute provides it.
+            return (!element.has_dynamic_spread())
+                .then_some(UseButtonTypeState { missing_prop: true });
         };
 
         // Check static value first (works for both HTML and Vue static bindings)

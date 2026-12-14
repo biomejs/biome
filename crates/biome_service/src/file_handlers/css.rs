@@ -23,7 +23,8 @@ use crate::workspace::{CodeAction, GetSyntaxTreeResult, PatternId, PullActionsRe
 use crate::workspace::{FixFileMode, SearchQuery};
 use biome_analyze::options::PreferredQuote;
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, Never,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerPluginSlice,
+    AnalyzerSignal, ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::css::{
     CssAllowWrongLineCommentsEnabled, CssAssistConfiguration, CssAssistEnabled,
@@ -170,35 +171,19 @@ impl ServiceLanguage for CssLanguage {
         path: &BiomePath,
         file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
-        let mut options = CssParserOptions {
-            allow_wrong_line_comments: language
-                .allow_wrong_line_comments
-                .unwrap_or_default()
-                .into(),
-            css_modules: language
-                .css_modules_enabled
-                .map(|bool| {
-                    if bool.value() {
-                        CssModulesKind::Classic
-                    } else {
-                        CssModulesKind::None
-                    }
-                })
-                .or_else(|| {
-                    file_source.to_css_file_source().map(|files_source| {
-                        if files_source.is_vue_embedded() {
-                            CssModulesKind::Vue
-                        } else {
-                            CssModulesKind::Classic
-                        }
-                    })
-                })
-                .unwrap_or_default(),
-            tailwind_directives: language.tailwind_directives.unwrap_or_default().into(),
-        };
-
+        let mut options = base_parse_options(language, file_source);
         overrides.apply_override_css_parser_options(path.as_path(), &mut options);
+        options
+    }
 
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let mut options = base_parse_options(language, file_source);
+        overrides.apply_override_css_parser_options_by_indices(override_indices, &mut options);
         options
     }
 
@@ -336,6 +321,27 @@ impl ServiceLanguage for CssLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.css.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.css.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -400,8 +406,40 @@ fn resolved_css_analyzer_options<'db>(
         .analyzer_options::<CssLanguage>(input.override_indices(db), input.file_source(db))
 }
 
+/// Returns the CSS parser options from the language settings, before overrides.
+fn base_parse_options(
+    language: &CssParserSettings,
+    file_source: &DocumentFileSource,
+) -> CssParserOptions {
+    CssParserOptions {
+        allow_wrong_line_comments: language
+            .allow_wrong_line_comments
+            .unwrap_or_default()
+            .into(),
+        css_modules: language
+            .css_modules_enabled
+            .map(|bool| {
+                if bool.value() {
+                    CssModulesKind::Classic
+                } else {
+                    CssModulesKind::None
+                }
+            })
+            .or_else(|| {
+                file_source.to_css_file_source().map(|files_source| {
+                    if files_source.is_vue_embedded() {
+                        CssModulesKind::Vue
+                    } else {
+                        CssModulesKind::Classic
+                    }
+                })
+            })
+            .unwrap_or_default(),
+        tailwind_directives: language.tailwind_directives.unwrap_or_default().into(),
+    }
+}
+
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -474,6 +512,7 @@ impl ExtensionHandler for CssFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -490,6 +529,9 @@ impl ExtensionHandler for CssFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             editors: EditorCapabilities {
                 resolve_binding: None,
@@ -547,13 +589,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -574,13 +615,12 @@ fn debug_semantic_model(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -592,14 +632,13 @@ fn format(
 }
 
 fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let printed = biome_css_formatter::format_range(options, &tree, range)?;
@@ -607,14 +646,13 @@ fn format_range(
 }
 
 fn format_on_type(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
@@ -874,8 +912,16 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-/// Applies all the safe fixes to the given syntax tree.
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+/// Fixes CSS. When `inspector` is set, the CSS is embedded in another file,
+/// whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: AnyCssRoot = params.parsed_source.tree(&params.workspace_db);
     let mut parsed_source = match &params.parsed_source {
         super::ParsedOrigin::Workspace(source) => Some(source.clone()),
@@ -918,6 +964,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let css_services = CssAnalyzerServices {
                 language_db: Some(params.workspace_db.rc_language_db()),
                 parsed_source: parsed_source.clone(),
@@ -937,12 +990,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 css_services,
                 &params.plugins,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -978,6 +1032,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let css_services = CssAnalyzerServices {
             language_db: Some(params.workspace_db.rc_language_db()),
             parsed_source: parsed_source.clone(),
@@ -997,12 +1058,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             css_services,
             &params.plugins,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -1065,12 +1127,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             project_layout: Some(params.project_layout.clone()),
         };
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             css_services,
             &params.plugins,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -1078,6 +1141,35 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &AnyCssRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    services: CssAnalyzerServices,
+    plugins: AnalyzerPluginSlice<'a>,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<CssLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            services,
+            plugins,
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(root, filter, options, services, plugins, emit_signal),
+    }
 }
 
 fn search(
