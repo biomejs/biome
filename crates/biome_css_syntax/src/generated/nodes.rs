@@ -7,7 +7,6 @@ use crate::{
     CssSyntaxElementChildren as SyntaxElementChildren,
     CssSyntaxKind::{self as SyntaxKind, *},
     CssSyntaxList as SyntaxList, CssSyntaxNode as SyntaxNode, CssSyntaxToken as SyntaxToken,
-    macros::map_syntax_node,
 };
 use biome_rowan::{
     AstNode, AstNodeList, AstNodeListIterator, AstNodeSlotMap, AstSeparatedList,
@@ -122,8 +121,8 @@ impl CssAttrFallbackValue {
     pub fn comma_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn value(&self) -> CssGenericComponentValueList {
-        support::list(&self.syntax, 1usize)
+    pub fn value(&self) -> SyntaxResult<AnyCssAttrFallbackValue> {
+        support::required_node(&self.syntax, 1usize)
     }
 }
 impl Serialize for CssAttrFallbackValue {
@@ -137,7 +136,7 @@ impl Serialize for CssAttrFallbackValue {
 #[derive(Serialize)]
 pub struct CssAttrFallbackValueFields {
     pub comma_token: SyntaxResult<SyntaxToken>,
-    pub value: CssGenericComponentValueList,
+    pub value: SyntaxResult<AnyCssAttrFallbackValue>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssAttrFunction {
@@ -715,7 +714,7 @@ impl CssColorProfileAtRuleDeclarator {
     pub fn color_profile_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<CssCustomIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleCustomName> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -730,7 +729,7 @@ impl Serialize for CssColorProfileAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssColorProfileAtRuleDeclaratorFields {
     pub color_profile_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<CssCustomIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleCustomName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssCommaSeparatedValue {
@@ -1101,7 +1100,7 @@ impl CssContainerAtRuleDeclarator {
     pub fn container_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> Option<CssCustomIdentifier> {
+    pub fn name(&self) -> Option<AnyCssContainerName> {
         support::node(&self.syntax, 1usize)
     }
     pub fn query(&self) -> SyntaxResult<AnyCssContainerQuery> {
@@ -1119,7 +1118,7 @@ impl Serialize for CssContainerAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssContainerAtRuleDeclaratorFields {
     pub container_token: SyntaxResult<SyntaxToken>,
-    pub name: Option<CssCustomIdentifier>,
+    pub name: Option<AnyCssContainerName>,
     pub query: SyntaxResult<AnyCssContainerQuery>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -1810,7 +1809,7 @@ impl CssCounterStyleAtRuleDeclarator {
     pub fn counter_style_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<CssCustomIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleCustomName> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -1825,7 +1824,7 @@ impl Serialize for CssCounterStyleAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssCounterStyleAtRuleDeclaratorFields {
     pub counter_style_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<CssCustomIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleCustomName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssCustomIdentifier {
@@ -1926,7 +1925,7 @@ impl CssCustomMediaAtRuleDeclarator {
     pub fn custom_media_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<AnyCssDashedIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleDashedName> {
         support::required_node(&self.syntax, 1usize)
     }
     pub fn queries(&self) -> SyntaxResult<AnyCssCustomMediaQuery> {
@@ -1944,7 +1943,7 @@ impl Serialize for CssCustomMediaAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssCustomMediaAtRuleDeclaratorFields {
     pub custom_media_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<AnyCssDashedIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleDashedName>,
     pub queries: SyntaxResult<AnyCssCustomMediaQuery>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -2720,7 +2719,7 @@ impl CssFontFaceAtRule {
     pub fn declarator(&self) -> SyntaxResult<CssFontFaceAtRuleDeclarator> {
         support::required_node(&self.syntax, 0usize)
     }
-    pub fn block(&self) -> SyntaxResult<AnyCssDeclarationBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssDeclarationOrStatementBlock> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -2735,7 +2734,7 @@ impl Serialize for CssFontFaceAtRule {
 #[derive(Serialize)]
 pub struct CssFontFaceAtRuleFields {
     pub declarator: SyntaxResult<CssFontFaceAtRuleDeclarator>,
-    pub block: SyntaxResult<AnyCssDeclarationBlock>,
+    pub block: SyntaxResult<AnyCssDeclarationOrStatementBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssFontFaceAtRuleDeclarator {
@@ -3005,7 +3004,7 @@ impl CssFontPaletteValuesAtRuleDeclarator {
     pub fn font_palette_values_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<CssDashedIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleDashedName> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -3020,7 +3019,7 @@ impl Serialize for CssFontPaletteValuesAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssFontPaletteValuesAtRuleDeclaratorFields {
     pub font_palette_values_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<CssDashedIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleDashedName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssFunction {
@@ -3439,8 +3438,8 @@ impl CssIfBranch {
     pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 1usize)
     }
-    pub fn value(&self) -> CssGenericComponentValueList {
-        support::list(&self.syntax, 2usize)
+    pub fn value(&self) -> SyntaxResult<AnyCssIfBranchValue> {
+        support::required_node(&self.syntax, 2usize)
     }
 }
 impl Serialize for CssIfBranch {
@@ -3455,7 +3454,7 @@ impl Serialize for CssIfBranch {
 pub struct CssIfBranchFields {
     pub condition: SyntaxResult<AnyCssIfCondition>,
     pub colon_token: SyntaxResult<SyntaxToken>,
-    pub value: CssGenericComponentValueList,
+    pub value: SyntaxResult<AnyCssIfBranchValue>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssIfFunction {
@@ -4270,7 +4269,7 @@ impl CssKeyframesItem {
     pub fn selectors(&self) -> CssKeyframesSelectorList {
         support::list(&self.syntax, 0usize)
     }
-    pub fn block(&self) -> SyntaxResult<AnyCssDeclarationBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssDeclarationOrStatementBlock> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -4285,7 +4284,7 @@ impl Serialize for CssKeyframesItem {
 #[derive(Serialize)]
 pub struct CssKeyframesItemFields {
     pub selectors: CssKeyframesSelectorList,
-    pub block: SyntaxResult<AnyCssDeclarationBlock>,
+    pub block: SyntaxResult<AnyCssDeclarationOrStatementBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssKeyframesPercentageSelector {
@@ -5315,7 +5314,7 @@ impl CssNamespaceAtRule {
     pub fn namespace_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn prefix(&self) -> Option<CssIdentifier> {
+    pub fn prefix(&self) -> Option<AnyCssNamespacePrefixName> {
         support::node(&self.syntax, 1usize)
     }
     pub fn url(&self) -> SyntaxResult<AnyCssNamespaceUrl> {
@@ -5336,7 +5335,7 @@ impl Serialize for CssNamespaceAtRule {
 #[derive(Serialize)]
 pub struct CssNamespaceAtRuleFields {
     pub namespace_token: SyntaxResult<SyntaxToken>,
-    pub prefix: Option<CssIdentifier>,
+    pub prefix: Option<AnyCssNamespacePrefixName>,
     pub url: SyntaxResult<AnyCssNamespaceUrl>,
     pub semicolon_token: SyntaxResult<SyntaxToken>,
 }
@@ -5635,7 +5634,7 @@ impl CssPageSelector {
             pseudos: self.pseudos(),
         }
     }
-    pub fn ty(&self) -> Option<CssCustomIdentifier> {
+    pub fn ty(&self) -> Option<AnyCssAtRuleCustomName> {
         support::node(&self.syntax, 0usize)
     }
     pub fn pseudos(&self) -> CssPageSelectorPseudoList {
@@ -5652,7 +5651,7 @@ impl Serialize for CssPageSelector {
 }
 #[derive(Serialize)]
 pub struct CssPageSelectorFields {
-    pub ty: Option<CssCustomIdentifier>,
+    pub ty: Option<AnyCssAtRuleCustomName>,
     pub pseudos: CssPageSelectorPseudoList,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -5678,7 +5677,7 @@ impl CssPageSelectorPseudo {
     pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn selector(&self) -> SyntaxResult<CssIdentifier> {
+    pub fn selector(&self) -> SyntaxResult<AnyCssSelectorIdentifier> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -5693,7 +5692,7 @@ impl Serialize for CssPageSelectorPseudo {
 #[derive(Serialize)]
 pub struct CssPageSelectorPseudoFields {
     pub colon_token: SyntaxResult<SyntaxToken>,
-    pub selector: SyntaxResult<CssIdentifier>,
+    pub selector: SyntaxResult<AnyCssSelectorIdentifier>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssParenthesizedExpression {
@@ -5843,7 +5842,7 @@ impl CssPositionTryAtRuleDeclarator {
     pub fn position_try_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<CssDashedIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleDashedName> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -5858,7 +5857,7 @@ impl Serialize for CssPositionTryAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssPositionTryAtRuleDeclaratorFields {
     pub position_try_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<CssDashedIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleDashedName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssPropertyAtRule {
@@ -5923,7 +5922,7 @@ impl CssPropertyAtRuleDeclarator {
     pub fn property_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<CssDashedIdentifier> {
+    pub fn name(&self) -> SyntaxResult<AnyCssAtRuleDashedName> {
         support::required_node(&self.syntax, 1usize)
     }
 }
@@ -5938,7 +5937,7 @@ impl Serialize for CssPropertyAtRuleDeclarator {
 #[derive(Serialize)]
 pub struct CssPropertyAtRuleDeclaratorFields {
     pub property_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<CssDashedIdentifier>,
+    pub name: SyntaxResult<AnyCssAtRuleDashedName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CssPseudoClassFunctionCompoundSelector {
@@ -9624,26 +9623,18 @@ impl ScssAtRootQuery {
     pub fn as_fields(&self) -> ScssAtRootQueryFields {
         ScssAtRootQueryFields {
             l_paren_token: self.l_paren_token(),
-            modifier: self.modifier(),
-            colon_token: self.colon_token(),
-            queries: self.queries(),
+            query: self.query(),
             r_paren_token: self.r_paren_token(),
         }
     }
     pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn modifier(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 1usize)
-    }
-    pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 2usize)
-    }
-    pub fn queries(&self) -> ScssAtRootQueryList {
-        support::list(&self.syntax, 3usize)
+    pub fn query(&self) -> SyntaxResult<AnyScssAtRootQuery> {
+        support::required_node(&self.syntax, 1usize)
     }
     pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 4usize)
+        support::required_token(&self.syntax, 2usize)
     }
 }
 impl Serialize for ScssAtRootQuery {
@@ -9657,10 +9648,53 @@ impl Serialize for ScssAtRootQuery {
 #[derive(Serialize)]
 pub struct ScssAtRootQueryFields {
     pub l_paren_token: SyntaxResult<SyntaxToken>,
-    pub modifier: SyntaxResult<SyntaxToken>,
-    pub colon_token: SyntaxResult<SyntaxToken>,
-    pub queries: ScssAtRootQueryList,
+    pub query: SyntaxResult<AnyScssAtRootQuery>,
     pub r_paren_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssAtRootQueryClause {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssAtRootQueryClause {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssAtRootQueryClauseFields {
+        ScssAtRootQueryClauseFields {
+            modifier: self.modifier(),
+            colon_token: self.colon_token(),
+            rules: self.rules(),
+        }
+    }
+    pub fn modifier(&self) -> SyntaxResult<ScssExpression> {
+        support::required_node(&self.syntax, 0usize)
+    }
+    pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn rules(&self) -> SyntaxResult<ScssExpression> {
+        support::required_node(&self.syntax, 2usize)
+    }
+}
+impl Serialize for ScssAtRootQueryClause {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssAtRootQueryClauseFields {
+    pub modifier: SyntaxResult<ScssExpression>,
+    pub colon_token: SyntaxResult<SyntaxToken>,
+    pub rules: SyntaxResult<ScssExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssAtRootSelector {
@@ -9681,8 +9715,8 @@ impl ScssAtRootSelector {
             selector: self.selector(),
         }
     }
-    pub fn selector(&self) -> CssSelectorList {
-        support::list(&self.syntax, 0usize)
+    pub fn selector(&self) -> SyntaxResult<AnyScssAtRootSelectorList> {
+        support::required_node(&self.syntax, 0usize)
     }
 }
 impl Serialize for ScssAtRootSelector {
@@ -9695,7 +9729,7 @@ impl Serialize for ScssAtRootSelector {
 }
 #[derive(Serialize)]
 pub struct ScssAtRootSelectorFields {
-    pub selector: CssSelectorList,
+    pub selector: SyntaxResult<AnyScssAtRootSelectorList>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssBinaryExpression {
@@ -9741,6 +9775,41 @@ pub struct ScssBinaryExpressionFields {
     pub left: SyntaxResult<AnyScssExpression>,
     pub operator: SyntaxResult<SyntaxToken>,
     pub right: SyntaxResult<AnyScssExpression>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssContainerInterpolatedQuery {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssContainerInterpolatedQuery {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssContainerInterpolatedQueryFields {
+        ScssContainerInterpolatedQueryFields {
+            query: self.query(),
+        }
+    }
+    pub fn query(&self) -> SyntaxResult<ScssInterpolation> {
+        support::required_node(&self.syntax, 0usize)
+    }
+}
+impl Serialize for ScssContainerInterpolatedQuery {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssContainerInterpolatedQueryFields {
+    pub query: SyntaxResult<ScssInterpolation>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssContentAtRule {
@@ -9859,7 +9928,7 @@ impl ScssEachAtRule {
     pub fn header(&self) -> SyntaxResult<ScssEachHeader> {
         support::required_node(&self.syntax, 1usize)
     }
-    pub fn block(&self) -> SyntaxResult<CssDeclarationOrRuleBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssControlBlock> {
         support::required_node(&self.syntax, 2usize)
     }
 }
@@ -9875,7 +9944,7 @@ impl Serialize for ScssEachAtRule {
 pub struct ScssEachAtRuleFields {
     pub each_token: SyntaxResult<SyntaxToken>,
     pub header: SyntaxResult<ScssEachHeader>,
-    pub block: SyntaxResult<CssDeclarationOrRuleBlock>,
+    pub block: SyntaxResult<AnyCssControlBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssEachHeader {
@@ -10180,7 +10249,7 @@ impl ScssForAtRule {
     pub fn upper_bound(&self) -> SyntaxResult<ScssExpression> {
         support::required_node(&self.syntax, 5usize)
     }
-    pub fn block(&self) -> SyntaxResult<CssDeclarationOrRuleBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssControlBlock> {
         support::required_node(&self.syntax, 6usize)
     }
 }
@@ -10200,7 +10269,7 @@ pub struct ScssForAtRuleFields {
     pub lower_bound: SyntaxResult<ScssExpression>,
     pub operator: SyntaxResult<SyntaxToken>,
     pub upper_bound: SyntaxResult<ScssExpression>,
-    pub block: SyntaxResult<CssDeclarationOrRuleBlock>,
+    pub block: SyntaxResult<AnyCssControlBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssForwardAsClause {
@@ -10358,6 +10427,46 @@ pub struct ScssFunctionAtRuleFields {
     pub block: SyntaxResult<CssDeclarationOrRuleBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssHashValue {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssHashValue {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssHashValueFields {
+        ScssHashValueFields {
+            hash_token: self.hash_token(),
+            value_token: self.value_token(),
+        }
+    }
+    pub fn hash_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn value_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+}
+impl Serialize for ScssHashValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssHashValueFields {
+    pub hash_token: SyntaxResult<SyntaxToken>,
+    pub value_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssHideClause {
     pub(crate) syntax: SyntaxNode,
 }
@@ -10425,7 +10534,7 @@ impl ScssIfAtRule {
     pub fn condition(&self) -> SyntaxResult<ScssExpression> {
         support::required_node(&self.syntax, 1usize)
     }
-    pub fn block(&self) -> SyntaxResult<CssDeclarationOrRuleBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssControlBlock> {
         support::required_node(&self.syntax, 2usize)
     }
     pub fn else_clause(&self) -> Option<ScssElseClause> {
@@ -10444,7 +10553,7 @@ impl Serialize for ScssIfAtRule {
 pub struct ScssIfAtRuleFields {
     pub if_token: SyntaxResult<SyntaxToken>,
     pub condition: SyntaxResult<ScssExpression>,
-    pub block: SyntaxResult<CssDeclarationOrRuleBlock>,
+    pub block: SyntaxResult<AnyCssControlBlock>,
     pub else_clause: Option<ScssElseClause>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -11439,6 +11548,56 @@ pub struct ScssKeywordArgumentFields {
     pub value: SyntaxResult<AnyScssExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssLegacyIfFunction {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssLegacyIfFunction {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssLegacyIfFunctionFields {
+        ScssLegacyIfFunctionFields {
+            if_token: self.if_token(),
+            l_paren_token: self.l_paren_token(),
+            items: self.items(),
+            r_paren_token: self.r_paren_token(),
+        }
+    }
+    pub fn if_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn items(&self) -> CssParameterList {
+        support::list(&self.syntax, 2usize)
+    }
+    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 3usize)
+    }
+}
+impl Serialize for ScssLegacyIfFunction {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssLegacyIfFunctionFields {
+    pub if_token: SyntaxResult<SyntaxToken>,
+    pub l_paren_token: SyntaxResult<SyntaxToken>,
+    pub items: CssParameterList,
+    pub r_paren_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssListExpression {
     pub(crate) syntax: SyntaxNode,
 }
@@ -12284,6 +12443,41 @@ pub struct ScssPartialCombinatorSelectorFields {
     pub combinator: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssPercentValue {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssPercentValue {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssPercentValueFields {
+        ScssPercentValueFields {
+            percent_token: self.percent_token(),
+        }
+    }
+    pub fn percent_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+}
+impl Serialize for ScssPercentValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssPercentValueFields {
+    pub percent_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssPlaceholderSelector {
     pub(crate) syntax: SyntaxNode,
 }
@@ -12492,6 +12686,101 @@ impl Serialize for ScssStringText {
 #[derive(Serialize)]
 pub struct ScssStringTextFields {
     pub value_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssSupportsDeclaration {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssSupportsDeclaration {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssSupportsDeclarationFields {
+        ScssSupportsDeclarationFields {
+            name: self.name(),
+            colon_token: self.colon_token(),
+            value: self.value(),
+            important: self.important(),
+        }
+    }
+    pub fn name(&self) -> SyntaxResult<AnyScssSupportsDeclarationName> {
+        support::required_node(&self.syntax, 0usize)
+    }
+    pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn value(&self) -> SyntaxResult<AnyCssGenericPropertyValueOrExpression> {
+        support::required_node(&self.syntax, 2usize)
+    }
+    pub fn important(&self) -> Option<CssDeclarationImportant> {
+        support::node(&self.syntax, 3usize)
+    }
+}
+impl Serialize for ScssSupportsDeclaration {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssSupportsDeclarationFields {
+    pub name: SyntaxResult<AnyScssSupportsDeclarationName>,
+    pub colon_token: SyntaxResult<SyntaxToken>,
+    pub value: SyntaxResult<AnyCssGenericPropertyValueOrExpression>,
+    pub important: Option<CssDeclarationImportant>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ScssSupportsFeatureDeclaration {
+    pub(crate) syntax: SyntaxNode,
+}
+impl ScssSupportsFeatureDeclaration {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> ScssSupportsFeatureDeclarationFields {
+        ScssSupportsFeatureDeclarationFields {
+            l_paren_token: self.l_paren_token(),
+            declaration: self.declaration(),
+            r_paren_token: self.r_paren_token(),
+        }
+    }
+    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn declaration(&self) -> SyntaxResult<ScssSupportsDeclaration> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for ScssSupportsFeatureDeclaration {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct ScssSupportsFeatureDeclarationFields {
+    pub l_paren_token: SyntaxResult<SyntaxToken>,
+    pub declaration: SyntaxResult<ScssSupportsDeclaration>,
+    pub r_paren_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssSupportsInterpolatedCondition {
@@ -12940,7 +13229,7 @@ impl ScssWhileAtRule {
     pub fn condition(&self) -> SyntaxResult<ScssExpression> {
         support::required_node(&self.syntax, 1usize)
     }
-    pub fn block(&self) -> SyntaxResult<CssDeclarationOrRuleBlock> {
+    pub fn block(&self) -> SyntaxResult<AnyCssControlBlock> {
         support::required_node(&self.syntax, 2usize)
     }
 }
@@ -12956,7 +13245,7 @@ impl Serialize for ScssWhileAtRule {
 pub struct ScssWhileAtRuleFields {
     pub while_token: SyntaxResult<SyntaxToken>,
     pub condition: SyntaxResult<ScssExpression>,
-    pub block: SyntaxResult<CssDeclarationOrRuleBlock>,
+    pub block: SyntaxResult<AnyCssControlBlock>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ScssWithClause {
@@ -13480,15 +13769,15 @@ impl TwThemeAtRule {
     pub fn as_fields(&self) -> TwThemeAtRuleFields {
         TwThemeAtRuleFields {
             theme_token: self.theme_token(),
-            name: self.name(),
+            options: self.options(),
             block: self.block(),
         }
     }
     pub fn theme_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> Option<CssIdentifier> {
-        support::node(&self.syntax, 1usize)
+    pub fn options(&self) -> TwThemeOptionList {
+        support::list(&self.syntax, 1usize)
     }
     pub fn block(&self) -> SyntaxResult<AnyCssDeclarationOrRuleBlock> {
         support::required_node(&self.syntax, 2usize)
@@ -13505,8 +13794,58 @@ impl Serialize for TwThemeAtRule {
 #[derive(Serialize)]
 pub struct TwThemeAtRuleFields {
     pub theme_token: SyntaxResult<SyntaxToken>,
-    pub name: Option<CssIdentifier>,
+    pub options: TwThemeOptionList,
     pub block: SyntaxResult<AnyCssDeclarationOrRuleBlock>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct TwThemePrefixOption {
+    pub(crate) syntax: SyntaxNode,
+}
+impl TwThemePrefixOption {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> TwThemePrefixOptionFields {
+        TwThemePrefixOptionFields {
+            prefix_token: self.prefix_token(),
+            l_paren_token: self.l_paren_token(),
+            name: self.name(),
+            r_paren_token: self.r_paren_token(),
+        }
+    }
+    pub fn prefix_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn name(&self) -> SyntaxResult<CssIdentifier> {
+        support::required_node(&self.syntax, 2usize)
+    }
+    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 3usize)
+    }
+}
+impl Serialize for TwThemePrefixOption {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct TwThemePrefixOptionFields {
+    pub prefix_token: SyntaxResult<SyntaxToken>,
+    pub l_paren_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<CssIdentifier>,
+    pub r_paren_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct TwUtilityAtRule {
@@ -14020,6 +14359,67 @@ impl AnyCssAtRule {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssAtRuleCustomName {
+    CssBogusCustomIdentifier(CssBogusCustomIdentifier),
+    CssCustomIdentifier(CssCustomIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+}
+impl AnyCssAtRuleCustomName {
+    pub fn as_css_bogus_custom_identifier(&self) -> Option<&CssBogusCustomIdentifier> {
+        match &self {
+            Self::CssBogusCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_custom_identifier(&self) -> Option<&CssCustomIdentifier> {
+        match &self {
+            Self::CssCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssAtRuleDashedName {
+    CssBogusCustomIdentifier(CssBogusCustomIdentifier),
+    CssDashedIdentifier(CssDashedIdentifier),
+    ScssInterpolatedDashedIdentifier(ScssInterpolatedDashedIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+}
+impl AnyCssAtRuleDashedName {
+    pub fn as_css_bogus_custom_identifier(&self) -> Option<&CssBogusCustomIdentifier> {
+        match &self {
+            Self::CssBogusCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_dashed_identifier(&self) -> Option<&CssDashedIdentifier> {
+        match &self {
+            Self::CssDashedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_dashed_identifier(
+        &self,
+    ) -> Option<&ScssInterpolatedDashedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedDashedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssAtRuleDeclarator {
     CssColorProfileAtRuleDeclarator(CssColorProfileAtRuleDeclarator),
     CssContainerAtRuleDeclarator(CssContainerAtRuleDeclarator),
@@ -14128,9 +14528,30 @@ impl AnyCssAtRuleDeclarator {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssAttrFallbackValue {
+    CssGenericComponentValueList(CssGenericComponentValueList),
+    ScssExpression(ScssExpression),
+}
+impl AnyCssAttrFallbackValue {
+    pub fn as_css_generic_component_value_list(&self) -> Option<&CssGenericComponentValueList> {
+        match &self {
+            Self::CssGenericComponentValueList(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_expression(&self) -> Option<&ScssExpression> {
+        match &self {
+            Self::ScssExpression(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssAttrName {
     CssBogusAttrName(CssBogusAttrName),
     CssIdentifier(CssIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+    ScssVariable(ScssVariable),
 }
 impl AnyCssAttrName {
     pub fn as_css_bogus_attr_name(&self) -> Option<&CssBogusAttrName> {
@@ -14145,18 +14566,40 @@ impl AnyCssAttrName {
             _ => None,
         }
     }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_variable(&self) -> Option<&ScssVariable> {
+        match &self {
+            Self::ScssVariable(item) => Some(item),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssAttrType {
     AnyCssAttrUnit(AnyCssAttrUnit),
+    CssBogusPropertyValue(CssBogusPropertyValue),
     CssNumberDeclarator(CssNumberDeclarator),
     CssRawStringDeclarator(CssRawStringDeclarator),
     CssTypeFunction(CssTypeFunction),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+    ScssNamespacedVariable(ScssNamespacedVariable),
+    ScssVariable(ScssVariable),
 }
 impl AnyCssAttrType {
     pub fn as_any_css_attr_unit(&self) -> Option<&AnyCssAttrUnit> {
         match &self {
             Self::AnyCssAttrUnit(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_bogus_property_value(&self) -> Option<&CssBogusPropertyValue> {
+        match &self {
+            Self::CssBogusPropertyValue(item) => Some(item),
             _ => None,
         }
     }
@@ -14175,6 +14618,24 @@ impl AnyCssAttrType {
     pub fn as_css_type_function(&self) -> Option<&CssTypeFunction> {
         match &self {
             Self::CssTypeFunction(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_namespaced_variable(&self) -> Option<&ScssNamespacedVariable> {
+        match &self {
+            Self::ScssNamespacedVariable(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_variable(&self) -> Option<&ScssVariable> {
+        match &self {
+            Self::ScssVariable(item) => Some(item),
             _ => None,
         }
     }
@@ -14379,6 +14840,25 @@ impl AnyCssContainerAndCombinableQuery {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssContainerName {
+    CssCustomIdentifier(CssCustomIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+}
+impl AnyCssContainerName {
+    pub fn as_css_custom_identifier(&self) -> Option<&CssCustomIdentifier> {
+        match &self {
+            Self::CssCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssContainerOrCombinableQuery {
     AnyCssContainerQueryInParens(AnyCssContainerQueryInParens),
     CssContainerOrQuery(CssContainerOrQuery),
@@ -14437,6 +14917,7 @@ pub enum AnyCssContainerQueryInParens {
     CssContainerScrollStateQueryInParens(CssContainerScrollStateQueryInParens),
     CssContainerSizeFeatureInParens(CssContainerSizeFeatureInParens),
     CssContainerStyleQueryInParens(CssContainerStyleQueryInParens),
+    ScssContainerInterpolatedQuery(ScssContainerInterpolatedQuery),
 }
 impl AnyCssContainerQueryInParens {
     pub fn as_any_css_value(&self) -> Option<&AnyCssValue> {
@@ -14472,6 +14953,12 @@ impl AnyCssContainerQueryInParens {
     ) -> Option<&CssContainerStyleQueryInParens> {
         match &self {
             Self::CssContainerStyleQueryInParens(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_container_interpolated_query(&self) -> Option<&ScssContainerInterpolatedQuery> {
+        match &self {
+            Self::ScssContainerInterpolatedQuery(item) => Some(item),
             _ => None,
         }
     }
@@ -14689,6 +15176,25 @@ impl AnyCssContainerStyleQuery {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssControlBlock {
+    CssDeclarationOrRuleBlock(CssDeclarationOrRuleBlock),
+    CssKeyframesBlock(CssKeyframesBlock),
+}
+impl AnyCssControlBlock {
+    pub fn as_css_declaration_or_rule_block(&self) -> Option<&CssDeclarationOrRuleBlock> {
+        match &self {
+            Self::CssDeclarationOrRuleBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_keyframes_block(&self) -> Option<&CssKeyframesBlock> {
+        match &self {
+            Self::CssKeyframesBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssCustomIdentifier {
     CssBogusCustomIdentifier(CssBogusCustomIdentifier),
     CssCustomIdentifier(CssCustomIdentifier),
@@ -14735,8 +15241,10 @@ pub enum AnyCssCustomPropertyComponent {
     CssCustomPropertyDelimiter(CssCustomPropertyDelimiter),
     CssCustomPropertyFunction(CssCustomPropertyFunction),
     CssCustomPropertyParenthesizedBlock(CssCustomPropertyParenthesizedBlock),
+    CssIfFunction(CssIfFunction),
     CssNumber(CssNumber),
     CssString(CssString),
+    CssUrlFunction(CssUrlFunction),
     ScssInterpolatedString(ScssInterpolatedString),
     ScssInterpolation(ScssInterpolation),
 }
@@ -14787,6 +15295,12 @@ impl AnyCssCustomPropertyComponent {
             _ => None,
         }
     }
+    pub fn as_css_if_function(&self) -> Option<&CssIfFunction> {
+        match &self {
+            Self::CssIfFunction(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_css_number(&self) -> Option<&CssNumber> {
         match &self {
             Self::CssNumber(item) => Some(item),
@@ -14796,6 +15310,12 @@ impl AnyCssCustomPropertyComponent {
     pub fn as_css_string(&self) -> Option<&CssString> {
         match &self {
             Self::CssString(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_url_function(&self) -> Option<&CssUrlFunction> {
+        match &self {
+            Self::CssUrlFunction(item) => Some(item),
             _ => None,
         }
     }
@@ -14896,6 +15416,7 @@ impl AnyCssDeclarationBlock {
 pub enum AnyCssDeclarationName {
     AnyCssDashedIdentifier(AnyCssDashedIdentifier),
     CssIdentifier(CssIdentifier),
+    CssMetavariable(CssMetavariable),
     ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
     TwValueThemeReference(TwValueThemeReference),
 }
@@ -14909,6 +15430,12 @@ impl AnyCssDeclarationName {
     pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
         match &self {
             Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_metavariable(&self) -> Option<&CssMetavariable> {
+        match &self {
+            Self::CssMetavariable(item) => Some(item),
             _ => None,
         }
     }
@@ -14990,6 +15517,7 @@ pub enum AnyCssDeclarationOrRule {
     CssBogus(CssBogus),
     CssDeclarationWithSemicolon(CssDeclarationWithSemicolon),
     CssEmptyDeclaration(CssEmptyDeclaration),
+    CssKeyframesItem(CssKeyframesItem),
     CssMetavariable(CssMetavariable),
     ScssNestingDeclaration(ScssNestingDeclaration),
     ScssVariableDeclaration(ScssVariableDeclaration),
@@ -15016,6 +15544,12 @@ impl AnyCssDeclarationOrRule {
     pub fn as_css_empty_declaration(&self) -> Option<&CssEmptyDeclaration> {
         match &self {
             Self::CssEmptyDeclaration(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_keyframes_item(&self) -> Option<&CssKeyframesItem> {
+        match &self {
+            Self::CssKeyframesItem(item) => Some(item),
             _ => None,
         }
     }
@@ -15053,6 +15587,32 @@ impl AnyCssDeclarationOrRuleBlock {
     pub fn as_css_declaration_or_rule_block(&self) -> Option<&CssDeclarationOrRuleBlock> {
         match &self {
             Self::CssDeclarationOrRuleBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssDeclarationOrStatementBlock {
+    CssBogusBlock(CssBogusBlock),
+    CssDeclarationBlock(CssDeclarationBlock),
+    CssDeclarationOrAtRuleBlock(CssDeclarationOrAtRuleBlock),
+}
+impl AnyCssDeclarationOrStatementBlock {
+    pub fn as_css_bogus_block(&self) -> Option<&CssBogusBlock> {
+        match &self {
+            Self::CssBogusBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_declaration_block(&self) -> Option<&CssDeclarationBlock> {
+        match &self {
+            Self::CssDeclarationBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_declaration_or_at_rule_block(&self) -> Option<&CssDeclarationOrAtRuleBlock> {
+        match &self {
+            Self::CssDeclarationOrAtRuleBlock(item) => Some(item),
             _ => None,
         }
     }
@@ -15163,6 +15723,7 @@ pub enum AnyCssFontFamilyName {
     CssBogusFontFamilyName(CssBogusFontFamilyName),
     CssFontFamilyName(CssFontFamilyName),
     CssString(CssString),
+    ScssInterpolatedString(ScssInterpolatedString),
 }
 impl AnyCssFontFamilyName {
     pub fn as_css_bogus_font_family_name(&self) -> Option<&CssBogusFontFamilyName> {
@@ -15180,6 +15741,12 @@ impl AnyCssFontFamilyName {
     pub fn as_css_string(&self) -> Option<&CssString> {
         match &self {
             Self::CssString(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_string(&self) -> Option<&ScssInterpolatedString> {
+        match &self {
+            Self::ScssInterpolatedString(item) => Some(item),
             _ => None,
         }
     }
@@ -15206,12 +15773,19 @@ impl AnyCssFontFeatureValuesBlock {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssFontFeatureValuesItem {
     CssBogusFontFeatureValuesItem(CssBogusFontFeatureValuesItem),
+    CssEmptyDeclaration(CssEmptyDeclaration),
     CssFontFeatureValuesItem(CssFontFeatureValuesItem),
 }
 impl AnyCssFontFeatureValuesItem {
     pub fn as_css_bogus_font_feature_values_item(&self) -> Option<&CssBogusFontFeatureValuesItem> {
         match &self {
             Self::CssBogusFontFeatureValuesItem(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_empty_declaration(&self) -> Option<&CssEmptyDeclaration> {
+        match &self {
+            Self::CssEmptyDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -15228,6 +15802,7 @@ pub enum AnyCssFunction {
     CssFunction(CssFunction),
     CssIfFunction(CssIfFunction),
     CssUrlFunction(CssUrlFunction),
+    ScssLegacyIfFunction(ScssLegacyIfFunction),
 }
 impl AnyCssFunction {
     pub fn as_css_attr_function(&self) -> Option<&CssAttrFunction> {
@@ -15251,6 +15826,12 @@ impl AnyCssFunction {
     pub fn as_css_url_function(&self) -> Option<&CssUrlFunction> {
         match &self {
             Self::CssUrlFunction(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_legacy_if_function(&self) -> Option<&ScssLegacyIfFunction> {
+        match &self {
+            Self::ScssLegacyIfFunction(item) => Some(item),
             _ => None,
         }
     }
@@ -15367,6 +15948,32 @@ impl AnyCssIfBranch {
     pub fn as_css_if_branch(&self) -> Option<&CssIfBranch> {
         match &self {
             Self::CssIfBranch(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssIfBranchValue {
+    CssCustomPropertyValue(CssCustomPropertyValue),
+    CssGenericComponentValueList(CssGenericComponentValueList),
+    ScssExpression(ScssExpression),
+}
+impl AnyCssIfBranchValue {
+    pub fn as_css_custom_property_value(&self) -> Option<&CssCustomPropertyValue> {
+        match &self {
+            Self::CssCustomPropertyValue(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_generic_component_value_list(&self) -> Option<&CssGenericComponentValueList> {
+        match &self {
+            Self::CssGenericComponentValueList(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_expression(&self) -> Option<&ScssExpression> {
+        match &self {
+            Self::ScssExpression(item) => Some(item),
             _ => None,
         }
     }
@@ -15528,6 +16135,7 @@ impl AnyCssIfTestBooleanExpr {
 pub enum AnyCssIfTestBooleanExprGroup {
     AnyCssIfTest(AnyCssIfTest),
     CssIfTestBooleanExprInParens(CssIfTestBooleanExprInParens),
+    ScssInterpolation(ScssInterpolation),
 }
 impl AnyCssIfTestBooleanExprGroup {
     pub fn as_any_css_if_test(&self) -> Option<&AnyCssIfTest> {
@@ -15539,6 +16147,12 @@ impl AnyCssIfTestBooleanExprGroup {
     pub fn as_css_if_test_boolean_expr_in_parens(&self) -> Option<&CssIfTestBooleanExprInParens> {
         match &self {
             Self::CssIfTestBooleanExprInParens(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolation(&self) -> Option<&ScssInterpolation> {
+        match &self {
+            Self::ScssInterpolation(item) => Some(item),
             _ => None,
         }
     }
@@ -15585,6 +16199,7 @@ impl AnyCssImportLayer {
 pub enum AnyCssImportSupportsCondition {
     AnyCssSupportsCondition(AnyCssSupportsCondition),
     CssDeclaration(CssDeclaration),
+    ScssSupportsDeclaration(ScssSupportsDeclaration),
 }
 impl AnyCssImportSupportsCondition {
     pub fn as_any_css_supports_condition(&self) -> Option<&AnyCssSupportsCondition> {
@@ -15596,6 +16211,12 @@ impl AnyCssImportSupportsCondition {
     pub fn as_css_declaration(&self) -> Option<&CssDeclaration> {
         match &self {
             Self::CssDeclaration(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_supports_declaration(&self) -> Option<&ScssSupportsDeclaration> {
+        match &self {
+            Self::ScssSupportsDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -15666,14 +16287,28 @@ impl AnyCssKeyframesIdentifier {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssKeyframesItem {
+    CssAtRule(CssAtRule),
     CssBogusKeyframesItem(CssBogusKeyframesItem),
+    CssEmptyDeclaration(CssEmptyDeclaration),
     CssKeyframesItem(CssKeyframesItem),
     ScssKeyframesVariableDeclaration(ScssKeyframesVariableDeclaration),
 }
 impl AnyCssKeyframesItem {
+    pub fn as_css_at_rule(&self) -> Option<&CssAtRule> {
+        match &self {
+            Self::CssAtRule(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_css_bogus_keyframes_item(&self) -> Option<&CssBogusKeyframesItem> {
         match &self {
             Self::CssBogusKeyframesItem(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_empty_declaration(&self) -> Option<&CssEmptyDeclaration> {
+        match &self {
+            Self::CssEmptyDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -15806,6 +16441,25 @@ impl AnyCssLayer {
     pub fn as_css_layer_reference(&self) -> Option<&CssLayerReference> {
         match &self {
             Self::CssLayerReference(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssLayerName {
+    CssIdentifier(CssIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+}
+impl AnyCssLayerName {
+    pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
+        match &self {
+            Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
             _ => None,
         }
     }
@@ -16045,6 +16699,32 @@ impl AnyCssNamespacePrefix {
     pub fn as_css_universal_namespace_prefix(&self) -> Option<&CssUniversalNamespacePrefix> {
         match &self {
             Self::CssUniversalNamespacePrefix(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyCssNamespacePrefixName {
+    CssBogusCustomIdentifier(CssBogusCustomIdentifier),
+    CssIdentifier(CssIdentifier),
+    ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+}
+impl AnyCssNamespacePrefixName {
+    pub fn as_css_bogus_custom_identifier(&self) -> Option<&CssBogusCustomIdentifier> {
+        match &self {
+            Self::CssBogusCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
+        match &self {
+            Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
+        match &self {
+            Self::ScssInterpolatedIdentifier(item) => Some(item),
             _ => None,
         }
     }
@@ -16544,12 +17224,21 @@ impl AnyCssQueryFeature {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssQueryFeatureName {
+    AnyCssFunction(AnyCssFunction),
     CssDashedIdentifier(CssDashedIdentifier),
     CssIdentifier(CssIdentifier),
+    ScssExpression(ScssExpression),
     ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
+    ScssInterpolation(ScssInterpolation),
     ScssVariable(ScssVariable),
 }
 impl AnyCssQueryFeatureName {
+    pub fn as_any_css_function(&self) -> Option<&AnyCssFunction> {
+        match &self {
+            Self::AnyCssFunction(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_css_dashed_identifier(&self) -> Option<&CssDashedIdentifier> {
         match &self {
             Self::CssDashedIdentifier(item) => Some(item),
@@ -16562,9 +17251,21 @@ impl AnyCssQueryFeatureName {
             _ => None,
         }
     }
+    pub fn as_scss_expression(&self) -> Option<&ScssExpression> {
+        match &self {
+            Self::ScssExpression(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
         match &self {
             Self::ScssInterpolatedIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_interpolation(&self) -> Option<&ScssInterpolation> {
+        match &self {
+            Self::ScssInterpolation(item) => Some(item),
             _ => None,
         }
     }
@@ -16580,6 +17281,7 @@ pub enum AnyCssQueryFeatureValue {
     AnyCssDimension(AnyCssDimension),
     AnyCssFunction(AnyCssFunction),
     CssIdentifier(CssIdentifier),
+    CssMetavariable(CssMetavariable),
     CssNumber(CssNumber),
     CssRatio(CssRatio),
     ScssExpression(ScssExpression),
@@ -16603,6 +17305,12 @@ impl AnyCssQueryFeatureValue {
     pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
         match &self {
             Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_metavariable(&self) -> Option<&CssMetavariable> {
+        match &self {
+            Self::CssMetavariable(item) => Some(item),
             _ => None,
         }
     }
@@ -16699,6 +17407,7 @@ impl AnyCssRoot {
 pub enum AnyCssRootItem {
     AnyCssRule(AnyCssRule),
     CssBogus(CssBogus),
+    CssEmptyDeclaration(CssEmptyDeclaration),
     ScssVariableDeclaration(ScssVariableDeclaration),
 }
 impl AnyCssRootItem {
@@ -16711,6 +17420,12 @@ impl AnyCssRootItem {
     pub fn as_css_bogus(&self) -> Option<&CssBogus> {
         match &self {
             Self::CssBogus(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_empty_declaration(&self) -> Option<&CssEmptyDeclaration> {
+        match &self {
+            Self::CssEmptyDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -16776,12 +17491,19 @@ impl AnyCssRuleBlock {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssRuleListItem {
     AnyCssRule(AnyCssRule),
+    CssEmptyDeclaration(CssEmptyDeclaration),
     ScssVariableDeclaration(ScssVariableDeclaration),
 }
 impl AnyCssRuleListItem {
     pub fn as_any_css_rule(&self) -> Option<&AnyCssRule> {
         match &self {
             Self::AnyCssRule(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_empty_declaration(&self) -> Option<&CssEmptyDeclaration> {
+        match &self {
+            Self::CssEmptyDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -16868,12 +17590,19 @@ impl AnyCssSelector {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssSelectorCustomIdentifier {
     CssCustomIdentifier(CssCustomIdentifier),
+    CssMetavariable(CssMetavariable),
     ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
 }
 impl AnyCssSelectorCustomIdentifier {
     pub fn as_css_custom_identifier(&self) -> Option<&CssCustomIdentifier> {
         match &self {
             Self::CssCustomIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_metavariable(&self) -> Option<&CssMetavariable> {
+        match &self {
+            Self::CssMetavariable(item) => Some(item),
             _ => None,
         }
     }
@@ -16905,11 +17634,18 @@ impl AnyCssSelectorIdentifier {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyCssSimpleSelector {
+    CssMetavariable(CssMetavariable),
     CssTypeSelector(CssTypeSelector),
     CssUniversalSelector(CssUniversalSelector),
     ScssPlaceholderSelector(ScssPlaceholderSelector),
 }
 impl AnyCssSimpleSelector {
+    pub fn as_css_metavariable(&self) -> Option<&CssMetavariable> {
+        match &self {
+            Self::CssMetavariable(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_css_type_selector(&self) -> Option<&CssTypeSelector> {
         match &self {
             Self::CssTypeSelector(item) => Some(item),
@@ -16939,6 +17675,7 @@ pub enum AnyCssSubSelector {
     CssPseudoClassSelector(CssPseudoClassSelector),
     CssPseudoElementSelector(CssPseudoElementSelector),
     ScssInterpolatedSubSelector(ScssInterpolatedSubSelector),
+    ScssPlaceholderSelector(ScssPlaceholderSelector),
 }
 impl AnyCssSubSelector {
     pub fn as_css_attribute_selector(&self) -> Option<&CssAttributeSelector> {
@@ -16986,6 +17723,12 @@ impl AnyCssSubSelector {
     pub fn as_scss_interpolated_sub_selector(&self) -> Option<&ScssInterpolatedSubSelector> {
         match &self {
             Self::ScssInterpolatedSubSelector(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_placeholder_selector(&self) -> Option<&ScssPlaceholderSelector> {
+        match &self {
+            Self::ScssPlaceholderSelector(item) => Some(item),
             _ => None,
         }
     }
@@ -17055,6 +17798,7 @@ pub enum AnyCssSupportsInParens {
     CssSupportsConditionInParens(CssSupportsConditionInParens),
     CssSupportsFeatureDeclaration(CssSupportsFeatureDeclaration),
     CssSupportsFeatureSelector(CssSupportsFeatureSelector),
+    ScssSupportsFeatureDeclaration(ScssSupportsFeatureDeclaration),
     ScssSupportsInterpolatedCondition(ScssSupportsInterpolatedCondition),
 }
 impl AnyCssSupportsInParens {
@@ -17079,6 +17823,12 @@ impl AnyCssSupportsInParens {
     pub fn as_css_supports_feature_selector(&self) -> Option<&CssSupportsFeatureSelector> {
         match &self {
             Self::CssSupportsFeatureSelector(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_supports_feature_declaration(&self) -> Option<&ScssSupportsFeatureDeclaration> {
+        match &self {
+            Self::ScssSupportsFeatureDeclaration(item) => Some(item),
             _ => None,
         }
     }
@@ -17299,6 +18049,7 @@ pub enum AnyCssUrlModifier {
     CssBogusUrlModifier(CssBogusUrlModifier),
     CssFunction(CssFunction),
     CssIdentifier(CssIdentifier),
+    ScssLegacyIfFunction(ScssLegacyIfFunction),
 }
 impl AnyCssUrlModifier {
     pub fn as_css_bogus_url_modifier(&self) -> Option<&CssBogusUrlModifier> {
@@ -17316,6 +18067,12 @@ impl AnyCssUrlModifier {
     pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
         match &self {
             Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_legacy_if_function(&self) -> Option<&ScssLegacyIfFunction> {
+        match &self {
+            Self::ScssLegacyIfFunction(item) => Some(item),
             _ => None,
         }
     }
@@ -17374,11 +18131,13 @@ pub enum AnyCssValue {
     CssRatio(CssRatio),
     CssString(CssString),
     CssUnicodeRange(CssUnicodeRange),
+    ScssHashValue(ScssHashValue),
     ScssInterpolatedIdentifier(ScssInterpolatedIdentifier),
     ScssInterpolatedString(ScssInterpolatedString),
     ScssInterpolatedValue(ScssInterpolatedValue),
     ScssModuleMemberAccess(ScssModuleMemberAccess),
     ScssParentSelectorValue(ScssParentSelectorValue),
+    ScssPercentValue(ScssPercentValue),
     ScssVariable(ScssVariable),
     TwValueThemeReference(TwValueThemeReference),
 }
@@ -17455,6 +18214,12 @@ impl AnyCssValue {
             _ => None,
         }
     }
+    pub fn as_scss_hash_value(&self) -> Option<&ScssHashValue> {
+        match &self {
+            Self::ScssHashValue(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_scss_interpolated_identifier(&self) -> Option<&ScssInterpolatedIdentifier> {
         match &self {
             Self::ScssInterpolatedIdentifier(item) => Some(item),
@@ -17482,6 +18247,12 @@ impl AnyCssValue {
     pub fn as_scss_parent_selector_value(&self) -> Option<&ScssParentSelectorValue> {
         match &self {
             Self::ScssParentSelectorValue(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_percent_value(&self) -> Option<&ScssPercentValue> {
+        match &self {
+            Self::ScssPercentValue(item) => Some(item),
             _ => None,
         }
     }
@@ -17579,14 +18350,59 @@ impl AnyCssValueAtRuleProperty {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyScssAtRootQuery {
+    ScssAtRootQueryClause(ScssAtRootQueryClause),
+    ScssExpression(ScssExpression),
+}
+impl AnyScssAtRootQuery {
+    pub fn as_scss_at_root_query_clause(&self) -> Option<&ScssAtRootQueryClause> {
+        match &self {
+            Self::ScssAtRootQueryClause(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_expression(&self) -> Option<&ScssExpression> {
+        match &self {
+            Self::ScssExpression(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyScssAtRootSelectorList {
+    CssKeyframesSelectorList(CssKeyframesSelectorList),
+    CssSelectorList(CssSelectorList),
+}
+impl AnyScssAtRootSelectorList {
+    pub fn as_css_keyframes_selector_list(&self) -> Option<&CssKeyframesSelectorList> {
+        match &self {
+            Self::CssKeyframesSelectorList(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_selector_list(&self) -> Option<&CssSelectorList> {
+        match &self {
+            Self::CssSelectorList(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyScssElseClauseBody {
     CssDeclarationOrRuleBlock(CssDeclarationOrRuleBlock),
+    CssKeyframesBlock(CssKeyframesBlock),
     ScssIfAtRule(ScssIfAtRule),
 }
 impl AnyScssElseClauseBody {
     pub fn as_css_declaration_or_rule_block(&self) -> Option<&CssDeclarationOrRuleBlock> {
         match &self {
             Self::CssDeclarationOrRuleBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_keyframes_block(&self) -> Option<&CssKeyframesBlock> {
+        match &self {
+            Self::CssKeyframesBlock(item) => Some(item),
             _ => None,
         }
     }
@@ -17600,6 +18416,7 @@ impl AnyScssElseClauseBody {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyScssExpression {
     AnyCssValue(AnyCssValue),
+    CssDeclarationImportant(CssDeclarationImportant),
     ScssBinaryExpression(ScssBinaryExpression),
     ScssExpression(ScssExpression),
     ScssInterpolation(ScssInterpolation),
@@ -17612,6 +18429,12 @@ impl AnyScssExpression {
     pub fn as_any_css_value(&self) -> Option<&AnyCssValue> {
         match &self {
             Self::AnyCssValue(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_declaration_important(&self) -> Option<&CssDeclarationImportant> {
+        match &self {
+            Self::CssDeclarationImportant(item) => Some(item),
             _ => None,
         }
     }
@@ -17972,8 +18795,10 @@ impl AnyScssInterpolatedUrlValuePart {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyScssInterpolatedValuePart {
     AnyCssDimension(AnyCssDimension),
+    CssGenericDelimiter(CssGenericDelimiter),
     CssIdentifier(CssIdentifier),
     CssNumber(CssNumber),
+    ScssHashValue(ScssHashValue),
     ScssInterpolation(ScssInterpolation),
     ScssNamespacedVariable(ScssNamespacedVariable),
     ScssVariable(ScssVariable),
@@ -17982,6 +18807,12 @@ impl AnyScssInterpolatedValuePart {
     pub fn as_any_css_dimension(&self) -> Option<&AnyCssDimension> {
         match &self {
             Self::AnyCssDimension(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_generic_delimiter(&self) -> Option<&CssGenericDelimiter> {
+        match &self {
+            Self::CssGenericDelimiter(item) => Some(item),
             _ => None,
         }
     }
@@ -17994,6 +18825,12 @@ impl AnyScssInterpolatedValuePart {
     pub fn as_css_number(&self) -> Option<&CssNumber> {
         match &self {
             Self::CssNumber(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_hash_value(&self) -> Option<&ScssHashValue> {
+        match &self {
+            Self::ScssHashValue(item) => Some(item),
             _ => None,
         }
     }
@@ -18126,6 +18963,25 @@ impl AnyScssParentSelectorSuffixPart {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyScssSupportsDeclarationName {
+    ScssExpression(ScssExpression),
+    ScssVariable(ScssVariable),
+}
+impl AnyScssSupportsDeclarationName {
+    pub fn as_scss_expression(&self) -> Option<&ScssExpression> {
+        match &self {
+            Self::ScssExpression(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_scss_variable(&self) -> Option<&ScssVariable> {
+        match &self {
+            Self::ScssVariable(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyScssUseNamespace {
     CssIdentifier(CssIdentifier),
     ScssUseAllNamespace(ScssUseAllNamespace),
@@ -18221,6 +19077,32 @@ impl AnyTwSource {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyTwThemeOption {
+    CssBogus(CssBogus),
+    CssIdentifier(CssIdentifier),
+    TwThemePrefixOption(TwThemePrefixOption),
+}
+impl AnyTwThemeOption {
+    pub fn as_css_bogus(&self) -> Option<&CssBogus> {
+        match &self {
+            Self::CssBogus(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_css_identifier(&self) -> Option<&CssIdentifier> {
+        match &self {
+            Self::CssIdentifier(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_tw_theme_prefix_option(&self) -> Option<&TwThemePrefixOption> {
+        match &self {
+            Self::TwThemePrefixOption(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyTwUtilityName {
     CssIdentifier(CssIdentifier),
     TwFunctionalUtilityName(TwFunctionalUtilityName),
@@ -18262,19 +19144,7 @@ impl AstNode for CssAtRule {
 }
 impl std::fmt::Debug for CssAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAtRule")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("rule", &support::DebugSyntaxResult(self.rule()))
-                .finish()
-        } else {
-            f.debug_struct("CssAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAtRule> for SyntaxNode {
@@ -18310,19 +19180,7 @@ impl AstNode for CssAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAtRuleDeclarator")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .finish()
-        } else {
-            f.debug_struct("CssAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAtRuleDeclarator> for SyntaxNode {
@@ -18358,22 +19216,7 @@ impl AstNode for CssAttrFallbackValue {
 }
 impl std::fmt::Debug for CssAttrFallbackValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttrFallbackValue")
-                .field(
-                    "comma_token",
-                    &support::DebugSyntaxResult(self.comma_token()),
-                )
-                .field("value", &self.value())
-                .finish()
-        } else {
-            f.debug_struct("CssAttrFallbackValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttrFallbackValue> for SyntaxNode {
@@ -18409,35 +19252,7 @@ impl AstNode for CssAttrFunction {
 }
 impl std::fmt::Debug for CssAttrFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttrFunction")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("attr_name", &self.attr_name())
-                .field(
-                    "attr_type",
-                    &support::DebugOptionalElement(self.attr_type()),
-                )
-                .field(
-                    "fallback_value",
-                    &support::DebugOptionalElement(self.fallback_value()),
-                )
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssAttrFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttrFunction> for SyntaxNode {
@@ -18473,20 +19288,7 @@ impl AstNode for CssAttributeMatcher {
 }
 impl std::fmt::Debug for CssAttributeMatcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttributeMatcher")
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field("modifier", &support::DebugOptionalElement(self.modifier()))
-                .finish()
-        } else {
-            f.debug_struct("CssAttributeMatcher").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttributeMatcher> for SyntaxNode {
@@ -18522,18 +19324,7 @@ impl AstNode for CssAttributeMatcherValue {
 }
 impl std::fmt::Debug for CssAttributeMatcherValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttributeMatcherValue")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssAttributeMatcherValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttributeMatcherValue> for SyntaxNode {
@@ -18569,18 +19360,7 @@ impl AstNode for CssAttributeModifier {
 }
 impl std::fmt::Debug for CssAttributeModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttributeModifier")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssAttributeModifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttributeModifier> for SyntaxNode {
@@ -18616,22 +19396,7 @@ impl AstNode for CssAttributeName {
 }
 impl std::fmt::Debug for CssAttributeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttributeName")
-                .field(
-                    "namespace",
-                    &support::DebugOptionalElement(self.namespace()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssAttributeName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttributeName> for SyntaxNode {
@@ -18667,27 +19432,7 @@ impl AstNode for CssAttributeSelector {
 }
 impl std::fmt::Debug for CssAttributeSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssAttributeSelector")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("matcher", &support::DebugOptionalElement(self.matcher()))
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssAttributeSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssAttributeSelector> for SyntaxNode {
@@ -18723,20 +19468,7 @@ impl AstNode for CssBinaryExpression {
 }
 impl std::fmt::Debug for CssBinaryExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssBinaryExpression")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssBinaryExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBinaryExpression> for SyntaxNode {
@@ -18772,18 +19504,7 @@ impl AstNode for CssBooleanMediaQuery {
 }
 impl std::fmt::Debug for CssBooleanMediaQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssBooleanMediaQuery")
-                .field("boolean", &support::DebugSyntaxResult(self.boolean()))
-                .finish()
-        } else {
-            f.debug_struct("CssBooleanMediaQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBooleanMediaQuery> for SyntaxNode {
@@ -18819,26 +19540,7 @@ impl AstNode for CssBracketedValue {
 }
 impl std::fmt::Debug for CssBracketedValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssBracketedValue")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssBracketedValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBracketedValue> for SyntaxNode {
@@ -18874,26 +19576,7 @@ impl AstNode for CssCharsetAtRule {
 }
 impl std::fmt::Debug for CssCharsetAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCharsetAtRule")
-                .field(
-                    "charset_token",
-                    &support::DebugSyntaxResult(self.charset_token()),
-                )
-                .field("encoding", &support::DebugSyntaxResult(self.encoding()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCharsetAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCharsetAtRule> for SyntaxNode {
@@ -18929,19 +19612,7 @@ impl AstNode for CssClassSelector {
 }
 impl std::fmt::Debug for CssClassSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssClassSelector")
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssClassSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssClassSelector> for SyntaxNode {
@@ -18977,22 +19648,7 @@ impl AstNode for CssColor {
 }
 impl std::fmt::Debug for CssColor {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssColor")
-                .field("hash_token", &support::DebugSyntaxResult(self.hash_token()))
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssColor").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssColor> for SyntaxNode {
@@ -19028,19 +19684,7 @@ impl AstNode for CssColorProfileAtRule {
 }
 impl std::fmt::Debug for CssColorProfileAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssColorProfileAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssColorProfileAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssColorProfileAtRule> for SyntaxNode {
@@ -19076,22 +19720,7 @@ impl AstNode for CssColorProfileAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssColorProfileAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssColorProfileAtRuleDeclarator")
-                .field(
-                    "color_profile_token",
-                    &support::DebugSyntaxResult(self.color_profile_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssColorProfileAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssColorProfileAtRuleDeclarator> for SyntaxNode {
@@ -19127,26 +19756,7 @@ impl AstNode for CssCommaSeparatedValue {
 }
 impl std::fmt::Debug for CssCommaSeparatedValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCommaSeparatedValue")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCommaSeparatedValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCommaSeparatedValue> for SyntaxNode {
@@ -19182,20 +19792,7 @@ impl AstNode for CssComplexSelector {
 }
 impl std::fmt::Debug for CssComplexSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssComplexSelector")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("combinator", &support::DebugSyntaxResult(self.combinator()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssComplexSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssComplexSelector> for SyntaxNode {
@@ -19231,19 +19828,7 @@ impl AstNode for CssComposesImportSpecifier {
 }
 impl std::fmt::Debug for CssComposesImportSpecifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssComposesImportSpecifier")
-                .field("from_token", &support::DebugSyntaxResult(self.from_token()))
-                .field("source", &support::DebugSyntaxResult(self.source()))
-                .finish()
-        } else {
-            f.debug_struct("CssComposesImportSpecifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssComposesImportSpecifier> for SyntaxNode {
@@ -19279,23 +19864,7 @@ impl AstNode for CssComposesProperty {
 }
 impl std::fmt::Debug for CssComposesProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssComposesProperty")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("values", &self.values())
-                .finish()
-        } else {
-            f.debug_struct("CssComposesProperty").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssComposesProperty> for SyntaxNode {
@@ -19331,22 +19900,7 @@ impl AstNode for CssComposesPropertyValue {
 }
 impl std::fmt::Debug for CssComposesPropertyValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssComposesPropertyValue")
-                .field("classes", &self.classes())
-                .field(
-                    "specifier",
-                    &support::DebugOptionalElement(self.specifier()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssComposesPropertyValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssComposesPropertyValue> for SyntaxNode {
@@ -19382,23 +19936,7 @@ impl AstNode for CssCompoundSelector {
 }
 impl std::fmt::Debug for CssCompoundSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCompoundSelector")
-                .field("nesting_selectors", &self.nesting_selectors())
-                .field(
-                    "simple_selector",
-                    &support::DebugOptionalElement(self.simple_selector()),
-                )
-                .field("sub_selectors", &self.sub_selectors())
-                .finish()
-        } else {
-            f.debug_struct("CssCompoundSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCompoundSelector> for SyntaxNode {
@@ -19434,20 +19972,7 @@ impl AstNode for CssContainerAndQuery {
 }
 impl std::fmt::Debug for CssContainerAndQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerAndQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerAndQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerAndQuery> for SyntaxNode {
@@ -19483,19 +20008,7 @@ impl AstNode for CssContainerAtRule {
 }
 impl std::fmt::Debug for CssContainerAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerAtRule> for SyntaxNode {
@@ -19531,23 +20044,7 @@ impl AstNode for CssContainerAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssContainerAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerAtRuleDeclarator")
-                .field(
-                    "container_token",
-                    &support::DebugSyntaxResult(self.container_token()),
-                )
-                .field("name", &support::DebugOptionalElement(self.name()))
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerAtRuleDeclarator> for SyntaxNode {
@@ -19583,19 +20080,7 @@ impl AstNode for CssContainerNotQuery {
 }
 impl std::fmt::Debug for CssContainerNotQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerNotQuery")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerNotQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerNotQuery> for SyntaxNode {
@@ -19631,20 +20116,7 @@ impl AstNode for CssContainerOrQuery {
 }
 impl std::fmt::Debug for CssContainerOrQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerOrQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerOrQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerOrQuery> for SyntaxNode {
@@ -19680,26 +20152,7 @@ impl AstNode for CssContainerQueryInParens {
 }
 impl std::fmt::Debug for CssContainerQueryInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerQueryInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerQueryInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerQueryInParens> for SyntaxNode {
@@ -19735,20 +20188,7 @@ impl AstNode for CssContainerScrollStateAndQuery {
 }
 impl std::fmt::Debug for CssContainerScrollStateAndQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerScrollStateAndQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerScrollStateAndQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerScrollStateAndQuery> for SyntaxNode {
@@ -19784,26 +20224,7 @@ impl AstNode for CssContainerScrollStateInParens {
 }
 impl std::fmt::Debug for CssContainerScrollStateInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerScrollStateInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerScrollStateInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerScrollStateInParens> for SyntaxNode {
@@ -19839,19 +20260,7 @@ impl AstNode for CssContainerScrollStateNotQuery {
 }
 impl std::fmt::Debug for CssContainerScrollStateNotQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerScrollStateNotQuery")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerScrollStateNotQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerScrollStateNotQuery> for SyntaxNode {
@@ -19887,20 +20296,7 @@ impl AstNode for CssContainerScrollStateOrQuery {
 }
 impl std::fmt::Debug for CssContainerScrollStateOrQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerScrollStateOrQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerScrollStateOrQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerScrollStateOrQuery> for SyntaxNode {
@@ -19937,28 +20333,7 @@ impl AstNode for CssContainerScrollStateQueryInParens {
 }
 impl std::fmt::Debug for CssContainerScrollStateQueryInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerScrollStateQueryInParens")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerScrollStateQueryInParens")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerScrollStateQueryInParens> for SyntaxNode {
@@ -19994,26 +20369,7 @@ impl AstNode for CssContainerSizeFeatureInParens {
 }
 impl std::fmt::Debug for CssContainerSizeFeatureInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerSizeFeatureInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("feature", &support::DebugSyntaxResult(self.feature()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerSizeFeatureInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerSizeFeatureInParens> for SyntaxNode {
@@ -20049,20 +20405,7 @@ impl AstNode for CssContainerStyleAndQuery {
 }
 impl std::fmt::Debug for CssContainerStyleAndQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerStyleAndQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerStyleAndQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerStyleAndQuery> for SyntaxNode {
@@ -20098,26 +20441,7 @@ impl AstNode for CssContainerStyleInParens {
 }
 impl std::fmt::Debug for CssContainerStyleInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerStyleInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerStyleInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerStyleInParens> for SyntaxNode {
@@ -20153,19 +20477,7 @@ impl AstNode for CssContainerStyleNotQuery {
 }
 impl std::fmt::Debug for CssContainerStyleNotQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerStyleNotQuery")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerStyleNotQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerStyleNotQuery> for SyntaxNode {
@@ -20201,20 +20513,7 @@ impl AstNode for CssContainerStyleOrQuery {
 }
 impl std::fmt::Debug for CssContainerStyleOrQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerStyleOrQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssContainerStyleOrQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerStyleOrQuery> for SyntaxNode {
@@ -20250,30 +20549,7 @@ impl AstNode for CssContainerStyleQueryInParens {
 }
 impl std::fmt::Debug for CssContainerStyleQueryInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssContainerStyleQueryInParens")
-                .field(
-                    "style_token",
-                    &support::DebugSyntaxResult(self.style_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssContainerStyleQueryInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssContainerStyleQueryInParens> for SyntaxNode {
@@ -20309,19 +20585,7 @@ impl AstNode for CssCounterStyleAtRule {
 }
 impl std::fmt::Debug for CssCounterStyleAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCounterStyleAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssCounterStyleAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCounterStyleAtRule> for SyntaxNode {
@@ -20357,22 +20621,7 @@ impl AstNode for CssCounterStyleAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssCounterStyleAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCounterStyleAtRuleDeclarator")
-                .field(
-                    "counter_style_token",
-                    &support::DebugSyntaxResult(self.counter_style_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssCounterStyleAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCounterStyleAtRuleDeclarator> for SyntaxNode {
@@ -20408,21 +20657,7 @@ impl AstNode for CssCustomIdentifier {
 }
 impl std::fmt::Debug for CssCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomIdentifier")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomIdentifier> for SyntaxNode {
@@ -20458,22 +20693,7 @@ impl AstNode for CssCustomMediaAtRule {
 }
 impl std::fmt::Debug for CssCustomMediaAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomMediaAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomMediaAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomMediaAtRule> for SyntaxNode {
@@ -20509,23 +20729,7 @@ impl AstNode for CssCustomMediaAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssCustomMediaAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomMediaAtRuleDeclarator")
-                .field(
-                    "custom_media_token",
-                    &support::DebugSyntaxResult(self.custom_media_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("queries", &support::DebugSyntaxResult(self.queries()))
-                .finish()
-        } else {
-            f.debug_struct("CssCustomMediaAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomMediaAtRuleDeclarator> for SyntaxNode {
@@ -20561,26 +20765,7 @@ impl AstNode for CssCustomPropertyBracedBlock {
 }
 impl std::fmt::Debug for CssCustomPropertyBracedBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyBracedBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("components", &self.components())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyBracedBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyBracedBlock> for SyntaxNode {
@@ -20616,26 +20801,7 @@ impl AstNode for CssCustomPropertyBracketedBlock {
 }
 impl std::fmt::Debug for CssCustomPropertyBracketedBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyBracketedBlock")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("components", &self.components())
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyBracketedBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyBracketedBlock> for SyntaxNode {
@@ -20671,18 +20837,7 @@ impl AstNode for CssCustomPropertyDelimiter {
 }
 impl std::fmt::Debug for CssCustomPropertyDelimiter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyDelimiter")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyDelimiter").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyDelimiter> for SyntaxNode {
@@ -20718,27 +20873,7 @@ impl AstNode for CssCustomPropertyFunction {
 }
 impl std::fmt::Debug for CssCustomPropertyFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("components", &self.components())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyFunction> for SyntaxNode {
@@ -20775,27 +20910,7 @@ impl AstNode for CssCustomPropertyParenthesizedBlock {
 }
 impl std::fmt::Debug for CssCustomPropertyParenthesizedBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyParenthesizedBlock")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("components", &self.components())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyParenthesizedBlock")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyParenthesizedBlock> for SyntaxNode {
@@ -20831,18 +20946,7 @@ impl AstNode for CssCustomPropertyValue {
 }
 impl std::fmt::Debug for CssCustomPropertyValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssCustomPropertyValue")
-                .field("components", &self.components())
-                .finish()
-        } else {
-            f.debug_struct("CssCustomPropertyValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssCustomPropertyValue> for SyntaxNode {
@@ -20878,21 +20982,7 @@ impl AstNode for CssDashedIdentifier {
 }
 impl std::fmt::Debug for CssDashedIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDashedIdentifier")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDashedIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDashedIdentifier> for SyntaxNode {
@@ -20928,22 +21018,7 @@ impl AstNode for CssDeclaration {
 }
 impl std::fmt::Debug for CssDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclaration")
-                .field("property", &support::DebugSyntaxResult(self.property()))
-                .field(
-                    "important",
-                    &support::DebugOptionalElement(self.important()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclaration> for SyntaxNode {
@@ -20979,26 +21054,7 @@ impl AstNode for CssDeclarationBlock {
 }
 impl std::fmt::Debug for CssDeclarationBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("declarations", &self.declarations())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationBlock> for SyntaxNode {
@@ -21034,22 +21090,7 @@ impl AstNode for CssDeclarationImportant {
 }
 impl std::fmt::Debug for CssDeclarationImportant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationImportant")
-                .field("excl_token", &support::DebugSyntaxResult(self.excl_token()))
-                .field(
-                    "important_token",
-                    &support::DebugSyntaxResult(self.important_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationImportant").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationImportant> for SyntaxNode {
@@ -21085,26 +21126,7 @@ impl AstNode for CssDeclarationOrAtRuleBlock {
 }
 impl std::fmt::Debug for CssDeclarationOrAtRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationOrAtRuleBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationOrAtRuleBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationOrAtRuleBlock> for SyntaxNode {
@@ -21140,26 +21162,7 @@ impl AstNode for CssDeclarationOrRuleBlock {
 }
 impl std::fmt::Debug for CssDeclarationOrRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationOrRuleBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationOrRuleBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationOrRuleBlock> for SyntaxNode {
@@ -21195,19 +21198,7 @@ impl AstNode for CssDeclarationSnippetRoot {
 }
 impl std::fmt::Debug for CssDeclarationSnippetRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationSnippetRoot")
-                .field("declarations", &self.declarations())
-                .field("eof_token", &support::DebugSyntaxResult(self.eof_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationSnippetRoot").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationSnippetRoot> for SyntaxNode {
@@ -21243,25 +21234,7 @@ impl AstNode for CssDeclarationWithSemicolon {
 }
 impl std::fmt::Debug for CssDeclarationWithSemicolon {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDeclarationWithSemicolon")
-                .field(
-                    "declaration",
-                    &support::DebugSyntaxResult(self.declaration()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDeclarationWithSemicolon").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDeclarationWithSemicolon> for SyntaxNode {
@@ -21297,23 +21270,7 @@ impl AstNode for CssDocumentAtRule {
 }
 impl std::fmt::Debug for CssDocumentAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDocumentAtRule")
-                .field(
-                    "document_token",
-                    &support::DebugSyntaxResult(self.document_token()),
-                )
-                .field("matchers", &self.matchers())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssDocumentAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDocumentAtRule> for SyntaxNode {
@@ -21349,27 +21306,7 @@ impl AstNode for CssDocumentCustomMatcher {
 }
 impl std::fmt::Debug for CssDocumentCustomMatcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssDocumentCustomMatcher")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("value", &support::DebugOptionalElement(self.value()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssDocumentCustomMatcher").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssDocumentCustomMatcher> for SyntaxNode {
@@ -21405,18 +21342,7 @@ impl AstNode for CssElseKeyword {
 }
 impl std::fmt::Debug for CssElseKeyword {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssElseKeyword")
-                .field("else_token", &support::DebugSyntaxResult(self.else_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssElseKeyword").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssElseKeyword> for SyntaxNode {
@@ -21452,21 +21378,7 @@ impl AstNode for CssEmptyDeclaration {
 }
 impl std::fmt::Debug for CssEmptyDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssEmptyDeclaration")
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssEmptyDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssEmptyDeclaration> for SyntaxNode {
@@ -21502,19 +21414,7 @@ impl AstNode for CssFontFaceAtRule {
 }
 impl std::fmt::Debug for CssFontFaceAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFaceAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssFontFaceAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFaceAtRule> for SyntaxNode {
@@ -21550,21 +21450,7 @@ impl AstNode for CssFontFaceAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssFontFaceAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFaceAtRuleDeclarator")
-                .field(
-                    "font_face_token",
-                    &support::DebugSyntaxResult(self.font_face_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssFontFaceAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFaceAtRuleDeclarator> for SyntaxNode {
@@ -21600,18 +21486,7 @@ impl AstNode for CssFontFamilyName {
 }
 impl std::fmt::Debug for CssFontFamilyName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFamilyName")
-                .field("names", &self.names())
-                .finish()
-        } else {
-            f.debug_struct("CssFontFamilyName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFamilyName> for SyntaxNode {
@@ -21647,23 +21522,7 @@ impl AstNode for CssFontFeatureValuesAtRule {
 }
 impl std::fmt::Debug for CssFontFeatureValuesAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFeatureValuesAtRule")
-                .field(
-                    "font_feature_values_token",
-                    &support::DebugSyntaxResult(self.font_feature_values_token()),
-                )
-                .field("names", &self.names())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssFontFeatureValuesAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFeatureValuesAtRule> for SyntaxNode {
@@ -21699,26 +21558,7 @@ impl AstNode for CssFontFeatureValuesBlock {
 }
 impl std::fmt::Debug for CssFontFeatureValuesBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFeatureValuesBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssFontFeatureValuesBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFeatureValuesBlock> for SyntaxNode {
@@ -21754,20 +21594,7 @@ impl AstNode for CssFontFeatureValuesItem {
 }
 impl std::fmt::Debug for CssFontFeatureValuesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontFeatureValuesItem")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssFontFeatureValuesItem").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontFeatureValuesItem> for SyntaxNode {
@@ -21803,19 +21630,7 @@ impl AstNode for CssFontPaletteValuesAtRule {
 }
 impl std::fmt::Debug for CssFontPaletteValuesAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontPaletteValuesAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssFontPaletteValuesAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontPaletteValuesAtRule> for SyntaxNode {
@@ -21852,23 +21667,7 @@ impl AstNode for CssFontPaletteValuesAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssFontPaletteValuesAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFontPaletteValuesAtRuleDeclarator")
-                .field(
-                    "font_palette_values_token",
-                    &support::DebugSyntaxResult(self.font_palette_values_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssFontPaletteValuesAtRuleDeclarator")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFontPaletteValuesAtRuleDeclarator> for SyntaxNode {
@@ -21904,27 +21703,7 @@ impl AstNode for CssFunction {
 }
 impl std::fmt::Debug for CssFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFunction> for SyntaxNode {
@@ -21960,19 +21739,7 @@ impl AstNode for CssFunctionAtRule {
 }
 impl std::fmt::Debug for CssFunctionAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFunctionAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssFunctionAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFunctionAtRule> for SyntaxNode {
@@ -22008,32 +21775,7 @@ impl AstNode for CssFunctionAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssFunctionAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFunctionAtRuleDeclarator")
-                .field(
-                    "function_token",
-                    &support::DebugSyntaxResult(self.function_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("parameters", &self.parameters())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .field("returns", &support::DebugOptionalElement(self.returns()))
-                .finish()
-        } else {
-            f.debug_struct("CssFunctionAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFunctionAtRuleDeclarator> for SyntaxNode {
@@ -22069,23 +21811,7 @@ impl AstNode for CssFunctionParameter {
 }
 impl std::fmt::Debug for CssFunctionParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFunctionParameter")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("ty", &support::DebugOptionalElement(self.ty()))
-                .field(
-                    "default_value",
-                    &support::DebugOptionalElement(self.default_value()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssFunctionParameter").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFunctionParameter> for SyntaxNode {
@@ -22121,22 +21847,7 @@ impl AstNode for CssFunctionParameterDefaultValue {
 }
 impl std::fmt::Debug for CssFunctionParameterDefaultValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssFunctionParameterDefaultValue")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssFunctionParameterDefaultValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssFunctionParameterDefaultValue> for SyntaxNode {
@@ -22172,18 +21883,7 @@ impl AstNode for CssGenericDelimiter {
 }
 impl std::fmt::Debug for CssGenericDelimiter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssGenericDelimiter")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssGenericDelimiter").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssGenericDelimiter> for SyntaxNode {
@@ -22219,23 +21919,7 @@ impl AstNode for CssGenericProperty {
 }
 impl std::fmt::Debug for CssGenericProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssGenericProperty")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssGenericProperty").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssGenericProperty> for SyntaxNode {
@@ -22271,19 +21955,7 @@ impl AstNode for CssIdSelector {
 }
 impl std::fmt::Debug for CssIdSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIdSelector")
-                .field("hash_token", &support::DebugSyntaxResult(self.hash_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssIdSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIdSelector> for SyntaxNode {
@@ -22319,21 +21991,7 @@ impl AstNode for CssIdentifier {
 }
 impl std::fmt::Debug for CssIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIdentifier")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIdentifier> for SyntaxNode {
@@ -22369,23 +22027,7 @@ impl AstNode for CssIfBranch {
 }
 impl std::fmt::Debug for CssIfBranch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfBranch")
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &self.value())
-                .finish()
-        } else {
-            f.debug_struct("CssIfBranch").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfBranch> for SyntaxNode {
@@ -22421,27 +22063,7 @@ impl AstNode for CssIfFunction {
 }
 impl std::fmt::Debug for CssIfFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfFunction")
-                .field("if_token", &support::DebugSyntaxResult(self.if_token()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("css_if_branch_list", &self.css_if_branch_list())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfFunction> for SyntaxNode {
@@ -22477,30 +22099,7 @@ impl AstNode for CssIfMediaTest {
 }
 impl std::fmt::Debug for CssIfMediaTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfMediaTest")
-                .field(
-                    "media_token",
-                    &support::DebugSyntaxResult(self.media_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("test", &support::DebugSyntaxResult(self.test()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfMediaTest").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfMediaTest> for SyntaxNode {
@@ -22536,27 +22135,7 @@ impl AstNode for CssIfSassTest {
 }
 impl std::fmt::Debug for CssIfSassTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfSassTest")
-                .field("sass_token", &support::DebugSyntaxResult(self.sass_token()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("test", &support::DebugSyntaxResult(self.test()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfSassTest").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfSassTest> for SyntaxNode {
@@ -22592,30 +22171,7 @@ impl AstNode for CssIfStyleTest {
 }
 impl std::fmt::Debug for CssIfStyleTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfStyleTest")
-                .field(
-                    "style_token",
-                    &support::DebugSyntaxResult(self.style_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("test", &support::DebugSyntaxResult(self.test()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfStyleTest").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfStyleTest> for SyntaxNode {
@@ -22651,23 +22207,7 @@ impl AstNode for CssIfSupportsIdentifierTest {
 }
 impl std::fmt::Debug for CssIfSupportsIdentifierTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfSupportsIdentifierTest")
-                .field("ident", &support::DebugSyntaxResult(self.ident()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssIfSupportsIdentifierTest").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfSupportsIdentifierTest> for SyntaxNode {
@@ -22703,30 +22243,7 @@ impl AstNode for CssIfSupportsTest {
 }
 impl std::fmt::Debug for CssIfSupportsTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfSupportsTest")
-                .field(
-                    "supports_token",
-                    &support::DebugSyntaxResult(self.supports_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("test", &support::DebugSyntaxResult(self.test()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfSupportsTest").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfSupportsTest> for SyntaxNode {
@@ -22762,20 +22279,7 @@ impl AstNode for CssIfTestBooleanAndExpr {
 }
 impl std::fmt::Debug for CssIfTestBooleanAndExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfTestBooleanAndExpr")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssIfTestBooleanAndExpr").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfTestBooleanAndExpr> for SyntaxNode {
@@ -22811,26 +22315,7 @@ impl AstNode for CssIfTestBooleanExprInParens {
 }
 impl std::fmt::Debug for CssIfTestBooleanExprInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfTestBooleanExprInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssIfTestBooleanExprInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfTestBooleanExprInParens> for SyntaxNode {
@@ -22866,19 +22351,7 @@ impl AstNode for CssIfTestBooleanNotExpr {
 }
 impl std::fmt::Debug for CssIfTestBooleanNotExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfTestBooleanNotExpr")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .finish()
-        } else {
-            f.debug_struct("CssIfTestBooleanNotExpr").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfTestBooleanNotExpr> for SyntaxNode {
@@ -22914,20 +22387,7 @@ impl AstNode for CssIfTestBooleanOrExpr {
 }
 impl std::fmt::Debug for CssIfTestBooleanOrExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssIfTestBooleanOrExpr")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssIfTestBooleanOrExpr").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssIfTestBooleanOrExpr> for SyntaxNode {
@@ -22963,21 +22423,7 @@ impl AstNode for CssImportAnonymousLayer {
 }
 impl std::fmt::Debug for CssImportAnonymousLayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssImportAnonymousLayer")
-                .field(
-                    "layer_token",
-                    &support::DebugSyntaxResult(self.layer_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssImportAnonymousLayer").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssImportAnonymousLayer> for SyntaxNode {
@@ -23013,29 +22459,7 @@ impl AstNode for CssImportAtRule {
 }
 impl std::fmt::Debug for CssImportAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssImportAtRule")
-                .field(
-                    "import_token",
-                    &support::DebugSyntaxResult(self.import_token()),
-                )
-                .field("url", &support::DebugSyntaxResult(self.url()))
-                .field("layer", &support::DebugOptionalElement(self.layer()))
-                .field("supports", &support::DebugOptionalElement(self.supports()))
-                .field("media", &self.media())
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssImportAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssImportAtRule> for SyntaxNode {
@@ -23071,30 +22495,7 @@ impl AstNode for CssImportNamedLayer {
 }
 impl std::fmt::Debug for CssImportNamedLayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssImportNamedLayer")
-                .field(
-                    "layer_token",
-                    &support::DebugSyntaxResult(self.layer_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("name", &self.name())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssImportNamedLayer").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssImportNamedLayer> for SyntaxNode {
@@ -23130,30 +22531,7 @@ impl AstNode for CssImportSupports {
 }
 impl std::fmt::Debug for CssImportSupports {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssImportSupports")
-                .field(
-                    "supports_token",
-                    &support::DebugSyntaxResult(self.supports_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssImportSupports").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssImportSupports> for SyntaxNode {
@@ -23189,23 +22567,7 @@ impl AstNode for CssKeyframesAtRule {
 }
 impl std::fmt::Debug for CssKeyframesAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesAtRule")
-                .field(
-                    "keyframes_token",
-                    &support::DebugSyntaxResult(self.keyframes_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesAtRule> for SyntaxNode {
@@ -23241,26 +22603,7 @@ impl AstNode for CssKeyframesBlock {
 }
 impl std::fmt::Debug for CssKeyframesBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesBlock> for SyntaxNode {
@@ -23296,18 +22639,7 @@ impl AstNode for CssKeyframesIdentSelector {
 }
 impl std::fmt::Debug for CssKeyframesIdentSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesIdentSelector")
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesIdentSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesIdentSelector> for SyntaxNode {
@@ -23343,19 +22675,7 @@ impl AstNode for CssKeyframesItem {
 }
 impl std::fmt::Debug for CssKeyframesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesItem")
-                .field("selectors", &self.selectors())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesItem").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesItem> for SyntaxNode {
@@ -23391,18 +22711,7 @@ impl AstNode for CssKeyframesPercentageSelector {
 }
 impl std::fmt::Debug for CssKeyframesPercentageSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesPercentageSelector")
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesPercentageSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesPercentageSelector> for SyntaxNode {
@@ -23438,19 +22747,7 @@ impl AstNode for CssKeyframesRangeSelector {
 }
 impl std::fmt::Debug for CssKeyframesRangeSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesRangeSelector")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("percentage", &support::DebugSyntaxResult(self.percentage()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesRangeSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesRangeSelector> for SyntaxNode {
@@ -23486,27 +22783,7 @@ impl AstNode for CssKeyframesScopeFunction {
 }
 impl std::fmt::Debug for CssKeyframesScopeFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesScopeFunction")
-                .field("scope", &support::DebugSyntaxResult(self.scope()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesScopeFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesScopeFunction> for SyntaxNode {
@@ -23542,19 +22819,7 @@ impl AstNode for CssKeyframesScopePrefix {
 }
 impl std::fmt::Debug for CssKeyframesScopePrefix {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesScopePrefix")
-                .field("scope", &support::DebugSyntaxResult(self.scope()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesScopePrefix").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesScopePrefix> for SyntaxNode {
@@ -23590,22 +22855,7 @@ impl AstNode for CssKeyframesScopedName {
 }
 impl std::fmt::Debug for CssKeyframesScopedName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssKeyframesScopedName")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("scope", &support::DebugSyntaxResult(self.scope()))
-                .finish()
-        } else {
-            f.debug_struct("CssKeyframesScopedName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssKeyframesScopedName> for SyntaxNode {
@@ -23641,22 +22891,7 @@ impl AstNode for CssLayerAtRule {
 }
 impl std::fmt::Debug for CssLayerAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssLayerAtRule")
-                .field(
-                    "layer_token",
-                    &support::DebugSyntaxResult(self.layer_token()),
-                )
-                .field("layer", &support::DebugSyntaxResult(self.layer()))
-                .finish()
-        } else {
-            f.debug_struct("CssLayerAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssLayerAtRule> for SyntaxNode {
@@ -23692,19 +22927,7 @@ impl AstNode for CssLayerDeclaration {
 }
 impl std::fmt::Debug for CssLayerDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssLayerDeclaration")
-                .field("references", &self.references())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssLayerDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssLayerDeclaration> for SyntaxNode {
@@ -23740,22 +22963,7 @@ impl AstNode for CssLayerReference {
 }
 impl std::fmt::Debug for CssLayerReference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssLayerReference")
-                .field("references", &self.references())
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssLayerReference").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssLayerReference> for SyntaxNode {
@@ -23791,18 +22999,7 @@ impl AstNode for CssLegacyFilterValue {
 }
 impl std::fmt::Debug for CssLegacyFilterValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssLegacyFilterValue")
-                .field("components", &self.components())
-                .finish()
-        } else {
-            f.debug_struct("CssLegacyFilterValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssLegacyFilterValue> for SyntaxNode {
@@ -23839,19 +23036,7 @@ impl AstNode for CssListOfComponentValuesExpression {
 }
 impl std::fmt::Debug for CssListOfComponentValuesExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssListOfComponentValuesExpression")
-                .field("css_component_value_list", &self.css_component_value_list())
-                .finish()
-        } else {
-            f.debug_struct("CssListOfComponentValuesExpression")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssListOfComponentValuesExpression> for SyntaxNode {
@@ -23887,20 +23072,7 @@ impl AstNode for CssMarginAtRule {
 }
 impl std::fmt::Debug for CssMarginAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMarginAtRule")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssMarginAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMarginAtRule> for SyntaxNode {
@@ -23936,20 +23108,7 @@ impl AstNode for CssMediaAndCondition {
 }
 impl std::fmt::Debug for CssMediaAndCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaAndCondition")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaAndCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaAndCondition> for SyntaxNode {
@@ -23985,20 +23144,7 @@ impl AstNode for CssMediaAndTypeQuery {
 }
 impl std::fmt::Debug for CssMediaAndTypeQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaAndTypeQuery")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaAndTypeQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaAndTypeQuery> for SyntaxNode {
@@ -24034,19 +23180,7 @@ impl AstNode for CssMediaAtRule {
 }
 impl std::fmt::Debug for CssMediaAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaAtRule> for SyntaxNode {
@@ -24082,22 +23216,7 @@ impl AstNode for CssMediaAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssMediaAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaAtRuleDeclarator")
-                .field(
-                    "media_token",
-                    &support::DebugSyntaxResult(self.media_token()),
-                )
-                .field("queries", &self.queries())
-                .finish()
-        } else {
-            f.debug_struct("CssMediaAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaAtRuleDeclarator> for SyntaxNode {
@@ -24133,26 +23252,7 @@ impl AstNode for CssMediaConditionInParens {
 }
 impl std::fmt::Debug for CssMediaConditionInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaConditionInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssMediaConditionInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaConditionInParens> for SyntaxNode {
@@ -24188,18 +23288,7 @@ impl AstNode for CssMediaConditionQuery {
 }
 impl std::fmt::Debug for CssMediaConditionQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaConditionQuery")
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaConditionQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaConditionQuery> for SyntaxNode {
@@ -24235,26 +23324,7 @@ impl AstNode for CssMediaFeatureInParens {
 }
 impl std::fmt::Debug for CssMediaFeatureInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaFeatureInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("feature", &support::DebugSyntaxResult(self.feature()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssMediaFeatureInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaFeatureInParens> for SyntaxNode {
@@ -24290,19 +23360,7 @@ impl AstNode for CssMediaNotCondition {
 }
 impl std::fmt::Debug for CssMediaNotCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaNotCondition")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaNotCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaNotCondition> for SyntaxNode {
@@ -24338,20 +23396,7 @@ impl AstNode for CssMediaOrCondition {
 }
 impl std::fmt::Debug for CssMediaOrCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaOrCondition")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaOrCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaOrCondition> for SyntaxNode {
@@ -24387,18 +23432,7 @@ impl AstNode for CssMediaType {
 }
 impl std::fmt::Debug for CssMediaType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaType")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaType").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaType> for SyntaxNode {
@@ -24434,19 +23468,7 @@ impl AstNode for CssMediaTypeQuery {
 }
 impl std::fmt::Debug for CssMediaTypeQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMediaTypeQuery")
-                .field("modifier", &support::DebugOptionalElement(self.modifier()))
-                .field("ty", &support::DebugSyntaxResult(self.ty()))
-                .finish()
-        } else {
-            f.debug_struct("CssMediaTypeQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMediaTypeQuery> for SyntaxNode {
@@ -24482,21 +23504,7 @@ impl AstNode for CssMetavariable {
 }
 impl std::fmt::Debug for CssMetavariable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssMetavariable")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssMetavariable").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssMetavariable> for SyntaxNode {
@@ -24532,18 +23540,7 @@ impl AstNode for CssNamedNamespacePrefix {
 }
 impl std::fmt::Debug for CssNamedNamespacePrefix {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNamedNamespacePrefix")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssNamedNamespacePrefix").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNamedNamespacePrefix> for SyntaxNode {
@@ -24579,22 +23576,7 @@ impl AstNode for CssNamespace {
 }
 impl std::fmt::Debug for CssNamespace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNamespace")
-                .field("prefix", &support::DebugOptionalElement(self.prefix()))
-                .field(
-                    "bitwise_or_token",
-                    &support::DebugSyntaxResult(self.bitwise_or_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssNamespace").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNamespace> for SyntaxNode {
@@ -24630,27 +23612,7 @@ impl AstNode for CssNamespaceAtRule {
 }
 impl std::fmt::Debug for CssNamespaceAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNamespaceAtRule")
-                .field(
-                    "namespace_token",
-                    &support::DebugSyntaxResult(self.namespace_token()),
-                )
-                .field("prefix", &support::DebugOptionalElement(self.prefix()))
-                .field("url", &support::DebugSyntaxResult(self.url()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssNamespaceAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNamespaceAtRule> for SyntaxNode {
@@ -24686,19 +23648,7 @@ impl AstNode for CssNestedQualifiedRule {
 }
 impl std::fmt::Debug for CssNestedQualifiedRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNestedQualifiedRule")
-                .field("prelude", &self.prelude())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssNestedQualifiedRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNestedQualifiedRule> for SyntaxNode {
@@ -24734,18 +23684,7 @@ impl AstNode for CssNestedSelector {
 }
 impl std::fmt::Debug for CssNestedSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNestedSelector")
-                .field("amp_token", &support::DebugSyntaxResult(self.amp_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssNestedSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNestedSelector> for SyntaxNode {
@@ -24781,19 +23720,7 @@ impl AstNode for CssNthOffset {
 }
 impl std::fmt::Debug for CssNthOffset {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNthOffset")
-                .field("sign", &support::DebugSyntaxResult(self.sign()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssNthOffset").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNthOffset> for SyntaxNode {
@@ -24829,21 +23756,7 @@ impl AstNode for CssNumber {
 }
 impl std::fmt::Debug for CssNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNumber")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssNumber").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNumber> for SyntaxNode {
@@ -24879,21 +23792,7 @@ impl AstNode for CssNumberDeclarator {
 }
 impl std::fmt::Debug for CssNumberDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssNumberDeclarator")
-                .field(
-                    "number_token",
-                    &support::DebugSyntaxResult(self.number_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssNumberDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssNumberDeclarator> for SyntaxNode {
@@ -24929,20 +23828,7 @@ impl AstNode for CssPageAtRule {
 }
 impl std::fmt::Debug for CssPageAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPageAtRule")
-                .field("page_token", &support::DebugSyntaxResult(self.page_token()))
-                .field("selectors", &self.selectors())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssPageAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPageAtRule> for SyntaxNode {
@@ -24978,26 +23864,7 @@ impl AstNode for CssPageAtRuleBlock {
 }
 impl std::fmt::Debug for CssPageAtRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPageAtRuleBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPageAtRuleBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPageAtRuleBlock> for SyntaxNode {
@@ -25033,19 +23900,7 @@ impl AstNode for CssPageSelector {
 }
 impl std::fmt::Debug for CssPageSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPageSelector")
-                .field("ty", &support::DebugOptionalElement(self.ty()))
-                .field("pseudos", &self.pseudos())
-                .finish()
-        } else {
-            f.debug_struct("CssPageSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPageSelector> for SyntaxNode {
@@ -25081,22 +23936,7 @@ impl AstNode for CssPageSelectorPseudo {
 }
 impl std::fmt::Debug for CssPageSelectorPseudo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPageSelectorPseudo")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("CssPageSelectorPseudo").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPageSelectorPseudo> for SyntaxNode {
@@ -25132,29 +23972,7 @@ impl AstNode for CssParenthesizedExpression {
 }
 impl std::fmt::Debug for CssParenthesizedExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssParenthesizedExpression")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field(
-                    "expression",
-                    &support::DebugOptionalElement(self.expression()),
-                )
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssParenthesizedExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssParenthesizedExpression> for SyntaxNode {
@@ -25190,25 +24008,7 @@ impl AstNode for CssPercentage {
 }
 impl std::fmt::Debug for CssPercentage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPercentage")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .field(
-                    "percent_token",
-                    &support::DebugSyntaxResult(self.percent_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPercentage").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPercentage> for SyntaxNode {
@@ -25244,19 +24044,7 @@ impl AstNode for CssPositionTryAtRule {
 }
 impl std::fmt::Debug for CssPositionTryAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPositionTryAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssPositionTryAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPositionTryAtRule> for SyntaxNode {
@@ -25292,22 +24080,7 @@ impl AstNode for CssPositionTryAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssPositionTryAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPositionTryAtRuleDeclarator")
-                .field(
-                    "position_try_token",
-                    &support::DebugSyntaxResult(self.position_try_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssPositionTryAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPositionTryAtRuleDeclarator> for SyntaxNode {
@@ -25343,19 +24116,7 @@ impl AstNode for CssPropertyAtRule {
 }
 impl std::fmt::Debug for CssPropertyAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPropertyAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssPropertyAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPropertyAtRule> for SyntaxNode {
@@ -25391,22 +24152,7 @@ impl AstNode for CssPropertyAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssPropertyAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPropertyAtRuleDeclarator")
-                .field(
-                    "property_token",
-                    &support::DebugSyntaxResult(self.property_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssPropertyAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPropertyAtRuleDeclarator> for SyntaxNode {
@@ -25443,28 +24189,7 @@ impl AstNode for CssPseudoClassFunctionCompoundSelector {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionCompoundSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionCompoundSelector")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionCompoundSelector")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionCompoundSelector> for SyntaxNode {
@@ -25501,28 +24226,7 @@ impl AstNode for CssPseudoClassFunctionCompoundSelectorList {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionCompoundSelectorList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionCompoundSelectorList")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("compound_selectors", &self.compound_selectors())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionCompoundSelectorList")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionCompoundSelectorList> for SyntaxNode {
@@ -25559,28 +24263,7 @@ impl AstNode for CssPseudoClassFunctionCustomIdentifier {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionCustomIdentifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("ident", &support::DebugSyntaxResult(self.ident()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionCustomIdentifier")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionCustomIdentifier> for SyntaxNode {
@@ -25617,28 +24300,7 @@ impl AstNode for CssPseudoClassFunctionCustomIdentifierList {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionCustomIdentifierList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionCustomIdentifierList")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionCustomIdentifierList")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionCustomIdentifierList> for SyntaxNode {
@@ -25674,27 +24336,7 @@ impl AstNode for CssPseudoClassFunctionIdentifier {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionIdentifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("ident", &support::DebugSyntaxResult(self.ident()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionIdentifier> for SyntaxNode {
@@ -25730,27 +24372,7 @@ impl AstNode for CssPseudoClassFunctionNth {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionNth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionNth")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionNth").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionNth> for SyntaxNode {
@@ -25787,28 +24409,7 @@ impl AstNode for CssPseudoClassFunctionRelativeSelectorList {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionRelativeSelectorList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionRelativeSelectorList")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("relative_selectors", &self.relative_selectors())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionRelativeSelectorList")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionRelativeSelectorList> for SyntaxNode {
@@ -25844,27 +24445,7 @@ impl AstNode for CssPseudoClassFunctionSelector {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionSelector")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionSelector> for SyntaxNode {
@@ -25901,28 +24482,7 @@ impl AstNode for CssPseudoClassFunctionSelectorList {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionSelectorList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionSelectorList")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selectors", &self.selectors())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionSelectorList")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionSelectorList> for SyntaxNode {
@@ -25958,27 +24518,7 @@ impl AstNode for CssPseudoClassFunctionValueList {
 }
 impl std::fmt::Debug for CssPseudoClassFunctionValueList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassFunctionValueList")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("values", &self.values())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassFunctionValueList").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassFunctionValueList> for SyntaxNode {
@@ -26014,18 +24554,7 @@ impl AstNode for CssPseudoClassIdentifier {
 }
 impl std::fmt::Debug for CssPseudoClassIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassIdentifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassIdentifier> for SyntaxNode {
@@ -26061,24 +24590,7 @@ impl AstNode for CssPseudoClassNth {
 }
 impl std::fmt::Debug for CssPseudoClassNth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassNth")
-                .field("sign", &support::DebugOptionalElement(self.sign()))
-                .field("value", &support::DebugOptionalElement(self.value()))
-                .field(
-                    "symbol_token",
-                    &support::DebugSyntaxResult(self.symbol_token()),
-                )
-                .field("offset", &support::DebugOptionalElement(self.offset()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassNth").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassNth> for SyntaxNode {
@@ -26114,18 +24626,7 @@ impl AstNode for CssPseudoClassNthIdentifier {
 }
 impl std::fmt::Debug for CssPseudoClassNthIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassNthIdentifier")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassNthIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassNthIdentifier> for SyntaxNode {
@@ -26161,19 +24662,7 @@ impl AstNode for CssPseudoClassNthNumber {
 }
 impl std::fmt::Debug for CssPseudoClassNthNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassNthNumber")
-                .field("sign", &support::DebugOptionalElement(self.sign()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassNthNumber").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassNthNumber> for SyntaxNode {
@@ -26209,22 +24698,7 @@ impl AstNode for CssPseudoClassNthSelector {
 }
 impl std::fmt::Debug for CssPseudoClassNthSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassNthSelector")
-                .field("nth", &support::DebugSyntaxResult(self.nth()))
-                .field(
-                    "of_selector",
-                    &support::DebugOptionalElement(self.of_selector()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassNthSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassNthSelector> for SyntaxNode {
@@ -26260,19 +24734,7 @@ impl AstNode for CssPseudoClassOfNthSelector {
 }
 impl std::fmt::Debug for CssPseudoClassOfNthSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassOfNthSelector")
-                .field("of_token", &support::DebugSyntaxResult(self.of_token()))
-                .field("selectors", &self.selectors())
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassOfNthSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassOfNthSelector> for SyntaxNode {
@@ -26308,22 +24770,7 @@ impl AstNode for CssPseudoClassSelector {
 }
 impl std::fmt::Debug for CssPseudoClassSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoClassSelector")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("class", &support::DebugSyntaxResult(self.class()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoClassSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoClassSelector> for SyntaxNode {
@@ -26359,27 +24806,7 @@ impl AstNode for CssPseudoElementFunction {
 }
 impl std::fmt::Debug for CssPseudoElementFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoElementFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoElementFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoElementFunction> for SyntaxNode {
@@ -26416,28 +24843,7 @@ impl AstNode for CssPseudoElementFunctionCustomIdentifier {
 }
 impl std::fmt::Debug for CssPseudoElementFunctionCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoElementFunctionCustomIdentifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("ident", &support::DebugSyntaxResult(self.ident()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoElementFunctionCustomIdentifier")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoElementFunctionCustomIdentifier> for SyntaxNode {
@@ -26473,27 +24879,7 @@ impl AstNode for CssPseudoElementFunctionSelector {
 }
 impl std::fmt::Debug for CssPseudoElementFunctionSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoElementFunctionSelector")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoElementFunctionSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoElementFunctionSelector> for SyntaxNode {
@@ -26529,18 +24915,7 @@ impl AstNode for CssPseudoElementIdentifier {
 }
 impl std::fmt::Debug for CssPseudoElementIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoElementIdentifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoElementIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoElementIdentifier> for SyntaxNode {
@@ -26576,22 +24951,7 @@ impl AstNode for CssPseudoElementSelector {
 }
 impl std::fmt::Debug for CssPseudoElementSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssPseudoElementSelector")
-                .field(
-                    "double_colon_token",
-                    &support::DebugSyntaxResult(self.double_colon_token()),
-                )
-                .field("element", &support::DebugSyntaxResult(self.element()))
-                .finish()
-        } else {
-            f.debug_struct("CssPseudoElementSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssPseudoElementSelector> for SyntaxNode {
@@ -26627,19 +24987,7 @@ impl AstNode for CssQualifiedRule {
 }
 impl std::fmt::Debug for CssQualifiedRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQualifiedRule")
-                .field("prelude", &self.prelude())
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssQualifiedRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQualifiedRule> for SyntaxNode {
@@ -26675,18 +25023,7 @@ impl AstNode for CssQueryFeatureBoolean {
 }
 impl std::fmt::Debug for CssQueryFeatureBoolean {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeatureBoolean")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeatureBoolean").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeatureBoolean> for SyntaxNode {
@@ -26722,23 +25059,7 @@ impl AstNode for CssQueryFeaturePlain {
 }
 impl std::fmt::Debug for CssQueryFeaturePlain {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeaturePlain")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeaturePlain").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeaturePlain> for SyntaxNode {
@@ -26774,20 +25095,7 @@ impl AstNode for CssQueryFeatureRange {
 }
 impl std::fmt::Debug for CssQueryFeatureRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeatureRange")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("comparison", &support::DebugSyntaxResult(self.comparison()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeatureRange").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeatureRange> for SyntaxNode {
@@ -26823,18 +25131,7 @@ impl AstNode for CssQueryFeatureRangeComparison {
 }
 impl std::fmt::Debug for CssQueryFeatureRangeComparison {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeatureRangeComparison")
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeatureRangeComparison").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeatureRangeComparison> for SyntaxNode {
@@ -26870,28 +25167,7 @@ impl AstNode for CssQueryFeatureRangeInterval {
 }
 impl std::fmt::Debug for CssQueryFeatureRangeInterval {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeatureRangeInterval")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field(
-                    "left_comparison",
-                    &support::DebugSyntaxResult(self.left_comparison()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "right_comparison",
-                    &support::DebugSyntaxResult(self.right_comparison()),
-                )
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeatureRangeInterval").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeatureRangeInterval> for SyntaxNode {
@@ -26927,20 +25203,7 @@ impl AstNode for CssQueryFeatureReverseRange {
 }
 impl std::fmt::Debug for CssQueryFeatureReverseRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssQueryFeatureReverseRange")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("comparison", &support::DebugSyntaxResult(self.comparison()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssQueryFeatureReverseRange").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssQueryFeatureReverseRange> for SyntaxNode {
@@ -26976,26 +25239,7 @@ impl AstNode for CssRatio {
 }
 impl std::fmt::Debug for CssRatio {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRatio")
-                .field("numerator", &support::DebugSyntaxResult(self.numerator()))
-                .field(
-                    "slash_token",
-                    &support::DebugSyntaxResult(self.slash_token()),
-                )
-                .field(
-                    "denominator",
-                    &support::DebugSyntaxResult(self.denominator()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssRatio").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRatio> for SyntaxNode {
@@ -27031,21 +25275,7 @@ impl AstNode for CssRawStringDeclarator {
 }
 impl std::fmt::Debug for CssRawStringDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRawStringDeclarator")
-                .field(
-                    "raw_string_token",
-                    &support::DebugSyntaxResult(self.raw_string_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssRawStringDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRawStringDeclarator> for SyntaxNode {
@@ -27081,18 +25311,7 @@ impl AstNode for CssRegularAttrUnit {
 }
 impl std::fmt::Debug for CssRegularAttrUnit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRegularAttrUnit")
-                .field("unit_token", &support::DebugSyntaxResult(self.unit_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssRegularAttrUnit").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRegularAttrUnit> for SyntaxNode {
@@ -27128,22 +25347,7 @@ impl AstNode for CssRegularDimension {
 }
 impl std::fmt::Debug for CssRegularDimension {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRegularDimension")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .field("unit_token", &support::DebugSyntaxResult(self.unit_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssRegularDimension").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRegularDimension> for SyntaxNode {
@@ -27179,18 +25383,7 @@ impl AstNode for CssRegularSyntaxTypeName {
 }
 impl std::fmt::Debug for CssRegularSyntaxTypeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRegularSyntaxTypeName")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssRegularSyntaxTypeName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRegularSyntaxTypeName> for SyntaxNode {
@@ -27226,22 +25419,7 @@ impl AstNode for CssRelativeSelector {
 }
 impl std::fmt::Debug for CssRelativeSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRelativeSelector")
-                .field(
-                    "combinator",
-                    &support::DebugOptionalElement(self.combinator()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("CssRelativeSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRelativeSelector> for SyntaxNode {
@@ -27277,22 +25455,7 @@ impl AstNode for CssReturnsStatement {
 }
 impl std::fmt::Debug for CssReturnsStatement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssReturnsStatement")
-                .field(
-                    "returns_token",
-                    &support::DebugSyntaxResult(self.returns_token()),
-                )
-                .field("ty", &support::DebugSyntaxResult(self.ty()))
-                .finish()
-        } else {
-            f.debug_struct("CssReturnsStatement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssReturnsStatement> for SyntaxNode {
@@ -27328,23 +25491,7 @@ impl AstNode for CssRoot {
 }
 impl std::fmt::Debug for CssRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRoot")
-                .field(
-                    "bom_token",
-                    &support::DebugOptionalElement(self.bom_token()),
-                )
-                .field("items", &self.items())
-                .field("eof_token", &support::DebugSyntaxResult(self.eof_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssRoot").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRoot> for SyntaxNode {
@@ -27380,26 +25527,7 @@ impl AstNode for CssRuleBlock {
 }
 impl std::fmt::Debug for CssRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssRuleBlock")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("rules", &self.rules())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssRuleBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssRuleBlock> for SyntaxNode {
@@ -27435,19 +25563,7 @@ impl AstNode for CssScopeAtRule {
 }
 impl std::fmt::Debug for CssScopeAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssScopeAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeAtRule> for SyntaxNode {
@@ -27483,22 +25599,7 @@ impl AstNode for CssScopeAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssScopeAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeAtRuleDeclarator")
-                .field(
-                    "scope_token",
-                    &support::DebugSyntaxResult(self.scope_token()),
-                )
-                .field("range", &support::DebugOptionalElement(self.range()))
-                .finish()
-        } else {
-            f.debug_struct("CssScopeAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeAtRuleDeclarator> for SyntaxNode {
@@ -27534,26 +25635,7 @@ impl AstNode for CssScopeEdge {
 }
 impl std::fmt::Debug for CssScopeEdge {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeEdge")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selectors", &self.selectors())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssScopeEdge").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeEdge> for SyntaxNode {
@@ -27589,19 +25671,7 @@ impl AstNode for CssScopeRangeEnd {
 }
 impl std::fmt::Debug for CssScopeRangeEnd {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeRangeEnd")
-                .field("to_token", &support::DebugSyntaxResult(self.to_token()))
-                .field("end", &support::DebugSyntaxResult(self.end()))
-                .finish()
-        } else {
-            f.debug_struct("CssScopeRangeEnd").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeRangeEnd> for SyntaxNode {
@@ -27637,20 +25707,7 @@ impl AstNode for CssScopeRangeInterval {
 }
 impl std::fmt::Debug for CssScopeRangeInterval {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeRangeInterval")
-                .field("start", &support::DebugSyntaxResult(self.start()))
-                .field("to_token", &support::DebugSyntaxResult(self.to_token()))
-                .field("end", &support::DebugSyntaxResult(self.end()))
-                .finish()
-        } else {
-            f.debug_struct("CssScopeRangeInterval").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeRangeInterval> for SyntaxNode {
@@ -27686,18 +25743,7 @@ impl AstNode for CssScopeRangeStart {
 }
 impl std::fmt::Debug for CssScopeRangeStart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssScopeRangeStart")
-                .field("start", &support::DebugSyntaxResult(self.start()))
-                .finish()
-        } else {
-            f.debug_struct("CssScopeRangeStart").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssScopeRangeStart> for SyntaxNode {
@@ -27733,19 +25779,7 @@ impl AstNode for CssSnippetRoot {
 }
 impl std::fmt::Debug for CssSnippetRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSnippetRoot")
-                .field("items", &self.items())
-                .field("eof_token", &support::DebugSyntaxResult(self.eof_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssSnippetRoot").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSnippetRoot> for SyntaxNode {
@@ -27781,19 +25815,7 @@ impl AstNode for CssStartingStyleAtRule {
 }
 impl std::fmt::Debug for CssStartingStyleAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssStartingStyleAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssStartingStyleAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssStartingStyleAtRule> for SyntaxNode {
@@ -27829,21 +25851,7 @@ impl AstNode for CssStartingStyleAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssStartingStyleAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssStartingStyleAtRuleDeclarator")
-                .field(
-                    "starting_style_token",
-                    &support::DebugSyntaxResult(self.starting_style_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssStartingStyleAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssStartingStyleAtRuleDeclarator> for SyntaxNode {
@@ -27879,21 +25887,7 @@ impl AstNode for CssString {
 }
 impl std::fmt::Debug for CssString {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssString")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssString").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssString> for SyntaxNode {
@@ -27929,20 +25923,7 @@ impl AstNode for CssSupportsAndCondition {
 }
 impl std::fmt::Debug for CssSupportsAndCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsAndCondition")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("and_token", &support::DebugSyntaxResult(self.and_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsAndCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsAndCondition> for SyntaxNode {
@@ -27978,19 +25959,7 @@ impl AstNode for CssSupportsAtRule {
 }
 impl std::fmt::Debug for CssSupportsAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsAtRule> for SyntaxNode {
@@ -28026,22 +25995,7 @@ impl AstNode for CssSupportsAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssSupportsAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsAtRuleDeclarator")
-                .field(
-                    "supports_token",
-                    &support::DebugSyntaxResult(self.supports_token()),
-                )
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsAtRuleDeclarator> for SyntaxNode {
@@ -28077,26 +26031,7 @@ impl AstNode for CssSupportsConditionInParens {
 }
 impl std::fmt::Debug for CssSupportsConditionInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsConditionInParens")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsConditionInParens").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsConditionInParens> for SyntaxNode {
@@ -28132,29 +26067,7 @@ impl AstNode for CssSupportsFeatureDeclaration {
 }
 impl std::fmt::Debug for CssSupportsFeatureDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsFeatureDeclaration")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field(
-                    "declaration",
-                    &support::DebugSyntaxResult(self.declaration()),
-                )
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsFeatureDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsFeatureDeclaration> for SyntaxNode {
@@ -28190,30 +26103,7 @@ impl AstNode for CssSupportsFeatureSelector {
 }
 impl std::fmt::Debug for CssSupportsFeatureSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsFeatureSelector")
-                .field(
-                    "selector_token",
-                    &support::DebugSyntaxResult(self.selector_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsFeatureSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsFeatureSelector> for SyntaxNode {
@@ -28249,19 +26139,7 @@ impl AstNode for CssSupportsNotCondition {
 }
 impl std::fmt::Debug for CssSupportsNotCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsNotCondition")
-                .field("not_token", &support::DebugSyntaxResult(self.not_token()))
-                .field("query", &support::DebugSyntaxResult(self.query()))
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsNotCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsNotCondition> for SyntaxNode {
@@ -28297,20 +26175,7 @@ impl AstNode for CssSupportsOrCondition {
 }
 impl std::fmt::Debug for CssSupportsOrCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSupportsOrCondition")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("or_token", &support::DebugSyntaxResult(self.or_token()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("CssSupportsOrCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSupportsOrCondition> for SyntaxNode {
@@ -28346,22 +26211,7 @@ impl AstNode for CssSyntaxComponent {
 }
 impl std::fmt::Debug for CssSyntaxComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSyntaxComponent")
-                .field("component", &support::DebugSyntaxResult(self.component()))
-                .field(
-                    "multiplier",
-                    &support::DebugOptionalElement(self.multiplier()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSyntaxComponent").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSyntaxComponent> for SyntaxNode {
@@ -28398,30 +26248,7 @@ impl AstNode for CssSyntaxComponentWithoutMultiplier {
 }
 impl std::fmt::Debug for CssSyntaxComponentWithoutMultiplier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSyntaxComponentWithoutMultiplier")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field(
-                    "type_name_token",
-                    &support::DebugSyntaxResult(self.type_name_token()),
-                )
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSyntaxComponentWithoutMultiplier")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSyntaxComponentWithoutMultiplier> for SyntaxNode {
@@ -28457,18 +26284,7 @@ impl AstNode for CssSyntaxMultiplier {
 }
 impl std::fmt::Debug for CssSyntaxMultiplier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSyntaxMultiplier")
-                .field("multiplier", &support::DebugSyntaxResult(self.multiplier()))
-                .finish()
-        } else {
-            f.debug_struct("CssSyntaxMultiplier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSyntaxMultiplier> for SyntaxNode {
@@ -28504,26 +26320,7 @@ impl AstNode for CssSyntaxType {
 }
 impl std::fmt::Debug for CssSyntaxType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssSyntaxType")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field("type_name", &support::DebugSyntaxResult(self.type_name()))
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssSyntaxType").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssSyntaxType> for SyntaxNode {
@@ -28559,27 +26356,7 @@ impl AstNode for CssTypeFunction {
 }
 impl std::fmt::Debug for CssTypeFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssTypeFunction")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("ty", &support::DebugSyntaxResult(self.ty()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssTypeFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssTypeFunction> for SyntaxNode {
@@ -28615,22 +26392,7 @@ impl AstNode for CssTypeSelector {
 }
 impl std::fmt::Debug for CssTypeSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssTypeSelector")
-                .field(
-                    "namespace",
-                    &support::DebugOptionalElement(self.namespace()),
-                )
-                .field("ident", &support::DebugSyntaxResult(self.ident()))
-                .finish()
-        } else {
-            f.debug_struct("CssTypeSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssTypeSelector> for SyntaxNode {
@@ -28666,19 +26428,7 @@ impl AstNode for CssUnaryExpression {
 }
 impl std::fmt::Debug for CssUnaryExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnaryExpression")
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnaryExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnaryExpression> for SyntaxNode {
@@ -28714,21 +26464,7 @@ impl AstNode for CssUnicodeCodepoint {
 }
 impl std::fmt::Debug for CssUnicodeCodepoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnicodeCodepoint")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssUnicodeCodepoint").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnicodeCodepoint> for SyntaxNode {
@@ -28764,22 +26500,7 @@ impl AstNode for CssUnicodeRange {
 }
 impl std::fmt::Debug for CssUnicodeRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnicodeRange")
-                .field(
-                    "prefix_token",
-                    &support::DebugSyntaxResult(self.prefix_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnicodeRange").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnicodeRange> for SyntaxNode {
@@ -28815,23 +26536,7 @@ impl AstNode for CssUnicodeRangeInterval {
 }
 impl std::fmt::Debug for CssUnicodeRangeInterval {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnicodeRangeInterval")
-                .field("start", &support::DebugSyntaxResult(self.start()))
-                .field(
-                    "minus_token",
-                    &support::DebugSyntaxResult(self.minus_token()),
-                )
-                .field("end", &support::DebugSyntaxResult(self.end()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnicodeRangeInterval").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnicodeRangeInterval> for SyntaxNode {
@@ -28867,21 +26572,7 @@ impl AstNode for CssUnicodeRangeWildcard {
 }
 impl std::fmt::Debug for CssUnicodeRangeWildcard {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnicodeRangeWildcard")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssUnicodeRangeWildcard").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnicodeRangeWildcard> for SyntaxNode {
@@ -28917,18 +26608,7 @@ impl AstNode for CssUniversalNamespacePrefix {
 }
 impl std::fmt::Debug for CssUniversalNamespacePrefix {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUniversalNamespacePrefix")
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUniversalNamespacePrefix").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUniversalNamespacePrefix> for SyntaxNode {
@@ -28964,22 +26644,7 @@ impl AstNode for CssUniversalSelector {
 }
 impl std::fmt::Debug for CssUniversalSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUniversalSelector")
-                .field(
-                    "namespace",
-                    &support::DebugOptionalElement(self.namespace()),
-                )
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUniversalSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUniversalSelector> for SyntaxNode {
@@ -29015,18 +26680,7 @@ impl AstNode for CssUniversalSyntax {
 }
 impl std::fmt::Debug for CssUniversalSyntax {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUniversalSyntax")
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUniversalSyntax").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUniversalSyntax> for SyntaxNode {
@@ -29062,18 +26716,7 @@ impl AstNode for CssUnknownAttrUnit {
 }
 impl std::fmt::Debug for CssUnknownAttrUnit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnknownAttrUnit")
-                .field("unit_token", &support::DebugSyntaxResult(self.unit_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnknownAttrUnit").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownAttrUnit> for SyntaxNode {
@@ -29109,20 +26752,7 @@ impl AstNode for CssUnknownBlockAtRule {
 }
 impl std::fmt::Debug for CssUnknownBlockAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnknownBlockAtRule")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("components", &support::DebugSyntaxResult(self.components()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnknownBlockAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownBlockAtRule> for SyntaxNode {
@@ -29158,22 +26788,7 @@ impl AstNode for CssUnknownDimension {
 }
 impl std::fmt::Debug for CssUnknownDimension {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnknownDimension")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .field("unit_token", &support::DebugSyntaxResult(self.unit_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnknownDimension").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownDimension> for SyntaxNode {
@@ -29209,18 +26824,7 @@ impl AstNode for CssUnknownSyntaxTypeName {
 }
 impl std::fmt::Debug for CssUnknownSyntaxTypeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnknownSyntaxTypeName")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .finish()
-        } else {
-            f.debug_struct("CssUnknownSyntaxTypeName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownSyntaxTypeName> for SyntaxNode {
@@ -29256,23 +26860,7 @@ impl AstNode for CssUnknownValueAtRule {
 }
 impl std::fmt::Debug for CssUnknownValueAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUnknownValueAtRule")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("components", &support::DebugSyntaxResult(self.components()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssUnknownValueAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownValueAtRule> for SyntaxNode {
@@ -29308,28 +26896,7 @@ impl AstNode for CssUrlFunction {
 }
 impl std::fmt::Debug for CssUrlFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUrlFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("value", &support::DebugOptionalElement(self.value()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssUrlFunction").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUrlFunction> for SyntaxNode {
@@ -29365,21 +26932,7 @@ impl AstNode for CssUrlValueRaw {
 }
 impl std::fmt::Debug for CssUrlValueRaw {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssUrlValueRaw")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssUrlValueRaw").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUrlValueRaw> for SyntaxNode {
@@ -29415,26 +26968,7 @@ impl AstNode for CssValueAtRule {
 }
 impl std::fmt::Debug for CssValueAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRule")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .field("clause", &support::DebugSyntaxResult(self.clause()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRule> for SyntaxNode {
@@ -29470,18 +27004,7 @@ impl AstNode for CssValueAtRuleDeclarationClause {
 }
 impl std::fmt::Debug for CssValueAtRuleDeclarationClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRuleDeclarationClause")
-                .field("properties", &self.properties())
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRuleDeclarationClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleDeclarationClause> for SyntaxNode {
@@ -29517,23 +27040,7 @@ impl AstNode for CssValueAtRuleGenericProperty {
 }
 impl std::fmt::Debug for CssValueAtRuleGenericProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRuleGenericProperty")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRuleGenericProperty").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleGenericProperty> for SyntaxNode {
@@ -29569,20 +27076,7 @@ impl AstNode for CssValueAtRuleImportClause {
 }
 impl std::fmt::Debug for CssValueAtRuleImportClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRuleImportClause")
-                .field("specifiers", &self.specifiers())
-                .field("from_token", &support::DebugSyntaxResult(self.from_token()))
-                .field("source", &support::DebugSyntaxResult(self.source()))
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRuleImportClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleImportClause> for SyntaxNode {
@@ -29618,18 +27112,7 @@ impl AstNode for CssValueAtRuleImportSpecifier {
 }
 impl std::fmt::Debug for CssValueAtRuleImportSpecifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRuleImportSpecifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRuleImportSpecifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleImportSpecifier> for SyntaxNode {
@@ -29666,21 +27149,7 @@ impl AstNode for CssValueAtRuleNamedImportSpecifier {
 }
 impl std::fmt::Debug for CssValueAtRuleNamedImportSpecifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssValueAtRuleNamedImportSpecifier")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("as_token", &support::DebugSyntaxResult(self.as_token()))
-                .field("local_name", &support::DebugSyntaxResult(self.local_name()))
-                .finish()
-        } else {
-            f.debug_struct("CssValueAtRuleNamedImportSpecifier")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleNamedImportSpecifier> for SyntaxNode {
@@ -29716,19 +27185,7 @@ impl AstNode for CssViewTransitionAtRule {
 }
 impl std::fmt::Debug for CssViewTransitionAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssViewTransitionAtRule")
-                .field("declarator", &support::DebugSyntaxResult(self.declarator()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("CssViewTransitionAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssViewTransitionAtRule> for SyntaxNode {
@@ -29764,21 +27221,7 @@ impl AstNode for CssViewTransitionAtRuleDeclarator {
 }
 impl std::fmt::Debug for CssViewTransitionAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("CssViewTransitionAtRuleDeclarator")
-                .field(
-                    "view_transition_token",
-                    &support::DebugSyntaxResult(self.view_transition_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("CssViewTransitionAtRuleDeclarator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssViewTransitionAtRuleDeclarator> for SyntaxNode {
@@ -29814,22 +27257,7 @@ impl AstNode for ScssArbitraryArgument {
 }
 impl std::fmt::Debug for ScssArbitraryArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssArbitraryArgument")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "dotdotdot_token",
-                    &support::DebugSyntaxResult(self.dotdotdot_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssArbitraryArgument").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssArbitraryArgument> for SyntaxNode {
@@ -29865,24 +27293,7 @@ impl AstNode for ScssAtRootAtRule {
 }
 impl std::fmt::Debug for ScssAtRootAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssAtRootAtRule")
-                .field(
-                    "at_root_token",
-                    &support::DebugSyntaxResult(self.at_root_token()),
-                )
-                .field("query", &support::DebugOptionalElement(self.query()))
-                .field("selector", &support::DebugOptionalElement(self.selector()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssAtRootAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssAtRootAtRule> for SyntaxNode {
@@ -29918,31 +27329,7 @@ impl AstNode for ScssAtRootQuery {
 }
 impl std::fmt::Debug for ScssAtRootQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssAtRootQuery")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("modifier", &support::DebugSyntaxResult(self.modifier()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("queries", &self.queries())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssAtRootQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssAtRootQuery> for SyntaxNode {
@@ -29952,6 +27339,42 @@ impl From<ScssAtRootQuery> for SyntaxNode {
 }
 impl From<ScssAtRootQuery> for SyntaxElement {
     fn from(n: ScssAtRootQuery) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssAtRootQueryClause {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_AT_ROOT_QUERY_CLAUSE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_AT_ROOT_QUERY_CLAUSE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssAtRootQueryClause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssAtRootQueryClause> for SyntaxNode {
+    fn from(n: ScssAtRootQueryClause) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssAtRootQueryClause> for SyntaxElement {
+    fn from(n: ScssAtRootQueryClause) -> Self {
         n.syntax.into()
     }
 }
@@ -29978,18 +27401,7 @@ impl AstNode for ScssAtRootSelector {
 }
 impl std::fmt::Debug for ScssAtRootSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssAtRootSelector")
-                .field("selector", &self.selector())
-                .finish()
-        } else {
-            f.debug_struct("ScssAtRootSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssAtRootSelector> for SyntaxNode {
@@ -30025,20 +27437,7 @@ impl AstNode for ScssBinaryExpression {
 }
 impl std::fmt::Debug for ScssBinaryExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssBinaryExpression")
-                .field("left", &support::DebugSyntaxResult(self.left()))
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("right", &support::DebugSyntaxResult(self.right()))
-                .finish()
-        } else {
-            f.debug_struct("ScssBinaryExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssBinaryExpression> for SyntaxNode {
@@ -30048,6 +27447,42 @@ impl From<ScssBinaryExpression> for SyntaxNode {
 }
 impl From<ScssBinaryExpression> for SyntaxElement {
     fn from(n: ScssBinaryExpression) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssContainerInterpolatedQuery {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_CONTAINER_INTERPOLATED_QUERY as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_CONTAINER_INTERPOLATED_QUERY
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssContainerInterpolatedQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssContainerInterpolatedQuery> for SyntaxNode {
+    fn from(n: ScssContainerInterpolatedQuery) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssContainerInterpolatedQuery> for SyntaxElement {
+    fn from(n: ScssContainerInterpolatedQuery) -> Self {
         n.syntax.into()
     }
 }
@@ -30074,29 +27509,7 @@ impl AstNode for ScssContentAtRule {
 }
 impl std::fmt::Debug for ScssContentAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssContentAtRule")
-                .field(
-                    "content_token",
-                    &support::DebugSyntaxResult(self.content_token()),
-                )
-                .field(
-                    "arguments",
-                    &support::DebugOptionalElement(self.arguments()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssContentAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssContentAtRule> for SyntaxNode {
@@ -30132,26 +27545,7 @@ impl AstNode for ScssDebugAtRule {
 }
 impl std::fmt::Debug for ScssDebugAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssDebugAtRule")
-                .field(
-                    "debug_token",
-                    &support::DebugSyntaxResult(self.debug_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssDebugAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssDebugAtRule> for SyntaxNode {
@@ -30187,20 +27581,7 @@ impl AstNode for ScssEachAtRule {
 }
 impl std::fmt::Debug for ScssEachAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssEachAtRule")
-                .field("each_token", &support::DebugSyntaxResult(self.each_token()))
-                .field("header", &support::DebugSyntaxResult(self.header()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssEachAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssEachAtRule> for SyntaxNode {
@@ -30236,20 +27617,7 @@ impl AstNode for ScssEachHeader {
 }
 impl std::fmt::Debug for ScssEachHeader {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssEachHeader")
-                .field("bindings", &self.bindings())
-                .field("in_token", &support::DebugSyntaxResult(self.in_token()))
-                .field("values", &self.values())
-                .finish()
-        } else {
-            f.debug_struct("ScssEachHeader").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssEachHeader> for SyntaxNode {
@@ -30285,20 +27653,7 @@ impl AstNode for ScssElseClause {
 }
 impl std::fmt::Debug for ScssElseClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssElseClause")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("else_token", &support::DebugSyntaxResult(self.else_token()))
-                .field("body", &support::DebugSyntaxResult(self.body()))
-                .finish()
-        } else {
-            f.debug_struct("ScssElseClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssElseClause> for SyntaxNode {
@@ -30334,26 +27689,7 @@ impl AstNode for ScssErrorAtRule {
 }
 impl std::fmt::Debug for ScssErrorAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssErrorAtRule")
-                .field(
-                    "error_token",
-                    &support::DebugSyntaxResult(self.error_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssErrorAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssErrorAtRule> for SyntaxNode {
@@ -30389,18 +27725,7 @@ impl AstNode for ScssExpression {
 }
 impl std::fmt::Debug for ScssExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssExpression")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssExpression> for SyntaxNode {
@@ -30436,30 +27761,7 @@ impl AstNode for ScssExtendAtRule {
 }
 impl std::fmt::Debug for ScssExtendAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssExtendAtRule")
-                .field(
-                    "extend_token",
-                    &support::DebugSyntaxResult(self.extend_token()),
-                )
-                .field("css_selector_list", &self.css_selector_list())
-                .field(
-                    "optional_modifier",
-                    &support::DebugOptionalElement(self.optional_modifier()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssExtendAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssExtendAtRule> for SyntaxNode {
@@ -30495,22 +27797,7 @@ impl AstNode for ScssExtendOptionalModifier {
 }
 impl std::fmt::Debug for ScssExtendOptionalModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssExtendOptionalModifier")
-                .field("excl_token", &support::DebugSyntaxResult(self.excl_token()))
-                .field(
-                    "optional_token",
-                    &support::DebugSyntaxResult(self.optional_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssExtendOptionalModifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssExtendOptionalModifier> for SyntaxNode {
@@ -30546,30 +27833,7 @@ impl AstNode for ScssForAtRule {
 }
 impl std::fmt::Debug for ScssForAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssForAtRule")
-                .field("for_token", &support::DebugSyntaxResult(self.for_token()))
-                .field("variable", &support::DebugSyntaxResult(self.variable()))
-                .field("from_token", &support::DebugSyntaxResult(self.from_token()))
-                .field(
-                    "lower_bound",
-                    &support::DebugSyntaxResult(self.lower_bound()),
-                )
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field(
-                    "upper_bound",
-                    &support::DebugSyntaxResult(self.upper_bound()),
-                )
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssForAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssForAtRule> for SyntaxNode {
@@ -30605,20 +27869,7 @@ impl AstNode for ScssForwardAsClause {
 }
 impl std::fmt::Debug for ScssForwardAsClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssForwardAsClause")
-                .field("as_token", &support::DebugSyntaxResult(self.as_token()))
-                .field("prefix", &support::DebugSyntaxResult(self.prefix()))
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("ScssForwardAsClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssForwardAsClause> for SyntaxNode {
@@ -30654,38 +27905,7 @@ impl AstNode for ScssForwardAtRule {
 }
 impl std::fmt::Debug for ScssForwardAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssForwardAtRule")
-                .field(
-                    "forward_token",
-                    &support::DebugSyntaxResult(self.forward_token()),
-                )
-                .field("url", &support::DebugSyntaxResult(self.url()))
-                .field(
-                    "as_clause",
-                    &support::DebugOptionalElement(self.as_clause()),
-                )
-                .field(
-                    "visibility_clause",
-                    &support::DebugOptionalElement(self.visibility_clause()),
-                )
-                .field(
-                    "with_clause",
-                    &support::DebugOptionalElement(self.with_clause()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssForwardAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssForwardAtRule> for SyntaxNode {
@@ -30721,27 +27941,7 @@ impl AstNode for ScssFunctionAtRule {
 }
 impl std::fmt::Debug for ScssFunctionAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssFunctionAtRule")
-                .field(
-                    "function_token",
-                    &support::DebugSyntaxResult(self.function_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "parameters",
-                    &support::DebugOptionalElement(self.parameters()),
-                )
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssFunctionAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssFunctionAtRule> for SyntaxNode {
@@ -30751,6 +27951,42 @@ impl From<ScssFunctionAtRule> for SyntaxNode {
 }
 impl From<ScssFunctionAtRule> for SyntaxElement {
     fn from(n: ScssFunctionAtRule) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssHashValue {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_HASH_VALUE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_HASH_VALUE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssHashValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssHashValue> for SyntaxNode {
+    fn from(n: ScssHashValue) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssHashValue> for SyntaxElement {
+    fn from(n: ScssHashValue) -> Self {
         n.syntax.into()
     }
 }
@@ -30777,19 +28013,7 @@ impl AstNode for ScssHideClause {
 }
 impl std::fmt::Debug for ScssHideClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssHideClause")
-                .field("hide_token", &support::DebugSyntaxResult(self.hide_token()))
-                .field("members", &self.members())
-                .finish()
-        } else {
-            f.debug_struct("ScssHideClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssHideClause> for SyntaxNode {
@@ -30825,24 +28049,7 @@ impl AstNode for ScssIfAtRule {
 }
 impl std::fmt::Debug for ScssIfAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssIfAtRule")
-                .field("if_token", &support::DebugSyntaxResult(self.if_token()))
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .field(
-                    "else_clause",
-                    &support::DebugOptionalElement(self.else_clause()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssIfAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssIfAtRule> for SyntaxNode {
@@ -30878,26 +28085,7 @@ impl AstNode for ScssImportAtRule {
 }
 impl std::fmt::Debug for ScssImportAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssImportAtRule")
-                .field(
-                    "import_token",
-                    &support::DebugSyntaxResult(self.import_token()),
-                )
-                .field("imports", &self.imports())
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssImportAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssImportAtRule> for SyntaxNode {
@@ -30933,26 +28121,7 @@ impl AstNode for ScssIncludeArgumentList {
 }
 impl std::fmt::Debug for ScssIncludeArgumentList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssIncludeArgumentList")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssIncludeArgumentList").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssIncludeArgumentList> for SyntaxNode {
@@ -30988,35 +28157,7 @@ impl AstNode for ScssIncludeAtRule {
 }
 impl std::fmt::Debug for ScssIncludeAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssIncludeAtRule")
-                .field(
-                    "include_token",
-                    &support::DebugSyntaxResult(self.include_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "arguments",
-                    &support::DebugOptionalElement(self.arguments()),
-                )
-                .field(
-                    "using_clause",
-                    &support::DebugOptionalElement(self.using_clause()),
-                )
-                .field("block", &support::DebugOptionalElement(self.block()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssIncludeAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssIncludeAtRule> for SyntaxNode {
@@ -31052,22 +28193,7 @@ impl AstNode for ScssIncludeUsingClause {
 }
 impl std::fmt::Debug for ScssIncludeUsingClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssIncludeUsingClause")
-                .field(
-                    "using_token",
-                    &support::DebugSyntaxResult(self.using_token()),
-                )
-                .field("parameters", &support::DebugSyntaxResult(self.parameters()))
-                .finish()
-        } else {
-            f.debug_struct("ScssIncludeUsingClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssIncludeUsingClause> for SyntaxNode {
@@ -31103,18 +28229,7 @@ impl AstNode for ScssInterpolatedDashedIdentifier {
 }
 impl std::fmt::Debug for ScssInterpolatedDashedIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedDashedIdentifier")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedDashedIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedDashedIdentifier> for SyntaxNode {
@@ -31150,18 +28265,7 @@ impl AstNode for ScssInterpolatedIdentifier {
 }
 impl std::fmt::Debug for ScssInterpolatedIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedIdentifier")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedIdentifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedIdentifier> for SyntaxNode {
@@ -31197,21 +28301,7 @@ impl AstNode for ScssInterpolatedIdentifierHyphen {
 }
 impl std::fmt::Debug for ScssInterpolatedIdentifierHyphen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedIdentifierHyphen")
-                .field(
-                    "minus_token",
-                    &support::DebugSyntaxResult(self.minus_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedIdentifierHyphen").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedIdentifierHyphen> for SyntaxNode {
@@ -31247,18 +28337,7 @@ impl AstNode for ScssInterpolatedNthValue {
 }
 impl std::fmt::Debug for ScssInterpolatedNthValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedNthValue")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedNthValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedNthValue> for SyntaxNode {
@@ -31295,31 +28374,7 @@ impl AstNode for ScssInterpolatedPseudoClassFunction {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoClassFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoClassFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field(
-                    "arguments",
-                    &support::DebugOptionalElement(self.arguments()),
-                )
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoClassFunction")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoClassFunction> for SyntaxNode {
@@ -31356,19 +28411,7 @@ impl AstNode for ScssInterpolatedPseudoClassNthArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoClassNthArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoClassNthArguments")
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoClassNthArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoClassNthArguments> for SyntaxNode {
@@ -31405,19 +28448,7 @@ impl AstNode for ScssInterpolatedPseudoClassRelativeSelectorArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoClassRelativeSelectorArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoClassRelativeSelectorArguments")
-                .field("selectors", &self.selectors())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoClassRelativeSelectorArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoClassRelativeSelectorArguments> for SyntaxNode {
@@ -31454,19 +28485,7 @@ impl AstNode for ScssInterpolatedPseudoClassSelectorArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoClassSelectorArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoClassSelectorArguments")
-                .field("selectors", &self.selectors())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoClassSelectorArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoClassSelectorArguments> for SyntaxNode {
@@ -31503,19 +28522,7 @@ impl AstNode for ScssInterpolatedPseudoClassValueArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoClassValueArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoClassValueArguments")
-                .field("values", &self.values())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoClassValueArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoClassValueArguments> for SyntaxNode {
@@ -31552,31 +28559,7 @@ impl AstNode for ScssInterpolatedPseudoElementFunction {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoElementFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoElementFunction")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field(
-                    "arguments",
-                    &support::DebugOptionalElement(self.arguments()),
-                )
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoElementFunction")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoElementFunction> for SyntaxNode {
@@ -31613,19 +28596,7 @@ impl AstNode for ScssInterpolatedPseudoElementSelectorArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoElementSelectorArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoElementSelectorArguments")
-                .field("selectors", &self.selectors())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoElementSelectorArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoElementSelectorArguments> for SyntaxNode {
@@ -31662,19 +28633,7 @@ impl AstNode for ScssInterpolatedPseudoElementValueArguments {
 }
 impl std::fmt::Debug for ScssInterpolatedPseudoElementValueArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedPseudoElementValueArguments")
-                .field("values", &self.values())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedPseudoElementValueArguments")
-                .finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedPseudoElementValueArguments> for SyntaxNode {
@@ -31710,26 +28669,7 @@ impl AstNode for ScssInterpolatedString {
 }
 impl std::fmt::Debug for ScssInterpolatedString {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedString")
-                .field(
-                    "opening_quote_token",
-                    &support::DebugSyntaxResult(self.opening_quote_token()),
-                )
-                .field("parts", &self.parts())
-                .field(
-                    "closing_quote_token",
-                    &support::DebugSyntaxResult(self.closing_quote_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedString").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedString> for SyntaxNode {
@@ -31765,18 +28705,7 @@ impl AstNode for ScssInterpolatedSubSelector {
 }
 impl std::fmt::Debug for ScssInterpolatedSubSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedSubSelector")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedSubSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedSubSelector> for SyntaxNode {
@@ -31812,18 +28741,7 @@ impl AstNode for ScssInterpolatedUrlValue {
 }
 impl std::fmt::Debug for ScssInterpolatedUrlValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedUrlValue")
-                .field("parts", &self.parts())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedUrlValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedUrlValue> for SyntaxNode {
@@ -31859,18 +28777,7 @@ impl AstNode for ScssInterpolatedValue {
 }
 impl std::fmt::Debug for ScssInterpolatedValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolatedValue")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolatedValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolatedValue> for SyntaxNode {
@@ -31906,27 +28813,7 @@ impl AstNode for ScssInterpolation {
 }
 impl std::fmt::Debug for ScssInterpolation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssInterpolation")
-                .field("hash_token", &support::DebugSyntaxResult(self.hash_token()))
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssInterpolation").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssInterpolation> for SyntaxNode {
@@ -31962,18 +28849,7 @@ impl AstNode for ScssKeyframesName {
 }
 impl std::fmt::Debug for ScssKeyframesName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssKeyframesName")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("ScssKeyframesName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssKeyframesName> for SyntaxNode {
@@ -32009,22 +28885,7 @@ impl AstNode for ScssKeyframesSelector {
 }
 impl std::fmt::Debug for ScssKeyframesSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssKeyframesSelector")
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "percent_token",
-                    &support::DebugOptionalElement(self.percent_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssKeyframesSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssKeyframesSelector> for SyntaxNode {
@@ -32060,21 +28921,7 @@ impl AstNode for ScssKeyframesVariableDeclaration {
 }
 impl std::fmt::Debug for ScssKeyframesVariableDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssKeyframesVariableDeclaration")
-                .field(
-                    "declaration",
-                    &support::DebugSyntaxResult(self.declaration()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssKeyframesVariableDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssKeyframesVariableDeclaration> for SyntaxNode {
@@ -32110,23 +28957,7 @@ impl AstNode for ScssKeywordArgument {
 }
 impl std::fmt::Debug for ScssKeywordArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssKeywordArgument")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("ScssKeywordArgument").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssKeywordArgument> for SyntaxNode {
@@ -32136,6 +28967,42 @@ impl From<ScssKeywordArgument> for SyntaxNode {
 }
 impl From<ScssKeywordArgument> for SyntaxElement {
     fn from(n: ScssKeywordArgument) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssLegacyIfFunction {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_LEGACY_IF_FUNCTION as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_LEGACY_IF_FUNCTION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssLegacyIfFunction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssLegacyIfFunction> for SyntaxNode {
+    fn from(n: ScssLegacyIfFunction) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssLegacyIfFunction> for SyntaxElement {
+    fn from(n: ScssLegacyIfFunction) -> Self {
         n.syntax.into()
     }
 }
@@ -32162,18 +29029,7 @@ impl AstNode for ScssListExpression {
 }
 impl std::fmt::Debug for ScssListExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssListExpression")
-                .field("elements", &self.elements())
-                .finish()
-        } else {
-            f.debug_struct("ScssListExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssListExpression> for SyntaxNode {
@@ -32209,18 +29065,7 @@ impl AstNode for ScssListExpressionElement {
 }
 impl std::fmt::Debug for ScssListExpressionElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssListExpressionElement")
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("ScssListExpressionElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssListExpressionElement> for SyntaxNode {
@@ -32256,26 +29101,7 @@ impl AstNode for ScssMapExpression {
 }
 impl std::fmt::Debug for ScssMapExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssMapExpression")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("pairs", &self.pairs())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssMapExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssMapExpression> for SyntaxNode {
@@ -32311,23 +29137,7 @@ impl AstNode for ScssMapExpressionPair {
 }
 impl std::fmt::Debug for ScssMapExpressionPair {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssMapExpressionPair")
-                .field("key", &support::DebugSyntaxResult(self.key()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("ScssMapExpressionPair").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssMapExpressionPair> for SyntaxNode {
@@ -32363,19 +29173,7 @@ impl AstNode for ScssMediaQuery {
 }
 impl std::fmt::Debug for ScssMediaQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssMediaQuery")
-                .field("head", &support::DebugSyntaxResult(self.head()))
-                .field("tail", &support::DebugOptionalElement(self.tail()))
-                .finish()
-        } else {
-            f.debug_struct("ScssMediaQuery").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssMediaQuery> for SyntaxNode {
@@ -32411,27 +29209,7 @@ impl AstNode for ScssMixinAtRule {
 }
 impl std::fmt::Debug for ScssMixinAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssMixinAtRule")
-                .field(
-                    "mixin_token",
-                    &support::DebugSyntaxResult(self.mixin_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "parameters",
-                    &support::DebugOptionalElement(self.parameters()),
-                )
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssMixinAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssMixinAtRule> for SyntaxNode {
@@ -32467,24 +29245,7 @@ impl AstNode for ScssModuleConfiguration {
 }
 impl std::fmt::Debug for ScssModuleConfiguration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssModuleConfiguration")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field("modifier", &support::DebugOptionalElement(self.modifier()))
-                .finish()
-        } else {
-            f.debug_struct("ScssModuleConfiguration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssModuleConfiguration> for SyntaxNode {
@@ -32520,26 +29281,7 @@ impl AstNode for ScssModuleConfigurationList {
 }
 impl std::fmt::Debug for ScssModuleConfigurationList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssModuleConfigurationList")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssModuleConfigurationList").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssModuleConfigurationList> for SyntaxNode {
@@ -32575,20 +29317,7 @@ impl AstNode for ScssModuleMemberAccess {
 }
 impl std::fmt::Debug for ScssModuleMemberAccess {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssModuleMemberAccess")
-                .field("module", &support::DebugSyntaxResult(self.module()))
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field("member", &support::DebugSyntaxResult(self.member()))
-                .finish()
-        } else {
-            f.debug_struct("ScssModuleMemberAccess").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssModuleMemberAccess> for SyntaxNode {
@@ -32624,20 +29353,7 @@ impl AstNode for ScssNamespacedVariable {
 }
 impl std::fmt::Debug for ScssNamespacedVariable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssNamespacedVariable")
-                .field("namespace", &support::DebugSyntaxResult(self.namespace()))
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("ScssNamespacedVariable").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssNamespacedVariable> for SyntaxNode {
@@ -32673,24 +29389,7 @@ impl AstNode for ScssNestingDeclaration {
 }
 impl std::fmt::Debug for ScssNestingDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssNestingDeclaration")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssNestingDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssNestingDeclaration> for SyntaxNode {
@@ -32726,26 +29425,7 @@ impl AstNode for ScssParameter {
 }
 impl std::fmt::Debug for ScssParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParameter")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "default_value",
-                    &support::DebugOptionalElement(self.default_value()),
-                )
-                .field(
-                    "ellipsis_token",
-                    &support::DebugOptionalElement(self.ellipsis_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssParameter").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParameter> for SyntaxNode {
@@ -32781,22 +29461,7 @@ impl AstNode for ScssParameterDefaultValue {
 }
 impl std::fmt::Debug for ScssParameterDefaultValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParameterDefaultValue")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("ScssParameterDefaultValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParameterDefaultValue> for SyntaxNode {
@@ -32832,26 +29497,7 @@ impl AstNode for ScssParameterList {
 }
 impl std::fmt::Debug for ScssParameterList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParameterList")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("items", &self.items())
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssParameterList").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParameterList> for SyntaxNode {
@@ -32887,19 +29533,7 @@ impl AstNode for ScssParentSelector {
 }
 impl std::fmt::Debug for ScssParentSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParentSelector")
-                .field("amp_token", &support::DebugSyntaxResult(self.amp_token()))
-                .field("suffix", &support::DebugSyntaxResult(self.suffix()))
-                .finish()
-        } else {
-            f.debug_struct("ScssParentSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParentSelector> for SyntaxNode {
@@ -32935,18 +29569,7 @@ impl AstNode for ScssParentSelectorSuffix {
 }
 impl std::fmt::Debug for ScssParentSelectorSuffix {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParentSelectorSuffix")
-                .field("items", &self.items())
-                .finish()
-        } else {
-            f.debug_struct("ScssParentSelectorSuffix").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParentSelectorSuffix> for SyntaxNode {
@@ -32982,21 +29605,7 @@ impl AstNode for ScssParentSelectorSuffixHyphen {
 }
 impl std::fmt::Debug for ScssParentSelectorSuffixHyphen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParentSelectorSuffixHyphen")
-                .field(
-                    "minus_token",
-                    &support::DebugSyntaxResult(self.minus_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssParentSelectorSuffixHyphen").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParentSelectorSuffixHyphen> for SyntaxNode {
@@ -33032,18 +29641,7 @@ impl AstNode for ScssParentSelectorValue {
 }
 impl std::fmt::Debug for ScssParentSelectorValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParentSelectorValue")
-                .field("amp_token", &support::DebugSyntaxResult(self.amp_token()))
-                .finish()
-        } else {
-            f.debug_struct("ScssParentSelectorValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParentSelectorValue> for SyntaxNode {
@@ -33079,26 +29677,7 @@ impl AstNode for ScssParenthesizedExpression {
 }
 impl std::fmt::Debug for ScssParenthesizedExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssParenthesizedExpression")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssParenthesizedExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssParenthesizedExpression> for SyntaxNode {
@@ -33134,19 +29713,7 @@ impl AstNode for ScssPartialCombinatorSelector {
 }
 impl std::fmt::Debug for ScssPartialCombinatorSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssPartialCombinatorSelector")
-                .field("left", &support::DebugOptionalElement(self.left()))
-                .field("combinator", &support::DebugSyntaxResult(self.combinator()))
-                .finish()
-        } else {
-            f.debug_struct("ScssPartialCombinatorSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssPartialCombinatorSelector> for SyntaxNode {
@@ -33156,6 +29723,42 @@ impl From<ScssPartialCombinatorSelector> for SyntaxNode {
 }
 impl From<ScssPartialCombinatorSelector> for SyntaxElement {
     fn from(n: ScssPartialCombinatorSelector) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssPercentValue {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_PERCENT_VALUE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_PERCENT_VALUE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssPercentValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssPercentValue> for SyntaxNode {
+    fn from(n: ScssPercentValue) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssPercentValue> for SyntaxElement {
+    fn from(n: ScssPercentValue) -> Self {
         n.syntax.into()
     }
 }
@@ -33182,22 +29785,7 @@ impl AstNode for ScssPlaceholderSelector {
 }
 impl std::fmt::Debug for ScssPlaceholderSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssPlaceholderSelector")
-                .field(
-                    "percent_token",
-                    &support::DebugSyntaxResult(self.percent_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("ScssPlaceholderSelector").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssPlaceholderSelector> for SyntaxNode {
@@ -33233,21 +29821,7 @@ impl AstNode for ScssPlainImport {
 }
 impl std::fmt::Debug for ScssPlainImport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssPlainImport")
-                .field("url", &support::DebugSyntaxResult(self.url()))
-                .field("layer", &support::DebugOptionalElement(self.layer()))
-                .field("supports", &support::DebugOptionalElement(self.supports()))
-                .field("media", &self.media())
-                .finish()
-        } else {
-            f.debug_struct("ScssPlainImport").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssPlainImport> for SyntaxNode {
@@ -33283,26 +29857,7 @@ impl AstNode for ScssReturnAtRule {
 }
 impl std::fmt::Debug for ScssReturnAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssReturnAtRule")
-                .field(
-                    "return_token",
-                    &support::DebugSyntaxResult(self.return_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssReturnAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssReturnAtRule> for SyntaxNode {
@@ -33338,19 +29893,7 @@ impl AstNode for ScssShowClause {
 }
 impl std::fmt::Debug for ScssShowClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssShowClause")
-                .field("show_token", &support::DebugSyntaxResult(self.show_token()))
-                .field("members", &self.members())
-                .finish()
-        } else {
-            f.debug_struct("ScssShowClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssShowClause> for SyntaxNode {
@@ -33386,21 +29929,7 @@ impl AstNode for ScssStringText {
 }
 impl std::fmt::Debug for ScssStringText {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssStringText")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssStringText").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssStringText> for SyntaxNode {
@@ -33410,6 +29939,78 @@ impl From<ScssStringText> for SyntaxNode {
 }
 impl From<ScssStringText> for SyntaxElement {
     fn from(n: ScssStringText) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssSupportsDeclaration {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_SUPPORTS_DECLARATION as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_SUPPORTS_DECLARATION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssSupportsDeclaration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssSupportsDeclaration> for SyntaxNode {
+    fn from(n: ScssSupportsDeclaration) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssSupportsDeclaration> for SyntaxElement {
+    fn from(n: ScssSupportsDeclaration) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for ScssSupportsFeatureDeclaration {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_SUPPORTS_FEATURE_DECLARATION as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SCSS_SUPPORTS_FEATURE_DECLARATION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for ScssSupportsFeatureDeclaration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<ScssSupportsFeatureDeclaration> for SyntaxNode {
+    fn from(n: ScssSupportsFeatureDeclaration) -> Self {
+        n.syntax
+    }
+}
+impl From<ScssSupportsFeatureDeclaration> for SyntaxElement {
+    fn from(n: ScssSupportsFeatureDeclaration) -> Self {
         n.syntax.into()
     }
 }
@@ -33436,18 +30037,7 @@ impl AstNode for ScssSupportsInterpolatedCondition {
 }
 impl std::fmt::Debug for ScssSupportsInterpolatedCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssSupportsInterpolatedCondition")
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .finish()
-        } else {
-            f.debug_struct("ScssSupportsInterpolatedCondition").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssSupportsInterpolatedCondition> for SyntaxNode {
@@ -33483,19 +30073,7 @@ impl AstNode for ScssUnaryExpression {
 }
 impl std::fmt::Debug for ScssUnaryExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssUnaryExpression")
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .finish()
-        } else {
-            f.debug_struct("ScssUnaryExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssUnaryExpression> for SyntaxNode {
@@ -33531,21 +30109,7 @@ impl AstNode for ScssUrlText {
 }
 impl std::fmt::Debug for ScssUrlText {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssUrlText")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssUrlText").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssUrlText> for SyntaxNode {
@@ -33581,18 +30145,7 @@ impl AstNode for ScssUseAllNamespace {
 }
 impl std::fmt::Debug for ScssUseAllNamespace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssUseAllNamespace")
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("ScssUseAllNamespace").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssUseAllNamespace> for SyntaxNode {
@@ -33628,19 +30181,7 @@ impl AstNode for ScssUseAsClause {
 }
 impl std::fmt::Debug for ScssUseAsClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssUseAsClause")
-                .field("as_token", &support::DebugSyntaxResult(self.as_token()))
-                .field("namespace", &support::DebugSyntaxResult(self.namespace()))
-                .finish()
-        } else {
-            f.debug_struct("ScssUseAsClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssUseAsClause> for SyntaxNode {
@@ -33676,31 +30217,7 @@ impl AstNode for ScssUseAtRule {
 }
 impl std::fmt::Debug for ScssUseAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssUseAtRule")
-                .field("use_token", &support::DebugSyntaxResult(self.use_token()))
-                .field("url", &support::DebugSyntaxResult(self.url()))
-                .field(
-                    "as_clause",
-                    &support::DebugOptionalElement(self.as_clause()),
-                )
-                .field(
-                    "with_clause",
-                    &support::DebugOptionalElement(self.with_clause()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssUseAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssUseAtRule> for SyntaxNode {
@@ -33736,22 +30253,7 @@ impl AstNode for ScssVariable {
 }
 impl std::fmt::Debug for ScssVariable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssVariable")
-                .field(
-                    "dollar_token",
-                    &support::DebugSyntaxResult(self.dollar_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("ScssVariable").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssVariable> for SyntaxNode {
@@ -33787,28 +30289,7 @@ impl AstNode for ScssVariableDeclaration {
 }
 impl std::fmt::Debug for ScssVariableDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssVariableDeclaration")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssVariableDeclaration").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssVariableDeclaration> for SyntaxNode {
@@ -33844,19 +30325,7 @@ impl AstNode for ScssVariableModifier {
 }
 impl std::fmt::Debug for ScssVariableModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssVariableModifier")
-                .field("excl_token", &support::DebugSyntaxResult(self.excl_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("ScssVariableModifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssVariableModifier> for SyntaxNode {
@@ -33892,23 +30361,7 @@ impl AstNode for ScssWarnAtRule {
 }
 impl std::fmt::Debug for ScssWarnAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssWarnAtRule")
-                .field("warn_token", &support::DebugSyntaxResult(self.warn_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssWarnAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssWarnAtRule> for SyntaxNode {
@@ -33944,23 +30397,7 @@ impl AstNode for ScssWhileAtRule {
 }
 impl std::fmt::Debug for ScssWhileAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssWhileAtRule")
-                .field(
-                    "while_token",
-                    &support::DebugSyntaxResult(self.while_token()),
-                )
-                .field("condition", &support::DebugSyntaxResult(self.condition()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("ScssWhileAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssWhileAtRule> for SyntaxNode {
@@ -33996,22 +30433,7 @@ impl AstNode for ScssWithClause {
 }
 impl std::fmt::Debug for ScssWithClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("ScssWithClause")
-                .field("with_token", &support::DebugSyntaxResult(self.with_token()))
-                .field(
-                    "configurations",
-                    &support::DebugSyntaxResult(self.configurations()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("ScssWithClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<ScssWithClause> for SyntaxNode {
@@ -34047,26 +30469,7 @@ impl AstNode for TwApplyAtRule {
 }
 impl std::fmt::Debug for TwApplyAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwApplyAtRule")
-                .field(
-                    "apply_token",
-                    &support::DebugSyntaxResult(self.apply_token()),
-                )
-                .field("classes", &self.classes())
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwApplyAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwApplyAtRule> for SyntaxNode {
@@ -34102,26 +30505,7 @@ impl AstNode for TwConfigAtRule {
 }
 impl std::fmt::Debug for TwConfigAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwConfigAtRule")
-                .field(
-                    "config_token",
-                    &support::DebugSyntaxResult(self.config_token()),
-                )
-                .field("path", &support::DebugSyntaxResult(self.path()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwConfigAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwConfigAtRule> for SyntaxNode {
@@ -34157,23 +30541,7 @@ impl AstNode for TwCustomVariantAtRule {
 }
 impl std::fmt::Debug for TwCustomVariantAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwCustomVariantAtRule")
-                .field(
-                    "custom_variant_token",
-                    &support::DebugSyntaxResult(self.custom_variant_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .finish()
-        } else {
-            f.debug_struct("TwCustomVariantAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwCustomVariantAtRule> for SyntaxNode {
@@ -34209,30 +30577,7 @@ impl AstNode for TwCustomVariantShorthand {
 }
 impl std::fmt::Debug for TwCustomVariantShorthand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwCustomVariantShorthand")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("selector", &support::DebugSyntaxResult(self.selector()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwCustomVariantShorthand").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwCustomVariantShorthand> for SyntaxNode {
@@ -34268,23 +30613,7 @@ impl AstNode for TwFunctionalUtilityName {
 }
 impl std::fmt::Debug for TwFunctionalUtilityName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwFunctionalUtilityName")
-                .field("identifier", &support::DebugSyntaxResult(self.identifier()))
-                .field(
-                    "minus_token",
-                    &support::DebugSyntaxResult(self.minus_token()),
-                )
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("TwFunctionalUtilityName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwFunctionalUtilityName> for SyntaxNode {
@@ -34320,27 +30649,7 @@ impl AstNode for TwPluginAtRule {
 }
 impl std::fmt::Debug for TwPluginAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwPluginAtRule")
-                .field(
-                    "plugin_token",
-                    &support::DebugSyntaxResult(self.plugin_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugOptionalElement(self.block()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugOptionalElement(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwPluginAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwPluginAtRule> for SyntaxNode {
@@ -34376,26 +30685,7 @@ impl AstNode for TwReferenceAtRule {
 }
 impl std::fmt::Debug for TwReferenceAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwReferenceAtRule")
-                .field(
-                    "reference_token",
-                    &support::DebugSyntaxResult(self.reference_token()),
-                )
-                .field("path", &support::DebugSyntaxResult(self.path()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwReferenceAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwReferenceAtRule> for SyntaxNode {
@@ -34431,22 +30721,7 @@ impl AstNode for TwSlotAtRule {
 }
 impl std::fmt::Debug for TwSlotAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwSlotAtRule")
-                .field("slot_token", &support::DebugSyntaxResult(self.slot_token()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwSlotAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwSlotAtRule> for SyntaxNode {
@@ -34482,30 +30757,7 @@ impl AstNode for TwSourceAtRule {
 }
 impl std::fmt::Debug for TwSourceAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwSourceAtRule")
-                .field(
-                    "source_token",
-                    &support::DebugSyntaxResult(self.source_token()),
-                )
-                .field(
-                    "not_token",
-                    &support::DebugOptionalElement(self.not_token()),
-                )
-                .field("source", &support::DebugSyntaxResult(self.source()))
-                .field(
-                    "semicolon_token",
-                    &support::DebugSyntaxResult(self.semicolon_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwSourceAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwSourceAtRule> for SyntaxNode {
@@ -34541,30 +30793,7 @@ impl AstNode for TwSourceInline {
 }
 impl std::fmt::Debug for TwSourceInline {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwSourceInline")
-                .field(
-                    "inline_token",
-                    &support::DebugSyntaxResult(self.inline_token()),
-                )
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("content", &support::DebugSyntaxResult(self.content()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("TwSourceInline").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwSourceInline> for SyntaxNode {
@@ -34600,23 +30829,7 @@ impl AstNode for TwThemeAtRule {
 }
 impl std::fmt::Debug for TwThemeAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwThemeAtRule")
-                .field(
-                    "theme_token",
-                    &support::DebugSyntaxResult(self.theme_token()),
-                )
-                .field("name", &support::DebugOptionalElement(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("TwThemeAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwThemeAtRule> for SyntaxNode {
@@ -34626,6 +30839,42 @@ impl From<TwThemeAtRule> for SyntaxNode {
 }
 impl From<TwThemeAtRule> for SyntaxElement {
     fn from(n: TwThemeAtRule) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for TwThemePrefixOption {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(TW_THEME_PREFIX_OPTION as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == TW_THEME_PREFIX_OPTION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for TwThemePrefixOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<TwThemePrefixOption> for SyntaxNode {
+    fn from(n: TwThemePrefixOption) -> Self {
+        n.syntax
+    }
+}
+impl From<TwThemePrefixOption> for SyntaxElement {
+    fn from(n: TwThemePrefixOption) -> Self {
         n.syntax.into()
     }
 }
@@ -34652,23 +30901,7 @@ impl AstNode for TwUtilityAtRule {
 }
 impl std::fmt::Debug for TwUtilityAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwUtilityAtRule")
-                .field(
-                    "utility_token",
-                    &support::DebugSyntaxResult(self.utility_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("TwUtilityAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwUtilityAtRule> for SyntaxNode {
@@ -34704,23 +30937,7 @@ impl AstNode for TwValueThemeReference {
 }
 impl std::fmt::Debug for TwValueThemeReference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwValueThemeReference")
-                .field("reference", &support::DebugSyntaxResult(self.reference()))
-                .field(
-                    "minus_token",
-                    &support::DebugOptionalElement(self.minus_token()),
-                )
-                .field("star_token", &support::DebugSyntaxResult(self.star_token()))
-                .finish()
-        } else {
-            f.debug_struct("TwValueThemeReference").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwValueThemeReference> for SyntaxNode {
@@ -34756,23 +30973,7 @@ impl AstNode for TwVariantAtRule {
 }
 impl std::fmt::Debug for TwVariantAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("TwVariantAtRule")
-                .field(
-                    "variant_token",
-                    &support::DebugSyntaxResult(self.variant_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("block", &support::DebugSyntaxResult(self.block()))
-                .finish()
-        } else {
-            f.debug_struct("TwVariantAtRule").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<TwVariantAtRule> for SyntaxNode {
@@ -35357,61 +31558,7 @@ impl AstNode for AnyCssAtRule {
 }
 impl std::fmt::Debug for AnyCssAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCharsetAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssColorProfileAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCounterStyleAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomMediaAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDocumentAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFaceAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFeatureValuesAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontPaletteValuesAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFunctionAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssImportAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssLayerAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNamespaceAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPageAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPositionTryAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPropertyAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssScopeAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssStartingStyleAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnknownBlockAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnknownValueAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssValueAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssViewTransitionAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssAtRootAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssContentAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssDebugAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssEachAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssErrorAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExtendAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssForAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssForwardAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssFunctionAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssIfAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssImportAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssIncludeAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssMixinAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssReturnAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssUseAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssWarnAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssWhileAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwApplyAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwConfigAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwCustomVariantAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwPluginAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwReferenceAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwSlotAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwSourceAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwThemeAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwUtilityAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwVariantAtRule(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAtRule> for SyntaxNode {
@@ -35475,6 +31622,169 @@ impl From<AnyCssAtRule> for SyntaxNode {
 }
 impl From<AnyCssAtRule> for SyntaxElement {
     fn from(n: AnyCssAtRule) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssBogusCustomIdentifier> for AnyCssAtRuleCustomName {
+    fn from(node: CssBogusCustomIdentifier) -> Self {
+        Self::CssBogusCustomIdentifier(node)
+    }
+}
+impl From<CssCustomIdentifier> for AnyCssAtRuleCustomName {
+    fn from(node: CssCustomIdentifier) -> Self {
+        Self::CssCustomIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedIdentifier> for AnyCssAtRuleCustomName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl AstNode for AnyCssAtRuleCustomName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusCustomIdentifier::KIND_SET
+        .union(CssCustomIdentifier::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            CSS_BOGUS_CUSTOM_IDENTIFIER | CSS_CUSTOM_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_BOGUS_CUSTOM_IDENTIFIER => {
+                Self::CssBogusCustomIdentifier(CssBogusCustomIdentifier { syntax })
+            }
+            CSS_CUSTOM_IDENTIFIER => Self::CssCustomIdentifier(CssCustomIdentifier { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.syntax(),
+            Self::CssCustomIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            Self::CssCustomIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssAtRuleCustomName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssAtRuleCustomName> for SyntaxNode {
+    fn from(n: AnyCssAtRuleCustomName) -> Self {
+        match n {
+            AnyCssAtRuleCustomName::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            AnyCssAtRuleCustomName::CssCustomIdentifier(it) => it.into_syntax(),
+            AnyCssAtRuleCustomName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssAtRuleCustomName> for SyntaxElement {
+    fn from(n: AnyCssAtRuleCustomName) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssBogusCustomIdentifier> for AnyCssAtRuleDashedName {
+    fn from(node: CssBogusCustomIdentifier) -> Self {
+        Self::CssBogusCustomIdentifier(node)
+    }
+}
+impl From<CssDashedIdentifier> for AnyCssAtRuleDashedName {
+    fn from(node: CssDashedIdentifier) -> Self {
+        Self::CssDashedIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedDashedIdentifier> for AnyCssAtRuleDashedName {
+    fn from(node: ScssInterpolatedDashedIdentifier) -> Self {
+        Self::ScssInterpolatedDashedIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedIdentifier> for AnyCssAtRuleDashedName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl AstNode for AnyCssAtRuleDashedName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusCustomIdentifier::KIND_SET
+        .union(CssDashedIdentifier::KIND_SET)
+        .union(ScssInterpolatedDashedIdentifier::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            CSS_BOGUS_CUSTOM_IDENTIFIER
+                | CSS_DASHED_IDENTIFIER
+                | SCSS_INTERPOLATED_DASHED_IDENTIFIER
+                | SCSS_INTERPOLATED_IDENTIFIER
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_BOGUS_CUSTOM_IDENTIFIER => {
+                Self::CssBogusCustomIdentifier(CssBogusCustomIdentifier { syntax })
+            }
+            CSS_DASHED_IDENTIFIER => Self::CssDashedIdentifier(CssDashedIdentifier { syntax }),
+            SCSS_INTERPOLATED_DASHED_IDENTIFIER => {
+                Self::ScssInterpolatedDashedIdentifier(ScssInterpolatedDashedIdentifier { syntax })
+            }
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.syntax(),
+            Self::CssDashedIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedDashedIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            Self::CssDashedIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedDashedIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssAtRuleDashedName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssAtRuleDashedName> for SyntaxNode {
+    fn from(n: AnyCssAtRuleDashedName) -> Self {
+        match n {
+            AnyCssAtRuleDashedName::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            AnyCssAtRuleDashedName::CssDashedIdentifier(it) => it.into_syntax(),
+            AnyCssAtRuleDashedName::ScssInterpolatedDashedIdentifier(it) => it.into_syntax(),
+            AnyCssAtRuleDashedName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssAtRuleDashedName> for SyntaxElement {
+    fn from(n: AnyCssAtRuleDashedName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -35663,21 +31973,7 @@ impl AstNode for AnyCssAtRuleDeclarator {
 }
 impl std::fmt::Debug for AnyCssAtRuleDeclarator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssColorProfileAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCounterStyleAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFaceAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontPaletteValuesAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFunctionAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPositionTryAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPropertyAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssScopeAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssStartingStyleAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssViewTransitionAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAtRuleDeclarator> for SyntaxNode {
@@ -35705,6 +32001,65 @@ impl From<AnyCssAtRuleDeclarator> for SyntaxElement {
         node.into()
     }
 }
+impl From<CssGenericComponentValueList> for AnyCssAttrFallbackValue {
+    fn from(node: CssGenericComponentValueList) -> Self {
+        Self::CssGenericComponentValueList(node)
+    }
+}
+impl From<ScssExpression> for AnyCssAttrFallbackValue {
+    fn from(node: ScssExpression) -> Self {
+        Self::ScssExpression(node)
+    }
+}
+impl AstNode for AnyCssAttrFallbackValue {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        CssGenericComponentValueList::KIND_SET.union(ScssExpression::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_GENERIC_COMPONENT_VALUE_LIST | SCSS_EXPRESSION)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_GENERIC_COMPONENT_VALUE_LIST => {
+                Self::CssGenericComponentValueList(CssGenericComponentValueList::cast(syntax)?)
+            }
+            SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssGenericComponentValueList(it) => it.syntax(),
+            Self::ScssExpression(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssGenericComponentValueList(it) => it.into_syntax(),
+            Self::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssAttrFallbackValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssAttrFallbackValue> for SyntaxNode {
+    fn from(n: AnyCssAttrFallbackValue) -> Self {
+        match n {
+            AnyCssAttrFallbackValue::CssGenericComponentValueList(it) => it.into_syntax(),
+            AnyCssAttrFallbackValue::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssAttrFallbackValue> for SyntaxElement {
+    fn from(n: AnyCssAttrFallbackValue) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
 impl From<CssBogusAttrName> for AnyCssAttrName {
     fn from(node: CssBogusAttrName) -> Self {
         Self::CssBogusAttrName(node)
@@ -35715,17 +32070,36 @@ impl From<CssIdentifier> for AnyCssAttrName {
         Self::CssIdentifier(node)
     }
 }
+impl From<ScssInterpolatedIdentifier> for AnyCssAttrName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl From<ScssVariable> for AnyCssAttrName {
+    fn from(node: ScssVariable) -> Self {
+        Self::ScssVariable(node)
+    }
+}
 impl AstNode for AnyCssAttrName {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        CssBogusAttrName::KIND_SET.union(CssIdentifier::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusAttrName::KIND_SET
+        .union(CssIdentifier::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET)
+        .union(ScssVariable::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, CSS_BOGUS_ATTR_NAME | CSS_IDENTIFIER)
+        matches!(
+            kind,
+            CSS_BOGUS_ATTR_NAME | CSS_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER | SCSS_VARIABLE
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_BOGUS_ATTR_NAME => Self::CssBogusAttrName(CssBogusAttrName { syntax }),
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            SCSS_VARIABLE => Self::ScssVariable(ScssVariable { syntax }),
             _ => return None,
         };
         Some(res)
@@ -35734,21 +32108,22 @@ impl AstNode for AnyCssAttrName {
         match self {
             Self::CssBogusAttrName(it) => it.syntax(),
             Self::CssIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+            Self::ScssVariable(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssBogusAttrName(it) => it.into_syntax(),
             Self::CssIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            Self::ScssVariable(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssAttrName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusAttrName(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttrName> for SyntaxNode {
@@ -35756,6 +32131,8 @@ impl From<AnyCssAttrName> for SyntaxNode {
         match n {
             AnyCssAttrName::CssBogusAttrName(it) => it.into_syntax(),
             AnyCssAttrName::CssIdentifier(it) => it.into_syntax(),
+            AnyCssAttrName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            AnyCssAttrName::ScssVariable(it) => it.into_syntax(),
         }
     }
 }
@@ -35763,6 +32140,11 @@ impl From<AnyCssAttrName> for SyntaxElement {
     fn from(n: AnyCssAttrName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl From<CssBogusPropertyValue> for AnyCssAttrType {
+    fn from(node: CssBogusPropertyValue) -> Self {
+        Self::CssBogusPropertyValue(node)
     }
 }
 impl From<CssNumberDeclarator> for AnyCssAttrType {
@@ -35780,26 +32162,61 @@ impl From<CssTypeFunction> for AnyCssAttrType {
         Self::CssTypeFunction(node)
     }
 }
+impl From<ScssInterpolatedIdentifier> for AnyCssAttrType {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl From<ScssNamespacedVariable> for AnyCssAttrType {
+    fn from(node: ScssNamespacedVariable) -> Self {
+        Self::ScssNamespacedVariable(node)
+    }
+}
+impl From<ScssVariable> for AnyCssAttrType {
+    fn from(node: ScssVariable) -> Self {
+        Self::ScssVariable(node)
+    }
+}
 impl AstNode for AnyCssAttrType {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssAttrUnit::KIND_SET
+        .union(CssBogusPropertyValue::KIND_SET)
         .union(CssNumberDeclarator::KIND_SET)
         .union(CssRawStringDeclarator::KIND_SET)
-        .union(CssTypeFunction::KIND_SET);
+        .union(CssTypeFunction::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET)
+        .union(ScssNamespacedVariable::KIND_SET)
+        .union(ScssVariable::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_NUMBER_DECLARATOR | CSS_RAW_STRING_DECLARATOR | CSS_TYPE_FUNCTION => true,
+            CSS_BOGUS_PROPERTY_VALUE
+            | CSS_NUMBER_DECLARATOR
+            | CSS_RAW_STRING_DECLARATOR
+            | CSS_TYPE_FUNCTION
+            | SCSS_INTERPOLATED_IDENTIFIER
+            | SCSS_NAMESPACED_VARIABLE
+            | SCSS_VARIABLE => true,
             k if AnyCssAttrUnit::can_cast(k) => true,
             _ => false,
         }
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_BOGUS_PROPERTY_VALUE => {
+                Self::CssBogusPropertyValue(CssBogusPropertyValue { syntax })
+            }
             CSS_NUMBER_DECLARATOR => Self::CssNumberDeclarator(CssNumberDeclarator { syntax }),
             CSS_RAW_STRING_DECLARATOR => {
                 Self::CssRawStringDeclarator(CssRawStringDeclarator { syntax })
             }
             CSS_TYPE_FUNCTION => Self::CssTypeFunction(CssTypeFunction { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            SCSS_NAMESPACED_VARIABLE => {
+                Self::ScssNamespacedVariable(ScssNamespacedVariable { syntax })
+            }
+            SCSS_VARIABLE => Self::ScssVariable(ScssVariable { syntax }),
             _ => {
                 if let Some(any_css_attr_unit) = AnyCssAttrUnit::cast(syntax) {
                     return Some(Self::AnyCssAttrUnit(any_css_attr_unit));
@@ -35811,38 +32228,45 @@ impl AstNode for AnyCssAttrType {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssBogusPropertyValue(it) => it.syntax(),
             Self::CssNumberDeclarator(it) => it.syntax(),
             Self::CssRawStringDeclarator(it) => it.syntax(),
             Self::CssTypeFunction(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+            Self::ScssNamespacedVariable(it) => it.syntax(),
+            Self::ScssVariable(it) => it.syntax(),
             Self::AnyCssAttrUnit(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssBogusPropertyValue(it) => it.into_syntax(),
             Self::CssNumberDeclarator(it) => it.into_syntax(),
             Self::CssRawStringDeclarator(it) => it.into_syntax(),
             Self::CssTypeFunction(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            Self::ScssNamespacedVariable(it) => it.into_syntax(),
+            Self::ScssVariable(it) => it.into_syntax(),
             Self::AnyCssAttrUnit(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssAttrType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssAttrUnit(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumberDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRawStringDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssTypeFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttrType> for SyntaxNode {
     fn from(n: AnyCssAttrType) -> Self {
         match n {
             AnyCssAttrType::AnyCssAttrUnit(it) => it.into_syntax(),
+            AnyCssAttrType::CssBogusPropertyValue(it) => it.into_syntax(),
             AnyCssAttrType::CssNumberDeclarator(it) => it.into_syntax(),
             AnyCssAttrType::CssRawStringDeclarator(it) => it.into_syntax(),
             AnyCssAttrType::CssTypeFunction(it) => it.into_syntax(),
+            AnyCssAttrType::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            AnyCssAttrType::ScssNamespacedVariable(it) => it.into_syntax(),
+            AnyCssAttrType::ScssVariable(it) => it.into_syntax(),
         }
     }
 }
@@ -35892,10 +32316,7 @@ impl AstNode for AnyCssAttrUnit {
 }
 impl std::fmt::Debug for AnyCssAttrUnit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssRegularAttrUnit(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnknownAttrUnit(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttrUnit> for SyntaxNode {
@@ -35977,12 +32398,7 @@ impl AstNode for AnyCssAttributeMatcherValue {
 }
 impl std::fmt::Debug for AnyCssAttributeMatcherValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttributeMatcherValue> for SyntaxNode {
@@ -36043,10 +32459,7 @@ impl AstNode for AnyCssAttributeModifier {
 }
 impl std::fmt::Debug for AnyCssAttributeModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAttributeModifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttributeModifier> for SyntaxNode {
@@ -36105,10 +32518,7 @@ impl AstNode for AnyCssAttributeName {
 }
 impl std::fmt::Debug for AnyCssAttributeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssAttributeName> for SyntaxNode {
@@ -36178,11 +32588,7 @@ impl AstNode for AnyCssBracketedValueItem {
 }
 impl std::fmt::Debug for AnyCssBracketedValueItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyScssExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssGenericDelimiter(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssBracketedValueItem> for SyntaxNode {
@@ -36239,10 +32645,7 @@ impl AstNode for AnyCssComposesImportSource {
 }
 impl std::fmt::Debug for AnyCssComposesImportSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssComposesImportSource> for SyntaxNode {
@@ -36299,10 +32702,7 @@ impl AstNode for AnyCssCompoundSelector {
 }
 impl std::fmt::Debug for AnyCssCompoundSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCompoundSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssCompoundSelector> for SyntaxNode {
@@ -36373,11 +32773,7 @@ impl AstNode for AnyCssConditionalBlock {
 }
 impl std::fmt::Debug for AnyCssConditionalBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationOrRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssConditionalBlock> for SyntaxNode {
@@ -36442,10 +32838,7 @@ impl AstNode for AnyCssContainerAndCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerAndCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssContainerQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerAndQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerAndCombinableQuery> for SyntaxNode {
@@ -36458,6 +32851,65 @@ impl From<AnyCssContainerAndCombinableQuery> for SyntaxNode {
 }
 impl From<AnyCssContainerAndCombinableQuery> for SyntaxElement {
     fn from(n: AnyCssContainerAndCombinableQuery) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssCustomIdentifier> for AnyCssContainerName {
+    fn from(node: CssCustomIdentifier) -> Self {
+        Self::CssCustomIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedIdentifier> for AnyCssContainerName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl AstNode for AnyCssContainerName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        CssCustomIdentifier::KIND_SET.union(ScssInterpolatedIdentifier::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_CUSTOM_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_CUSTOM_IDENTIFIER => Self::CssCustomIdentifier(CssCustomIdentifier { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssCustomIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssCustomIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssContainerName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssContainerName> for SyntaxNode {
+    fn from(n: AnyCssContainerName) -> Self {
+        match n {
+            AnyCssContainerName::CssCustomIdentifier(it) => it.into_syntax(),
+            AnyCssContainerName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssContainerName> for SyntaxElement {
+    fn from(n: AnyCssContainerName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -36509,10 +32961,7 @@ impl AstNode for AnyCssContainerOrCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerOrCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssContainerQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerOrQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerOrCombinableQuery> for SyntaxNode {
@@ -36594,12 +33043,7 @@ impl AstNode for AnyCssContainerQuery {
 }
 impl std::fmt::Debug for AnyCssContainerQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssContainerQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerAndQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerNotQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerOrQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerQuery> for SyntaxNode {
@@ -36638,19 +33082,26 @@ impl From<CssContainerStyleQueryInParens> for AnyCssContainerQueryInParens {
         Self::CssContainerStyleQueryInParens(node)
     }
 }
+impl From<ScssContainerInterpolatedQuery> for AnyCssContainerQueryInParens {
+    fn from(node: ScssContainerInterpolatedQuery) -> Self {
+        Self::ScssContainerInterpolatedQuery(node)
+    }
+}
 impl AstNode for AnyCssContainerQueryInParens {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssValue::KIND_SET
         .union(CssContainerQueryInParens::KIND_SET)
         .union(CssContainerScrollStateQueryInParens::KIND_SET)
         .union(CssContainerSizeFeatureInParens::KIND_SET)
-        .union(CssContainerStyleQueryInParens::KIND_SET);
+        .union(CssContainerStyleQueryInParens::KIND_SET)
+        .union(ScssContainerInterpolatedQuery::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
             CSS_CONTAINER_QUERY_IN_PARENS
             | CSS_CONTAINER_SCROLL_STATE_QUERY_IN_PARENS
             | CSS_CONTAINER_SIZE_FEATURE_IN_PARENS
-            | CSS_CONTAINER_STYLE_QUERY_IN_PARENS => true,
+            | CSS_CONTAINER_STYLE_QUERY_IN_PARENS
+            | SCSS_CONTAINER_INTERPOLATED_QUERY => true,
             k if AnyCssValue::can_cast(k) => true,
             _ => false,
         }
@@ -36671,6 +33122,9 @@ impl AstNode for AnyCssContainerQueryInParens {
             CSS_CONTAINER_STYLE_QUERY_IN_PARENS => {
                 Self::CssContainerStyleQueryInParens(CssContainerStyleQueryInParens { syntax })
             }
+            SCSS_CONTAINER_INTERPOLATED_QUERY => {
+                Self::ScssContainerInterpolatedQuery(ScssContainerInterpolatedQuery { syntax })
+            }
             _ => {
                 if let Some(any_css_value) = AnyCssValue::cast(syntax) {
                     return Some(Self::AnyCssValue(any_css_value));
@@ -36686,6 +33140,7 @@ impl AstNode for AnyCssContainerQueryInParens {
             Self::CssContainerScrollStateQueryInParens(it) => it.syntax(),
             Self::CssContainerSizeFeatureInParens(it) => it.syntax(),
             Self::CssContainerStyleQueryInParens(it) => it.syntax(),
+            Self::ScssContainerInterpolatedQuery(it) => it.syntax(),
             Self::AnyCssValue(it) => it.syntax(),
         }
     }
@@ -36695,19 +33150,14 @@ impl AstNode for AnyCssContainerQueryInParens {
             Self::CssContainerScrollStateQueryInParens(it) => it.into_syntax(),
             Self::CssContainerSizeFeatureInParens(it) => it.into_syntax(),
             Self::CssContainerStyleQueryInParens(it) => it.into_syntax(),
+            Self::ScssContainerInterpolatedQuery(it) => it.into_syntax(),
             Self::AnyCssValue(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssContainerQueryInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerSizeFeatureInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleQueryInParens(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerQueryInParens> for SyntaxNode {
@@ -36720,6 +33170,7 @@ impl From<AnyCssContainerQueryInParens> for SyntaxNode {
             }
             AnyCssContainerQueryInParens::CssContainerSizeFeatureInParens(it) => it.into_syntax(),
             AnyCssContainerQueryInParens::CssContainerStyleQueryInParens(it) => it.into_syntax(),
+            AnyCssContainerQueryInParens::ScssContainerInterpolatedQuery(it) => it.into_syntax(),
         }
     }
 }
@@ -36776,10 +33227,7 @@ impl AstNode for AnyCssContainerScrollStateAndCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerScrollStateAndCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssContainerScrollStateAndQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateInParens(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerScrollStateAndCombinableQuery> for SyntaxNode {
@@ -36840,10 +33288,7 @@ impl AstNode for AnyCssContainerScrollStateInParens {
 }
 impl std::fmt::Debug for AnyCssContainerScrollStateInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssContainerScrollStateQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerScrollStateInParens> for SyntaxNode {
@@ -36909,10 +33354,7 @@ impl AstNode for AnyCssContainerScrollStateOrCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerScrollStateOrCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssContainerScrollStateInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateOrQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerScrollStateOrCombinableQuery> for SyntaxNode {
@@ -37014,13 +33456,7 @@ impl AstNode for AnyCssContainerScrollStateQuery {
 }
 impl std::fmt::Debug for AnyCssContainerScrollStateQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssQueryFeature(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateAndQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateNotQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerScrollStateOrQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerScrollStateQuery> for SyntaxNode {
@@ -37093,10 +33529,7 @@ impl AstNode for AnyCssContainerStyleAndCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerStyleAndCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssContainerStyleAndQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleInParens(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerStyleAndCombinableQuery> for SyntaxNode {
@@ -37163,10 +33596,7 @@ impl AstNode for AnyCssContainerStyleInParens {
 }
 impl std::fmt::Debug for AnyCssContainerStyleInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssContainerStyleQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerStyleInParens> for SyntaxNode {
@@ -37230,10 +33660,7 @@ impl AstNode for AnyCssContainerStyleOrCombinableQuery {
 }
 impl std::fmt::Debug for AnyCssContainerStyleOrCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssContainerStyleInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleOrQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerStyleOrCombinableQuery> for SyntaxNode {
@@ -37334,13 +33761,7 @@ impl AstNode for AnyCssContainerStyleQuery {
 }
 impl std::fmt::Debug for AnyCssContainerStyleQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssContainerStyleAndQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleNotQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssContainerStyleOrQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssContainerStyleQuery> for SyntaxNode {
@@ -37356,6 +33777,65 @@ impl From<AnyCssContainerStyleQuery> for SyntaxNode {
 }
 impl From<AnyCssContainerStyleQuery> for SyntaxElement {
     fn from(n: AnyCssContainerStyleQuery) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssDeclarationOrRuleBlock> for AnyCssControlBlock {
+    fn from(node: CssDeclarationOrRuleBlock) -> Self {
+        Self::CssDeclarationOrRuleBlock(node)
+    }
+}
+impl From<CssKeyframesBlock> for AnyCssControlBlock {
+    fn from(node: CssKeyframesBlock) -> Self {
+        Self::CssKeyframesBlock(node)
+    }
+}
+impl AstNode for AnyCssControlBlock {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        CssDeclarationOrRuleBlock::KIND_SET.union(CssKeyframesBlock::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_DECLARATION_OR_RULE_BLOCK | CSS_KEYFRAMES_BLOCK)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_DECLARATION_OR_RULE_BLOCK => {
+                Self::CssDeclarationOrRuleBlock(CssDeclarationOrRuleBlock { syntax })
+            }
+            CSS_KEYFRAMES_BLOCK => Self::CssKeyframesBlock(CssKeyframesBlock { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssDeclarationOrRuleBlock(it) => it.syntax(),
+            Self::CssKeyframesBlock(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssDeclarationOrRuleBlock(it) => it.into_syntax(),
+            Self::CssKeyframesBlock(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssControlBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssControlBlock> for SyntaxNode {
+    fn from(n: AnyCssControlBlock) -> Self {
+        match n {
+            AnyCssControlBlock::CssDeclarationOrRuleBlock(it) => it.into_syntax(),
+            AnyCssControlBlock::CssKeyframesBlock(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssControlBlock> for SyntaxElement {
+    fn from(n: AnyCssControlBlock) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -37402,10 +33882,7 @@ impl AstNode for AnyCssCustomIdentifier {
 }
 impl std::fmt::Debug for AnyCssCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssCustomIdentifier> for SyntaxNode {
@@ -37462,10 +33939,7 @@ impl AstNode for AnyCssCustomMediaQuery {
 }
 impl std::fmt::Debug for AnyCssCustomMediaQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBooleanMediaQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaQueryList(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssCustomMediaQuery> for SyntaxNode {
@@ -37512,6 +33986,11 @@ impl From<CssCustomPropertyParenthesizedBlock> for AnyCssCustomPropertyComponent
         Self::CssCustomPropertyParenthesizedBlock(node)
     }
 }
+impl From<CssIfFunction> for AnyCssCustomPropertyComponent {
+    fn from(node: CssIfFunction) -> Self {
+        Self::CssIfFunction(node)
+    }
+}
 impl From<CssNumber> for AnyCssCustomPropertyComponent {
     fn from(node: CssNumber) -> Self {
         Self::CssNumber(node)
@@ -37520,6 +33999,11 @@ impl From<CssNumber> for AnyCssCustomPropertyComponent {
 impl From<CssString> for AnyCssCustomPropertyComponent {
     fn from(node: CssString) -> Self {
         Self::CssString(node)
+    }
+}
+impl From<CssUrlFunction> for AnyCssCustomPropertyComponent {
+    fn from(node: CssUrlFunction) -> Self {
+        Self::CssUrlFunction(node)
     }
 }
 impl From<ScssInterpolatedString> for AnyCssCustomPropertyComponent {
@@ -37541,8 +34025,10 @@ impl AstNode for AnyCssCustomPropertyComponent {
         .union(CssCustomPropertyDelimiter::KIND_SET)
         .union(CssCustomPropertyFunction::KIND_SET)
         .union(CssCustomPropertyParenthesizedBlock::KIND_SET)
+        .union(CssIfFunction::KIND_SET)
         .union(CssNumber::KIND_SET)
         .union(CssString::KIND_SET)
+        .union(CssUrlFunction::KIND_SET)
         .union(ScssInterpolatedString::KIND_SET)
         .union(ScssInterpolation::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
@@ -37553,8 +34039,10 @@ impl AstNode for AnyCssCustomPropertyComponent {
             | CSS_CUSTOM_PROPERTY_DELIMITER
             | CSS_CUSTOM_PROPERTY_FUNCTION
             | CSS_CUSTOM_PROPERTY_PARENTHESIZED_BLOCK
+            | CSS_IF_FUNCTION
             | CSS_NUMBER
             | CSS_STRING
+            | CSS_URL_FUNCTION
             | SCSS_INTERPOLATED_STRING
             | SCSS_INTERPOLATION => true,
             k if AnyCssDimension::can_cast(k) => true,
@@ -37581,8 +34069,10 @@ impl AstNode for AnyCssCustomPropertyComponent {
                     syntax,
                 })
             }
+            CSS_IF_FUNCTION => Self::CssIfFunction(CssIfFunction { syntax }),
             CSS_NUMBER => Self::CssNumber(CssNumber { syntax }),
             CSS_STRING => Self::CssString(CssString { syntax }),
+            CSS_URL_FUNCTION => Self::CssUrlFunction(CssUrlFunction { syntax }),
             SCSS_INTERPOLATED_STRING => {
                 Self::ScssInterpolatedString(ScssInterpolatedString { syntax })
             }
@@ -37604,8 +34094,10 @@ impl AstNode for AnyCssCustomPropertyComponent {
             Self::CssCustomPropertyDelimiter(it) => it.syntax(),
             Self::CssCustomPropertyFunction(it) => it.syntax(),
             Self::CssCustomPropertyParenthesizedBlock(it) => it.syntax(),
+            Self::CssIfFunction(it) => it.syntax(),
             Self::CssNumber(it) => it.syntax(),
             Self::CssString(it) => it.syntax(),
+            Self::CssUrlFunction(it) => it.syntax(),
             Self::ScssInterpolatedString(it) => it.syntax(),
             Self::ScssInterpolation(it) => it.syntax(),
             Self::AnyCssDimension(it) => it.syntax(),
@@ -37619,8 +34111,10 @@ impl AstNode for AnyCssCustomPropertyComponent {
             Self::CssCustomPropertyDelimiter(it) => it.into_syntax(),
             Self::CssCustomPropertyFunction(it) => it.into_syntax(),
             Self::CssCustomPropertyParenthesizedBlock(it) => it.into_syntax(),
+            Self::CssIfFunction(it) => it.into_syntax(),
             Self::CssNumber(it) => it.into_syntax(),
             Self::CssString(it) => it.into_syntax(),
+            Self::CssUrlFunction(it) => it.into_syntax(),
             Self::ScssInterpolatedString(it) => it.into_syntax(),
             Self::ScssInterpolation(it) => it.into_syntax(),
             Self::AnyCssDimension(it) => it.into_syntax(),
@@ -37629,19 +34123,7 @@ impl AstNode for AnyCssCustomPropertyComponent {
 }
 impl std::fmt::Debug for AnyCssCustomPropertyComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssDimension(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomPropertyBracedBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomPropertyBracketedBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomPropertyDelimiter(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomPropertyFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomPropertyParenthesizedBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssCustomPropertyComponent> for SyntaxNode {
@@ -37656,8 +34138,10 @@ impl From<AnyCssCustomPropertyComponent> for SyntaxNode {
             AnyCssCustomPropertyComponent::CssCustomPropertyParenthesizedBlock(it) => {
                 it.into_syntax()
             }
+            AnyCssCustomPropertyComponent::CssIfFunction(it) => it.into_syntax(),
             AnyCssCustomPropertyComponent::CssNumber(it) => it.into_syntax(),
             AnyCssCustomPropertyComponent::CssString(it) => it.into_syntax(),
+            AnyCssCustomPropertyComponent::CssUrlFunction(it) => it.into_syntax(),
             AnyCssCustomPropertyComponent::ScssInterpolatedString(it) => it.into_syntax(),
             AnyCssCustomPropertyComponent::ScssInterpolation(it) => it.into_syntax(),
         }
@@ -37714,10 +34198,7 @@ impl AstNode for AnyCssDashedIdentifier {
 }
 impl std::fmt::Debug for AnyCssDashedIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssDashedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedDashedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDashedIdentifier> for SyntaxNode {
@@ -37814,13 +34295,7 @@ impl AstNode for AnyCssDeclaration {
 }
 impl std::fmt::Debug for AnyCssDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationWithSemicolon(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssEmptyDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssNestingDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclaration> for SyntaxNode {
@@ -37880,10 +34355,7 @@ impl AstNode for AnyCssDeclarationBlock {
 }
 impl std::fmt::Debug for AnyCssDeclarationBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationBlock> for SyntaxNode {
@@ -37905,6 +34377,11 @@ impl From<CssIdentifier> for AnyCssDeclarationName {
         Self::CssIdentifier(node)
     }
 }
+impl From<CssMetavariable> for AnyCssDeclarationName {
+    fn from(node: CssMetavariable) -> Self {
+        Self::CssMetavariable(node)
+    }
+}
 impl From<ScssInterpolatedIdentifier> for AnyCssDeclarationName {
     fn from(node: ScssInterpolatedIdentifier) -> Self {
         Self::ScssInterpolatedIdentifier(node)
@@ -37919,11 +34396,15 @@ impl AstNode for AnyCssDeclarationName {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssDashedIdentifier::KIND_SET
         .union(CssIdentifier::KIND_SET)
+        .union(CssMetavariable::KIND_SET)
         .union(ScssInterpolatedIdentifier::KIND_SET)
         .union(TwValueThemeReference::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER | TW_VALUE_THEME_REFERENCE => true,
+            CSS_IDENTIFIER
+            | CSS_METAVARIABLE
+            | SCSS_INTERPOLATED_IDENTIFIER
+            | TW_VALUE_THEME_REFERENCE => true,
             k if AnyCssDashedIdentifier::can_cast(k) => true,
             _ => false,
         }
@@ -37931,6 +34412,7 @@ impl AstNode for AnyCssDeclarationName {
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            CSS_METAVARIABLE => Self::CssMetavariable(CssMetavariable { syntax }),
             SCSS_INTERPOLATED_IDENTIFIER => {
                 Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
             }
@@ -37949,6 +34431,7 @@ impl AstNode for AnyCssDeclarationName {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssIdentifier(it) => it.syntax(),
+            Self::CssMetavariable(it) => it.syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.syntax(),
             Self::TwValueThemeReference(it) => it.syntax(),
             Self::AnyCssDashedIdentifier(it) => it.syntax(),
@@ -37957,6 +34440,7 @@ impl AstNode for AnyCssDeclarationName {
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssIdentifier(it) => it.into_syntax(),
+            Self::CssMetavariable(it) => it.into_syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
             Self::TwValueThemeReference(it) => it.into_syntax(),
             Self::AnyCssDashedIdentifier(it) => it.into_syntax(),
@@ -37965,12 +34449,7 @@ impl AstNode for AnyCssDeclarationName {
 }
 impl std::fmt::Debug for AnyCssDeclarationName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssDashedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwValueThemeReference(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationName> for SyntaxNode {
@@ -37978,6 +34457,7 @@ impl From<AnyCssDeclarationName> for SyntaxNode {
         match n {
             AnyCssDeclarationName::AnyCssDashedIdentifier(it) => it.into_syntax(),
             AnyCssDeclarationName::CssIdentifier(it) => it.into_syntax(),
+            AnyCssDeclarationName::CssMetavariable(it) => it.into_syntax(),
             AnyCssDeclarationName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
             AnyCssDeclarationName::TwValueThemeReference(it) => it.into_syntax(),
         }
@@ -38069,13 +34549,7 @@ impl AstNode for AnyCssDeclarationOrAtRule {
 }
 impl std::fmt::Debug for AnyCssDeclarationOrAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationWithSemicolon(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssEmptyDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssNestingDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationOrAtRule> for SyntaxNode {
@@ -38137,10 +34611,7 @@ impl AstNode for AnyCssDeclarationOrAtRuleBlock {
 }
 impl std::fmt::Debug for AnyCssDeclarationOrAtRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationOrAtRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationOrAtRuleBlock> for SyntaxNode {
@@ -38172,6 +34643,11 @@ impl From<CssEmptyDeclaration> for AnyCssDeclarationOrRule {
         Self::CssEmptyDeclaration(node)
     }
 }
+impl From<CssKeyframesItem> for AnyCssDeclarationOrRule {
+    fn from(node: CssKeyframesItem) -> Self {
+        Self::CssKeyframesItem(node)
+    }
+}
 impl From<CssMetavariable> for AnyCssDeclarationOrRule {
     fn from(node: CssMetavariable) -> Self {
         Self::CssMetavariable(node)
@@ -38193,6 +34669,7 @@ impl AstNode for AnyCssDeclarationOrRule {
         .union(CssBogus::KIND_SET)
         .union(CssDeclarationWithSemicolon::KIND_SET)
         .union(CssEmptyDeclaration::KIND_SET)
+        .union(CssKeyframesItem::KIND_SET)
         .union(CssMetavariable::KIND_SET)
         .union(ScssNestingDeclaration::KIND_SET)
         .union(ScssVariableDeclaration::KIND_SET);
@@ -38201,6 +34678,7 @@ impl AstNode for AnyCssDeclarationOrRule {
             CSS_BOGUS
             | CSS_DECLARATION_WITH_SEMICOLON
             | CSS_EMPTY_DECLARATION
+            | CSS_KEYFRAMES_ITEM
             | CSS_METAVARIABLE
             | SCSS_NESTING_DECLARATION
             | SCSS_VARIABLE_DECLARATION => true,
@@ -38215,6 +34693,7 @@ impl AstNode for AnyCssDeclarationOrRule {
                 Self::CssDeclarationWithSemicolon(CssDeclarationWithSemicolon { syntax })
             }
             CSS_EMPTY_DECLARATION => Self::CssEmptyDeclaration(CssEmptyDeclaration { syntax }),
+            CSS_KEYFRAMES_ITEM => Self::CssKeyframesItem(CssKeyframesItem { syntax }),
             CSS_METAVARIABLE => Self::CssMetavariable(CssMetavariable { syntax }),
             SCSS_NESTING_DECLARATION => {
                 Self::ScssNestingDeclaration(ScssNestingDeclaration { syntax })
@@ -38236,6 +34715,7 @@ impl AstNode for AnyCssDeclarationOrRule {
             Self::CssBogus(it) => it.syntax(),
             Self::CssDeclarationWithSemicolon(it) => it.syntax(),
             Self::CssEmptyDeclaration(it) => it.syntax(),
+            Self::CssKeyframesItem(it) => it.syntax(),
             Self::CssMetavariable(it) => it.syntax(),
             Self::ScssNestingDeclaration(it) => it.syntax(),
             Self::ScssVariableDeclaration(it) => it.syntax(),
@@ -38247,6 +34727,7 @@ impl AstNode for AnyCssDeclarationOrRule {
             Self::CssBogus(it) => it.into_syntax(),
             Self::CssDeclarationWithSemicolon(it) => it.into_syntax(),
             Self::CssEmptyDeclaration(it) => it.into_syntax(),
+            Self::CssKeyframesItem(it) => it.into_syntax(),
             Self::CssMetavariable(it) => it.into_syntax(),
             Self::ScssNestingDeclaration(it) => it.into_syntax(),
             Self::ScssVariableDeclaration(it) => it.into_syntax(),
@@ -38256,15 +34737,7 @@ impl AstNode for AnyCssDeclarationOrRule {
 }
 impl std::fmt::Debug for AnyCssDeclarationOrRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogus(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationWithSemicolon(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssEmptyDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMetavariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssNestingDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationOrRule> for SyntaxNode {
@@ -38274,6 +34747,7 @@ impl From<AnyCssDeclarationOrRule> for SyntaxNode {
             AnyCssDeclarationOrRule::CssBogus(it) => it.into_syntax(),
             AnyCssDeclarationOrRule::CssDeclarationWithSemicolon(it) => it.into_syntax(),
             AnyCssDeclarationOrRule::CssEmptyDeclaration(it) => it.into_syntax(),
+            AnyCssDeclarationOrRule::CssKeyframesItem(it) => it.into_syntax(),
             AnyCssDeclarationOrRule::CssMetavariable(it) => it.into_syntax(),
             AnyCssDeclarationOrRule::ScssNestingDeclaration(it) => it.into_syntax(),
             AnyCssDeclarationOrRule::ScssVariableDeclaration(it) => it.into_syntax(),
@@ -38328,10 +34802,7 @@ impl AstNode for AnyCssDeclarationOrRuleBlock {
 }
 impl std::fmt::Debug for AnyCssDeclarationOrRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationOrRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDeclarationOrRuleBlock> for SyntaxNode {
@@ -38344,6 +34815,78 @@ impl From<AnyCssDeclarationOrRuleBlock> for SyntaxNode {
 }
 impl From<AnyCssDeclarationOrRuleBlock> for SyntaxElement {
     fn from(n: AnyCssDeclarationOrRuleBlock) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssBogusBlock> for AnyCssDeclarationOrStatementBlock {
+    fn from(node: CssBogusBlock) -> Self {
+        Self::CssBogusBlock(node)
+    }
+}
+impl From<CssDeclarationBlock> for AnyCssDeclarationOrStatementBlock {
+    fn from(node: CssDeclarationBlock) -> Self {
+        Self::CssDeclarationBlock(node)
+    }
+}
+impl From<CssDeclarationOrAtRuleBlock> for AnyCssDeclarationOrStatementBlock {
+    fn from(node: CssDeclarationOrAtRuleBlock) -> Self {
+        Self::CssDeclarationOrAtRuleBlock(node)
+    }
+}
+impl AstNode for AnyCssDeclarationOrStatementBlock {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusBlock::KIND_SET
+        .union(CssDeclarationBlock::KIND_SET)
+        .union(CssDeclarationOrAtRuleBlock::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            CSS_BOGUS_BLOCK | CSS_DECLARATION_BLOCK | CSS_DECLARATION_OR_AT_RULE_BLOCK
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_BOGUS_BLOCK => Self::CssBogusBlock(CssBogusBlock { syntax }),
+            CSS_DECLARATION_BLOCK => Self::CssDeclarationBlock(CssDeclarationBlock { syntax }),
+            CSS_DECLARATION_OR_AT_RULE_BLOCK => {
+                Self::CssDeclarationOrAtRuleBlock(CssDeclarationOrAtRuleBlock { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssBogusBlock(it) => it.syntax(),
+            Self::CssDeclarationBlock(it) => it.syntax(),
+            Self::CssDeclarationOrAtRuleBlock(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssBogusBlock(it) => it.into_syntax(),
+            Self::CssDeclarationBlock(it) => it.into_syntax(),
+            Self::CssDeclarationOrAtRuleBlock(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssDeclarationOrStatementBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssDeclarationOrStatementBlock> for SyntaxNode {
+    fn from(n: AnyCssDeclarationOrStatementBlock) -> Self {
+        match n {
+            AnyCssDeclarationOrStatementBlock::CssBogusBlock(it) => it.into_syntax(),
+            AnyCssDeclarationOrStatementBlock::CssDeclarationBlock(it) => it.into_syntax(),
+            AnyCssDeclarationOrStatementBlock::CssDeclarationOrAtRuleBlock(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssDeclarationOrStatementBlock> for SyntaxElement {
+    fn from(n: AnyCssDeclarationOrStatementBlock) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -38400,11 +34943,7 @@ impl AstNode for AnyCssDimension {
 }
 impl std::fmt::Debug for AnyCssDimension {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssPercentage(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRegularDimension(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnknownDimension(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDimension> for SyntaxNode {
@@ -38478,11 +35017,7 @@ impl AstNode for AnyCssDocumentMatcher {
 }
 impl std::fmt::Debug for AnyCssDocumentMatcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusDocumentMatcher(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDocumentCustomMatcher(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUrlFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssDocumentMatcher> for SyntaxNode {
@@ -38592,14 +35127,7 @@ impl AstNode for AnyCssExpression {
 }
 impl std::fmt::Debug for AnyCssExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBinaryExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCommaSeparatedValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssListOfComponentValuesExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssParenthesizedExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnaryExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExpression(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssExpression> for SyntaxNode {
@@ -38635,15 +35163,24 @@ impl From<CssString> for AnyCssFontFamilyName {
         Self::CssString(node)
     }
 }
+impl From<ScssInterpolatedString> for AnyCssFontFamilyName {
+    fn from(node: ScssInterpolatedString) -> Self {
+        Self::ScssInterpolatedString(node)
+    }
+}
 impl AstNode for AnyCssFontFamilyName {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = CssBogusFontFamilyName::KIND_SET
         .union(CssFontFamilyName::KIND_SET)
-        .union(CssString::KIND_SET);
+        .union(CssString::KIND_SET)
+        .union(ScssInterpolatedString::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            CSS_BOGUS_FONT_FAMILY_NAME | CSS_FONT_FAMILY_NAME | CSS_STRING
+            CSS_BOGUS_FONT_FAMILY_NAME
+                | CSS_FONT_FAMILY_NAME
+                | CSS_STRING
+                | SCSS_INTERPOLATED_STRING
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -38653,6 +35190,9 @@ impl AstNode for AnyCssFontFamilyName {
             }
             CSS_FONT_FAMILY_NAME => Self::CssFontFamilyName(CssFontFamilyName { syntax }),
             CSS_STRING => Self::CssString(CssString { syntax }),
+            SCSS_INTERPOLATED_STRING => {
+                Self::ScssInterpolatedString(ScssInterpolatedString { syntax })
+            }
             _ => return None,
         };
         Some(res)
@@ -38662,6 +35202,7 @@ impl AstNode for AnyCssFontFamilyName {
             Self::CssBogusFontFamilyName(it) => it.syntax(),
             Self::CssFontFamilyName(it) => it.syntax(),
             Self::CssString(it) => it.syntax(),
+            Self::ScssInterpolatedString(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
@@ -38669,16 +35210,13 @@ impl AstNode for AnyCssFontFamilyName {
             Self::CssBogusFontFamilyName(it) => it.into_syntax(),
             Self::CssFontFamilyName(it) => it.into_syntax(),
             Self::CssString(it) => it.into_syntax(),
+            Self::ScssInterpolatedString(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssFontFamilyName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusFontFamilyName(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFamilyName(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFontFamilyName> for SyntaxNode {
@@ -38687,6 +35225,7 @@ impl From<AnyCssFontFamilyName> for SyntaxNode {
             AnyCssFontFamilyName::CssBogusFontFamilyName(it) => it.into_syntax(),
             AnyCssFontFamilyName::CssFontFamilyName(it) => it.into_syntax(),
             AnyCssFontFamilyName::CssString(it) => it.into_syntax(),
+            AnyCssFontFamilyName::ScssInterpolatedString(it) => it.into_syntax(),
         }
     }
 }
@@ -38738,10 +35277,7 @@ impl AstNode for AnyCssFontFeatureValuesBlock {
 }
 impl std::fmt::Debug for AnyCssFontFeatureValuesBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFeatureValuesBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFontFeatureValuesBlock> for SyntaxNode {
@@ -38763,6 +35299,11 @@ impl From<CssBogusFontFeatureValuesItem> for AnyCssFontFeatureValuesItem {
         Self::CssBogusFontFeatureValuesItem(node)
     }
 }
+impl From<CssEmptyDeclaration> for AnyCssFontFeatureValuesItem {
+    fn from(node: CssEmptyDeclaration) -> Self {
+        Self::CssEmptyDeclaration(node)
+    }
+}
 impl From<CssFontFeatureValuesItem> for AnyCssFontFeatureValuesItem {
     fn from(node: CssFontFeatureValuesItem) -> Self {
         Self::CssFontFeatureValuesItem(node)
@@ -38770,12 +35311,15 @@ impl From<CssFontFeatureValuesItem> for AnyCssFontFeatureValuesItem {
 }
 impl AstNode for AnyCssFontFeatureValuesItem {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        CssBogusFontFeatureValuesItem::KIND_SET.union(CssFontFeatureValuesItem::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusFontFeatureValuesItem::KIND_SET
+        .union(CssEmptyDeclaration::KIND_SET)
+        .union(CssFontFeatureValuesItem::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            CSS_BOGUS_FONT_FEATURE_VALUES_ITEM | CSS_FONT_FEATURE_VALUES_ITEM
+            CSS_BOGUS_FONT_FEATURE_VALUES_ITEM
+                | CSS_EMPTY_DECLARATION
+                | CSS_FONT_FEATURE_VALUES_ITEM
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -38783,6 +35327,7 @@ impl AstNode for AnyCssFontFeatureValuesItem {
             CSS_BOGUS_FONT_FEATURE_VALUES_ITEM => {
                 Self::CssBogusFontFeatureValuesItem(CssBogusFontFeatureValuesItem { syntax })
             }
+            CSS_EMPTY_DECLARATION => Self::CssEmptyDeclaration(CssEmptyDeclaration { syntax }),
             CSS_FONT_FEATURE_VALUES_ITEM => {
                 Self::CssFontFeatureValuesItem(CssFontFeatureValuesItem { syntax })
             }
@@ -38793,28 +35338,28 @@ impl AstNode for AnyCssFontFeatureValuesItem {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssBogusFontFeatureValuesItem(it) => it.syntax(),
+            Self::CssEmptyDeclaration(it) => it.syntax(),
             Self::CssFontFeatureValuesItem(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssBogusFontFeatureValuesItem(it) => it.into_syntax(),
+            Self::CssEmptyDeclaration(it) => it.into_syntax(),
             Self::CssFontFeatureValuesItem(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssFontFeatureValuesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusFontFeatureValuesItem(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFontFeatureValuesItem(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFontFeatureValuesItem> for SyntaxNode {
     fn from(n: AnyCssFontFeatureValuesItem) -> Self {
         match n {
             AnyCssFontFeatureValuesItem::CssBogusFontFeatureValuesItem(it) => it.into_syntax(),
+            AnyCssFontFeatureValuesItem::CssEmptyDeclaration(it) => it.into_syntax(),
             AnyCssFontFeatureValuesItem::CssFontFeatureValuesItem(it) => it.into_syntax(),
         }
     }
@@ -38845,16 +35390,26 @@ impl From<CssUrlFunction> for AnyCssFunction {
         Self::CssUrlFunction(node)
     }
 }
+impl From<ScssLegacyIfFunction> for AnyCssFunction {
+    fn from(node: ScssLegacyIfFunction) -> Self {
+        Self::ScssLegacyIfFunction(node)
+    }
+}
 impl AstNode for AnyCssFunction {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = CssAttrFunction::KIND_SET
         .union(CssFunction::KIND_SET)
         .union(CssIfFunction::KIND_SET)
-        .union(CssUrlFunction::KIND_SET);
+        .union(CssUrlFunction::KIND_SET)
+        .union(ScssLegacyIfFunction::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            CSS_ATTR_FUNCTION | CSS_FUNCTION | CSS_IF_FUNCTION | CSS_URL_FUNCTION
+            CSS_ATTR_FUNCTION
+                | CSS_FUNCTION
+                | CSS_IF_FUNCTION
+                | CSS_URL_FUNCTION
+                | SCSS_LEGACY_IF_FUNCTION
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -38863,6 +35418,7 @@ impl AstNode for AnyCssFunction {
             CSS_FUNCTION => Self::CssFunction(CssFunction { syntax }),
             CSS_IF_FUNCTION => Self::CssIfFunction(CssIfFunction { syntax }),
             CSS_URL_FUNCTION => Self::CssUrlFunction(CssUrlFunction { syntax }),
+            SCSS_LEGACY_IF_FUNCTION => Self::ScssLegacyIfFunction(ScssLegacyIfFunction { syntax }),
             _ => return None,
         };
         Some(res)
@@ -38873,6 +35429,7 @@ impl AstNode for AnyCssFunction {
             Self::CssFunction(it) => it.syntax(),
             Self::CssIfFunction(it) => it.syntax(),
             Self::CssUrlFunction(it) => it.syntax(),
+            Self::ScssLegacyIfFunction(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
@@ -38881,17 +35438,13 @@ impl AstNode for AnyCssFunction {
             Self::CssFunction(it) => it.into_syntax(),
             Self::CssIfFunction(it) => it.into_syntax(),
             Self::CssUrlFunction(it) => it.into_syntax(),
+            Self::ScssLegacyIfFunction(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssFunction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAttrFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUrlFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFunction> for SyntaxNode {
@@ -38901,6 +35454,7 @@ impl From<AnyCssFunction> for SyntaxNode {
             AnyCssFunction::CssFunction(it) => it.into_syntax(),
             AnyCssFunction::CssIfFunction(it) => it.into_syntax(),
             AnyCssFunction::CssUrlFunction(it) => it.into_syntax(),
+            AnyCssFunction::ScssLegacyIfFunction(it) => it.into_syntax(),
         }
     }
 }
@@ -38966,11 +35520,7 @@ impl AstNode for AnyCssFunctionName {
 }
 impl std::fmt::Debug for AnyCssFunctionName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssModuleMemberAccess(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFunctionName> for SyntaxNode {
@@ -39030,10 +35580,7 @@ impl AstNode for AnyCssFunctionParameter {
 }
 impl std::fmt::Debug for AnyCssFunctionParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusFunctionParameter(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFunctionParameter(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssFunctionParameter> for SyntaxNode {
@@ -39093,10 +35640,7 @@ impl AstNode for AnyCssGenericComponentValue {
 }
 impl std::fmt::Debug for AnyCssGenericComponentValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssGenericDelimiter(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssGenericComponentValue> for SyntaxNode {
@@ -39181,12 +35725,7 @@ impl AstNode for AnyCssGenericPropertyValueOrExpression {
 }
 impl std::fmt::Debug for AnyCssGenericPropertyValueOrExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssCustomPropertyValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssGenericComponentValueList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssLegacyFilterValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExpression(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssGenericPropertyValueOrExpression> for SyntaxNode {
@@ -39247,10 +35786,7 @@ impl AstNode for AnyCssIfBranch {
 }
 impl std::fmt::Debug for AnyCssIfBranch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusIfBranch(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfBranch(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfBranch> for SyntaxNode {
@@ -39263,6 +35799,80 @@ impl From<AnyCssIfBranch> for SyntaxNode {
 }
 impl From<AnyCssIfBranch> for SyntaxElement {
     fn from(n: AnyCssIfBranch) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssCustomPropertyValue> for AnyCssIfBranchValue {
+    fn from(node: CssCustomPropertyValue) -> Self {
+        Self::CssCustomPropertyValue(node)
+    }
+}
+impl From<CssGenericComponentValueList> for AnyCssIfBranchValue {
+    fn from(node: CssGenericComponentValueList) -> Self {
+        Self::CssGenericComponentValueList(node)
+    }
+}
+impl From<ScssExpression> for AnyCssIfBranchValue {
+    fn from(node: ScssExpression) -> Self {
+        Self::ScssExpression(node)
+    }
+}
+impl AstNode for AnyCssIfBranchValue {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssCustomPropertyValue::KIND_SET
+        .union(CssGenericComponentValueList::KIND_SET)
+        .union(ScssExpression::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            CSS_CUSTOM_PROPERTY_VALUE | CSS_GENERIC_COMPONENT_VALUE_LIST | SCSS_EXPRESSION
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_CUSTOM_PROPERTY_VALUE => {
+                Self::CssCustomPropertyValue(CssCustomPropertyValue { syntax })
+            }
+            CSS_GENERIC_COMPONENT_VALUE_LIST => {
+                Self::CssGenericComponentValueList(CssGenericComponentValueList::cast(syntax)?)
+            }
+            SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssCustomPropertyValue(it) => it.syntax(),
+            Self::CssGenericComponentValueList(it) => it.syntax(),
+            Self::ScssExpression(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssCustomPropertyValue(it) => it.into_syntax(),
+            Self::CssGenericComponentValueList(it) => it.into_syntax(),
+            Self::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssIfBranchValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssIfBranchValue> for SyntaxNode {
+    fn from(n: AnyCssIfBranchValue) -> Self {
+        match n {
+            AnyCssIfBranchValue::CssCustomPropertyValue(it) => it.into_syntax(),
+            AnyCssIfBranchValue::CssGenericComponentValueList(it) => it.into_syntax(),
+            AnyCssIfBranchValue::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssIfBranchValue> for SyntaxElement {
+    fn from(n: AnyCssIfBranchValue) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -39310,10 +35920,7 @@ impl AstNode for AnyCssIfCondition {
 }
 impl std::fmt::Debug for AnyCssIfCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssIfTestBooleanExpr(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssElseKeyword(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfCondition> for SyntaxNode {
@@ -39368,10 +35975,7 @@ impl AstNode for AnyCssIfMediaTestQuery {
 }
 impl std::fmt::Debug for AnyCssIfMediaTestQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssQueryFeature(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfMediaTestQuery> for SyntaxNode {
@@ -39437,10 +36041,7 @@ impl AstNode for AnyCssIfSupportsTestCondition {
 }
 impl std::fmt::Debug for AnyCssIfSupportsTestCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssImportSupportsCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfSupportsIdentifierTest(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfSupportsTestCondition> for SyntaxNode {
@@ -39531,13 +36132,7 @@ impl AstNode for AnyCssIfTest {
 }
 impl std::fmt::Debug for AnyCssIfTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusIfTest(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfMediaTest(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfSassTest(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfStyleTest(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfSupportsTest(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfTest> for SyntaxNode {
@@ -39606,10 +36201,7 @@ impl AstNode for AnyCssIfTestBooleanAndCombinableExpr {
 }
 impl std::fmt::Debug for AnyCssIfTestBooleanAndCombinableExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssIfTestBooleanExprGroup(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfTestBooleanAndExpr(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfTestBooleanAndCombinableExpr> for SyntaxNode {
@@ -39700,12 +36292,7 @@ impl AstNode for AnyCssIfTestBooleanExpr {
 }
 impl std::fmt::Debug for AnyCssIfTestBooleanExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssIfTestBooleanAndCombinableExpr(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssIfTestBooleanOrCombinableExpr(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusIfTestBooleanExpr(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfTestBooleanNotExpr(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfTestBooleanExpr> for SyntaxNode {
@@ -39729,13 +36316,19 @@ impl From<CssIfTestBooleanExprInParens> for AnyCssIfTestBooleanExprGroup {
         Self::CssIfTestBooleanExprInParens(node)
     }
 }
+impl From<ScssInterpolation> for AnyCssIfTestBooleanExprGroup {
+    fn from(node: ScssInterpolation) -> Self {
+        Self::ScssInterpolation(node)
+    }
+}
 impl AstNode for AnyCssIfTestBooleanExprGroup {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        AnyCssIfTest::KIND_SET.union(CssIfTestBooleanExprInParens::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = AnyCssIfTest::KIND_SET
+        .union(CssIfTestBooleanExprInParens::KIND_SET)
+        .union(ScssInterpolation::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_IF_TEST_BOOLEAN_EXPR_IN_PARENS => true,
+            CSS_IF_TEST_BOOLEAN_EXPR_IN_PARENS | SCSS_INTERPOLATION => true,
             k if AnyCssIfTest::can_cast(k) => true,
             _ => false,
         }
@@ -39745,6 +36338,7 @@ impl AstNode for AnyCssIfTestBooleanExprGroup {
             CSS_IF_TEST_BOOLEAN_EXPR_IN_PARENS => {
                 Self::CssIfTestBooleanExprInParens(CssIfTestBooleanExprInParens { syntax })
             }
+            SCSS_INTERPOLATION => Self::ScssInterpolation(ScssInterpolation { syntax }),
             _ => {
                 if let Some(any_css_if_test) = AnyCssIfTest::cast(syntax) {
                     return Some(Self::AnyCssIfTest(any_css_if_test));
@@ -39757,22 +36351,21 @@ impl AstNode for AnyCssIfTestBooleanExprGroup {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssIfTestBooleanExprInParens(it) => it.syntax(),
+            Self::ScssInterpolation(it) => it.syntax(),
             Self::AnyCssIfTest(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssIfTestBooleanExprInParens(it) => it.into_syntax(),
+            Self::ScssInterpolation(it) => it.into_syntax(),
             Self::AnyCssIfTest(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssIfTestBooleanExprGroup {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssIfTest(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfTestBooleanExprInParens(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfTestBooleanExprGroup> for SyntaxNode {
@@ -39780,6 +36373,7 @@ impl From<AnyCssIfTestBooleanExprGroup> for SyntaxNode {
         match n {
             AnyCssIfTestBooleanExprGroup::AnyCssIfTest(it) => it.into_syntax(),
             AnyCssIfTestBooleanExprGroup::CssIfTestBooleanExprInParens(it) => it.into_syntax(),
+            AnyCssIfTestBooleanExprGroup::ScssInterpolation(it) => it.into_syntax(),
         }
     }
 }
@@ -39838,10 +36432,7 @@ impl AstNode for AnyCssIfTestBooleanOrCombinableExpr {
 }
 impl std::fmt::Debug for AnyCssIfTestBooleanOrCombinableExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssIfTestBooleanExprGroup(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIfTestBooleanOrExpr(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssIfTestBooleanOrCombinableExpr> for SyntaxNode {
@@ -39902,10 +36493,7 @@ impl AstNode for AnyCssImportLayer {
 }
 impl std::fmt::Debug for AnyCssImportLayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssImportAnonymousLayer(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssImportNamedLayer(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssImportLayer> for SyntaxNode {
@@ -39927,13 +36515,19 @@ impl From<CssDeclaration> for AnyCssImportSupportsCondition {
         Self::CssDeclaration(node)
     }
 }
+impl From<ScssSupportsDeclaration> for AnyCssImportSupportsCondition {
+    fn from(node: ScssSupportsDeclaration) -> Self {
+        Self::ScssSupportsDeclaration(node)
+    }
+}
 impl AstNode for AnyCssImportSupportsCondition {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        AnyCssSupportsCondition::KIND_SET.union(CssDeclaration::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = AnyCssSupportsCondition::KIND_SET
+        .union(CssDeclaration::KIND_SET)
+        .union(ScssSupportsDeclaration::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_DECLARATION => true,
+            CSS_DECLARATION | SCSS_SUPPORTS_DECLARATION => true,
             k if AnyCssSupportsCondition::can_cast(k) => true,
             _ => false,
         }
@@ -39941,6 +36535,9 @@ impl AstNode for AnyCssImportSupportsCondition {
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_DECLARATION => Self::CssDeclaration(CssDeclaration { syntax }),
+            SCSS_SUPPORTS_DECLARATION => {
+                Self::ScssSupportsDeclaration(ScssSupportsDeclaration { syntax })
+            }
             _ => {
                 if let Some(any_css_supports_condition) = AnyCssSupportsCondition::cast(syntax) {
                     return Some(Self::AnyCssSupportsCondition(any_css_supports_condition));
@@ -39953,22 +36550,21 @@ impl AstNode for AnyCssImportSupportsCondition {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssDeclaration(it) => it.syntax(),
+            Self::ScssSupportsDeclaration(it) => it.syntax(),
             Self::AnyCssSupportsCondition(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssDeclaration(it) => it.into_syntax(),
+            Self::ScssSupportsDeclaration(it) => it.into_syntax(),
             Self::AnyCssSupportsCondition(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssImportSupportsCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSupportsCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssImportSupportsCondition> for SyntaxNode {
@@ -39976,6 +36572,7 @@ impl From<AnyCssImportSupportsCondition> for SyntaxNode {
         match n {
             AnyCssImportSupportsCondition::AnyCssSupportsCondition(it) => it.into_syntax(),
             AnyCssImportSupportsCondition::CssDeclaration(it) => it.into_syntax(),
+            AnyCssImportSupportsCondition::ScssSupportsDeclaration(it) => it.into_syntax(),
         }
     }
 }
@@ -40039,11 +36636,7 @@ impl AstNode for AnyCssImportUrl {
 }
 impl std::fmt::Debug for AnyCssImportUrl {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUrlFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssImportUrl> for SyntaxNode {
@@ -40101,10 +36694,7 @@ impl AstNode for AnyCssKeyframesBlock {
 }
 impl std::fmt::Debug for AnyCssKeyframesBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesBlock> for SyntaxNode {
@@ -40161,10 +36751,7 @@ impl AstNode for AnyCssKeyframesIdentifier {
 }
 impl std::fmt::Debug for AnyCssKeyframesIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesIdentifier> for SyntaxNode {
@@ -40181,9 +36768,19 @@ impl From<AnyCssKeyframesIdentifier> for SyntaxElement {
         node.into()
     }
 }
+impl From<CssAtRule> for AnyCssKeyframesItem {
+    fn from(node: CssAtRule) -> Self {
+        Self::CssAtRule(node)
+    }
+}
 impl From<CssBogusKeyframesItem> for AnyCssKeyframesItem {
     fn from(node: CssBogusKeyframesItem) -> Self {
         Self::CssBogusKeyframesItem(node)
+    }
+}
+impl From<CssEmptyDeclaration> for AnyCssKeyframesItem {
+    fn from(node: CssEmptyDeclaration) -> Self {
+        Self::CssEmptyDeclaration(node)
     }
 }
 impl From<CssKeyframesItem> for AnyCssKeyframesItem {
@@ -40198,20 +36795,28 @@ impl From<ScssKeyframesVariableDeclaration> for AnyCssKeyframesItem {
 }
 impl AstNode for AnyCssKeyframesItem {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = CssBogusKeyframesItem::KIND_SET
+    const KIND_SET: SyntaxKindSet<Language> = CssAtRule::KIND_SET
+        .union(CssBogusKeyframesItem::KIND_SET)
+        .union(CssEmptyDeclaration::KIND_SET)
         .union(CssKeyframesItem::KIND_SET)
         .union(ScssKeyframesVariableDeclaration::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            CSS_BOGUS_KEYFRAMES_ITEM | CSS_KEYFRAMES_ITEM | SCSS_KEYFRAMES_VARIABLE_DECLARATION
+            CSS_AT_RULE
+                | CSS_BOGUS_KEYFRAMES_ITEM
+                | CSS_EMPTY_DECLARATION
+                | CSS_KEYFRAMES_ITEM
+                | SCSS_KEYFRAMES_VARIABLE_DECLARATION
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_AT_RULE => Self::CssAtRule(CssAtRule { syntax }),
             CSS_BOGUS_KEYFRAMES_ITEM => {
                 Self::CssBogusKeyframesItem(CssBogusKeyframesItem { syntax })
             }
+            CSS_EMPTY_DECLARATION => Self::CssEmptyDeclaration(CssEmptyDeclaration { syntax }),
             CSS_KEYFRAMES_ITEM => Self::CssKeyframesItem(CssKeyframesItem { syntax }),
             SCSS_KEYFRAMES_VARIABLE_DECLARATION => {
                 Self::ScssKeyframesVariableDeclaration(ScssKeyframesVariableDeclaration { syntax })
@@ -40222,14 +36827,18 @@ impl AstNode for AnyCssKeyframesItem {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssAtRule(it) => it.syntax(),
             Self::CssBogusKeyframesItem(it) => it.syntax(),
+            Self::CssEmptyDeclaration(it) => it.syntax(),
             Self::CssKeyframesItem(it) => it.syntax(),
             Self::ScssKeyframesVariableDeclaration(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssAtRule(it) => it.into_syntax(),
             Self::CssBogusKeyframesItem(it) => it.into_syntax(),
+            Self::CssEmptyDeclaration(it) => it.into_syntax(),
             Self::CssKeyframesItem(it) => it.into_syntax(),
             Self::ScssKeyframesVariableDeclaration(it) => it.into_syntax(),
         }
@@ -40237,17 +36846,15 @@ impl AstNode for AnyCssKeyframesItem {
 }
 impl std::fmt::Debug for AnyCssKeyframesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusKeyframesItem(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesItem(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssKeyframesVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesItem> for SyntaxNode {
     fn from(n: AnyCssKeyframesItem) -> Self {
         match n {
+            AnyCssKeyframesItem::CssAtRule(it) => it.into_syntax(),
             AnyCssKeyframesItem::CssBogusKeyframesItem(it) => it.into_syntax(),
+            AnyCssKeyframesItem::CssEmptyDeclaration(it) => it.into_syntax(),
             AnyCssKeyframesItem::CssKeyframesItem(it) => it.into_syntax(),
             AnyCssKeyframesItem::ScssKeyframesVariableDeclaration(it) => it.into_syntax(),
         }
@@ -40327,12 +36934,7 @@ impl AstNode for AnyCssKeyframesName {
 }
 impl std::fmt::Debug for AnyCssKeyframesName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssKeyframesIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusKeyframesName(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesScopedName(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssKeyframesName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesName> for SyntaxNode {
@@ -40398,10 +37000,7 @@ impl AstNode for AnyCssKeyframesScope {
 }
 impl std::fmt::Debug for AnyCssKeyframesScope {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssKeyframesScopeFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesScopePrefix(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesScope> for SyntaxNode {
@@ -40500,13 +37099,7 @@ impl AstNode for AnyCssKeyframesSelector {
 }
 impl std::fmt::Debug for AnyCssKeyframesSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesIdentSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesPercentageSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssKeyframesRangeSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssKeyframesSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssKeyframesSelector> for SyntaxNode {
@@ -40578,11 +37171,7 @@ impl AstNode for AnyCssLayer {
 }
 impl std::fmt::Debug for AnyCssLayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusLayer(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssLayerDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssLayerReference(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssLayer> for SyntaxNode {
@@ -40596,6 +37185,65 @@ impl From<AnyCssLayer> for SyntaxNode {
 }
 impl From<AnyCssLayer> for SyntaxElement {
     fn from(n: AnyCssLayer) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssIdentifier> for AnyCssLayerName {
+    fn from(node: CssIdentifier) -> Self {
+        Self::CssIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedIdentifier> for AnyCssLayerName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl AstNode for AnyCssLayerName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        CssIdentifier::KIND_SET.union(ScssInterpolatedIdentifier::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssLayerName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssLayerName> for SyntaxNode {
+    fn from(n: AnyCssLayerName) -> Self {
+        match n {
+            AnyCssLayerName::CssIdentifier(it) => it.into_syntax(),
+            AnyCssLayerName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssLayerName> for SyntaxElement {
+    fn from(n: AnyCssLayerName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -40656,11 +37304,7 @@ impl AstNode for AnyCssMediaAndCombinableCondition {
 }
 impl std::fmt::Debug for AnyCssMediaAndCombinableCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaConditionOperand(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaAndCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaNotCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaAndCombinableCondition> for SyntaxNode {
@@ -40743,12 +37387,7 @@ impl AstNode for AnyCssMediaCondition {
 }
 impl std::fmt::Debug for AnyCssMediaCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaConditionOperand(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaAndCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaNotCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaOrCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaCondition> for SyntaxNode {
@@ -40810,10 +37449,7 @@ impl AstNode for AnyCssMediaConditionOperand {
 }
 impl std::fmt::Debug for AnyCssMediaConditionOperand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssMediaQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaConditionOperand> for SyntaxNode {
@@ -40877,10 +37513,7 @@ impl AstNode for AnyCssMediaInParens {
 }
 impl std::fmt::Debug for AnyCssMediaInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssMediaConditionInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaFeatureInParens(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaInParens> for SyntaxNode {
@@ -40944,10 +37577,7 @@ impl AstNode for AnyCssMediaOrCombinableCondition {
 }
 impl std::fmt::Debug for AnyCssMediaOrCombinableCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaConditionOperand(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaOrCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaOrCombinableCondition> for SyntaxNode {
@@ -41039,13 +37669,7 @@ impl AstNode for AnyCssMediaQuery {
 }
 impl std::fmt::Debug for AnyCssMediaQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaTypeQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusMediaQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaConditionQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMetavariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssMediaQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaQuery> for SyntaxNode {
@@ -41121,11 +37745,7 @@ impl AstNode for AnyCssMediaTypeCondition {
 }
 impl std::fmt::Debug for AnyCssMediaTypeCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssMediaConditionOperand(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaAndCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaNotCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaTypeCondition> for SyntaxNode {
@@ -41185,10 +37805,7 @@ impl AstNode for AnyCssMediaTypeName {
 }
 impl std::fmt::Debug for AnyCssMediaTypeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaTypeName> for SyntaxNode {
@@ -41245,10 +37862,7 @@ impl AstNode for AnyCssMediaTypeQuery {
 }
 impl std::fmt::Debug for AnyCssMediaTypeQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssMediaAndTypeQuery(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMediaTypeQuery(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssMediaTypeQuery> for SyntaxNode {
@@ -41312,10 +37926,7 @@ impl AstNode for AnyCssNamespacePrefix {
 }
 impl std::fmt::Debug for AnyCssNamespacePrefix {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssNamedNamespacePrefix(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUniversalNamespacePrefix(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssNamespacePrefix> for SyntaxNode {
@@ -41328,6 +37939,80 @@ impl From<AnyCssNamespacePrefix> for SyntaxNode {
 }
 impl From<AnyCssNamespacePrefix> for SyntaxElement {
     fn from(n: AnyCssNamespacePrefix) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssBogusCustomIdentifier> for AnyCssNamespacePrefixName {
+    fn from(node: CssBogusCustomIdentifier) -> Self {
+        Self::CssBogusCustomIdentifier(node)
+    }
+}
+impl From<CssIdentifier> for AnyCssNamespacePrefixName {
+    fn from(node: CssIdentifier) -> Self {
+        Self::CssIdentifier(node)
+    }
+}
+impl From<ScssInterpolatedIdentifier> for AnyCssNamespacePrefixName {
+    fn from(node: ScssInterpolatedIdentifier) -> Self {
+        Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl AstNode for AnyCssNamespacePrefixName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssBogusCustomIdentifier::KIND_SET
+        .union(CssIdentifier::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            CSS_BOGUS_CUSTOM_IDENTIFIER | CSS_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_BOGUS_CUSTOM_IDENTIFIER => {
+                Self::CssBogusCustomIdentifier(CssBogusCustomIdentifier { syntax })
+            }
+            CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            SCSS_INTERPOLATED_IDENTIFIER => {
+                Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.syntax(),
+            Self::CssIdentifier(it) => it.syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            Self::CssIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyCssNamespacePrefixName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyCssNamespacePrefixName> for SyntaxNode {
+    fn from(n: AnyCssNamespacePrefixName) -> Self {
+        match n {
+            AnyCssNamespacePrefixName::CssBogusCustomIdentifier(it) => it.into_syntax(),
+            AnyCssNamespacePrefixName::CssIdentifier(it) => it.into_syntax(),
+            AnyCssNamespacePrefixName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyCssNamespacePrefixName> for SyntaxElement {
+    fn from(n: AnyCssNamespacePrefixName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -41371,10 +38056,7 @@ impl AstNode for AnyCssNamespaceUrl {
 }
 impl std::fmt::Debug for AnyCssNamespaceUrl {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUrlFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssNamespaceUrl> for SyntaxNode {
@@ -41431,10 +38113,7 @@ impl AstNode for AnyCssNestedSelector {
 }
 impl std::fmt::Debug for AnyCssNestedSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssNestedSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParentSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssNestedSelector> for SyntaxNode {
@@ -41491,10 +38170,7 @@ impl AstNode for AnyCssPageAtRuleBlock {
 }
 impl std::fmt::Debug for AnyCssPageAtRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPageAtRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPageAtRuleBlock> for SyntaxNode {
@@ -41611,15 +38287,7 @@ impl AstNode for AnyCssPageAtRuleItem {
 }
 impl std::fmt::Debug for AnyCssPageAtRuleItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogus(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationWithSemicolon(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssEmptyDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMarginAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssNestingDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPageAtRuleItem> for SyntaxNode {
@@ -41681,10 +38349,7 @@ impl AstNode for AnyCssPageSelector {
 }
 impl std::fmt::Debug for AnyCssPageSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPageSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPageSelector> for SyntaxNode {
@@ -41748,10 +38413,7 @@ impl AstNode for AnyCssPageSelectorPseudo {
 }
 impl std::fmt::Debug for AnyCssPageSelectorPseudo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusPageSelectorPseudo(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPageSelectorPseudo(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPageSelectorPseudo> for SyntaxNode {
@@ -41820,11 +38482,7 @@ impl AstNode for AnyCssProperty {
 }
 impl std::fmt::Debug for AnyCssProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusProperty(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssComposesProperty(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssGenericProperty(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssProperty> for SyntaxNode {
@@ -42034,21 +38692,7 @@ impl AstNode for AnyCssPseudoClass {
 }
 impl std::fmt::Debug for AnyCssPseudoClass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusPseudoClass(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionCompoundSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionCompoundSelectorList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionCustomIdentifierList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionNth(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionRelativeSelectorList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionSelectorList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassFunctionValueList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedPseudoClassFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoClass> for SyntaxNode {
@@ -42132,11 +38776,7 @@ impl AstNode for AnyCssPseudoClassNth {
 }
 impl std::fmt::Debug for AnyCssPseudoClassNth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssPseudoClassNth(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassNthIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassNthNumber(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoClassNth> for SyntaxNode {
@@ -42196,10 +38836,7 @@ impl AstNode for AnyCssPseudoClassNthSelector {
 }
 impl std::fmt::Debug for AnyCssPseudoClassNthSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassNthSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoClassNthSelector> for SyntaxNode {
@@ -42270,11 +38907,7 @@ impl AstNode for AnyCssPseudoClassNthValue {
 }
 impl std::fmt::Debug for AnyCssPseudoClassNthValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedNthValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoClassNthValue> for SyntaxNode {
@@ -42392,14 +39025,7 @@ impl AstNode for AnyCssPseudoElement {
 }
 impl std::fmt::Debug for AnyCssPseudoElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusPseudoElement(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoElementFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoElementFunctionCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoElementFunctionSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoElementIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedPseudoElementFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoElement> for SyntaxNode {
@@ -42498,13 +39124,7 @@ impl AstNode for AnyCssPseudoValue {
 }
 impl std::fmt::Debug for AnyCssPseudoValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssPseudoValue> for SyntaxNode {
@@ -42604,13 +39224,7 @@ impl AstNode for AnyCssQueryFeature {
 }
 impl std::fmt::Debug for AnyCssQueryFeature {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssQueryFeatureBoolean(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssQueryFeaturePlain(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssQueryFeatureRange(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssQueryFeatureRangeInterval(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssQueryFeatureReverseRange(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssQueryFeature> for SyntaxNode {
@@ -42640,9 +39254,19 @@ impl From<CssIdentifier> for AnyCssQueryFeatureName {
         Self::CssIdentifier(node)
     }
 }
+impl From<ScssExpression> for AnyCssQueryFeatureName {
+    fn from(node: ScssExpression) -> Self {
+        Self::ScssExpression(node)
+    }
+}
 impl From<ScssInterpolatedIdentifier> for AnyCssQueryFeatureName {
     fn from(node: ScssInterpolatedIdentifier) -> Self {
         Self::ScssInterpolatedIdentifier(node)
+    }
+}
+impl From<ScssInterpolation> for AnyCssQueryFeatureName {
+    fn from(node: ScssInterpolation) -> Self {
+        Self::ScssInterpolation(node)
     }
 }
 impl From<ScssVariable> for AnyCssQueryFeatureName {
@@ -42652,25 +39276,41 @@ impl From<ScssVariable> for AnyCssQueryFeatureName {
 }
 impl AstNode for AnyCssQueryFeatureName {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = CssDashedIdentifier::KIND_SET
+    const KIND_SET: SyntaxKindSet<Language> = AnyCssFunction::KIND_SET
+        .union(CssDashedIdentifier::KIND_SET)
         .union(CssIdentifier::KIND_SET)
+        .union(ScssExpression::KIND_SET)
         .union(ScssInterpolatedIdentifier::KIND_SET)
+        .union(ScssInterpolation::KIND_SET)
         .union(ScssVariable::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(
-            kind,
-            CSS_DASHED_IDENTIFIER | CSS_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER | SCSS_VARIABLE
-        )
+        match kind {
+            CSS_DASHED_IDENTIFIER
+            | CSS_IDENTIFIER
+            | SCSS_EXPRESSION
+            | SCSS_INTERPOLATED_IDENTIFIER
+            | SCSS_INTERPOLATION
+            | SCSS_VARIABLE => true,
+            k if AnyCssFunction::can_cast(k) => true,
+            _ => false,
+        }
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_DASHED_IDENTIFIER => Self::CssDashedIdentifier(CssDashedIdentifier { syntax }),
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
             SCSS_INTERPOLATED_IDENTIFIER => {
                 Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
             }
+            SCSS_INTERPOLATION => Self::ScssInterpolation(ScssInterpolation { syntax }),
             SCSS_VARIABLE => Self::ScssVariable(ScssVariable { syntax }),
-            _ => return None,
+            _ => {
+                if let Some(any_css_function) = AnyCssFunction::cast(syntax) {
+                    return Some(Self::AnyCssFunction(any_css_function));
+                }
+                return None;
+            }
         };
         Some(res)
     }
@@ -42678,35 +39318,39 @@ impl AstNode for AnyCssQueryFeatureName {
         match self {
             Self::CssDashedIdentifier(it) => it.syntax(),
             Self::CssIdentifier(it) => it.syntax(),
+            Self::ScssExpression(it) => it.syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.syntax(),
+            Self::ScssInterpolation(it) => it.syntax(),
             Self::ScssVariable(it) => it.syntax(),
+            Self::AnyCssFunction(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssDashedIdentifier(it) => it.into_syntax(),
             Self::CssIdentifier(it) => it.into_syntax(),
+            Self::ScssExpression(it) => it.into_syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            Self::ScssInterpolation(it) => it.into_syntax(),
             Self::ScssVariable(it) => it.into_syntax(),
+            Self::AnyCssFunction(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssQueryFeatureName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssDashedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssQueryFeatureName> for SyntaxNode {
     fn from(n: AnyCssQueryFeatureName) -> Self {
         match n {
+            AnyCssQueryFeatureName::AnyCssFunction(it) => it.into_syntax(),
             AnyCssQueryFeatureName::CssDashedIdentifier(it) => it.into_syntax(),
             AnyCssQueryFeatureName::CssIdentifier(it) => it.into_syntax(),
+            AnyCssQueryFeatureName::ScssExpression(it) => it.into_syntax(),
             AnyCssQueryFeatureName::ScssInterpolatedIdentifier(it) => it.into_syntax(),
+            AnyCssQueryFeatureName::ScssInterpolation(it) => it.into_syntax(),
             AnyCssQueryFeatureName::ScssVariable(it) => it.into_syntax(),
         }
     }
@@ -42720,6 +39364,11 @@ impl From<AnyCssQueryFeatureName> for SyntaxElement {
 impl From<CssIdentifier> for AnyCssQueryFeatureValue {
     fn from(node: CssIdentifier) -> Self {
         Self::CssIdentifier(node)
+    }
+}
+impl From<CssMetavariable> for AnyCssQueryFeatureValue {
+    fn from(node: CssMetavariable) -> Self {
+        Self::CssMetavariable(node)
     }
 }
 impl From<CssNumber> for AnyCssQueryFeatureValue {
@@ -42757,6 +39406,7 @@ impl AstNode for AnyCssQueryFeatureValue {
     const KIND_SET: SyntaxKindSet<Language> = AnyCssDimension::KIND_SET
         .union(AnyCssFunction::KIND_SET)
         .union(CssIdentifier::KIND_SET)
+        .union(CssMetavariable::KIND_SET)
         .union(CssNumber::KIND_SET)
         .union(CssRatio::KIND_SET)
         .union(ScssExpression::KIND_SET)
@@ -42766,6 +39416,7 @@ impl AstNode for AnyCssQueryFeatureValue {
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
             CSS_IDENTIFIER
+            | CSS_METAVARIABLE
             | CSS_NUMBER
             | CSS_RATIO
             | SCSS_EXPRESSION
@@ -42780,6 +39431,7 @@ impl AstNode for AnyCssQueryFeatureValue {
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            CSS_METAVARIABLE => Self::CssMetavariable(CssMetavariable { syntax }),
             CSS_NUMBER => Self::CssNumber(CssNumber { syntax }),
             CSS_RATIO => Self::CssRatio(CssRatio { syntax }),
             SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
@@ -42806,6 +39458,7 @@ impl AstNode for AnyCssQueryFeatureValue {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssIdentifier(it) => it.syntax(),
+            Self::CssMetavariable(it) => it.syntax(),
             Self::CssNumber(it) => it.syntax(),
             Self::CssRatio(it) => it.syntax(),
             Self::ScssExpression(it) => it.syntax(),
@@ -42819,6 +39472,7 @@ impl AstNode for AnyCssQueryFeatureValue {
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssIdentifier(it) => it.into_syntax(),
+            Self::CssMetavariable(it) => it.into_syntax(),
             Self::CssNumber(it) => it.into_syntax(),
             Self::CssRatio(it) => it.into_syntax(),
             Self::ScssExpression(it) => it.into_syntax(),
@@ -42832,17 +39486,7 @@ impl AstNode for AnyCssQueryFeatureValue {
 }
 impl std::fmt::Debug for AnyCssQueryFeatureValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssDimension(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRatio(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssQueryFeatureValue> for SyntaxNode {
@@ -42851,6 +39495,7 @@ impl From<AnyCssQueryFeatureValue> for SyntaxNode {
             AnyCssQueryFeatureValue::AnyCssDimension(it) => it.into_syntax(),
             AnyCssQueryFeatureValue::AnyCssFunction(it) => it.into_syntax(),
             AnyCssQueryFeatureValue::CssIdentifier(it) => it.into_syntax(),
+            AnyCssQueryFeatureValue::CssMetavariable(it) => it.into_syntax(),
             AnyCssQueryFeatureValue::CssNumber(it) => it.into_syntax(),
             AnyCssQueryFeatureValue::CssRatio(it) => it.into_syntax(),
             AnyCssQueryFeatureValue::ScssExpression(it) => it.into_syntax(),
@@ -42920,11 +39565,7 @@ impl AstNode for AnyCssRelativeSelector {
 }
 impl std::fmt::Debug for AnyCssRelativeSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRelativeSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssPartialCombinatorSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRelativeSelector> for SyntaxNode {
@@ -42996,11 +39637,7 @@ impl AstNode for AnyCssRoot {
 }
 impl std::fmt::Debug for AnyCssRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssDeclarationSnippetRoot(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRoot(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSnippetRoot(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRoot> for SyntaxNode {
@@ -43023,6 +39660,11 @@ impl From<CssBogus> for AnyCssRootItem {
         Self::CssBogus(node)
     }
 }
+impl From<CssEmptyDeclaration> for AnyCssRootItem {
+    fn from(node: CssEmptyDeclaration) -> Self {
+        Self::CssEmptyDeclaration(node)
+    }
+}
 impl From<ScssVariableDeclaration> for AnyCssRootItem {
     fn from(node: ScssVariableDeclaration) -> Self {
         Self::ScssVariableDeclaration(node)
@@ -43032,10 +39674,11 @@ impl AstNode for AnyCssRootItem {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssRule::KIND_SET
         .union(CssBogus::KIND_SET)
+        .union(CssEmptyDeclaration::KIND_SET)
         .union(ScssVariableDeclaration::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_BOGUS | SCSS_VARIABLE_DECLARATION => true,
+            CSS_BOGUS | CSS_EMPTY_DECLARATION | SCSS_VARIABLE_DECLARATION => true,
             k if AnyCssRule::can_cast(k) => true,
             _ => false,
         }
@@ -43043,6 +39686,7 @@ impl AstNode for AnyCssRootItem {
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_BOGUS => Self::CssBogus(CssBogus { syntax }),
+            CSS_EMPTY_DECLARATION => Self::CssEmptyDeclaration(CssEmptyDeclaration { syntax }),
             SCSS_VARIABLE_DECLARATION => {
                 Self::ScssVariableDeclaration(ScssVariableDeclaration { syntax })
             }
@@ -43058,6 +39702,7 @@ impl AstNode for AnyCssRootItem {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssBogus(it) => it.syntax(),
+            Self::CssEmptyDeclaration(it) => it.syntax(),
             Self::ScssVariableDeclaration(it) => it.syntax(),
             Self::AnyCssRule(it) => it.syntax(),
         }
@@ -43065,6 +39710,7 @@ impl AstNode for AnyCssRootItem {
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssBogus(it) => it.into_syntax(),
+            Self::CssEmptyDeclaration(it) => it.into_syntax(),
             Self::ScssVariableDeclaration(it) => it.into_syntax(),
             Self::AnyCssRule(it) => it.into_syntax(),
         }
@@ -43072,11 +39718,7 @@ impl AstNode for AnyCssRootItem {
 }
 impl std::fmt::Debug for AnyCssRootItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogus(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRootItem> for SyntaxNode {
@@ -43084,6 +39726,7 @@ impl From<AnyCssRootItem> for SyntaxNode {
         match n {
             AnyCssRootItem::AnyCssRule(it) => it.into_syntax(),
             AnyCssRootItem::CssBogus(it) => it.into_syntax(),
+            AnyCssRootItem::CssEmptyDeclaration(it) => it.into_syntax(),
             AnyCssRootItem::ScssVariableDeclaration(it) => it.into_syntax(),
         }
     }
@@ -43157,12 +39800,7 @@ impl AstNode for AnyCssRule {
 }
 impl std::fmt::Debug for AnyCssRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAtRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNestedQualifiedRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssQualifiedRule(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRule> for SyntaxNode {
@@ -43220,10 +39858,7 @@ impl AstNode for AnyCssRuleBlock {
 }
 impl std::fmt::Debug for AnyCssRuleBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRuleBlock> for SyntaxNode {
@@ -43240,6 +39875,11 @@ impl From<AnyCssRuleBlock> for SyntaxElement {
         node.into()
     }
 }
+impl From<CssEmptyDeclaration> for AnyCssRuleListItem {
+    fn from(node: CssEmptyDeclaration) -> Self {
+        Self::CssEmptyDeclaration(node)
+    }
+}
 impl From<ScssVariableDeclaration> for AnyCssRuleListItem {
     fn from(node: ScssVariableDeclaration) -> Self {
         Self::ScssVariableDeclaration(node)
@@ -43247,17 +39887,19 @@ impl From<ScssVariableDeclaration> for AnyCssRuleListItem {
 }
 impl AstNode for AnyCssRuleListItem {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        AnyCssRule::KIND_SET.union(ScssVariableDeclaration::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = AnyCssRule::KIND_SET
+        .union(CssEmptyDeclaration::KIND_SET)
+        .union(ScssVariableDeclaration::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            SCSS_VARIABLE_DECLARATION => true,
+            CSS_EMPTY_DECLARATION | SCSS_VARIABLE_DECLARATION => true,
             k if AnyCssRule::can_cast(k) => true,
             _ => false,
         }
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_EMPTY_DECLARATION => Self::CssEmptyDeclaration(CssEmptyDeclaration { syntax }),
             SCSS_VARIABLE_DECLARATION => {
                 Self::ScssVariableDeclaration(ScssVariableDeclaration { syntax })
             }
@@ -43272,12 +39914,14 @@ impl AstNode for AnyCssRuleListItem {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssEmptyDeclaration(it) => it.syntax(),
             Self::ScssVariableDeclaration(it) => it.syntax(),
             Self::AnyCssRule(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssEmptyDeclaration(it) => it.into_syntax(),
             Self::ScssVariableDeclaration(it) => it.into_syntax(),
             Self::AnyCssRule(it) => it.into_syntax(),
         }
@@ -43285,16 +39929,14 @@ impl AstNode for AnyCssRuleListItem {
 }
 impl std::fmt::Debug for AnyCssRuleListItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssRule(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariableDeclaration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssRuleListItem> for SyntaxNode {
     fn from(n: AnyCssRuleListItem) -> Self {
         match n {
             AnyCssRuleListItem::AnyCssRule(it) => it.into_syntax(),
+            AnyCssRuleListItem::CssEmptyDeclaration(it) => it.into_syntax(),
             AnyCssRuleListItem::ScssVariableDeclaration(it) => it.into_syntax(),
         }
     }
@@ -43371,12 +40013,7 @@ impl AstNode for AnyCssScopeRange {
 }
 impl std::fmt::Debug for AnyCssScopeRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusScopeRange(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssScopeRangeEnd(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssScopeRangeInterval(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssScopeRangeStart(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssScopeRange> for SyntaxNode {
@@ -43471,13 +40108,7 @@ impl AstNode for AnyCssSelector {
 }
 impl std::fmt::Debug for AnyCssSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssComplexSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCompoundSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMetavariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssPartialCombinatorSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSelector> for SyntaxNode {
@@ -43502,6 +40133,11 @@ impl From<CssCustomIdentifier> for AnyCssSelectorCustomIdentifier {
         Self::CssCustomIdentifier(node)
     }
 }
+impl From<CssMetavariable> for AnyCssSelectorCustomIdentifier {
+    fn from(node: CssMetavariable) -> Self {
+        Self::CssMetavariable(node)
+    }
+}
 impl From<ScssInterpolatedIdentifier> for AnyCssSelectorCustomIdentifier {
     fn from(node: ScssInterpolatedIdentifier) -> Self {
         Self::ScssInterpolatedIdentifier(node)
@@ -43509,14 +40145,19 @@ impl From<ScssInterpolatedIdentifier> for AnyCssSelectorCustomIdentifier {
 }
 impl AstNode for AnyCssSelectorCustomIdentifier {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        CssCustomIdentifier::KIND_SET.union(ScssInterpolatedIdentifier::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = CssCustomIdentifier::KIND_SET
+        .union(CssMetavariable::KIND_SET)
+        .union(ScssInterpolatedIdentifier::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, CSS_CUSTOM_IDENTIFIER | SCSS_INTERPOLATED_IDENTIFIER)
+        matches!(
+            kind,
+            CSS_CUSTOM_IDENTIFIER | CSS_METAVARIABLE | SCSS_INTERPOLATED_IDENTIFIER
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_CUSTOM_IDENTIFIER => Self::CssCustomIdentifier(CssCustomIdentifier { syntax }),
+            CSS_METAVARIABLE => Self::CssMetavariable(CssMetavariable { syntax }),
             SCSS_INTERPOLATED_IDENTIFIER => {
                 Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
             }
@@ -43527,28 +40168,28 @@ impl AstNode for AnyCssSelectorCustomIdentifier {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssCustomIdentifier(it) => it.syntax(),
+            Self::CssMetavariable(it) => it.syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssCustomIdentifier(it) => it.into_syntax(),
+            Self::CssMetavariable(it) => it.into_syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssSelectorCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSelectorCustomIdentifier> for SyntaxNode {
     fn from(n: AnyCssSelectorCustomIdentifier) -> Self {
         match n {
             AnyCssSelectorCustomIdentifier::CssCustomIdentifier(it) => it.into_syntax(),
+            AnyCssSelectorCustomIdentifier::CssMetavariable(it) => it.into_syntax(),
             AnyCssSelectorCustomIdentifier::ScssInterpolatedIdentifier(it) => it.into_syntax(),
         }
     }
@@ -43601,10 +40242,7 @@ impl AstNode for AnyCssSelectorIdentifier {
 }
 impl std::fmt::Debug for AnyCssSelectorIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSelectorIdentifier> for SyntaxNode {
@@ -43619,6 +40257,11 @@ impl From<AnyCssSelectorIdentifier> for SyntaxElement {
     fn from(n: AnyCssSelectorIdentifier) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl From<CssMetavariable> for AnyCssSimpleSelector {
+    fn from(node: CssMetavariable) -> Self {
+        Self::CssMetavariable(node)
     }
 }
 impl From<CssTypeSelector> for AnyCssSimpleSelector {
@@ -43638,17 +40281,22 @@ impl From<ScssPlaceholderSelector> for AnyCssSimpleSelector {
 }
 impl AstNode for AnyCssSimpleSelector {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = CssTypeSelector::KIND_SET
+    const KIND_SET: SyntaxKindSet<Language> = CssMetavariable::KIND_SET
+        .union(CssTypeSelector::KIND_SET)
         .union(CssUniversalSelector::KIND_SET)
         .union(ScssPlaceholderSelector::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            CSS_TYPE_SELECTOR | CSS_UNIVERSAL_SELECTOR | SCSS_PLACEHOLDER_SELECTOR
+            CSS_METAVARIABLE
+                | CSS_TYPE_SELECTOR
+                | CSS_UNIVERSAL_SELECTOR
+                | SCSS_PLACEHOLDER_SELECTOR
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_METAVARIABLE => Self::CssMetavariable(CssMetavariable { syntax }),
             CSS_TYPE_SELECTOR => Self::CssTypeSelector(CssTypeSelector { syntax }),
             CSS_UNIVERSAL_SELECTOR => Self::CssUniversalSelector(CssUniversalSelector { syntax }),
             SCSS_PLACEHOLDER_SELECTOR => {
@@ -43660,6 +40308,7 @@ impl AstNode for AnyCssSimpleSelector {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssMetavariable(it) => it.syntax(),
             Self::CssTypeSelector(it) => it.syntax(),
             Self::CssUniversalSelector(it) => it.syntax(),
             Self::ScssPlaceholderSelector(it) => it.syntax(),
@@ -43667,6 +40316,7 @@ impl AstNode for AnyCssSimpleSelector {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssMetavariable(it) => it.into_syntax(),
             Self::CssTypeSelector(it) => it.into_syntax(),
             Self::CssUniversalSelector(it) => it.into_syntax(),
             Self::ScssPlaceholderSelector(it) => it.into_syntax(),
@@ -43675,16 +40325,13 @@ impl AstNode for AnyCssSimpleSelector {
 }
 impl std::fmt::Debug for AnyCssSimpleSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssTypeSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUniversalSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssPlaceholderSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSimpleSelector> for SyntaxNode {
     fn from(n: AnyCssSimpleSelector) -> Self {
         match n {
+            AnyCssSimpleSelector::CssMetavariable(it) => it.into_syntax(),
             AnyCssSimpleSelector::CssTypeSelector(it) => it.into_syntax(),
             AnyCssSimpleSelector::CssUniversalSelector(it) => it.into_syntax(),
             AnyCssSimpleSelector::ScssPlaceholderSelector(it) => it.into_syntax(),
@@ -43737,6 +40384,11 @@ impl From<ScssInterpolatedSubSelector> for AnyCssSubSelector {
         Self::ScssInterpolatedSubSelector(node)
     }
 }
+impl From<ScssPlaceholderSelector> for AnyCssSubSelector {
+    fn from(node: ScssPlaceholderSelector) -> Self {
+        Self::ScssPlaceholderSelector(node)
+    }
+}
 impl AstNode for AnyCssSubSelector {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = CssAttributeSelector::KIND_SET
@@ -43746,7 +40398,8 @@ impl AstNode for AnyCssSubSelector {
         .union(CssNestedSelector::KIND_SET)
         .union(CssPseudoClassSelector::KIND_SET)
         .union(CssPseudoElementSelector::KIND_SET)
-        .union(ScssInterpolatedSubSelector::KIND_SET);
+        .union(ScssInterpolatedSubSelector::KIND_SET)
+        .union(ScssPlaceholderSelector::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
@@ -43758,6 +40411,7 @@ impl AstNode for AnyCssSubSelector {
                 | CSS_PSEUDO_CLASS_SELECTOR
                 | CSS_PSEUDO_ELEMENT_SELECTOR
                 | SCSS_INTERPOLATED_SUB_SELECTOR
+                | SCSS_PLACEHOLDER_SELECTOR
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -43776,6 +40430,9 @@ impl AstNode for AnyCssSubSelector {
             SCSS_INTERPOLATED_SUB_SELECTOR => {
                 Self::ScssInterpolatedSubSelector(ScssInterpolatedSubSelector { syntax })
             }
+            SCSS_PLACEHOLDER_SELECTOR => {
+                Self::ScssPlaceholderSelector(ScssPlaceholderSelector { syntax })
+            }
             _ => return None,
         };
         Some(res)
@@ -43790,6 +40447,7 @@ impl AstNode for AnyCssSubSelector {
             Self::CssPseudoClassSelector(it) => it.syntax(),
             Self::CssPseudoElementSelector(it) => it.syntax(),
             Self::ScssInterpolatedSubSelector(it) => it.syntax(),
+            Self::ScssPlaceholderSelector(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
@@ -43802,21 +40460,13 @@ impl AstNode for AnyCssSubSelector {
             Self::CssPseudoClassSelector(it) => it.into_syntax(),
             Self::CssPseudoElementSelector(it) => it.into_syntax(),
             Self::ScssInterpolatedSubSelector(it) => it.into_syntax(),
+            Self::ScssPlaceholderSelector(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssSubSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAttributeSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusSubSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssClassSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNestedSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoClassSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssPseudoElementSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedSubSelector(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSubSelector> for SyntaxNode {
@@ -43830,6 +40480,7 @@ impl From<AnyCssSubSelector> for SyntaxNode {
             AnyCssSubSelector::CssPseudoClassSelector(it) => it.into_syntax(),
             AnyCssSubSelector::CssPseudoElementSelector(it) => it.into_syntax(),
             AnyCssSubSelector::ScssInterpolatedSubSelector(it) => it.into_syntax(),
+            AnyCssSubSelector::ScssPlaceholderSelector(it) => it.into_syntax(),
         }
     }
 }
@@ -43884,10 +40535,7 @@ impl AstNode for AnyCssSupportsAndCombinableCondition {
 }
 impl std::fmt::Debug for AnyCssSupportsAndCombinableCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSupportsInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsAndCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSupportsAndCombinableCondition> for SyntaxNode {
@@ -43985,13 +40633,7 @@ impl AstNode for AnyCssSupportsCondition {
 }
 impl std::fmt::Debug for AnyCssSupportsCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSupportsInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusSupportsCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsAndCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsNotCondition(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsOrCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSupportsCondition> for SyntaxNode {
@@ -44026,6 +40668,11 @@ impl From<CssSupportsFeatureSelector> for AnyCssSupportsInParens {
         Self::CssSupportsFeatureSelector(node)
     }
 }
+impl From<ScssSupportsFeatureDeclaration> for AnyCssSupportsInParens {
+    fn from(node: ScssSupportsFeatureDeclaration) -> Self {
+        Self::ScssSupportsFeatureDeclaration(node)
+    }
+}
 impl From<ScssSupportsInterpolatedCondition> for AnyCssSupportsInParens {
     fn from(node: ScssSupportsInterpolatedCondition) -> Self {
         Self::ScssSupportsInterpolatedCondition(node)
@@ -44037,12 +40684,14 @@ impl AstNode for AnyCssSupportsInParens {
         .union(CssSupportsConditionInParens::KIND_SET)
         .union(CssSupportsFeatureDeclaration::KIND_SET)
         .union(CssSupportsFeatureSelector::KIND_SET)
+        .union(ScssSupportsFeatureDeclaration::KIND_SET)
         .union(ScssSupportsInterpolatedCondition::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
             CSS_SUPPORTS_CONDITION_IN_PARENS
             | CSS_SUPPORTS_FEATURE_DECLARATION
             | CSS_SUPPORTS_FEATURE_SELECTOR
+            | SCSS_SUPPORTS_FEATURE_DECLARATION
             | SCSS_SUPPORTS_INTERPOLATED_CONDITION => true,
             k if AnyCssValue::can_cast(k) => true,
             _ => false,
@@ -44058,6 +40707,9 @@ impl AstNode for AnyCssSupportsInParens {
             }
             CSS_SUPPORTS_FEATURE_SELECTOR => {
                 Self::CssSupportsFeatureSelector(CssSupportsFeatureSelector { syntax })
+            }
+            SCSS_SUPPORTS_FEATURE_DECLARATION => {
+                Self::ScssSupportsFeatureDeclaration(ScssSupportsFeatureDeclaration { syntax })
             }
             SCSS_SUPPORTS_INTERPOLATED_CONDITION => {
                 Self::ScssSupportsInterpolatedCondition(ScssSupportsInterpolatedCondition {
@@ -44078,6 +40730,7 @@ impl AstNode for AnyCssSupportsInParens {
             Self::CssSupportsConditionInParens(it) => it.syntax(),
             Self::CssSupportsFeatureDeclaration(it) => it.syntax(),
             Self::CssSupportsFeatureSelector(it) => it.syntax(),
+            Self::ScssSupportsFeatureDeclaration(it) => it.syntax(),
             Self::ScssSupportsInterpolatedCondition(it) => it.syntax(),
             Self::AnyCssValue(it) => it.syntax(),
         }
@@ -44087,6 +40740,7 @@ impl AstNode for AnyCssSupportsInParens {
             Self::CssSupportsConditionInParens(it) => it.into_syntax(),
             Self::CssSupportsFeatureDeclaration(it) => it.into_syntax(),
             Self::CssSupportsFeatureSelector(it) => it.into_syntax(),
+            Self::ScssSupportsFeatureDeclaration(it) => it.into_syntax(),
             Self::ScssSupportsInterpolatedCondition(it) => it.into_syntax(),
             Self::AnyCssValue(it) => it.into_syntax(),
         }
@@ -44094,13 +40748,7 @@ impl AstNode for AnyCssSupportsInParens {
 }
 impl std::fmt::Debug for AnyCssSupportsInParens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsConditionInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsFeatureDeclaration(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsFeatureSelector(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssSupportsInterpolatedCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSupportsInParens> for SyntaxNode {
@@ -44110,6 +40758,7 @@ impl From<AnyCssSupportsInParens> for SyntaxNode {
             AnyCssSupportsInParens::CssSupportsConditionInParens(it) => it.into_syntax(),
             AnyCssSupportsInParens::CssSupportsFeatureDeclaration(it) => it.into_syntax(),
             AnyCssSupportsInParens::CssSupportsFeatureSelector(it) => it.into_syntax(),
+            AnyCssSupportsInParens::ScssSupportsFeatureDeclaration(it) => it.into_syntax(),
             AnyCssSupportsInParens::ScssSupportsInterpolatedCondition(it) => it.into_syntax(),
         }
     }
@@ -44165,10 +40814,7 @@ impl AstNode for AnyCssSupportsOrCombinableCondition {
 }
 impl std::fmt::Debug for AnyCssSupportsOrCombinableCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSupportsInParens(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSupportsOrCondition(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSupportsOrCombinableCondition> for SyntaxNode {
@@ -44259,13 +40905,7 @@ impl AstNode for AnyCssSyntax {
 }
 impl std::fmt::Debug for AnyCssSyntax {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSyntaxComponent(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBogusSyntax(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSyntaxComponentList(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUniversalSyntax(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSyntax> for SyntaxNode {
@@ -44332,10 +40972,7 @@ impl AstNode for AnyCssSyntaxComponent {
 }
 impl std::fmt::Debug for AnyCssSyntaxComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssSyntaxComponent(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSyntaxComponentWithoutMultiplier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSyntaxComponent> for SyntaxNode {
@@ -44406,11 +41043,7 @@ impl AstNode for AnyCssSyntaxSingleComponent {
 }
 impl std::fmt::Debug for AnyCssSyntaxSingleComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusSyntaxSingleComponent(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSyntaxType(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSyntaxSingleComponent> for SyntaxNode {
@@ -44475,10 +41108,7 @@ impl AstNode for AnyCssSyntaxTypeName {
 }
 impl std::fmt::Debug for AnyCssSyntaxTypeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssRegularSyntaxTypeName(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnknownSyntaxTypeName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssSyntaxTypeName> for SyntaxNode {
@@ -44538,10 +41168,7 @@ impl AstNode for AnyCssType {
 }
 impl std::fmt::Debug for AnyCssType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssSyntaxComponent(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssTypeFunction(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssType> for SyntaxNode {
@@ -44628,12 +41255,7 @@ impl AstNode for AnyCssUnicodeValue {
 }
 impl std::fmt::Debug for AnyCssUnicodeValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusUnicodeRangeValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnicodeCodepoint(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnicodeRangeInterval(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnicodeRangeWildcard(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssUnicodeValue> for SyntaxNode {
@@ -44706,11 +41328,7 @@ impl AstNode for AnyCssUnknownAtRuleName {
 }
 impl std::fmt::Debug for AnyCssUnknownAtRuleName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssUnknownAtRuleName> for SyntaxNode {
@@ -44743,19 +41361,29 @@ impl From<CssIdentifier> for AnyCssUrlModifier {
         Self::CssIdentifier(node)
     }
 }
+impl From<ScssLegacyIfFunction> for AnyCssUrlModifier {
+    fn from(node: ScssLegacyIfFunction) -> Self {
+        Self::ScssLegacyIfFunction(node)
+    }
+}
 impl AstNode for AnyCssUrlModifier {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = CssBogusUrlModifier::KIND_SET
         .union(CssFunction::KIND_SET)
-        .union(CssIdentifier::KIND_SET);
+        .union(CssIdentifier::KIND_SET)
+        .union(ScssLegacyIfFunction::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, CSS_BOGUS_URL_MODIFIER | CSS_FUNCTION | CSS_IDENTIFIER)
+        matches!(
+            kind,
+            CSS_BOGUS_URL_MODIFIER | CSS_FUNCTION | CSS_IDENTIFIER | SCSS_LEGACY_IF_FUNCTION
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_BOGUS_URL_MODIFIER => Self::CssBogusUrlModifier(CssBogusUrlModifier { syntax }),
             CSS_FUNCTION => Self::CssFunction(CssFunction { syntax }),
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            SCSS_LEGACY_IF_FUNCTION => Self::ScssLegacyIfFunction(ScssLegacyIfFunction { syntax }),
             _ => return None,
         };
         Some(res)
@@ -44765,6 +41393,7 @@ impl AstNode for AnyCssUrlModifier {
             Self::CssBogusUrlModifier(it) => it.syntax(),
             Self::CssFunction(it) => it.syntax(),
             Self::CssIdentifier(it) => it.syntax(),
+            Self::ScssLegacyIfFunction(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
@@ -44772,16 +41401,13 @@ impl AstNode for AnyCssUrlModifier {
             Self::CssBogusUrlModifier(it) => it.into_syntax(),
             Self::CssFunction(it) => it.into_syntax(),
             Self::CssIdentifier(it) => it.into_syntax(),
+            Self::ScssLegacyIfFunction(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyCssUrlModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusUrlModifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssUrlModifier> for SyntaxNode {
@@ -44790,6 +41416,7 @@ impl From<AnyCssUrlModifier> for SyntaxNode {
             AnyCssUrlModifier::CssBogusUrlModifier(it) => it.into_syntax(),
             AnyCssUrlModifier::CssFunction(it) => it.into_syntax(),
             AnyCssUrlModifier::CssIdentifier(it) => it.into_syntax(),
+            AnyCssUrlModifier::ScssLegacyIfFunction(it) => it.into_syntax(),
         }
     }
 }
@@ -44877,13 +41504,7 @@ impl AstNode for AnyCssUrlValue {
 }
 impl std::fmt::Debug for AnyCssUrlValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUrlValueRaw(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedUrlValue(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssUrlValue> for SyntaxNode {
@@ -44948,6 +41569,11 @@ impl From<CssUnicodeRange> for AnyCssValue {
         Self::CssUnicodeRange(node)
     }
 }
+impl From<ScssHashValue> for AnyCssValue {
+    fn from(node: ScssHashValue) -> Self {
+        Self::ScssHashValue(node)
+    }
+}
 impl From<ScssInterpolatedIdentifier> for AnyCssValue {
     fn from(node: ScssInterpolatedIdentifier) -> Self {
         Self::ScssInterpolatedIdentifier(node)
@@ -44971,6 +41597,11 @@ impl From<ScssModuleMemberAccess> for AnyCssValue {
 impl From<ScssParentSelectorValue> for AnyCssValue {
     fn from(node: ScssParentSelectorValue) -> Self {
         Self::ScssParentSelectorValue(node)
+    }
+}
+impl From<ScssPercentValue> for AnyCssValue {
+    fn from(node: ScssPercentValue) -> Self {
+        Self::ScssPercentValue(node)
     }
 }
 impl From<ScssVariable> for AnyCssValue {
@@ -44997,11 +41628,13 @@ impl AstNode for AnyCssValue {
         .union(CssRatio::KIND_SET)
         .union(CssString::KIND_SET)
         .union(CssUnicodeRange::KIND_SET)
+        .union(ScssHashValue::KIND_SET)
         .union(ScssInterpolatedIdentifier::KIND_SET)
         .union(ScssInterpolatedString::KIND_SET)
         .union(ScssInterpolatedValue::KIND_SET)
         .union(ScssModuleMemberAccess::KIND_SET)
         .union(ScssParentSelectorValue::KIND_SET)
+        .union(ScssPercentValue::KIND_SET)
         .union(ScssVariable::KIND_SET)
         .union(TwValueThemeReference::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
@@ -45015,11 +41648,13 @@ impl AstNode for AnyCssValue {
             | CSS_RATIO
             | CSS_STRING
             | CSS_UNICODE_RANGE
+            | SCSS_HASH_VALUE
             | SCSS_INTERPOLATED_IDENTIFIER
             | SCSS_INTERPOLATED_STRING
             | SCSS_INTERPOLATED_VALUE
             | SCSS_MODULE_MEMBER_ACCESS
             | SCSS_PARENT_SELECTOR_VALUE
+            | SCSS_PERCENT_VALUE
             | SCSS_VARIABLE
             | TW_VALUE_THEME_REFERENCE => true,
             k if AnyCssDashedIdentifier::can_cast(k) => true,
@@ -45039,6 +41674,7 @@ impl AstNode for AnyCssValue {
             CSS_RATIO => Self::CssRatio(CssRatio { syntax }),
             CSS_STRING => Self::CssString(CssString { syntax }),
             CSS_UNICODE_RANGE => Self::CssUnicodeRange(CssUnicodeRange { syntax }),
+            SCSS_HASH_VALUE => Self::ScssHashValue(ScssHashValue { syntax }),
             SCSS_INTERPOLATED_IDENTIFIER => {
                 Self::ScssInterpolatedIdentifier(ScssInterpolatedIdentifier { syntax })
             }
@@ -45054,6 +41690,7 @@ impl AstNode for AnyCssValue {
             SCSS_PARENT_SELECTOR_VALUE => {
                 Self::ScssParentSelectorValue(ScssParentSelectorValue { syntax })
             }
+            SCSS_PERCENT_VALUE => Self::ScssPercentValue(ScssPercentValue { syntax }),
             SCSS_VARIABLE => Self::ScssVariable(ScssVariable { syntax }),
             TW_VALUE_THEME_REFERENCE => {
                 Self::TwValueThemeReference(TwValueThemeReference { syntax })
@@ -45090,11 +41727,13 @@ impl AstNode for AnyCssValue {
             Self::CssRatio(it) => it.syntax(),
             Self::CssString(it) => it.syntax(),
             Self::CssUnicodeRange(it) => it.syntax(),
+            Self::ScssHashValue(it) => it.syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.syntax(),
             Self::ScssInterpolatedString(it) => it.syntax(),
             Self::ScssInterpolatedValue(it) => it.syntax(),
             Self::ScssModuleMemberAccess(it) => it.syntax(),
             Self::ScssParentSelectorValue(it) => it.syntax(),
+            Self::ScssPercentValue(it) => it.syntax(),
             Self::ScssVariable(it) => it.syntax(),
             Self::TwValueThemeReference(it) => it.syntax(),
             Self::AnyCssDashedIdentifier(it) => it.syntax(),
@@ -45113,11 +41752,13 @@ impl AstNode for AnyCssValue {
             Self::CssRatio(it) => it.into_syntax(),
             Self::CssString(it) => it.into_syntax(),
             Self::CssUnicodeRange(it) => it.into_syntax(),
+            Self::ScssHashValue(it) => it.into_syntax(),
             Self::ScssInterpolatedIdentifier(it) => it.into_syntax(),
             Self::ScssInterpolatedString(it) => it.into_syntax(),
             Self::ScssInterpolatedValue(it) => it.into_syntax(),
             Self::ScssModuleMemberAccess(it) => it.into_syntax(),
             Self::ScssParentSelectorValue(it) => it.into_syntax(),
+            Self::ScssPercentValue(it) => it.into_syntax(),
             Self::ScssVariable(it) => it.into_syntax(),
             Self::TwValueThemeReference(it) => it.into_syntax(),
             Self::AnyCssDashedIdentifier(it) => it.into_syntax(),
@@ -45128,27 +41769,7 @@ impl AstNode for AnyCssValue {
 }
 impl std::fmt::Debug for AnyCssValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssDashedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssDimension(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyCssFunction(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssBracketedValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssColor(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssMetavariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssRatio(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssUnicodeRange(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssModuleMemberAccess(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParentSelectorValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwValueThemeReference(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssValue> for SyntaxNode {
@@ -45166,11 +41787,13 @@ impl From<AnyCssValue> for SyntaxNode {
             AnyCssValue::CssRatio(it) => it.into_syntax(),
             AnyCssValue::CssString(it) => it.into_syntax(),
             AnyCssValue::CssUnicodeRange(it) => it.into_syntax(),
+            AnyCssValue::ScssHashValue(it) => it.into_syntax(),
             AnyCssValue::ScssInterpolatedIdentifier(it) => it.into_syntax(),
             AnyCssValue::ScssInterpolatedString(it) => it.into_syntax(),
             AnyCssValue::ScssInterpolatedValue(it) => it.into_syntax(),
             AnyCssValue::ScssModuleMemberAccess(it) => it.into_syntax(),
             AnyCssValue::ScssParentSelectorValue(it) => it.into_syntax(),
+            AnyCssValue::ScssPercentValue(it) => it.into_syntax(),
             AnyCssValue::ScssVariable(it) => it.into_syntax(),
             AnyCssValue::TwValueThemeReference(it) => it.into_syntax(),
         }
@@ -45229,10 +41852,7 @@ impl AstNode for AnyCssValueAtRuleClause {
 }
 impl std::fmt::Debug for AnyCssValueAtRuleClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssValueAtRuleDeclarationClause(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssValueAtRuleImportClause(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssValueAtRuleClause> for SyntaxNode {
@@ -45288,10 +41908,7 @@ impl AstNode for AnyCssValueAtRuleImportSource {
 }
 impl std::fmt::Debug for AnyCssValueAtRuleImportSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssValueAtRuleImportSource> for SyntaxNode {
@@ -45357,10 +41974,7 @@ impl AstNode for AnyCssValueAtRuleImportSpecifier {
 }
 impl std::fmt::Debug for AnyCssValueAtRuleImportSpecifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssValueAtRuleImportSpecifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssValueAtRuleNamedImportSpecifier(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssValueAtRuleImportSpecifier> for SyntaxNode {
@@ -45424,10 +42038,7 @@ impl AstNode for AnyCssValueAtRuleProperty {
 }
 impl std::fmt::Debug for AnyCssValueAtRuleProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusProperty(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssValueAtRuleGenericProperty(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyCssValueAtRuleProperty> for SyntaxNode {
@@ -45444,9 +42055,132 @@ impl From<AnyCssValueAtRuleProperty> for SyntaxElement {
         node.into()
     }
 }
+impl From<ScssAtRootQueryClause> for AnyScssAtRootQuery {
+    fn from(node: ScssAtRootQueryClause) -> Self {
+        Self::ScssAtRootQueryClause(node)
+    }
+}
+impl From<ScssExpression> for AnyScssAtRootQuery {
+    fn from(node: ScssExpression) -> Self {
+        Self::ScssExpression(node)
+    }
+}
+impl AstNode for AnyScssAtRootQuery {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        ScssAtRootQueryClause::KIND_SET.union(ScssExpression::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, SCSS_AT_ROOT_QUERY_CLAUSE | SCSS_EXPRESSION)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            SCSS_AT_ROOT_QUERY_CLAUSE => {
+                Self::ScssAtRootQueryClause(ScssAtRootQueryClause { syntax })
+            }
+            SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::ScssAtRootQueryClause(it) => it.syntax(),
+            Self::ScssExpression(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::ScssAtRootQueryClause(it) => it.into_syntax(),
+            Self::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyScssAtRootQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyScssAtRootQuery> for SyntaxNode {
+    fn from(n: AnyScssAtRootQuery) -> Self {
+        match n {
+            AnyScssAtRootQuery::ScssAtRootQueryClause(it) => it.into_syntax(),
+            AnyScssAtRootQuery::ScssExpression(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyScssAtRootQuery> for SyntaxElement {
+    fn from(n: AnyScssAtRootQuery) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssKeyframesSelectorList> for AnyScssAtRootSelectorList {
+    fn from(node: CssKeyframesSelectorList) -> Self {
+        Self::CssKeyframesSelectorList(node)
+    }
+}
+impl From<CssSelectorList> for AnyScssAtRootSelectorList {
+    fn from(node: CssSelectorList) -> Self {
+        Self::CssSelectorList(node)
+    }
+}
+impl AstNode for AnyScssAtRootSelectorList {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        CssKeyframesSelectorList::KIND_SET.union(CssSelectorList::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_KEYFRAMES_SELECTOR_LIST | CSS_SELECTOR_LIST)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_KEYFRAMES_SELECTOR_LIST => {
+                Self::CssKeyframesSelectorList(CssKeyframesSelectorList::cast(syntax)?)
+            }
+            CSS_SELECTOR_LIST => Self::CssSelectorList(CssSelectorList::cast(syntax)?),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssKeyframesSelectorList(it) => it.syntax(),
+            Self::CssSelectorList(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssKeyframesSelectorList(it) => it.into_syntax(),
+            Self::CssSelectorList(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyScssAtRootSelectorList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyScssAtRootSelectorList> for SyntaxNode {
+    fn from(n: AnyScssAtRootSelectorList) -> Self {
+        match n {
+            AnyScssAtRootSelectorList::CssKeyframesSelectorList(it) => it.into_syntax(),
+            AnyScssAtRootSelectorList::CssSelectorList(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyScssAtRootSelectorList> for SyntaxElement {
+    fn from(n: AnyScssAtRootSelectorList) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
 impl From<CssDeclarationOrRuleBlock> for AnyScssElseClauseBody {
     fn from(node: CssDeclarationOrRuleBlock) -> Self {
         Self::CssDeclarationOrRuleBlock(node)
+    }
+}
+impl From<CssKeyframesBlock> for AnyScssElseClauseBody {
+    fn from(node: CssKeyframesBlock) -> Self {
+        Self::CssKeyframesBlock(node)
     }
 }
 impl From<ScssIfAtRule> for AnyScssElseClauseBody {
@@ -45456,16 +42190,21 @@ impl From<ScssIfAtRule> for AnyScssElseClauseBody {
 }
 impl AstNode for AnyScssElseClauseBody {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        CssDeclarationOrRuleBlock::KIND_SET.union(ScssIfAtRule::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = CssDeclarationOrRuleBlock::KIND_SET
+        .union(CssKeyframesBlock::KIND_SET)
+        .union(ScssIfAtRule::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, CSS_DECLARATION_OR_RULE_BLOCK | SCSS_IF_AT_RULE)
+        matches!(
+            kind,
+            CSS_DECLARATION_OR_RULE_BLOCK | CSS_KEYFRAMES_BLOCK | SCSS_IF_AT_RULE
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
             CSS_DECLARATION_OR_RULE_BLOCK => {
                 Self::CssDeclarationOrRuleBlock(CssDeclarationOrRuleBlock { syntax })
             }
+            CSS_KEYFRAMES_BLOCK => Self::CssKeyframesBlock(CssKeyframesBlock { syntax }),
             SCSS_IF_AT_RULE => Self::ScssIfAtRule(ScssIfAtRule { syntax }),
             _ => return None,
         };
@@ -45474,28 +42213,28 @@ impl AstNode for AnyScssElseClauseBody {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Self::CssDeclarationOrRuleBlock(it) => it.syntax(),
+            Self::CssKeyframesBlock(it) => it.syntax(),
             Self::ScssIfAtRule(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
             Self::CssDeclarationOrRuleBlock(it) => it.into_syntax(),
+            Self::CssKeyframesBlock(it) => it.into_syntax(),
             Self::ScssIfAtRule(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyScssElseClauseBody {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssDeclarationOrRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssIfAtRule(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssElseClauseBody> for SyntaxNode {
     fn from(n: AnyScssElseClauseBody) -> Self {
         match n {
             AnyScssElseClauseBody::CssDeclarationOrRuleBlock(it) => it.into_syntax(),
+            AnyScssElseClauseBody::CssKeyframesBlock(it) => it.into_syntax(),
             AnyScssElseClauseBody::ScssIfAtRule(it) => it.into_syntax(),
         }
     }
@@ -45504,6 +42243,11 @@ impl From<AnyScssElseClauseBody> for SyntaxElement {
     fn from(n: AnyScssElseClauseBody) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl From<CssDeclarationImportant> for AnyScssExpression {
+    fn from(node: CssDeclarationImportant) -> Self {
+        Self::CssDeclarationImportant(node)
     }
 }
 impl From<ScssBinaryExpression> for AnyScssExpression {
@@ -45544,6 +42288,7 @@ impl From<ScssUnaryExpression> for AnyScssExpression {
 impl AstNode for AnyScssExpression {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssValue::KIND_SET
+        .union(CssDeclarationImportant::KIND_SET)
         .union(ScssBinaryExpression::KIND_SET)
         .union(ScssExpression::KIND_SET)
         .union(ScssInterpolation::KIND_SET)
@@ -45553,7 +42298,8 @@ impl AstNode for AnyScssExpression {
         .union(ScssUnaryExpression::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            SCSS_BINARY_EXPRESSION
+            CSS_DECLARATION_IMPORTANT
+            | SCSS_BINARY_EXPRESSION
             | SCSS_EXPRESSION
             | SCSS_INTERPOLATION
             | SCSS_LIST_EXPRESSION
@@ -45566,6 +42312,9 @@ impl AstNode for AnyScssExpression {
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_DECLARATION_IMPORTANT => {
+                Self::CssDeclarationImportant(CssDeclarationImportant { syntax })
+            }
             SCSS_BINARY_EXPRESSION => Self::ScssBinaryExpression(ScssBinaryExpression { syntax }),
             SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
             SCSS_INTERPOLATION => Self::ScssInterpolation(ScssInterpolation { syntax }),
@@ -45586,6 +42335,7 @@ impl AstNode for AnyScssExpression {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssDeclarationImportant(it) => it.syntax(),
             Self::ScssBinaryExpression(it) => it.syntax(),
             Self::ScssExpression(it) => it.syntax(),
             Self::ScssInterpolation(it) => it.syntax(),
@@ -45598,6 +42348,7 @@ impl AstNode for AnyScssExpression {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssDeclarationImportant(it) => it.into_syntax(),
             Self::ScssBinaryExpression(it) => it.into_syntax(),
             Self::ScssExpression(it) => it.into_syntax(),
             Self::ScssInterpolation(it) => it.into_syntax(),
@@ -45611,22 +42362,14 @@ impl AstNode for AnyScssExpression {
 }
 impl std::fmt::Debug for AnyScssExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssBinaryExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssListExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssMapExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParenthesizedExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssUnaryExpression(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssExpression> for SyntaxNode {
     fn from(n: AnyScssExpression) -> Self {
         match n {
             AnyScssExpression::AnyCssValue(it) => it.into_syntax(),
+            AnyScssExpression::CssDeclarationImportant(it) => it.into_syntax(),
             AnyScssExpression::ScssBinaryExpression(it) => it.into_syntax(),
             AnyScssExpression::ScssExpression(it) => it.into_syntax(),
             AnyScssExpression::ScssInterpolation(it) => it.into_syntax(),
@@ -45782,19 +42525,7 @@ impl AstNode for AnyScssExpressionItem {
 }
 impl std::fmt::Debug for AnyScssExpressionItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssValue(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssDeclarationImportant(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssGenericDelimiter(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssArbitraryArgument(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssBinaryExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssKeywordArgument(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssListExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssMapExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParenthesizedExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssUnaryExpression(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssExpressionItem> for SyntaxNode {
@@ -45860,10 +42591,7 @@ impl AstNode for AnyScssForwardVisibilityClause {
 }
 impl std::fmt::Debug for AnyScssForwardVisibilityClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssHideClause(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssShowClause(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssForwardVisibilityClause> for SyntaxNode {
@@ -45934,11 +42662,7 @@ impl AstNode for AnyScssImportItem {
 }
 impl std::fmt::Debug for AnyScssImportItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedString(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssPlainImport(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssImportItem> for SyntaxNode {
@@ -45998,10 +42722,7 @@ impl AstNode for AnyScssIncludeTarget {
 }
 impl std::fmt::Debug for AnyScssIncludeTarget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssModuleMemberAccess(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssIncludeTarget> for SyntaxNode {
@@ -46094,13 +42815,7 @@ impl AstNode for AnyScssInterpolatedIdentifierPart {
 }
 impl std::fmt::Debug for AnyScssInterpolatedIdentifierPart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssCustomIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedIdentifierHyphen(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedIdentifierPart> for SyntaxNode {
@@ -46162,10 +42877,7 @@ impl AstNode for AnyScssInterpolatedNthValuePart {
 }
 impl std::fmt::Debug for AnyScssInterpolatedNthValuePart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedNthValuePart> for SyntaxNode {
@@ -46270,14 +42982,7 @@ impl AstNode for AnyScssInterpolatedPseudoClassFunctionArguments {
 }
 impl std::fmt::Debug for AnyScssInterpolatedPseudoClassFunctionArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssInterpolatedPseudoClassNthArguments(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedPseudoClassRelativeSelectorArguments(it) => {
-                std::fmt::Debug::fmt(it, f)
-            }
-            Self::ScssInterpolatedPseudoClassSelectorArguments(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedPseudoClassValueArguments(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedPseudoClassFunctionArguments> for SyntaxNode {
@@ -46348,10 +43053,7 @@ impl AstNode for AnyScssInterpolatedPseudoElementFunctionArguments {
 }
 impl std::fmt::Debug for AnyScssInterpolatedPseudoElementFunctionArguments {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssInterpolatedPseudoElementSelectorArguments(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolatedPseudoElementValueArguments(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedPseudoElementFunctionArguments> for SyntaxNode {
@@ -46405,10 +43107,7 @@ impl AstNode for AnyScssInterpolatedStringPart {
 }
 impl std::fmt::Debug for AnyScssInterpolatedStringPart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssStringText(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedStringPart> for SyntaxNode {
@@ -46465,10 +43164,7 @@ impl AstNode for AnyScssInterpolatedUrlValuePart {
 }
 impl std::fmt::Debug for AnyScssInterpolatedUrlValuePart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssUrlText(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedUrlValuePart> for SyntaxNode {
@@ -46485,6 +43181,11 @@ impl From<AnyScssInterpolatedUrlValuePart> for SyntaxElement {
         node.into()
     }
 }
+impl From<CssGenericDelimiter> for AnyScssInterpolatedValuePart {
+    fn from(node: CssGenericDelimiter) -> Self {
+        Self::CssGenericDelimiter(node)
+    }
+}
 impl From<CssIdentifier> for AnyScssInterpolatedValuePart {
     fn from(node: CssIdentifier) -> Self {
         Self::CssIdentifier(node)
@@ -46493,6 +43194,11 @@ impl From<CssIdentifier> for AnyScssInterpolatedValuePart {
 impl From<CssNumber> for AnyScssInterpolatedValuePart {
     fn from(node: CssNumber) -> Self {
         Self::CssNumber(node)
+    }
+}
+impl From<ScssHashValue> for AnyScssInterpolatedValuePart {
+    fn from(node: ScssHashValue) -> Self {
+        Self::ScssHashValue(node)
     }
 }
 impl From<ScssInterpolation> for AnyScssInterpolatedValuePart {
@@ -46513,15 +43219,19 @@ impl From<ScssVariable> for AnyScssInterpolatedValuePart {
 impl AstNode for AnyScssInterpolatedValuePart {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyCssDimension::KIND_SET
+        .union(CssGenericDelimiter::KIND_SET)
         .union(CssIdentifier::KIND_SET)
         .union(CssNumber::KIND_SET)
+        .union(ScssHashValue::KIND_SET)
         .union(ScssInterpolation::KIND_SET)
         .union(ScssNamespacedVariable::KIND_SET)
         .union(ScssVariable::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            CSS_IDENTIFIER
+            CSS_GENERIC_DELIMITER
+            | CSS_IDENTIFIER
             | CSS_NUMBER
+            | SCSS_HASH_VALUE
             | SCSS_INTERPOLATION
             | SCSS_NAMESPACED_VARIABLE
             | SCSS_VARIABLE => true,
@@ -46531,8 +43241,10 @@ impl AstNode for AnyScssInterpolatedValuePart {
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            CSS_GENERIC_DELIMITER => Self::CssGenericDelimiter(CssGenericDelimiter { syntax }),
             CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
             CSS_NUMBER => Self::CssNumber(CssNumber { syntax }),
+            SCSS_HASH_VALUE => Self::ScssHashValue(ScssHashValue { syntax }),
             SCSS_INTERPOLATION => Self::ScssInterpolation(ScssInterpolation { syntax }),
             SCSS_NAMESPACED_VARIABLE => {
                 Self::ScssNamespacedVariable(ScssNamespacedVariable { syntax })
@@ -46549,8 +43261,10 @@ impl AstNode for AnyScssInterpolatedValuePart {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::CssGenericDelimiter(it) => it.syntax(),
             Self::CssIdentifier(it) => it.syntax(),
             Self::CssNumber(it) => it.syntax(),
+            Self::ScssHashValue(it) => it.syntax(),
             Self::ScssInterpolation(it) => it.syntax(),
             Self::ScssNamespacedVariable(it) => it.syntax(),
             Self::ScssVariable(it) => it.syntax(),
@@ -46559,8 +43273,10 @@ impl AstNode for AnyScssInterpolatedValuePart {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::CssGenericDelimiter(it) => it.into_syntax(),
             Self::CssIdentifier(it) => it.into_syntax(),
             Self::CssNumber(it) => it.into_syntax(),
+            Self::ScssHashValue(it) => it.into_syntax(),
             Self::ScssInterpolation(it) => it.into_syntax(),
             Self::ScssNamespacedVariable(it) => it.into_syntax(),
             Self::ScssVariable(it) => it.into_syntax(),
@@ -46570,22 +43286,17 @@ impl AstNode for AnyScssInterpolatedValuePart {
 }
 impl std::fmt::Debug for AnyScssInterpolatedValuePart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssDimension(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssNamespacedVariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssInterpolatedValuePart> for SyntaxNode {
     fn from(n: AnyScssInterpolatedValuePart) -> Self {
         match n {
             AnyScssInterpolatedValuePart::AnyCssDimension(it) => it.into_syntax(),
+            AnyScssInterpolatedValuePart::CssGenericDelimiter(it) => it.into_syntax(),
             AnyScssInterpolatedValuePart::CssIdentifier(it) => it.into_syntax(),
             AnyScssInterpolatedValuePart::CssNumber(it) => it.into_syntax(),
+            AnyScssInterpolatedValuePart::ScssHashValue(it) => it.into_syntax(),
             AnyScssInterpolatedValuePart::ScssInterpolation(it) => it.into_syntax(),
             AnyScssInterpolatedValuePart::ScssNamespacedVariable(it) => it.into_syntax(),
             AnyScssInterpolatedValuePart::ScssVariable(it) => it.into_syntax(),
@@ -46640,10 +43351,7 @@ impl AstNode for AnyScssKeyframesName {
 }
 impl std::fmt::Debug for AnyScssKeyframesName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssInterpolatedIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssKeyframesName> for SyntaxNode {
@@ -46702,10 +43410,7 @@ impl AstNode for AnyScssModuleConfiguration {
 }
 impl std::fmt::Debug for AnyScssModuleConfiguration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusParameter(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssModuleConfiguration(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssModuleConfiguration> for SyntaxNode {
@@ -46761,10 +43466,7 @@ impl AstNode for AnyScssModuleMember {
 }
 impl std::fmt::Debug for AnyScssModuleMember {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssModuleMember> for SyntaxNode {
@@ -46821,10 +43523,7 @@ impl AstNode for AnyScssParameter {
 }
 impl std::fmt::Debug for AnyScssParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssBogusParameter(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParameter(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssParameter> for SyntaxNode {
@@ -46904,12 +43603,7 @@ impl AstNode for AnyScssParentSelectorSuffixPart {
 }
 impl std::fmt::Debug for AnyScssParentSelectorSuffixPart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssNumber(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssInterpolation(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssParentSelectorSuffixHyphen(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssParentSelectorSuffixPart> for SyntaxNode {
@@ -46924,6 +43618,63 @@ impl From<AnyScssParentSelectorSuffixPart> for SyntaxNode {
 }
 impl From<AnyScssParentSelectorSuffixPart> for SyntaxElement {
     fn from(n: AnyScssParentSelectorSuffixPart) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<ScssExpression> for AnyScssSupportsDeclarationName {
+    fn from(node: ScssExpression) -> Self {
+        Self::ScssExpression(node)
+    }
+}
+impl From<ScssVariable> for AnyScssSupportsDeclarationName {
+    fn from(node: ScssVariable) -> Self {
+        Self::ScssVariable(node)
+    }
+}
+impl AstNode for AnyScssSupportsDeclarationName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        ScssExpression::KIND_SET.union(ScssVariable::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, SCSS_EXPRESSION | SCSS_VARIABLE)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            SCSS_EXPRESSION => Self::ScssExpression(ScssExpression { syntax }),
+            SCSS_VARIABLE => Self::ScssVariable(ScssVariable { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::ScssExpression(it) => it.syntax(),
+            Self::ScssVariable(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::ScssExpression(it) => it.into_syntax(),
+            Self::ScssVariable(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyScssSupportsDeclarationName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyScssSupportsDeclarationName> for SyntaxNode {
+    fn from(n: AnyScssSupportsDeclarationName) -> Self {
+        match n {
+            AnyScssSupportsDeclarationName::ScssExpression(it) => it.into_syntax(),
+            AnyScssSupportsDeclarationName::ScssVariable(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyScssSupportsDeclarationName> for SyntaxElement {
+    fn from(n: AnyScssSupportsDeclarationName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -46968,10 +43719,7 @@ impl AstNode for AnyScssUseNamespace {
 }
 impl std::fmt::Debug for AnyScssUseNamespace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssUseAllNamespace(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssUseNamespace> for SyntaxNode {
@@ -47030,10 +43778,7 @@ impl AstNode for AnyScssVariableDeclarationName {
 }
 impl std::fmt::Debug for AnyScssVariableDeclarationName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ScssNamespacedVariable(it) => std::fmt::Debug::fmt(it, f),
-            Self::ScssVariable(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyScssVariableDeclarationName> for SyntaxNode {
@@ -47095,10 +43840,7 @@ impl AstNode for AnyTwCustomVariantSelector {
 }
 impl std::fmt::Debug for AnyTwCustomVariantSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyCssRuleBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwCustomVariantShorthand(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyTwCustomVariantSelector> for SyntaxNode {
@@ -47155,10 +43897,7 @@ impl AstNode for AnyTwCustomVariantShorthand {
 }
 impl std::fmt::Debug for AnyTwCustomVariantShorthand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssAtRuleDeclarator(it) => std::fmt::Debug::fmt(it, f),
-            Self::CssSelectorList(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyTwCustomVariantShorthand> for SyntaxNode {
@@ -47214,10 +43953,7 @@ impl AstNode for AnyTwSource {
 }
 impl std::fmt::Debug for AnyTwSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssString(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwSourceInline(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyTwSource> for SyntaxNode {
@@ -47230,6 +43966,73 @@ impl From<AnyTwSource> for SyntaxNode {
 }
 impl From<AnyTwSource> for SyntaxElement {
     fn from(n: AnyTwSource) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<CssBogus> for AnyTwThemeOption {
+    fn from(node: CssBogus) -> Self {
+        Self::CssBogus(node)
+    }
+}
+impl From<CssIdentifier> for AnyTwThemeOption {
+    fn from(node: CssIdentifier) -> Self {
+        Self::CssIdentifier(node)
+    }
+}
+impl From<TwThemePrefixOption> for AnyTwThemeOption {
+    fn from(node: TwThemePrefixOption) -> Self {
+        Self::TwThemePrefixOption(node)
+    }
+}
+impl AstNode for AnyTwThemeOption {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = CssBogus::KIND_SET
+        .union(CssIdentifier::KIND_SET)
+        .union(TwThemePrefixOption::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, CSS_BOGUS | CSS_IDENTIFIER | TW_THEME_PREFIX_OPTION)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            CSS_BOGUS => Self::CssBogus(CssBogus { syntax }),
+            CSS_IDENTIFIER => Self::CssIdentifier(CssIdentifier { syntax }),
+            TW_THEME_PREFIX_OPTION => Self::TwThemePrefixOption(TwThemePrefixOption { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::CssBogus(it) => it.syntax(),
+            Self::CssIdentifier(it) => it.syntax(),
+            Self::TwThemePrefixOption(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::CssBogus(it) => it.into_syntax(),
+            Self::CssIdentifier(it) => it.into_syntax(),
+            Self::TwThemePrefixOption(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyTwThemeOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyTwThemeOption> for SyntaxNode {
+    fn from(n: AnyTwThemeOption) -> Self {
+        match n {
+            AnyTwThemeOption::CssBogus(it) => it.into_syntax(),
+            AnyTwThemeOption::CssIdentifier(it) => it.into_syntax(),
+            AnyTwThemeOption::TwThemePrefixOption(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyTwThemeOption> for SyntaxElement {
+    fn from(n: AnyTwThemeOption) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -47276,10 +44079,7 @@ impl AstNode for AnyTwUtilityName {
 }
 impl std::fmt::Debug for AnyTwUtilityName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CssIdentifier(it) => std::fmt::Debug::fmt(it, f),
-            Self::TwFunctionalUtilityName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyTwUtilityName> for SyntaxNode {
@@ -47301,7 +44101,22 @@ impl std::fmt::Display for AnyCssAtRule {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyCssAtRuleCustomName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyCssAtRuleDashedName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyCssAtRuleDeclarator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyCssAttrFallbackValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -47361,6 +44176,11 @@ impl std::fmt::Display for AnyCssContainerAndCombinableQuery {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyCssContainerName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyCssContainerOrCombinableQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -47416,6 +44236,11 @@ impl std::fmt::Display for AnyCssContainerStyleQuery {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyCssControlBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyCssCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -47467,6 +44292,11 @@ impl std::fmt::Display for AnyCssDeclarationOrRule {
     }
 }
 impl std::fmt::Display for AnyCssDeclarationOrRuleBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyCssDeclarationOrStatementBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -47527,6 +44357,11 @@ impl std::fmt::Display for AnyCssGenericPropertyValueOrExpression {
     }
 }
 impl std::fmt::Display for AnyCssIfBranch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyCssIfBranchValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -47621,6 +44456,11 @@ impl std::fmt::Display for AnyCssLayer {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyCssLayerName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyCssMediaAndCombinableCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -47667,6 +44507,11 @@ impl std::fmt::Display for AnyCssMediaTypeQuery {
     }
 }
 impl std::fmt::Display for AnyCssNamespacePrefix {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyCssNamespacePrefixName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -47901,6 +44746,16 @@ impl std::fmt::Display for AnyCssValueAtRuleProperty {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyScssAtRootQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyScssAtRootSelectorList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyScssElseClauseBody {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -47991,6 +44846,11 @@ impl std::fmt::Display for AnyScssParentSelectorSuffixPart {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyScssSupportsDeclarationName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyScssUseNamespace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -48012,6 +44872,11 @@ impl std::fmt::Display for AnyTwCustomVariantShorthand {
     }
 }
 impl std::fmt::Display for AnyTwSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnyTwThemeOption {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -49161,12 +46026,22 @@ impl std::fmt::Display for ScssAtRootQuery {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for ScssAtRootQueryClause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for ScssAtRootSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
 impl std::fmt::Display for ScssBinaryExpression {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for ScssContainerInterpolatedQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -49232,6 +46107,11 @@ impl std::fmt::Display for ScssForwardAtRule {
     }
 }
 impl std::fmt::Display for ScssFunctionAtRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for ScssHashValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -49371,6 +46251,11 @@ impl std::fmt::Display for ScssKeywordArgument {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for ScssLegacyIfFunction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for ScssListExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -49471,6 +46356,11 @@ impl std::fmt::Display for ScssPartialCombinatorSelector {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for ScssPercentValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for ScssPlaceholderSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -49492,6 +46382,16 @@ impl std::fmt::Display for ScssShowClause {
     }
 }
 impl std::fmt::Display for ScssStringText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for ScssSupportsDeclaration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for ScssSupportsFeatureDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -49611,6 +46511,11 @@ impl std::fmt::Display for TwThemeAtRule {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for TwThemePrefixOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for TwUtilityAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -49667,9 +46572,7 @@ impl AstNode for CssBogus {
 }
 impl std::fmt::Debug for CssBogus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogus")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogus> for SyntaxNode {
@@ -49723,9 +46626,7 @@ impl AstNode for CssBogusAtRule {
 }
 impl std::fmt::Debug for CssBogusAtRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusAtRule")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusAtRule> for SyntaxNode {
@@ -49779,9 +46680,7 @@ impl AstNode for CssBogusAttrName {
 }
 impl std::fmt::Debug for CssBogusAttrName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusAttrName")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusAttrName> for SyntaxNode {
@@ -49835,9 +46734,7 @@ impl AstNode for CssBogusBlock {
 }
 impl std::fmt::Debug for CssBogusBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusBlock")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusBlock> for SyntaxNode {
@@ -49891,9 +46788,7 @@ impl AstNode for CssBogusCustomIdentifier {
 }
 impl std::fmt::Debug for CssBogusCustomIdentifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusCustomIdentifier")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusCustomIdentifier> for SyntaxNode {
@@ -49947,9 +46842,7 @@ impl AstNode for CssBogusDeclaration {
 }
 impl std::fmt::Debug for CssBogusDeclaration {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusDeclaration")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusDeclaration> for SyntaxNode {
@@ -50003,9 +46896,7 @@ impl AstNode for CssBogusDocumentMatcher {
 }
 impl std::fmt::Debug for CssBogusDocumentMatcher {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusDocumentMatcher")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusDocumentMatcher> for SyntaxNode {
@@ -50059,9 +46950,7 @@ impl AstNode for CssBogusFontFamilyName {
 }
 impl std::fmt::Debug for CssBogusFontFamilyName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusFontFamilyName")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusFontFamilyName> for SyntaxNode {
@@ -50115,9 +47004,7 @@ impl AstNode for CssBogusFontFeatureValuesItem {
 }
 impl std::fmt::Debug for CssBogusFontFeatureValuesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusFontFeatureValuesItem")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusFontFeatureValuesItem> for SyntaxNode {
@@ -50171,9 +47058,7 @@ impl AstNode for CssBogusFunctionParameter {
 }
 impl std::fmt::Debug for CssBogusFunctionParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusFunctionParameter")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusFunctionParameter> for SyntaxNode {
@@ -50227,9 +47112,7 @@ impl AstNode for CssBogusIfBranch {
 }
 impl std::fmt::Debug for CssBogusIfBranch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusIfBranch")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusIfBranch> for SyntaxNode {
@@ -50283,9 +47166,7 @@ impl AstNode for CssBogusIfTest {
 }
 impl std::fmt::Debug for CssBogusIfTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusIfTest")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusIfTest> for SyntaxNode {
@@ -50339,9 +47220,7 @@ impl AstNode for CssBogusIfTestBooleanExpr {
 }
 impl std::fmt::Debug for CssBogusIfTestBooleanExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusIfTestBooleanExpr")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusIfTestBooleanExpr> for SyntaxNode {
@@ -50395,9 +47274,7 @@ impl AstNode for CssBogusKeyframesItem {
 }
 impl std::fmt::Debug for CssBogusKeyframesItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusKeyframesItem")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusKeyframesItem> for SyntaxNode {
@@ -50451,9 +47328,7 @@ impl AstNode for CssBogusKeyframesName {
 }
 impl std::fmt::Debug for CssBogusKeyframesName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusKeyframesName")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusKeyframesName> for SyntaxNode {
@@ -50507,9 +47382,7 @@ impl AstNode for CssBogusLayer {
 }
 impl std::fmt::Debug for CssBogusLayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusLayer")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusLayer> for SyntaxNode {
@@ -50563,9 +47436,7 @@ impl AstNode for CssBogusMediaQuery {
 }
 impl std::fmt::Debug for CssBogusMediaQuery {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusMediaQuery")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusMediaQuery> for SyntaxNode {
@@ -50619,9 +47490,7 @@ impl AstNode for CssBogusPageSelectorPseudo {
 }
 impl std::fmt::Debug for CssBogusPageSelectorPseudo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusPageSelectorPseudo")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusPageSelectorPseudo> for SyntaxNode {
@@ -50675,9 +47544,7 @@ impl AstNode for CssBogusParameter {
 }
 impl std::fmt::Debug for CssBogusParameter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusParameter")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusParameter> for SyntaxNode {
@@ -50731,9 +47598,7 @@ impl AstNode for CssBogusProperty {
 }
 impl std::fmt::Debug for CssBogusProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusProperty")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusProperty> for SyntaxNode {
@@ -50787,9 +47652,7 @@ impl AstNode for CssBogusPropertyValue {
 }
 impl std::fmt::Debug for CssBogusPropertyValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusPropertyValue")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusPropertyValue> for SyntaxNode {
@@ -50843,9 +47706,7 @@ impl AstNode for CssBogusPseudoClass {
 }
 impl std::fmt::Debug for CssBogusPseudoClass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusPseudoClass")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusPseudoClass> for SyntaxNode {
@@ -50899,9 +47760,7 @@ impl AstNode for CssBogusPseudoElement {
 }
 impl std::fmt::Debug for CssBogusPseudoElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusPseudoElement")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusPseudoElement> for SyntaxNode {
@@ -50955,9 +47814,7 @@ impl AstNode for CssBogusRule {
 }
 impl std::fmt::Debug for CssBogusRule {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusRule")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusRule> for SyntaxNode {
@@ -51011,9 +47868,7 @@ impl AstNode for CssBogusScopeRange {
 }
 impl std::fmt::Debug for CssBogusScopeRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusScopeRange")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusScopeRange> for SyntaxNode {
@@ -51067,9 +47922,7 @@ impl AstNode for CssBogusSelector {
 }
 impl std::fmt::Debug for CssBogusSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusSelector")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusSelector> for SyntaxNode {
@@ -51123,9 +47976,7 @@ impl AstNode for CssBogusSubSelector {
 }
 impl std::fmt::Debug for CssBogusSubSelector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusSubSelector")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusSubSelector> for SyntaxNode {
@@ -51179,9 +48030,7 @@ impl AstNode for CssBogusSupportsCondition {
 }
 impl std::fmt::Debug for CssBogusSupportsCondition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusSupportsCondition")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusSupportsCondition> for SyntaxNode {
@@ -51235,9 +48084,7 @@ impl AstNode for CssBogusSyntax {
 }
 impl std::fmt::Debug for CssBogusSyntax {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusSyntax")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusSyntax> for SyntaxNode {
@@ -51291,9 +48138,7 @@ impl AstNode for CssBogusSyntaxSingleComponent {
 }
 impl std::fmt::Debug for CssBogusSyntaxSingleComponent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusSyntaxSingleComponent")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusSyntaxSingleComponent> for SyntaxNode {
@@ -51347,9 +48192,7 @@ impl AstNode for CssBogusUnicodeRangeValue {
 }
 impl std::fmt::Debug for CssBogusUnicodeRangeValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusUnicodeRangeValue")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusUnicodeRangeValue> for SyntaxNode {
@@ -51403,9 +48246,7 @@ impl AstNode for CssBogusUrlModifier {
 }
 impl std::fmt::Debug for CssBogusUrlModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssBogusUrlModifier")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssBogusUrlModifier> for SyntaxNode {
@@ -51459,9 +48300,7 @@ impl AstNode for CssUnknownAtRuleComponentList {
 }
 impl std::fmt::Debug for CssUnknownAtRuleComponentList {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssUnknownAtRuleComponentList")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssUnknownAtRuleComponentList> for SyntaxNode {
@@ -51515,9 +48354,7 @@ impl AstNode for CssValueAtRuleGenericValue {
 }
 impl std::fmt::Debug for CssValueAtRuleGenericValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CssValueAtRuleGenericValue")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<CssValueAtRuleGenericValue> for SyntaxNode {
@@ -51595,8 +48432,7 @@ impl AstSeparatedList for CssAttrNameList {
 }
 impl Debug for CssAttrNameList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssAttrNameList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssAttrNameList {
@@ -51677,8 +48513,7 @@ impl AstNodeList for CssBracketedValueList {
 }
 impl Debug for CssBracketedValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssBracketedValueList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssBracketedValueList {
@@ -51759,8 +48594,7 @@ impl AstNodeList for CssComponentValueList {
 }
 impl Debug for CssComponentValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssComponentValueList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssComponentValueList {
@@ -51841,8 +48675,7 @@ impl AstNodeList for CssComposesClassList {
 }
 impl Debug for CssComposesClassList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssComposesClassList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssComposesClassList {
@@ -51923,8 +48756,7 @@ impl AstSeparatedList for CssComposesPropertyValueList {
 }
 impl Debug for CssComposesPropertyValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssComposesPropertyValueList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssComposesPropertyValueList {
@@ -52005,8 +48837,7 @@ impl AstSeparatedList for CssCompoundSelectorList {
 }
 impl Debug for CssCompoundSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssCompoundSelectorList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssCompoundSelectorList {
@@ -52088,8 +48919,7 @@ impl AstSeparatedList for CssCustomIdentifierCommaSeparatedList {
 }
 impl Debug for CssCustomIdentifierCommaSeparatedList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssCustomIdentifierCommaSeparatedList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssCustomIdentifierCommaSeparatedList {
@@ -52161,7 +48991,7 @@ impl Serialize for CssCustomIdentifierSpaceSeparatedList {
 }
 impl AstNodeList for CssCustomIdentifierSpaceSeparatedList {
     type Language = Language;
-    type Node = AnyCssCustomIdentifier;
+    type Node = AnyCssAtRuleCustomName;
     fn syntax_list(&self) -> &SyntaxList {
         &self.syntax_list
     }
@@ -52171,20 +49001,19 @@ impl AstNodeList for CssCustomIdentifierSpaceSeparatedList {
 }
 impl Debug for CssCustomIdentifierSpaceSeparatedList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssCustomIdentifierSpaceSeparatedList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssCustomIdentifierSpaceSeparatedList {
-    type Item = AnyCssCustomIdentifier;
-    type IntoIter = AstNodeListIterator<Language, AnyCssCustomIdentifier>;
+    type Item = AnyCssAtRuleCustomName;
+    type IntoIter = AstNodeListIterator<Language, AnyCssAtRuleCustomName>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
 }
 impl IntoIterator for CssCustomIdentifierSpaceSeparatedList {
-    type Item = AnyCssCustomIdentifier;
-    type IntoIter = AstNodeListIterator<Language, AnyCssCustomIdentifier>;
+    type Item = AnyCssAtRuleCustomName;
+    type IntoIter = AstNodeListIterator<Language, AnyCssAtRuleCustomName>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -52253,8 +49082,7 @@ impl AstNodeList for CssCustomPropertyComponentList {
 }
 impl Debug for CssCustomPropertyComponentList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssCustomPropertyComponentList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssCustomPropertyComponentList {
@@ -52335,8 +49163,7 @@ impl AstNodeList for CssDeclarationList {
 }
 impl Debug for CssDeclarationList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssDeclarationList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssDeclarationList {
@@ -52417,8 +49244,7 @@ impl AstNodeList for CssDeclarationOrAtRuleList {
 }
 impl Debug for CssDeclarationOrAtRuleList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssDeclarationOrAtRuleList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssDeclarationOrAtRuleList {
@@ -52499,8 +49325,7 @@ impl AstNodeList for CssDeclarationOrRuleList {
 }
 impl Debug for CssDeclarationOrRuleList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssDeclarationOrRuleList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssDeclarationOrRuleList {
@@ -52581,8 +49406,7 @@ impl AstSeparatedList for CssDocumentMatcherList {
 }
 impl Debug for CssDocumentMatcherList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssDocumentMatcherList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssDocumentMatcherList {
@@ -52663,8 +49487,7 @@ impl AstSeparatedList for CssFontFamilyNameList {
 }
 impl Debug for CssFontFamilyNameList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssFontFamilyNameList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssFontFamilyNameList {
@@ -52745,8 +49568,7 @@ impl AstNodeList for CssFontFeatureValuesItemList {
 }
 impl Debug for CssFontFeatureValuesItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssFontFeatureValuesItemList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssFontFeatureValuesItemList {
@@ -52827,8 +49649,7 @@ impl AstSeparatedList for CssFunctionParameterList {
 }
 impl Debug for CssFunctionParameterList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssFunctionParameterList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssFunctionParameterList {
@@ -52909,8 +49730,7 @@ impl AstNodeList for CssGenericComponentValueList {
 }
 impl Debug for CssGenericComponentValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssGenericComponentValueList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssGenericComponentValueList {
@@ -52991,8 +49811,7 @@ impl AstSeparatedList for CssIfBranchList {
 }
 impl Debug for CssIfBranchList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssIfBranchList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssIfBranchList {
@@ -53073,8 +49892,7 @@ impl AstNodeList for CssKeyframesItemList {
 }
 impl Debug for CssKeyframesItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssKeyframesItemList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssKeyframesItemList {
@@ -53155,8 +49973,7 @@ impl AstSeparatedList for CssKeyframesSelectorList {
 }
 impl Debug for CssKeyframesSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssKeyframesSelectorList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssKeyframesSelectorList {
@@ -53227,7 +50044,7 @@ impl Serialize for CssLayerNameList {
 }
 impl AstSeparatedList for CssLayerNameList {
     type Language = Language;
-    type Node = CssIdentifier;
+    type Node = AnyCssLayerName;
     fn syntax_list(&self) -> &SyntaxList {
         &self.syntax_list
     }
@@ -53237,20 +50054,19 @@ impl AstSeparatedList for CssLayerNameList {
 }
 impl Debug for CssLayerNameList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssLayerNameList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssLayerNameList {
-    type Item = SyntaxResult<CssIdentifier>;
-    type IntoIter = AstSeparatedListNodesIterator<Language, CssIdentifier>;
+    type Item = SyntaxResult<AnyCssLayerName>;
+    type IntoIter = AstSeparatedListNodesIterator<Language, AnyCssLayerName>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
 }
 impl IntoIterator for &CssLayerNameList {
-    type Item = SyntaxResult<CssIdentifier>;
-    type IntoIter = AstSeparatedListNodesIterator<Language, CssIdentifier>;
+    type Item = SyntaxResult<AnyCssLayerName>;
+    type IntoIter = AstSeparatedListNodesIterator<Language, AnyCssLayerName>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -53319,8 +50135,7 @@ impl AstSeparatedList for CssLayerReferenceList {
 }
 impl Debug for CssLayerReferenceList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssLayerReferenceList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssLayerReferenceList {
@@ -53401,8 +50216,7 @@ impl AstSeparatedList for CssMediaQueryList {
 }
 impl Debug for CssMediaQueryList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssMediaQueryList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssMediaQueryList {
@@ -53483,8 +50297,7 @@ impl AstNodeList for CssNestedSelectorList {
 }
 impl Debug for CssNestedSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssNestedSelectorList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssNestedSelectorList {
@@ -53565,8 +50378,7 @@ impl AstNodeList for CssPageAtRuleItemList {
 }
 impl Debug for CssPageAtRuleItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssPageAtRuleItemList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssPageAtRuleItemList {
@@ -53647,8 +50459,7 @@ impl AstSeparatedList for CssPageSelectorList {
 }
 impl Debug for CssPageSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssPageSelectorList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssPageSelectorList {
@@ -53729,8 +50540,7 @@ impl AstNodeList for CssPageSelectorPseudoList {
 }
 impl Debug for CssPageSelectorPseudoList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssPageSelectorPseudoList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssPageSelectorPseudoList {
@@ -53811,8 +50621,7 @@ impl AstSeparatedList for CssParameterList {
 }
 impl Debug for CssParameterList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssParameterList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssParameterList {
@@ -53894,8 +50703,7 @@ impl AstNodeList for CssPseudoElementFunctionParameterList {
 }
 impl Debug for CssPseudoElementFunctionParameterList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssPseudoElementFunctionParameterList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssPseudoElementFunctionParameterList {
@@ -53976,8 +50784,7 @@ impl AstSeparatedList for CssPseudoValueList {
 }
 impl Debug for CssPseudoValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssPseudoValueList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssPseudoValueList {
@@ -54058,8 +50865,7 @@ impl AstSeparatedList for CssRelativeSelectorList {
 }
 impl Debug for CssRelativeSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssRelativeSelectorList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssRelativeSelectorList {
@@ -54140,8 +50946,7 @@ impl AstNodeList for CssRootItemList {
 }
 impl Debug for CssRootItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssRootItemList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssRootItemList {
@@ -54222,8 +51027,7 @@ impl AstNodeList for CssRuleList {
 }
 impl Debug for CssRuleList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssRuleList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssRuleList {
@@ -54304,8 +51108,7 @@ impl AstSeparatedList for CssSelectorList {
 }
 impl Debug for CssSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssSelectorList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssSelectorList {
@@ -54386,8 +51189,7 @@ impl AstNodeList for CssSubSelectorList {
 }
 impl Debug for CssSubSelectorList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssSubSelectorList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssSubSelectorList {
@@ -54468,8 +51270,7 @@ impl AstSeparatedList for CssSyntaxComponentList {
 }
 impl Debug for CssSyntaxComponentList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssSyntaxComponentList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssSyntaxComponentList {
@@ -54550,8 +51351,7 @@ impl AstNodeList for CssUrlModifierList {
 }
 impl Debug for CssUrlModifierList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssUrlModifierList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &CssUrlModifierList {
@@ -54633,8 +51433,7 @@ impl AstSeparatedList for CssValueAtRuleImportSpecifierList {
 }
 impl Debug for CssValueAtRuleImportSpecifierList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssValueAtRuleImportSpecifierList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssValueAtRuleImportSpecifierList {
@@ -54715,8 +51514,7 @@ impl AstSeparatedList for CssValueAtRulePropertyList {
 }
 impl Debug for CssValueAtRulePropertyList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CssValueAtRulePropertyList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for CssValueAtRulePropertyList {
@@ -54729,88 +51527,6 @@ impl IntoIterator for CssValueAtRulePropertyList {
 impl IntoIterator for &CssValueAtRulePropertyList {
     type Item = SyntaxResult<AnyCssValueAtRuleProperty>;
     type IntoIter = AstSeparatedListNodesIterator<Language, AnyCssValueAtRuleProperty>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
-    }
-}
-#[derive(Clone, Eq, PartialEq, Hash)]
-pub struct ScssAtRootQueryList {
-    syntax_list: SyntaxList,
-}
-impl ScssAtRootQueryList {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self {
-            syntax_list: syntax.into_list(),
-        }
-    }
-}
-impl AstNode for ScssAtRootQueryList {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SCSS_AT_ROOT_QUERY_LIST as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SCSS_AT_ROOT_QUERY_LIST
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self {
-                syntax_list: syntax.into_list(),
-            })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        self.syntax_list.node()
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax_list.into_node()
-    }
-}
-impl Serialize for ScssAtRootQueryList {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut seq = serializer.serialize_seq(Some(self.len()))?;
-        for e in self.iter() {
-            seq.serialize_element(&e)?;
-        }
-        seq.end()
-    }
-}
-impl AstNodeList for ScssAtRootQueryList {
-    type Language = Language;
-    type Node = AnyCssCustomIdentifier;
-    fn syntax_list(&self) -> &SyntaxList {
-        &self.syntax_list
-    }
-    fn into_syntax_list(self) -> SyntaxList {
-        self.syntax_list
-    }
-}
-impl Debug for ScssAtRootQueryList {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssAtRootQueryList ")?;
-        f.debug_list().entries(self.iter()).finish()
-    }
-}
-impl IntoIterator for &ScssAtRootQueryList {
-    type Item = AnyCssCustomIdentifier;
-    type IntoIter = AstNodeListIterator<Language, AnyCssCustomIdentifier>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
-    }
-}
-impl IntoIterator for ScssAtRootQueryList {
-    type Item = AnyCssCustomIdentifier;
-    type IntoIter = AstNodeListIterator<Language, AnyCssCustomIdentifier>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -54879,8 +51595,7 @@ impl AstSeparatedList for ScssEachBindingList {
 }
 impl Debug for ScssEachBindingList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssEachBindingList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssEachBindingList {
@@ -54961,8 +51676,7 @@ impl AstSeparatedList for ScssEachValueList {
 }
 impl Debug for ScssEachValueList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssEachValueList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssEachValueList {
@@ -55043,8 +51757,7 @@ impl AstNodeList for ScssExpressionItemList {
 }
 impl Debug for ScssExpressionItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssExpressionItemList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssExpressionItemList {
@@ -55125,8 +51838,7 @@ impl AstSeparatedList for ScssImportItemList {
 }
 impl Debug for ScssImportItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssImportItemList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssImportItemList {
@@ -55207,8 +51919,7 @@ impl AstNodeList for ScssInterpolatedIdentifierPartList {
 }
 impl Debug for ScssInterpolatedIdentifierPartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssInterpolatedIdentifierPartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssInterpolatedIdentifierPartList {
@@ -55289,8 +52000,7 @@ impl AstNodeList for ScssInterpolatedNthValuePartList {
 }
 impl Debug for ScssInterpolatedNthValuePartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssInterpolatedNthValuePartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssInterpolatedNthValuePartList {
@@ -55371,8 +52081,7 @@ impl AstNodeList for ScssInterpolatedStringPartList {
 }
 impl Debug for ScssInterpolatedStringPartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssInterpolatedStringPartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssInterpolatedStringPartList {
@@ -55453,8 +52162,7 @@ impl AstNodeList for ScssInterpolatedUrlValuePartList {
 }
 impl Debug for ScssInterpolatedUrlValuePartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssInterpolatedUrlValuePartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssInterpolatedUrlValuePartList {
@@ -55535,8 +52243,7 @@ impl AstNodeList for ScssInterpolatedValuePartList {
 }
 impl Debug for ScssInterpolatedValuePartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssInterpolatedValuePartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssInterpolatedValuePartList {
@@ -55617,8 +52324,7 @@ impl AstSeparatedList for ScssListExpressionElementList {
 }
 impl Debug for ScssListExpressionElementList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssListExpressionElementList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssListExpressionElementList {
@@ -55699,8 +52405,7 @@ impl AstSeparatedList for ScssMapExpressionPairList {
 }
 impl Debug for ScssMapExpressionPairList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssMapExpressionPairList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssMapExpressionPairList {
@@ -55781,8 +52486,7 @@ impl AstSeparatedList for ScssModuleConfigurationItemList {
 }
 impl Debug for ScssModuleConfigurationItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssModuleConfigurationItemList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssModuleConfigurationItemList {
@@ -55863,8 +52567,7 @@ impl AstSeparatedList for ScssModuleMemberList {
 }
 impl Debug for ScssModuleMemberList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssModuleMemberList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssModuleMemberList {
@@ -55945,8 +52648,7 @@ impl AstSeparatedList for ScssParameterItemList {
 }
 impl Debug for ScssParameterItemList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssParameterItemList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for ScssParameterItemList {
@@ -56027,8 +52729,7 @@ impl AstNodeList for ScssParentSelectorSuffixPartList {
 }
 impl Debug for ScssParentSelectorSuffixPartList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssParentSelectorSuffixPartList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssParentSelectorSuffixPartList {
@@ -56109,8 +52810,7 @@ impl AstNodeList for ScssVariableModifierList {
 }
 impl Debug for ScssVariableModifierList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ScssVariableModifierList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &ScssVariableModifierList {
@@ -56191,8 +52891,7 @@ impl AstNodeList for TwApplyClassList {
 }
 impl Debug for TwApplyClassList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("TwApplyClassList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &TwApplyClassList {
@@ -56205,6 +52904,87 @@ impl IntoIterator for &TwApplyClassList {
 impl IntoIterator for TwApplyClassList {
     type Item = CssIdentifier;
     type IntoIter = AstNodeListIterator<Language, CssIdentifier>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+#[derive(Clone, Eq, PartialEq, Hash)]
+pub struct TwThemeOptionList {
+    syntax_list: SyntaxList,
+}
+impl TwThemeOptionList {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self {
+            syntax_list: syntax.into_list(),
+        }
+    }
+}
+impl AstNode for TwThemeOptionList {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(TW_THEME_OPTION_LIST as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == TW_THEME_OPTION_LIST
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self {
+                syntax_list: syntax.into_list(),
+            })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        self.syntax_list.node()
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax_list.into_node()
+    }
+}
+impl Serialize for TwThemeOptionList {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut seq = serializer.serialize_seq(Some(self.len()))?;
+        for e in self.iter() {
+            seq.serialize_element(&e)?;
+        }
+        seq.end()
+    }
+}
+impl AstNodeList for TwThemeOptionList {
+    type Language = Language;
+    type Node = AnyTwThemeOption;
+    fn syntax_list(&self) -> &SyntaxList {
+        &self.syntax_list
+    }
+    fn into_syntax_list(self) -> SyntaxList {
+        self.syntax_list
+    }
+}
+impl Debug for TwThemeOptionList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax_list.node(), f)
+    }
+}
+impl IntoIterator for &TwThemeOptionList {
+    type Item = AnyTwThemeOption;
+    type IntoIter = AstNodeListIterator<Language, AnyTwThemeOption>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl IntoIterator for TwThemeOptionList {
+    type Item = AnyTwThemeOption;
+    type IntoIter = AstNodeListIterator<Language, AnyTwThemeOption>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -56222,10 +53002,871 @@ struct DebugSyntaxElement(SyntaxElement);
 impl Debug for DebugSyntaxElement {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
-            SyntaxElement::Node(node) => {
-                map_syntax_node ! (node . clone () , node => std :: fmt :: Debug :: fmt (& node , f))
-            }
+            SyntaxElement::Node(node) => debug_syntax_node(node, f),
             SyntaxElement::Token(token) => Debug::fmt(token, f),
         }
     }
+}
+#[doc = r" Describes how the nodes of this language are printed."]
+struct DebugShapes;
+impl support::DebugNodeShapes for DebugShapes {
+    type Language = Language;
+    const SHAPES: &'static str = concat!(
+        "nCssAtRule,at_token,rule\n",
+        "nCssAtRuleDeclarator,at_token,declarator\n",
+        "nCssAttrFallbackValue,comma_token,value\n",
+        "nCssAttrFunction,name_token,l_paren_token,attr_name,?attr_type,?fallback_value,r_paren_token\n",
+        "nCssAttributeMatcher,operator,value,?modifier\n",
+        "nCssAttributeMatcherValue,name\n",
+        "nCssAttributeModifier,value\n",
+        "nCssAttributeName,?namespace,name\n",
+        "nCssAttributeSelector,l_brack_token,name,?matcher,r_brack_token\n",
+        "nCssBinaryExpression,left,operator,right\n",
+        "nCssBooleanMediaQuery,boolean\n",
+        "nCssBracketedValue,l_brack_token,items,r_brack_token\n",
+        "nCssCharsetAtRule,charset_token,encoding,semicolon_token\n",
+        "nCssClassSelector,dot_token,name\n",
+        "nCssColor,hash_token,value_token\n",
+        "nCssColorProfileAtRule,declarator,block\n",
+        "nCssColorProfileAtRuleDeclarator,color_profile_token,name\n",
+        "nCssCommaSeparatedValue,l_curly_token,items,r_curly_token\n",
+        "nCssComplexSelector,left,combinator,right\n",
+        "nCssComposesImportSpecifier,from_token,source\n",
+        "nCssComposesProperty,name,colon_token,values\n",
+        "nCssComposesPropertyValue,classes,?specifier\n",
+        "nCssCompoundSelector,nesting_selectors,?simple_selector,sub_selectors\n",
+        "nCssContainerAndQuery,left,and_token,right\n",
+        "nCssContainerAtRule,declarator,block\n",
+        "nCssContainerAtRuleDeclarator,container_token,?name,query\n",
+        "nCssContainerNotQuery,not_token,query\n",
+        "nCssContainerOrQuery,left,or_token,right\n",
+        "nCssContainerQueryInParens,l_paren_token,query,r_paren_token\n",
+        "nCssContainerScrollStateAndQuery,left,and_token,right\n",
+        "nCssContainerScrollStateInParens,l_paren_token,query,r_paren_token\n",
+        "nCssContainerScrollStateNotQuery,not_token,query\n",
+        "nCssContainerScrollStateOrQuery,left,or_token,right\n",
+        "nCssContainerScrollStateQueryInParens,name,l_paren_token,query,r_paren_token\n",
+        "nCssContainerSizeFeatureInParens,l_paren_token,feature,r_paren_token\n",
+        "nCssContainerStyleAndQuery,left,and_token,right\n",
+        "nCssContainerStyleInParens,l_paren_token,query,r_paren_token\n",
+        "nCssContainerStyleNotQuery,not_token,query\n",
+        "nCssContainerStyleOrQuery,left,or_token,right\n",
+        "nCssContainerStyleQueryInParens,style_token,l_paren_token,query,r_paren_token\n",
+        "nCssCounterStyleAtRule,declarator,block\n",
+        "nCssCounterStyleAtRuleDeclarator,counter_style_token,name\n",
+        "nCssCustomIdentifier,value_token\n",
+        "nCssCustomMediaAtRule,declarator,semicolon_token\n",
+        "nCssCustomMediaAtRuleDeclarator,custom_media_token,name,queries\n",
+        "nCssCustomPropertyBracedBlock,l_curly_token,components,r_curly_token\n",
+        "nCssCustomPropertyBracketedBlock,l_brack_token,components,r_brack_token\n",
+        "nCssCustomPropertyDelimiter,value\n",
+        "nCssCustomPropertyFunction,name,l_paren_token,components,r_paren_token\n",
+        "nCssCustomPropertyParenthesizedBlock,l_paren_token,components,r_paren_token\n",
+        "nCssCustomPropertyValue,components\n",
+        "nCssDashedIdentifier,value_token\n",
+        "nCssDeclaration,property,?important\n",
+        "nCssDeclarationBlock,l_curly_token,declarations,r_curly_token\n",
+        "nCssDeclarationImportant,excl_token,important_token\n",
+        "nCssDeclarationOrAtRuleBlock,l_curly_token,items,r_curly_token\n",
+        "nCssDeclarationOrRuleBlock,l_curly_token,items,r_curly_token\n",
+        "nCssDeclarationSnippetRoot,declarations,eof_token\n",
+        "nCssDeclarationWithSemicolon,declaration,?semicolon_token\n",
+        "nCssDocumentAtRule,document_token,matchers,block\n",
+        "nCssDocumentCustomMatcher,name,l_paren_token,?value,r_paren_token\n",
+        "nCssElseKeyword,else_token\n",
+        "nCssEmptyDeclaration,semicolon_token\n",
+        "nCssFontFaceAtRule,declarator,block\n",
+        "nCssFontFaceAtRuleDeclarator,font_face_token\n",
+        "nCssFontFamilyName,names\n",
+        "nCssFontFeatureValuesAtRule,font_feature_values_token,names,block\n",
+        "nCssFontFeatureValuesBlock,l_curly_token,items,r_curly_token\n",
+        "nCssFontFeatureValuesItem,at_token,name,block\n",
+        "nCssFontPaletteValuesAtRule,declarator,block\n",
+        "nCssFontPaletteValuesAtRuleDeclarator,font_palette_values_token,name\n",
+        "nCssFunction,name,l_paren_token,items,r_paren_token\n",
+        "nCssFunctionAtRule,declarator,block\n",
+        "nCssFunctionAtRuleDeclarator,function_token,name,l_paren_token,parameters,r_paren_token,?returns\n",
+        "nCssFunctionParameter,name,?ty,?default_value\n",
+        "nCssFunctionParameterDefaultValue,colon_token,value\n",
+        "nCssGenericDelimiter,value\n",
+        "nCssGenericProperty,name,colon_token,value\n",
+        "nCssIdSelector,hash_token,name\n",
+        "nCssIdentifier,value_token\n",
+        "nCssIfBranch,condition,colon_token,value\n",
+        "nCssIfFunction,if_token,l_paren_token,css_if_branch_list,r_paren_token\n",
+        "nCssIfMediaTest,media_token,l_paren_token,test,r_paren_token\n",
+        "nCssIfSassTest,sass_token,l_paren_token,test,r_paren_token\n",
+        "nCssIfStyleTest,style_token,l_paren_token,test,r_paren_token\n",
+        "nCssIfSupportsIdentifierTest,ident,colon_token,value\n",
+        "nCssIfSupportsTest,supports_token,l_paren_token,test,r_paren_token\n",
+        "nCssIfTestBooleanAndExpr,left,and_token,right\n",
+        "nCssIfTestBooleanExprInParens,l_paren_token,expression,r_paren_token\n",
+        "nCssIfTestBooleanNotExpr,not_token,expression\n",
+        "nCssIfTestBooleanOrExpr,left,or_token,right\n",
+        "nCssImportAnonymousLayer,layer_token\n",
+        "nCssImportAtRule,import_token,url,?layer,?supports,media,semicolon_token\n",
+        "nCssImportNamedLayer,layer_token,l_paren_token,name,r_paren_token\n",
+        "nCssImportSupports,supports_token,l_paren_token,condition,r_paren_token\n",
+        "nCssKeyframesAtRule,keyframes_token,name,block\n",
+        "nCssKeyframesBlock,l_curly_token,items,r_curly_token\n",
+        "nCssKeyframesIdentSelector,selector\n",
+        "nCssKeyframesItem,selectors,block\n",
+        "nCssKeyframesPercentageSelector,selector\n",
+        "nCssKeyframesRangeSelector,name,percentage\n",
+        "nCssKeyframesScopeFunction,scope,l_paren_token,name,r_paren_token\n",
+        "nCssKeyframesScopePrefix,scope,name\n",
+        "nCssKeyframesScopedName,colon_token,scope\n",
+        "nCssLayerAtRule,layer_token,layer\n",
+        "nCssLayerDeclaration,references,block\n",
+        "nCssLayerReference,references,semicolon_token\n",
+        "nCssLegacyFilterValue,components\n",
+        "nCssListOfComponentValuesExpression,css_component_value_list\n",
+        "nCssMarginAtRule,at_token,name,block\n",
+        "nCssMediaAndCondition,left,and_token,right\n",
+        "nCssMediaAndTypeQuery,left,and_token,right\n",
+        "nCssMediaAtRule,declarator,block\n",
+        "nCssMediaAtRuleDeclarator,media_token,queries\n",
+        "nCssMediaConditionInParens,l_paren_token,condition,r_paren_token\n",
+        "nCssMediaConditionQuery,condition\n",
+        "nCssMediaFeatureInParens,l_paren_token,feature,r_paren_token\n",
+        "nCssMediaNotCondition,not_token,condition\n",
+        "nCssMediaOrCondition,left,or_token,right\n",
+        "nCssMediaType,value\n",
+        "nCssMediaTypeQuery,?modifier,ty\n",
+        "nCssMetavariable,value_token\n",
+        "nCssNamedNamespacePrefix,name\n",
+        "nCssNamespace,?prefix,bitwise_or_token\n",
+        "nCssNamespaceAtRule,namespace_token,?prefix,url,semicolon_token\n",
+        "nCssNestedQualifiedRule,prelude,block\n",
+        "nCssNestedSelector,amp_token\n",
+        "nCssNthOffset,sign,value\n",
+        "nCssNumber,value_token\n",
+        "nCssNumberDeclarator,number_token\n",
+        "nCssPageAtRule,page_token,selectors,block\n",
+        "nCssPageAtRuleBlock,l_curly_token,items,r_curly_token\n",
+        "nCssPageSelector,?ty,pseudos\n",
+        "nCssPageSelectorPseudo,colon_token,selector\n",
+        "nCssParenthesizedExpression,l_paren_token,?expression,r_paren_token\n",
+        "nCssPercentage,value_token,percent_token\n",
+        "nCssPositionTryAtRule,declarator,block\n",
+        "nCssPositionTryAtRuleDeclarator,position_try_token,name\n",
+        "nCssPropertyAtRule,declarator,block\n",
+        "nCssPropertyAtRuleDeclarator,property_token,name\n",
+        "nCssPseudoClassFunctionCompoundSelector,name,l_paren_token,selector,r_paren_token\n",
+        "nCssPseudoClassFunctionCompoundSelectorList,name,l_paren_token,compound_selectors,r_paren_token\n",
+        "nCssPseudoClassFunctionCustomIdentifier,name,l_paren_token,ident,r_paren_token\n",
+        "nCssPseudoClassFunctionCustomIdentifierList,name,l_paren_token,items,r_paren_token\n",
+        "nCssPseudoClassFunctionIdentifier,name,l_paren_token,ident,r_paren_token\n",
+        "nCssPseudoClassFunctionNth,name,l_paren_token,selector,r_paren_token\n",
+        "nCssPseudoClassFunctionRelativeSelectorList,name,l_paren_token,relative_selectors,r_paren_token\n",
+        "nCssPseudoClassFunctionSelector,name,l_paren_token,selector,r_paren_token\n",
+        "nCssPseudoClassFunctionSelectorList,name,l_paren_token,selectors,r_paren_token\n",
+        "nCssPseudoClassFunctionValueList,name,l_paren_token,values,r_paren_token\n",
+        "nCssPseudoClassIdentifier,name\n",
+        "nCssPseudoClassNth,?sign,?value,symbol_token,?offset\n",
+        "nCssPseudoClassNthIdentifier,value\n",
+        "nCssPseudoClassNthNumber,?sign,value\n",
+        "nCssPseudoClassNthSelector,nth,?of_selector\n",
+        "nCssPseudoClassOfNthSelector,of_token,selectors\n",
+        "nCssPseudoClassSelector,colon_token,class\n",
+        "nCssPseudoElementFunction,name,l_paren_token,items,r_paren_token\n",
+        "nCssPseudoElementFunctionCustomIdentifier,name,l_paren_token,ident,r_paren_token\n",
+        "nCssPseudoElementFunctionSelector,name,l_paren_token,selector,r_paren_token\n",
+        "nCssPseudoElementIdentifier,name\n",
+        "nCssPseudoElementSelector,double_colon_token,element\n",
+        "nCssQualifiedRule,prelude,block\n",
+        "nCssQueryFeatureBoolean,name\n",
+        "nCssQueryFeaturePlain,name,colon_token,value\n",
+        "nCssQueryFeatureRange,left,comparison,right\n",
+        "nCssQueryFeatureRangeComparison,operator\n",
+        "nCssQueryFeatureRangeInterval,left,left_comparison,name,right_comparison,right\n",
+        "nCssQueryFeatureReverseRange,left,comparison,right\n",
+        "nCssRatio,numerator,slash_token,denominator\n",
+        "nCssRawStringDeclarator,raw_string_token\n",
+        "nCssRegularAttrUnit,unit_token\n",
+        "nCssRegularDimension,value_token,unit_token\n",
+        "nCssRegularSyntaxTypeName,name_token\n",
+        "nCssRelativeSelector,?combinator,selector\n",
+        "nCssReturnsStatement,returns_token,ty\n",
+        "nCssRoot,?bom_token,items,eof_token\n",
+        "nCssRuleBlock,l_curly_token,rules,r_curly_token\n",
+        "nCssScopeAtRule,declarator,block\n",
+        "nCssScopeAtRuleDeclarator,scope_token,?range\n",
+        "nCssScopeEdge,l_paren_token,selectors,r_paren_token\n",
+        "nCssScopeRangeEnd,to_token,end\n",
+        "nCssScopeRangeInterval,start,to_token,end\n",
+        "nCssScopeRangeStart,start\n",
+        "nCssSnippetRoot,items,eof_token\n",
+        "nCssStartingStyleAtRule,declarator,block\n",
+        "nCssStartingStyleAtRuleDeclarator,starting_style_token\n",
+        "nCssString,value_token\n",
+        "nCssSupportsAndCondition,left,and_token,right\n",
+        "nCssSupportsAtRule,declarator,block\n",
+        "nCssSupportsAtRuleDeclarator,supports_token,condition\n",
+        "nCssSupportsConditionInParens,l_paren_token,condition,r_paren_token\n",
+        "nCssSupportsFeatureDeclaration,l_paren_token,declaration,r_paren_token\n",
+        "nCssSupportsFeatureSelector,selector_token,l_paren_token,selector,r_paren_token\n",
+        "nCssSupportsNotCondition,not_token,query\n",
+        "nCssSupportsOrCondition,left,or_token,right\n",
+        "nCssSyntaxComponent,component,?multiplier\n",
+        "nCssSyntaxComponentWithoutMultiplier,l_angle_token,type_name_token,r_angle_token\n",
+        "nCssSyntaxMultiplier,multiplier\n",
+        "nCssSyntaxType,l_angle_token,type_name,r_angle_token\n",
+        "nCssTypeFunction,name_token,l_paren_token,ty,r_paren_token\n",
+        "nCssTypeSelector,?namespace,ident\n",
+        "nCssUnaryExpression,operator,expression\n",
+        "nCssUnicodeCodepoint,value_token\n",
+        "nCssUnicodeRange,prefix_token,value\n",
+        "nCssUnicodeRangeInterval,start,minus_token,end\n",
+        "nCssUnicodeRangeWildcard,value_token\n",
+        "nCssUniversalNamespacePrefix,star_token\n",
+        "nCssUniversalSelector,?namespace,star_token\n",
+        "nCssUniversalSyntax,star_token\n",
+        "nCssUnknownAttrUnit,unit_token\n",
+        "nCssUnknownBlockAtRule,name,components,block\n",
+        "nCssUnknownDimension,value_token,unit_token\n",
+        "nCssUnknownSyntaxTypeName,name_token\n",
+        "nCssUnknownValueAtRule,name,components,?semicolon_token\n",
+        "nCssUrlFunction,name,l_paren_token,?value,modifiers,r_paren_token\n",
+        "nCssUrlValueRaw,value_token\n",
+        "nCssValueAtRule,value_token,clause,semicolon_token\n",
+        "nCssValueAtRuleDeclarationClause,properties\n",
+        "nCssValueAtRuleGenericProperty,name,colon_token,value\n",
+        "nCssValueAtRuleImportClause,specifiers,from_token,source\n",
+        "nCssValueAtRuleImportSpecifier,name\n",
+        "nCssValueAtRuleNamedImportSpecifier,name,as_token,local_name\n",
+        "nCssViewTransitionAtRule,declarator,block\n",
+        "nCssViewTransitionAtRuleDeclarator,view_transition_token\n",
+        "nScssArbitraryArgument,value,dotdotdot_token\n",
+        "nScssAtRootAtRule,at_root_token,?query,?selector,block\n",
+        "nScssAtRootQuery,l_paren_token,query,r_paren_token\n",
+        "nScssAtRootQueryClause,modifier,colon_token,rules\n",
+        "nScssAtRootSelector,selector\n",
+        "nScssBinaryExpression,left,operator,right\n",
+        "nScssContainerInterpolatedQuery,query\n",
+        "nScssContentAtRule,content_token,?arguments,?semicolon_token\n",
+        "nScssDebugAtRule,debug_token,value,?semicolon_token\n",
+        "nScssEachAtRule,each_token,header,block\n",
+        "nScssEachHeader,bindings,in_token,values\n",
+        "nScssElseClause,at_token,else_token,body\n",
+        "nScssErrorAtRule,error_token,value,?semicolon_token\n",
+        "nScssExpression,items\n",
+        "nScssExtendAtRule,extend_token,css_selector_list,?optional_modifier,?semicolon_token\n",
+        "nScssExtendOptionalModifier,excl_token,optional_token\n",
+        "nScssForAtRule,for_token,variable,from_token,lower_bound,operator,upper_bound,block\n",
+        "nScssForwardAsClause,as_token,prefix,star_token\n",
+        "nScssForwardAtRule,forward_token,url,?as_clause,?visibility_clause,?with_clause,?semicolon_token\n",
+        "nScssFunctionAtRule,function_token,name,?parameters,block\n",
+        "nScssHashValue,hash_token,value_token\n",
+        "nScssHideClause,hide_token,members\n",
+        "nScssIfAtRule,if_token,condition,block,?else_clause\n",
+        "nScssImportAtRule,import_token,imports,?semicolon_token\n",
+        "nScssIncludeArgumentList,l_paren_token,items,r_paren_token\n",
+        "nScssIncludeAtRule,include_token,name,?arguments,?using_clause,?block,?semicolon_token\n",
+        "nScssIncludeUsingClause,using_token,parameters\n",
+        "nScssInterpolatedDashedIdentifier,items\n",
+        "nScssInterpolatedIdentifier,items\n",
+        "nScssInterpolatedIdentifierHyphen,minus_token\n",
+        "nScssInterpolatedNthValue,items\n",
+        "nScssInterpolatedPseudoClassFunction,name,l_paren_token,?arguments,r_paren_token\n",
+        "nScssInterpolatedPseudoClassNthArguments,selector\n",
+        "nScssInterpolatedPseudoClassRelativeSelectorArguments,selectors\n",
+        "nScssInterpolatedPseudoClassSelectorArguments,selectors\n",
+        "nScssInterpolatedPseudoClassValueArguments,values\n",
+        "nScssInterpolatedPseudoElementFunction,name,l_paren_token,?arguments,r_paren_token\n",
+        "nScssInterpolatedPseudoElementSelectorArguments,selectors\n",
+        "nScssInterpolatedPseudoElementValueArguments,values\n",
+        "nScssInterpolatedString,opening_quote_token,parts,closing_quote_token\n",
+        "nScssInterpolatedSubSelector,name\n",
+        "nScssInterpolatedUrlValue,parts\n",
+        "nScssInterpolatedValue,items\n",
+        "nScssInterpolation,hash_token,l_curly_token,value,r_curly_token\n",
+        "nScssKeyframesName,name\n",
+        "nScssKeyframesSelector,selector,?percent_token\n",
+        "nScssKeyframesVariableDeclaration,declaration\n",
+        "nScssKeywordArgument,name,colon_token,value\n",
+        "nScssLegacyIfFunction,if_token,l_paren_token,items,r_paren_token\n",
+        "nScssListExpression,elements\n",
+        "nScssListExpressionElement,value\n",
+        "nScssMapExpression,l_paren_token,pairs,r_paren_token\n",
+        "nScssMapExpressionPair,key,colon_token,value\n",
+        "nScssMediaQuery,head,?tail\n",
+        "nScssMixinAtRule,mixin_token,name,?parameters,block\n",
+        "nScssModuleConfiguration,name,colon_token,value,?modifier\n",
+        "nScssModuleConfigurationList,l_paren_token,items,r_paren_token\n",
+        "nScssModuleMemberAccess,module,dot_token,member\n",
+        "nScssNamespacedVariable,namespace,dot_token,name\n",
+        "nScssNestingDeclaration,name,colon_token,value,block\n",
+        "nScssParameter,name,?default_value,?ellipsis_token\n",
+        "nScssParameterDefaultValue,colon_token,value\n",
+        "nScssParameterList,l_paren_token,items,r_paren_token\n",
+        "nScssParentSelector,amp_token,suffix\n",
+        "nScssParentSelectorSuffix,items\n",
+        "nScssParentSelectorSuffixHyphen,minus_token\n",
+        "nScssParentSelectorValue,amp_token\n",
+        "nScssParenthesizedExpression,l_paren_token,expression,r_paren_token\n",
+        "nScssPartialCombinatorSelector,?left,combinator\n",
+        "nScssPercentValue,percent_token\n",
+        "nScssPlaceholderSelector,percent_token,name\n",
+        "nScssPlainImport,url,?layer,?supports,media\n",
+        "nScssReturnAtRule,return_token,value,?semicolon_token\n",
+        "nScssShowClause,show_token,members\n",
+        "nScssStringText,value_token\n",
+        "nScssSupportsDeclaration,name,colon_token,value,?important\n",
+        "nScssSupportsFeatureDeclaration,l_paren_token,declaration,r_paren_token\n",
+        "nScssSupportsInterpolatedCondition,condition\n",
+        "nScssUnaryExpression,operator,expression\n",
+        "nScssUrlText,value_token\n",
+        "nScssUseAllNamespace,star_token\n",
+        "nScssUseAsClause,as_token,namespace\n",
+        "nScssUseAtRule,use_token,url,?as_clause,?with_clause,?semicolon_token\n",
+        "nScssVariable,dollar_token,name\n",
+        "nScssVariableDeclaration,name,colon_token,value,modifiers,?semicolon_token\n",
+        "nScssVariableModifier,excl_token,value\n",
+        "nScssWarnAtRule,warn_token,value,?semicolon_token\n",
+        "nScssWhileAtRule,while_token,condition,block\n",
+        "nScssWithClause,with_token,configurations\n",
+        "nTwApplyAtRule,apply_token,classes,?semicolon_token\n",
+        "nTwConfigAtRule,config_token,path,semicolon_token\n",
+        "nTwCustomVariantAtRule,custom_variant_token,name,selector\n",
+        "nTwCustomVariantShorthand,l_paren_token,selector,r_paren_token,semicolon_token\n",
+        "nTwFunctionalUtilityName,identifier,minus_token,star_token\n",
+        "nTwPluginAtRule,plugin_token,name,?block,?semicolon_token\n",
+        "nTwReferenceAtRule,reference_token,path,semicolon_token\n",
+        "nTwSlotAtRule,slot_token,semicolon_token\n",
+        "nTwSourceAtRule,source_token,?not_token,source,semicolon_token\n",
+        "nTwSourceInline,inline_token,l_paren_token,content,r_paren_token\n",
+        "nTwThemeAtRule,theme_token,options,block\n",
+        "nTwThemePrefixOption,prefix_token,l_paren_token,name,r_paren_token\n",
+        "nTwUtilityAtRule,utility_token,name,block\n",
+        "nTwValueThemeReference,reference,?minus_token,star_token\n",
+        "nTwVariantAtRule,variant_token,name,block\n",
+        "bCssBogus\n",
+        "bCssBogusAtRule\n",
+        "bCssBogusAttrName\n",
+        "bCssBogusBlock\n",
+        "bCssBogusCustomIdentifier\n",
+        "bCssBogusDeclaration\n",
+        "bCssBogusDocumentMatcher\n",
+        "bCssBogusFontFamilyName\n",
+        "bCssBogusFontFeatureValuesItem\n",
+        "bCssBogusFunctionParameter\n",
+        "bCssBogusIfBranch\n",
+        "bCssBogusIfTest\n",
+        "bCssBogusIfTestBooleanExpr\n",
+        "bCssBogusKeyframesItem\n",
+        "bCssBogusKeyframesName\n",
+        "bCssBogusLayer\n",
+        "bCssBogusMediaQuery\n",
+        "bCssBogusPageSelectorPseudo\n",
+        "bCssBogusParameter\n",
+        "bCssBogusProperty\n",
+        "bCssBogusPropertyValue\n",
+        "bCssBogusPseudoClass\n",
+        "bCssBogusPseudoElement\n",
+        "bCssBogusRule\n",
+        "bCssBogusScopeRange\n",
+        "bCssBogusSelector\n",
+        "bCssBogusSubSelector\n",
+        "bCssBogusSupportsCondition\n",
+        "bCssBogusSyntax\n",
+        "bCssBogusSyntaxSingleComponent\n",
+        "bCssBogusUnicodeRangeValue\n",
+        "bCssBogusUrlModifier\n",
+        "bCssUnknownAtRuleComponentList\n",
+        "bCssValueAtRuleGenericValue\n",
+        "sCssAttrNameList\n",
+        "lCssBracketedValueList\n",
+        "lCssComponentValueList\n",
+        "lCssComposesClassList\n",
+        "sCssComposesPropertyValueList\n",
+        "sCssCompoundSelectorList\n",
+        "sCssCustomIdentifierCommaSeparatedList\n",
+        "lCssCustomIdentifierSpaceSeparatedList\n",
+        "lCssCustomPropertyComponentList\n",
+        "lCssDeclarationList\n",
+        "lCssDeclarationOrAtRuleList\n",
+        "lCssDeclarationOrRuleList\n",
+        "sCssDocumentMatcherList\n",
+        "sCssFontFamilyNameList\n",
+        "lCssFontFeatureValuesItemList\n",
+        "sCssFunctionParameterList\n",
+        "lCssGenericComponentValueList\n",
+        "sCssIfBranchList\n",
+        "lCssKeyframesItemList\n",
+        "sCssKeyframesSelectorList\n",
+        "sCssLayerNameList\n",
+        "sCssLayerReferenceList\n",
+        "sCssMediaQueryList\n",
+        "lCssNestedSelectorList\n",
+        "lCssPageAtRuleItemList\n",
+        "sCssPageSelectorList\n",
+        "lCssPageSelectorPseudoList\n",
+        "sCssParameterList\n",
+        "lCssPseudoElementFunctionParameterList\n",
+        "sCssPseudoValueList\n",
+        "sCssRelativeSelectorList\n",
+        "lCssRootItemList\n",
+        "lCssRuleList\n",
+        "sCssSelectorList\n",
+        "lCssSubSelectorList\n",
+        "sCssSyntaxComponentList\n",
+        "lCssUrlModifierList\n",
+        "sCssValueAtRuleImportSpecifierList\n",
+        "sCssValueAtRulePropertyList\n",
+        "sScssEachBindingList\n",
+        "sScssEachValueList\n",
+        "lScssExpressionItemList\n",
+        "sScssImportItemList\n",
+        "lScssInterpolatedIdentifierPartList\n",
+        "lScssInterpolatedNthValuePartList\n",
+        "lScssInterpolatedStringPartList\n",
+        "lScssInterpolatedUrlValuePartList\n",
+        "lScssInterpolatedValuePartList\n",
+        "sScssListExpressionElementList\n",
+        "sScssMapExpressionPairList\n",
+        "sScssModuleConfigurationItemList\n",
+        "sScssModuleMemberList\n",
+        "sScssParameterItemList\n",
+        "lScssParentSelectorSuffixPartList\n",
+        "lScssVariableModifierList\n",
+        "lTwApplyClassList\n",
+        "lTwThemeOptionList\n"
+    );
+    fn shape_offset(kind: SyntaxKind) -> u32 {
+        match kind {
+            CSS_AT_RULE => 0u32,
+            CSS_AT_RULE_DECLARATOR => 25u32,
+            CSS_ATTR_FALLBACK_VALUE => 66u32,
+            CSS_ATTR_FUNCTION => 106u32,
+            CSS_ATTRIBUTE_MATCHER => 199u32,
+            CSS_ATTRIBUTE_MATCHER_VALUE => 245u32,
+            CSS_ATTRIBUTE_MODIFIER => 276u32,
+            CSS_ATTRIBUTE_NAME => 304u32,
+            CSS_ATTRIBUTE_SELECTOR => 338u32,
+            CSS_BINARY_EXPRESSION => 402u32,
+            CSS_BOOLEAN_MEDIA_QUERY => 443u32,
+            CSS_BRACKETED_VALUE => 473u32,
+            CSS_CHARSET_AT_RULE => 526u32,
+            CSS_CLASS_SELECTOR => 583u32,
+            CSS_COLOR => 616u32,
+            CSS_COLOR_PROFILE_AT_RULE => 649u32,
+            CSS_COLOR_PROFILE_AT_RULE_DECLARATOR => 689u32,
+            CSS_COMMA_SEPARATED_VALUE => 747u32,
+            CSS_COMPLEX_SELECTOR => 805u32,
+            CSS_COMPOSES_IMPORT_SPECIFIER => 847u32,
+            CSS_COMPOSES_PROPERTY => 893u32,
+            CSS_COMPOSES_PROPERTY_VALUE => 938u32,
+            CSS_COMPOUND_SELECTOR => 983u32,
+            CSS_CONTAINER_AND_QUERY => 1053u32,
+            CSS_CONTAINER_AT_RULE => 1096u32,
+            CSS_CONTAINER_AT_RULE_DECLARATOR => 1133u32,
+            CSS_CONTAINER_NOT_QUERY => 1191u32,
+            CSS_CONTAINER_OR_QUERY => 1229u32,
+            CSS_CONTAINER_QUERY_IN_PARENS => 1270u32,
+            CSS_CONTAINER_SCROLL_STATE_AND_QUERY => 1331u32,
+            CSS_CONTAINER_SCROLL_STATE_IN_PARENS => 1385u32,
+            CSS_CONTAINER_SCROLL_STATE_NOT_QUERY => 1452u32,
+            CSS_CONTAINER_SCROLL_STATE_OR_QUERY => 1501u32,
+            CSS_CONTAINER_SCROLL_STATE_QUERY_IN_PARENS => 1553u32,
+            CSS_CONTAINER_SIZE_FEATURE_IN_PARENS => 1630u32,
+            CSS_CONTAINER_STYLE_AND_QUERY => 1699u32,
+            CSS_CONTAINER_STYLE_IN_PARENS => 1747u32,
+            CSS_CONTAINER_STYLE_NOT_QUERY => 1808u32,
+            CSS_CONTAINER_STYLE_OR_QUERY => 1851u32,
+            CSS_CONTAINER_STYLE_QUERY_IN_PARENS => 1897u32,
+            CSS_COUNTER_STYLE_AT_RULE => 1975u32,
+            CSS_COUNTER_STYLE_AT_RULE_DECLARATOR => 2015u32,
+            CSS_CUSTOM_IDENTIFIER => 2073u32,
+            CSS_CUSTOM_MEDIA_AT_RULE => 2106u32,
+            CSS_CUSTOM_MEDIA_AT_RULE_DECLARATOR => 2155u32,
+            CSS_CUSTOM_PROPERTY_BRACED_BLOCK => 2219u32,
+            CSS_CUSTOM_PROPERTY_BRACKETED_BLOCK => 2288u32,
+            CSS_CUSTOM_PROPERTY_DELIMITER => 2360u32,
+            CSS_CUSTOM_PROPERTY_FUNCTION => 2394u32,
+            CSS_CUSTOM_PROPERTY_PARENTHESIZED_BLOCK => 2465u32,
+            CSS_CUSTOM_PROPERTY_VALUE => 2541u32,
+            CSS_DASHED_IDENTIFIER => 2576u32,
+            CSS_DECLARATION => 2609u32,
+            CSS_DECLARATION_BLOCK => 2645u32,
+            CSS_DECLARATION_IMPORTANT => 2707u32,
+            CSS_DECLARATION_OR_AT_RULE_BLOCK => 2759u32,
+            CSS_DECLARATION_OR_RULE_BLOCK => 2822u32,
+            CSS_DECLARATION_SNIPPET_ROOT => 2883u32,
+            CSS_DECLARATION_WITH_SEMICOLON => 2933u32,
+            CSS_DOCUMENT_AT_RULE => 2991u32,
+            CSS_DOCUMENT_CUSTOM_MATCHER => 3040u32,
+            CSS_ELSE_KEYWORD => 3106u32,
+            CSS_EMPTY_DECLARATION => 3133u32,
+            CSS_FONT_FACE_AT_RULE => 3170u32,
+            CSS_FONT_FACE_AT_RULE_DECLARATOR => 3206u32,
+            CSS_FONT_FAMILY_NAME => 3251u32,
+            CSS_FONT_FEATURE_VALUES_AT_RULE => 3276u32,
+            CSS_FONT_FEATURE_VALUES_BLOCK => 3342u32,
+            CSS_FONT_FEATURE_VALUES_ITEM => 3403u32,
+            CSS_FONT_PALETTE_VALUES_AT_RULE => 3449u32,
+            CSS_FONT_PALETTE_VALUES_AT_RULE_DECLARATOR => 3494u32,
+            CSS_FUNCTION => 3563u32,
+            CSS_FUNCTION_AT_RULE => 3615u32,
+            CSS_FUNCTION_AT_RULE_DECLARATOR => 3651u32,
+            CSS_FUNCTION_PARAMETER => 3748u32,
+            CSS_FUNCTION_PARAMETER_DEFAULT_VALUE => 3794u32,
+            CSS_GENERIC_DELIMITER => 3846u32,
+            CSS_GENERIC_PROPERTY => 3873u32,
+            CSS_ID_SELECTOR => 3916u32,
+            CSS_IDENTIFIER => 3947u32,
+            CSS_IF_BRANCH => 3974u32,
+            CSS_IF_FUNCTION => 4015u32,
+            CSS_IF_MEDIA_TEST => 4086u32,
+            CSS_IF_SASS_TEST => 4147u32,
+            CSS_IF_STYLE_TEST => 4206u32,
+            CSS_IF_SUPPORTS_IDENTIFIER_TEST => 4267u32,
+            CSS_IF_SUPPORTS_TEST => 4320u32,
+            CSS_IF_TEST_BOOLEAN_AND_EXPR => 4387u32,
+            CSS_IF_TEST_BOOLEAN_EXPR_IN_PARENS => 4433u32,
+            CSS_IF_TEST_BOOLEAN_NOT_EXPR => 4502u32,
+            CSS_IF_TEST_BOOLEAN_OR_EXPR => 4548u32,
+            CSS_IMPORT_ANONYMOUS_LAYER => 4592u32,
+            CSS_IMPORT_AT_RULE => 4629u32,
+            CSS_IMPORT_NAMED_LAYER => 4702u32,
+            CSS_IMPORT_SUPPORTS => 4768u32,
+            CSS_KEYFRAMES_AT_RULE => 4840u32,
+            CSS_KEYFRAMES_BLOCK => 4887u32,
+            CSS_KEYFRAMES_IDENT_SELECTOR => 4940u32,
+            CSS_KEYFRAMES_ITEM => 4976u32,
+            CSS_KEYFRAMES_PERCENTAGE_SELECTOR => 5010u32,
+            CSS_KEYFRAMES_RANGE_SELECTOR => 5051u32,
+            CSS_KEYFRAMES_SCOPE_FUNCTION => 5094u32,
+            CSS_KEYFRAMES_SCOPE_PREFIX => 5160u32,
+            CSS_KEYFRAMES_SCOPED_NAME => 5196u32,
+            CSS_LAYER_AT_RULE => 5238u32,
+            CSS_LAYER_DECLARATION => 5272u32,
+            CSS_LAYER_REFERENCE => 5310u32,
+            CSS_LEGACY_FILTER_VALUE => 5356u32,
+            CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION => 5389u32,
+            CSS_MARGIN_AT_RULE => 5450u32,
+            CSS_MEDIA_AND_CONDITION => 5487u32,
+            CSS_MEDIA_AND_TYPE_QUERY => 5530u32,
+            CSS_MEDIA_AT_RULE => 5573u32,
+            CSS_MEDIA_AT_RULE_DECLARATOR => 5606u32,
+            CSS_MEDIA_CONDITION_IN_PARENS => 5652u32,
+            CSS_MEDIA_CONDITION_QUERY => 5717u32,
+            CSS_MEDIA_FEATURE_IN_PARENS => 5751u32,
+            CSS_MEDIA_NOT_CONDITION => 5812u32,
+            CSS_MEDIA_OR_CONDITION => 5854u32,
+            CSS_MEDIA_TYPE => 5895u32,
+            CSS_MEDIA_TYPE_QUERY => 5915u32,
+            CSS_METAVARIABLE => 5947u32,
+            CSS_NAMED_NAMESPACE_PREFIX => 5976u32,
+            CSS_NAMESPACE => 6006u32,
+            CSS_NAMESPACE_AT_RULE => 6045u32,
+            CSS_NESTED_QUALIFIED_RULE => 6109u32,
+            CSS_NESTED_SELECTOR => 6147u32,
+            CSS_NTH_OFFSET => 6176u32,
+            CSS_NUMBER => 6201u32,
+            CSS_NUMBER_DECLARATOR => 6224u32,
+            CSS_PAGE_AT_RULE => 6258u32,
+            CSS_PAGE_AT_RULE_BLOCK => 6300u32,
+            CSS_PAGE_SELECTOR => 6354u32,
+            CSS_PAGE_SELECTOR_PSEUDO => 6383u32,
+            CSS_PARENTHESIZED_EXPRESSION => 6427u32,
+            CSS_PERCENTAGE => 6495u32,
+            CSS_POSITION_TRY_AT_RULE => 6536u32,
+            CSS_POSITION_TRY_AT_RULE_DECLARATOR => 6575u32,
+            CSS_PROPERTY_AT_RULE => 6631u32,
+            CSS_PROPERTY_AT_RULE_DECLARATOR => 6667u32,
+            CSS_PSEUDO_CLASS_FUNCTION_COMPOUND_SELECTOR => 6716u32,
+            CSS_PSEUDO_CLASS_FUNCTION_COMPOUND_SELECTOR_LIST => 6798u32,
+            CSS_PSEUDO_CLASS_FUNCTION_CUSTOM_IDENTIFIER => 6894u32,
+            CSS_PSEUDO_CLASS_FUNCTION_CUSTOM_IDENTIFIER_LIST => 6973u32,
+            CSS_PSEUDO_CLASS_FUNCTION_IDENTIFIER => 7056u32,
+            CSS_PSEUDO_CLASS_FUNCTION_NTH => 7129u32,
+            CSS_PSEUDO_CLASS_FUNCTION_RELATIVE_SELECTOR_LIST => 7198u32,
+            CSS_PSEUDO_CLASS_FUNCTION_SELECTOR => 7294u32,
+            CSS_PSEUDO_CLASS_FUNCTION_SELECTOR_LIST => 7368u32,
+            CSS_PSEUDO_CLASS_FUNCTION_VALUE_LIST => 7447u32,
+            CSS_PSEUDO_CLASS_IDENTIFIER => 7520u32,
+            CSS_PSEUDO_CLASS_NTH => 7551u32,
+            CSS_PSEUDO_CLASS_NTH_IDENTIFIER => 7604u32,
+            CSS_PSEUDO_CLASS_NTH_NUMBER => 7639u32,
+            CSS_PSEUDO_CLASS_NTH_SELECTOR => 7676u32,
+            CSS_PSEUDO_CLASS_OF_NTH_SELECTOR => 7720u32,
+            CSS_PSEUDO_CLASS_SELECTOR => 7768u32,
+            CSS_PSEUDO_ELEMENT_FUNCTION => 7810u32,
+            CSS_PSEUDO_ELEMENT_FUNCTION_CUSTOM_IDENTIFIER => 7875u32,
+            CSS_PSEUDO_ELEMENT_FUNCTION_SELECTOR => 7956u32,
+            CSS_PSEUDO_ELEMENT_IDENTIFIER => 8032u32,
+            CSS_PSEUDO_ELEMENT_SELECTOR => 8065u32,
+            CSS_QUALIFIED_RULE => 8118u32,
+            CSS_QUERY_FEATURE_BOOLEAN => 8150u32,
+            CSS_QUERY_FEATURE_PLAIN => 8179u32,
+            CSS_QUERY_FEATURE_RANGE => 8224u32,
+            CSS_QUERY_FEATURE_RANGE_COMPARISON => 8268u32,
+            CSS_QUERY_FEATURE_RANGE_INTERVAL => 8309u32,
+            CSS_QUERY_FEATURE_REVERSE_RANGE => 8388u32,
+            CSS_RATIO => 8439u32,
+            CSS_RAW_STRING_DECLARATOR => 8483u32,
+            CSS_REGULAR_ATTR_UNIT => 8524u32,
+            CSS_REGULAR_DIMENSION => 8555u32,
+            CSS_REGULAR_SYNTAX_TYPE_NAME => 8599u32,
+            CSS_RELATIVE_SELECTOR => 8636u32,
+            CSS_RETURNS_STATEMENT => 8678u32,
+            CSS_ROOT => 8716u32,
+            CSS_RULE_BLOCK => 8752u32,
+            CSS_SCOPE_AT_RULE => 8800u32,
+            CSS_SCOPE_AT_RULE_DECLARATOR => 8833u32,
+            CSS_SCOPE_EDGE => 8878u32,
+            CSS_SCOPE_RANGE_END => 8930u32,
+            CSS_SCOPE_RANGE_INTERVAL => 8961u32,
+            CSS_SCOPE_RANGE_START => 9003u32,
+            CSS_SNIPPET_ROOT => 9029u32,
+            CSS_STARTING_STYLE_AT_RULE => 9061u32,
+            CSS_STARTING_STYLE_AT_RULE_DECLARATOR => 9102u32,
+            CSS_STRING => 9157u32,
+            CSS_SUPPORTS_AND_CONDITION => 9180u32,
+            CSS_SUPPORTS_AT_RULE => 9226u32,
+            CSS_SUPPORTS_AT_RULE_DECLARATOR => 9262u32,
+            CSS_SUPPORTS_CONDITION_IN_PARENS => 9316u32,
+            CSS_SUPPORTS_FEATURE_DECLARATION => 9384u32,
+            CSS_SUPPORTS_FEATURE_SELECTOR => 9455u32,
+            CSS_SUPPORTS_NOT_CONDITION => 9535u32,
+            CSS_SUPPORTS_OR_CONDITION => 9576u32,
+            CSS_SYNTAX_COMPONENT => 9620u32,
+            CSS_SYNTAX_COMPONENT_WITHOUT_MULTIPLIER => 9662u32,
+            CSS_SYNTAX_MULTIPLIER => 9743u32,
+            CSS_SYNTAX_TYPE => 9775u32,
+            CSS_TYPE_FUNCTION => 9828u32,
+            CSS_TYPE_SELECTOR => 9887u32,
+            CSS_UNARY_EXPRESSION => 9921u32,
+            CSS_UNICODE_CODEPOINT => 9961u32,
+            CSS_UNICODE_RANGE => 9994u32,
+            CSS_UNICODE_RANGE_INTERVAL => 10030u32,
+            CSS_UNICODE_RANGE_WILDCARD => 10077u32,
+            CSS_UNIVERSAL_NAMESPACE_PREFIX => 10114u32,
+            CSS_UNIVERSAL_SELECTOR => 10154u32,
+            CSS_UNIVERSAL_SYNTAX => 10198u32,
+            CSS_UNKNOWN_ATTR_UNIT => 10229u32,
+            CSS_UNKNOWN_BLOCK_AT_RULE => 10260u32,
+            CSS_UNKNOWN_DIMENSION => 10305u32,
+            CSS_UNKNOWN_SYNTAX_TYPE_NAME => 10349u32,
+            CSS_UNKNOWN_VALUE_AT_RULE => 10386u32,
+            CSS_URL_FUNCTION => 10442u32,
+            CSS_URL_VALUE_RAW => 10508u32,
+            CSS_VALUE_AT_RULE => 10536u32,
+            CSS_VALUE_AT_RULE_DECLARATION_CLAUSE => 10587u32,
+            CSS_VALUE_AT_RULE_GENERIC_PROPERTY => 10631u32,
+            CSS_VALUE_AT_RULE_IMPORT_CLAUSE => 10685u32,
+            CSS_VALUE_AT_RULE_IMPORT_SPECIFIER => 10742u32,
+            CSS_VALUE_AT_RULE_NAMED_IMPORT_SPECIFIER => 10778u32,
+            CSS_VIEW_TRANSITION_AT_RULE => 10839u32,
+            CSS_VIEW_TRANSITION_AT_RULE_DECLARATOR => 10881u32,
+            SCSS_ARBITRARY_ARGUMENT => 10938u32,
+            SCSS_AT_ROOT_AT_RULE => 10983u32,
+            SCSS_AT_ROOT_QUERY => 11038u32,
+            SCSS_AT_ROOT_QUERY_CLAUSE => 11089u32,
+            SCSS_AT_ROOT_SELECTOR => 11139u32,
+            SCSS_BINARY_EXPRESSION => 11168u32,
+            SCSS_CONTAINER_INTERPOLATED_QUERY => 11210u32,
+            SCSS_CONTENT_AT_RULE => 11248u32,
+            SCSS_DEBUG_AT_RULE => 11309u32,
+            SCSS_EACH_AT_RULE => 11361u32,
+            SCSS_EACH_HEADER => 11401u32,
+            SCSS_ELSE_CLAUSE => 11442u32,
+            SCSS_ERROR_AT_RULE => 11483u32,
+            SCSS_EXPRESSION => 11535u32,
+            SCSS_EXTEND_AT_RULE => 11557u32,
+            SCSS_EXTEND_OPTIONAL_MODIFIER => 11642u32,
+            SCSS_FOR_AT_RULE => 11696u32,
+            SCSS_FORWARD_AS_CLAUSE => 11780u32,
+            SCSS_FORWARD_AT_RULE => 11828u32,
+            SCSS_FUNCTION_AT_RULE => 11925u32,
+            SCSS_HASH_VALUE => 11983u32,
+            SCSS_HIDE_CLAUSE => 12021u32,
+            SCSS_IF_AT_RULE => 12056u32,
+            SCSS_IMPORT_AT_RULE => 12108u32,
+            SCSS_INCLUDE_ARGUMENT_LIST => 12164u32,
+            SCSS_INCLUDE_AT_RULE => 12223u32,
+            SCSS_INCLUDE_USING_CLAUSE => 12310u32,
+            SCSS_INTERPOLATED_DASHED_IDENTIFIER => 12357u32,
+            SCSS_INTERPOLATED_IDENTIFIER => 12397u32,
+            SCSS_INTERPOLATED_IDENTIFIER_HYPHEN => 12431u32,
+            SCSS_INTERPOLATED_NTH_VALUE => 12477u32,
+            SCSS_INTERPOLATED_PSEUDO_CLASS_FUNCTION => 12509u32,
+            SCSS_INTERPOLATED_PSEUDO_CLASS_NTH_ARGUMENTS => 12590u32,
+            SCSS_INTERPOLATED_PSEUDO_CLASS_RELATIVE_SELECTOR_ARGUMENTS => 12640u32,
+            SCSS_INTERPOLATED_PSEUDO_CLASS_SELECTOR_ARGUMENTS => 12704u32,
+            SCSS_INTERPOLATED_PSEUDO_CLASS_VALUE_ARGUMENTS => 12760u32,
+            SCSS_INTERPOLATED_PSEUDO_ELEMENT_FUNCTION => 12810u32,
+            SCSS_INTERPOLATED_PSEUDO_ELEMENT_SELECTOR_ARGUMENTS => 12893u32,
+            SCSS_INTERPOLATED_PSEUDO_ELEMENT_VALUE_ARGUMENTS => 12951u32,
+            SCSS_INTERPOLATED_STRING => 13003u32,
+            SCSS_INTERPOLATED_SUB_SELECTOR => 13073u32,
+            SCSS_INTERPOLATED_URL_VALUE => 13107u32,
+            SCSS_INTERPOLATED_VALUE => 13139u32,
+            SCSS_INTERPOLATION => 13168u32,
+            SCSS_KEYFRAMES_NAME => 13232u32,
+            SCSS_KEYFRAMES_SELECTOR => 13256u32,
+            SCSS_KEYFRAMES_VARIABLE_DECLARATION => 13303u32,
+            SCSS_KEYWORD_ARGUMENT => 13349u32,
+            SCSS_LEGACY_IF_FUNCTION => 13393u32,
+            SCSS_LIST_EXPRESSION => 13458u32,
+            SCSS_LIST_EXPRESSION_ELEMENT => 13487u32,
+            SCSS_MAP_EXPRESSION => 13520u32,
+            SCSS_MAP_EXPRESSION_PAIR => 13573u32,
+            SCSS_MEDIA_QUERY => 13618u32,
+            SCSS_MIXIN_AT_RULE => 13645u32,
+            SCSS_MODULE_CONFIGURATION => 13697u32,
+            SCSS_MODULE_CONFIGURATION_LIST => 13755u32,
+            SCSS_MODULE_MEMBER_ACCESS => 13818u32,
+            SCSS_NAMESPACED_VARIABLE => 13866u32,
+            SCSS_NESTING_DECLARATION => 13915u32,
+            SCSS_PARAMETER => 13968u32,
+            SCSS_PARAMETER_DEFAULT_VALUE => 14019u32,
+            SCSS_PARAMETER_LIST => 14064u32,
+            SCSS_PARENT_SELECTOR => 14117u32,
+            SCSS_PARENT_SELECTOR_SUFFIX => 14154u32,
+            SCSS_PARENT_SELECTOR_SUFFIX_HYPHEN => 14186u32,
+            SCSS_PARENT_SELECTOR_VALUE => 14230u32,
+            SCSS_PARENTHESIZED_EXPRESSION => 14265u32,
+            SCSS_PARTIAL_COMBINATOR_SELECTOR => 14333u32,
+            SCSS_PERCENT_VALUE => 14381u32,
+            SCSS_PLACEHOLDER_SELECTOR => 14413u32,
+            SCSS_PLAIN_IMPORT => 14457u32,
+            SCSS_RETURN_AT_RULE => 14501u32,
+            SCSS_SHOW_CLAUSE => 14555u32,
+            SCSS_STRING_TEXT => 14590u32,
+            SCSS_SUPPORTS_DECLARATION => 14618u32,
+            SCSS_SUPPORTS_FEATURE_DECLARATION => 14677u32,
+            SCSS_SUPPORTS_INTERPOLATED_CONDITION => 14749u32,
+            SCSS_UNARY_EXPRESSION => 14794u32,
+            SCSS_URL_TEXT => 14835u32,
+            SCSS_USE_ALL_NAMESPACE => 14860u32,
+            SCSS_USE_AS_CLAUSE => 14892u32,
+            SCSS_USE_AT_RULE => 14928u32,
+            SCSS_VARIABLE => 14998u32,
+            SCSS_VARIABLE_DECLARATION => 15030u32,
+            SCSS_VARIABLE_MODIFIER => 15105u32,
+            SCSS_WARN_AT_RULE => 15144u32,
+            SCSS_WHILE_AT_RULE => 15194u32,
+            SCSS_WITH_CLAUSE => 15239u32,
+            TW_APPLY_AT_RULE => 15281u32,
+            TW_CONFIG_AT_RULE => 15333u32,
+            TW_CUSTOM_VARIANT_AT_RULE => 15383u32,
+            TW_CUSTOM_VARIANT_SHORTHAND => 15441u32,
+            TW_FUNCTIONAL_UTILITY_NAME => 15520u32,
+            TW_PLUGIN_AT_RULE => 15579u32,
+            TW_REFERENCE_AT_RULE => 15637u32,
+            TW_SLOT_AT_RULE => 15693u32,
+            TW_SOURCE_AT_RULE => 15734u32,
+            TW_SOURCE_INLINE => 15797u32,
+            TW_THEME_AT_RULE => 15862u32,
+            TW_THEME_PREFIX_OPTION => 15903u32,
+            TW_UTILITY_AT_RULE => 15970u32,
+            TW_VALUE_THEME_REFERENCE => 16012u32,
+            TW_VARIANT_AT_RULE => 16069u32,
+            CSS_BOGUS => 16111u32,
+            CSS_BOGUS_AT_RULE => 16121u32,
+            CSS_BOGUS_ATTR_NAME => 16137u32,
+            CSS_BOGUS_BLOCK => 16155u32,
+            CSS_BOGUS_CUSTOM_IDENTIFIER => 16170u32,
+            CSS_BOGUS_DECLARATION => 16196u32,
+            CSS_BOGUS_DOCUMENT_MATCHER => 16217u32,
+            CSS_BOGUS_FONT_FAMILY_NAME => 16242u32,
+            CSS_BOGUS_FONT_FEATURE_VALUES_ITEM => 16266u32,
+            CSS_BOGUS_FUNCTION_PARAMETER => 16297u32,
+            CSS_BOGUS_IF_BRANCH => 16324u32,
+            CSS_BOGUS_IF_TEST => 16342u32,
+            CSS_BOGUS_IF_TEST_BOOLEAN_EXPR => 16358u32,
+            CSS_BOGUS_KEYFRAMES_ITEM => 16385u32,
+            CSS_BOGUS_KEYFRAMES_NAME => 16408u32,
+            CSS_BOGUS_LAYER => 16431u32,
+            CSS_BOGUS_MEDIA_QUERY => 16446u32,
+            CSS_BOGUS_PAGE_SELECTOR_PSEUDO => 16466u32,
+            CSS_BOGUS_PARAMETER => 16494u32,
+            CSS_BOGUS_PROPERTY => 16513u32,
+            CSS_BOGUS_PROPERTY_VALUE => 16531u32,
+            CSS_BOGUS_PSEUDO_CLASS => 16554u32,
+            CSS_BOGUS_PSEUDO_ELEMENT => 16575u32,
+            CSS_BOGUS_RULE => 16598u32,
+            CSS_BOGUS_SCOPE_RANGE => 16612u32,
+            CSS_BOGUS_SELECTOR => 16632u32,
+            CSS_BOGUS_SUB_SELECTOR => 16650u32,
+            CSS_BOGUS_SUPPORTS_CONDITION => 16671u32,
+            CSS_BOGUS_SYNTAX => 16698u32,
+            CSS_BOGUS_SYNTAX_SINGLE_COMPONENT => 16714u32,
+            CSS_BOGUS_UNICODE_RANGE_VALUE => 16745u32,
+            CSS_BOGUS_URL_MODIFIER => 16772u32,
+            CSS_UNKNOWN_AT_RULE_COMPONENT_LIST => 16793u32,
+            CSS_VALUE_AT_RULE_GENERIC_VALUE => 16824u32,
+            CSS_ATTR_NAME_LIST => 16852u32,
+            CSS_BRACKETED_VALUE_LIST => 16869u32,
+            CSS_COMPONENT_VALUE_LIST => 16892u32,
+            CSS_COMPOSES_CLASS_LIST => 16915u32,
+            CSS_COMPOSES_PROPERTY_VALUE_LIST => 16937u32,
+            CSS_COMPOUND_SELECTOR_LIST => 16967u32,
+            CSS_CUSTOM_IDENTIFIER_COMMA_SEPARATED_LIST => 16992u32,
+            CSS_CUSTOM_IDENTIFIER_SPACE_SEPARATED_LIST => 17031u32,
+            CSS_CUSTOM_PROPERTY_COMPONENT_LIST => 17070u32,
+            CSS_DECLARATION_LIST => 17102u32,
+            CSS_DECLARATION_OR_AT_RULE_LIST => 17122u32,
+            CSS_DECLARATION_OR_RULE_LIST => 17150u32,
+            CSS_DOCUMENT_MATCHER_LIST => 17176u32,
+            CSS_FONT_FAMILY_NAME_LIST => 17200u32,
+            CSS_FONT_FEATURE_VALUES_ITEM_LIST => 17223u32,
+            CSS_FUNCTION_PARAMETER_LIST => 17253u32,
+            CSS_GENERIC_COMPONENT_VALUE_LIST => 17279u32,
+            CSS_IF_BRANCH_LIST => 17309u32,
+            CSS_KEYFRAMES_ITEM_LIST => 17326u32,
+            CSS_KEYFRAMES_SELECTOR_LIST => 17348u32,
+            CSS_LAYER_NAME_LIST => 17374u32,
+            CSS_LAYER_REFERENCE_LIST => 17392u32,
+            CSS_MEDIA_QUERY_LIST => 17415u32,
+            CSS_NESTED_SELECTOR_LIST => 17434u32,
+            CSS_PAGE_AT_RULE_ITEM_LIST => 17457u32,
+            CSS_PAGE_SELECTOR_LIST => 17480u32,
+            CSS_PAGE_SELECTOR_PSEUDO_LIST => 17501u32,
+            CSS_PARAMETER_LIST => 17528u32,
+            CSS_PSEUDO_ELEMENT_FUNCTION_PARAMETER_LIST => 17546u32,
+            CSS_PSEUDO_VALUE_LIST => 17585u32,
+            CSS_RELATIVE_SELECTOR_LIST => 17605u32,
+            CSS_ROOT_ITEM_LIST => 17630u32,
+            CSS_RULE_LIST => 17647u32,
+            CSS_SELECTOR_LIST => 17660u32,
+            CSS_SUB_SELECTOR_LIST => 17677u32,
+            CSS_SYNTAX_COMPONENT_LIST => 17697u32,
+            CSS_URL_MODIFIER_LIST => 17721u32,
+            CSS_VALUE_AT_RULE_IMPORT_SPECIFIER_LIST => 17741u32,
+            CSS_VALUE_AT_RULE_PROPERTY_LIST => 17776u32,
+            SCSS_EACH_BINDING_LIST => 17804u32,
+            SCSS_EACH_VALUE_LIST => 17825u32,
+            SCSS_EXPRESSION_ITEM_LIST => 17844u32,
+            SCSS_IMPORT_ITEM_LIST => 17868u32,
+            SCSS_INTERPOLATED_IDENTIFIER_PART_LIST => 17888u32,
+            SCSS_INTERPOLATED_NTH_VALUE_PART_LIST => 17924u32,
+            SCSS_INTERPOLATED_STRING_PART_LIST => 17958u32,
+            SCSS_INTERPOLATED_URL_VALUE_PART_LIST => 17990u32,
+            SCSS_INTERPOLATED_VALUE_PART_LIST => 18024u32,
+            SCSS_LIST_EXPRESSION_ELEMENT_LIST => 18055u32,
+            SCSS_MAP_EXPRESSION_PAIR_LIST => 18086u32,
+            SCSS_MODULE_CONFIGURATION_ITEM_LIST => 18113u32,
+            SCSS_MODULE_MEMBER_LIST => 18146u32,
+            SCSS_PARAMETER_ITEM_LIST => 18168u32,
+            SCSS_PARENT_SELECTOR_SUFFIX_PART_LIST => 18191u32,
+            SCSS_VARIABLE_MODIFIER_LIST => 18225u32,
+            TW_APPLY_CLASS_LIST => 18251u32,
+            TW_THEME_OPTION_LIST => 18269u32,
+            _ => u32::MAX,
+        }
+    }
+    fn with_depth<R>(raw_kind: usize, f: impl FnOnce(&std::cell::Cell<u8>) -> R) -> R {
+        thread_local! { static DEPTHS : [std :: cell :: Cell < u8 > ; SyntaxKind :: __LAST as usize] = const { [const { std :: cell :: Cell :: new (0) } ; SyntaxKind :: __LAST as usize] } ; }
+        DEPTHS.with(|depths| f(&depths[raw_kind]))
+    }
+    fn debug_unshaped(_: &SyntaxNode, _: &mut Formatter<'_>) -> std::fmt::Result {
+        unreachable!("every kind of node has a shape")
+    }
+}
+#[doc = r" Prints `node` the way the AST node of its kind is printed."]
+fn debug_syntax_node(node: &SyntaxNode, f: &mut Formatter<'_>) -> std::fmt::Result {
+    support::debug_any_node::<DebugShapes>(node, f)
 }

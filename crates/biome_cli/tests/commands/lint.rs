@@ -1,3 +1,4 @@
+use crate::TestArgs as Args;
 use crate::configs::{
     CONFIG_FILE_SIZE_LIMIT, CONFIG_LINTER_DISABLED, CONFIG_LINTER_DISABLED_JSONC,
     CONFIG_LINTER_DOWNGRADE_DIAGNOSTIC, CONFIG_LINTER_DOWNGRADE_DIAGNOSTIC_INFO,
@@ -13,7 +14,6 @@ use crate::{
 };
 use biome_console::{BufferConsole, LogLevel, MarkupBuf, markup};
 use biome_fs::{ErrorEntry, FileSystemExt, MemoryFileSystem, OsFileSystem, TemporaryFs};
-use bpaf::Args;
 use camino::{Utf8Path, Utf8PathBuf};
 use std::env::temp_dir;
 use std::fs::{File, create_dir, create_dir_all, remove_dir_all};
@@ -134,18 +134,19 @@ fn maximum_diagnostics() {
             .iter()
             .filter(|m| m.level == LogLevel::Error)
             .count(),
-        20_usize
+        // 20 diagnostics, the max-diagnostics warning, and the summary
+        22_usize
     );
 
     assert!(
         messages
             .iter()
-            .filter(|m| m.level == LogLevel::Log)
+            .filter(|m| m.level == LogLevel::Error)
             .any(|m| {
                 let content = format!("{:?}", m.content);
                 content.contains("The number of diagnostics exceeds the limit allowed")
                     && content.contains("Diagnostics not shown")
-                    && content.contains("28")
+                    && content.contains("29")
             })
     );
 
@@ -767,26 +768,28 @@ fn fs_error_dereferenced_symlink() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
 
-    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
-        .unwrap()
-        .join("lint_rome_test_broken_symlink");
-    let subdir_path = root_path.join("prefix");
+    let temp_path = Utf8PathBuf::from_path_buf(temp_dir()).unwrap();
+    let root_path = temp_path.join("lint_rome_test_broken_symlink");
+    let target_path = temp_path.join("lint_rome_test_broken_symlink_target");
 
     let _ = remove_dir_all(&root_path);
+    let _ = remove_dir_all(&target_path);
     create_dir(&root_path).unwrap();
-    create_dir(subdir_path).unwrap();
+    create_dir(&target_path).unwrap();
 
     #[cfg(target_family = "unix")]
     {
-        symlink(root_path.join("null"), root_path.join("broken_symlink")).unwrap();
+        symlink(target_path.join("null"), target_path.join("broken_symlink")).unwrap();
+        symlink(&target_path, root_path.join("linked")).unwrap();
     }
 
     #[cfg(target_os = "windows")]
     {
         check_windows_symlink!(symlink_file(
-            root_path.join("null"),
-            root_path.join("broken_symlink")
+            target_path.join("null"),
+            target_path.join("broken_symlink")
         ));
+        check_windows_symlink!(symlink_dir(&target_path, root_path.join("linked")));
     }
 
     let result = run_cli_with_dyn_fs(
@@ -796,8 +799,17 @@ fn fs_error_dereferenced_symlink() {
     );
 
     remove_dir_all(root_path).unwrap();
+    remove_dir_all(target_path).unwrap();
 
     assert!(result.is_err(), "run_cli returned {result:?}");
+    let emitted = console
+        .out_buffer
+        .iter()
+        .map(|message| markup_to_string(markup!({ &message.content })))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(emitted.contains("linked/broken_symlink"), "{emitted}");
+    assert!(!emitted.contains("broken_symlink_target"), "{emitted}");
 
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
@@ -1220,6 +1232,85 @@ fn include_files_in_symlinked_subdir() {
     ));
 }
 
+// The temporary directory on Windows is often spelled differently from its canonical path, for
+// example with a short 8.3 name. Every path below it is then an alias, so the direct path doesn't
+// take precedence and the snapshot would differ.
+#[cfg(target_family = "unix")]
+#[test]
+fn reports_file_reached_directly_and_through_symlinked_directory_once() {
+    let mut fs = TemporaryFs::new("reports_file_reached_directly_and_through_symlink_once");
+    let mut console = BufferConsole::default();
+    fs.create_file("biome.json", "{}");
+    fs.create_file("src/file.js", APPLY_SUGGESTED_BEFORE);
+    symlink(
+        fs.working_directory.join("src"),
+        fs.working_directory.join("linked"),
+    )
+    .unwrap();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["lint", fs.working_directory.as_str()].as_slice()),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "reports_file_reached_directly_and_through_symlinked_directory_once",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn processes_extensionless_file_symlink_using_logical_path() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join("processes_extensionless_file_symlink_using_logical_path");
+    let project_path = root_path.join("project");
+    let shared_path = root_path.join("shared");
+    let _ = remove_dir_all(&root_path);
+    create_dir_all(&project_path).unwrap();
+    create_dir_all(&shared_path).unwrap();
+
+    let target_path = shared_path.join("file.js");
+    File::create(&target_path)
+        .unwrap()
+        .write_all(NO_DEBUGGER.as_bytes())
+        .unwrap();
+    let symlink_path = project_path.join("script");
+
+    #[cfg(target_family = "unix")]
+    {
+        symlink(&target_path, &symlink_path).unwrap();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        check_windows_symlink!(symlink_file(&target_path, &symlink_path));
+    }
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(["lint", symlink_path.as_ref()].as_slice()),
+    );
+
+    remove_dir_all(root_path).unwrap();
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "processes_extensionless_file_symlink_using_logical_path",
+        fs,
+        console,
+        result,
+    ));
+}
+
 #[test]
 fn ignore_file_in_subdir_in_symlinked_dir() {
     let fs = MemoryFileSystem::default();
@@ -1264,7 +1355,7 @@ fn ignore_file_in_subdir_in_symlinked_dir() {
     let result = run_cli_with_dyn_fs(
         Box::new(OsFileSystem::new(subroot_path.clone())),
         &mut console,
-        Args::from(["lint", root_path.as_ref()].as_slice()),
+        Args::from(["lint", subroot_path.as_ref()].as_slice()),
     );
 
     remove_dir_all(root_path).unwrap();
@@ -1863,7 +1954,7 @@ fn should_apply_correct_file_source() {
         r#"{
     	"linter": {
     		"rules": {
-    			"recommended": true,
+    			"preset": "recommended",
     			"correctness": {
     				"noUndeclaredVariables": "error"
     			}
@@ -1965,7 +2056,7 @@ fn should_not_disable_recommended_rules_for_a_group() {
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "complexity": {
         "noUselessSwitchCase": "off"
       }
@@ -2139,7 +2230,7 @@ fn should_pass_if_there_are_only_warnings() {
 {
   "linter": {
     "rules": {
-        "recommended": true,
+        "preset": "recommended",
         "suspicious": {
             "noClassAssign": "warn"
         }
@@ -2188,7 +2279,7 @@ fn does_error_with_only_warnings() {
 {
   "linter": {
     "rules": {
-        "recommended": true,
+        "preset": "recommended",
         "suspicious": {
             "noClassAssign": "warn"
         }
@@ -4388,7 +4479,7 @@ fn should_not_choke_on_recursive_function_call() {
         r#"{
     "linter": {
         "rules": {
-            "recommended": true,
+            "preset": "recommended",
         },
         "domains": {
             "next": "all",
@@ -4582,6 +4673,123 @@ fn only_per_plugin_selector_is_rejected() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "only_per_plugin_selector_is_rejected",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn missing_plugins_report_their_paths() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        Utf8PathBuf::from("biome.json"),
+        br#"{
+    "plugins": ["missingOne.grit", "missingTwo.grit"]
+}
+"#,
+    );
+
+    let file_path = "file.js";
+
+    fs.insert(file_path.into(), b"debugger\n");
+
+    let (fs, result) =
+        run_cli_with_server_workspace(fs, &mut console, Args::from(["lint", file_path].as_slice()));
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "missing_plugins_report_their_paths",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn lint_invalid_plugin_manifest() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    let file_path = "biome-manifest.json";
+    fs.insert(file_path.into(), b"{}");
+
+    let (fs, result) =
+        run_cli_with_server_workspace(fs, &mut console, Args::from(["lint", file_path].as_slice()));
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "lint_invalid_plugin_manifest",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn lint_plugin_manifest_rejects_empty_rules() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    let file_path = "biome-manifest.json";
+    fs.insert(
+        file_path.into(),
+        br#"{ "version": 1, "plugins": { "rules": [], "presets": { "recommended": ["one"] } } }"#,
+    );
+
+    let (fs, result) =
+        run_cli_with_server_workspace(fs, &mut console, Args::from(["lint", file_path].as_slice()));
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "lint_plugin_manifest_rejects_empty_rules",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn lint_package_plugin_with_distinct_includes() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        "biome.json".into(),
+        br#"{
+    "plugins": [{ "path": "plugin/noAssign", "includes": ["**/src/**"] }],
+    "overrides": [{
+        "includes": ["tests/**"],
+        "plugins": [{ "path": "plugin/noAssign", "includes": ["**/tests/**"] }]
+    }]
+}"#,
+    );
+    fs.insert(
+        "node_modules/plugin/package.json".into(),
+        br#"{ "name": "plugin" }"#,
+    );
+    fs.insert(
+        "node_modules/plugin/biome-manifest.json".into(),
+        br#"{ "version": 1, "plugins": { "rules": [{ "noAssign": "rules/noAssign.grit" }], "presets": { "recommended": ["noAssign"] } } }"#,
+    );
+    fs.insert(
+        "node_modules/plugin/rules/noAssign.grit".into(),
+        br#"`Object.assign($args)` where {
+    register_diagnostic(span = $args, message = "Do not use Object.assign")
+}"#,
+    );
+    fs.insert("src/a.ts".into(), b"Object.assign({});");
+    fs.insert("tests/a.ts".into(), b"Object.assign({});");
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["lint", "src/a.ts", "tests/a.ts"].as_slice()),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "lint_package_plugin_with_distinct_includes",
         fs,
         console,
         result,

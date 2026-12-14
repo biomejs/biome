@@ -2,7 +2,7 @@ mod url;
 
 use super::{CssStringQuote, source_cursor::SourceCursor};
 use biome_css_syntax::{TextRange, TextSize, is_css_newline_byte, is_css_whitespace_byte};
-use biome_unicode_table::{Dispatch::*, is_css_non_ascii, lookup_byte};
+use biome_unicode_table::{Dispatch::*, html_quote_reference, is_css_non_ascii, lookup_byte};
 use std::char::REPLACEMENT_CHARACTER;
 
 /// Result of scanning a string body from the current lexer position.
@@ -20,8 +20,9 @@ pub(crate) struct StringBodyScan {
 pub(crate) enum StringBodyScanStop {
     /// An unescaped `#{` starts an interpolation part.
     Interpolation { position: usize },
-    /// The matching quote closes the outer string.
-    ClosingQuote { position: usize },
+    /// The matching quote closes the outer string. The quote is longer than one
+    /// byte when it is an HTML character reference, such as `&quot;`.
+    ClosingQuote { position: usize, len: usize },
     /// A newline terminates the string as malformed input.
     Newline { position: usize, len: usize },
     /// The file ended before a closing quote was found.
@@ -45,6 +46,8 @@ pub(crate) struct CssScanCursor<'src> {
     cursor: SourceCursor<'src>,
     is_scss: bool,
     line_comments_enabled: bool,
+    html_quote_references: bool,
+    metavariables: &'src [TextRange],
 }
 
 /// Result metadata from scanning one identifier sequence with the shared
@@ -77,7 +80,58 @@ impl<'src> CssScanCursor<'src> {
             cursor,
             is_scss,
             line_comments_enabled,
+            html_quote_references: false,
+            metavariables: &[],
         }
+    }
+
+    /// Treats HTML character references for quotes, such as `&quot;`, as string
+    /// quotes. The source of an HTML `style` attribute is lexed without decoding
+    /// its character references first.
+    pub(crate) const fn with_html_quote_references(self, enabled: bool) -> Self {
+        Self {
+            html_quote_references: enabled,
+            ..self
+        }
+    }
+
+    /// Returns the length and the quote byte of the HTML character reference
+    /// for a quote at the current position, if HTML quote references are
+    /// enabled.
+    pub(crate) fn html_quote_reference(&self) -> Option<(usize, u8)> {
+        if !self.html_quote_references {
+            return None;
+        }
+
+        html_quote_reference(&self.cursor.source().as_bytes()[self.position()..])
+    }
+
+    /// Skips the given source ranges of Grit metavariables when scanning
+    /// strings, comments, and raw URLs.
+    pub(crate) const fn with_metavariables(self, metavariables: &'src [TextRange]) -> Self {
+        Self {
+            metavariables,
+            ..self
+        }
+    }
+
+    /// Skips the Grit metavariable that starts at the current position, if any.
+    ///
+    /// ```css
+    /// content: "${'"'}";
+    /// ```
+    fn skip_metavariable(&mut self) -> bool {
+        let position = TextSize::from(self.position() as u32);
+        let Ok(index) = self
+            .metavariables
+            .binary_search_by_key(&position, |range| range.start())
+        else {
+            return false;
+        };
+
+        let end = usize::from(self.metavariables[index].end());
+        self.advance(end - self.position());
+        true
     }
 
     /// Returns the current absolute byte position.
@@ -169,6 +223,20 @@ impl<'src> CssScanCursor<'src> {
         decode_escaped_code_point(hex)
     }
 
+    /// Returns whether the character is a non-ASCII identifier character in
+    /// the current language mode. Sass accepts every character at or above
+    /// U+0080; CSS uses its non-ASCII identifier predicate.
+    ///
+    /// See [Sass character classification](https://github.com/sass/dart-sass/blob/1.105.1/lib/src/util/character.dart).
+    #[inline]
+    fn is_non_ascii_ident_character(&self, character: char) -> bool {
+        if self.is_scss {
+            character >= '\u{0080}'
+        } else {
+            is_css_non_ascii(character)
+        }
+    }
+
     /// Returns true when `position + offset` can start a CSS identifier.
     pub(crate) fn is_ident_start_at(self, offset: usize) -> bool {
         let Some(current) = self.byte_at(offset) else {
@@ -189,20 +257,22 @@ impl<'src> CssScanCursor<'src> {
 
                         match lookup_byte(next) {
                             IDT | MIN | DIG | ZER => true,
-                            UNI => is_css_non_ascii(self.char_at_boundary(offset + 2)),
+                            UNI => {
+                                self.is_non_ascii_ident_character(self.char_at_boundary(offset + 2))
+                            }
                             BSL => self.is_valid_escape_at(offset + 3),
                             MUL => true,
                             _ => false,
                         }
                     }
                     IDT => true,
-                    UNI => is_css_non_ascii(self.char_at_boundary(offset + 1)),
+                    UNI => self.is_non_ascii_ident_character(self.char_at_boundary(offset + 1)),
                     BSL => self.is_valid_escape_at(offset + 2),
                     _ => false,
                 }
             }
             IDT => true,
-            UNI => is_css_non_ascii(self.char_at_boundary(offset)),
+            UNI => self.is_non_ascii_ident_character(self.char_at_boundary(offset)),
             BSL => self.is_valid_escape_at(offset + 1),
             _ => false,
         }
@@ -228,7 +298,7 @@ impl<'src> CssScanCursor<'src> {
             }
             UNI => {
                 let chr = self.current_char_at_boundary();
-                if is_css_non_ascii(chr) {
+                if self.is_non_ascii_ident_character(chr) {
                     self.advance(chr.len_utf8());
                     Some(chr)
                 } else {
@@ -379,6 +449,7 @@ impl<'src> CssScanCursor<'src> {
                     self.advance(1);
                     return;
                 }
+                b'$' if self.skip_metavariable() => {}
                 _ => self.advance_byte_or_char(current),
             }
         }
@@ -405,6 +476,7 @@ impl<'src> CssScanCursor<'src> {
                         return;
                     }
                 }
+                b'$' if self.skip_metavariable() => {}
                 _ => self.advance_byte_or_char(current),
             }
         }
@@ -419,6 +491,7 @@ impl<'src> CssScanCursor<'src> {
         while let Some(current) = self.current_byte() {
             match current {
                 b'\n' | b'\r' => return true,
+                b'$' if self.skip_metavariable() => {}
                 _ => self.advance_byte_or_char(current),
             }
         }
@@ -717,8 +790,8 @@ impl<'src> CssScanCursor<'src> {
                         return false;
                     }
                 }
-                StringBodyScanStop::ClosingQuote { position } => {
-                    self.cursor.set_position(position + 1);
+                StringBodyScanStop::ClosingQuote { position, len } => {
+                    self.cursor.set_position(position + len);
                     self.skip_scss_expression_trivia();
                     return self.current_byte() == Some(b'+');
                 }
@@ -769,7 +842,17 @@ impl<'src> ScssStringScanner<'src> {
 
             if byte == quote_byte {
                 return StringBodyScan {
-                    stop: StringBodyScanStop::ClosingQuote { position },
+                    stop: StringBodyScanStop::ClosingQuote { position, len: 1 },
+                    invalid_escape_ranges,
+                };
+            }
+
+            if byte == b'&'
+                && let Some((len, reference_quote)) = self.cursor.html_quote_reference()
+                && reference_quote == quote_byte
+            {
+                return StringBodyScan {
+                    stop: StringBodyScanStop::ClosingQuote { position, len },
                     invalid_escape_ranges,
                 };
             }
@@ -779,6 +862,10 @@ impl<'src> ScssStringScanner<'src> {
                     stop: StringBodyScanStop::Interpolation { position },
                     invalid_escape_ranges,
                 };
+            }
+
+            if byte == b'$' && self.cursor.skip_metavariable() {
+                continue;
             }
 
             match lookup_byte(byte) {

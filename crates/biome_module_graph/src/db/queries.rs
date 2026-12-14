@@ -9,6 +9,7 @@
 //! whose behavior they implement.
 
 mod css;
+mod dependencies;
 mod js_scc;
 mod type_inference;
 
@@ -18,35 +19,59 @@ use biome_jsdoc_comment::JsdocComment;
 
 pub use crate::db::type_inference::InferredModuleTypes;
 pub use css::*;
+pub use dependencies::module_dependencies;
+pub(crate) use dependencies::{
+    css_dependencies, html_dependencies, js_dependencies, module_importers,
+};
 pub use js_scc::*;
 pub use type_inference::*;
 
 // #region EXPORTED TRACKED QUERIES
 
 /// Finds the exported symbol with the given name, following re-exports.
+///
+/// Returns [JsExportedSymbolLookup::Unknown] instead of
+/// [JsExportedSymbolLookup::Missing] when a re-export leads to a module whose
+/// exports aren't tracked: a path that can't be resolved or isn't in the
+/// database, a module that isn't JavaScript, such as a JSON file, or a module
+/// without any `export` statements, such as a CommonJS module.
+///
+/// `export * from` statements don't forward the `default` export.
 #[salsa::tracked]
 pub fn find_js_exported_symbol<'db>(
     db: &'db dyn ModuleDb,
     symbol: SymbolFromModuleInfo<'db>,
 ) -> JsExportedSymbolLookup {
     let mut seen_paths = std::collections::BTreeSet::new();
+    let start = symbol;
     let mut stack = vec![symbol];
     let mut saw_unresolved_target = false;
 
     while let Some(symbol) = stack.pop() {
-        let ModuleInfoKind::Js(module) = symbol.module(db).kind(db) else {
+        let owning_module = *symbol.module(db);
+        let ModuleInfoKind::Js(module) = owning_module.kind(db) else {
+            saw_unresolved_target |= symbol != start;
             continue;
         };
+        if symbol != start && module.exports.is_empty() && module.blanket_reexports.is_empty() {
+            saw_unresolved_target = true;
+            continue;
+        }
         match &module.exports.get(symbol.name(db).as_str()) {
             Some(JsExport::Own(own_export) | JsExport::OwnType(own_export)) => {
-                return JsExportedSymbolLookup::Found(own_export.clone());
+                return JsExportedSymbolLookup::Found(own_export.clone(), owning_module);
             }
             Some(JsExport::Reexport(reexport) | JsExport::ReexportType(reexport)) => {
                 match &reexport.import.symbol {
                     ImportSymbol::All => break,
                     ImportSymbol::Named(source_name) => {
                         let lookup = source_name.text().to_string();
-                        match reexport.import.resolved_path.as_deref() {
+                        match reexport
+                            .import
+                            .resolve_js(db, owning_module)
+                            .path()
+                            .as_deref()
+                        {
                             Ok(path) if seen_paths.insert(path.to_path_buf()) => {
                                 if let Some(module) = db.module_for_path(path) {
                                     stack.push(SymbolFromModuleInfo::new(
@@ -54,6 +79,8 @@ pub fn find_js_exported_symbol<'db>(
                                         lookup.clone(),
                                         module,
                                     ));
+                                } else {
+                                    saw_unresolved_target = true;
                                 }
                             }
                             Ok(_) => break,
@@ -64,23 +91,43 @@ pub fn find_js_exported_symbol<'db>(
                         }
                     }
                     ImportSymbol::Default => {
-                        if let Ok(path) = reexport.import.resolved_path.as_deref()
+                        if let Ok(path) = reexport
+                            .import
+                            .resolve_js(db, owning_module)
+                            .path()
+                            .as_deref()
                             && seen_paths.insert(path.to_path_buf())
-                            && let Some(module) = db.module_for_path(path)
                         {
-                            stack.push(SymbolFromModuleInfo::new(db, symbol.name(db), module));
+                            if let Some(module) = db.module_for_path(path) {
+                                stack.push(SymbolFromModuleInfo::new(db, symbol.name(db), module));
+                            } else {
+                                saw_unresolved_target = true;
+                            }
                         }
                     }
                 }
             }
+            // `export * from "..."` never re-exports the default export.
+            None if symbol.name(db) == "default" => {}
             None => {
                 for reexport in module.blanket_reexports.iter() {
-                    match reexport.import.resolved_path.as_deref() {
+                    match reexport
+                        .import
+                        .resolve_js(db, owning_module)
+                        .path()
+                        .as_deref()
+                    {
                         Ok(path) => {
-                            if seen_paths.insert(path.to_path_buf())
-                                && let Some(module) = db.module_for_path(path)
-                            {
-                                stack.push(SymbolFromModuleInfo::new(db, symbol.name(db), module));
+                            if seen_paths.insert(path.to_path_buf()) {
+                                if let Some(module) = db.module_for_path(path) {
+                                    stack.push(SymbolFromModuleInfo::new(
+                                        db,
+                                        symbol.name(db),
+                                        module,
+                                    ));
+                                } else {
+                                    saw_unresolved_target = true;
+                                }
                             }
                         }
                         Err(_) => saw_unresolved_target = true,
@@ -98,7 +145,7 @@ pub fn find_js_exported_symbol<'db>(
 }
 
 /// Finds JSDoc for an exported symbol by `name`, following re-exports through the db.
-#[salsa::tracked(returns(ref))]
+#[salsa::tracked]
 pub fn find_jsdoc_for_exported_symbol<'db>(
     db: &'db dyn ModuleDb,
     symbol: SymbolFromModuleInfo<'db>,
@@ -107,7 +154,8 @@ pub fn find_jsdoc_for_exported_symbol<'db>(
     let mut stack = vec![symbol];
 
     while let Some(symbol) = stack.pop() {
-        let ModuleInfoKind::Js(module) = symbol.module(db).kind(db) else {
+        let owning_module = *symbol.module(db);
+        let ModuleInfoKind::Js(module) = owning_module.kind(db) else {
             continue;
         };
         match &module.exports.get(symbol.name(db).as_str()) {
@@ -128,7 +176,12 @@ pub fn find_jsdoc_for_exported_symbol<'db>(
                     ImportSymbol::All => break,
                     ImportSymbol::Named(source_name) => {
                         let lookup = source_name.text().to_string();
-                        match reexport.import.resolved_path.as_deref() {
+                        match reexport
+                            .import
+                            .resolve_js(db, owning_module)
+                            .path()
+                            .as_deref()
+                        {
                             Ok(path) if seen_paths.insert(path.to_path_buf()) => {
                                 if let Some(module) = db.module_for_path(path) {
                                     stack.push(SymbolFromModuleInfo::new(
@@ -142,7 +195,11 @@ pub fn find_jsdoc_for_exported_symbol<'db>(
                         }
                     }
                     ImportSymbol::Default => {
-                        if let Ok(path) = reexport.import.resolved_path.as_deref()
+                        if let Ok(path) = reexport
+                            .import
+                            .resolve_js(db, owning_module)
+                            .path()
+                            .as_deref()
                             && let Some(module) = db.module_for_path(path)
                         {
                             stack.push(SymbolFromModuleInfo::new(db, symbol.name(db), module));
@@ -152,7 +209,11 @@ pub fn find_jsdoc_for_exported_symbol<'db>(
             }
             None => {
                 for reexport in module.blanket_reexports.iter() {
-                    if let Ok(path) = reexport.import.resolved_path.as_deref()
+                    if let Ok(path) = reexport
+                        .import
+                        .resolve_js(db, owning_module)
+                        .path()
+                        .as_deref()
                         && seen_paths.insert(path.to_path_buf())
                         && let Some(module) = db.module_for_path(path)
                     {
@@ -180,7 +241,6 @@ pub struct SymbolFromModuleInfo {
     #[returns(clone)]
     pub(crate) name: String,
 
-    #[returns(ref)]
     pub(crate) module: ModuleInfo,
 }
 

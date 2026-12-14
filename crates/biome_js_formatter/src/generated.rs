@@ -4728,6 +4728,38 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSuperExpression {
         )
     }
 }
+impl FormatRule<biome_js_syntax::JsSvelteAwaitBindingRoot>
+    for crate::js::auxiliary::svelte_await_binding_root::FormatJsSvelteAwaitBindingRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsSvelteAwaitBindingRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsSvelteAwaitBindingRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsSvelteAwaitBindingRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsSvelteAwaitBindingRoot,
+        crate::js::auxiliary::svelte_await_binding_root::FormatJsSvelteAwaitBindingRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: js :: auxiliary :: svelte_await_binding_root :: FormatJsSvelteAwaitBindingRoot :: default ())
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteAwaitBindingRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsSvelteAwaitBindingRoot,
+        crate::js::auxiliary::svelte_await_binding_root::FormatJsSvelteAwaitBindingRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: js :: auxiliary :: svelte_await_binding_root :: FormatJsSvelteAwaitBindingRoot :: default ())
+    }
+}
 impl FormatRule<biome_js_syntax::JsSvelteDeclarationRoot>
     for crate::js::auxiliary::svelte_declaration_root::FormatJsSvelteDeclarationRoot
 {
@@ -4763,6 +4795,162 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteDeclarationRoot {
         FormatOwnedWithRule::new(
             self,
             crate::js::auxiliary::svelte_declaration_root::FormatJsSvelteDeclarationRoot::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsSvelteEachBindingRoot>
+    for crate::js::auxiliary::svelte_each_binding_root::FormatJsSvelteEachBindingRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsSvelteEachBindingRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsSvelteEachBindingRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachBindingRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsSvelteEachBindingRoot,
+        crate::js::auxiliary::svelte_each_binding_root::FormatJsSvelteEachBindingRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_binding_root::FormatJsSvelteEachBindingRoot::default(
+            ),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachBindingRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsSvelteEachBindingRoot,
+        crate::js::auxiliary::svelte_each_binding_root::FormatJsSvelteEachBindingRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_binding_root::FormatJsSvelteEachBindingRoot::default(
+            ),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsSvelteEachIndex>
+    for crate::js::auxiliary::svelte_each_index::FormatJsSvelteEachIndex
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsSvelteEachIndex,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsSvelteEachIndex>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachIndex {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsSvelteEachIndex,
+        crate::js::auxiliary::svelte_each_index::FormatJsSvelteEachIndex,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_index::FormatJsSvelteEachIndex::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachIndex {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsSvelteEachIndex,
+        crate::js::auxiliary::svelte_each_index::FormatJsSvelteEachIndex,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_index::FormatJsSvelteEachIndex::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsSvelteEachKey>
+    for crate::js::auxiliary::svelte_each_key::FormatJsSvelteEachKey
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsSvelteEachKey,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsSvelteEachKey>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachKey {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsSvelteEachKey,
+        crate::js::auxiliary::svelte_each_key::FormatJsSvelteEachKey,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_key::FormatJsSvelteEachKey::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteEachKey {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsSvelteEachKey,
+        crate::js::auxiliary::svelte_each_key::FormatJsSvelteEachKey,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_each_key::FormatJsSvelteEachKey::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsSvelteLegacyConstRoot>
+    for crate::js::auxiliary::svelte_legacy_const_root::FormatJsSvelteLegacyConstRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsSvelteLegacyConstRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsSvelteLegacyConstRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsSvelteLegacyConstRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsSvelteLegacyConstRoot,
+        crate::js::auxiliary::svelte_legacy_const_root::FormatJsSvelteLegacyConstRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_legacy_const_root::FormatJsSvelteLegacyConstRoot::default(
+            ),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsSvelteLegacyConstRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsSvelteLegacyConstRoot,
+        crate::js::auxiliary::svelte_legacy_const_root::FormatJsSvelteLegacyConstRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::svelte_legacy_const_root::FormatJsSvelteLegacyConstRoot::default(
+            ),
         )
     }
 }
@@ -5285,6 +5473,82 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::JsVariableStatement {
         FormatOwnedWithRule::new(
             self,
             crate::js::statements::variable_statement::FormatJsVariableStatement::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsVueGenericRoot>
+    for crate::js::auxiliary::vue_generic_root::FormatJsVueGenericRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsVueGenericRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsVueGenericRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsVueGenericRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsVueGenericRoot,
+        crate::js::auxiliary::vue_generic_root::FormatJsVueGenericRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::vue_generic_root::FormatJsVueGenericRoot::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsVueGenericRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsVueGenericRoot,
+        crate::js::auxiliary::vue_generic_root::FormatJsVueGenericRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::vue_generic_root::FormatJsVueGenericRoot::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsVueSlotPropsRoot>
+    for crate::js::auxiliary::vue_slot_props_root::FormatJsVueSlotPropsRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsVueSlotPropsRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsVueSlotPropsRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsVueSlotPropsRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsVueSlotPropsRoot,
+        crate::js::auxiliary::vue_slot_props_root::FormatJsVueSlotPropsRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::auxiliary::vue_slot_props_root::FormatJsVueSlotPropsRoot::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsVueSlotPropsRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsVueSlotPropsRoot,
+        crate::js::auxiliary::vue_slot_props_root::FormatJsVueSlotPropsRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::auxiliary::vue_slot_props_root::FormatJsVueSlotPropsRoot::default(),
         )
     }
 }
@@ -5990,6 +6254,44 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::JsxShorthandAttribute {
         FormatOwnedWithRule::new(
             self,
             crate::jsx::attribute::shorthand_attribute::FormatJsxShorthandAttribute::default(),
+        )
+    }
+}
+impl FormatRule<biome_js_syntax::JsxSingleTagRoot>
+    for crate::jsx::auxiliary::single_tag_root::FormatJsxSingleTagRoot
+{
+    type Context = JsFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_js_syntax::JsxSingleTagRoot,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_js_syntax::JsxSingleTagRoot>::fmt(self, node, f)
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::JsxSingleTagRoot {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::JsxSingleTagRoot,
+        crate::jsx::auxiliary::single_tag_root::FormatJsxSingleTagRoot,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::jsx::auxiliary::single_tag_root::FormatJsxSingleTagRoot::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::JsxSingleTagRoot {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::JsxSingleTagRoot,
+        crate::jsx::auxiliary::single_tag_root::FormatJsxSingleTagRoot,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::jsx::auxiliary::single_tag_root::FormatJsxSingleTagRoot::default(),
         )
     }
 }
@@ -12537,6 +12839,52 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsSvelteDeclaration {
         )
     }
 }
+impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsSvelteLegacyConstDeclarator {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::AnyJsSvelteLegacyConstDeclarator,
+        crate::js::any::svelte_legacy_const_declarator::FormatAnyJsSvelteLegacyConstDeclarator,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: js :: any :: svelte_legacy_const_declarator :: FormatAnyJsSvelteLegacyConstDeclarator :: default ())
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsSvelteLegacyConstDeclarator {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::AnyJsSvelteLegacyConstDeclarator,
+        crate::js::any::svelte_legacy_const_declarator::FormatAnyJsSvelteLegacyConstDeclarator,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: js :: any :: svelte_legacy_const_declarator :: FormatAnyJsSvelteLegacyConstDeclarator :: default ())
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsSvelteSnippetParameters {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::AnyJsSvelteSnippetParameters,
+        crate::js::any::svelte_snippet_parameters::FormatAnyJsSvelteSnippetParameters,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::js::any::svelte_snippet_parameters::FormatAnyJsSvelteSnippetParameters::default(
+            ),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsSvelteSnippetParameters {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::AnyJsSvelteSnippetParameters,
+        crate::js::any::svelte_snippet_parameters::FormatAnyJsSvelteSnippetParameters,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::js::any::svelte_snippet_parameters::FormatAnyJsSvelteSnippetParameters::default(
+            ),
+        )
+    }
+}
 impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsSwitchClause {
     type Format<'a> = FormatRefWithRule<
         'a,
@@ -12585,6 +12933,25 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsTemplateElement {
             self,
             crate::js::any::template_element::FormatAnyJsTemplateElement::default(),
         )
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsVueGenericTypeParameters {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::AnyJsVueGenericTypeParameters,
+        crate::js::any::vue_generic_type_parameters::FormatAnyJsVueGenericTypeParameters,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: js :: any :: vue_generic_type_parameters :: FormatAnyJsVueGenericTypeParameters :: default ())
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsVueGenericTypeParameters {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::AnyJsVueGenericTypeParameters,
+        crate::js::any::vue_generic_type_parameters::FormatAnyJsVueGenericTypeParameters,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: js :: any :: vue_generic_type_parameters :: FormatAnyJsVueGenericTypeParameters :: default ())
     }
 }
 impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsxAttribute {
@@ -12742,6 +13109,31 @@ impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsxObjectName {
         FormatOwnedWithRule::new(
             self,
             crate::jsx::any::object_name::FormatAnyJsxObjectName::default(),
+        )
+    }
+}
+impl AsFormat<JsFormatContext> for biome_js_syntax::AnyJsxSingleTag {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_js_syntax::AnyJsxSingleTag,
+        crate::jsx::any::single_tag::FormatAnyJsxSingleTag,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::jsx::any::single_tag::FormatAnyJsxSingleTag::default(),
+        )
+    }
+}
+impl IntoFormat<JsFormatContext> for biome_js_syntax::AnyJsxSingleTag {
+    type Format = FormatOwnedWithRule<
+        biome_js_syntax::AnyJsxSingleTag,
+        crate::jsx::any::single_tag::FormatAnyJsxSingleTag,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::jsx::any::single_tag::FormatAnyJsxSingleTag::default(),
         )
     }
 }

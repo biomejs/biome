@@ -184,10 +184,10 @@ pub(crate) mod trivia;
 mod verbatim;
 
 use biome_formatter::format_element::tag::Label;
-use biome_formatter::prelude::Tag::{EndEmbedded, StartEmbedded};
-use biome_formatter::prelude::*;
+use biome_formatter::rowan::Printed;
+use biome_formatter::rowan::prelude::*;
 use biome_formatter::trivia::{FormatToken, format_skipped_token_trivia};
-use biome_formatter::{Buffer, FormatOwnedWithRule, FormatRefWithRule, Formatted, Printed};
+use biome_formatter::{Buffer, FormatOwnedWithRule, FormatRefWithRule, Formatted};
 use biome_formatter::{
     CstFormatContext, Format, FormatLanguage, TransformSourceMap, comments::Comments, write,
 };
@@ -388,17 +388,9 @@ where
         }
 
         if let Some(range) = self.embedded_node_range(node, f) {
-            // Tokens that belong to embedded nodes are formatted later on,
-            // so we track them, even though they aren't formatted now during this pass.
-            let state = f.state_mut();
-            for token in node.syntax().tokens() {
-                state.track_token(&token);
-            }
-
-            f.write_elements(vec![
-                FormatElement::Tag(StartEmbedded(range)),
-                FormatElement::Tag(EndEmbedded),
-            ])?;
+            let content = format_with(|f| self.fmt_fields(node, f));
+            let embedded = FormatEmbedded::new(range, &content, f)?;
+            embedded.fmt(f)?;
         } else {
             self.fmt_fields(node, f)?;
         }
@@ -552,7 +544,7 @@ impl FormatLanguage for JsFormatLanguage {
         &self,
         root: &SyntaxNode<Self::SyntaxLanguage>,
     ) -> Option<(SyntaxNode<Self::SyntaxLanguage>, TransformSourceMap)> {
-        Some(transform(root.clone()))
+        transform(root)
     }
 
     fn is_range_formatting_node(&self, node: &JsSyntaxNode) -> bool {
@@ -614,10 +606,10 @@ pub fn format_range(
 /// It returns a [Formatted] result, which the user can use to override a file.
 ///
 /// `embedded_node_ranges` contains the ranges of template chunks that were
-/// parsed as embedded languages. Their content isn't formatted; instead, the
-/// formatter emits `StartEmbedded`/`EndEmbedded` tags that the caller must
-/// resolve via [Formatted::format_embedded]. Pass an empty [Vec] when
-/// embedded snippets aren't formatted separately.
+/// parsed as embedded languages. The formatter writes these templates as
+/// embedded elements, whose content the caller can replace with the output of
+/// the embedded language's formatter via [Formatted::format_embedded]. Pass an
+/// empty [Vec] when embedded snippets aren't formatted separately.
 pub fn format_node(
     options: JsFormatOptions,
     root: &JsSyntaxNode,

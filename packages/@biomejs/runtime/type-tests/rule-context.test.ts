@@ -37,9 +37,13 @@ defineRule({
 				embedding.embeddingKind satisfies
 					| "source"
 					| "expression"
+					| "textInterpolation"
 					| "snippetSignature"
 					| "legacyConst"
 					| "declaration";
+				break;
+			case "mdx":
+				embedding.embeddingKind satisfies "esm" | "expression" | "tag";
 				break;
 			case "none":
 				break;

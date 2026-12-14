@@ -1,5 +1,5 @@
 use crate::lexer::{HtmlLexer, HtmlLexerOptions};
-use biome_html_syntax::HtmlSyntaxKind::{AS_KW, CATCH_KW, EOF, THEN_KW};
+use biome_html_syntax::HtmlSyntaxKind::EOF;
 use biome_html_syntax::{HtmlSyntaxKind, TextRange};
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_parser::lexer::{BufferedLexer, LexContext};
@@ -46,6 +46,9 @@ pub(crate) enum HtmlLexContext {
     /// Lexes the iterable expression after a Vue `v-for` `in` or `of` operator.
     /// The stored syntax kind is the quote that terminates the attribute value.
     VueVForExpression(HtmlSyntaxKind),
+    /// Lexes the default value of a Vue `v-for` binding, after its `=`.
+    /// The stored syntax kind is the quote that terminates the attribute value.
+    VueVForDefault(HtmlSyntaxKind),
     /// When the parser encounters a `=` token (the beginning of the attribute initializer clause), it switches to this context.
     ///
     /// This is because attribute values can start and end with a `"` or `'` character, or be unquoted, and the lexer needs to know to start lexing a string literal.
@@ -66,7 +69,7 @@ pub(crate) enum HtmlLexContext {
     /// Outside of this context, the lexer doesn't yield any particular keywords.
     Svelte,
 
-    /// The binding properties in Svelte are special and require a special lexing. They accept everything until `=` is found.
+    /// The binding properties in Svelte are special and require a special lexing. They accept everything until whitespace, `=`, `>`, `/`, or `|` is found.
     SvelteBindingLiteral,
 
     /// Lex tokens inside text expressions. In the following examples, `foo` is the text expression:
@@ -79,6 +82,13 @@ pub(crate) enum HtmlLexContext {
     ///
     /// When the parser has encounters the sequence `<!DOCTYPE`, it switches to this context. It will remain in this context until the next `>` token is encountered.
     Doctype,
+    /// Lexes the target and attributes of a processing instruction, between
+    /// `<?` and `?>`.
+    ///
+    /// A name ends before `?>`, so the `?` of `<?xml?>` or `<?foo bar?>` starts
+    /// the closing `?>` rather than joining the name. Framework syntax, such as
+    /// Vue directives or Astro expressions, is not recognized.
+    ProcessingInstruction,
     /// Treat everything as text until the closing tag is encountered.
     EmbeddedLanguage(HtmlEmbeddedLanguage),
     /// CDATA Sections are treated as text until the closing CDATA token is encountered.
@@ -142,32 +152,23 @@ pub(crate) enum RestrictedExpressionStopAt {
     AsOrComma,
     /// Stops at `,`
     Comma,
-    /// Stops at `)`
-    ClosingParen,
     /// Stops at `then` or `catch` keywords
     ThenOrCatch,
-    /// Like `AsOrComma`, but skips the first occurrence of `as` and stops at
-    /// the second. Used when the parser has determined via lookahead that the
-    /// expression contains a TypeScript `as const` assertion before the Svelte
-    /// binding `as`.
-    AsOrCommaSkipFirstAs,
 }
 
 impl RestrictedExpressionStopAt {
     pub(crate) fn matches_punct(&self, byte: u8) -> bool {
         match self {
-            Self::AsOrComma | Self::Comma | Self::AsOrCommaSkipFirstAs => byte == b',',
-            Self::ClosingParen => byte == b')',
+            Self::AsOrComma | Self::Comma => byte == b',',
             Self::ThenOrCatch => false,
         }
     }
 
-    pub(crate) fn matches_keyword(&self, keyword: HtmlSyntaxKind) -> bool {
+    pub(crate) fn matches_keyword(&self, keyword: &[u8]) -> bool {
         match self {
-            Self::AsOrComma | Self::AsOrCommaSkipFirstAs => keyword == AS_KW,
+            Self::AsOrComma => keyword == b"as",
             Self::Comma => false,
-            Self::ClosingParen => false,
-            Self::ThenOrCatch => keyword == THEN_KW || keyword == CATCH_KW,
+            Self::ThenOrCatch => matches!(keyword, b"then" | b"catch"),
         }
     }
 }
@@ -249,9 +250,8 @@ pub(crate) enum HtmlReLexContext {
     InsideTagAstro,
     /// Relex tokens as if the parser was inside a tag in a Svelte file.
     InsideTagSvelte,
-    /// Re-tokenize the current `{{` as a single `{`. Used where the file has
-    /// single text expressions, so `{{` opens an object literal rather than an
-    /// interpolation.
+    /// Re-tokenize a multi-byte token beginning with `{` as a single `{`.
+    /// Used when `{{` starts an object literal or `{/` starts a regex expression.
     SingleCurly,
     /// Re-tokenize the current quote token (`DOUBLE_QUOTE` or `SINGLE_QUOTE`)
     /// as a full `HTML_STRING_LITERAL`. Used when a Svelte attribute value was

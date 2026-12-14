@@ -7,48 +7,52 @@ use std::borrow::Cow;
 use std::str::FromStr;
 
 use biome_js_syntax::{
-    AnyJsArrayBindingPatternElement, AnyJsArrayElement, AnyJsArrowFunctionParameters, AnyJsBinding,
-    AnyJsBindingPattern, AnyJsCallArgument, AnyJsClassMember, AnyJsClassMemberName,
-    AnyJsConstructorParameter, AnyJsDeclaration, AnyJsDeclarationClause,
+    AnyJsArrayBindingPatternElement, AnyJsArrayElement, AnyJsArrowFunctionParameters,
+    AnyJsAssignmentPattern, AnyJsBinding, AnyJsBindingPattern, AnyJsCallArgument, AnyJsClassMember,
+    AnyJsClassMemberName, AnyJsConstructorParameter, AnyJsDeclaration, AnyJsDeclarationClause,
     AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsFormalParameter, AnyJsFunction,
     AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsName, AnyJsObjectBindingPatternMember,
-    AnyJsObjectMember, AnyJsObjectMemberName, AnyJsParameter, AnyTsModuleName, AnyTsName,
-    AnyTsReturnType, AnyTsTupleTypeElement, AnyTsType, AnyTsTypeMember,
-    AnyTsTypePredicateParameterName, ClassMemberName, JsArrayBindingPattern,
-    JsArrowFunctionExpression, JsBinaryExpression, JsBinaryOperator, JsCallArgumentList,
-    JsCallArguments, JsCallExpression, JsClassDeclaration, JsClassExportDefaultDeclaration,
-    JsClassExpression, JsClassMemberList, JsConstructorParameters, JsExtendsClause,
-    JsForInStatement, JsForOfStatement, JsForVariableDeclaration, JsFormalParameter,
-    JsFunctionBody, JsFunctionDeclaration, JsFunctionExpression, JsGetterObjectMember,
-    JsInitializerClause, JsLogicalExpression, JsLogicalOperator, JsMethodObjectMember,
-    JsNewExpression, JsObjectBindingPattern, JsObjectExpression, JsParameterList, JsParameters,
-    JsParenthesizedExpression, JsPropertyClassMember, JsPropertyObjectMember,
-    JsReferenceIdentifier, JsRestParameter, JsReturnStatement, JsSetterObjectMember, JsSyntaxKind,
-    JsSyntaxNode, JsSyntaxToken, JsUnaryExpression, JsUnaryOperator, JsVariableDeclaration,
-    JsVariableDeclarator, TsDeclareFunctionDeclaration, TsExternalModuleDeclaration,
-    TsInstantiationExpression, TsInterfaceDeclaration, TsModuleDeclaration,
-    TsPropertyParameterModifierList, TsReferenceType, TsReturnTypeAnnotation,
-    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeList, TsTypeParameter,
-    TsTypeParameters, TsTypeofType, inner_string_text, unescape_js_string,
+    AnyJsObjectMember, AnyJsObjectMemberName, AnyJsParameter, AnyJsTemplateElement,
+    AnyTsModuleName, AnyTsName, AnyTsReturnType, AnyTsTupleTypeElement, AnyTsType, AnyTsTypeMember,
+    AnyTsTypePredicateParameterName, ClassMemberName, JsArrayBindingPattern, JsArrayExpression,
+    JsArrowFunctionExpression, JsAssignmentExpression, JsBinaryExpression, JsBinaryOperator,
+    JsCallArgumentList, JsCallArguments, JsCallExpression, JsClassDeclaration,
+    JsClassExportDefaultDeclaration, JsClassExpression, JsClassMemberList, JsConstructorParameters,
+    JsExtendsClause, JsForInStatement, JsForOfStatement, JsForVariableDeclaration,
+    JsFormalParameter, JsFunctionBody, JsFunctionDeclaration, JsFunctionExpression,
+    JsGetterObjectMember, JsInitializerClause, JsLogicalExpression, JsLogicalOperator,
+    JsMethodObjectMember, JsNewExpression, JsObjectBindingPattern, JsObjectExpression,
+    JsParameterList, JsParameters, JsParenthesizedExpression, JsPropertyClassMember,
+    JsPropertyObjectMember, JsReferenceIdentifier, JsRestParameter, JsReturnStatement,
+    JsSetterObjectMember, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
+    JsUnaryExpression, JsUnaryOperator, JsVariableDeclaration, JsVariableDeclarator,
+    TsConditionalType, TsDeclareFunctionDeclaration, TsExternalModuleDeclaration, TsInferType,
+    TsInstantiationExpression, TsInterfaceDeclaration, TsMappedType, TsMethodSignatureTypeMember,
+    TsModuleDeclaration, TsPropertyParameterModifierList, TsReferenceType, TsReturnTypeAnnotation,
+    TsSatisfiesExpression, TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeList,
+    TsTypeMemberList, TsTypeParameter, TsTypeParameters, TsTypeofType, inner_string_text,
+    unescape_js_string,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, Text, TextRange, TokenText};
 use rustc_hash::FxHashMap;
 
 use crate::globals::{
-    GLOBAL_GLOBAL_ID, GLOBAL_INSTANCEOF_PROMISE_ID, GLOBAL_NUMBER_ID, GLOBAL_STRING_ID,
-    GLOBAL_UNDEFINED_ID,
+    GLOBAL_GLOBAL_ID, GLOBAL_INSTANCEOF_PROMISE_ID, GLOBAL_NUMBER_KEYWORD_ID,
+    GLOBAL_STRING_KEYWORD_ID, GLOBAL_UNDEFINED_ID,
 };
 use crate::literal::{BooleanLiteral, NumberLiteral, RegexpLiteral, StringLiteral};
 use crate::{
     AssertsReturnType, CallArgumentType, Class, Constructor, ConstructorParameter,
-    DestructureField, Function, FunctionParameter, FunctionParameterBinding, GenericTypeParameter,
-    IndexedAccessType, Interface, Intersection, Literal, Module, NamedFunctionParameter, Namespace,
-    Object, Path, PatternFunctionParameter, PredicateReturnType, RawTypeCollector, RawTypeId,
+    DestructureField, ExtendsType, Function, FunctionParameter, FunctionParameterBinding,
+    GenericTypeParameter, IndexedAccessType, Interface, Intersection, Literal, MappedType,
+    MappedTypeKeys, MappedTypeModifier, Module, NamedFunctionParameter, Namespace, Object,
+    ObjectKind, Path, PatternFunctionParameter, PredicateReturnType, RawTypeCollector, RawTypeId,
     ReturnType, ScopeId, Tuple, TupleElementType, TypeData, TypeInstance, TypeMember,
     TypeMemberAccessibility, TypeMemberKind, TypeOperator, TypeOperatorType, TypeReference,
     TypeReferenceQualifier, TypeofAdditionExpression, TypeofAwaitExpression,
     TypeofBitwiseNotExpression, TypeofCallArgumentExpression, TypeofCallExpression,
-    TypeofConditionalExpression, TypeofDestructureExpression, TypeofExpression,
+    TypeofComputedMemberExpression, TypeofConditionalExpression,
+    TypeofDefaultedParameterExpression, TypeofDestructureExpression, TypeofExpression,
     TypeofIndexExpression, TypeofIterableValueOfExpression, TypeofLogicalAndExpression,
     TypeofLogicalOrExpression, TypeofNewExpression, TypeofNullishCoalescingExpression,
     TypeofParameterExpression, TypeofStaticMemberExpression, TypeofThisOrSuperExpression,
@@ -88,24 +92,32 @@ impl TypeData {
         let reference = collector.reference_to_registered_data(self);
         match elem {
             AnyJsArrayBindingPatternElement::JsArrayBindingPatternElement(elem) => {
+                let init = elem.init().and_then(|init| init.expression().ok());
+                let field = DestructureField::Index {
+                    index: i,
+                    has_initializer: init.is_some(),
+                };
                 match elem.pattern().ok()? {
                     AnyJsBindingPattern::AnyJsBinding(binding) => Some({
                         let binding = binding.as_js_identifier_binding()?;
                         let name = text_from_token(binding.name_token())?;
-                        Box::new([(
-                            name,
-                            collector.reference_to_owned_data(Self::destructuring_of(
-                                reference,
-                                DestructureField::Index(i),
-                            )),
-                        )])
+                        Box::new([(name, {
+                            let data = Self::defaulted_destructuring_of(
+                                collector, scope_id, reference, field, init,
+                            );
+                            collector.reference_to_owned_data(data)
+                        })])
                     }),
                     AnyJsBindingPattern::JsArrayBindingPattern(pattern) => Some({
-                        let data = Self::destructuring_of(reference, DestructureField::Index(i));
+                        let data = Self::defaulted_destructuring_of(
+                            collector, scope_id, reference, field, init,
+                        );
                         data.apply_array_binding_pattern(collector, scope_id, &pattern)
                     }),
                     AnyJsBindingPattern::JsObjectBindingPattern(pattern) => Some({
-                        let data = Self::destructuring_of(reference, DestructureField::Index(i));
+                        let data = Self::defaulted_destructuring_of(
+                            collector, scope_id, reference, field, init,
+                        );
                         data.apply_object_binding_pattern(collector, scope_id, &pattern)
                     }),
                 }
@@ -206,41 +218,50 @@ impl TypeData {
         let reference = collector.reference_to_registered_data(self);
         match member {
             AnyJsObjectBindingPatternMember::JsObjectBindingPatternProperty(prop) => {
-                let member_name = member_name?;
+                let init = prop.init().and_then(|init| init.expression().ok());
+                let field = DestructureField::Name {
+                    name: member_name?,
+                    has_initializer: init.is_some(),
+                };
                 match prop.pattern().ok()? {
                     AnyJsBindingPattern::AnyJsBinding(binding) => Some({
                         let binding = binding.as_js_identifier_binding()?;
                         let name = text_from_token(binding.name_token())?;
-                        Box::new([(
-                            name,
-                            collector.reference_to_owned_data(Self::destructuring_of(
-                                reference,
-                                DestructureField::Name(member_name),
-                            )),
-                        )])
+                        Box::new([(name, {
+                            let data = Self::defaulted_destructuring_of(
+                                collector, scope_id, reference, field, init,
+                            );
+                            collector.reference_to_owned_data(data)
+                        })])
                     }),
                     AnyJsBindingPattern::JsArrayBindingPattern(pattern) => Some({
-                        let data =
-                            Self::destructuring_of(reference, DestructureField::Name(member_name));
+                        let data = Self::defaulted_destructuring_of(
+                            collector, scope_id, reference, field, init,
+                        );
                         data.apply_array_binding_pattern(collector, scope_id, &pattern)
                     }),
                     AnyJsBindingPattern::JsObjectBindingPattern(pattern) => Some({
-                        let data =
-                            Self::destructuring_of(reference, DestructureField::Name(member_name));
+                        let data = Self::defaulted_destructuring_of(
+                            collector, scope_id, reference, field, init,
+                        );
                         data.apply_object_binding_pattern(collector, scope_id, &pattern)
                     }),
                 }
             }
-            AnyJsObjectBindingPatternMember::JsObjectBindingPatternShorthandProperty(_) => Some({
-                let member_name = member_name?;
-                Box::new([(
-                    member_name.clone(),
-                    collector.reference_to_owned_data(Self::destructuring_of(
-                        reference,
-                        DestructureField::Name(member_name),
-                    )),
-                )])
-            }),
+            AnyJsObjectBindingPatternMember::JsObjectBindingPatternShorthandProperty(prop) => {
+                Some({
+                    let member_name = member_name?;
+                    let init = prop.init().and_then(|init| init.expression().ok());
+                    let field = DestructureField::Name {
+                        name: member_name.clone(),
+                        has_initializer: init.is_some(),
+                    };
+                    let data = Self::defaulted_destructuring_of(
+                        collector, scope_id, reference, field, init,
+                    );
+                    Box::new([(member_name, collector.reference_to_owned_data(data))])
+                })
+            }
             AnyJsObjectBindingPatternMember::JsObjectBindingPatternRest(rest) => Some({
                 let binding = rest.binding().ok()?;
                 let binding = binding.as_js_identifier_binding()?;
@@ -256,6 +277,39 @@ impl TypeData {
             AnyJsObjectBindingPatternMember::JsBogusBinding(_)
             | AnyJsObjectBindingPatternMember::JsMetavariable(_) => None,
         }
+    }
+
+    /// Types a destructured binding. With a default, the binding is either the
+    /// destructured value without `undefined` or the default's type.
+    fn defaulted_destructuring_of(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        ty: TypeReference,
+        destructure_field: DestructureField,
+        default: Option<AnyJsExpression>,
+    ) -> Self {
+        let destructured = Self::destructuring_of(ty, destructure_field);
+        let Some(default) = default else {
+            return destructured;
+        };
+        let destructured = collector.reference_to_owned_data(destructured);
+        let default = collector.reference_to_resolved_expression(scope_id, &default);
+        Self::Union(Box::new(Union(Box::new([destructured, default]))))
+    }
+
+    /// Types a parameter with a default value inside its function as its
+    /// declared type `ty` without `undefined`; see
+    /// [`TypeofDefaultedParameterExpression`].
+    pub fn from_defaulted_parameter(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        ty: TypeReference,
+        default: &AnyJsExpression,
+    ) -> Self {
+        let default = collector.reference_to_resolved_expression(scope_id, default);
+        Self::from(TypeofExpression::DefaultedParameter(
+            TypeofDefaultedParameterExpression { ty, default },
+        ))
     }
 
     fn destructuring_of(ty: TypeReference, destructure_field: DestructureField) -> Self {
@@ -320,8 +374,7 @@ impl TypeData {
         decl: AnyJsDeclarationClause,
     ) -> Self {
         decl.into_declaration()
-            .map(|decl| Self::from_any_js_declaration(collector, scope_id, &decl))
-            .unwrap_or_default()
+            .map_or_default(|decl| Self::from_any_js_declaration(collector, scope_id, &decl))
     }
 
     pub fn from_any_js_export_default_declaration(
@@ -338,27 +391,19 @@ impl TypeData {
                         .and_then(|id| id.as_js_identifier_binding())
                         .and_then(|id| id.name_token().ok())
                         .map(|token| token.token_text_trimmed().into()),
-                    type_parameters: decl
-                        .type_parameters()
-                        .map(|params| {
-                            TypeReference::types_from_ts_type_parameters(
-                                collector, scope_id, &params,
-                            )
-                        })
-                        .unwrap_or_default(),
+                    type_parameters: decl.type_parameters().map_or_default(|params| {
+                        TypeReference::types_from_ts_type_parameters(collector, scope_id, &params)
+                    }),
                     extends: decl.extends_clause().and_then(|extends| {
                         reference_to_extends_clause(collector, scope_id, extends)
                     }),
-                    implements: decl
-                        .implements_clause()
-                        .map(|implements| {
-                            TypeReference::types_from_ts_type_list(
-                                collector,
-                                scope_id,
-                                implements.types(),
-                            )
-                        })
-                        .unwrap_or_default(),
+                    implements: decl.implements_clause().map_or_default(|implements| {
+                        TypeReference::types_from_ts_type_list(
+                            collector,
+                            scope_id,
+                            implements.types(),
+                        )
+                    }),
                     members: TypeMember::collect_class_members(collector, scope_id, decl.members())
                         .into_boxed_slice(),
                 }))
@@ -466,17 +511,16 @@ impl TypeData {
                         }),
                     })
                     .collect(),
-                is_inferred_array: true,
+                is_inferred_array: !is_in_tuple_context(expr),
             })),
             AnyJsExpression::JsArrowFunctionExpression(expr) => {
                 Self::from_js_arrow_function_expression(collector, scope_id, expr)
             }
             AnyJsExpression::JsAwaitExpression(expr) => {
                 Self::from(TypeofExpression::Await(TypeofAwaitExpression {
-                    argument: expr
-                        .argument()
-                        .map(|arg| collector.reference_to_resolved_expression(scope_id, &arg))
-                        .unwrap_or_default(),
+                    argument: expr.argument().map_or_default(|arg| {
+                        collector.reference_to_resolved_expression(scope_id, &arg)
+                    }),
                 }))
             }
             AnyJsExpression::JsBinaryExpression(expr) => {
@@ -503,27 +547,24 @@ impl TypeData {
                         Ok(AnyJsExpression::AnyJsLiteralExpression(
                             AnyJsLiteralExpression::JsStringLiteralExpression(member),
                         )),
-                    ) => unescaped_text_from_token(member.value_token())
-                        .map(|member| {
-                            let expression = TypeofStaticMemberExpression {
-                                object: collector
-                                    .reference_to_resolved_expression(scope_id, &object),
-                                member,
-                            };
-                            Self::from(if expr.is_optional_chain() {
-                                TypeofExpression::OptionalChainStaticMember(expression)
-                            } else {
-                                TypeofExpression::StaticMember(expression)
-                            })
+                    ) => unescaped_text_from_token(member.value_token()).map_or_default(|member| {
+                        let expression = TypeofStaticMemberExpression {
+                            object: collector.reference_to_resolved_expression(scope_id, &object),
+                            member,
+                        };
+                        Self::from(if expr.is_optional_chain() {
+                            TypeofExpression::OptionalChainStaticMember(expression)
+                        } else {
+                            TypeofExpression::StaticMember(expression)
                         })
-                        .unwrap_or_default(),
+                    }),
                     (
                         Ok(object),
                         Ok(AnyJsExpression::AnyJsLiteralExpression(
                             AnyJsLiteralExpression::JsNumberLiteralExpression(member),
                         )),
-                    ) => unescaped_text_from_token(member.value_token())
-                        .map(|member| match member.parse() {
+                    ) => unescaped_text_from_token(member.value_token()).map_or_default(|member| {
+                        match member.parse() {
                             Ok(index) => {
                                 let expression = TypeofIndexExpression {
                                     object: collector
@@ -537,25 +578,29 @@ impl TypeData {
                                 })
                             }
                             Err(_) => Self::unknown(),
-                        })
-                        .unwrap_or_default(),
+                        }
+                    }),
+                    (Ok(object), Ok(member)) => Self::from(TypeofExpression::ComputedMember(
+                        TypeofComputedMemberExpression {
+                            object: collector.reference_to_resolved_expression(scope_id, &object),
+                            member: collector.reference_to_resolved_expression(scope_id, &member),
+                            is_optional_chain: expr.is_optional_chain(),
+                        },
+                    )),
                     _ => Self::unknown(),
                 }
             }
             AnyJsExpression::JsConditionalExpression(expr) => {
                 Self::from(TypeofExpression::Conditional(TypeofConditionalExpression {
-                    test: expr
-                        .test()
-                        .map(|sub| collector.reference_to_resolved_expression(scope_id, &sub))
-                        .unwrap_or_default(),
-                    consequent: expr
-                        .consequent()
-                        .map(|sub| collector.reference_to_resolved_expression(scope_id, &sub))
-                        .unwrap_or_default(),
-                    alternate: expr
-                        .alternate()
-                        .map(|sub| collector.reference_to_resolved_expression(scope_id, &sub))
-                        .unwrap_or_default(),
+                    test: expr.test().map_or_default(|sub| {
+                        collector.reference_to_resolved_expression(scope_id, &sub)
+                    }),
+                    consequent: expr.consequent().map_or_default(|sub| {
+                        collector.reference_to_resolved_expression(scope_id, &sub)
+                    }),
+                    alternate: expr.alternate().map_or_default(|sub| {
+                        collector.reference_to_resolved_expression(scope_id, &sub)
+                    }),
                 }))
             }
             AnyJsExpression::JsFunctionExpression(expr) => {
@@ -563,8 +608,7 @@ impl TypeData {
             }
             AnyJsExpression::JsIdentifierExpression(expr) => expr
                 .name()
-                .map(|name| Self::from_js_reference_identifier(scope_id, &name))
-                .unwrap_or_default(),
+                .map_or_default(|name| Self::from_js_reference_identifier(scope_id, &name)),
             AnyJsExpression::JsImportCallExpression(_expr) => {
                 Self::reference(GLOBAL_INSTANCEOF_PROMISE_ID)
             }
@@ -580,18 +624,16 @@ impl TypeData {
             }
             AnyJsExpression::JsParenthesizedExpression(expr) => expr
                 .expression()
-                .map(|expr| collector.resolve_expression(scope_id, &expr).into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|expr| collector.resolve_expression(scope_id, &expr).into_owned()),
             AnyJsExpression::JsPostUpdateExpression(_)
             | AnyJsExpression::JsPreUpdateExpression(_) => Self::number(),
             AnyJsExpression::JsSequenceExpression(expr) => expr
                 .right()
-                .map(|expr| collector.resolve_expression(scope_id, &expr).into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|expr| collector.resolve_expression(scope_id, &expr).into_owned()),
             AnyJsExpression::JsStaticMemberExpression(expr) => match (expr.object(), expr.member())
             {
-                (Ok(object), Ok(member)) => text_from_any_js_name(member)
-                    .map(|member| {
+                (Ok(object), Ok(member)) => {
+                    text_from_any_js_name(member).map_or_default(|member| {
                         let expression = TypeofStaticMemberExpression {
                             object: collector.reference_to_resolved_expression(scope_id, &object),
                             member,
@@ -602,12 +644,13 @@ impl TypeData {
                             TypeofExpression::StaticMember(expression)
                         })
                     })
-                    .unwrap_or_default(),
+                }
                 _ => Self::unknown(),
             },
             AnyJsExpression::JsSuperExpression(_) => Self::from(TypeofExpression::Super(
                 TypeofThisOrSuperExpression::from_any_js_expression(scope_id, expr),
             )),
+            AnyJsExpression::JsTemplateExpression(expr) => Self::from_js_template_expression(expr),
             AnyJsExpression::JsThisExpression(_) => Self::from(TypeofExpression::This(
                 TypeofThisOrSuperExpression::from_any_js_expression(scope_id, expr),
             )),
@@ -621,7 +664,14 @@ impl TypeData {
                 if is_const_reference_type(&annotation) {
                     type_data_from_const_assertion_expression(collector, scope_id, &inner)
                 } else {
-                    Self::from_any_ts_type(collector, scope_id, &annotation)
+                    let ty = Self::from_any_ts_type(collector, scope_id, &annotation);
+                    if matches!(ty, Self::Object(_) | Self::Tuple(_)) {
+                        // Keep asserted shapes behind a reference so const inference
+                        // does not mistake the annotation for a fresh literal.
+                        Self::Reference(collector.reference_to_owned_data(ty))
+                    } else {
+                        ty
+                    }
                 }
             }
             AnyJsExpression::TsInstantiationExpression(expr) => {
@@ -638,7 +688,14 @@ impl TypeData {
                 if is_const_reference_type(&annotation) {
                     type_data_from_const_assertion_expression(collector, scope_id, &inner)
                 } else {
-                    Self::from_any_ts_type(collector, scope_id, &annotation)
+                    let ty = Self::from_any_ts_type(collector, scope_id, &annotation);
+                    if matches!(ty, Self::Object(_) | Self::Tuple(_)) {
+                        // Keep asserted shapes behind a reference so const inference
+                        // does not mistake the annotation for a fresh literal.
+                        Self::Reference(collector.reference_to_owned_data(ty))
+                    } else {
+                        ty
+                    }
                 }
             }
             AnyJsExpression::JsUnaryExpression(expr) => {
@@ -685,12 +742,11 @@ impl TypeData {
             AnyTsType::TsArrayType(ty) => Self::array_of(
                 scope_id,
                 ty.element_type()
-                    .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                    .unwrap_or_default(),
+                    .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty)),
             ),
             AnyTsType::TsBigintLiteralType(ty) => match (ty.minus_token(), ty.literal_token()) {
-                (Some(minus_token), Ok(literal_token)) => Self::Literal(Box::new(Literal::BigInt(
-                    format!("{minus_token}{literal_token}").into(),
+                (Some(_), Ok(literal_token)) => Self::Literal(Box::new(Literal::BigInt(
+                    format!("-{}", literal_token.text_trimmed()).into(),
                 ))),
                 (None, Ok(literal_token)) => Self::Literal(Box::new(Literal::BigInt(
                     literal_token.token_text_trimmed().into(),
@@ -713,18 +769,7 @@ impl TypeData {
             },
             AnyTsType::TsBooleanType(_) => Self::Boolean,
             AnyTsType::TsConditionalType(ty) => {
-                // We don't attempt to evaluate the condition, so we simply
-                // infer a union of both the possibilities.
-                let types = Box::new([
-                    ty.true_type()
-                        .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                        .unwrap_or_default(),
-                    ty.false_type()
-                        .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                        .unwrap_or_default(),
-                ]);
-
-                Self::Union(Box::new(Union(types)))
+                Self::from_ts_conditional_type(collector, scope_id, ty)
             }
             AnyTsType::TsConstructorType(ty) => Self::Constructor(Box::new(Constructor {
                 type_parameters: generic_params_from_ts_type_params(
@@ -764,9 +809,9 @@ impl TypeData {
                 })),
                 _ => Self::unknown(),
             },
-            AnyTsType::TsInferType(_) => {
-                // TODO: Handle `infer T` syntax.
-                Self::unknown()
+            AnyTsType::TsInferType(ty) => {
+                GenericTypeParameter::from_ts_infer_type(collector, scope_id, ty)
+                    .map_or_else(Self::unknown, Self::from)
             }
             AnyTsType::TsIntersectionType(ty) => Self::Intersection(Box::new(Intersection(
                 ty.types()
@@ -775,10 +820,7 @@ impl TypeData {
                     .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
                     .collect(),
             ))),
-            AnyTsType::TsMappedType(_) => {
-                // TODO: Handle mapped types (`type T<U> = { [K in keyof U]: V }`).
-                Self::unknown()
-            }
+            AnyTsType::TsMappedType(ty) => Self::from_ts_mapped_type(collector, scope_id, ty),
             AnyTsType::TsNeverType(_) => Self::NeverKeyword,
             AnyTsType::TsNonPrimitiveType(_) => Self::ObjectKeyword,
             AnyTsType::TsNullLiteralType(_) => Self::Null,
@@ -792,15 +834,12 @@ impl TypeData {
                 }
                 Err(_) => Self::unknown(),
             },
-            AnyTsType::TsNumberType(_) => Self::reference(GLOBAL_NUMBER_ID),
+            AnyTsType::TsNumberType(_) => Self::reference(GLOBAL_NUMBER_KEYWORD_ID),
             AnyTsType::TsObjectType(ty) => {
                 let mut has_unknown_members = false;
-                let members = ty
-                    .members()
+                let members = TypeMember::collect_type_members(collector, scope_id, ty.members())
                     .into_iter()
                     .filter_map(|member| {
-                        let member =
-                            TypeMember::from_any_ts_type_member(collector, scope_id, &member);
                         has_unknown_members |= member.is_none();
                         member
                     })
@@ -809,18 +848,18 @@ impl TypeData {
                     prototype: None,
                     members,
                     has_unknown_members,
+                    kind: ObjectKind::Shape,
                 }))
             }
             AnyTsType::TsParenthesizedType(ty) => ty
                 .ty()
-                .map(|ty| Self::from_any_ts_type(collector, scope_id, &ty))
-                .unwrap_or_default(),
+                .map_or_default(|ty| Self::from_any_ts_type(collector, scope_id, &ty)),
             AnyTsType::TsReferenceType(ty) => Self::from_ts_reference_type(collector, scope_id, ty),
             AnyTsType::TsStringLiteralType(ty) => match ty.inner_string_text() {
                 Ok(token) => Literal::String(token.text().into()).into(),
                 Err(_) => Self::unknown(),
             },
-            AnyTsType::TsStringType(_) => Self::reference(GLOBAL_STRING_ID),
+            AnyTsType::TsStringType(_) => Self::reference(GLOBAL_STRING_KEYWORD_ID),
             AnyTsType::TsSymbolType(_) => Self::Symbol,
             AnyTsType::TsTemplateLiteralType(ty) => {
                 Self::Literal(Box::new(Literal::Template(ty.to_string().into())))
@@ -880,8 +919,7 @@ impl TypeData {
         scope_id: ScopeId,
         ty: SyntaxResult<AnyTsType>,
     ) -> Self {
-        ty.map(|ty| Self::from_any_ts_type(collector, scope_id, &ty))
-            .unwrap_or_default()
+        ty.map_or_default(|ty| Self::from_any_ts_type(collector, scope_id, &ty))
     }
 
     pub fn from_js_arrow_function_expression(
@@ -1010,12 +1048,9 @@ impl TypeData {
             extends: decl
                 .extends_clause()
                 .and_then(|extends| reference_to_extends_clause(collector, scope_id, extends)),
-            implements: decl
-                .implements_clause()
-                .map(|implements| {
-                    TypeReference::types_from_ts_type_list(collector, scope_id, implements.types())
-                })
-                .unwrap_or_default(),
+            implements: decl.implements_clause().map_or_default(|implements| {
+                TypeReference::types_from_ts_type_list(collector, scope_id, implements.types())
+            }),
             members: TypeMember::members_from_class_member_list(
                 collector,
                 scope_id,
@@ -1044,12 +1079,9 @@ impl TypeData {
             extends: decl
                 .extends_clause()
                 .and_then(|extends| reference_to_extends_clause(collector, scope_id, extends)),
-            implements: decl
-                .implements_clause()
-                .map(|implements| {
-                    TypeReference::types_from_ts_type_list(collector, scope_id, implements.types())
-                })
-                .unwrap_or_default(),
+            implements: decl.implements_clause().map_or_default(|implements| {
+                TypeReference::types_from_ts_type_list(collector, scope_id, implements.types())
+            }),
             members: TypeMember::members_from_class_member_list(
                 collector,
                 scope_id,
@@ -1326,6 +1358,7 @@ impl TypeData {
             prototype: None,
             members,
             has_unknown_members,
+            kind: ObjectKind::Expression,
         }))
     }
 
@@ -1335,6 +1368,28 @@ impl TypeData {
             "undefined" => Self::Undefined,
             _ => Self::reference(TypeReference::from_name(scope_id, name)),
         })
+    }
+
+    pub fn from_js_template_expression(expr: &JsTemplateExpression) -> Self {
+        // A tag function may return any type.
+        if expr.tag().is_some() {
+            return Self::unknown();
+        }
+
+        // Only templates without substitutions have a literal value.
+        let mut elements = expr.elements().into_iter();
+        let text = match (elements.next(), elements.next()) {
+            (None, _) => Some(Text::default()),
+            (Some(AnyJsTemplateElement::JsTemplateChunkElement(chunk)), None) => {
+                text_from_token(chunk.template_chunk_token())
+            }
+            _ => None,
+        };
+
+        match text {
+            Some(text) => Self::Literal(Box::new(Literal::String(StringLiteral::from(text)))),
+            None => Self::string(),
+        }
     }
 
     pub fn from_js_unary_expression(
@@ -1356,38 +1411,42 @@ impl TypeData {
             };
             return Literal::Number(NumberLiteral::new(text)).into();
         }
-        expr.operator()
-            .map(|operator| match operator {
-                JsUnaryOperator::BitwiseNot => {
-                    Self::from(TypeofExpression::BitwiseNot(TypeofBitwiseNotExpression {
-                        argument: expr
-                            .argument()
-                            .map(|arg| collector.reference_to_resolved_expression(scope_id, &arg))
-                            .unwrap_or_default(),
-                    }))
-                }
-                JsUnaryOperator::Delete => Self::Boolean,
-                JsUnaryOperator::Minus => {
-                    Self::from(TypeofExpression::UnaryMinus(TypeofUnaryMinusExpression {
-                        argument: expr
-                            .argument()
-                            .map(|arg| collector.reference_to_resolved_expression(scope_id, &arg))
-                            .unwrap_or_default(),
-                    }))
-                }
-                JsUnaryOperator::LogicalNot => Self::Boolean,
-                JsUnaryOperator::Plus => Self::Number,
-                JsUnaryOperator::Typeof => {
-                    Self::from(TypeofExpression::Typeof(TypeofTypeofExpression {
-                        argument: expr
-                            .argument()
-                            .map(|arg| collector.reference_to_resolved_expression(scope_id, &arg))
-                            .unwrap_or_default(),
-                    }))
-                }
-                JsUnaryOperator::Void => Self::VoidKeyword,
-            })
-            .unwrap_or_default()
+        expr.operator().map_or_default(|operator| match operator {
+            JsUnaryOperator::BitwiseNot => {
+                Self::from(TypeofExpression::BitwiseNot(TypeofBitwiseNotExpression {
+                    argument: expr.argument().map_or_default(|arg| {
+                        collector.reference_to_resolved_expression(scope_id, &arg)
+                    }),
+                }))
+            }
+            JsUnaryOperator::Delete => Self::Boolean,
+            JsUnaryOperator::Minus => {
+                Self::from(TypeofExpression::UnaryMinus(TypeofUnaryMinusExpression {
+                    is_literal_argument: expr.argument().is_ok_and(|argument| {
+                        matches!(
+                            argument,
+                            AnyJsExpression::AnyJsLiteralExpression(
+                                AnyJsLiteralExpression::JsNumberLiteralExpression(_)
+                                    | AnyJsLiteralExpression::JsBigintLiteralExpression(_)
+                            )
+                        )
+                    }),
+                    argument: expr.argument().map_or_default(|arg| {
+                        collector.reference_to_resolved_expression(scope_id, &arg)
+                    }),
+                }))
+            }
+            JsUnaryOperator::LogicalNot => Self::Boolean,
+            JsUnaryOperator::Plus => Self::Number,
+            JsUnaryOperator::Typeof => {
+                Self::from(TypeofExpression::Typeof(TypeofTypeofExpression {
+                    argument: expr.argument().map_or_default(|arg| {
+                        collector.reference_to_resolved_expression(scope_id, &arg)
+                    }),
+                }))
+            }
+            JsUnaryOperator::Void => Self::VoidKeyword,
+        })
     }
 
     pub fn from_js_variable_declarator<'a>(
@@ -1467,18 +1526,12 @@ impl TypeData {
                 scope_id,
                 decl.type_parameters(),
             ),
-            extends: decl
-                .extends_clause()
-                .map(|extends| {
-                    TypeReference::types_from_ts_type_list(collector, scope_id, extends.types())
-                })
-                .unwrap_or_default(),
-            members: decl
-                .members()
+            extends: decl.extends_clause().map_or_default(|extends| {
+                TypeReference::types_from_ts_type_list(collector, scope_id, extends.types())
+            }),
+            members: TypeMember::collect_type_members(collector, scope_id, decl.members())
                 .into_iter()
-                .filter_map(|member| {
-                    TypeMember::from_any_ts_type_member(collector, scope_id, &member)
-                })
+                .map(|member| member.unwrap_or_else(TypeMember::uncollected))
                 .collect(),
         }))
     }
@@ -1503,7 +1556,7 @@ impl TypeData {
         ty.name()
             .ok()
             .and_then(|name| TypeReferenceQualifier::from_any_ts_name(scope_id, &name))
-            .map(|qualifier| {
+            .map_or_default(|qualifier| {
                 Self::instance_of(TypeReference::from(qualifier.with_type_parameters(
                     TypeReference::types_from_ts_type_arguments(
                         collector,
@@ -1512,7 +1565,47 @@ impl TypeData {
                     ),
                 )))
             })
-            .unwrap_or_default()
+    }
+
+    pub fn from_ts_conditional_type(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        ty: &TsConditionalType,
+    ) -> Self {
+        let check_type = ty.check_type();
+        let distributive = check_type.as_ref().is_ok_and(is_naked_type_parameter);
+        let check_type = check_type
+            .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty));
+        let extends_type = ty
+            .extends_type()
+            .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty));
+        // Names declared by `infer` are scoped to the true branch.
+        let true_type = ty.true_type().map_or_default(|true_type| {
+            let scope_id = collector
+                .scope_for_node(true_type.syntax())
+                .unwrap_or(scope_id);
+            TypeReference::from_any_ts_type(collector, scope_id, &true_type)
+        });
+        let false_type = ty
+            .false_type()
+            .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty));
+        let infer_types = ty
+            .extends_type()
+            .map_or_default(|extends_type| infer_types_declared_by(&extends_type))
+            .into_iter()
+            .map(|infer| {
+                TypeReference::from_any_ts_type(collector, scope_id, &AnyTsType::from(infer))
+            })
+            .collect();
+
+        Self::Extends(Box::new(ExtendsType {
+            check_type,
+            extends_type,
+            true_type,
+            false_type,
+            infer_types,
+            distributive,
+        }))
     }
 
     pub fn from_ts_type_alias_declaration(
@@ -1531,6 +1624,65 @@ impl TypeData {
         })
     }
 
+    /// Collects a mapped type such as `{ [K in keyof T]?: T[K] }`.
+    ///
+    /// The mapped type declares `K` in its own scope, so its keys and property
+    /// type are collected from that scope. Key remapping with an `as` clause
+    /// is not supported and results in an unknown type.
+    pub fn from_ts_mapped_type(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        ty: &TsMappedType,
+    ) -> Self {
+        if ty.as_clause().is_some() {
+            return Self::unknown();
+        }
+        let Some(type_parameter) = GenericTypeParameter::from_ts_mapped_type(ty) else {
+            return Self::unknown();
+        };
+
+        let scope_id = collector.scope_for_node(ty.syntax()).unwrap_or(scope_id);
+        let type_parameter = collector
+            .register_and_resolve(Self::from(type_parameter))
+            .into();
+        // `[K in (keyof T)]` iterates the same keys as `[K in keyof T]`.
+        let mut keys = ty.keys_type();
+        while let Ok(AnyTsType::TsParenthesizedType(parenthesized)) = keys {
+            keys = parenthesized.ty();
+        }
+        let keys =
+            match keys {
+                Ok(AnyTsType::TsTypeOperatorType(operator))
+                    if operator
+                        .operator_token()
+                        .is_ok_and(|token| token.text_trimmed() == "keyof") =>
+                {
+                    MappedTypeKeys::Keyof(operator.ty().map_or_default(|ty| {
+                        TypeReference::from_any_ts_type(collector, scope_id, &ty)
+                    }))
+                }
+                keys => MappedTypeKeys::Type(keys.map_or_default(|keys| {
+                    TypeReference::from_any_ts_type(collector, scope_id, &keys)
+                })),
+            };
+        let property_ty = ty
+            .mapped_type()
+            .and_then(|annotation| annotation.ty().ok())
+            .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty));
+
+        Self::MappedType(Box::new(MappedType {
+            type_parameter,
+            keys,
+            ty: property_ty,
+            readonly_modifier: ty
+                .readonly_modifier()
+                .map(|modifier| mapped_type_modifier(modifier.operator_token())),
+            optional_modifier: ty
+                .optional_modifier()
+                .map(|modifier| mapped_type_modifier(modifier.operator_token())),
+        }))
+    }
+
     pub fn from_ts_typeof_type(
         collector: &mut dyn RawTypeCollector,
         scope_id: ScopeId,
@@ -1539,7 +1691,7 @@ impl TypeData {
         ty.expression_name()
             .ok()
             .and_then(|name| TypeReferenceQualifier::from_any_ts_name(scope_id, &name))
-            .map(|qualifier| {
+            .map_or_default(|qualifier| {
                 let type_arguments = ty.type_arguments();
                 let qualifier = if type_arguments.is_some() {
                     qualifier.without_type_only().with_type_parameters(
@@ -1554,7 +1706,6 @@ impl TypeData {
                 };
                 Self::TypeofType(Box::new(TypeReference::from(qualifier)))
             })
-            .unwrap_or_default()
     }
 
     pub fn object_with_members(members: Box<[TypeMember]>) -> Self {
@@ -1562,6 +1713,7 @@ impl TypeData {
             prototype: None,
             members,
             has_unknown_members: false,
+            kind: ObjectKind::Shape,
         }))
     }
 
@@ -1664,15 +1816,13 @@ impl CallArgumentType {
         scope_id: ScopeId,
         arguments: Option<JsCallArguments>,
     ) -> Box<[Self]> {
-        arguments
-            .map(|args| {
-                args.args()
-                    .into_iter()
-                    .flatten()
-                    .map(|arg| Self::from_any_js_call_argument(collector, scope_id, &arg))
-                    .collect()
-            })
-            .unwrap_or_default()
+        arguments.map_or_default(|args| {
+            args.args()
+                .into_iter()
+                .flatten()
+                .map(|arg| Self::from_any_js_call_argument(collector, scope_id, &arg))
+                .collect()
+        })
     }
 
     pub fn from_any_js_call_argument(
@@ -1684,12 +1834,11 @@ impl CallArgumentType {
             AnyJsCallArgument::AnyJsExpression(expr) => {
                 Self::Argument(collector.reference_to_resolved_expression(scope_id, expr))
             }
-            AnyJsCallArgument::JsSpread(spread) => Self::Spread(
-                spread
-                    .argument()
-                    .map(|arg| collector.reference_to_resolved_expression(scope_id, &arg))
-                    .unwrap_or_default(),
-            ),
+            AnyJsCallArgument::JsSpread(spread) => {
+                Self::Spread(spread.argument().map_or_default(|arg| {
+                    collector.reference_to_resolved_expression(scope_id, &arg)
+                }))
+            }
         }
     }
 }
@@ -1713,7 +1862,7 @@ impl ConstructorParameter {
             },
             AnyJsConstructorParameter::TsPropertyParameter(param) => param
                 .formal_parameter()
-                .map(|formal_param| Self {
+                .map_or_default(|formal_param| Self {
                     parameter: FunctionParameter::from_any_js_formal_parameter(
                         collector,
                         scope_id,
@@ -1722,8 +1871,7 @@ impl ConstructorParameter {
                     accessibility: Some(TypeMemberAccessibility::from_modifier_list(
                         param.modifiers(),
                     )),
-                })
-                .unwrap_or_default(),
+                }),
         }
     }
 
@@ -1763,7 +1911,21 @@ impl FunctionParameter {
     ) -> Self {
         match param {
             AnyJsParameter::AnyJsFormalParameter(param) => {
-                Self::from_any_js_formal_parameter(collector, scope_id, param)
+                let mut parameter = Self::from_any_js_formal_parameter(collector, scope_id, param);
+                // Callers can omit a parameter that has a default value, so the
+                // signature marks it optional. Its type doesn't include
+                // `undefined`, because inside the function the default
+                // replaces a missing value.
+                if param
+                    .as_js_formal_parameter()
+                    .is_some_and(|param| param.initializer().is_some())
+                {
+                    match &mut parameter {
+                        Self::Named(parameter) => parameter.is_optional = true,
+                        Self::Pattern(parameter) => parameter.is_optional = true,
+                    }
+                }
+                parameter
             }
             AnyJsParameter::JsRestParameter(param) => {
                 Self::from_js_rest_parameter(collector, scope_id, param)
@@ -1773,8 +1935,7 @@ impl FunctionParameter {
                 ty: param
                     .type_annotation()
                     .and_then(|annotation| annotation.ty().ok())
-                    .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                    .unwrap_or_default(),
+                    .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty)),
                 is_optional: false,
                 is_rest: false,
             }),
@@ -1828,8 +1989,7 @@ impl FunctionParameter {
             .map(|token| token.token_text_trimmed().into());
         let ty_data = annotation
             .and_then(|annotation| annotation.ty().ok())
-            .map(|ty| TypeData::from_any_ts_type(collector, scope_id, &ty))
-            .unwrap_or_default();
+            .map_or_default(|ty| TypeData::from_any_ts_type(collector, scope_id, &ty));
         // Optional parameters can be called without a value, so include `undefined` in the type
         let ty = if is_optional {
             let ty_ref = collector.reference_to_owned_data(ty_data.clone());
@@ -1916,6 +2076,26 @@ impl FunctionParameterBinding {
 }
 
 impl GenericTypeParameter {
+    /// Creates the generic declared by `infer U` in a conditional type.
+    pub fn from_ts_infer_type(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        ty: &TsInferType,
+    ) -> Option<Self> {
+        let name = ty.name().ok()?.ident_token().ok()?;
+        Some(Self {
+            is_const: false,
+            name: name.token_text_trimmed().into(),
+            constraint: ty
+                .constraint()
+                .and_then(|constraint| constraint.ty().ok())
+                .map_or_default(|constraint| {
+                    TypeReference::from_any_ts_type(collector, scope_id, &constraint)
+                }),
+            default: TypeReference::unknown(),
+        })
+    }
+
     pub fn from_ts_type_parameter(
         collector: &mut dyn RawTypeCollector,
         scope_id: ScopeId,
@@ -1925,23 +2105,41 @@ impl GenericTypeParameter {
             .name()
             .and_then(|name| name.ident_token())
             .map(|name| Self {
+                is_const: param
+                    .modifiers()
+                    .into_iter()
+                    .any(|modifier| modifier.as_ts_const_modifier().is_some()),
                 name: name.token_text_trimmed().into(),
                 constraint: param
                     .constraint()
                     .and_then(|constraint| constraint.ty().ok())
-                    .map(|constraint_ty| {
+                    .map_or_default(|constraint_ty| {
                         TypeReference::from_any_ts_type(collector, scope_id, &constraint_ty)
-                    })
-                    .unwrap_or_default(),
+                    }),
                 default: param
                     .default()
                     .and_then(|default| default.ty().ok())
-                    .map(|default_ty| {
+                    .map_or_default(|default_ty| {
                         TypeReference::from_any_ts_type(collector, scope_id, &default_ty)
-                    })
-                    .unwrap_or_default(),
+                    }),
             })
             .ok()
+    }
+
+    /// Builds the type parameter a mapped type declares, such as `K` in
+    /// `{ [K in keyof T]: T[K] }`.
+    ///
+    /// The parameter carries no constraint. The mapped type records the keys
+    /// it iterates separately, and the parameter must be identical wherever
+    /// it is built so references to `K` can be substituted.
+    pub fn from_ts_mapped_type(ty: &TsMappedType) -> Option<Self> {
+        let name = ty.property_name().ok()?.ident_token().ok()?;
+        Some(Self {
+            name: name.token_text_trimmed().into(),
+            constraint: TypeReference::unknown(),
+            default: TypeReference::unknown(),
+            is_const: false,
+        })
     }
 
     pub fn params_from_ts_type_parameters(
@@ -1979,11 +2177,16 @@ impl ReturnType {
                                 Text::new_static("this")
                             }
                         },
-                        ty: ty
-                            .predicate()
-                            .and_then(|asserts| asserts.ty().ok())
-                            .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                            .unwrap_or_default(),
+                        ty: match ty.predicate() {
+                            Some(predicate) => predicate.ty().ok().map_or_default(|ty| {
+                                TypeReference::from_any_ts_type(collector, scope_id, &ty)
+                            }),
+                            // Bare assertions require truthiness, rather than a specific type.
+                            // `Conditional` marks a value whose truthiness decides a condition,
+                            // and no type annotation resolves to it, so it cannot be confused
+                            // with an `asserts value is T` predicate.
+                            None => collector.reference_to_owned_data(TypeData::Conditional),
+                        },
                     })))
                 })
             }
@@ -1998,10 +2201,9 @@ impl ReturnType {
                                 Text::new_static("this")
                             }
                         },
-                        ty: ty
-                            .ty()
-                            .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                            .unwrap_or_default(),
+                        ty: ty.ty().map_or_default(|ty| {
+                            TypeReference::from_any_ts_type(collector, scope_id, &ty)
+                        }),
                     })))
                 })
             }
@@ -2025,8 +2227,7 @@ impl TupleElementType {
             AnyTsTupleTypeElement::TsNamedTupleTypeElement(el) => Self {
                 ty: el
                     .ty()
-                    .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                    .unwrap_or_default(),
+                    .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty)),
                 name: el
                     .name()
                     .ok()
@@ -2037,8 +2238,7 @@ impl TupleElementType {
             AnyTsTupleTypeElement::TsOptionalTupleTypeElement(el) => Self {
                 ty: el
                     .ty()
-                    .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                    .unwrap_or_default(),
+                    .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty)),
                 name: None,
                 is_optional: true,
                 is_rest: false,
@@ -2046,8 +2246,7 @@ impl TupleElementType {
             AnyTsTupleTypeElement::TsRestTupleTypeElement(el) => Self {
                 ty: el
                     .ty()
-                    .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                    .unwrap_or_default(),
+                    .map_or_default(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty)),
                 name: None,
                 is_optional: false,
                 is_rest: true,
@@ -2096,23 +2295,34 @@ impl TypeMember {
                 })
             }
             AnyJsClassMember::JsMethodClassMember(member) => member.name().ok().and_then(|name| {
+                let type_parameters = member.type_parameters();
+                // Nongeneric methods keep the enclosing class scope. Their raw
+                // types then match those of the other class members, so the
+                // collector registers each shared type once.
+                let method_scope_id = if type_parameters.is_some() {
+                    collector
+                        .scope_for_node(member.syntax())
+                        .unwrap_or(scope_id)
+                } else {
+                    scope_id
+                };
                 let is_async = member.async_token().is_some();
                 let function = Function {
                     is_async,
                     type_parameters: generic_params_from_ts_type_params(
                         collector,
-                        scope_id,
-                        member.type_parameters(),
+                        method_scope_id,
+                        type_parameters,
                     ),
                     name: name.name().map(text_from_class_member_name),
                     parameters: function_params_from_js_params(
                         collector,
-                        scope_id,
+                        method_scope_id,
                         member.parameters(),
                     ),
                     return_type: function_return_type(
                         collector,
-                        scope_id,
+                        method_scope_id,
                         is_async,
                         member.return_type_annotation(),
                         member.body().ok().map(AnyJsFunctionBody::JsFunctionBody),
@@ -2126,24 +2336,35 @@ impl TypeMember {
                 Self::from_class_member_info(collector, scope_id, name, ty.into(), is_static, false)
             }),
             AnyJsClassMember::TsMethodSignatureClassMember(member) => {
+                let type_parameters = member.type_parameters();
+                // Nongeneric signatures keep the enclosing class scope. Their
+                // raw types then match those of the other class members, so
+                // the collector registers each shared type once.
+                let method_scope_id = if type_parameters.is_some() {
+                    collector
+                        .scope_for_node(member.syntax())
+                        .unwrap_or(scope_id)
+                } else {
+                    scope_id
+                };
                 member.name().ok().and_then(|name| {
                     let is_async = member.async_token().is_some();
                     let function = Function {
                         is_async,
                         type_parameters: generic_params_from_ts_type_params(
                             collector,
-                            scope_id,
-                            member.type_parameters(),
+                            method_scope_id,
+                            type_parameters,
                         ),
                         name: name.name().map(text_from_class_member_name),
                         parameters: function_params_from_js_params(
                             collector,
-                            scope_id,
+                            method_scope_id,
                             member.parameters(),
                         ),
                         return_type: function_return_type(
                             collector,
-                            scope_id,
+                            method_scope_id,
                             is_async,
                             member.return_type_annotation(),
                             None,
@@ -2177,8 +2398,9 @@ impl TypeMember {
                         None => member
                             .value()
                             .and_then(|initializer| initializer.expression().ok())
-                            .map(|expr| collector.reference_to_resolved_expression(scope_id, &expr))
-                            .unwrap_or_default(),
+                            .map_or_default(|expr| {
+                                collector.reference_to_resolved_expression(scope_id, &expr)
+                            }),
                     };
                     let is_static = member
                         .modifiers()
@@ -2248,8 +2470,9 @@ impl TypeMember {
                         .and_then(|annotation| annotation.type_annotation().ok())
                         .flatten()
                         .and_then(|annotation| annotation.ty().ok())
-                        .map(|ty| TypeReference::from_any_ts_type(collector, scope_id, &ty))
-                        .unwrap_or_default();
+                        .map_or_default(|ty| {
+                            TypeReference::from_any_ts_type(collector, scope_id, &ty)
+                        });
                     let is_static = member
                         .modifiers()
                         .into_iter()
@@ -2377,11 +2600,9 @@ impl TypeMember {
                     };
                     Self {
                         kind,
-                        ty: value
-                            .map(|value| {
-                                collector.reference_to_resolved_expression(scope_id, &value)
-                            })
-                            .unwrap_or_default(),
+                        ty: value.map_or_default(|value| {
+                            collector.reference_to_resolved_expression(scope_id, &value)
+                        }),
                     }
                 }),
             AnyJsObjectMember::JsSetterObjectMember(_) => {
@@ -2508,37 +2729,7 @@ impl TypeMember {
                 })
             }
             AnyTsTypeMember::TsMethodSignatureTypeMember(member) => {
-                let type_parameters = member.type_parameters();
-                // Reusing the enclosing scope lets nongeneric signatures share raw types.
-                let scope_id = if type_parameters.is_some() {
-                    collector
-                        .scope_for_node(member.syntax())
-                        .unwrap_or(scope_id)
-                } else {
-                    scope_id
-                };
-                member.name().ok().and_then(|name| name.name()).map(|name| {
-                    let function = Function {
-                        is_async: false,
-                        type_parameters: generic_params_from_ts_type_params(
-                            collector,
-                            scope_id,
-                            type_parameters,
-                        ),
-                        name: Some(name.clone().into()),
-                        parameters: function_params_from_js_params(
-                            collector,
-                            scope_id,
-                            member.parameters(),
-                        ),
-                        return_type: return_type_from_annotation(
-                            collector,
-                            scope_id,
-                            member.return_type_annotation(),
-                        )
-                        .unwrap_or_default(),
-                    };
-                    let ty = collector.register_and_resolve(function.into()).into();
+                method_signature_type(collector, scope_id, member).map(|(name, ty)| {
                     let is_optional = member.optional_token().is_some();
                     Self::from_name_and_optional_type(collector, name, ty, is_optional)
                 })
@@ -2593,6 +2784,24 @@ impl TypeMember {
                 false => ty,
             },
         })
+    }
+
+    /// Stands in for an interface member that inference cannot turn into a
+    /// [`TypeMember`], such as one with a computed key.
+    ///
+    /// An interface has no equivalent of [`Object::has_unknown_members`], so
+    /// leaving the member out would make the member list look complete. For
+    /// example, `keyof Shape` would be `"a"` here, without the key `"b"`:
+    ///
+    /// ```ts
+    /// declare const key: "b";
+    /// interface Shape { a: number; [key]: number }
+    /// ```
+    fn uncollected() -> Self {
+        Self {
+            kind: TypeMemberKind::ComputedValue(TypeReference::unknown()),
+            ty: TypeReference::unknown(),
+        }
     }
 
     #[inline]
@@ -2725,21 +2934,160 @@ impl TypeMember {
                 } => {
                     member.ty = match signatures.as_slice() {
                         [signature] => signature.clone(),
-                        _ => collector.reference_to_owned_data(TypeData::object_with_members(
-                            signatures
-                                .into_iter()
-                                .map(|ty| Self {
-                                    kind: TypeMemberKind::CallSignature,
-                                    ty,
-                                })
-                                .collect(),
-                        )),
+                        _ => Self::overload_set_type(collector, signatures),
                     };
                     member
                 }
             })
             .collect()
     }
+
+    /// Collects the members of an interface or an object type.
+    ///
+    /// Method signatures with the same name form one member, so that a call
+    /// selects the overload that accepts its arguments. The type of that
+    /// member has one call signature per overload, in declaration order. An
+    /// optional method is optional as a whole. Members that can't be
+    /// collected are `None`.
+    ///
+    /// In this example, `listen` is one member with two call signatures. A
+    /// call with a single argument, such as `listen({})`, selects the second
+    /// signature and returns `Promise<string>`.
+    ///
+    /// ```ts
+    /// interface Server {
+    ///     listen(options: object, callback: () => void): void;
+    ///     listen(options?: object): Promise<string>;
+    /// }
+    /// ```
+    fn collect_type_members(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        member_list: TsTypeMemberList,
+    ) -> Vec<Option<Self>> {
+        enum CollectedMember {
+            Direct(Option<TypeMember>),
+            Method {
+                member: TypeMember,
+                is_optional: bool,
+                signatures: Vec<TypeReference>,
+            },
+        }
+
+        let mut collected = Vec::new();
+        let mut methods_by_name = FxHashMap::default();
+        for syntax_member in member_list {
+            let AnyTsTypeMember::TsMethodSignatureTypeMember(method) = &syntax_member else {
+                collected.push(CollectedMember::Direct(Self::from_any_ts_type_member(
+                    collector,
+                    scope_id,
+                    &syntax_member,
+                )));
+                continue;
+            };
+            let Some((name, signature)) = method_signature_type(collector, scope_id, method) else {
+                collected.push(CollectedMember::Direct(None));
+                continue;
+            };
+
+            let key = Text::from(name.clone());
+            // SAFETY: `index` is in bounds. The `else` branch stores
+            // `collected.len()` and then pushes a `CollectedMember::Method`,
+            // so every index in `methods_by_name` points at that member.
+            // Nothing removes items from `collected`.
+            if let Some(index) = methods_by_name.get(&key).copied()
+                && let CollectedMember::Method { signatures, .. } = &mut collected[index]
+            {
+                signatures.push(signature);
+            } else {
+                let is_optional = method.optional_token().is_some();
+                methods_by_name.insert(key, collected.len());
+                collected.push(CollectedMember::Method {
+                    member: Self::from_name_and_optional_type(
+                        collector,
+                        name,
+                        signature.clone(),
+                        is_optional,
+                    ),
+                    is_optional,
+                    signatures: vec![signature],
+                });
+            }
+        }
+
+        collected
+            .into_iter()
+            .map(|collected| match collected {
+                CollectedMember::Direct(member) => member,
+                CollectedMember::Method {
+                    mut member,
+                    is_optional,
+                    signatures,
+                } => {
+                    if signatures.len() > 1 {
+                        let ty = Self::overload_set_type(collector, signatures);
+                        member.ty = match is_optional {
+                            true => RawTypeId::Local(collector.optional(ty)).into(),
+                            false => ty,
+                        };
+                    }
+                    Some(member)
+                }
+            })
+            .collect()
+    }
+
+    /// Returns an object type with one call signature per overload, in
+    /// declaration order.
+    fn overload_set_type(
+        collector: &mut dyn RawTypeCollector,
+        signatures: Vec<TypeReference>,
+    ) -> TypeReference {
+        collector.reference_to_owned_data(TypeData::object_with_members(
+            signatures
+                .into_iter()
+                .map(|ty| Self {
+                    kind: TypeMemberKind::CallSignature,
+                    ty,
+                })
+                .collect(),
+        ))
+    }
+}
+
+/// Registers the function type of a method signature and returns it with the
+/// method name.
+///
+/// Returns `None` when the name isn't known statically, such as `[key](): void`.
+fn method_signature_type(
+    collector: &mut dyn RawTypeCollector,
+    scope_id: ScopeId,
+    member: &TsMethodSignatureTypeMember,
+) -> Option<(TokenText, TypeReference)> {
+    let type_parameters = member.type_parameters();
+    // Reusing the enclosing scope lets nongeneric signatures share raw types.
+    let scope_id = if type_parameters.is_some() {
+        collector
+            .scope_for_node(member.syntax())
+            .unwrap_or(scope_id)
+    } else {
+        scope_id
+    };
+    let name = member.name().ok()?.name()?;
+    let function = Function {
+        is_async: false,
+        type_parameters: generic_params_from_ts_type_params(collector, scope_id, type_parameters),
+        name: Some(name.clone().into()),
+        parameters: function_params_from_js_params(collector, scope_id, member.parameters()),
+        return_type: return_type_from_annotation(
+            collector,
+            scope_id,
+            member.return_type_annotation(),
+        )
+        .unwrap_or_default(),
+    };
+    let ty = collector.register_and_resolve(function.into()).into();
+    Some((name, ty))
 }
 
 fn computed_member_reference(
@@ -2810,15 +3158,13 @@ impl TypeReference {
         scope_id: ScopeId,
         arguments: Option<TsTypeArguments>,
     ) -> Box<[Self]> {
-        arguments
-            .map(|args| {
-                args.ts_type_argument_list()
-                    .into_iter()
-                    .filter_map(Result::ok)
-                    .map(|ty| Self::from_any_ts_type(collector, scope_id, &ty))
-                    .collect()
-            })
-            .unwrap_or_default()
+        arguments.map_or_default(|args| {
+            args.ts_type_argument_list()
+                .into_iter()
+                .filter_map(Result::ok)
+                .map(|ty| Self::from_any_ts_type(collector, scope_id, &ty))
+                .collect()
+        })
     }
 
     pub fn types_from_ts_type_list(
@@ -2845,8 +3191,7 @@ impl TypeReference {
                 Ok(param) => {
                     GenericTypeParameter::from_ts_type_parameter(collector, scope_id, &param)
                         .map(|generic| collector.register_and_resolve(TypeData::from(generic)))
-                        .map(Self::from)
-                        .unwrap_or_default()
+                        .map_or_default(Self::from)
                 }
                 Err(_) => Self::unknown(),
             })
@@ -3070,13 +3415,9 @@ fn constructor_params_from_js_constructor_params(
     scope_id: ScopeId,
     params: SyntaxResult<JsConstructorParameters>,
 ) -> Box<[ConstructorParameter]> {
-    params
-        .map(|params| {
-            ConstructorParameter::params_from_js_constructor_parameters(
-                collector, scope_id, &params,
-            )
-        })
-        .unwrap_or_default()
+    params.map_or_default(|params| {
+        ConstructorParameter::params_from_js_constructor_parameters(collector, scope_id, &params)
+    })
 }
 
 #[inline]
@@ -3085,22 +3426,18 @@ fn constructor_params_from_js_params(
     scope_id: ScopeId,
     params: SyntaxResult<JsParameters>,
 ) -> Box<[ConstructorParameter]> {
-    params
-        .map(|params| {
-            params
-                .as_fields()
-                .items
-                .into_iter()
-                .flatten()
-                .map(|param| ConstructorParameter {
-                    parameter: FunctionParameter::from_any_js_parameter(
-                        collector, scope_id, &param,
-                    ),
-                    accessibility: None,
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    params.map_or_default(|params| {
+        params
+            .as_fields()
+            .items
+            .into_iter()
+            .flatten()
+            .map(|param| ConstructorParameter {
+                parameter: FunctionParameter::from_any_js_parameter(collector, scope_id, &param),
+                accessibility: None,
+            })
+            .collect()
+    })
 }
 
 /// Callee reference of a call or `new` expression, instantiated with its
@@ -3129,9 +3466,9 @@ fn function_params_from_js_params(
     scope_id: ScopeId,
     params: SyntaxResult<JsParameters>,
 ) -> Box<[FunctionParameter]> {
-    params
-        .map(|params| FunctionParameter::params_from_js_parameters(collector, scope_id, &params))
-        .unwrap_or_default()
+    params.map_or_default(|params| {
+        FunctionParameter::params_from_js_parameters(collector, scope_id, &params)
+    })
 }
 
 fn function_return_type(
@@ -3189,15 +3526,23 @@ fn getter_return_type(
     collector.reference_to_owned_data(return_ty)
 }
 
+/// A modifier without an operator, such as `?`, adds like `+?` does.
+fn mapped_type_modifier(operator_token: Option<JsSyntaxToken>) -> MappedTypeModifier {
+    match operator_token {
+        Some(token) if token.kind() == JsSyntaxKind::MINUS => MappedTypeModifier::Remove,
+        _ => MappedTypeModifier::Add,
+    }
+}
+
 #[inline]
 fn generic_params_from_ts_type_params(
     collector: &mut dyn RawTypeCollector,
     scope_id: ScopeId,
     params: Option<TsTypeParameters>,
 ) -> Box<[TypeReference]> {
-    params
-        .map(|params| TypeReference::types_from_ts_type_parameters(collector, scope_id, &params))
-        .unwrap_or_default()
+    params.map_or_default(|params| {
+        TypeReference::types_from_ts_type_parameters(collector, scope_id, &params)
+    })
 }
 
 #[inline]
@@ -3400,6 +3745,54 @@ fn type_data_from_const_assertion_expression(
     apply_deep_const(collector, inner_type)
 }
 
+/// Returns whether TypeScript infers the array expression as a tuple rather
+/// than an array because of where it appears:
+///
+/// ```ts
+/// const [first, second] = [1, "a"];
+/// [first, second] = [second, first];
+/// call(...[1, 2]);
+/// [1, "a"] satisfies [number, string];
+/// ```
+fn is_in_tuple_context(expr: &JsArrayExpression) -> bool {
+    let mut node = expr.syntax().clone();
+    let parent = loop {
+        let Some(parent) = node.parent() else {
+            return false;
+        };
+        if parent.kind() != JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION {
+            break parent;
+        }
+        node = parent;
+    };
+    if let Some(initializer) = JsInitializerClause::cast_ref(&parent) {
+        let Some(owner) = initializer.syntax().parent() else {
+            return false;
+        };
+        let pattern = JsVariableDeclarator::cast_ref(&owner)
+            .and_then(|declarator| declarator.id().ok())
+            .or_else(|| {
+                JsFormalParameter::cast_ref(&owner).and_then(|parameter| parameter.binding().ok())
+            });
+        return matches!(pattern, Some(AnyJsBindingPattern::JsArrayBindingPattern(_)));
+    }
+    if let Some(assignment) = JsAssignmentExpression::cast_ref(&parent) {
+        return matches!(
+            assignment.left(),
+            Ok(AnyJsAssignmentPattern::JsArrayAssignmentPattern(_))
+        );
+    }
+    if parent.kind() == JsSyntaxKind::JS_SPREAD {
+        return parent
+            .parent()
+            .is_some_and(|list| list.kind() == JsSyntaxKind::JS_CALL_ARGUMENT_LIST);
+    }
+    if let Some(satisfies) = TsSatisfiesExpression::cast_ref(&parent) {
+        return matches!(satisfies.ty(), Ok(AnyTsType::TsTupleType(_)));
+    }
+    false
+}
+
 /// Applies const assertion conversion to inferred tuple and object types.
 fn apply_deep_const(collector: &mut dyn RawTypeCollector, inner_type: TypeData) -> TypeData {
     apply_deep_const_inner(collector, inner_type, 0)
@@ -3443,6 +3836,7 @@ fn apply_deep_const_inner(
                 })
                 .collect(),
             has_unknown_members: object.has_unknown_members,
+            kind: object.kind,
         })),
         _ => inner_type,
     }
@@ -3469,4 +3863,83 @@ fn apply_deep_const_reference(
 #[inline]
 fn unescaped_text_from_token(token: SyntaxResult<JsSyntaxToken>) -> Option<Text> {
     Some(unescape_js_string(inner_string_text(&token.ok()?)))
+}
+
+/// Returns the `infer` types declared by the `extends` clause of a conditional.
+///
+/// An `infer` inside a nested conditional's `extends` clause belongs to the
+/// nested conditional instead.
+fn infer_types_declared_by(extends_type: &AnyTsType) -> Vec<TsInferType> {
+    extends_type
+        .syntax()
+        .descendants()
+        .filter_map(TsInferType::cast)
+        .filter(|infer| {
+            infer
+                .syntax()
+                .ancestors()
+                .take_while(|ancestor| ancestor != extends_type.syntax())
+                .filter_map(TsConditionalType::cast)
+                .all(|conditional| {
+                    conditional.extends_type().is_ok_and(|nested| {
+                        !nested
+                            .syntax()
+                            .text_trimmed_range()
+                            .contains_range(infer.syntax().text_trimmed_range())
+                    })
+                })
+        })
+        .collect()
+}
+
+/// Returns whether `ty` is a bare reference to a type parameter, which makes
+/// a conditional type with this check type distributive.
+///
+/// For example, `T` is naked in `T extends string ? 1 : 2`, but `[T]` is not.
+fn is_naked_type_parameter(ty: &AnyTsType) -> bool {
+    let ty = ty.clone().omit_parentheses();
+    let Some(reference) = ty.as_ts_reference_type() else {
+        return false;
+    };
+    if reference.type_arguments().is_some() {
+        return false;
+    }
+    let Some(name) = reference
+        .name()
+        .ok()
+        .and_then(|name| name.as_js_reference_identifier().cloned())
+        .and_then(|name| name.value_token().ok())
+    else {
+        return false;
+    };
+    let name = name.token_text_trimmed();
+
+    reference.syntax().ancestors().any(|ancestor| {
+        let declares_parameter = ancestor
+            .children()
+            .filter_map(TsTypeParameters::cast)
+            .flat_map(|params| params.items().into_iter().flatten())
+            .filter_map(|param| param.name().ok()?.ident_token().ok())
+            .any(|param| param.token_text_trimmed() == name);
+        let declares_infer = TsConditionalType::cast_ref(&ancestor)
+            .filter(|conditional| {
+                conditional.true_type().is_ok_and(|true_type| {
+                    true_type
+                        .syntax()
+                        .text_trimmed_range()
+                        .contains_range(reference.syntax().text_trimmed_range())
+                })
+            })
+            .and_then(|conditional| conditional.extends_type().ok())
+            .is_some_and(|extends_type| {
+                infer_types_declared_by(&extends_type).iter().any(|infer| {
+                    infer
+                        .name()
+                        .ok()
+                        .and_then(|name| name.ident_token().ok())
+                        .is_some_and(|infer| infer.token_text_trimmed() == name)
+                })
+            });
+        declares_parameter || declares_infer
+    })
 }

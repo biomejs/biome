@@ -3,6 +3,7 @@ use biome_analyze::{
     Rule, RuleDomain, RuleFilter, RuleGroup,
 };
 use biome_diagnostics::{Diagnostic, advice::CodeSuggestionAdvice};
+use biome_languages::MdFileSource;
 use biome_markdown_parser::{MarkdownParserOptions, parse_markdown};
 use biome_markdown_syntax::{MarkdownLanguage, MdRoot};
 use biome_rowan::AstNode;
@@ -17,12 +18,12 @@ use std::ops::Deref;
 use std::{fs::read_to_string, slice};
 
 tests_macros::gen_tests! {
-    "tests/specs/**/*.{md,json,jsonc}",
+    "tests/specs/**/*.{md,mdx,json,jsonc}",
     crate::run_test,
     "module"
 }
 tests_macros::gen_tests! {
-    "tests/suppression/**/*.{md,json,jsonc}",
+    "tests/suppression/**/*.{md,mdx,json,jsonc}",
     crate::run_suppression_test,
     "module"
 }
@@ -70,6 +71,9 @@ fn run_test(input: &'static str, _: &str, _: &str, _: &str) {
 
     let input_file = Utf8Path::new(input);
     let file_name = input_file.file_name().unwrap();
+    if file_name.ends_with(".options.json") || file_name.ends_with(".options.jsonc") {
+        return;
+    }
 
     let (group, rule) = parse_test_path(input_file);
     if rule == "specs" || rule == "suppression" {
@@ -94,9 +98,10 @@ fn run_test(input: &'static str, _: &str, _: &str, _: &str) {
 
     let mut snapshot = String::new();
     let mut diagnostics = Vec::new();
-    let parser_options =
-        create_parser_options::<MarkdownLanguage>(input_file, &mut diagnostics).unwrap_or_default();
     let extension = input_file.extension().unwrap_or_default();
+    let parser_options = create_parser_options::<MarkdownLanguage>(input_file, &mut diagnostics)
+        .unwrap_or_default()
+        .with_mdx(extension == "mdx");
     let input_code = read_to_string(input_file)
         .unwrap_or_else(|err| panic!("failed to read {input_file:?}: {err:?}"));
 
@@ -155,11 +160,27 @@ pub(crate) fn analyze_and_snap(
 
     let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute();
 
-    let (_, errors) = biome_markdown_analyze::analyze(&root, filter, &options, |event| {
-        if let Some(mut diag) = event.diagnostic() {
-            for action in event.actions(ActionFilter::all()) {
-                if check_action_type.is_suppression() {
-                    if action.is_suppression() {
+    let (_, errors) = biome_markdown_analyze::analyze(
+        &root,
+        filter,
+        &options,
+        file_source(input_file),
+        |event| {
+            if let Some(mut diag) = event.diagnostic() {
+                for action in event.actions(ActionFilter::all()) {
+                    if check_action_type.is_suppression() {
+                        if action.is_suppression() {
+                            check_code_action(
+                                input_file,
+                                input_code,
+                                &action,
+                                &parser_options,
+                                filter,
+                                &options,
+                            );
+                            diag = diag.add_code_suggestion(CodeSuggestionAdvice::from(action));
+                        }
+                    } else if !action.is_suppression() {
                         check_code_action(
                             input_file,
                             input_code,
@@ -170,26 +191,26 @@ pub(crate) fn analyze_and_snap(
                         );
                         diag = diag.add_code_suggestion(CodeSuggestionAdvice::from(action));
                     }
-                } else if !action.is_suppression() {
-                    check_code_action(
-                        input_file,
-                        input_code,
-                        &action,
-                        &parser_options,
-                        filter,
-                        &options,
-                    );
-                    diag = diag.add_code_suggestion(CodeSuggestionAdvice::from(action));
                 }
+
+                diagnostics.push(diagnostic_to_string(file_name, input_code, diag.into()));
+                return ControlFlow::Continue(());
             }
 
-            diagnostics.push(diagnostic_to_string(file_name, input_code, diag.into()));
-            return ControlFlow::Continue(());
-        }
-
-        for action in event.actions(ActionFilter::all()) {
-            if check_action_type.is_suppression() {
-                if action.category.matches("quickfix.suppressRule") {
+            for action in event.actions(ActionFilter::all()) {
+                if check_action_type.is_suppression() {
+                    if action.category.matches("quickfix.suppressRule") {
+                        check_code_action(
+                            input_file,
+                            input_code,
+                            &action,
+                            &parser_options,
+                            filter,
+                            &options,
+                        );
+                        code_fixes.push(code_fix_to_string(input_code, action));
+                    }
+                } else if !action.category.matches("quickfix.suppressRule") {
                     check_code_action(
                         input_file,
                         input_code,
@@ -200,21 +221,11 @@ pub(crate) fn analyze_and_snap(
                     );
                     code_fixes.push(code_fix_to_string(input_code, action));
                 }
-            } else if !action.category.matches("quickfix.suppressRule") {
-                check_code_action(
-                    input_file,
-                    input_code,
-                    &action,
-                    &parser_options,
-                    filter,
-                    &options,
-                );
-                code_fixes.push(code_fix_to_string(input_code, action));
             }
-        }
 
-        ControlFlow::<Never>::Continue(())
-    });
+            ControlFlow::<Never>::Continue(())
+        },
+    );
 
     for error in errors {
         diagnostics.push(diagnostic_to_string(file_name, input_code, error));
@@ -235,6 +246,16 @@ pub(crate) fn analyze_and_snap(
     }
 
     assert_diagnostics_expectation_comment(input_file, root.syntax(), diagnostics);
+}
+
+/// Returns the file source of the fixture at `path`: MDX for `.mdx` files,
+/// matching the parser options of the fixture.
+fn file_source(path: &Utf8Path) -> MdFileSource {
+    if path.extension().is_some_and(|extension| extension == "mdx") {
+        MdFileSource::mdx()
+    } else {
+        MdFileSource::markdown()
+    }
 }
 
 fn check_code_action(
@@ -276,7 +297,7 @@ fn check_code_action(
     if action.is_suppression() {
         let count_diagnostics = |root: &MdRoot| {
             let mut count = 0;
-            biome_markdown_analyze::analyze(root, filter, options, |event| {
+            biome_markdown_analyze::analyze(root, filter, options, file_source(path), |event| {
                 if event
                     .diagnostic()
                     .and_then(|diagnostic| diagnostic.category())
@@ -329,7 +350,11 @@ pub(crate) fn run_suppression_test(input: &'static str, _: &str, _: &str, _: &st
         file_name,
         input_file,
         CheckActionType::Suppression,
-        MarkdownParserOptions::default(),
+        MarkdownParserOptions::default().with_mdx(
+            input_file
+                .extension()
+                .is_some_and(|extension| extension == "mdx"),
+        ),
     );
 
     insta::with_settings!({

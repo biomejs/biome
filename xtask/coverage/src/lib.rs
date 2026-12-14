@@ -5,6 +5,8 @@ pub mod markdown;
 mod reporters;
 pub mod results;
 mod runner;
+pub mod scss;
+pub mod svelte;
 pub mod symbols;
 pub mod ts;
 mod util;
@@ -22,8 +24,10 @@ use biome_parser::diagnostic::ParseDiagnostic;
 use biome_string_case::StrOnlyExtension;
 use jsx::jsx_babel::BabelJsxTestSuite;
 use markdown::commonmark::CommonMarkTestSuite;
+use scss::sass_spec::SassSpecTestSuite;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
+use svelte::svelte_tests::{SvelteLegacyTestSuite, SvelteModernTestSuite};
 use symbols::msts::SymbolsMicrosoftTestSuite;
 use ts::ts_babel::BabelTypescriptTestSuite;
 use ts::ts_microsoft::MicrosoftTypescriptTestSuite;
@@ -173,7 +177,9 @@ const ALL_TS_SUITES: &str = "ts";
 const ALL_JSX_SUITES: &str = "jsx";
 const ALL_SYMBOLS_SUITES: &str = "symbols";
 const ALL_MARKDOWN_SUITES: &str = "markdown";
+const ALL_SCSS_SUITES: &str = "scss";
 const ALL_YAML_SUITES: &str = "yaml";
+const ALL_SVELTE_SUITES: &str = "svelte";
 
 fn get_test_suites(suites: Option<&str>) -> Vec<Box<dyn TestSuite>> {
     let suites = suites.unwrap_or("*").to_lowercase_cow();
@@ -188,8 +194,12 @@ fn get_test_suites(suites: Option<&str>) -> Vec<Box<dyn TestSuite>> {
             ALL_JSX_SUITES => ids.extend(["jsx/babel"]),
             ALL_SYMBOLS_SUITES => ids.extend(["symbols/microsoft"]),
             ALL_MARKDOWN_SUITES => ids.extend(["markdown/commonmark"]),
+            ALL_SCSS_SUITES => ids.extend(["scss/sass-spec"]),
             ALL_YAML_SUITES => ids.extend(["yaml/yaml-test-suite"]),
-            ALL_SUITES => ids.extend(["js", "ts", "jsx", "symbols", "markdown", "yaml"]),
+            ALL_SVELTE_SUITES => ids.extend(["svelte/modern", "svelte/legacy"]),
+            ALL_SUITES => ids.extend([
+                "js", "ts", "jsx", "symbols", "markdown", "scss", "yaml", "svelte",
+            ]),
 
             "js/262" => suites.push(Box::new(Test262TestSuite)),
             "ts/microsoft" => suites.push(Box::new(MicrosoftTypescriptTestSuite)),
@@ -197,7 +207,10 @@ fn get_test_suites(suites: Option<&str>) -> Vec<Box<dyn TestSuite>> {
             "jsx/babel" => suites.push(Box::new(BabelJsxTestSuite)),
             "symbols/microsoft" => suites.push(Box::new(SymbolsMicrosoftTestSuite)),
             "markdown/commonmark" => suites.push(Box::new(CommonMarkTestSuite)),
+            "scss/sass-spec" => suites.push(Box::new(SassSpecTestSuite)),
             "yaml/yaml-test-suite" => suites.push(Box::new(YamlTestSuite)),
+            "svelte/modern" => suites.push(Box::new(SvelteModernTestSuite)),
+            "svelte/legacy" => suites.push(Box::new(SvelteLegacyTestSuite)),
 
             _ => {}
         }

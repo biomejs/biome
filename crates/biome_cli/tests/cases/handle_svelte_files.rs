@@ -1,8 +1,8 @@
+use crate::TestArgs as Args;
 use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
 use biome_console::BufferConsole;
 use biome_fs::MemoryFileSystem;
-use bpaf::Args;
 use camino::Utf8Path;
 
 const SVELTE_FILE_IMPORTS_BEFORE: &str = r#"<script lang="ts">
@@ -330,6 +330,46 @@ const props: Props = { title: "Hello" };
 }
 
 #[test]
+fn svelte_generics_are_parsed_and_formatted() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        "biome.json".into(),
+        r#"{ "html": { "formatter": { "enabled": true }, "linter": { "enabled": true }, "experimentalFullSupportEnabled": true } }"#
+            .as_bytes(),
+    );
+
+    let path = Utf8Path::new("file.svelte");
+    fs.insert(
+        path.into(),
+        r#"<script lang="ts" generics="TData   extends   { selected?: boolean; name?: string },TRow">
+let { items, selected }: { items: TData[]; selected: TRow } = $props();
+</script>
+
+<p>{items.length}{selected}</p>
+"#
+        .as_bytes(),
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["check", "--write", path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "svelte_generics_are_parsed_and_formatted",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
 fn full_support_preserves_const_tag_assignments() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
@@ -370,6 +410,116 @@ fn full_support_preserves_const_tag_assignments() {
         fs,
         console,
         result,
+    ));
+}
+
+#[test]
+fn formats_typed_const_tags() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        "biome.json".into(),
+        br#"{ "html": { "experimentalFullSupportEnabled": true, "formatter": { "enabled": true } } }"#,
+    );
+    let path = Utf8Path::new("file.svelte");
+    fs.insert(
+        path.into(),
+        br#"<script lang="ts">
+const items = [1, 2, 3];
+</script>
+
+{#each items as item}
+    {@const doubled  :  number=item*2}
+    {@const cells:Record<string,typeof item>={value:item}}
+    {@const {value}: {value:number}=cells}
+    {@const [first]:number[]=[item]}
+    <span>{doubled}{cells.value}{value}{first}</span>
+{/each}
+"#,
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", "--write", path.as_str()].as_slice()),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    let (fs, lint_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=correctness/noUndeclaredVariables",
+                path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(lint_result.is_ok(), "run_cli returned {lint_result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "formats_typed_const_tags",
+        fs,
+        console,
+        result.followed_by(lint_result),
+    ));
+}
+
+#[test]
+fn formats_await_bindings() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        "biome.json".into(),
+        br#"{ "html": { "experimentalFullSupportEnabled": true, "formatter": { "enabled": true } } }"#,
+    );
+    let path = Utf8Path::new("file.svelte");
+    fs.insert(
+        path.into(),
+        br#"<script lang="ts">
+type Data = { data: number; items: number[] };
+const promise: Promise<Data> = Promise.resolve({ data: 1, items: [2] });
+</script>
+
+{#await promise then {data,items:[first]}:Data}
+    <span>{data}{first}</span>
+{:catch {message}}
+    <span>{message}{data}</span>
+{/await}
+{#await promise}
+    <span>loading</span>
+{:then   value}
+    <span>{value.data}</span>
+{/await}
+"#,
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", "--write", path.as_str()].as_slice()),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    let (fs, lint_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=correctness/noUndeclaredVariables",
+                path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(lint_result.is_err(), "run_cli returned {lint_result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "formats_await_bindings",
+        fs,
+        console,
+        result.followed_by(lint_result),
     ));
 }
 

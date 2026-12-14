@@ -1,14 +1,8 @@
-use super::{
-    ImportResolution, imports::MAX_NAMESPACE_IMPORT_MEMBER_STEPS, resolver::ResolutionCtx,
-};
-use crate::db::queries::inference_module_sccs;
-use crate::{
-    ModuleGraphGeneration, js_module_info::TsBindingReferenceExt, module_for_key,
-    module_graph::ModuleInfoKind,
-};
+use super::{imports::MAX_NAMESPACE_IMPORT_MEMBER_STEPS, resolver::ResolutionCtx};
+use crate::{js_module_info::TsBindingReferenceExt, module_for_key, module_graph::ModuleInfoKind};
 use biome_js_type_info::{
-    Path, TypeImportQualifier, TypeReference, TypeReferenceQualifier, TypeResolverLevel,
-    global_type_id_for_qualifier,
+    ObjectKind, Path, TypeImportQualifier, TypeReference, TypeReferenceQualifier,
+    TypeResolverLevel, global_type_id_for_qualifier,
     interned_types::{
         InternedObject as InferredObject, Literal as InferredLiteral, LocalTypeHandle, LocalTypeId,
         TypeData as InferredTypeData, TypeMember as InferredTypeMember,
@@ -16,6 +10,7 @@ use biome_js_type_info::{
     },
 };
 use biome_rowan::Text;
+use std::sync::Arc;
 
 const MAX_SCOPE_RESOLUTION_STEPS: usize = 1024;
 const MAX_LOCAL_TYPE_RESOLUTION_STEPS: usize = 1024;
@@ -50,10 +45,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 .and_then(|reference| reference.get_binding_id_for_qualifier(qualifier))
                 .and_then(|id| self.js_info.semantic_model.binding_by_id(id));
             if let Some(binding) = binding {
-                let TypeReference::Resolved(resolved_id) = self
-                    .js_info
-                    .raw_binding_types
-                    .get(&binding.syntax().text_trimmed_range())?
+                let TypeReference::Resolved(resolved_id) =
+                    self.js_info.raw_binding_types.get(&binding.range())?
                 else {
                     return None;
                 };
@@ -107,13 +100,13 @@ impl<'db> ResolutionCtx<'db, '_> {
             if let Some(binding) = binding {
                 let binding_is_imported = binding.is_imported();
                 let resolves_declarations_directly = self.resolves_declarations_directly();
-                // Project the selected namespace member before resolving its
-                // base. Building the complete namespace here would add
+                // Project the selected namespace members before resolving
+                // their base. Building the complete namespace here would add
                 // unrelated exports to the declaration graph and could turn
                 // an acyclic lookup into a dependency cycle.
-                let projected_member = self.import_resolution.is_on_demand().then(|| {
-                    members.first().and_then(|member| {
-                        self.resolve_namespace_import_member(
+                let projected_members =
+                    if self.import_resolution.is_on_demand() && !members.is_empty() {
+                        self.resolve_namespace_import_member_with_steps(
                             &TypeReference::Qualifier(Box::new(TypeReferenceQualifier {
                                 path: Path::from(identifier.clone()),
                                 type_parameters: Box::default(),
@@ -121,41 +114,52 @@ impl<'db> ResolutionCtx<'db, '_> {
                                 type_only: qualifier.type_only,
                                 excluded_binding_id: qualifier.excluded_binding_id,
                             })),
-                            member,
+                            &members,
+                            MAX_NAMESPACE_IMPORT_MEMBER_STEPS,
                         )
-                    })
-                });
-                let projected_member = projected_member.flatten();
-                let consumed_first_member = projected_member.is_some();
-                let mut target = if let Some(projected_member) = projected_member {
+                    } else {
+                        None
+                    };
+                let consumed_members = projected_members.map_or(0, |(_, consumed)| consumed);
+                let mut target = if let Some((projected_member, _)) = projected_members {
                     projected_member
                 } else if binding_is_imported
                     && let Some(import) = self.js_info.static_imports.get(identifier.text())
                 {
                     self.resolve_import(&TypeImportQualifier {
                         symbol: import.symbol.clone(),
-                        resolved_path: import.resolved_path.clone(),
+                        specifier: Arc::new(import.specifier.clone()),
                         type_only: qualifier.type_only,
                     })
                 } else if resolves_declarations_directly {
-                    self.resolve_local_binding(binding.syntax().text_trimmed_range())
+                    self.resolve_local_binding(binding.range())
                 } else {
                     self.js_info
                         .raw_binding_types
-                        .get(&binding.syntax().text_trimmed_range())
+                        .get(&binding.range())
                         .cloned()
                         .map_or(InferredTypeData::Unknown, |reference| {
                             self.resolve(&reference)
                         })
                 };
 
-                for member in members.iter().skip(usize::from(consumed_first_member)) {
+                for member in members.iter().skip(consumed_members) {
                     let Some(member_ty) =
                         self.resolve_static_member_expression(target, member.text())
                     else {
                         return InferredTypeData::Unknown;
                     };
                     target = member_ty;
+                }
+                // A type position names only the type meaning of a declaration
+                // merged with a value or a namespace, such as a class that a
+                // namespace extends. Earlier path segments name namespaces, so
+                // they are looked up with every meaning of the merged name.
+                if qualifier.type_only
+                    && let InferredTypeData::MergedReference(reference) = target
+                    && let Some(ty) = reference.ty(self.db)
+                {
+                    target = ty;
                 }
 
                 return self.apply_qualifier_type_parameters(target, qualifier);
@@ -286,31 +290,34 @@ impl<'db> ResolutionCtx<'db, '_> {
     ) -> Option<InferredTypeData<'db>> {
         self.resolve_namespace_import_member_with_steps(
             reference,
-            member,
+            &[member],
             MAX_NAMESPACE_IMPORT_MEMBER_STEPS,
         )
+        .map(|(ty, _)| ty)
     }
 
     /// Follows local aliases and qualifiers until it reaches the import that
-    /// supplies `member`.
+    /// supplies the path of `members`.
     ///
-    /// Each iteration through the `TypeReference` chain consumes one step.
-    /// Entering `resolve_import_member_with_steps` consumes another step for
-    /// the cross-module projection. Walking parent scopes has a separate limit
-    /// and does not consume this budget.
+    /// Returns the projected type and the number of members it consumed; see
+    /// `resolve_import_member_with_steps` for how a projection consumes more
+    /// than one member. Each iteration through the `TypeReference` chain
+    /// consumes one step. Entering `resolve_import_member_with_steps` consumes
+    /// another step for the cross-module projection. Walking parent scopes has
+    /// a separate limit and does not consume this budget.
     pub(super) fn resolve_namespace_import_member_with_steps(
         &mut self,
         reference: &TypeReference,
-        member: &Text,
+        members: &[&Text],
         mut remaining_projection_steps: usize,
-    ) -> Option<InferredTypeData<'db>> {
+    ) -> Option<(InferredTypeData<'db>, usize)> {
         let mut reference = reference.clone();
         while remaining_projection_steps > 0 {
             remaining_projection_steps -= 1;
             if let TypeReference::Import(import) = &reference {
                 return self.resolve_import_member_with_steps(
                     import,
-                    member,
+                    members,
                     remaining_projection_steps,
                 );
             }
@@ -359,17 +366,17 @@ impl<'db> ResolutionCtx<'db, '_> {
                         return self.resolve_import_member_with_steps(
                             &TypeImportQualifier {
                                 symbol: import.symbol.clone(),
-                                resolved_path: import.resolved_path.clone(),
+                                specifier: Arc::new(import.specifier.clone()),
                                 type_only: qualifier.type_only,
                             },
-                            member,
+                            members,
                             remaining_projection_steps,
                         );
                     }
                     next = self
                         .js_info
                         .raw_binding_types
-                        .get(&binding.syntax().text_trimmed_range())
+                        .get(&binding.range())
                         .cloned();
                     break;
                 }
@@ -497,34 +504,27 @@ impl<'db> ResolutionCtx<'db, '_> {
                     .raw_types
                     .get(type_id.index())
                     .and_then(|raw| raw.type_parameters())
-                    .map(<[_]>::to_vec)
+                    .and_then(|parameters| {
+                        parameters
+                            .iter()
+                            .map(|parameter| match parameter {
+                                TypeReference::Resolved(resolved_id) => Some(*resolved_id),
+                                TypeReference::Qualifier(_) | TypeReference::Import(_) => None,
+                            })
+                            .collect::<Option<Vec<_>>>()
+                    })
             {
-                let mut ctx = match self.import_resolution {
-                    ImportResolution::OnDemand { remaining } => {
-                        let resolve_declarations_directly = if self.resolves_declarations_directly()
-                        {
-                            let sccs =
-                                inference_module_sccs(self.db, ModuleGraphGeneration::get(self.db));
-                            sccs.contains_cycle_between(self.module, module)
-                        } else {
-                            false
-                        };
-                        self.for_on_demand_import(
-                            module,
-                            &js_info,
-                            remaining,
-                            resolve_declarations_directly,
-                        )
-                    }
-                    import_resolution @ (ImportResolution::FromTables { .. }
-                    | ImportResolution::CycleFallback(_)) => {
-                        ResolutionCtx::new(self.db, module, &js_info, import_resolution)
-                    }
-                };
+                // A foreign parameter must not be resolved in a fresh context.
+                // Its cycle and depth guards would start empty, and generic
+                // declarations in an import cycle whose parameters name each
+                // other, such as `A<T extends B<any>>` and `B<U extends A<any>>`,
+                // would recurse until the stack overflows.
                 return Some(
                     parameters
-                        .iter()
-                        .map(|parameter| ctx.resolve(parameter))
+                        .into_iter()
+                        .map(|resolved_id| {
+                            self.resolve_foreign_type_id(module, js_info, resolved_id)
+                        })
                         .collect(),
                 );
             }
@@ -544,6 +544,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -563,6 +564,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -635,6 +638,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                     None,
                     members.into_boxed_slice(),
                     has_unknown_members,
+                    ObjectKind::Shape,
                 ))
             },
         )
@@ -661,6 +665,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 object.prototype(self.db),
                 object.members(self.db).clone(),
                 true,
+                object.kind(self.db),
             ))
         } else {
             ty
@@ -707,9 +712,13 @@ impl<'db> ResolutionCtx<'db, '_> {
                         object.has_unknown_members(self.db) || object.prototype(self.db).is_some(),
                     ));
                 }
+                InferredTypeData::Extends(extends) => {
+                    ty = self.select_conditional_branch(extends)?;
+                }
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Null
@@ -727,6 +736,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Union(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
                 | InferredTypeData::MergedReference(_)
                 | InferredTypeData::TypeofExpression(_)
                 | InferredTypeData::AnyKeyword
@@ -742,58 +752,71 @@ impl<'db> ResolutionCtx<'db, '_> {
     }
 
     fn string_literal_keys(&mut self, ty: InferredTypeData<'db>) -> Option<Vec<Text>> {
-        match self.resolve_inferred_type(ty) {
-            InferredTypeData::Literal(literal) => match literal.literal(self.db) {
-                InferredLiteral::String(value) => Some(vec![value.as_ref().clone()]),
-                InferredLiteral::BigInt(_)
-                | InferredLiteral::Boolean(_)
-                | InferredLiteral::Number(_)
-                | InferredLiteral::Object(_)
-                | InferredLiteral::RegExp(_)
-                | InferredLiteral::Template(_) => None,
-            },
-            InferredTypeData::Union(union) => union
-                .types(self.db)
-                .to_vec()
-                .into_iter()
-                .map(|ty| self.string_literal_key(ty))
-                .collect(),
-            InferredTypeData::Unknown
-            | InferredTypeData::Global
-            | InferredTypeData::GlobalType(_)
-            | InferredTypeData::BigInt
-            | InferredTypeData::Boolean
-            | InferredTypeData::Null
-            | InferredTypeData::Number
-            | InferredTypeData::String
-            | InferredTypeData::Symbol
-            | InferredTypeData::Undefined
-            | InferredTypeData::Conditional
-            | InferredTypeData::Class(_)
-            | InferredTypeData::Constructor(_)
-            | InferredTypeData::Function(_)
-            | InferredTypeData::Interface(_)
-            | InferredTypeData::Module(_)
-            | InferredTypeData::Namespace(_)
-            | InferredTypeData::Object(_)
-            | InferredTypeData::Tuple(_)
-            | InferredTypeData::Generic(_)
-            | InferredTypeData::Local(_)
-            | InferredTypeData::Intersection(_)
-            | InferredTypeData::TypeOperator(_)
-            | InferredTypeData::IndexedAccess(_)
-            | InferredTypeData::InstanceOf(_)
-            | InferredTypeData::MergedReference(_)
-            | InferredTypeData::TypeofExpression(_)
-            | InferredTypeData::TypeofType(_)
-            | InferredTypeData::TypeofValue(_)
-            | InferredTypeData::AnyKeyword
-            | InferredTypeData::NeverKeyword
-            | InferredTypeData::ObjectKeyword
-            | InferredTypeData::ThisKeyword
-            | InferredTypeData::UnknownKeyword
-            | InferredTypeData::VoidKeyword => None,
+        let mut ty = ty;
+        for _ in 0..MAX_LOCAL_TYPE_RESOLUTION_STEPS {
+            match self.resolve_inferred_type(ty) {
+                InferredTypeData::Extends(extends) => {
+                    ty = self.select_conditional_branch(extends)?;
+                }
+                InferredTypeData::Literal(literal) => {
+                    return match literal.literal(self.db) {
+                        InferredLiteral::String(value) => Some(vec![value.as_ref().clone()]),
+                        InferredLiteral::BigInt(_)
+                        | InferredLiteral::Boolean(_)
+                        | InferredLiteral::Number(_)
+                        | InferredLiteral::Object(_)
+                        | InferredLiteral::RegExp(_)
+                        | InferredLiteral::Template(_) => None,
+                    };
+                }
+                InferredTypeData::Union(union) => {
+                    return union
+                        .types(self.db)
+                        .to_vec()
+                        .into_iter()
+                        .map(|ty| self.string_literal_key(ty))
+                        .collect();
+                }
+                InferredTypeData::Unknown
+                | InferredTypeData::Global
+                | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
+                | InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Null
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol
+                | InferredTypeData::Undefined
+                | InferredTypeData::Conditional
+                | InferredTypeData::Class(_)
+                | InferredTypeData::Constructor(_)
+                | InferredTypeData::Function(_)
+                | InferredTypeData::Interface(_)
+                | InferredTypeData::Module(_)
+                | InferredTypeData::Namespace(_)
+                | InferredTypeData::Object(_)
+                | InferredTypeData::Tuple(_)
+                | InferredTypeData::Generic(_)
+                | InferredTypeData::Local(_)
+                | InferredTypeData::Intersection(_)
+                | InferredTypeData::TypeOperator(_)
+                | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::InstanceOf(_)
+                | InferredTypeData::MergedReference(_)
+                | InferredTypeData::TypeofExpression(_)
+                | InferredTypeData::TypeofType(_)
+                | InferredTypeData::TypeofValue(_)
+                | InferredTypeData::AnyKeyword
+                | InferredTypeData::NeverKeyword
+                | InferredTypeData::ObjectKeyword
+                | InferredTypeData::ThisKeyword
+                | InferredTypeData::UnknownKeyword
+                | InferredTypeData::VoidKeyword => return None,
+            }
         }
+        None
     }
 
     fn string_literal_key(&mut self, ty: InferredTypeData<'db>) -> Option<Text> {
@@ -810,6 +833,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -832,6 +856,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)

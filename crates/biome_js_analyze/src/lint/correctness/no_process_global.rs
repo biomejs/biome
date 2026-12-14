@@ -7,7 +7,6 @@ use biome_console::markup;
 use biome_js_factory::make;
 use biome_js_syntax::JsImport;
 use biome_js_syntax::JsLanguage;
-use biome_js_syntax::JsModuleItemList;
 use biome_js_syntax::JsSyntaxKind;
 use biome_js_syntax::T;
 use biome_js_syntax::{AnyPossibleGlobalIdentifier, global_identifier};
@@ -92,29 +91,24 @@ impl Rule for NoProcessGlobal {
     }
 
     fn action(ctx: &RuleContext<Self>, _state: &Self::State) -> Option<JsRuleAction> {
-        let top_level_statement = ctx
-            .query()
-            .syntax()
-            .ancestors()
-            .skip(1)
-            .find(is_top_level_statement)?;
-        // insert new import at:
-        // 1. after the most recent import statement. Or, if no such import exist
-        // 2. before the first statement, after any leading trivia
-        let mut most_recent_import = None;
-        let mut sibling_iter = top_level_statement.prev_sibling();
-        while let Some(node) = sibling_iter {
-            if matches!(node.kind(), JsSyntaxKind::JS_IMPORT) {
-                most_recent_import = Some(node);
-                break;
-            }
-            sibling_iter = node.prev_sibling();
+        // An import binding doesn't change what `globalThis.process` or `window.process` refer to.
+        if !matches!(
+            ctx.query(),
+            AnyPossibleGlobalIdentifier::JsIdentifierExpression(_)
+        ) {
+            return None;
         }
+        // Imports are only valid at the top level of a module. Adding one to a script would turn
+        // it into a module.
+        let module_item_list = ctx.root().as_js_module()?.items().into_syntax();
+        // insert new import at:
+        // 1. after the last top-level import statement. Or, if no such import exists
+        // 2. before the first statement, after any leading trivia
+        let most_recent_import = module_item_list
+            .children()
+            .filter(|node| node.kind() == JsSyntaxKind::JS_IMPORT)
+            .last();
 
-        let module_item_list = top_level_statement
-            .parent()
-            .and_then(JsModuleItemList::cast)?
-            .into_syntax();
         let mut slot = 0;
         let new_items: SmallVec<[SyntaxNode<JsLanguage>; 2]>;
 
@@ -150,34 +144,26 @@ impl Rule for NoProcessGlobal {
     }
 }
 
-fn is_top_level_statement(node: &SyntaxNode<JsLanguage>) -> bool {
-    node.parent()
-        .is_some_and(|node| JsModuleItemList::can_cast(node.kind()))
-}
-
 fn create_process_import(with_trailing_new_line: bool) -> JsImport {
-    let whitespace = [(TriviaPieceKind::Whitespace, " ")];
-    let new_line = [(TriviaPieceKind::Newline, "\n")];
     let mut semicolon = make::token(T![;]);
     if with_trailing_new_line {
-        semicolon = semicolon.with_trailing_trivia(new_line);
+        semicolon = semicolon.with_trailing_trivia([(TriviaPieceKind::Newline, "\n")]);
     }
 
     let source = make::js_module_source(make::js_string_literal("node:process"));
-    let binding =
-        make::js_identifier_binding(make::ident("process").with_trailing_trivia(whitespace));
+    let binding = make::js_identifier_binding(make::ident("process").with_trailing_space());
     let specifier = make::js_default_import_specifier(binding.into());
     let clause = make::js_import_default_clause(
         specifier,
-        make::token(T![from]).with_trailing_trivia(whitespace),
+        make::token(T![from]).with_trailing_space(),
         source.into(),
     )
     .build();
 
     make::js_import(
         make::token(T![import])
-            .with_trailing_trivia(whitespace)
-            .with_leading_trivia(new_line),
+            .with_trailing_space()
+            .with_leading_newline(),
         clause.into(),
     )
     .with_semicolon_token(semicolon)

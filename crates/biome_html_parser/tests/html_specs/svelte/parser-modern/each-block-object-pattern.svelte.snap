@@ -1,0 +1,358 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#each people as { name, cool = true }}
+	<p>{name} is {cool ? 'cool' : 'not cool'}</p>
+{/each}
+
+{#each people as { name = `Jane ${"Doe"}`, cool = true }}
+	<p>{name} is {cool ? 'cool' : 'not cool'}</p>
+{/each}
+
+{#each people as { name = (() => { return `Jane ${"Doe"}`; })(), cool = true }}
+	<p>{name} is {cool ? 'cool' : 'not cool'}</p>
+{/each}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                each_token: EACH_KW@2..6 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@6..14 " people " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@14..17 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@17..38 "{ name, cool = true }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@38..39 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@39..42 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@42..43 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@43..44 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@44..45 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@45..49 "name" [] [],
+                            },
+                            r_curly_token: R_CURLY@49..51 "}" [] [Whitespace(" ")],
+                        },
+                        HtmlContent {
+                            value_token: HTML_LITERAL@51..54 "is" [] [Whitespace(" ")],
+                        },
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@54..55 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@55..81 "cool ? 'cool' : 'not cool'" [] [],
+                            },
+                            r_curly_token: R_CURLY@81..82 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@82..83 "<" [] [],
+                        slash_token: SLASH@83..84 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@84..85 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@85..86 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@86..89 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@89..93 "each" [] [],
+                r_curly_token: R_CURLY@93..94 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@94..98 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@98..102 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@102..110 " people " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@110..113 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@113..152 "{ name = `Jane ${\"Doe\"}`, cool = true }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@152..153 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@153..156 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@156..157 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@157..158 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@158..159 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@159..163 "name" [] [],
+                            },
+                            r_curly_token: R_CURLY@163..165 "}" [] [Whitespace(" ")],
+                        },
+                        HtmlContent {
+                            value_token: HTML_LITERAL@165..168 "is" [] [Whitespace(" ")],
+                        },
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@168..169 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@169..195 "cool ? 'cool' : 'not cool'" [] [],
+                            },
+                            r_curly_token: R_CURLY@195..196 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@196..197 "<" [] [],
+                        slash_token: SLASH@197..198 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@198..199 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@199..200 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@200..203 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@203..207 "each" [] [],
+                r_curly_token: R_CURLY@207..208 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@208..212 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@212..216 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@216..224 " people " [] [],
+                },
+                item: SvelteEachBindingClause {
+                    as_token: AS_KW@224..227 "as" [] [Whitespace(" ")],
+                    clause: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@227..288 "{ name = (() => { return `Jane ${\"Doe\"}`; })(), cool = true }" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@288..289 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@289..292 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@292..293 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@293..294 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@294..295 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@295..299 "name" [] [],
+                            },
+                            r_curly_token: R_CURLY@299..301 "}" [] [Whitespace(" ")],
+                        },
+                        HtmlContent {
+                            value_token: HTML_LITERAL@301..304 "is" [] [Whitespace(" ")],
+                        },
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@304..305 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@305..331 "cool ? 'cool' : 'not cool'" [] [],
+                            },
+                            r_curly_token: R_CURLY@331..332 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@332..333 "<" [] [],
+                        slash_token: SLASH@333..334 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@334..335 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@335..336 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@336..339 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@339..343 "each" [] [],
+                r_curly_token: R_CURLY@343..344 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@344..345 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..345
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..344
+    0: SVELTE_EACH_BLOCK@0..94
+      0: SVELTE_EACH_OPENING_BLOCK@0..39
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: EACH_KW@2..6 "each" [] []
+        2: HTML_TEXT_EXPRESSION@6..14
+          0: HTML_LITERAL@6..14 " people " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@14..38
+          0: AS_KW@14..17 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@17..38
+            0: HTML_LITERAL@17..38 "{ name, cool = true }" [] []
+        4: R_CURLY@38..39 "}" [] []
+      1: HTML_ELEMENT_LIST@39..86
+        0: HTML_ELEMENT@39..86
+          0: HTML_OPENING_ELEMENT@39..44
+            0: L_ANGLE@39..42 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@42..43
+              0: P_KW@42..43 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@43..43
+            3: R_ANGLE@43..44 ">" [] []
+          1: HTML_ELEMENT_LIST@44..82
+            0: HTML_SINGLE_TEXT_EXPRESSION@44..51
+              0: L_CURLY@44..45 "{" [] []
+              1: HTML_TEXT_EXPRESSION@45..49
+                0: HTML_LITERAL@45..49 "name" [] []
+              2: R_CURLY@49..51 "}" [] [Whitespace(" ")]
+            1: HTML_CONTENT@51..54
+              0: HTML_LITERAL@51..54 "is" [] [Whitespace(" ")]
+            2: HTML_SINGLE_TEXT_EXPRESSION@54..82
+              0: L_CURLY@54..55 "{" [] []
+              1: HTML_TEXT_EXPRESSION@55..81
+                0: HTML_LITERAL@55..81 "cool ? 'cool' : 'not cool'" [] []
+              2: R_CURLY@81..82 "}" [] []
+          2: HTML_CLOSING_ELEMENT@82..86
+            0: L_ANGLE@82..83 "<" [] []
+            1: SLASH@83..84 "/" [] []
+            2: HTML_TAG_NAME@84..85
+              0: P_KW@84..85 "p" [] []
+            3: R_ANGLE@85..86 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@86..94
+        0: SV_CURLY_SLASH@86..89 "{/" [Newline("\n")] []
+        1: EACH_KW@89..93 "each" [] []
+        2: R_CURLY@93..94 "}" [] []
+    1: SVELTE_EACH_BLOCK@94..208
+      0: SVELTE_EACH_OPENING_BLOCK@94..153
+        0: SV_CURLY_HASH@94..98 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@98..102 "each" [] []
+        2: HTML_TEXT_EXPRESSION@102..110
+          0: HTML_LITERAL@102..110 " people " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@110..152
+          0: AS_KW@110..113 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@113..152
+            0: HTML_LITERAL@113..152 "{ name = `Jane ${\"Doe\"}`, cool = true }" [] []
+        4: R_CURLY@152..153 "}" [] []
+      1: HTML_ELEMENT_LIST@153..200
+        0: HTML_ELEMENT@153..200
+          0: HTML_OPENING_ELEMENT@153..158
+            0: L_ANGLE@153..156 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@156..157
+              0: P_KW@156..157 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@157..157
+            3: R_ANGLE@157..158 ">" [] []
+          1: HTML_ELEMENT_LIST@158..196
+            0: HTML_SINGLE_TEXT_EXPRESSION@158..165
+              0: L_CURLY@158..159 "{" [] []
+              1: HTML_TEXT_EXPRESSION@159..163
+                0: HTML_LITERAL@159..163 "name" [] []
+              2: R_CURLY@163..165 "}" [] [Whitespace(" ")]
+            1: HTML_CONTENT@165..168
+              0: HTML_LITERAL@165..168 "is" [] [Whitespace(" ")]
+            2: HTML_SINGLE_TEXT_EXPRESSION@168..196
+              0: L_CURLY@168..169 "{" [] []
+              1: HTML_TEXT_EXPRESSION@169..195
+                0: HTML_LITERAL@169..195 "cool ? 'cool' : 'not cool'" [] []
+              2: R_CURLY@195..196 "}" [] []
+          2: HTML_CLOSING_ELEMENT@196..200
+            0: L_ANGLE@196..197 "<" [] []
+            1: SLASH@197..198 "/" [] []
+            2: HTML_TAG_NAME@198..199
+              0: P_KW@198..199 "p" [] []
+            3: R_ANGLE@199..200 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@200..208
+        0: SV_CURLY_SLASH@200..203 "{/" [Newline("\n")] []
+        1: EACH_KW@203..207 "each" [] []
+        2: R_CURLY@207..208 "}" [] []
+    2: SVELTE_EACH_BLOCK@208..344
+      0: SVELTE_EACH_OPENING_BLOCK@208..289
+        0: SV_CURLY_HASH@208..212 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@212..216 "each" [] []
+        2: HTML_TEXT_EXPRESSION@216..224
+          0: HTML_LITERAL@216..224 " people " [] []
+        3: SVELTE_EACH_BINDING_CLAUSE@224..288
+          0: AS_KW@224..227 "as" [] [Whitespace(" ")]
+          1: HTML_TEXT_EXPRESSION@227..288
+            0: HTML_LITERAL@227..288 "{ name = (() => { return `Jane ${\"Doe\"}`; })(), cool = true }" [] []
+        4: R_CURLY@288..289 "}" [] []
+      1: HTML_ELEMENT_LIST@289..336
+        0: HTML_ELEMENT@289..336
+          0: HTML_OPENING_ELEMENT@289..294
+            0: L_ANGLE@289..292 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@292..293
+              0: P_KW@292..293 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@293..293
+            3: R_ANGLE@293..294 ">" [] []
+          1: HTML_ELEMENT_LIST@294..332
+            0: HTML_SINGLE_TEXT_EXPRESSION@294..301
+              0: L_CURLY@294..295 "{" [] []
+              1: HTML_TEXT_EXPRESSION@295..299
+                0: HTML_LITERAL@295..299 "name" [] []
+              2: R_CURLY@299..301 "}" [] [Whitespace(" ")]
+            1: HTML_CONTENT@301..304
+              0: HTML_LITERAL@301..304 "is" [] [Whitespace(" ")]
+            2: HTML_SINGLE_TEXT_EXPRESSION@304..332
+              0: L_CURLY@304..305 "{" [] []
+              1: HTML_TEXT_EXPRESSION@305..331
+                0: HTML_LITERAL@305..331 "cool ? 'cool' : 'not cool'" [] []
+              2: R_CURLY@331..332 "}" [] []
+          2: HTML_CLOSING_ELEMENT@332..336
+            0: L_ANGLE@332..333 "<" [] []
+            1: SLASH@333..334 "/" [] []
+            2: HTML_TAG_NAME@334..335
+              0: P_KW@334..335 "p" [] []
+            3: R_ANGLE@335..336 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@336..344
+        0: SV_CURLY_SLASH@336..339 "{/" [Newline("\n")] []
+        1: EACH_KW@339..343 "each" [] []
+        2: R_CURLY@343..344 "}" [] []
+  3: EOF@344..345 "" [Newline("\n")] []
+
+```

@@ -1,10 +1,10 @@
 //! Here, we put test cases where lint rules are enabled via package.json dependencies
 
+use crate::TestArgs as Args;
 use crate::run_cli_with_dyn_fs;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
 use biome_console::BufferConsole;
 use biome_fs::TemporaryFs;
-use bpaf::Args;
 
 #[test]
 fn enables_react_rules_via_dependencies() {
@@ -43,6 +43,63 @@ function Component2() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "enables_react_rules_via_dependencies",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn enables_react_rules_via_dependencies_inside_scanner_ignored_ancestor() {
+    let mut console = BufferConsole::default();
+    let mut fs =
+        TemporaryFs::new("enables_react_rules_via_dependencies_inside_scanner_ignored_ancestor");
+    fs.create_file(
+        ".cache/project/package.json",
+        r#"{
+    "dependencies": {
+        "react": "19.2.0"
+    }
+}
+"#,
+    );
+    fs.create_file(
+        ".cache/project/biome.json",
+        r#"{
+    "linter": {
+        "rules": {
+            "preset": "recommended"
+        }
+    }
+}
+"#,
+    );
+    fs.create_file(
+        ".cache/project/src/state.jsx",
+        r#"import { useEffect, useState } from "react";
+
+export function Counter() {
+    const [count] = useState(0);
+    useEffect(() => {
+        document.title = "Counter";
+    }, [count]);
+    return <p>{count}</p>;
+}
+"#,
+    );
+    fs.append_to_working_directory(".cache/project");
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["lint", fs.cli_path()].as_slice()),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "enables_react_rules_via_dependencies_inside_scanner_ignored_ancestor",
         fs.create_mem(),
         console,
         result,

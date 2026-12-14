@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/commands/rage.rs
 expression: content
 ---
+## Command
+
+```shell
+biome rage --formatter
+```
+
 ## `biome.json`
 
 ```json
@@ -139,6 +145,10 @@ GraphQL Formatter:
   Line width:                   unset
   Bracket spacing:              unset
   Quote style:                  unset
+
+Files:
+  Ignore Unknown:               unset
+  Includes:                     unset
 
 Server:
   Version:                      0.0.0

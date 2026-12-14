@@ -11,17 +11,17 @@ keywords.workspace   = true
 categories.workspace = true
 publish              = true
 
+[features]
+schema = ["dep:schemars", "dep:serde_json", "serde"]
+serde  = ["dep:serde"]
+
 [dependencies]
 schemars   = { workspace = true, optional = true }
 serde      = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [build-dependencies]
-quote = "1.0.14"
-
-[features]
-schema = ["dep:schemars", "dep:serde_json", "serde"]
-serde  = ["dep:serde"]
+quote = { workspace = true }
 
 [lints]
 workspace = true

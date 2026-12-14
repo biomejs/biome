@@ -1,7 +1,14 @@
 ---
 source: crates/biome_cli/tests/snap_test.rs
+assertion_line: 716
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome check --write --unsafe file.astro
+```
+
 ## `biome.json`
 
 ```json
@@ -52,7 +59,7 @@ function _doSomething() {
 
 const { name } = Astro.props;
 
-let schema = z.object().optional();
+const schema = z.object().optional();
 schema + sure();
 ---
 
@@ -167,7 +174,7 @@ file.astro:34:9 lint/correctness/noUnusedVariables ━━━━━━━━━�
   > 34 │ const { name } = Astro.props;
        │         ^^^^
     35 │ 
-    36 │ let schema = z.object().optional();
+    36 │ const schema = z.object().optional();
   
   i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
   
@@ -257,6 +264,8 @@ file.astro:49:15 lint/a11y/useGenericFontNames ━━━━━━━━━━━
        │ 	             ^^^^^^^^^^
     50 │ }
     51 │ .class {
+  
+  i If none of the listed font families is available, the browser falls back to its default font, which can look very different from the intended design.
   
   i Consider adding a generic font family as a fallback.
   

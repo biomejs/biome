@@ -1,4 +1,4 @@
-use crate::globals::is_js_global;
+use crate::globals::{is_google_apps_script_global, is_js_global};
 
 use crate::services::embedded::EmbeddedService;
 use crate::services::semantic::Semantic;
@@ -46,7 +46,10 @@ declare_lint_rule! {
         version: "1.5.0",
         name: "noGlobalAssign",
         language: "js",
-        sources: &[RuleSource::Eslint("no-global-assign").same()],
+        sources: &[
+            RuleSource::Eslint("no-global-assign").same(),
+            RuleSource::Eslint("no-native-reassign").same(),
+        ],
         recommended: true,
         severity: Severity::Error,
     }
@@ -65,11 +68,16 @@ impl Rule for NoGlobalAssign {
         }
         let token = assignment.name_token().ok()?;
 
-        // Only trust a cross-embed binding from non-source embeds like template
-        // expressions. Source embeds (e.g. Vue's `<script>` and `<script setup>`)
+        // Only trust a cross-embed binding where this code sees it: in non-source
+        // embeds like template expressions, and in the instance script of a
+        // Svelte component, which sees the bindings of the module script.
+        // Other source embeds (e.g. Vue's `<script>` and `<script setup>`)
         // don't necessarily see each other's bindings, so trusting it there
         // would hide genuine global assignments.
-        if !ctx.source_type::<JsFileSource>().is_embedded_source() {
+        let source_type = ctx.source_type::<JsFileSource>();
+        if !source_type.is_embedded_source()
+            || source_type.as_embedding_kind().is_svelte_instance_script()
+        {
             let embedded = ctx
                 .get_service::<EmbeddedService>()
                 .expect("embedded service");
@@ -78,7 +86,13 @@ impl Rule for NoGlobalAssign {
             }
         }
 
-        is_js_global(token.text_trimmed()).then(|| token.text_trimmed_range())
+        let name = token.text_trimmed();
+        // Apps Script service globals (e.g. `SpreadsheetApp`) are read-only
+        // globals too, so reassigning them in a `.gs` file is reported.
+        let source_type = ctx.source_type::<JsFileSource>();
+        let is_global_var = is_js_global(name)
+            || (source_type.is_google_apps_script() && is_google_apps_script_global(name));
+        is_global_var.then(|| token.text_trimmed_range())
     }
 
     fn diagnostic(_ctx: &RuleContext<Self>, range: &Self::State) -> Option<RuleDiagnostic> {
@@ -92,6 +106,9 @@ impl Rule for NoGlobalAssign {
             )
             .note(markup! {
                 "Assigning to a global variable can override essential functionality."
+            })
+            .note(markup! {
+                "Remove the assignment, or declare a local variable with a different name and assign to that instead."
             }),
         )
     }

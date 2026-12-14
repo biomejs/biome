@@ -1,3 +1,4 @@
+use crate::TestArgs as Args;
 use crate::configs::{
     CONFIG_FILE_SIZE_LIMIT, CONFIG_LINTER_DISABLED, CONFIG_LINTER_DISABLED_JSONC,
     CONFIG_LINTER_DOWNGRADE_DIAGNOSTIC, CONFIG_LINTER_SUPPRESSED_GROUP,
@@ -10,10 +11,9 @@ use crate::{
 };
 use biome_console::{BufferConsole, LogLevel, MarkupBuf, markup};
 use biome_fs::{ErrorEntry, FileSystemExt, MemoryFileSystem, OsFileSystem};
-use bpaf::Args;
 use camino::{Utf8Path, Utf8PathBuf};
 use std::env::temp_dir;
-use std::fs::{File, create_dir, create_dir_all, remove_dir_all};
+use std::fs::{File, create_dir, create_dir_all, read_to_string, remove_dir_all};
 use std::io::Write;
 #[cfg(target_family = "unix")]
 use std::os::unix::fs::symlink;
@@ -199,18 +199,19 @@ fn maximum_diagnostics() {
             .iter()
             .filter(|m| m.level == LogLevel::Error)
             .count(),
-        20_usize
+        // 20 diagnostics, the max-diagnostics warning, and the summary
+        22_usize
     );
 
     assert!(
         messages
             .iter()
-            .filter(|m| m.level == LogLevel::Log)
+            .filter(|m| m.level == LogLevel::Error)
             .any(|m| {
                 let content = format!("{:?}", m.content);
                 content.contains("The number of diagnostics exceeds the limit allowed")
                     && content.contains("Diagnostics not shown")
-                    && content.contains("29")
+                    && content.contains("30")
             })
     );
 
@@ -221,6 +222,46 @@ fn maximum_diagnostics() {
         console,
         result,
     ));
+}
+
+#[test]
+fn summary_is_printed_to_stderr() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    let file_path = Utf8Path::new("check.js");
+    fs.insert(file_path.into(), NO_DEBUGGER.as_bytes());
+
+    let (_, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["check", "--write", file_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    let messages = &console.out_buffer;
+
+    assert!(
+        messages.iter().all(|m| m.level == LogLevel::Error),
+        "expected every message to be printed to stderr: {messages:?}"
+    );
+
+    let error_contents: Vec<_> = messages
+        .iter()
+        .map(|m| markup_to_string(markup! {{m.content}}))
+        .collect();
+
+    assert!(
+        error_contents
+            .iter()
+            .any(|content| content.contains("Skipped") && content.contains("suggested fixes")),
+        "{error_contents:#?}"
+    );
+    assert!(
+        error_contents
+            .iter()
+            .any(|content| content.contains("Checked"))
+    );
 }
 
 #[test]
@@ -1003,6 +1044,38 @@ macro_rules! check_windows_symlink {
 }
 
 #[test]
+fn missing_path() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join("check_missing_path");
+    let missing_path = root_path.join("missing.js");
+
+    let _ = remove_dir_all(&root_path);
+    create_dir(&root_path).unwrap();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(["check", missing_path.as_str()].as_slice()),
+    );
+
+    remove_dir_all(root_path).unwrap();
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "missing_path",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
 fn fs_error_dereferenced_symlink() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
@@ -1330,6 +1403,14 @@ fn fs_files_ignore_symlink() {
         ),
     );
 
+    assert_eq!(
+        read_to_string(testcase1_sub_path.join("test.js")).unwrap(),
+        APPLY_SUGGESTED_AFTER
+    );
+    assert_eq!(
+        read_to_string(testcase2_path.join("test.js")).unwrap(),
+        APPLY_SUGGESTED_AFTER
+    );
     remove_dir_all(root_path).unwrap();
 
     assert!(result.is_ok(), "run_cli returned {result:?}");
@@ -1337,6 +1418,149 @@ fn fs_files_ignore_symlink() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "fs_files_ignore_symlink",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn directory_only_vcs_ignore_does_not_ignore_file_symlink() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join("directory_only_vcs_ignore_does_not_ignore_file_symlink");
+    let _ = remove_dir_all(&root_path);
+    create_dir(&root_path).unwrap();
+
+    File::create(root_path.join("biome.json"))
+        .unwrap()
+        .write_all(
+            br#"{
+                "vcs": {
+                    "enabled": true,
+                    "clientKind": "git",
+                    "useIgnoreFile": true
+                }
+            }"#,
+        )
+        .unwrap();
+    File::create(root_path.join(".gitignore"))
+        .unwrap()
+        .write_all(b"alias.js/\nignored.js\n")
+        .unwrap();
+    let target_path = root_path.join("target.js");
+    File::create(&target_path)
+        .unwrap()
+        .write_all(APPLY_SUGGESTED_BEFORE.as_bytes())
+        .unwrap();
+    let ignored_target_path = root_path.join("ignored_target.js");
+    File::create(&ignored_target_path)
+        .unwrap()
+        .write_all(APPLY_SUGGESTED_BEFORE.as_bytes())
+        .unwrap();
+    let alias_path = root_path.join("alias.js");
+    let ignored_alias_path = root_path.join("ignored.js");
+
+    #[cfg(target_family = "unix")]
+    {
+        symlink(&target_path, &alias_path).unwrap();
+        symlink(&ignored_target_path, &ignored_alias_path).unwrap();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        check_windows_symlink!(symlink_file(&target_path, &alias_path));
+        check_windows_symlink!(symlink_file(&ignored_target_path, &ignored_alias_path));
+    }
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(
+            [
+                "check",
+                "--write",
+                "--unsafe",
+                alias_path.as_str(),
+                ignored_alias_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_eq!(read_to_string(&target_path).unwrap(), APPLY_SUGGESTED_AFTER);
+    assert_eq!(
+        read_to_string(&ignored_target_path).unwrap(),
+        APPLY_SUGGESTED_BEFORE
+    );
+    remove_dir_all(root_path).unwrap();
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "directory_only_vcs_ignore_does_not_ignore_file_symlink",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn deduplicates_top_level_symlink_aliases() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let root_path = Utf8PathBuf::from_path_buf(temp_dir())
+        .unwrap()
+        .join("deduplicates_top_level_symlink_aliases");
+    let _ = remove_dir_all(&root_path);
+    create_dir(&root_path).unwrap();
+
+    let target_path = root_path.join("target.js");
+    File::create(&target_path)
+        .unwrap()
+        .write_all(APPLY_SUGGESTED_BEFORE.as_bytes())
+        .unwrap();
+    let first_alias = root_path.join("first");
+    let second_alias = root_path.join("second");
+
+    #[cfg(target_family = "unix")]
+    {
+        symlink(&target_path, &first_alias).unwrap();
+        symlink(&target_path, &second_alias).unwrap();
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        check_windows_symlink!(symlink_file(&target_path, &first_alias));
+        check_windows_symlink!(symlink_file(&target_path, &second_alias));
+    }
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(OsFileSystem::new(root_path.clone())),
+        &mut console,
+        Args::from(
+            [
+                "check",
+                "--write",
+                "--unsafe",
+                first_alias.as_ref(),
+                second_alias.as_ref(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_eq!(read_to_string(&target_path).unwrap(), APPLY_SUGGESTED_AFTER);
+    remove_dir_all(root_path).unwrap();
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "deduplicates_top_level_symlink_aliases",
         fs,
         console,
         result,
@@ -1782,7 +2006,7 @@ fn applies_organize_imports_bug_4552() {
         "linter": {
             "enabled": true,
             "rules": {
-                "recommended": true,
+                "preset": "recommended",
                 "correctness": { "noUnusedImports": "off" }
             }
         }
@@ -2046,7 +2270,7 @@ fn check_stdin_applies_the_config_based_on_path() {
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended"
     }
   },
   "formatter": {
@@ -2368,7 +2592,7 @@ fn should_apply_correct_file_source() {
         r#"{
     	"linter": {
     		"rules": {
-    			"recommended": true,
+    			"preset": "recommended",
     			"correctness": {
     				"noUndeclaredVariables": "error"
     			}
@@ -2470,7 +2694,7 @@ fn should_not_disable_recommended_rules_for_a_group() {
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "complexity": {
         "noUselessSwitchCase": "off"
       }
@@ -2646,7 +2870,7 @@ fn should_pass_if_there_are_only_warnings() {
 {
   "linter": {
     "rules": {
-        "recommended": true,
+        "preset": "recommended",
         "suspicious": {
             "noClassAssign": "warn"
         }
@@ -2695,7 +2919,7 @@ fn does_error_with_only_warnings() {
 {
   "linter": {
     "rules": {
-        "recommended": true,
+        "preset": "recommended",
         "suspicious": {
             "noClassAssign": "warn"
         }
@@ -2796,7 +3020,7 @@ fn should_show_formatter_diagnostics_for_files_ignored_by_linter() {
                 "enabled": true,
                 "includes": ["**", "!build/**"],
                 "rules": {
-                    "recommended": true
+                    "preset": "recommended"
                 }
             }
         }"#,
@@ -3427,6 +3651,62 @@ fn check_json_plugin() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "check_json_plugin",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn check_plugin_from_package_manifest() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        Utf8PathBuf::from("biome.json"),
+        br#"{
+    "plugins": ["@scope/biome-plugin/noAssign"],
+    "formatter": { "enabled": false }
+}"#,
+    );
+    fs.insert(
+        Utf8PathBuf::from("node_modules/@scope/biome-plugin/package.json"),
+        br#"{
+    "name": "@scope/biome-plugin",
+    "exports": "./index.js"
+}"#,
+    );
+    fs.insert(
+        Utf8PathBuf::from("node_modules/@scope/biome-plugin/biome-manifest.json"),
+        br#"{
+    "version": 1,
+    "plugins": {
+        "rules": [{ "noAssign": "rules/noAssign.grit" }],
+        "presets": { "recommended": ["noAssign"] }
+    }
+}"#,
+    );
+    fs.insert(
+        Utf8PathBuf::from("node_modules/@scope/biome-plugin/rules/noAssign.grit"),
+        br#"`Object.assign($args)` where {
+    register_diagnostic(
+        span = $args,
+        message = "Prefer object spread instead of `Object.assign()`"
+    )
+}"#,
+    );
+    let file_path = "file.js";
+    fs.insert(file_path.into(), b"Object.assign({});");
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["check", file_path].as_slice()),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "check_plugin_from_package_manifest",
         fs,
         console,
         result,

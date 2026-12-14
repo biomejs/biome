@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome migrate
+```
+
 ## `bar/biome.json`
 
 ```json
@@ -28,7 +34,7 @@ expression: redactor(content)
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```
@@ -39,7 +45,7 @@ expression: redactor(content)
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```
@@ -50,7 +56,7 @@ expression: redactor(content)
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```

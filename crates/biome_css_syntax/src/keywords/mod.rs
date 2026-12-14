@@ -176,9 +176,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-rgba",
     "-moz-rotate",
     "-moz-rotate3d",
-    "-moz-rotateX",
-    "-moz-rotateY",
-    "-moz-rotateZ",
     "-moz-rotatex",
     "-moz-rotatey",
     "-moz-rotatez",
@@ -186,9 +183,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-saturate",
     "-moz-scale",
     "-moz-scale3d",
-    "-moz-scaleX",
-    "-moz-scaleY",
-    "-moz-scaleZ",
     "-moz-scalex",
     "-moz-scaley",
     "-moz-scalez",
@@ -199,8 +193,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-sign",
     "-moz-sin",
     "-moz-skew",
-    "-moz-skewX",
-    "-moz-skewY",
     "-moz-skewx",
     "-moz-skewy",
     "-moz-sqrt",
@@ -216,9 +208,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-to",
     "-moz-translate",
     "-moz-translate3d",
-    "-moz-translateX",
-    "-moz-translateY",
-    "-moz-translateZ",
     "-moz-translatex",
     "-moz-translatey",
     "-moz-translatez",
@@ -313,9 +302,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-rgba",
     "-ms-rotate",
     "-ms-rotate3d",
-    "-ms-rotateX",
-    "-ms-rotateY",
-    "-ms-rotateZ",
     "-ms-rotatex",
     "-ms-rotatey",
     "-ms-rotatez",
@@ -323,9 +309,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-saturate",
     "-ms-scale",
     "-ms-scale3d",
-    "-ms-scaleX",
-    "-ms-scaleY",
-    "-ms-scaleZ",
     "-ms-scalex",
     "-ms-scaley",
     "-ms-scalez",
@@ -336,8 +319,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-sign",
     "-ms-sin",
     "-ms-skew",
-    "-ms-skewX",
-    "-ms-skewY",
     "-ms-skewx",
     "-ms-skewy",
     "-ms-sqrt",
@@ -353,9 +334,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-to",
     "-ms-translate",
     "-ms-translate3d",
-    "-ms-translateX",
-    "-ms-translateY",
-    "-ms-translateZ",
     "-ms-translatex",
     "-ms-translatey",
     "-ms-translatez",
@@ -450,9 +428,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-rgba",
     "-o-rotate",
     "-o-rotate3d",
-    "-o-rotateX",
-    "-o-rotateY",
-    "-o-rotateZ",
     "-o-rotatex",
     "-o-rotatey",
     "-o-rotatez",
@@ -460,9 +435,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-saturate",
     "-o-scale",
     "-o-scale3d",
-    "-o-scaleX",
-    "-o-scaleY",
-    "-o-scaleZ",
     "-o-scalex",
     "-o-scaley",
     "-o-scalez",
@@ -473,8 +445,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-sign",
     "-o-sin",
     "-o-skew",
-    "-o-skewX",
-    "-o-skewY",
     "-o-skewx",
     "-o-skewy",
     "-o-sqrt",
@@ -490,9 +460,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-to",
     "-o-translate",
     "-o-translate3d",
-    "-o-translateX",
-    "-o-translateY",
-    "-o-translateZ",
     "-o-translatex",
     "-o-translatey",
     "-o-translatez",
@@ -587,9 +554,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-rgba",
     "-webkit-rotate",
     "-webkit-rotate3d",
-    "-webkit-rotateX",
-    "-webkit-rotateY",
-    "-webkit-rotateZ",
     "-webkit-rotatex",
     "-webkit-rotatey",
     "-webkit-rotatez",
@@ -597,9 +561,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-saturate",
     "-webkit-scale",
     "-webkit-scale3d",
-    "-webkit-scaleX",
-    "-webkit-scaleY",
-    "-webkit-scaleZ",
     "-webkit-scalex",
     "-webkit-scaley",
     "-webkit-scalez",
@@ -610,8 +571,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-sign",
     "-webkit-sin",
     "-webkit-skew",
-    "-webkit-skewX",
-    "-webkit-skewY",
     "-webkit-skewx",
     "-webkit-skewy",
     "-webkit-sqrt",
@@ -627,9 +586,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-to",
     "-webkit-translate",
     "-webkit-translate3d",
-    "-webkit-translateX",
-    "-webkit-translateY",
-    "-webkit-translateZ",
     "-webkit-translatex",
     "-webkit-translatey",
     "-webkit-translatez",
@@ -725,9 +681,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "rgba",
     "rotate",
     "rotate3d",
-    "rotateX",
-    "rotateY",
-    "rotateZ",
     "rotatex",
     "rotatey",
     "rotatez",
@@ -735,9 +688,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "saturate",
     "scale",
     "scale3d",
-    "scaleX",
-    "scaleY",
-    "scaleZ",
     "scalex",
     "scaley",
     "scalez",
@@ -750,8 +700,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "sign",
     "sin",
     "skew",
-    "skewX",
-    "skewY",
     "skewx",
     "skewy",
     "sqrt",
@@ -770,9 +718,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "to",
     "translate",
     "translate3d",
-    "translateX",
-    "translateY",
-    "translateZ",
     "translatex",
     "translatey",
     "translatez",
@@ -1254,6 +1199,7 @@ pub const KNOWN_PROPERTIES: &[&str] = &[
     "footnote-display",
     "footnote-policy",
     "forced-color-adjust",
+    "frame-sizing",
     "gap",
     "glyph-orientation-vertical",
     "grid",
@@ -5210,19 +5156,25 @@ pub const MEDIA_FEATURE_NAMES: [&str; 60] = [
     "width",
 ];
 
-pub const SHORTHAND_PROPERTIES: [&str; 57] = [
+pub const SHORTHAND_PROPERTIES: [&str; 74] = [
     "animation",
     "background",
     "border",
     "border-block",
+    "border-block-color",
     "border-block-end",
     "border-block-start",
+    "border-block-style",
+    "border-block-width",
     "border-bottom",
     "border-color",
     "border-image",
     "border-inline",
+    "border-inline-color",
     "border-inline-end",
     "border-inline-start",
+    "border-inline-style",
+    "border-inline-width",
     "border-left",
     "border-radius",
     "border-right",
@@ -5231,6 +5183,15 @@ pub const SHORTHAND_PROPERTIES: [&str; 57] = [
     "border-width",
     "column-rule",
     "columns",
+    "corner-block-end-shape",
+    "corner-block-start-shape",
+    "corner-bottom-shape",
+    "corner-inline-end-shape",
+    "corner-inline-start-shape",
+    "corner-left-shape",
+    "corner-right-shape",
+    "corner-shape",
+    "corner-top-shape",
     "flex",
     "flex-flow",
     "font",
@@ -5259,18 +5220,20 @@ pub const SHORTHAND_PROPERTIES: [&str; 57] = [
     "place-content",
     "place-items",
     "place-self",
+    "position-try",
     "scroll-margin",
     "scroll-margin-block",
     "scroll-margin-inline",
     "scroll-padding",
     "scroll-padding-block",
     "scroll-padding-inline",
+    "text-box",
     "text-decoration",
     "text-emphasis",
     "transition",
 ];
 
-pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
+pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 74] = [
     &[
         "animation-delay",
         "animation-direction",
@@ -5310,9 +5273,16 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
     ],
     &[
         "border-block-color",
+        "border-block-end-color",
+        "border-block-end-style",
+        "border-block-end-width",
+        "border-block-start-color",
+        "border-block-start-style",
+        "border-block-start-width",
         "border-block-style",
         "border-block-width",
     ],
+    &["border-block-end-color", "border-block-start-color"],
     &[
         "border-block-end-color",
         "border-block-end-style",
@@ -5323,6 +5293,8 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
         "border-block-start-style",
         "border-block-start-width",
     ],
+    &["border-block-end-style", "border-block-start-style"],
+    &["border-block-end-width", "border-block-start-width"],
     &[
         "border-bottom-color",
         "border-bottom-style",
@@ -5343,9 +5315,16 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
     ],
     &[
         "border-inline-color",
+        "border-inline-end-color",
+        "border-inline-end-style",
+        "border-inline-end-width",
+        "border-inline-start-color",
+        "border-inline-start-style",
+        "border-inline-start-width",
         "border-inline-style",
         "border-inline-width",
     ],
+    &["border-inline-end-color", "border-inline-start-color"],
     &[
         "border-inline-end-color",
         "border-inline-end-style",
@@ -5356,6 +5335,8 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
         "border-inline-start-style",
         "border-inline-start-width",
     ],
+    &["border-inline-end-style", "border-inline-start-style"],
+    &["border-inline-end-width", "border-inline-start-width"],
     &[
         "border-left-color",
         "border-left-style",
@@ -5391,6 +5372,32 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
         "column-rule-width",
     ],
     &["column-count", "column-width"],
+    &["corner-end-end-shape", "corner-end-start-shape"],
+    &["corner-start-end-shape", "corner-start-start-shape"],
+    &["corner-bottom-left-shape", "corner-bottom-right-shape"],
+    &["corner-end-end-shape", "corner-start-end-shape"],
+    &["corner-end-start-shape", "corner-start-start-shape"],
+    &["corner-bottom-left-shape", "corner-top-left-shape"],
+    &["corner-bottom-right-shape", "corner-top-right-shape"],
+    &[
+        "corner-block-end-shape",
+        "corner-block-start-shape",
+        "corner-bottom-left-shape",
+        "corner-bottom-right-shape",
+        "corner-bottom-shape",
+        "corner-end-end-shape",
+        "corner-end-start-shape",
+        "corner-inline-end-shape",
+        "corner-inline-start-shape",
+        "corner-left-shape",
+        "corner-right-shape",
+        "corner-start-end-shape",
+        "corner-start-start-shape",
+        "corner-top-left-shape",
+        "corner-top-right-shape",
+        "corner-top-shape",
+    ],
+    &["corner-top-left-shape", "corner-top-right-shape"],
     &["flex-basis", "flex-grow", "flex-shrink"],
     &["flex-direction", "flex-wrap"],
     &[
@@ -5463,6 +5470,7 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
     &["align-content", "justify-content"],
     &["align-items", "justify-items"],
     &["align-self", "justify-self"],
+    &["position-try-fallbacks", "position-try-order"],
     &[
         "scroll-margin-bottom",
         "scroll-margin-left",
@@ -5479,6 +5487,7 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
     ],
     &["scroll-padding-block-end", "scroll-padding-block-start"],
     &["scroll-padding-inline-end", "scroll-padding-inline-start"],
+    &["text-box-edge", "text-box-trim"],
     &[
         "text-decoration-color",
         "text-decoration-line",
@@ -5487,6 +5496,7 @@ pub const LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES: [&[&str]; 57] = [
     ],
     &["text-emphasis-color", "text-emphasis-style"],
     &[
+        "transition-behavior",
         "transition-delay",
         "transition-duration",
         "transition-property",
@@ -5521,7 +5531,7 @@ pub const RESET_TO_INITIAL_PROPERTIES_BY_FONT: [&str; 13] = [
 
 // https://developer.mozilla.org/ja/docs/Web/HTML/Element
 // https://github.com/sindresorhus/html-tags/blob/main/html-tags.json
-pub const HTML_TAGS: [&str; 150] = [
+pub const HTML_TAGS: [&str; 151] = [
     "a",
     "abbr",
     "acronym",
@@ -5639,6 +5649,7 @@ pub const HTML_TAGS: [&str; 150] = [
     "search",
     "section",
     "select",
+    "selectedcontent",
     "selectlist",
     "shadow",
     "slot",
@@ -5892,6 +5903,54 @@ pub const TYPED_MATH_FUNCTIONS: &[&str] = &[
     "abs", "calc", "clamp", "hypot", "max", "min", "mod", "random", "rem", "round",
 ];
 
+/// Properties accepted by the CSS `@position-try` at-rule: the inset, margin, sizing, and
+/// self-alignment properties, `position-anchor`, and `position-area`.
+///
+/// Webref lists no descriptors for `@position-try`, so this list is maintained by hand.
+///
+/// See <https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties>.
+pub const POSITION_TRY_PROPERTIES: &[&str] = &[
+    "align-self",
+    "block-size",
+    "bottom",
+    "height",
+    "inline-size",
+    "inset",
+    "inset-block",
+    "inset-block-end",
+    "inset-block-start",
+    "inset-inline",
+    "inset-inline-end",
+    "inset-inline-start",
+    "justify-self",
+    "left",
+    "margin",
+    "margin-block",
+    "margin-block-end",
+    "margin-block-start",
+    "margin-bottom",
+    "margin-inline",
+    "margin-inline-end",
+    "margin-inline-start",
+    "margin-left",
+    "margin-right",
+    "margin-top",
+    "max-block-size",
+    "max-height",
+    "max-inline-size",
+    "max-width",
+    "min-block-size",
+    "min-height",
+    "min-inline-size",
+    "min-width",
+    "place-self",
+    "position-anchor",
+    "position-area",
+    "right",
+    "top",
+    "width",
+];
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -5970,6 +6029,11 @@ mod tests {
     }
 
     #[test]
+    fn test_position_try_properties_order() {
+        assert_strictly_ordered(POSITION_TRY_PROPERTIES);
+    }
+
+    #[test]
     fn test_basic_keywords_sorted() {
         let sorted = BASIC_KEYWORDS.to_vec();
         let _ = sorted.is_sorted();
@@ -6041,9 +6105,15 @@ mod tests {
 
     #[test]
     fn test_function_keywords_sorted() {
-        let sorted = FUNCTION_KEYWORDS.to_vec();
-        let _ = sorted.is_sorted();
-        assert_eq!(FUNCTION_KEYWORDS, sorted.as_slice());
+        for items in FUNCTION_KEYWORDS.windows(2) {
+            assert!(items[0] < items[1], "{} < {}", items[0], items[1]);
+        }
+        assert!(
+            FUNCTION_KEYWORDS
+                .iter()
+                .all(|keyword| !keyword.bytes().any(|byte| byte.is_ascii_uppercase())),
+            "FUNCTION_KEYWORDS must be lowercase to be searched case-insensitively"
+        );
     }
 
     #[test]
@@ -6216,9 +6286,7 @@ mod tests {
 
     #[test]
     fn test_shorthand_properties_sorted() {
-        let sorted = SHORTHAND_PROPERTIES.to_vec();
-        let _ = sorted.is_sorted();
-        assert_eq!(SHORTHAND_PROPERTIES, sorted.as_slice());
+        assert_strictly_ordered(&SHORTHAND_PROPERTIES);
     }
 
     #[test]
@@ -6231,9 +6299,7 @@ mod tests {
     #[test]
     fn test_longhand_sub_properties_of_shorthand_properties_sorted() {
         for longhand_sub_properties in LONGHAND_SUB_PROPERTIES_OF_SHORTHAND_PROPERTIES.iter() {
-            let sorted = longhand_sub_properties.to_vec();
-            let _ = sorted.is_sorted();
-            assert_eq!(*longhand_sub_properties, sorted.as_slice());
+            assert_strictly_ordered(longhand_sub_properties);
         }
     }
 
@@ -6254,6 +6320,12 @@ mod tests {
         {
             for longhand_sub_property in longhand_sub_properties.iter() {
                 if [
+                    "border-block-color",
+                    "border-block-style",
+                    "border-block-width",
+                    "border-inline-color",
+                    "border-inline-style",
+                    "border-inline-width",
                     "border-color",
                     "border-radius",
                     "border-style",
@@ -6261,9 +6333,12 @@ mod tests {
                 ]
                 .contains(shorthand_property)
                 {
-                    let (start, end) = shorthand_property.split_at(6);
+                    let (start, end) = shorthand_property.rsplit_once('-').unwrap();
                     assert!(longhand_sub_property.starts_with(start));
                     assert!(longhand_sub_property.ends_with(end));
+                } else if shorthand_property.starts_with("corner-") {
+                    assert!(longhand_sub_property.starts_with("corner-"));
+                    assert!(longhand_sub_property.ends_with("-shape"));
                 } else if *shorthand_property == "columns" {
                     assert!(longhand_sub_property.starts_with("column"));
                 } else if *shorthand_property == "flex-flow" {

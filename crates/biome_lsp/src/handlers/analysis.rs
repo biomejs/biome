@@ -59,10 +59,10 @@ pub(crate) fn code_actions(
     info!("Code actions request");
     let features = FeaturesBuilder::new().with_linter().with_assist().build();
     let url = params.text_document.uri.clone();
-    let path = session.file_path(&url)?;
     let Some(doc) = session.document(&url) else {
         return Ok(None);
     };
+    let path = doc.path.clone();
     if !session
         .workspace_for_request()
         .file_exists(path.clone().into())?
@@ -73,7 +73,7 @@ pub(crate) fn code_actions(
     if session
         .workspace_for_request()
         .is_path_ignored(PathIsIgnoredParams {
-            path: path.clone(),
+            path: doc.path.clone(),
             is_dir: false,
             project_key: doc.project_key,
             features,
@@ -97,6 +97,7 @@ pub(crate) fn code_actions(
                 .with_search()
                 .with_formatter()
                 .build(),
+            ignore_kind: IgnoreKind::Ancestors,
         })?;
 
     if !file_features.supports_lint() && !file_features.supports_assist() {
@@ -141,17 +142,26 @@ pub(crate) fn code_actions(
     let position_encoding = session.position_encoding();
 
     let diagnostics = params.context.diagnostics;
-    let content = session
-        .workspace_for_request()
-        .get_file_content(GetFileContentParams {
-            project_key: doc.project_key,
-            path: path.clone(),
-        })?;
-    let offset = match path.extension() {
-        Some("vue") => VueFileHandler::start(content.as_str()),
-        Some("astro") => AstroFileHandler::start(content.as_str()),
-        Some("svelte") => SvelteFileHandler::start(content.as_str()),
-        _ => None,
+    let offset = if file_features.supports_full_html_support() {
+        // The workspace analyzes the whole document, so the cursor range is
+        // already in the coordinates the workspace expects.
+        None
+    } else {
+        // TODO: remove this once legacy HTML-ish support is removed
+        // The workspace analyzes only the script, so the cursor range must be
+        // made relative to the start of the script.
+        let content = session
+            .workspace_for_request()
+            .get_file_content(GetFileContentParams {
+                project_key: doc.project_key,
+                path: path.clone(),
+            })?;
+        match doc.extension() {
+            Some("vue") => VueFileHandler::start(content.as_str()),
+            Some("astro") => AstroFileHandler::start(content.as_str()),
+            Some("svelte") => SvelteFileHandler::start(content.as_str()),
+            _ => None,
+        }
     };
 
     let cursor_range = from_proto::text_range(&doc.line_index, params.range, position_encoding)
@@ -414,10 +424,14 @@ pub(crate) fn code_action_resolve(
 ) -> Result<lsp::CodeAction, LspError> {
     let (resolve_data, url) = resolve_code_action_data(params.data.clone())?;
 
-    let path = session.file_path(&url)?;
     let Some(doc) = session.document(&url) else {
+        let Some(file_path) = Session::filesystem_path(&url) else {
+            return Err(anyhow::anyhow!("document is not open").into());
+        };
+        let path = session.workspace().fs().biome_path(&file_path);
         return Err(extension_error(&path).into());
     };
+    let path = doc.path.clone();
     let position_encoding = session.position_encoding();
 
     // Handle fix_all resolve
@@ -445,7 +459,7 @@ pub(crate) fn code_action_resolve(
     let result = session
         .workspace_for_request()
         .pull_actions(PullActionsParams {
-            project_key: resolve_data.project_key,
+            project_key: doc.project_key,
             path: path.clone(),
             range: Some(resolve_data.range),
             suppression_reason: None,
@@ -578,6 +592,7 @@ fn fix_all(
             inline_config: session.inline_config(),
             skip_ignore_check: false,
             not_requested_features: FeaturesBuilder::new().with_search().build(),
+            ignore_kind: IgnoreKind::Ancestors,
         })?;
     let should_format = file_features.supports_format();
 
@@ -636,7 +651,7 @@ fn fix_all(
     let output = if file_features.supports_full_html_support() {
         fixed.code
     } else {
-        match path.as_path().extension() {
+        match doc.extension() {
             Some(extension) => {
                 let input =
                     session

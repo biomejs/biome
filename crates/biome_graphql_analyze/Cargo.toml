@@ -12,6 +12,9 @@ categories.workspace = true
 include              = ["build.rs", "src/**/*"]
 publish              = true
 
+[features]
+schema = ["schemars"]
+
 [dependencies]
 biome_analyze            = { workspace = true }
 biome_analyze_macros     = { workspace = true }
@@ -21,10 +24,10 @@ biome_deserialize_macros = { workspace = true }
 biome_diagnostics        = { workspace = true }
 biome_graphql_factory    = { workspace = true }
 biome_graphql_syntax     = { workspace = true }
-biome_languages          = { workspace = true, features = ["lang_graphql"] }
+biome_languages          = { workspace = true, features = ["lang_graphql", "lang_html", "lang_js"] }
 biome_rowan              = { workspace = true }
 biome_rule_options       = { workspace = true }
-biome_string_case        = { workspace = true }
+biome_string_case        = { workspace = true, features = ["biome_rowan"] }
 biome_suppression        = { workspace = true }
 jiff                     = { workspace = true }
 rustc-hash               = { workspace = true }
@@ -38,12 +41,6 @@ biome_test_utils     = { path = "../biome_test_utils", features = ["lang_graphql
 camino               = { workspace = true }
 insta                = { workspace = true, features = ["glob"] }
 tests_macros         = { path = "../tests_macros" }
-
-[build-dependencies]
-filetime = { workspace = true }
-
-[features]
-schema = ["schemars"]
 
 [lints]
 workspace = true

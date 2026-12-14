@@ -63,3 +63,6 @@
 <a aria-label="Home" />
 <a title="Home">    </a>
 <a aria-label="Home"><span aria-hidden="true">Home</span></a>
+
+<!-- A hidden slot hides the content that the page passes to the custom element -->
+<template><a href="/docs"><slot name="label" aria-hidden="true"></slot></a></template>

@@ -18,8 +18,8 @@ use biome_console::markup;
 use biome_css_parser::CssParserOptions;
 #[cfg(feature = "lang_css")]
 use biome_css_syntax::AnyCssRoot;
-#[cfg(all(feature = "module_graph", feature = "lang_css"))]
-use biome_db::ParsedSource;
+#[cfg(feature = "module_graph")]
+use biome_db::Source;
 use biome_diagnostics::termcolor::Buffer;
 use biome_diagnostics::{DiagnosticExt, Error, PrintDiagnostic};
 #[cfg(feature = "html_embeds")]
@@ -32,16 +32,18 @@ use biome_js_parser::{AnyJsRoot, JsParserOptions};
 #[cfg(feature = "type_inference")]
 use biome_js_type_info::TypeData;
 use biome_languages::DocumentFileSource;
+#[cfg(feature = "module_graph")]
+use biome_languages::JsonFileSource;
+#[cfg(feature = "module_graph")]
+use biome_module_graph::ModuleInfoKind;
 #[cfg(all(feature = "module_graph", feature = "lang_css"))]
 use biome_module_graph::resolve_css_module;
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
 use biome_module_graph::resolve_js_module;
-#[cfg(feature = "module_graph")]
-use biome_module_graph::{ModuleInfoKind, PathInfoCache};
 use biome_package::{Catalogs, Manifest, PackageJson, TsConfigJson, TurboJson};
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_project_layout::ProjectLayout;
-use biome_rowan::{Direction, Language, SyntaxKind, SyntaxNode, SyntaxSlot};
+use biome_rowan::{Direction, Language, SyntaxKind, SyntaxNode, SyntaxSlot, TextRange, TextSize};
 #[cfg(feature = "html_embeds")]
 use biome_service::Workspace;
 use biome_service::WorkspaceError;
@@ -93,7 +95,10 @@ pub fn create_analyzer_options<L: ServiceLanguage>(
         return options.with_configuration(analyzer_configuration);
     };
     if loaded_configuration.has_errors() {
-        let configuration_path = loaded_configuration.file_path.unwrap().clone();
+        let Some(configuration_path) = loaded_configuration.file_path().map(Utf8Path::to_path_buf)
+        else {
+            return options.with_configuration(analyzer_configuration);
+        };
         diagnostics.extend(
             loaded_configuration
                 .diagnostics
@@ -112,11 +117,7 @@ pub fn create_analyzer_options<L: ServiceLanguage>(
     } else {
         let mut settings = Settings::default();
         settings
-            .merge_with_configuration(
-                loaded_configuration.configuration,
-                None,
-                loaded_configuration.extended_configurations,
-            )
+            .merge_with_configuration_source(loaded_configuration.source)
             .unwrap();
 
         settings
@@ -142,13 +143,10 @@ pub fn load_configuration_source(
         .map(|configuration| (source, configuration))
         .ok()?;
 
-    let LoadedConfiguration {
-        configuration,
-        extended_configurations,
-        ..
-    } = loaded_configuration;
-
-    Some((configuration, extended_configurations))
+    Some((
+        loaded_configuration.resolved_configuration(),
+        loaded_configuration.extended_configurations(),
+    ))
 }
 
 /// It loads `<input_file>.options.json`
@@ -176,7 +174,7 @@ pub fn create_parser_options<L: ServiceLanguage>(
     };
 
     if loaded_configuration.has_errors() {
-        let configuration_path = loaded_configuration.file_path.unwrap().clone();
+        let configuration_path = loaded_configuration.file_path()?.to_path_buf();
         diagnostics.extend(
             loaded_configuration
                 .diagnostics
@@ -193,14 +191,9 @@ pub fn create_parser_options<L: ServiceLanguage>(
 
         Default::default()
     } else {
-        let configuration = loaded_configuration.configuration;
         let mut settings = Settings::default();
         settings
-            .merge_with_configuration(
-                configuration,
-                None,
-                loaded_configuration.extended_configurations,
-            )
+            .merge_with_configuration_source(loaded_configuration.source)
             .unwrap();
 
         let document_file_source = DocumentFileSource::from_path(
@@ -228,7 +221,10 @@ where
         return Default::default();
     };
     if loaded_configuration.has_errors() {
-        let configuration_path = loaded_configuration.file_path.unwrap().clone();
+        let Some(configuration_path) = loaded_configuration.file_path().map(Utf8Path::to_path_buf)
+        else {
+            return Default::default();
+        };
         diagnostics.extend(
             loaded_configuration
                 .diagnostics
@@ -245,14 +241,9 @@ where
 
         Default::default()
     } else {
-        let configuration = loaded_configuration.configuration;
         let mut settings = Settings::default();
         settings
-            .merge_with_configuration(
-                configuration,
-                None,
-                loaded_configuration.extended_configurations,
-            )
+            .merge_with_configuration_source(loaded_configuration.source)
             .unwrap();
 
         let document_file_source = DocumentFileSource::from_path(
@@ -264,36 +255,57 @@ where
     }
 }
 
+/// Indexes the manifests of `input_file` as parsed sources in its directory.
+///
+/// A test declares its manifests next to the test file, such as
+/// `test.package.json` for `test.ts`. The resolver reads them as the
+/// `package.json` and `tsconfig.json` of the test directory.
+#[cfg(feature = "module_graph")]
+fn insert_test_manifests(db: &mut WorkspaceDb, input_file: &Utf8Path) {
+    let Some(directory) = input_file.parent() else {
+        return;
+    };
+    for manifest_name in ["package.json", "tsconfig.json"] {
+        let Ok(content) = std::fs::read_to_string(input_file.with_extension(manifest_name)) else {
+            continue;
+        };
+        let path = directory.join(manifest_name);
+        let file_source = JsonFileSource::json()
+            .with_allow_comments()
+            .with_allow_trailing_commas();
+        let source_index = db.insert_source(DocumentFileSource::Json(file_source));
+        let parsed = Source::new(db, path.clone(), content.into(), source_index);
+        db.insert_file(&path, parsed);
+    }
+}
+
 /// Creates a module graph that is initialized for the given `input_file`.
 ///
 /// It uses an [OsFileSystem] initialized for the directory in which the test
 /// file resides and inserts all files from that directory, so that files
 /// importing each other within that directory will be picked up correctly.
 ///
-/// The `project_layout` should be initialized in advance if you want any
-/// manifest files to be discovered.
+/// The manifests of the test are indexed as the manifests of its directory.
+/// See [insert_test_manifests].
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
 pub fn module_graph_for_test_file(
     input_file: &Utf8Path,
-    project_layout: &ProjectLayout,
+    _project_layout: &ProjectLayout,
 ) -> WorkspaceDb {
-    let mut db = WorkspaceDb::default();
-    let path_info_cache = PathInfoCache::default();
     let dir = input_file.parent().unwrap().to_path_buf();
     let fs = OsFileSystem::new(dir.clone());
+    let mut db = WorkspaceDb::new(Arc::new(OsFileSystem::new(dir.clone())));
+    insert_test_manifests(&mut db, input_file);
 
-    let js_paths = get_js_like_paths_in_dir(&dir);
+    // Vue, Svelte and Astro files can't be parsed as plain JS. HTML-ish test
+    // files get their module graph from the workspace instead.
+    let js_paths = get_js_like_paths_in_dir(&dir)
+        .into_iter()
+        .filter(|path| !matches!(path.extension(), Some("vue" | "svelte" | "astro")))
+        .collect::<Vec<_>>();
     let js_roots = get_added_js_paths(&fs, &js_paths);
     for (path, root, semantic_model) in js_roots {
-        let (module_info, _, _) = resolve_js_module(
-            root,
-            path,
-            &fs,
-            project_layout,
-            semantic_model,
-            &path_info_cache,
-            true,
-        );
+        let (module_info, _, _) = resolve_js_module(&db, root, path, semantic_model, true);
         let md = biome_module_graph::ModuleInfo::new(
             &db,
             path.as_path().to_path_buf(),
@@ -312,24 +324,18 @@ pub fn module_graph_for_test_file(
             else {
                 continue;
             };
-            let content = fs.read_file_from_path(path).expect("CSS test file exists");
-            let options = if file_source.is_css_modules() {
-                CssParserOptions::default().allow_css_modules()
-            } else {
-                CssParserOptions::default()
-            };
-            let parsed = biome_css_parser::parse_css(&content, file_source, options);
+            let content = fs
+                .read_file_from_path(path.as_path())
+                .expect("CSS test file exists");
             let source_index = db.insert_source(file_source.into());
-            let parsed_source = ParsedSource::new(
+            let parsed_source = Source::new(
                 &db,
                 path.as_path().to_path_buf(),
-                parsed.into(),
+                content.into(),
                 source_index,
-                Vec::new(),
             );
             db.insert_file(path.as_path(), parsed_source);
-            let (module_info, _, _) =
-                resolve_css_module(root, path, &fs, project_layout, &path_info_cache);
+            let (module_info, _, _) = resolve_css_module(&db, root, path);
             let md = biome_module_graph::ModuleInfo::new(
                 &db,
                 path.as_path().to_path_buf(),
@@ -352,12 +358,12 @@ pub fn module_graph_for_test_file(
 #[cfg(all(feature = "module_graph", feature = "lang_css"))]
 pub fn module_graph_for_css_test_file(
     input_file: &Utf8Path,
-    project_layout: &ProjectLayout,
+    _project_layout: &ProjectLayout,
 ) -> WorkspaceDb {
-    let mut db = WorkspaceDb::default();
-    let path_info_cache = PathInfoCache::default();
     let dir = input_file.parent().unwrap().to_path_buf();
     let fs = OsFileSystem::new(dir.clone());
+    let mut db = WorkspaceDb::new(Arc::new(OsFileSystem::new(dir.clone())));
+    insert_test_manifests(&mut db, input_file);
 
     let css_paths = get_css_like_paths_in_dir(Utf8Path::new(&dir));
     let css_roots = get_css_added_paths(&fs, &css_paths);
@@ -367,24 +373,18 @@ pub fn module_graph_for_css_test_file(
         else {
             continue;
         };
-        let content = fs.read_file_from_path(path).expect("CSS test file exists");
-        let options = if file_source.is_css_modules() {
-            CssParserOptions::default().allow_css_modules()
-        } else {
-            CssParserOptions::default()
-        };
-        let parsed = biome_css_parser::parse_css(&content, file_source, options);
+        let content = fs
+            .read_file_from_path(path.as_path())
+            .expect("CSS test file exists");
         let source_index = db.insert_source(file_source.into());
-        let parsed_source = ParsedSource::new(
+        let parsed_source = Source::new(
             &db,
             path.as_path().to_path_buf(),
-            parsed.into(),
+            content.into(),
             source_index,
-            Vec::new(),
         );
         db.insert_file(path.as_path(), parsed_source);
-        let (module_info, _, _) =
-            resolve_css_module(root, path, &fs, project_layout, &path_info_cache);
+        let (module_info, _, _) = resolve_css_module(&db, root, path);
         let md = biome_module_graph::ModuleInfo::new(
             &db,
             path.as_path().to_path_buf(),
@@ -406,15 +406,7 @@ pub fn module_graph_for_css_test_file(
             .collect::<Vec<_>>();
         let js_roots = get_added_js_paths(&fs, &js_paths);
         for (path, root, semantic_model) in js_roots {
-            let (module_info, _, _) = resolve_js_module(
-                root,
-                path,
-                &fs,
-                project_layout,
-                semantic_model,
-                &path_info_cache,
-                false,
-            );
+            let (module_info, _, _) = resolve_js_module(&db, root, path, semantic_model, false);
             let md = biome_module_graph::ModuleInfo::new(
                 &db,
                 path.as_path().to_path_buf(),
@@ -487,7 +479,7 @@ pub fn module_graph_for_html_test_file(
     // We pass document_file_source explicitly with experimental_full_html_support=true
     // so that .vue/.astro/.svelte files are correctly parsed as HTML-like.
     let files_with_sources = all_files.iter().map(|file_path| {
-        let biome_path = BiomePath::new(file_path.clone());
+        let biome_path = BiomePath::new(file_path);
         let document_file_source = DocumentFileSource::from_well_known(file_path.as_path(), true);
         (biome_path, document_file_source)
     });
@@ -552,16 +544,19 @@ pub fn get_added_js_paths<'a>(
                 return None;
             };
 
-            let root = fs.read_file_from_path(path).ok().and_then(|content| {
-                let parsed =
-                    biome_js_parser::parse(&content, file_source, JsParserOptions::default());
-                let diagnostics = parsed.diagnostics();
-                assert!(
-                    diagnostics.is_empty(),
-                    "Unexpected diagnostics: {diagnostics:?}\nWhile parsing:\n{content}"
-                );
-                parsed.try_tree()
-            })?;
+            let root = fs
+                .read_file_from_path(path.as_path())
+                .ok()
+                .and_then(|content| {
+                    let parsed =
+                        biome_js_parser::parse(&content, file_source, JsParserOptions::default());
+                    let diagnostics = parsed.diagnostics();
+                    assert!(
+                        diagnostics.is_empty(),
+                        "Unexpected diagnostics: {diagnostics:?}\nWhile parsing:\n{content}"
+                    );
+                    parsed.try_tree()
+                })?;
 
             // Build semantic model for the parsed root
             let semantic_model = biome_js_semantic::semantic_model(
@@ -588,7 +583,7 @@ pub fn get_css_added_paths<'a>(
             else {
                 return None;
             };
-            let root = fs.read_file_from_path(path).ok().map(|content| {
+            let root = fs.read_file_from_path(path.as_path()).ok().map(|content| {
                 let options = if file_source.is_css_modules() {
                     CssParserOptions::default().allow_css_modules()
                 } else {
@@ -621,7 +616,7 @@ pub fn get_html_added_paths<'a>(
             else {
                 return None;
             };
-            let parse = fs.read_file_from_path(path).ok().map(|content| {
+            let parse = fs.read_file_from_path(path.as_path()).ok().map(|content| {
                 let parsed =
                     biome_html_parser::parse_html(&content, HtmlParserOptions::from(&file_source));
                 let diagnostics = parsed.diagnostics();
@@ -680,8 +675,29 @@ pub fn project_layout_for_test_file(
     let fs = OsFileSystem::new(input_file.parent().unwrap().to_path_buf());
     let pnpm_catalog = find_pnpm_workspace_catalog(&fs, input_file);
 
-    let package_json_file = input_file.with_extension("package.json");
-    if let Ok(json) = std::fs::read_to_string(&package_json_file) {
+    // A `<test>.package.json` file is the manifest of the test's directory.
+    // Without one, a test inside a `specs` directory uses the nearest
+    // `package.json` between its directory and `specs`, so it can sit in a
+    // subdirectory of its package.
+    let sidecar_file = input_file.with_extension("package.json");
+    let is_in_specs = input_file
+        .ancestors()
+        .any(|directory| directory.file_name() == Some("specs"));
+    let package_json_file = if sidecar_file.is_file() {
+        Some((sidecar_file, input_file.parent()))
+    } else if !is_in_specs {
+        None
+    } else {
+        input_file
+            .ancestors()
+            .skip(1)
+            .take_while(|directory| directory.file_name() != Some("specs"))
+            .map(|directory| (directory.join("package.json"), Some(directory)))
+            .find(|(file, _)| file.is_file())
+    };
+    if let Some((package_json_file, package_path)) = package_json_file
+        && let Ok(json) = std::fs::read_to_string(&package_json_file)
+    {
         let deserialized = PackageJson::read_manifest(&fs, &package_json_file);
         if deserialized.has_errors() {
             diagnostics.extend(
@@ -703,10 +719,7 @@ pub fn project_layout_for_test_file(
             }
 
             project_layout.insert_node_manifest(
-                input_file
-                    .parent()
-                    .map(|dir_path| dir_path.to_path_buf())
-                    .unwrap_or_default(),
+                package_path.map_or_default(|dir_path| dir_path.to_path_buf()),
                 manifest,
             );
         }
@@ -728,8 +741,7 @@ pub fn project_layout_for_test_file(
             project_layout.insert_tsconfig(
                 input_file
                     .parent()
-                    .map(|dir_path| dir_path.to_path_buf())
-                    .unwrap_or_default(),
+                    .map_or_default(|dir_path| dir_path.to_path_buf()),
                 deserialized.into_deserialized().unwrap_or_default(),
             );
         }
@@ -763,8 +775,7 @@ pub fn project_layout_for_test_file(
             project_layout.insert_turbo_json(
                 input_file
                     .parent()
-                    .map(|dir_path| dir_path.to_path_buf())
-                    .unwrap_or_default(),
+                    .map_or_default(|dir_path| dir_path.to_path_buf()),
                 deserialized.into_deserialized().unwrap_or_default(),
             );
         }
@@ -861,6 +872,31 @@ pub fn parse_test_path(file: &Utf8Path) -> (&str, &str) {
     }
 
     (group_name, rule_name)
+}
+
+/// Returns the ranges of the Grit metavariables in a test fixture, such as
+/// `$name` and `$...`.
+pub fn grit_metavariable_ranges(source: &str) -> Vec<TextRange> {
+    let mut ranges = Vec::new();
+    for (start, _) in source.match_indices('$') {
+        let name_len = match &source.as_bytes()[start + 1..] {
+            [b'a'..=b'z' | b'A'..=b'Z' | b'_', rest @ ..] => {
+                1 + rest
+                    .iter()
+                    .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
+                    .count()
+            }
+            [b'.', b'.', b'.', ..] => 3,
+            _ => continue,
+        };
+
+        ranges.push(TextRange::at(
+            TextSize::from(start as u32),
+            TextSize::from(1 + name_len as u32),
+        ));
+    }
+
+    ranges
 }
 
 /// This check is used in the parser test to ensure it doesn't emit
@@ -1034,6 +1070,78 @@ pub fn validate_eof_token<L: Language>(syntax: SyntaxNode<L>) {
     );
 }
 
+/// Validator to run in our parser's spec tests to make sure that
+/// [SyntaxNode::borrowed_tokens_with_comments] returns, for every node of the
+/// tree, the tokens of the node with a comment in their trivia, as found by
+/// reading every token's trivia through the cursor API.
+pub fn validate_borrowed_tokens_with_comments<L: Language>(syntax: &SyntaxNode<L>) {
+    for node in syntax.descendants() {
+        let actual: Vec<_> = node
+            .borrowed_tokens_with_comments()
+            .map(|token| token.text_range())
+            .collect();
+        let expected: Vec<_> = node
+            .descendants_tokens(Direction::Next)
+            .filter(|token| {
+                token
+                    .leading_trivia()
+                    .pieces()
+                    .chain(token.trailing_trivia().pieces())
+                    .any(|piece| piece.is_comments())
+            })
+            .map(|token| token.text_range())
+            .collect();
+        assert_eq!(actual, expected, "wrong tokens with comments for {node:#?}");
+    }
+}
+
+/// Validator to run in our parser's spec tests to make sure that
+/// [SyntaxNode::text_trimmed_range] agrees, for every node of the tree, with
+/// a reference that walks the tokens: it skips tokens with empty text from
+/// the node's first token forward and from its last token backward, leaving
+/// the node's bounds if it has to.
+pub fn validate_text_trimmed_ranges<L: Language>(syntax: &SyntaxNode<L>) {
+    for node in syntax.descendants() {
+        assert_eq!(
+            node.text_trimmed_range(),
+            text_trimmed_range_from_tokens(&node),
+            "wrong trimmed range for {node:#?}"
+        );
+    }
+}
+
+fn text_trimmed_range_from_tokens<L: Language>(node: &SyntaxNode<L>) -> TextRange {
+    let range = node.text_range_with_trivia();
+
+    let mut start = range.start();
+    let mut token = node.first_token();
+    while let Some(current) = token {
+        let trimmed = current.text_trimmed_range();
+        if trimmed.is_empty() {
+            start = current.text_range().end();
+            token = current.next_token();
+        } else {
+            start = trimmed.start();
+            break;
+        }
+    }
+
+    let mut end = range.end();
+    let mut token = node.last_token();
+    while let Some(current) = token {
+        let trimmed = current.text_trimmed_range();
+        if trimmed.is_empty() {
+            end = current.text_range().start();
+            token = current.prev_token();
+        } else {
+            end = trimmed.end();
+            break;
+        }
+    }
+
+    TextRange::new(start, end.max(start))
+}
+
 /// Asserts whether test files containing comments:
 /// - `should not generate diagnostics` emit no diagnostics
 /// - `should generate diagnostics` emit diagnostics
@@ -1067,7 +1175,7 @@ pub fn assert_diagnostics_expectation_comment<L: Language>(
 
     let is_valid_test_file = match file_path.extension().unwrap_or_default() {
         // Excluded files types which cannot contain comment in the source code
-        "snap" | "json" | "jsonc" | "svelte" | "vue" | "astro" | "html" | "md" => false,
+        "snap" | "json" | "jsonc" | "svelte" | "vue" | "astro" | "html" | "md" | "mdx" => false,
         _ => {
             let name = file_path.file_name().unwrap().to_ascii_lowercase_cow();
             // We can't know all the valid file names, but this should catch most common cases.
@@ -1266,7 +1374,7 @@ pub fn analyze_with_workspace(
     let mut all_virtual_files = sidecar_paths;
     all_virtual_files.push(virtual_file_path.clone());
     let files_with_sources = all_virtual_files.iter().map(|path| {
-        let biome_path = BiomePath::new(path.clone());
+        let biome_path = BiomePath::new(path);
         let doc_source = DocumentFileSource::from_well_known(path.as_path(), true);
         (biome_path, doc_source)
     });

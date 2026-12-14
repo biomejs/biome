@@ -1,6 +1,19 @@
 {
   "linter": {
     "rules": {
+      "a11y": { "recommended": true },
+      "complexity": { "recommended": false },
+      "correctness": { "recommended": true /* keep this comment after the value */ },
+      "performance": { "recommended": true , "noBarrelFile": "error" },
+      "security": {"recommended":true},
+      "style": {
+        "recommended": true // keep this comment at the end of the line
+      },
+      "suspicious": {
+        "recommended":
+          // keep this comment before the value
+          true
+      },
       // keep this comment before the key
       "recommended" /* keep this comment after the key */: true
     }

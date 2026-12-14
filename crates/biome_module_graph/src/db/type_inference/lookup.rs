@@ -1,13 +1,18 @@
-use super::{InferredModuleTypes, collected_type_result};
-use crate::db::queries::{LocalTypeInput, infer_local_type, infer_module_types};
+use super::{InferredModuleTypes, collected_type_result, normalize_structural_type};
+use crate::db::queries::{
+    LocalTypeInput, TypeSubstitutionInput, infer_local_type, infer_module_types, substitute_types,
+    substitute_types_in_root_body,
+};
 use crate::{ModuleDb, module_for_key};
 use biome_js_type_info::interned_types::{
+    InternedExtendsType as InferredExtendsType, InternedMappedType as InferredMappedType,
     Literal as InferredLiteral, LocalTypeHandle, ReturnType as InferredReturnType,
     TypeData as InferredTypeData, TypeMember as InferredTypeMember,
     TypeMemberKind as InferredTypeMemberKind, TypeSubstitution as InferredTypeSubstitution,
-    TypeTransformResult,
 };
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashSet, FxHasher};
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
 
 const MAX_LOCAL_TYPE_RESOLUTION_STEPS: usize = 1024;
 const MAX_MEMBER_LOOKUP_STEPS: usize = 1024;
@@ -91,6 +96,7 @@ impl<'db> InferredModuleTypes<'db> {
         let mut seen = FxHashSet::default();
 
         for _ in 0..MAX_LOCAL_TYPE_RESOLUTION_STEPS {
+            ty = ty.expand_global_local(db);
             let InferredTypeData::Local(local) = ty else {
                 return ty;
             };
@@ -146,7 +152,7 @@ impl<'db> InferredModuleTypes<'db> {
 }
 
 /// Selects which side of a type participates in member lookup.
-#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(in crate::db::type_inference) enum MemberLookupMode {
     /// Accepts both class-side and instance-side members.
     Any,
@@ -200,6 +206,62 @@ pub(in crate::db::type_inference) trait MemberLookupResolver<'db> {
         substitutions: &[InferredTypeSubstitution<'db>],
         crossed_instance: bool,
     ) -> InferredTypeData<'db>;
+
+    /// Evaluates a mapped type reached during member lookup into an object.
+    ///
+    /// Resolvers that serve many lookups may cache the result. See
+    /// [`evaluate_mapped_type_with_resolver`].
+    fn evaluate_mapped_type(
+        &mut self,
+        db: &'db dyn ModuleDb,
+        mapped: InferredMappedType<'db>,
+        substitutions: &[InferredTypeSubstitution<'db>],
+    ) -> Option<InferredTypeData<'db>>
+    where
+        Self: Sized,
+    {
+        evaluate_mapped_type_with_resolver(db, self, mapped, substitutions)
+    }
+}
+
+/// Evaluates `mapped` after applying `substitutions` collected from enclosing
+/// instances, and returns the result when it is an object.
+///
+/// The keys are evaluated on their own first. Substituting and normalizing
+/// the property type can cost far more than the keys, and that work is wasted
+/// when the keys cannot be enumerated. Keys that can never be enumerated are
+/// rejected before any substitution, because substituting large type
+/// arguments is itself costly.
+pub(in crate::db::type_inference) fn evaluate_mapped_type_with_resolver<'db>(
+    db: &'db dyn ModuleDb,
+    resolver: &mut impl MemberLookupResolver<'db>,
+    mapped: InferredMappedType<'db>,
+    substitutions: &[InferredTypeSubstitution<'db>],
+) -> Option<InferredTypeData<'db>> {
+    if mapped.keys(db).are_never_enumerable(db) {
+        return None;
+    }
+    let keys_only = InferredTypeData::MappedType(InferredMappedType::new(
+        db,
+        *mapped.type_parameter(db),
+        mapped.keys(db),
+        InferredTypeData::Unknown,
+        None,
+        None,
+    ));
+    let keys_only = apply_substitutions(db, keys_only, substitutions);
+    if !matches!(
+        normalize_structural_type(db, keys_only, |ty| resolver.resolve_type(db, ty)),
+        Ok(InferredTypeData::Object(_))
+    ) {
+        return None;
+    }
+
+    let mapped = apply_substitutions(db, InferredTypeData::MappedType(mapped), substitutions);
+    match normalize_structural_type(db, mapped, |ty| resolver.resolve_type(db, ty)) {
+        Ok(evaluated @ InferredTypeData::Object(_)) => Some(evaluated),
+        _ => None,
+    }
 }
 
 impl<'db> MemberLookupResolver<'db> for &InferredModuleTypes<'db> {
@@ -246,13 +308,49 @@ impl<'db> MemberLookupResolver<'db> for OnDemandMemberLookupResolver {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct MemberLookupState<'db> {
     ty: InferredTypeData<'db>,
     mode: MemberLookupMode,
     collect_result: bool,
     crossed_instance: bool,
-    substitutions: Vec<InferredTypeSubstitution<'db>>,
+    substitutions: Rc<[InferredTypeSubstitution<'db>]>,
+}
+
+// Substitutions are applied simultaneously, so their order does not distinguish
+// lookup states. Each substitution has a distinct `generic` value.
+impl PartialEq for MemberLookupState<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.ty == other.ty
+            && self.mode == other.mode
+            && self.collect_result == other.collect_result
+            && self.crossed_instance == other.crossed_instance
+            && self.substitutions.len() == other.substitutions.len()
+            && (self.substitutions == other.substitutions
+                || self
+                    .substitutions
+                    .iter()
+                    .all(|substitution| other.substitutions.contains(substitution)))
+    }
+}
+
+impl Eq for MemberLookupState<'_> {}
+
+impl Hash for MemberLookupState<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.ty.hash(state);
+        self.mode.hash(state);
+        self.collect_result.hash(state);
+        self.crossed_instance.hash(state);
+        self.substitutions.len().hash(state);
+        let mut hash = 0u64;
+        for substitution in self.substitutions.iter() {
+            let mut hasher = FxHasher::default();
+            substitution.hash(&mut hasher);
+            hash = hash.wrapping_add(hasher.finish());
+        }
+        hash.hash(state);
+    }
 }
 
 impl<'db> MemberLookupState<'db> {
@@ -262,18 +360,13 @@ impl<'db> MemberLookupState<'db> {
             mode,
             collect_result: false,
             crossed_instance: false,
-            substitutions: Vec::new(),
+            substitutions: Rc::default(),
         }
     }
 
-    fn child(
-        &self,
-        db: &'db dyn ModuleDb,
-        ty: InferredTypeData<'db>,
-        collect_result: bool,
-    ) -> Self {
+    fn child(&self, ty: InferredTypeData<'db>, collect_result: bool) -> Self {
         Self {
-            ty: apply_substitutions(db, ty, &self.substitutions),
+            ty,
             mode: self.mode,
             collect_result,
             crossed_instance: self.crossed_instance,
@@ -312,6 +405,26 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
     name: &str,
     mode: MemberLookupMode,
 ) -> Option<InferredTypeData<'db>> {
+    find_member_key_type_with_resolver(db, resolver, ty, MemberLookupKey::Name(name), mode)
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::db::type_inference) enum MemberLookupKey<'a, 'db> {
+    Name(&'a str),
+    /// A resolved symbol identity, kept distinct from its display name.
+    Symbol(InferredTypeData<'db>),
+}
+
+/// Looks up a string name or symbol identity with the traversal and work limits
+/// of [`find_member_type_with_resolver`]. Symbol keys match only computed members
+/// and index signatures with the same identity.
+pub(in crate::db::type_inference) fn find_member_key_type_with_resolver<'db>(
+    db: &'db dyn ModuleDb,
+    resolver: &mut impl MemberLookupResolver<'db>,
+    ty: InferredTypeData<'db>,
+    key: MemberLookupKey<'_, 'db>,
+    mode: MemberLookupMode,
+) -> Option<InferredTypeData<'db>> {
     let mut seen = FxHashSet::default();
     let mut pending = vec![MemberLookupState::new(ty, mode)];
     let mut found = Vec::new();
@@ -321,13 +434,19 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
         let ty = resolver
             .resolve_type(db, state.ty)
             .expand_canonical_global(db);
-        if !seen.insert((
-            ty,
-            state.mode,
-            state.collect_result,
-            state.crossed_instance,
-            state.substitutions.clone(),
-        )) {
+        let ty = if let Some(substitution) = state
+            .substitutions
+            .iter()
+            .find(|substitution| substitution.generic == ty)
+        {
+            resolver
+                .resolve_type(db, substitution.replacement)
+                .expand_canonical_global(db)
+        } else {
+            ty
+        };
+        state.ty = ty;
+        if !seen.insert(state.clone()) {
             continue;
         }
 
@@ -342,12 +461,15 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
             let target = resolver
                 .resolve_type(db, instance.ty(db))
                 .expand_canonical_global(db);
-            state.substitutions = substitutions_for_instance(
+            let substitutions = substitutions_for_instance(
                 db,
                 target,
                 instance.type_parameters(db),
                 &state.substitutions,
             );
+            if substitutions.as_slice() != state.substitutions.as_ref() {
+                state.substitutions = substitutions.into();
+            }
             state.ty = target;
             state.mode = MemberLookupMode::Instance;
             state.crossed_instance = true;
@@ -355,7 +477,17 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
             continue;
         }
 
-        if let Some((member_ty, is_optional)) = find_own_member_type(db, ty, name, state.mode) {
+        if let InferredTypeData::MappedType(mapped) = ty {
+            // A mapped type that cannot be evaluated has no members to search.
+            if let Some(evaluated) = resolver.evaluate_mapped_type(db, mapped, &state.substitutions)
+            {
+                state.ty = evaluated;
+                pending.push(state);
+            }
+            continue;
+        }
+
+        if let Some((member_ty, is_optional)) = find_own_member_type(db, ty, key, state.mode) {
             let member_ty = resolver.finalize_member_type(
                 db,
                 member_ty,
@@ -389,7 +521,7 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
                     ) {
                         extends = class_side_type(db, extends);
                     }
-                    pending.push(state.child(db, extends, state.collect_result));
+                    pending.push(state.child(extends, state.collect_result));
                 }
             }
             InferredTypeData::Interface(interface) => {
@@ -399,12 +531,12 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
                         .iter()
                         .rev()
                         .copied()
-                        .map(|ty| state.child(db, ty, state.collect_result)),
+                        .map(|ty| state.child(ty, state.collect_result)),
                 );
             }
             InferredTypeData::Generic(generic) => {
                 if let Some(constraint) = generic.constraint(db) {
-                    pending.push(state.child(db, constraint, state.collect_result));
+                    pending.push(state.child(constraint, state.collect_result));
                 }
             }
             InferredTypeData::Intersection(intersection) => {
@@ -414,15 +546,15 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
                         .iter()
                         .rev()
                         .copied()
-                        .map(|ty| state.child(db, ty, true)),
+                        .map(|ty| state.child(ty, true)),
                 );
             }
             InferredTypeData::MergedReference(reference) => {
-                pending.extend(reference.targets(db).map(|ty| state.child(db, ty, true)));
+                pending.extend(reference.targets(db).map(|ty| state.child(ty, true)));
             }
             InferredTypeData::Object(object) => {
                 if let Some(prototype) = object.prototype(db) {
-                    pending.push(state.child(db, prototype, state.collect_result));
+                    pending.push(state.child(prototype, state.collect_result));
                 }
             }
             InferredTypeData::Union(union) => {
@@ -432,12 +564,21 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
                         .iter()
                         .rev()
                         .copied()
-                        .map(|ty| state.child(db, ty, true)),
+                        .map(|ty| state.child(ty, true)),
                 );
+            }
+            InferredTypeData::Extends(extends) => {
+                match conditional_lookup_states(db, resolver, extends, &state) {
+                    Some(states) => pending.extend(states),
+                    // The member's type depends on a branch that can't be selected.
+                    None if state.collect_result => found.push(InferredTypeData::Unknown),
+                    None => return Some(InferredTypeData::Unknown),
+                }
             }
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -454,6 +595,7 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
             | InferredTypeData::Local(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::TypeofExpression(_)
@@ -471,6 +613,88 @@ pub(in crate::db::type_inference) fn find_member_type_with_resolver<'db>(
     collected_type_result(db, found)
 }
 
+/// Maximum number of union members a distributive conditional is split into
+/// while looking up a member.
+const MAX_DISTRIBUTED_LOOKUP_MEMBERS: usize = 64;
+
+/// Returns the states that continue a member lookup through a conditional type.
+///
+/// Type arguments collected by the lookup are applied lazily. Only the declared
+/// check and extends types are substituted, which is cheap because substitution
+/// doesn't descend into the replacements, and the relation resolves handles as
+/// it reaches them. The selected branch is then looked up with the lookup's own
+/// substitutions, so neither branch is substituted or normalized up front.
+///
+/// A distributive conditional whose check type becomes a union or `boolean` is
+/// looked up once for each member, with the member substituted for the check
+/// type.
+///
+/// Returns `None` when no branch can be selected, for example because the check
+/// type still refers to a generic. The member's type is then unknown. Looking
+/// in both branches instead would claim the member could have either type, and
+/// chained lookups on such a union multiply the work at every step.
+fn conditional_lookup_states<'db>(
+    db: &'db dyn ModuleDb,
+    resolver: &mut impl MemberLookupResolver<'db>,
+    extends: InferredExtendsType<'db>,
+    state: &MemberLookupState<'db>,
+) -> Option<Vec<MemberLookupState<'db>>> {
+    let check_type = apply_substitutions(db, extends.check_type(db), &state.substitutions);
+    if check_type.may_refer_to_free_generic(db) {
+        return None;
+    }
+
+    if extends.distributive(db)
+        && let Some(generic) = extends.check_type(db).as_generic_reference(db)
+        && let Some(members) = check_type.distributive_members(db)
+    {
+        if members.len() > MAX_DISTRIBUTED_LOOKUP_MEMBERS
+            || !state
+                .substitutions
+                .iter()
+                .any(|substitution| substitution.generic.as_generic_reference(db) == Some(generic))
+        {
+            return None;
+        }
+        return Some(
+            members
+                .into_iter()
+                .map(|member| {
+                    let substitutions = state
+                        .substitutions
+                        .iter()
+                        .map(|substitution| {
+                            if substitution.generic.as_generic_reference(db) == Some(generic) {
+                                InferredTypeSubstitution {
+                                    replacement: member,
+                                    ..*substitution
+                                }
+                            } else {
+                                *substitution
+                            }
+                        })
+                        .collect::<Vec<_>>();
+                    MemberLookupState {
+                        substitutions: substitutions.into(),
+                        ..state.child(InferredTypeData::Extends(extends), true)
+                    }
+                })
+                .collect(),
+        );
+    }
+
+    let extends_type = apply_substitutions(db, extends.extends_type(db), &state.substitutions);
+    let branch = extends.select_branch(db, check_type, extends_type, |ty| {
+        resolver.resolve_type(db, ty).expand_structural_global(db)
+    })?;
+    Some(Vec::from([state.child(branch, state.collect_result)]))
+}
+
+/// Collects replacements for an instance's generic parameters.
+///
+/// Arguments are substituted using the inherited replacements first. A new
+/// replacement for the same parameter updates its entry rather than adding a
+/// duplicate. The inherited list is left unchanged.
 pub(in crate::db) fn substitutions_for_instance<'db>(
     db: &'db dyn ModuleDb,
     target: InferredTypeData<'db>,
@@ -486,22 +710,25 @@ pub(in crate::db) fn substitutions_for_instance<'db>(
 
     let mut substitutions = inherited.to_vec();
     for (declared, replacement) in declared_parameters.iter().zip(type_parameters) {
-        let declared = apply_substitutions(db, *declared, inherited);
+        let declared = *declared;
         if !declared.is_generic_reference(db) {
             continue;
         }
         let replacement = apply_substitutions(db, *replacement, inherited);
         let declared_instance = InferredTypeData::instance_of(db, declared, Box::default());
-        if declared_instance != declared {
-            substitutions.push(InferredTypeSubstitution {
-                generic: declared_instance,
-                replacement,
-            });
+        for generic in [declared_instance, declared] {
+            if let Some(substitution) = substitutions
+                .iter_mut()
+                .find(|substitution| substitution.generic == generic)
+            {
+                substitution.replacement = replacement;
+            } else {
+                substitutions.push(InferredTypeSubstitution {
+                    generic,
+                    replacement,
+                });
+            }
         }
-        substitutions.push(InferredTypeSubstitution {
-            generic: declared,
-            replacement,
-        });
     }
 
     substitutions
@@ -519,6 +746,7 @@ fn declared_type_parameters<'db>(
         InferredTypeData::Unknown
         | InferredTypeData::Global
         | InferredTypeData::GlobalType(_)
+        | InferredTypeData::GlobalLocal(_)
         | InferredTypeData::BigInt
         | InferredTypeData::Boolean
         | InferredTypeData::Null
@@ -538,6 +766,8 @@ fn declared_type_parameters<'db>(
         | InferredTypeData::Union(_)
         | InferredTypeData::TypeOperator(_)
         | InferredTypeData::IndexedAccess(_)
+        | InferredTypeData::MappedType(_)
+        | InferredTypeData::Extends(_)
         | InferredTypeData::Literal(_)
         | InferredTypeData::MergedReference(_)
         | InferredTypeData::TypeofExpression(_)
@@ -552,35 +782,27 @@ fn declared_type_parameters<'db>(
     }
 }
 
+/// Replaces each generic once without substituting inside its replacement.
 pub(in crate::db::type_inference) fn apply_substitutions<'db>(
     db: &'db dyn ModuleDb,
-    mut ty: InferredTypeData<'db>,
+    ty: InferredTypeData<'db>,
     substitutions: &[InferredTypeSubstitution<'db>],
 ) -> InferredTypeData<'db> {
-    for substitution in substitutions {
-        let TypeTransformResult::Transformed(substituted) = ty.substitute_type(db, *substitution)
-        else {
-            return InferredTypeData::Unknown;
-        };
-        ty = substituted;
+    if substitutions.is_empty() {
+        return ty;
     }
-    ty
+    substitute_types(db, TypeSubstitutionInput::new(db, ty, substitutions))
 }
 
 pub(in crate::db) fn apply_substitutions_to_root_body<'db>(
     db: &'db dyn ModuleDb,
-    mut ty: InferredTypeData<'db>,
+    ty: InferredTypeData<'db>,
     substitutions: &[InferredTypeSubstitution<'db>],
 ) -> InferredTypeData<'db> {
-    for substitution in substitutions {
-        let TypeTransformResult::Transformed(substituted) =
-            ty.substitute_type_in_root_body(db, *substitution)
-        else {
-            return InferredTypeData::Unknown;
-        };
-        ty = substituted;
+    if substitutions.is_empty() {
+        return ty;
     }
-    ty
+    substitute_types_in_root_body(db, TypeSubstitutionInput::new(db, ty, substitutions))
 }
 
 fn class_side_type<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> InferredTypeData<'db> {
@@ -589,6 +811,7 @@ fn class_side_type<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Inf
         ty @ (InferredTypeData::Unknown
         | InferredTypeData::Global
         | InferredTypeData::GlobalType(_)
+        | InferredTypeData::GlobalLocal(_)
         | InferredTypeData::BigInt
         | InferredTypeData::Boolean
         | InferredTypeData::Null
@@ -611,6 +834,8 @@ fn class_side_type<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Inf
         | InferredTypeData::Union(_)
         | InferredTypeData::TypeOperator(_)
         | InferredTypeData::IndexedAccess(_)
+        | InferredTypeData::MappedType(_)
+        | InferredTypeData::Extends(_)
         | InferredTypeData::Literal(_)
         | InferredTypeData::MergedReference(_)
         | InferredTypeData::TypeofExpression(_)
@@ -634,14 +859,14 @@ fn class_side_type<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Inf
 fn find_own_member_type<'db>(
     db: &'db dyn ModuleDb,
     ty: InferredTypeData<'db>,
-    name: &str,
+    key: MemberLookupKey<'_, 'db>,
     mode: MemberLookupMode,
 ) -> Option<(InferredTypeData<'db>, bool)> {
     let find = |members, mode: MemberLookupMode, allow_index_signature| {
         find_member_in_members(
             db,
             members,
-            name,
+            key,
             |kind| mode.allows_named_member(kind),
             allow_index_signature,
         )
@@ -699,6 +924,7 @@ fn find_own_member_type<'db>(
         InferredTypeData::Unknown
         | InferredTypeData::Global
         | InferredTypeData::GlobalType(_)
+        | InferredTypeData::GlobalLocal(_)
         | InferredTypeData::BigInt
         | InferredTypeData::Boolean
         | InferredTypeData::Null
@@ -716,6 +942,8 @@ fn find_own_member_type<'db>(
         | InferredTypeData::Union(_)
         | InferredTypeData::TypeOperator(_)
         | InferredTypeData::IndexedAccess(_)
+        | InferredTypeData::MappedType(_)
+        | InferredTypeData::Extends(_)
         | InferredTypeData::InstanceOf(_)
         | InferredTypeData::MergedReference(_)
         | InferredTypeData::TypeofExpression(_)
@@ -733,19 +961,43 @@ fn find_own_member_type<'db>(
 fn find_member_in_members<'db>(
     db: &'db dyn ModuleDb,
     members: &[InferredTypeMember<'db>],
-    name: &str,
+    key: MemberLookupKey<'_, 'db>,
     allows_named_member: impl Fn(&InferredTypeMemberKind<'db>) -> bool,
     allow_index_signature: bool,
 ) -> Option<(InferredTypeData<'db>, bool)> {
+    let name = match key {
+        MemberLookupKey::Name(name) => name,
+        MemberLookupKey::Symbol(symbol) => {
+            return members.iter().find_map(|member| {
+                if !allows_named_member(&member.kind) {
+                    return None;
+                }
+                let key = member.kind.computed_value_type().or_else(|| {
+                    allow_index_signature
+                        .then(|| member.kind.index_signature_type())
+                        .flatten()
+                })?;
+                (key == symbol)
+                    .then_some((member_value_type(db, member), member.kind.is_optional()))
+            });
+        }
+    };
     let named_member = members
         .iter()
-        .find(|member| allows_named_member(&member.kind) && member.kind.has_name(name))
+        .find(|member| {
+            allows_named_member(&member.kind)
+                && member.kind.computed_name().is_none()
+                && member.kind.has_name(name)
+        })
         .map(|member| (member_value_type(db, member), member.kind.is_optional()));
     if named_member.is_some() {
         return named_member;
     }
 
     let computed_member = members.iter().find_map(|member| {
+        if !allows_named_member(&member.kind) {
+            return None;
+        }
         member
             .kind
             .computed_value_type()
@@ -774,14 +1026,244 @@ fn member_value_type<'db>(
     db: &'db dyn ModuleDb,
     member: &InferredTypeMember<'db>,
 ) -> InferredTypeData<'db> {
+    let ty = member.ty.expand_global_local(db);
     if matches!(
         member.kind,
         InferredTypeMemberKind::Getter(_) | InferredTypeMemberKind::ConstAssertedGetter(_)
-    ) && let InferredTypeData::Function(function) = member.ty
+    ) && let InferredTypeData::Function(function) = ty
         && let InferredReturnType::Type(return_ty) = function.return_type(db)
     {
         *return_ty
     } else {
-        member.ty
+        ty
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use biome_js_type_info::interned_types::{InternedGenericTypeParameter, InternedInterface};
+    use biome_rowan::Text;
+
+    #[salsa::db]
+    #[derive(Default)]
+    struct TestDb {
+        storage: salsa::Storage<Self>,
+        fs: biome_fs::MemoryFileSystem,
+        resolver_paths: biome_resolver::ResolverPaths,
+    }
+
+    #[salsa::db]
+    impl salsa::Database for TestDb {}
+
+    #[salsa::db]
+    impl biome_db::Db for TestDb {
+        fn parsed_source_for_path(&self, _path: &camino::Utf8Path) -> Option<biome_db::Source> {
+            None
+        }
+    }
+
+    #[salsa::db]
+    impl biome_parser::db::ParseDb for TestDb {
+        fn parse_source(&self, _source: biome_db::Source) -> biome_parser::db::SourceOutput {
+            unreachable!("The database has no sources")
+        }
+    }
+
+    #[salsa::db]
+    impl biome_resolver::ResolverDb for TestDb {
+        fn resolver_fs(&self) -> &dyn biome_resolver::ResolverFsProxy {
+            &self.fs
+        }
+
+        fn resolver_paths(&self) -> &biome_resolver::ResolverPaths {
+            &self.resolver_paths
+        }
+    }
+
+    #[salsa::db]
+    impl biome_js_type_info::TypeDb for TestDb {}
+
+    #[salsa::db]
+    impl biome_languages::LanguageDb for TestDb {
+        fn source_from_index(&self, _index: usize) -> Option<biome_languages::DocumentFileSource> {
+            None
+        }
+    }
+
+    #[salsa::db]
+    impl ModuleDb for TestDb {
+        fn module_for_path(&self, _path: &camino::Utf8Path) -> Option<crate::ModuleInfo> {
+            None
+        }
+
+        fn for_each_module(&self, _f: &mut dyn FnMut(crate::ModuleInfo)) {}
+    }
+
+    #[test]
+    fn instance_substitutions_rebind_without_changing_other_branches() {
+        let db = TestDb::default();
+        let generic = InferredTypeData::Generic(InternedGenericTypeParameter::new(
+            &db,
+            false,
+            None,
+            None,
+            Text::from("T"),
+        ));
+        let target = InferredTypeData::Interface(InternedInterface::new(
+            &db,
+            vec![generic].into_boxed_slice(),
+            Box::default(),
+            Box::default(),
+            Text::from("Base"),
+        ));
+        let parent = substitutions_for_instance(&db, target, &[InferredTypeData::Number], &[]);
+        let unchanged =
+            substitutions_for_instance(&db, target, &[InferredTypeData::Number], &parent);
+        let rebound = substitutions_for_instance(&db, target, &[InferredTypeData::Null], &parent);
+        assert_eq!(parent, unchanged);
+        assert_eq!(parent.len(), rebound.len());
+        for reference in [
+            generic,
+            InferredTypeData::instance_of(&db, generic, Box::default()),
+        ] {
+            assert_eq!(
+                apply_substitutions(&db, reference, &parent),
+                InferredTypeData::Number
+            );
+            assert_eq!(
+                apply_substitutions(&db, reference, &unchanged),
+                InferredTypeData::Number
+            );
+            assert_eq!(
+                apply_substitutions(&db, reference, &rebound),
+                InferredTypeData::Null
+            );
+        }
+        let reference = InferredTypeData::instance_of(&db, generic, Box::default());
+        let alias = InferredTypeData::instance_of(&db, target, vec![reference].into_boxed_slice());
+        let alias_bound =
+            substitutions_for_instance(&db, alias, &[InferredTypeData::Null], &parent);
+        assert_eq!(
+            apply_substitutions(&db, generic, &alias_bound),
+            InferredTypeData::Number
+        );
+        assert_eq!(
+            apply_substitutions(&db, reference, &alias_bound),
+            InferredTypeData::Null
+        );
+        let restored =
+            substitutions_for_instance(&db, target, &[InferredTypeData::Number], &alias_bound);
+        assert_eq!(
+            apply_substitutions(&db, generic, &restored),
+            InferredTypeData::Number
+        );
+        assert_eq!(
+            apply_substitutions(&db, reference, &restored),
+            InferredTypeData::Number
+        );
+    }
+
+    #[test]
+    fn instance_substitutions_resolve_arguments_before_rebinding_parameters() {
+        let db = TestDb::default();
+        let generic = |name| {
+            InferredTypeData::Generic(InternedGenericTypeParameter::new(
+                &db,
+                false,
+                None,
+                None,
+                Text::from(name),
+            ))
+        };
+        let t = generic("T");
+        let u = generic("U");
+        let target = InferredTypeData::Interface(InternedInterface::new(
+            &db,
+            vec![t, u].into_boxed_slice(),
+            Box::default(),
+            Box::default(),
+            Text::from("Pair"),
+        ));
+        let parent = substitutions_for_instance(
+            &db,
+            target,
+            &[InferredTypeData::String, InferredTypeData::Number],
+            &[],
+        );
+        let swapped = substitutions_for_instance(&db, target, &[u, t], &parent);
+        assert_eq!(swapped.len(), parent.len());
+        assert_eq!(
+            apply_substitutions(&db, t, &swapped),
+            InferredTypeData::Number
+        );
+        assert_eq!(
+            apply_substitutions(&db, u, &swapped),
+            InferredTypeData::String
+        );
+        let symbolic = substitutions_for_instance(&db, target, &[u, t], &[]);
+        assert_eq!(apply_substitutions(&db, t, &symbolic), u);
+        assert_eq!(apply_substitutions(&db, u, &symbolic), t);
+    }
+
+    #[test]
+    fn recursive_instance_substitutions_stop_growing_after_unknown_indexed_access() {
+        use biome_js_type_info::interned_types::InternedIndexedAccessType;
+
+        let db = TestDb::default();
+        let t = InferredTypeData::Generic(InternedGenericTypeParameter::new(
+            &db,
+            false,
+            None,
+            None,
+            Text::from("T"),
+        ));
+        let target = InferredTypeData::Interface(InternedInterface::new(
+            &db,
+            vec![t].into_boxed_slice(),
+            Box::default(),
+            Box::default(),
+            Text::from("Recursive"),
+        ));
+        let argument = InferredTypeData::IndexedAccess(InternedIndexedAccessType::new(
+            &db,
+            t,
+            InferredTypeData::Unknown,
+        ));
+        let initial = substitutions_for_instance(&db, target, &[InferredTypeData::String], &[]);
+        let first = substitutions_for_instance(&db, target, &[argument], &initial);
+        let second = substitutions_for_instance(&db, target, &[argument], &first);
+
+        assert_eq!(first, second);
+        assert_eq!(
+            apply_substitutions(&db, t, &first),
+            InferredTypeData::Unknown
+        );
+    }
+
+    #[test]
+    fn member_lookup_state_ignores_substitution_order() {
+        let mut first =
+            MemberLookupState::new(InferredTypeData::ObjectKeyword, MemberLookupMode::Any);
+        first.substitutions = vec![
+            InferredTypeSubstitution {
+                generic: InferredTypeData::String,
+                replacement: InferredTypeData::Number,
+            },
+            InferredTypeSubstitution {
+                generic: InferredTypeData::Boolean,
+                replacement: InferredTypeData::BigInt,
+            },
+        ]
+        .into();
+        let mut second = first.clone();
+        Rc::make_mut(&mut second.substitutions).reverse();
+        assert_eq!(first, second);
+        let mut seen = FxHashSet::default();
+        assert!(seen.insert(first.clone()));
+        assert!(!seen.insert(second));
+        let mut rebound = first;
+        Rc::make_mut(&mut rebound.substitutions)[0].replacement = InferredTypeData::Boolean;
+        assert!(seen.insert(rebound));
     }
 }

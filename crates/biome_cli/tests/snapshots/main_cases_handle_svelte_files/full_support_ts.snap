@@ -1,7 +1,14 @@
 ---
 source: crates/biome_cli/tests/snap_test.rs
+assertion_line: 716
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome check --write --unsafe file.svelte
+```
+
 ## `biome.json`
 
 ```json
@@ -25,7 +32,7 @@ interface Props {
 	title: string;
 }
 
-let schema = z.object().optional();
+const schema = z.object().optional();
 schema + sure();
 const _props: Props = { title: "Hello" };
 </script>
@@ -89,6 +96,8 @@ file.svelte:23:15 lint/a11y/useGenericFontNames ━━━━━━━━━━�
        │ 	             ^^^^^^^^^^
     24 │ }
     25 │ .class {
+  
+  i If none of the listed font families is available, the browser falls back to its default font, which can look very different from the intended design.
   
   i Consider adding a generic font family as a fallback.
   

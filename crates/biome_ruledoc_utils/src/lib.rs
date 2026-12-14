@@ -1,15 +1,26 @@
+//! Utilities for executing and rendering analyzer rule documentation.
+//!
+//! This crate combines code-block analysis and diagnostic rendering with the
+//! rule-document HIR re-exported from `biome_ruledoc`. Consumers such as the
+//! website generator can depend on this crate alone for both layers.
+
 mod analyzer;
 mod codeblock;
 mod printer;
 
 pub use analyzer::*;
+pub use biome_ruledoc::{
+    RuleDocCodeBlock, RuleDocHeading, RuleDocHtml, RuleDocHtmlKind, RuleDocument, RuleDocumentItem,
+    RuleDocumentParse, RuleSummary, RuleSummaryError, RuleSummaryFragment, RuleSummaryParse,
+    parse_rule_document, parse_rule_summary,
+};
 pub use codeblock::*;
 pub use printer::*;
 
 use anyhow::bail;
 use biome_analyze::{RuleCategory, RuleMetadata};
 use biome_configuration::Configuration;
-use biome_db::ParsedSource;
+use biome_db::Source;
 use biome_deserialize::json::deserialize_from_json_ast;
 use biome_diagnostics::DiagnosticExt;
 use biome_fs::{BiomePath, MemoryFileSystem};
@@ -17,17 +28,18 @@ use biome_html_analyze::HtmlAnalyzerServices;
 use biome_html_parser::HtmlParse;
 use biome_js_analyze::JsAnalyzerServices;
 use biome_js_parser::Parse;
-use biome_js_semantic::semantic_model_from_source;
+use biome_js_semantic::{SemanticModelOptions, semantic_model};
 use biome_json_factory::make;
 use biome_json_parser::{JsonParserOptions, parse_json};
 use biome_json_syntax::{AnyJsonValue, JsonMember, JsonObjectValue};
-use biome_languages::{DocumentFileSource, HtmlFileSource, JsFileSource};
+use biome_languages::{DocumentFileSource, HtmlFileSource, JsFileSource, LanguageDb};
 use biome_module_graph::{
-    ModuleInfoKind, PathInfoCache, resolve_css_module, resolve_html_module, resolve_js_module,
+    ModuleInfoKind, resolve_css_module, resolve_html_module, resolve_js_module,
 };
 use biome_parser::AnyParse;
+use biome_parser::db::{AnalyzedSource, SnippetRef, SourceExt};
 use biome_project_layout::ProjectLayout;
-use biome_rowan::{AstNode, AstSeparatedList};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange};
 use biome_service::db::WorkspaceDb;
 use biome_test_utils::{get_added_js_paths, get_css_added_paths, get_html_added_paths};
 use camino::Utf8PathBuf;
@@ -41,10 +53,13 @@ use std::sync::Arc;
 /// for multiple code blocks.
 pub struct AnalyzerServicesBuilder {
     module_db: WorkspaceDb,
-    file_system: MemoryFileSystem,
-    path_info_cache: PathInfoCache,
     project_layout: Arc<ProjectLayout>,
     enable_type_inference: bool,
+}
+
+/// Creates a module database whose resolver reads the files of `fs`.
+fn module_db_for(fs: &MemoryFileSystem) -> WorkspaceDb {
+    WorkspaceDb::new(Arc::new(MemoryFileSystem::from_files(fs.files.0.clone())))
 }
 
 impl AnalyzerServicesBuilder {
@@ -61,11 +76,8 @@ impl AnalyzerServicesBuilder {
         enable_type_inference: bool,
     ) -> Self {
         if files.is_empty() {
-            let db = WorkspaceDb::default();
             return Self {
-                module_db: db,
-                file_system: MemoryFileSystem::default(),
-                path_info_cache: PathInfoCache::default(),
+                module_db: module_db_for(&MemoryFileSystem::default()),
                 project_layout: Default::default(),
                 enable_type_inference,
             };
@@ -73,7 +85,6 @@ impl AnalyzerServicesBuilder {
 
         let fs = MemoryFileSystem::default();
         let layout = ProjectLayout::default();
-        let path_info_cache = PathInfoCache::default();
 
         let mut js_paths = Vec::new();
         let mut css_paths = Vec::new();
@@ -108,6 +119,9 @@ impl AnalyzerServicesBuilder {
             } else {
                 let document_file_source = DocumentFileSource::from_path(&path_buf, false);
                 match document_file_source {
+                    // Vue, Svelte, and Astro files aren't plain JavaScript, so the module graph
+                    // can't parse them.
+                    DocumentFileSource::Js(file_source) if file_source.is_embedded() => {}
                     DocumentFileSource::Js(_) => js_paths.push(biome_path),
                     DocumentFileSource::Css(_) => css_paths.push(biome_path),
                     DocumentFileSource::Html(_) => html_paths.push(biome_path),
@@ -120,19 +134,12 @@ impl AnalyzerServicesBuilder {
             fs.insert(path_buf, src);
         }
 
-        let mut db = WorkspaceDb::default();
+        let mut db = module_db_for(&fs);
 
         let js_added_paths = get_added_js_paths(&fs, &js_paths);
         for (path, root, semantic_model) in js_added_paths {
-            let (module_info, _, _) = resolve_js_module(
-                root,
-                path,
-                &fs,
-                &layout,
-                semantic_model,
-                &path_info_cache,
-                enable_type_inference,
-            );
+            let (module_info, _, _) =
+                resolve_js_module(&db, root, path, semantic_model, enable_type_inference);
             let md = biome_module_graph::ModuleInfo::new(
                 &db,
                 path.as_path().to_path_buf(),
@@ -143,8 +150,7 @@ impl AnalyzerServicesBuilder {
 
         let css_added_paths = get_css_added_paths(&fs, &css_paths);
         for (path, root) in css_added_paths {
-            let (module_info, _, _) =
-                resolve_css_module(root, path, &fs, &layout, &path_info_cache);
+            let (module_info, _, _) = resolve_css_module(&db, root, path);
             let md = biome_module_graph::ModuleInfo::new(
                 &db,
                 path.as_path().to_path_buf(),
@@ -156,15 +162,14 @@ impl AnalyzerServicesBuilder {
         let html_added_paths = get_html_added_paths(&fs, &html_paths);
         for (path, parse, file_source) in html_added_paths {
             let source_index = db.insert_source(file_source);
-            let parsed_source = ParsedSource::new(
+            let parsed_source = Source::new(
                 &db,
                 path.as_path().to_path_buf(),
-                parse.into(),
+                parse.syntax().text_with_trivia().to_string().into(),
                 source_index,
-                vec![],
             );
             db.insert_file(path.as_path(), parsed_source);
-            let resolved = resolve_html_module(&db, path, &fs, &layout, &path_info_cache);
+            let resolved = resolve_html_module(&db, path);
             debug_assert!(resolved.is_some());
             let (module_info, _, _) = resolved.expect("the parsed HTML source was just inserted");
             let md = biome_module_graph::ModuleInfo::new(
@@ -177,8 +182,6 @@ impl AnalyzerServicesBuilder {
 
         Self {
             module_db: db,
-            file_system: fs,
-            path_info_cache,
             project_layout: Arc::new(layout),
             enable_type_inference,
         }
@@ -199,28 +202,18 @@ impl AnalyzerServicesBuilder {
         any_parse: AnyParse,
         file_source: JsFileSource,
     ) -> JsAnalyzerServices {
+        // The analyzer analyzes this tree, so the services build their models
+        // from it rather than from a parse of the database.
         let root: biome_js_parser::AnyJsRoot = any_parse.tree();
-        let source_index = self
-            .module_db
-            .insert_source(DocumentFileSource::Js(file_source));
-        let parsed_source = ParsedSource::new(
-            &self.module_db,
-            path.clone(),
-            any_parse,
-            source_index,
-            vec![],
-        );
-        self.module_db.insert_file(&path, parsed_source);
-
-        let semantic_model =
-            Arc::new(semantic_model_from_source(&self.module_db, parsed_source).clone());
+        let semantic_model = Arc::new(semantic_model(
+            &root,
+            SemanticModelOptions::from(&file_source),
+        ));
         let (module_info, _, _) = resolve_js_module(
+            &self.module_db,
             root,
             &BiomePath::new(&path),
-            &self.file_system,
-            &self.project_layout,
             semantic_model.clone(),
-            &self.path_info_cache,
             self.enable_type_inference,
         );
         self.module_db
@@ -232,7 +225,6 @@ impl AnalyzerServicesBuilder {
             file_source,
         ))
         .with_language_db(self.module_db.rc_language_db())
-        .with_parsed_source(parsed_source.into())
     }
 
     pub fn build_for_html_parse(
@@ -241,35 +233,101 @@ impl AnalyzerServicesBuilder {
         parse: HtmlParse,
         file_source: HtmlFileSource,
     ) -> HtmlAnalyzerServices {
-        let source_index = self
-            .module_db
-            .insert_source(DocumentFileSource::Html(file_source));
-        let parsed_source = ParsedSource::new(
-            &self.module_db,
-            path.clone(),
-            parse.into(),
-            source_index,
-            vec![],
-        );
-        self.module_db.insert_file(&path, parsed_source);
-
-        let resolved = resolve_html_module(
-            &self.module_db,
-            &BiomePath::new(&path),
-            &self.file_system,
-            &self.project_layout,
-            &self.path_info_cache,
-        );
-        debug_assert!(resolved.is_some());
-        let (module_info, _, _) = resolved.expect("the parsed HTML source was just inserted");
-        self.module_db
-            .update_or_insert_module(path, ModuleInfoKind::Html(module_info));
+        let document = self.insert_html_file(path, parse, file_source, None);
 
         HtmlAnalyzerServices::default()
             .with_module_db(self.module_db.rc_module_db())
             .with_project_layout(self.project_layout.clone())
             .with_language_db(self.module_db.rc_language_db())
+            .with_document(document)
     }
+
+    /// Stores an HTML document, such as a `.vue` file, and returns the
+    /// JavaScript snippets the workspace parses from it, in the order they
+    /// appear in the document. The snippets are parsed with `configuration`
+    /// on top of the default settings.
+    ///
+    /// A rule analyzing a returned snippet with the services of
+    /// [`Self::build_for_js_snippet`] sees the rest of the document as it does
+    /// in the workspace, such as the template in the Vue semantic model. Unlike
+    /// the workspace linter, this also returns Astro template expressions that
+    /// only hold a comment.
+    pub fn store_html_parse(
+        &mut self,
+        path: Utf8PathBuf,
+        parse: HtmlParse,
+        file_source: HtmlFileSource,
+        configuration: Option<Configuration>,
+    ) -> Vec<JsSnippet> {
+        let document = self.insert_html_file(path, parse, file_source, configuration);
+        let db = &self.module_db;
+        let mut snippets: Vec<_> = document
+            .snippets(db)
+            .iter()
+            .filter_map(|snippet| {
+                let DocumentFileSource::Js(file_source) =
+                    db.source_from_index(snippet.document_source_index(db))?
+                else {
+                    return None;
+                };
+                let snippet = snippet.to_ref(db);
+                Some(JsSnippet {
+                    parse: snippet.parsed().clone(),
+                    file_source,
+                    range: snippet.content_range(),
+                    snippet,
+                })
+            })
+            .collect();
+        snippets.sort_by_key(|snippet| snippet.range.start());
+        snippets
+    }
+
+    pub fn build_for_js_snippet(&self, snippet: &JsSnippet) -> JsAnalyzerServices {
+        let db = &self.module_db;
+        let source = AnalyzedSource::from(snippet.snippet.clone());
+        JsAnalyzerServices::from((
+            db.rc_module_db(),
+            self.project_layout.clone(),
+            snippet.file_source,
+        ))
+        .with_language_db(db.rc_language_db())
+        .with_snippet_offset(source.diagnostic_offset())
+        .with_parsed_source(source)
+    }
+
+    fn insert_html_file(
+        &mut self,
+        path: Utf8PathBuf,
+        parse: HtmlParse,
+        file_source: HtmlFileSource,
+        configuration: Option<Configuration>,
+    ) -> Source {
+        let document = self.module_db.upsert_file_with_configuration(
+            &path,
+            parse.syntax().text_with_trivia().to_string(),
+            DocumentFileSource::Html(file_source),
+            configuration,
+        );
+
+        let resolved = resolve_html_module(&self.module_db, &BiomePath::new(&path));
+        debug_assert!(resolved.is_some());
+        let (module_info, _, _) = resolved.expect("the parsed HTML source was just inserted");
+        self.module_db
+            .update_or_insert_module(path, ModuleInfoKind::Html(module_info));
+        document
+    }
+}
+
+/// A JavaScript snippet of a document stored by
+/// [`AnalyzerServicesBuilder::store_html_parse`], such as a script or a Vue
+/// directive value.
+pub struct JsSnippet {
+    snippet: SnippetRef,
+    pub parse: AnyParse,
+    pub file_source: JsFileSource,
+    /// The range of the snippet's code in the document.
+    pub range: TextRange,
 }
 
 /// Parse the options fragment for a lint rule and return the parsed options.
@@ -491,4 +549,32 @@ fn make_member<V: Into<AnyJsonValue>>(name: &str, value: V) -> JsonMember {
         make::token(biome_json_syntax::JsonSyntaxKind::COLON),
         value.into(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use biome_html_parser::{HtmlParserOptions, parse_html};
+
+    #[test]
+    fn stores_the_vue_directive_values_of_an_html_code_block() {
+        let mut services_builder = AnalyzerServicesBuilder::from_files(HashMap::new(), false);
+        let path = Utf8PathBuf::from("/code-block.vue");
+        let code = "<template><div :id=\"'foo'\"></div></template>";
+        let file_source = HtmlFileSource::vue();
+        let parse = parse_html(code, HtmlParserOptions::from(&file_source));
+
+        services_builder.build_for_html_parse(path.clone(), parse, file_source);
+
+        let db = &services_builder.module_db;
+        let file = db
+            .get_parsed_source(&path)
+            .expect("the code block is stored");
+        let snippets: Vec<_> = file
+            .snippets(db)
+            .iter()
+            .map(|snippet| &code[snippet.content_range(db)])
+            .collect();
+        assert_eq!(snippets, ["'foo'"]);
+    }
 }

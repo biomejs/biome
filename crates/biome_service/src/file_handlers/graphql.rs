@@ -19,25 +19,27 @@ use crate::settings::{
 use crate::workspace::FixFileMode;
 use crate::workspace::{CodeAction, GetSyntaxTreeResult, PullActionsResult};
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, Never,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerSignal,
+    ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::graphql::{
     GraphqlAssistConfiguration, GraphqlAssistEnabled, GraphqlFormatterConfiguration,
     GraphqlFormatterEnabled, GraphqlLinterConfiguration, GraphqlLinterEnabled,
 };
-use biome_db::AnyParsedSource;
+use biome_formatter::rowan::Printed;
 use biome_formatter::{
-    BracketSpacing, FormatError, IndentStyle, IndentWidth, LineEnding, LineWidth, Printed,
-    QuoteStyle, TrailingNewline,
+    BracketSpacing, FormatError, IndentStyle, IndentWidth, LineEnding, LineWidth, QuoteStyle,
+    TrailingNewline,
 };
 use biome_fs::BiomePath;
-use biome_graphql_analyze::analyze;
+use biome_graphql_analyze::{analyze, analyze_snippet};
 use biome_graphql_formatter::context::GraphqlFormatOptions;
 use biome_graphql_formatter::format_node;
 use biome_graphql_parser::parse_graphql_with_cache;
 use biome_graphql_syntax::{
     GraphqlLanguage, GraphqlRoot, GraphqlSyntaxKind, GraphqlSyntaxNode, TextRange, TextSize,
 };
+use biome_parser::db::AnalyzedSource;
 use biome_rowan::{AstNode, NodeCache, SyntaxKind, TokenAtOffset};
 use camino::Utf8Path;
 use std::borrow::Cow;
@@ -101,11 +103,8 @@ impl From<GraphqlAssistConfiguration> for GraphqlAssistSettings {
 
 #[salsa::interned]
 struct GraphqlFormatOptionsInput {
-    #[returns(ref)]
     settings: SettingsIdentity,
-    #[returns(ref)]
     override_indices: Box<[usize]>,
-    #[returns(ref)]
     file_source: DocumentFileSource,
 }
 
@@ -122,11 +121,8 @@ fn resolved_graphql_format_options<'db>(
 
 #[salsa::interned]
 struct GraphqlAnalyzerOptionsInput {
-    #[returns(ref)]
     settings: SettingsIdentity,
-    #[returns(ref)]
     override_indices: Box<[usize]>,
-    #[returns(ref)]
     file_source: DocumentFileSource,
 }
 
@@ -142,7 +138,6 @@ fn resolved_graphql_analyzer_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -213,6 +208,14 @@ impl ServiceLanguage for GraphqlLanguage {
         _overrides: &OverrideSettings,
         _language: &Self::ParserSettings,
         _path: &BiomePath,
+        _file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+    }
+
+    fn resolve_parse_options_by_indices(
+        _overrides: &OverrideSettings,
+        _language: &Self::ParserSettings,
+        _override_indices: &[usize],
         _file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
     }
@@ -329,6 +332,27 @@ impl ServiceLanguage for GraphqlLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.graphql.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.graphql.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -368,6 +392,9 @@ impl ExtensionHandler for GraphqlFileHandler {
                 assist: Some(assist_enabled),
                 linter: Some(linter_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -387,6 +414,7 @@ impl ExtensionHandler for GraphqlFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -437,7 +465,7 @@ fn parse(
 
 fn debug_syntax_tree(
     _biome_path: &BiomePath,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     workspace_db: WorkspaceDb,
 ) -> GetSyntaxTreeResult {
     let syntax: GraphqlSyntaxNode = parse.syntax(&workspace_db);
@@ -449,13 +477,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -466,13 +493,12 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -484,14 +510,13 @@ fn format(
 }
 
 fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let printed = biome_graphql_formatter::format_range(options, &tree, range)?;
@@ -499,14 +524,13 @@ fn format_range(
 }
 
 fn format_on_type(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
@@ -564,6 +588,13 @@ fn format_on_type(
 }
 
 fn lint(params: LintParams) -> LintResults {
+    lint_with_inspector(&params, None)
+}
+
+pub(super) fn lint_with_inspector(
+    params: &LintParams,
+    inspector: Option<biome_analyze::EmbeddedSignalInspector<'_, '_>>,
+) -> LintResults {
     let _ = debug_span!("Linting GraphQL file", path =? params.path, language =? params.language)
         .entered();
     let analyzer_options = resolve_analyzer_options(
@@ -596,11 +627,16 @@ fn lint(params: LintParams) -> LintResults {
         range: None,
     };
 
-    let mut process_lint = ProcessLint::new(&params);
+    let mut process_lint = ProcessLint::new(params);
 
-    let (_, analyze_diagnostics) = analyze(&tree, filter, &analyzer_options, |signal| {
-        process_lint.process_signal(signal)
-    });
+    let (_, analyze_diagnostics) = match inspector {
+        Some(inspector) => analyze_snippet(&tree, filter, &analyzer_options, inspector, |signal| {
+            process_lint.process_signal(signal)
+        }),
+        None => analyze(&tree, filter, &analyzer_options, |signal| {
+            process_lint.process_signal(signal)
+        }),
+    };
 
     process_lint.into_result(
         params.parsed_source.serde_diagnostics(&params.workspace_db),
@@ -653,7 +689,7 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
         .with_project_layout(project_layout)
         .finish();
 
-    let action_offset = parsed_source.diagnostic_offset(&workspace_db);
+    let action_offset = parsed_source.diagnostic_offset();
     let filter = AnalysisFilter {
         categories,
         enabled_rules: Some(enabled_rules.as_slice()),
@@ -699,8 +735,16 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-/// If applies all the safe fixes to the given syntax tree.
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+/// Fixes GraphQL. When `inspector` is set, the GraphQL is embedded in another
+/// file, whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: GraphqlRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(
@@ -736,15 +780,28 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(&tree, filter, &analyzer_options, |signal| {
-                if params.collect_final_diagnostics {
-                    process_fix_all.collect_signal(signal, &mut pending_actions)
-                } else {
-                    process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
-                }
-            });
+            let (_, _) = analyze_for_fix(
+                &tree,
+                filter,
+                &analyzer_options,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
+                |signal| {
+                    if params.collect_final_diagnostics {
+                        process_fix_all.collect_signal(signal, &mut pending_actions)
+                    } else {
+                        process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
+                    }
+                },
+            );
 
             let result = process_fix_all.process_batch_actions(pending_actions, |root| {
                 tree = match GraphqlRoot::cast(root) {
@@ -771,11 +828,22 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(&tree, fixable_filter, &analyzer_options, |signal| {
-            process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions)
-        });
+        let (_, _) = analyze_for_fix(
+            &tree,
+            fixable_filter,
+            &analyzer_options,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
+            |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
+        );
 
         let result = process_fix_all.process_batch_actions(pending_actions, |root| {
             tree = match GraphqlRoot::cast(root) {
@@ -792,7 +860,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     // Phase 2: all rules for final diagnostics
     if params.collect_final_diagnostics {
-        let (_, _) = analyze(&tree, filter, &analyzer_options, |signal| {
+        let (_, _) = analyze_for_fix(&tree, filter, &analyzer_options, inspector, |signal| {
             process_fix_all.collect_diagnostic_only(signal)
         });
     }
@@ -800,4 +868,23 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     Ok(Some(
         process_fix_all.finish(tree.syntax().as_send().unwrap()),
     ))
+}
+
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &GraphqlRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<GraphqlLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(root, filter, options, inspector, emit_signal),
+        None => analyze(root, filter, options, emit_signal),
+    }
 }

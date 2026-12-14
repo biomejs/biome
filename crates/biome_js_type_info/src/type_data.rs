@@ -13,12 +13,12 @@ pub mod literal;
 
 use std::fmt::{self, Debug, Formatter, Result as FormatResult};
 use std::str::FromStr;
+use std::sync::Arc;
 
-use biome_resolver::ResolvedPath;
 use biome_rowan::Text;
 
 use crate::{
-    globals::{GLOBAL_NUMBER_ID, GLOBAL_STRING_ID, GLOBAL_UNKNOWN_ID},
+    globals::{GLOBAL_NUMBER_KEYWORD_ID, GLOBAL_STRING_KEYWORD_ID, GLOBAL_UNKNOWN_ID},
     globals_ids::{GlobalTypeId, global_type_name},
     literal::RegexpLiteral,
     type_data::literal::{BooleanLiteral, NumberLiteral, StringLiteral},
@@ -170,6 +170,14 @@ pub enum TypeData {
 
     /// A type such as `T[K]`, kept unevaluated until `T` and `K` can be resolved.
     IndexedAccess(Box<IndexedAccessType>),
+
+    /// A type such as `{ [K in keyof T]: T[K] }`, kept unevaluated until its
+    /// keys can be resolved.
+    MappedType(Box<MappedType>),
+
+    /// A conditional type such as `T extends U ? X : Y`, kept unevaluated until
+    /// its operands can be resolved.
+    Extends(Box<ExtendsType>),
 
     /// Literal value used as a type.
     Literal(Box<Literal>),
@@ -415,7 +423,7 @@ impl TypeData {
 
     #[inline]
     pub fn number() -> Self {
-        Self::Reference(TypeReference::Resolved(GLOBAL_NUMBER_ID))
+        Self::Reference(TypeReference::Resolved(GLOBAL_NUMBER_KEYWORD_ID))
     }
 
     pub fn reference(reference: impl Into<TypeReference>) -> Self {
@@ -466,6 +474,7 @@ impl TypeData {
             | Self::InstanceOf(_)
             | Self::Interface(_)
             | Self::Intersection(_)
+            | Self::MappedType(_)
             | Self::Object(_)
             | Self::Tuple(_)
             | Self::Union(_) => instance.type_parameters.is_empty(),
@@ -477,6 +486,7 @@ impl TypeData {
             | Self::Reference(_)
             | Self::TypeOperator(_)
             | Self::IndexedAccess(_)
+            | Self::Extends(_)
             | Self::TypeofExpression(_)
             | Self::TypeofType(_)
             | Self::TypeofValue(_) => false,
@@ -485,7 +495,7 @@ impl TypeData {
 
     #[inline]
     pub fn string() -> Self {
-        Self::Reference(TypeReference::Resolved(GLOBAL_STRING_ID))
+        Self::Reference(TypeReference::Resolved(GLOBAL_STRING_KEYWORD_ID))
     }
 
     pub fn type_parameters(&self) -> Option<&[TypeReference]> {
@@ -720,6 +730,8 @@ pub struct FunctionParameterBinding {
 /// Definition of a generic type parameter.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct GenericTypeParameter {
+    /// Whether inline call arguments use const-like inference for this parameter.
+    pub is_const: bool,
     /// Name of the type parameter.
     pub name: Text,
 
@@ -826,6 +838,22 @@ pub struct Object {
     /// that the object lacks it. Consumers that draw conclusions from a missing
     /// member must treat such an object as inconclusive.
     pub has_unknown_members: bool,
+
+    /// Whether the type describes the object that an object expression
+    /// creates, or any value with the object's members.
+    pub kind: ObjectKind,
+}
+
+/// What the values of an [`Object`] type are known to be.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum ObjectKind {
+    /// Any value that has the object's members, as a type literal such as
+    /// `{ length: number }` describes. Primitives such as `0` or `""` can
+    /// satisfy a shape, so its values are not always truthy.
+    Shape,
+    /// The object that an object expression such as `{ length: 0 }` creates.
+    /// It is never a primitive, so it is always truthy.
+    Expression,
 }
 
 /// Object literal used as a type.
@@ -1101,6 +1129,8 @@ impl TypeMember {
         match &self.kind {
             TypeMemberKind::IndexSignature(key_type)
             | TypeMemberKind::ConstAssertedIndexSignature(key_type)
+            | TypeMemberKind::ComputedStatic(key_type)
+            | TypeMemberKind::ConstAssertedComputedStatic(key_type)
             | TypeMemberKind::ComputedValue(key_type)
             | TypeMemberKind::ConstAssertedComputedValue(key_type) => predicate(key_type),
             _ => false,
@@ -1132,9 +1162,11 @@ pub enum TypeMemberKind {
     /// still spells computed keys as [`Self::IndexSignature`], so the two spellings coexist and
     /// [`TypeMember::is_keyed_member_with_ty`] accepts either.
     ComputedValue(TypeReference),
+    ComputedStatic(TypeReference),
     ConstAssertedCallSignature,
     /// A [`Self::ComputedValue`] carried through an `as const` assertion.
     ConstAssertedComputedValue(TypeReference),
+    ConstAssertedComputedStatic(TypeReference),
     ConstAssertedConstructor,
     ConstAssertedGetter(Text),
     ConstAssertedIndexSignature(TypeReference),
@@ -1154,6 +1186,8 @@ impl TypeMemberKind {
         match self {
             Self::CallSignature
             | Self::ConstAssertedCallSignature
+            | Self::ComputedStatic(_)
+            | Self::ConstAssertedComputedStatic(_)
             | Self::ComputedValue(_)
             | Self::ConstAssertedComputedValue(_)
             | Self::IndexSignature(_)
@@ -1200,6 +1234,8 @@ impl TypeMemberKind {
             self,
             Self::Constructor
                 | Self::ConstAssertedConstructor
+                | Self::ComputedStatic(_)
+                | Self::ConstAssertedComputedStatic(_)
                 | Self::NamedStatic(_)
                 | Self::ConstAssertedNamedStatic(_)
         )
@@ -1211,6 +1247,7 @@ impl TypeMemberKind {
             self,
             Self::ConstAssertedCallSignature
                 | Self::ConstAssertedComputedValue(_)
+                | Self::ConstAssertedComputedStatic(_)
                 | Self::ConstAssertedConstructor
                 | Self::ConstAssertedGetter(_)
                 | Self::ConstAssertedIndexSignature(_)
@@ -1225,6 +1262,9 @@ impl TypeMemberKind {
         match self {
             Self::CallSignature | Self::ConstAssertedCallSignature => {
                 Self::ConstAssertedCallSignature
+            }
+            Self::ComputedStatic(key_type) | Self::ConstAssertedComputedStatic(key_type) => {
+                Self::ConstAssertedComputedStatic(key_type)
             }
             Self::ComputedValue(key_type) | Self::ConstAssertedComputedValue(key_type) => {
                 Self::ConstAssertedComputedValue(key_type)
@@ -1249,6 +1289,7 @@ impl TypeMemberKind {
     pub fn without_const_asserted(&self) -> Self {
         match self {
             Self::ConstAssertedCallSignature => Self::CallSignature,
+            Self::ConstAssertedComputedStatic(key_type) => Self::ComputedStatic(key_type.clone()),
             Self::ConstAssertedComputedValue(key_type) => Self::ComputedValue(key_type.clone()),
             Self::ConstAssertedConstructor => Self::Constructor,
             Self::ConstAssertedGetter(name) => Self::Getter(name.clone()),
@@ -1284,6 +1325,8 @@ impl TypeMemberKind {
         match self {
             Self::CallSignature
             | Self::ConstAssertedCallSignature
+            | Self::ComputedStatic(_)
+            | Self::ConstAssertedComputedStatic(_)
             | Self::ComputedValue(_)
             | Self::ConstAssertedComputedValue(_)
             | Self::IndexSignature(_)
@@ -1337,7 +1380,9 @@ pub enum TypeofExpression {
     BitwiseNot(TypeofBitwiseNotExpression),
     Call(TypeofCallExpression),
     CallArgument(TypeofCallArgumentExpression),
+    ComputedMember(TypeofComputedMemberExpression),
     Conditional(TypeofConditionalExpression),
+    DefaultedParameter(TypeofDefaultedParameterExpression),
     Destructure(TypeofDestructureExpression),
     Index(TypeofIndexExpression),
     OptionalChainIndex(TypeofIndexExpression),
@@ -1402,6 +1447,17 @@ pub struct TypeofParameterExpression {
     pub has_initializer: bool,
 }
 
+/// Type of a parameter that has a default value, inside its function. The
+/// default replaces a missing argument, so the type is `ty`, the declared type
+/// of the parameter, without `undefined`. The type of `default` only decides
+/// whether `undefined` is removed: it stays when the default may be
+/// `undefined` itself.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct TypeofDefaultedParameterExpression {
+    pub ty: TypeReference,
+    pub default: TypeReference,
+}
+
 /// Represents the type of a ternary expression.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct TypeofConditionalExpression {
@@ -1419,10 +1475,12 @@ pub struct TypeofDestructureExpression {
     pub destructure_field: DestructureField,
 }
 
+/// `has_initializer` on `Index` and `Name` is set when the binding has a
+/// default value, which replaces a destructured `undefined`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum DestructureField {
-    Index(usize),
-    Name(Text),
+    Index { index: usize, has_initializer: bool },
+    Name { name: Text, has_initializer: bool },
     RestExcept(Box<[Text]>),
     RestFrom(usize),
 }
@@ -1455,6 +1513,13 @@ pub struct TypeofNewExpression {
 pub enum CallArgumentType {
     Argument(TypeReference),
     Spread(TypeReference),
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct TypeofComputedMemberExpression {
+    pub object: TypeReference,
+    pub member: TypeReference,
+    pub is_optional_chain: bool,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -1508,6 +1573,8 @@ pub struct TypeofValue {
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct TypeofUnaryMinusExpression {
+    /// Whether the operand syntax is a number or bigint literal.
+    pub is_literal_argument: bool,
     pub argument: TypeReference,
 }
 
@@ -1530,6 +1597,102 @@ pub struct TypeOperatorType {
 pub struct IndexedAccessType {
     pub object: TypeReference,
     pub index: TypeReference,
+}
+
+/// Stores the parts of a TypeScript mapped type.
+///
+/// In this example, `type_parameter` refers to `K`, `keys` refers to the
+/// operand of `keyof T`, `ty` refers to `T[K]`, and the optional modifier
+/// records the `?`:
+///
+/// ```ts
+/// type Optional<T> = { [K in keyof T]?: T[K] };
+/// ```
+///
+/// Mapped types with an `as` clause are collected as unknown.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MappedType {
+    /// The type parameter declared between the brackets.
+    pub type_parameter: TypeReference,
+
+    /// The keys the type parameter iterates over.
+    pub keys: MappedTypeKeys,
+
+    /// The type of every property. Unknown if the annotation is missing.
+    pub ty: TypeReference,
+
+    pub readonly_modifier: Option<MappedTypeModifier>,
+
+    pub optional_modifier: Option<MappedTypeModifier>,
+}
+
+/// The keys iterated by a [`MappedType`].
+///
+/// For `{ [K in keyof T]: ... }`, [`Self::Keyof`] stores `T`, not the keys of
+/// `T`. Evaluation computes the keys from the members of `T` and also needs
+/// those members for two other reasons:
+///
+/// - `T[K]` evaluates to the type of the member named by each key.
+/// - A property is optional when the member of `T` is optional.
+///
+/// In this example, `Copy` evaluates to `{ a: number; b?: string | undefined }`.
+/// The keys `"a" | "b"` alone wouldn't tell evaluation that `b` is optional or
+/// what type `Source[K]` has for each key:
+///
+/// ```ts
+/// type Source = { a: number; b?: string };
+/// type Copy = { [K in keyof Source]: Source[K] };
+/// ```
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub enum MappedTypeKeys {
+    /// The keys of `T` in `{ [K in keyof T]: ... }`. Stores `T`.
+    Keyof(TypeReference),
+
+    /// Any other key type, as in `{ [K in "a" | "b"]: ... }`. Stores the key
+    /// type itself.
+    Type(TypeReference),
+}
+
+impl MappedTypeKeys {
+    /// Returns the stored type: the operand `T` for `keyof T`, or the key type
+    /// itself otherwise.
+    pub fn operand(&self) -> &TypeReference {
+        match self {
+            Self::Keyof(ty) | Self::Type(ty) => ty,
+        }
+    }
+}
+
+/// Whether a mapped type adds (`+?`, `?`) or removes (`-?`) a modifier.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum MappedTypeModifier {
+    Add,
+    Remove,
+}
+
+/// Stores the operands of a TypeScript conditional type.
+///
+/// In this example, `check_type` refers to `T`, `extends_type` refers to
+/// `Promise<infer U>`, `true_type` refers to `U`, and `false_type` refers to
+/// `T`. `infer_types` holds the generic declared by `infer U`:
+///
+/// ```ts
+/// type Unwrap<T> = T extends Promise<infer U> ? U : T;
+/// ```
+///
+/// The conditional is `distributive` because its check type is a bare type
+/// parameter. Instantiating `Unwrap<Promise<string> | number>` evaluates the
+/// conditional once for each union member, producing `string | number`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExtendsType {
+    pub check_type: TypeReference,
+    pub extends_type: TypeReference,
+    pub true_type: TypeReference,
+    pub false_type: TypeReference,
+    /// Generics declared by `infer` inside `extends_type`.
+    pub infer_types: Box<[TypeReference]>,
+    /// Whether the check type is a bare type parameter.
+    pub distributive: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -1639,8 +1802,8 @@ pub struct TypeImportQualifier {
     /// The imported symbol.
     pub symbol: ImportSymbol,
 
-    /// Resolved path of the module to import the type from.
-    pub resolved_path: ResolvedPath,
+    /// The module specifier as it appeared in source text.
+    pub specifier: Arc<Text>,
 
     /// If `true`, this qualifier imports the type only.
     pub type_only: bool,
@@ -1784,33 +1947,6 @@ impl TypeReferenceQualifier {
         self.path.is_identifier("Readonly")
     }
 
-    /// Checks whether this type qualifier references the `RegExp` type.
-    ///
-    /// This method simply checks whether the reference is for a literal
-    /// `RegExp`, without considering whether another symbol named `RegExp` is
-    /// in scope. It can be used _after_ type resolution has failed to find a
-    /// `RegExp` symbol in scope, but should not be used _instead of_ such type
-    /// resolution.
-    pub fn is_regex(&self) -> bool {
-        self.path.is_identifier("RegExp")
-    }
-
-    /// Checks whether this type qualifier references the `Symbol` type.
-    ///
-    /// This method simply checks whether the reference is for a literal
-    /// `Symbol`, without considering whether another symbol named `Symbol` is
-    /// in scope. It can be used _after_ type resolution has failed to find a
-    /// `Symbol` symbol in scope, but should not be used _instead of_ such type
-    /// resolution.
-    pub fn is_symbol(&self) -> bool {
-        self.path.is_identifier("Symbol")
-    }
-
-    /// Checks whether this type qualifier references the `Date` type.
-    pub fn is_date(&self) -> bool {
-        self.path.is_identifier("Date")
-    }
-
     /// Checks whether this type qualifier references the `Map` type.
     pub fn is_map(&self) -> bool {
         self.path.is_identifier("Map")
@@ -1824,33 +1960,6 @@ impl TypeReferenceQualifier {
     /// Checks whether this type qualifier references the `WeakMap` type.
     pub fn is_weak_map(&self) -> bool {
         self.path.is_identifier("WeakMap")
-    }
-
-    /// Checks whether this type qualifier references the `Error` type.
-    pub fn is_error(&self) -> bool {
-        self.path.is_identifier("Error")
-    }
-
-    /// Checks whether this type qualifier references the `Disposable` type.
-    ///
-    /// This method simply checks whether the reference is for a literal
-    /// `Disposable`, without considering whether another symbol named `Disposable` is
-    /// in scope. It can be used _after_ type resolution has failed to find a
-    /// `Disposable` symbol in scope, but should not be used _instead of_ such type
-    /// resolution.
-    pub fn is_disposable(&self) -> bool {
-        self.path.is_identifier("Disposable")
-    }
-
-    /// Checks whether this type qualifier references the `AsyncDisposable` type.
-    ///
-    /// This method simply checks whether the reference is for a literal
-    /// `AsyncDisposable`, without considering whether another symbol named `AsyncDisposable` is
-    /// in scope. It can be used _after_ type resolution has failed to find a
-    /// `AsyncDisposable` symbol in scope, but should not be used _instead of_ such type
-    /// resolution.
-    pub fn is_async_disposable(&self) -> bool {
-        self.path.is_identifier("AsyncDisposable")
     }
 
     pub fn with_excluded_binding_id(mut self, binding_id: BindingId) -> Self {
@@ -1907,19 +2016,19 @@ impl Union {
 #[cfg(test)]
 mod tests {
     use super::{RawTypeId, TypeId};
-    use crate::globals_ids::{STRING_ID_GLOBAL_TYPE_ID, UNKNOWN_ID_GLOBAL_TYPE_ID};
+    use crate::globals_ids::{STRING_KEYWORD_ID_GLOBAL_TYPE_ID, UNKNOWN_ID_GLOBAL_TYPE_ID};
 
     #[test]
     fn raw_type_id_identifies_unknown() {
         assert!(RawTypeId::Global(UNKNOWN_ID_GLOBAL_TYPE_ID).is_unknown());
-        assert!(!RawTypeId::Global(STRING_ID_GLOBAL_TYPE_ID).is_unknown());
+        assert!(!RawTypeId::Global(STRING_KEYWORD_ID_GLOBAL_TYPE_ID).is_unknown());
         assert!(!RawTypeId::Local(TypeId::new(0)).is_unknown());
     }
 
     #[test]
     fn raw_type_id_debug_is_readable() {
         assert_eq!(
-            format!("{:?}", RawTypeId::Global(STRING_ID_GLOBAL_TYPE_ID)),
+            format!("{:?}", RawTypeId::Global(STRING_KEYWORD_ID_GLOBAL_TYPE_ID)),
             "string"
         );
         assert_eq!(

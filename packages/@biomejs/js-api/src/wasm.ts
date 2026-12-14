@@ -74,14 +74,66 @@ interface FixFileParams {
 	shouldFormat: boolean;
 }
 export type FixFileMode =
-	| "safeFixes"
-	| "safeAndUnsafeFixes"
-	| "applySuppressions";
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 interface FixFileResult {
 	/**
 	 * New source code for the file with all fixes applied
 	 */
 	code: string;
+}
+
+export type PatternId = string;
+export type SearchLanguage = "css" | "js" | "json";
+
+interface ParsePatternParams {
+	/**
+	 * The default language to use for the pattern
+	 */
+	defaultLanguage: SearchLanguage;
+	/**
+	 * The GritQL pattern to parse
+	 */
+	pattern: string;
+}
+
+interface ParsePatternResult {
+	/**
+	 * The pattern ID that can be used for searching
+	 */
+	patternId: PatternId;
+}
+
+interface SearchPatternParams {
+	/**
+	 * The path to the file to search
+	 */
+	path: BiomePath;
+	/**
+	 * The pattern ID returned from parsePattern
+	 */
+	pattern: PatternId;
+	/**
+	 * The project key
+	 */
+	projectKey: ProjectKey;
+}
+
+interface SearchResults {
+	/**
+	 * List of text ranges where matches were found, as UTF-8 byte offsets
+	 */
+	matches: TextRange[];
+	/**
+	 * The path to the file that was searched
+	 */
+	path: BiomePath;
+}
+
+interface DropPatternParams {
+	/**
+	 * The pattern ID to drop
+	 */
+	pattern: PatternId;
 }
 
 export interface DiagnosticPrinter<Diagnostic> {
@@ -105,6 +157,9 @@ export interface Workspace<Configuration, Diagnostic> {
 	formatFile(params: FormatFileParams): any;
 	getFormatterIr(params: GetFormatterIRParams): string;
 	fixFile(params: FixFileParams): FixFileResult;
+	parsePattern(params: ParsePatternParams): ParsePatternResult;
+	searchPattern(params: SearchPatternParams): SearchResults;
+	dropPattern(params: DropPatternParams): void;
 }
 
 export interface Module<Configuration, Diagnostic> {

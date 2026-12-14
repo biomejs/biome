@@ -6,8 +6,9 @@ use biome_module_graph::{
         ExpectedCallArgumentTypeRequest, ExpectedConstructorArgumentTypeRequest,
         FunctionReturnTypeRequest, MemberReturnTypeRequest, NormalizedExpressionTypeRequest,
         PromiseClassificationRequest, PromiseReturningFunctionClassificationRequest,
-        TypeInferenceArgument, TypeInferenceCaller, TypeInferenceClassification,
-        TypeInferenceRequestMetadata, TypeInferenceSource, execute_type_inference_request,
+        ThenableClassificationRequest, TypeInferenceArgument, TypeInferenceCaller,
+        TypeInferenceClassification, TypeInferenceRequestMetadata, TypeInferenceSource,
+        execute_type_inference_request,
     },
 };
 
@@ -482,6 +483,81 @@ fn class_method_overloads_preserve_member_lookup() {
 }
 
 #[test]
+fn overloaded_promise_statics_classify_arrays_by_every_overload() {
+    use TypeInferenceClassification::{Indeterminate, NoMatch};
+    const SOURCE: &str = r#"
+        declare const all: Array<Promise<void>>;
+        declare const resolved: Array<Promise<void>>;
+        declare const awaited: Array<Promise<void>>;
+        Promise.all(all);
+        Promise.resolve(resolved);
+        await Promise.resolve(awaited);
+    "#;
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), SOURCE);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    for (expression, expected) in [
+        // Every overload returns a Promise, which is not an array.
+        ("Promise.all(all)", NoMatch),
+        ("Promise.resolve(resolved)", NoMatch),
+        // The awaited value depends on the type argument that a call infers.
+        ("await Promise.resolve(awaited)", Indeterminate),
+    ] {
+        let range = expression_range_by_source(&db, module, SOURCE, expression);
+        assert_eq!(
+            execute_type_inference_request(
+                &db,
+                TypeInferenceCaller::new("test", "overloadedPromiseStatics"),
+                ArrayOfPromisesClassificationRequest::new(module, range),
+            ),
+            expected,
+            "{expression}"
+        );
+    }
+}
+
+#[test]
+fn array_classification_stays_indeterminate_for_unclassifiable_callees() {
+    use TypeInferenceClassification::{Indeterminate, NoMatch};
+    const SOURCE: &str = r#"
+        declare const values: Array<Promise<void>>;
+        unknownGlobal(values);
+        Array(values);
+        String(values);
+    "#;
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), SOURCE);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    for (expression, expected) in [
+        // The callee has no known type.
+        ("unknownGlobal(values)", Indeterminate),
+        // The call signatures of `Array` return different types.
+        ("Array(values)", Indeterminate),
+        // Every call signature of `String` returns a string.
+        ("String(values)", NoMatch),
+    ] {
+        let range = expression_range_by_source(&db, module, SOURCE, expression);
+        assert_eq!(
+            execute_type_inference_request(
+                &db,
+                TypeInferenceCaller::new("test", "unclassifiableCallees"),
+                ArrayOfPromisesClassificationRequest::new(module, range),
+            ),
+            expected,
+            "{expression}"
+        );
+    }
+}
+
+#[test]
 fn classification_and_return_type_requests_stay_selective() {
     let source = r#"
         const promise = Promise.resolve(1);
@@ -561,4 +637,59 @@ fn classification_and_return_type_requests_stay_selective() {
 
     let events = db.take_salsa_events();
     assert_function_query_was_not_run(&db, infer_module_types, module, &events);
+}
+
+#[test]
+fn thenable_request_checks_callback_signatures_without_whole_module_inference() {
+    let source = r#"
+        declare const parameterless: { then(): void };
+        declare const nonCallback: { then(value: number): void };
+        declare const callback: { then(value: () => void): void };
+        declare const uncertain: unknown;
+        declare const overloaded: { then(value: number): void; then(value: () => void): void };
+        parameterless; nonCallback; callback; uncertain; overloaded;
+    "#;
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    for (name, expected) in [
+        ("parameterless", TypeInferenceClassification::NoMatch),
+        ("nonCallback", TypeInferenceClassification::NoMatch),
+        ("callback", TypeInferenceClassification::Match),
+        ("uncertain", TypeInferenceClassification::Indeterminate),
+        ("overloaded", TypeInferenceClassification::Indeterminate),
+    ] {
+        let expression = expression_range_by_source(&db, module, source, name);
+        let input = ExpressionTypeInput::new(&db, module, expression);
+        db.clear_salsa_events();
+        assert_eq!(
+            execute_type_inference_request(
+                &db,
+                TypeInferenceCaller::new("test", "thenable"),
+                ThenableClassificationRequest::new(module, expression),
+            ),
+            expected,
+            "{name}"
+        );
+        let events = db.take_salsa_events();
+        assert_function_query_was_run(&db, infer_expression_type, input, &events);
+        assert_function_query_was_not_run(&db, infer_module_types, module, &events);
+
+        db.clear_salsa_events();
+        assert_eq!(
+            execute_type_inference_request(
+                &db,
+                TypeInferenceCaller::new("test", "thenable"),
+                ThenableClassificationRequest::new(module, expression),
+            ),
+            expected,
+            "{name}"
+        );
+        let events = db.take_salsa_events();
+        assert_function_query_was_not_run(&db, infer_expression_type, input, &events);
+        assert_function_query_was_not_run(&db, infer_module_types, module, &events);
+    }
 }

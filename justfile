@@ -71,9 +71,14 @@ gen-module-replacements:
 gen-configuration:
   cargo run -p xtask_codegen --features configuration -- configuration
 
-# Generates code for eslint migration
+# Generates code for eslint and stylelint migration
 gen-migrate:
   cargo run -p xtask_codegen --features configuration -- migrate-eslint
+  cargo run -p xtask_codegen --features configuration -- migrate-stylelint
+
+# Exports every lint rule and assist action as JSON, with the upstream rules they implement and the ones Biome deliberately doesn't support. Prints to stdout unless given `--out <path>`.
+export-rule-metadata *args='':
+  cargo run -p xtask_codegen --features rules_metadata -- rules-metadata {{args}}
 
 # Generates the initial files for all formatter crates
 gen-formatter *args='':
@@ -85,8 +90,7 @@ gen-global-types:
 # Generates the Tailwind CSS preset for utility class sorting
 [working-directory: 'packages/tailwindcss-config-analyzer']
 gen-tw:
-  pnpm build
-  pnpm execute
+  pnpm execute:v4
 
 # Build WASM for bundler target (development)
 build-wasm-bundler-dev:
@@ -97,8 +101,8 @@ build-wasm-bundler-dev:
     --typescript
 
 # Build WASM for bundler target (release)
-build-wasm-bundler:
-  cargo build --lib --target wasm32-unknown-unknown --release -p biome_wasm
+build-wasm-bundler *args='':
+  cargo build --lib --target wasm32-unknown-unknown --release -p biome_wasm {{args}}
   wasm-bindgen target/wasm32-unknown-unknown/release/biome_wasm.wasm \
     --out-dir packages/@biomejs/wasm-bundler \
     --no-demangle \
@@ -118,8 +122,8 @@ build-wasm-node-dev:
     --typescript
 
 # Build WASM for Node.js target (release)
-build-wasm-node:
-  cargo build --lib --target wasm32-unknown-unknown --release -p biome_wasm
+build-wasm-node *args='':
+  cargo build --lib --target wasm32-unknown-unknown --release -p biome_wasm {{args}}
   wasm-bindgen target/wasm32-unknown-unknown/release/biome_wasm.wasm \
     --out-dir packages/@biomejs/wasm-nodejs \
     --no-demangle \
@@ -224,10 +228,24 @@ new-html-vue-lintrule rulename:
   cargo run -p xtask_codegen -- new-lintrule --kind=html-vue --category=lint --name={{rulename}}
   just gen-analyzer
 
+# Creates a new yaml lint rule with the given name. Name has to be camel case.
+new-yaml-lintrule rulename:
+  cargo run -p xtask_codegen -- new-lintrule --kind=yaml --category=lint --name={{rulename}}
+  just gen-analyzer
+
+# Creates a new yaml assist rule with the given name. Name has to be camel case.
+new-yaml-assistrule rulename:
+  cargo run -p xtask_codegen -- new-lintrule --kind=yaml --category=assist --name={{rulename}}
+  just gen-analyzer
+
 # Promotes a rule from the nursery group to a new group
 move-rule rulename group:
   cargo run -p xtask_codegen -- move-rule --group={{group}} --name={{rulename}}
   cargo run -p xtask_codegen -- analyzer
+
+# Promotes nursery lint rules described by a JSON manifest
+promote-rules manifest:
+  cargo run -p xtask_codegen -- promote-rules --manifest={{manifest}}
 
 # Format Rust files and TOML files
 format:
@@ -253,6 +271,55 @@ test-crate name:
 # Run doc tests
 test-doc:
 	cargo test --doc
+
+# Check the skill eval cases without calling a model.
+test-skills cases="" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_CALIBRATE=1 pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Calibrate the skill eval rubrics with the local judge command. This costs money.
+test-skills-judge cases="" votes="1" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	judge="${EVAL_JUDGE_CMD:-$PWD/.agents/evals/local/judge.sh}"
+	if [[ -z "${EVAL_JUDGE_CMD:-}" && ! -x "$judge" ]]; then
+		echo "Create executable .agents/evals/local/judge.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_CALIBRATE=1 EVAL_JUDGE_CMD="$judge" EVAL_JUDGE_VOTES="{{votes}}" \
+		pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Run skill evals with the local agent and judge commands. This costs money.
+test-skills-run cases="" runs="3" votes="1" arms="current=.agents/skills" *args='':
+	#!/usr/bin/env bash
+	set -euo pipefail
+	agent="${EVAL_AGENT_CMD:-$PWD/.agents/evals/local/agent.sh}"
+	judge="${EVAL_JUDGE_CMD:-$PWD/.agents/evals/local/judge.sh}"
+	if [[ -z "${EVAL_AGENT_CMD:-}" && ! -x "$agent" ]]; then
+		echo "Create executable .agents/evals/local/agent.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -z "${EVAL_JUDGE_CMD:-}" && ! -x "$judge" ]]; then
+		echo "Create executable .agents/evals/local/judge.sh first; see .agents/evals/README.md." >&2
+		exit 2
+	fi
+	if [[ -n "{{cases}}" ]]; then
+		export EVAL_CASES="{{cases}}"
+	fi
+	EVAL_AGENT_CMD="$agent" EVAL_JUDGE_CMD="$judge" EVAL_RUNS="{{runs}}" \
+		EVAL_JUDGE_VOTES="{{votes}}" EVAL_ARMS="{{arms}}" \
+		pnpm exec vitest run --config .agents/evals/vitest.config.ts {{args}}
+
+# Inspect saved skill eval reports in the vitest-evals report UI.
+test-skills-report results=".agents/evals/results/*/vitest-results.json" *args='':
+	pnpm exec vitest-evals serve "{{results}}" {{args}}
 
 # Run CommonMark conformance tests for the markdown parser
 test-markdown-conformance:
@@ -289,6 +356,7 @@ test-lintrule rulename:
   just test-graphql-lintrule {{rulename}}
   just test-html-lintrule {{rulename}}
   just test-markdown-lintrule {{rulename}}
+  just test-yaml-lintrule {{rulename}}
 
 # Test a js lint rule. The name of the rule needs to be camel case
 test-js-lintrule rulename:
@@ -319,6 +387,11 @@ test-html-lintrule rulename:
 test-markdown-lintrule rulename:
   just _touch crates/biome_markdown_analyze/tests/spec_tests.rs
   cargo test -p biome_markdown_analyze -- {{snakecase(rulename)}} --show-output
+
+# Test a yaml lint rule. The name of the rule needs to be camel case
+test-yaml-lintrule rulename:
+  just _touch crates/biome_yaml_analyze/tests/spec_tests.rs
+  cargo test -p biome_yaml_analyze -- {{snakecase(rulename)}} --show-output
 
 # Tests a lint rule. The name of the rule needs to be camel case
 test-transformation name:

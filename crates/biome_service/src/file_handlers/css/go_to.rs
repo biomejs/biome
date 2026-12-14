@@ -2,7 +2,6 @@ use crate::file_handlers::ResolveDefinitionParams;
 use crate::workspace::{DefinitionReference, GoToDefinitionResult};
 use biome_css_semantic::db::css_semantic_model;
 use biome_css_syntax::CssClassSelector;
-use biome_fs::BiomePath;
 use biome_languages::LanguageDb;
 #[cfg(feature = "module_graph")]
 use biome_module_graph::{ModuleDb, SymbolFromModuleInfo, find_css_class_definition};
@@ -17,16 +16,17 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         let path = params.path.as_path();
         #[cfg(feature = "module_graph")]
         if let Some(module) = params.workspace_db.module_for_path(path) {
-            for (css_path, mut range, content_offset) in find_css_class_definition(
+            for (css_path, range, content_offset) in find_css_class_definition(
                 &params.workspace_db,
                 SymbolFromModuleInfo::new(&params.workspace_db, class_name, module),
             ) {
                 // For inline `<style>` blocks, the range is snippet-local.
                 // Apply the content_offset to get parent document coordinates.
+                let mut range = *range;
                 if let Some(offset) = content_offset {
-                    range += offset;
+                    range += *offset;
                 }
-                result.store(BiomePath::new(css_path), range);
+                result.store(params.workspace_db.biome_path(css_path), range);
             }
         }
 
@@ -41,8 +41,11 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
             return Some(result);
         }
 
-        let diagnostic_offset = params.parsed_source.diagnostic_offset(&params.workspace_db);
-        let semantic_model = css_semantic_model(&params.workspace_db, &params.parsed_source);
+        let diagnostic_offset = params.parsed_source.diagnostic_offset();
+        let Some(semantic_model) = css_semantic_model(&params.workspace_db, &params.parsed_source)
+        else {
+            return Some(result);
+        };
         for rule in semantic_model.rules() {
             for selector in rule.selectors() {
                 let node = selector.node();
@@ -58,7 +61,7 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
                         if let Some(offset) = diagnostic_offset {
                             range = range.add(offset);
                         }
-                        result.store(BiomePath::new(path), range);
+                        result.store(params.workspace_db.biome_path(path), range);
                     }
                 }
             }

@@ -19,11 +19,12 @@ world!
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,4 +1,3 @@
+@@ -1,4 +1,4 @@
  <script lang="uppercase-rocks">
 -HELLO,
 -WORLD!
-+hello, world!;
++hello,
++world!
  </script>
 ```
 
@@ -31,6 +32,7 @@ world!
 
 ```vue
 <script lang="uppercase-rocks">
-hello, world!;
+hello,
+world!
 </script>
 ```

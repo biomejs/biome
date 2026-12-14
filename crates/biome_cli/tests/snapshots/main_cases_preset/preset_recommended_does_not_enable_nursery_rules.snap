@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome lint test.js
+```
+
 ## `biome.json`
 
 ```json
@@ -38,6 +44,8 @@ test.js:3:9 lint/complexity/noUselessContinue  FIXABLE  ━━━━━━━━
       │         ^^^^^^^^^
     4 │     }
     5 │ }
+  
+  i The loop already moves on to the next iteration at this point, so the statement has no effect.
   
   i Safe fix: Delete the unnecessary continue statement
   

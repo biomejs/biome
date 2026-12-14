@@ -5,11 +5,16 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleDomain, RuleSource, declare_lint_r
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{AnyJsxAttributeName, JsCallExpression, JsxAttribute};
+use biome_languages::JsFileSource;
 use biome_rowan::{AstNode, TextRange, declare_node_union};
 use biome_rule_options::no_dangerously_set_inner_html::NoDangerouslySetInnerHtmlOptions;
 
 declare_lint_rule! {
-    /// Prevent the usage of dangerous JSX props
+    /// Disallow React's `dangerouslySetInnerHTML` property.
+    ///
+    /// This property inserts HTML directly and bypasses React's normal escaping. If the HTML
+    /// contains untrusted data, attackers can inject code through a cross-site scripting (XSS)
+    /// vulnerability. Prefer rendering content as JSX children.
     ///
     /// ## Examples
     ///
@@ -17,15 +22,23 @@ declare_lint_rule! {
     ///
     /// ```jsx,expect_diagnostic
     /// function createMarkup() {
-    ///     return { __html: 'child' }
+    ///     return { __html: "child" };
     /// }
-    /// <div dangerouslySetInnerHTML={createMarkup()}></div>
+    /// <div dangerouslySetInnerHTML={createMarkup()} />;
     /// ```
     ///
     /// ```js,expect_diagnostic
-    /// React.createElement('div', {
-    ///     dangerouslySetInnerHTML: { __html: 'child' }
+    /// React.createElement("div", {
+    ///     dangerouslySetInnerHTML: { __html: "child" },
     /// });
+    /// ```
+    ///
+    /// ### Valid
+    ///
+    /// ```jsx
+    /// function Message({ text }) {
+    ///     return <div>{text}</div>;
+    /// }
     /// ```
     pub NoDangerouslySetInnerHtml {
         version: "1.0.0",
@@ -62,6 +75,14 @@ impl Rule for NoDangerouslySetInnerHtml {
     type Options = NoDangerouslySetInnerHtmlOptions;
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
+        if ctx
+            .source_type::<JsFileSource>()
+            .as_embedding_kind()
+            .is_astro_template()
+        {
+            return None;
+        }
+
         let node = ctx.query();
         let model = ctx.model();
         match node {
@@ -115,7 +136,10 @@ impl Rule for NoDangerouslySetInnerHtml {
                 .to_owned(),
         ).warning(
             "Setting content using code can expose users to cross-site scripting (XSS) attacks",
-        );
+        )
+        .note(markup! {
+            "Pass the content as JSX children instead. If you must render HTML, sanitize it first."
+        });
         Some(diagnostic)
     }
 }

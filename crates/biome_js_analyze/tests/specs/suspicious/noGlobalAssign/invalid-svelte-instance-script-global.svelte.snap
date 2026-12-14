@@ -1,0 +1,39 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-svelte-instance-script-global.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script module>
+	let status = $state('idle');
+</script>
+
+<script>
+	status = 'ready';
+	window = {};
+</script>
+
+<p>{status}</p>
+
+```
+
+# Diagnostics
+```
+invalid-svelte-instance-script-global.svelte:8:2 lint/suspicious/noGlobalAssign ━━━━━━━━━━━━━━━━━━━━
+
+  × A global variable should not be reassigned.
+  
+     6 │ <script>
+     7 │ 	status = 'ready';
+   > 8 │ 	window = {};
+       │ 	^^^^^^
+     9 │ </script>
+    10 │ 
+  
+  i Assigning to a global variable can override essential functionality.
+  
+  i Remove the assignment, or declare a local variable with a different name and assign to that instead.
+  
+
+```

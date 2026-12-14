@@ -15,11 +15,77 @@ use biome_diagnostics::{
 };
 use biome_diagnostics::{Applicability, Severity};
 use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Language, TextRange, TextSize};
+use enumflags2::{BitFlags, bitflags};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Debug;
 use std::ops::Add;
 use std::str::FromStr;
+
+/// Selects the syntax trees a rule runs on when a host document embeds
+/// snippets.
+///
+/// Each snippet is a separate syntax tree, and each tree gets its own rule
+/// registry, built with a [`RuleExecutionContext`]. Without a scope, a rule
+/// that reports on the host document as a whole would report once per snippet.
+#[bitflags]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuleExecutionScope {
+    /// Runs on one syntax tree per host document. Use it for rules that report
+    /// on the document as a whole, such as a check of its file name.
+    HostDocument = 1 << 0,
+    /// Runs on every syntax tree: a standalone file, and each snippet of a host
+    /// document. A rule has this scope unless it overrides
+    /// [`Rule::execution_scope`].
+    Snippet = 1 << 1,
+}
+
+/// The scopes whose rules a registry registers for one syntax tree.
+///
+/// The caller passes the context with
+/// [`RuleRegistryBuilder::with_execution_context`](crate::RuleRegistryBuilder::with_execution_context).
+/// Across the trees it builds for one host document, the caller must include
+/// `HostDocument` in exactly one context, so that document-level rules report
+/// once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RuleExecutionContext {
+    /// The scopes whose rules are registered. A rule is registered when its
+    /// scope is in the set.
+    scopes: BitFlags<RuleExecutionScope>,
+}
+
+impl RuleExecutionContext {
+    /// Creates a context that registers the rules of every scope, for a syntax
+    /// tree that isn't a snippet of a host document.
+    pub fn new() -> Self {
+        Self::from_scopes(BitFlags::all())
+    }
+
+    /// Creates a context that registers only the rules of `scopes`.
+    pub fn from_scopes(scopes: impl Into<BitFlags<RuleExecutionScope>>) -> Self {
+        Self {
+            scopes: scopes.into(),
+        }
+    }
+
+    /// Creates a context that registers only `HostDocument` rules, for a syntax
+    /// tree built only to run them, such as an empty tree when the host document
+    /// has no snippet that can run them.
+    pub fn new_host_document() -> Self {
+        Self::from_scopes(RuleExecutionScope::HostDocument)
+    }
+
+    pub(crate) fn includes(self, scope: RuleExecutionScope) -> bool {
+        self.scopes.contains(scope)
+    }
+}
+
+impl Default for RuleExecutionContext {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -135,7 +201,7 @@ pub enum RuleSource<'a> {
     EslintNext(&'a str),
     /// Rules from [Eslint Plugin No Secrets](https://github.com/nickdeis/eslint-plugin-no-secrets)
     EslintNoSecrets(&'a str),
-    /// Rules from [Eslint Plugin Package.json](https://github.com/JoshuaKGoldberg/eslint-plugin-package-json)
+    /// Rules from [Eslint Plugin Package.json](https://github.com/michaelfaith/eslint-plugin-package-json)
     EslintPackageJson(&'a str),
     /// Rules from [Eslint Plugin Package.json Dependencies](https://github.com/idan-at/eslint-plugin-package-json-dependencies)
     EslintPackageJsonDependencies(&'a str),
@@ -215,6 +281,8 @@ pub enum RuleSource<'a> {
     EslintAstro(&'a str),
     /// Rules from [Eslint Plugin Drizzle](https://orm.drizzle.team/docs/eslint-plugin)
     EslintDrizzle(&'a str),
+    /// Rules from [Convex ESLint Plugin](https://docs.convex.dev/linting/eslint)
+    EslintConvex(&'a str),
     /// Action for https://github.com/keithamus/sort-package-json
     SortPackageJson,
     /// Rules from [Sherif](https://github.com/QuiiBz/sherif)
@@ -223,6 +291,12 @@ pub enum RuleSource<'a> {
     EslintTypescriptSortKeys(&'a str),
     /// Rules from [markdownlint](https://github.com/DavidAnson/markdownlint)
     MarkdownLint(&'a str, &'a str),
+    /// Rules from [TanStack Query ESLint Plugin](https://tanstack.com/query/latest/docs/eslint/eslint-plugin-query)
+    EslintTanstackQuery(&'a str),
+    /// Rules from [stylelint-scss](https://github.com/stylelint-scss/stylelint-scss)
+    StylelintScss(&'a str),
+    /// Rules from the `oxc` plugin of [Oxlint](https://oxc.rs/docs/guide/usage/linter)
+    Oxc(&'a str),
 }
 
 impl<'a> std::fmt::Display for RuleSource<'a> {
@@ -290,10 +364,14 @@ impl<'a> std::fmt::Display for RuleSource<'a> {
             Self::EslintCss(_) => write!(f, "@eslint/css"),
             Self::EslintAstro(_) => write!(f, "eslint-plugin-astro"),
             Self::EslintDrizzle(_) => write!(f, "eslint-plugin-drizzle"),
+            Self::EslintConvex(_) => write!(f, "@convex-dev/eslint-plugin"),
             Self::SortPackageJson => write!(f, "sort-package-json"),
             Self::Sherif(_) => write!(f, "Sherif"),
             Self::EslintTypescriptSortKeys(_) => write!(f, "eslint-plugin-typescript-sort-keys"),
             Self::MarkdownLint(_, _) => write!(f, "markdownlint"),
+            Self::EslintTanstackQuery(_) => write!(f, "@tanstack/eslint-plugin-query"),
+            Self::StylelintScss(_) => write!(f, "stylelint-scss"),
+            Self::Oxc(_) => write!(f, "Oxlint"),
         }
     }
 }
@@ -383,7 +461,11 @@ impl<'a> RuleSource<'a> {
             | Self::EslintYml(rule_name)
             | Self::EslintAstro(rule_name)
             | Self::EslintDrizzle(rule_name)
+            | Self::EslintConvex(rule_name)
             | Self::EslintTypescriptSortKeys(rule_name)
+            | Self::EslintTanstackQuery(rule_name)
+            | Self::StylelintScss(rule_name)
+            | Self::Oxc(rule_name)
             | Self::MarkdownLint(_, rule_name)
             | Self::Sherif(rule_name) => rule_name,
             Self::SortPackageJson => "sort-package-json",
@@ -451,7 +533,11 @@ impl<'a> RuleSource<'a> {
             Self::EslintCss(_) => "css",
             Self::EslintAstro(_) => "astro",
             Self::EslintDrizzle(_) => "drizzle",
+            Self::EslintConvex(_) => "@convex-dev",
             Self::EslintTypescriptSortKeys(_) => "typescript-sort-keys",
+            Self::EslintTanstackQuery(_) => "@tanstack/query",
+            Self::StylelintScss(_) => "scss",
+            Self::Oxc(_) => "oxc",
         }
     }
 
@@ -482,7 +568,7 @@ impl<'a> RuleSource<'a> {
             Self::EslintN(rule_name) => format!("https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintNext(rule_name) => format!("https://nextjs.org/docs/messages/{rule_name}"),
             Self::EslintNoSecrets(_) => "https://github.com/nickdeis/eslint-plugin-no-secrets/blob/master/README.md".to_string(),
-            Self::EslintPackageJson(rule_name) => format!("https://github.com/JoshuaKGoldberg/eslint-plugin-package-json/blob/main/docs/rules/{rule_name}.md"),
+            Self::EslintPackageJson(rule_name) => format!("https://eslint-plugin-package-json.dev/rules/{}{rule_name}", eslint_package_json_rule_directory(rule_name)),
             Self::EslintPackageJsonDependencies(rule_name) => format!("https://github.com/idan-at/eslint-plugin-package-json-dependencies/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintPerfectionist(rule_name) => format!("https://perfectionist.dev/rules/{rule_name}"),
             Self::EslintPromise(rule_name) => format!("https://github.com/eslint-community/eslint-plugin-promise/blob/main/docs/rules/{rule_name}.md"),
@@ -522,9 +608,13 @@ impl<'a> RuleSource<'a> {
             Self::EslintCss(rule_name) => format!("https://github.com/eslint/css/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintAstro(rule_name) => format!("https://ota-meshi.github.io/eslint-plugin-astro/rules/{rule_name}"),
             Self::EslintDrizzle(rule_name) => format!("https://orm.drizzle.team/docs/eslint-plugin#{rule_name}"),
+            Self::EslintConvex(rule_name) => format!("https://docs.convex.dev/linting/overview#{rule_name}"),
             Self::SortPackageJson => "https://github.com/keithamus/sort-package-json".to_string(),
             Self::Sherif(rule_name) => format!("https://github.com/QuiiBz/sherif#{rule_name}"),
             Self::EslintTypescriptSortKeys(rule_name) => format!("https://github.com/infctr/eslint-plugin-typescript-sort-keys/blob/master/docs/rules/{rule_name}.md"),
+            Self::EslintTanstackQuery(rule_name) => format!("https://tanstack.com/query/latest/docs/eslint/{rule_name}"),
+            Self::StylelintScss(rule_name) => format!("https://github.com/stylelint-scss/stylelint-scss/blob/master/src/rules/{rule_name}/README.md"),
+            Self::Oxc(rule_name) => format!("https://oxc.rs/docs/guide/usage/linter/rules/oxc/{rule_name}"),
         }
     }
 
@@ -561,14 +651,16 @@ impl<'a> RuleSource<'a> {
                 | Self::Eslint(_)
                 | Self::GraphqlSchemaLinter(_)
                 | Self::Stylelint(_)
+                | Self::StylelintScss(_)
                 | Self::SortPackageJson
                 | Self::Sherif(_)
                 | Self::MarkdownLint(_, _)
+                | Self::Oxc(_)
         )
     }
 
     pub const fn is_stylelint(&self) -> bool {
-        matches!(self, Self::Stylelint(_))
+        matches!(self, Self::Stylelint(_) | Self::StylelintScss(_))
     }
 }
 
@@ -587,6 +679,28 @@ impl RuleSource<'static> {
             kind: RuleSourceKind::Inspired,
             source: self,
         }
+    }
+}
+
+/// Returns the directory that holds the documentation page of the
+/// `eslint-plugin-package-json` rule `rule_name`, relative to
+/// <https://eslint-plugin-package-json.dev/rules/>.
+///
+/// The site groups the rules named `require-<property>` and `valid-<property>`
+/// under `require-properties/` and `valid-properties/`. The returned directory
+/// ends with a slash. It is empty for the rules that the site keeps directly
+/// in `rules/`.
+fn eslint_package_json_rule_directory(rule_name: &str) -> &'static str {
+    match rule_name {
+        // These rules share a prefix with the grouped rules, but the site
+        // doesn't group them.
+        "require-attribution"
+        | "require-package-json-export"
+        | "valid-peerDependenciesMeta-relationship"
+        | "valid-repository-directory" => "",
+        _ if rule_name.starts_with("require-") => "require-properties/",
+        _ if rule_name.starts_with("valid-") => "valid-properties/",
+        _ => "",
     }
 }
 
@@ -632,6 +746,10 @@ impl RuleSourceKind {
 pub enum RuleDomain {
     /// Astro framework rules
     Astro,
+    /// Rules for authoring Biome JS plugins
+    BiomePlugin,
+    /// Convex backend rules
+    Convex,
     /// Drizzle ORM rules
     Drizzle,
     /// React library rules
@@ -654,12 +772,16 @@ pub enum RuleDomain {
     Project,
     /// Tailwind CSS rules
     Tailwind,
+    /// TanStack Query rules
+    TanstackQuery,
     /// Turborepo build system rules
     Turborepo,
     /// Playwright testing framework rules
     Playwright,
     /// Rules that require type inference
     Types,
+    /// GitHub actions rules
+    Github,
 }
 
 impl Display for RuleDomain {
@@ -667,6 +789,8 @@ impl Display for RuleDomain {
         // use lower case naming, it needs to match the name of the configuration
         match self {
             Self::Astro => fmt.write_str("astro"),
+            Self::BiomePlugin => fmt.write_str("biomePlugin"),
+            Self::Convex => fmt.write_str("convex"),
             Self::Drizzle => fmt.write_str("drizzle"),
             Self::React => fmt.write_str("react"),
             Self::ReactNative => fmt.write_str("reactNative"),
@@ -678,9 +802,11 @@ impl Display for RuleDomain {
             Self::Vue => fmt.write_str("vue"),
             Self::Project => fmt.write_str("project"),
             Self::Tailwind => fmt.write_str("tailwind"),
+            Self::TanstackQuery => fmt.write_str("tanstackQuery"),
             Self::Turborepo => fmt.write_str("turborepo"),
             Self::Playwright => fmt.write_str("playwright"),
             Self::Types => fmt.write_str("types"),
+            Self::Github => fmt.write_str("github"),
         }
     }
 }
@@ -705,6 +831,8 @@ impl RuleDomain {
     pub const fn manifest_dependencies(self) -> &'static [&'static (&'static str, &'static str)] {
         match self {
             Self::Astro => &[&("astro", ">=1.0.0")],
+            Self::BiomePlugin => &[],
+            Self::Convex => &[&("convex", ">=1.0.0")],
             Self::React => &[&("react", ">=16.0.0")],
             Self::ReactNative => &[&("react-native", ">=0.60.0")],
             Self::Test => &[
@@ -722,11 +850,19 @@ impl RuleDomain {
             Self::Svelte => &[&("svelte", ">=3.0.0")],
             Self::Vue => &[&("vue", ">=3.0.0")],
             Self::Project => &[],
-            Self::Tailwind => &[&("tailwindcss", ">=3.0.0")],
+            Self::Tailwind => &[&("tailwindcss", ">=4.0.0")],
+            Self::TanstackQuery => &[
+                &("@tanstack/react-query", ">=4.0.0"),
+                &("@tanstack/preact-query", ">=5.0.0"),
+                &("@tanstack/solid-query", ">=4.0.0"),
+                &("@tanstack/svelte-query", ">=4.0.0"),
+                &("@tanstack/vue-query", ">=4.0.0"),
+            ],
             Self::Turborepo => &[&("turbo", ">=1.0.0")],
             Self::Playwright => &[&("@playwright/test", ">=1.0.0")],
             Self::Types => &[],
             Self::Drizzle => &[&("drizzle-orm", ">=0.9.0")],
+            Self::Github => &[],
         }
     }
 
@@ -734,6 +870,8 @@ impl RuleDomain {
     pub const fn globals(self) -> &'static [&'static str] {
         match self {
             Self::Astro => &[],
+            Self::BiomePlugin => &[],
+            Self::Convex => &[],
             Self::React => &[],
             Self::ReactNative => &[],
             Self::Test => &[
@@ -767,16 +905,20 @@ impl RuleDomain {
             Self::Vue => &[],
             Self::Project => &[],
             Self::Tailwind => &[],
+            Self::TanstackQuery => &[],
             Self::Turborepo => &[],
             Self::Playwright => &["test", "expect"],
             Self::Types => &[],
             Self::Drizzle => &[],
+            Self::Github => &[],
         }
     }
 
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Astro => "astro",
+            Self::BiomePlugin => "biomePlugin",
+            Self::Convex => "convex",
             Self::React => "react",
             Self::ReactNative => "reactNative",
             Self::Test => "test",
@@ -787,10 +929,12 @@ impl RuleDomain {
             Self::Vue => "vue",
             Self::Project => "project",
             Self::Tailwind => "tailwind",
+            Self::TanstackQuery => "tanstackQuery",
             Self::Turborepo => "turborepo",
             Self::Playwright => "playwright",
             Self::Types => "types",
             Self::Drizzle => "drizzle",
+            Self::Github => "github",
         }
     }
 
@@ -798,6 +942,9 @@ impl RuleDomain {
         match self {
             Self::Astro => {
                 "Use this domain inside Astro projects. This domain enables rules that are specific to Astro projects."
+            }
+            Self::BiomePlugin => {
+                "Use this domain when writing Biome JS plugins. This domain enables rules that help plugins use the plugin API efficiently. Biome doesn't enable this domain automatically, so enable it in your configuration."
             }
             Self::React => {
                 "Use this domain inside React projects. It enables a set of rules that can help catching bugs and enforce correct practices. This domain enables rules that might conflict with the Solid domain."
@@ -810,6 +957,9 @@ impl RuleDomain {
             }
             Self::Solid => {
                 "Use this domain inside Solid projects. This domain enables rules that might conflict with the React domain."
+            }
+            Self::Convex => {
+                "Use this domain inside Convex projects. This domain enables rules that are specific to Convex."
             }
             Self::Next => "Use this domain inside Next.js projects.",
             Self::Playwright => {
@@ -830,6 +980,9 @@ impl RuleDomain {
             Self::Tailwind => {
                 "Use this domain inside Tailwind CSS projects. This domain enables rules that are specific to Tailwind CSS."
             }
+            Self::TanstackQuery => {
+                "Use this domain inside projects that use TanStack Query. This domain enables rules that are specific to TanStack Query."
+            }
             Self::Turborepo => {
                 "Use this domain inside Turborepo projects. This domain enables rules that are specific to Turborepo projects."
             }
@@ -837,6 +990,7 @@ impl RuleDomain {
                 "This domain contains rules that perform project-level analysis. This includes our module graph for dependency resolution. When enabling rules that belong to this domain, Biome will scan the entire project, *and it will enable the inference engine to resolve and flat types*. The scanning phase will have a performance impact on the linting process. See the documentation on our [scanner](/internals/architecture/#scanner) to learn more about the scanner."
             }
             Self::Drizzle => "Use this domain with projects using Drizzle.",
+            Self::Github => "Use this domain with GitHub actions.",
         }
     }
 }
@@ -847,6 +1001,8 @@ impl FromStr for RuleDomain {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "astro" => Ok(Self::Astro),
+            "biomePlugin" => Ok(Self::BiomePlugin),
+            "convex" => Ok(Self::Convex),
             "react" => Ok(Self::React),
             "reactNative" => Ok(Self::ReactNative),
             "test" => Ok(Self::Test),
@@ -857,10 +1013,12 @@ impl FromStr for RuleDomain {
             "vue" => Ok(Self::Vue),
             "project" => Ok(Self::Project),
             "tailwind" => Ok(Self::Tailwind),
+            "tanstackQuery" => Ok(Self::TanstackQuery),
             "turborepo" => Ok(Self::Turborepo),
             "playwright" => Ok(Self::Playwright),
             "types" => Ok(Self::Types),
             "drizzle" => Ok(Self::Drizzle),
+            "github" => Ok(Self::Github),
             _ => Err("Invalid rule domain"),
         }
     }
@@ -1161,7 +1319,7 @@ macro_rules! declare_lint_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1198,7 +1356,7 @@ macro_rules! declare_assist_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1235,7 +1393,7 @@ macro_rules! declare_syntax_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1278,11 +1436,11 @@ pub trait GroupCategory {
 
 #[macro_export]
 macro_rules! declare_category {
-    ( $vis:vis $id:ident { kind: $kind:ident, groups: [ $( $( $group:ident )::* , )* ] } ) => {
+    ( $vis:vis $id:ident { kind: $kind:ident, language: $language:ty, groups: [ $( $( $group:ident )::* , )* ] } ) => {
         $vis enum $id {}
 
         impl $crate::GroupCategory for $id {
-            type Language = <( $( $( $group )::* , )* ) as $crate::CategoryLanguage>::Language;
+            type Language = $language;
 
             const CATEGORY: $crate::RuleCategory = $crate::RuleCategory::$kind;
 
@@ -1294,57 +1452,6 @@ macro_rules! declare_category {
         pub(self) use $id as Category;
     };
 }
-
-/// This trait is implemented for tuples of [Rule] types of size 1 to 29 if the
-/// query type of all the rules in the tuple share the same associated
-/// [Language] (which is then aliased as the `Language` associated type on
-/// [GroupLanguage] itself). It is used to ensure all the rules in a given
-/// group are all querying the same underlying language
-pub trait GroupLanguage {
-    type Language: Language;
-}
-
-/// This trait is implemented for tuples of [Rule] types of size 1 to 29 if the
-/// language of all the groups in the tuple share the same associated
-/// [Language] (which is then aliased as the `Language` associated type on
-/// [CategoryLanguage] itself). It is used to ensure all the groups in a given
-/// category are all querying the same underlying language
-pub trait CategoryLanguage {
-    type Language: Language;
-}
-
-/// Helper macro for implementing [GroupLanguage] on a large number of tuple types at once
-macro_rules! impl_group_language {
-    ( $head:ident $( , $rest:ident )* ) => {
-        impl<$head $( , $rest )*> GroupLanguage for ($head, $( $rest ),*)
-        where
-            $head: Rule $( , $rest: Rule, <$rest as Rule>::Query: Queryable<Language = RuleLanguage<$head>> )*
-        {
-            type Language = RuleLanguage<$head>;
-        }
-
-        impl<$head $( , $rest )*> CategoryLanguage for ($head, $( $rest ),*)
-        where
-            $head: RuleGroup $( , $rest: RuleGroup<Language = <$head as RuleGroup>::Language> )*
-        {
-            type Language = <$head as RuleGroup>::Language;
-        }
-
-        impl_group_language!( $( $rest ),* );
-    };
-
-    () => {};
-}
-
-impl_group_language!(
-    T00, T01, T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18,
-    T19, T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T30, T31, T32, T33, T34, T35, T36, T37,
-    T38, T39, T40, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50, T51, T52, T53, T54, T55, T56,
-    T57, T58, T59, T60, T61, T62, T63, T64, T65, T66, T67, T68, T69, T70, T71, T72, T73, T74, T75,
-    T76, T77, T78, T79, T80, T81, T82, T83, T84, T85, T86, T87, T88, T89, T90, T91, T92, T93, T94,
-    T95, T96, T97, T98, T99, T100, T101, T102, T103, T104, T105, T106, T107, T108, T109, T110,
-    T111, T112, T113, T114, T115
-);
 
 /// Trait implemented by all analysis rules: declares interest to a certain AstNode type,
 /// and a callback function to be executed on all nodes matching the query to possibly
@@ -1365,6 +1472,13 @@ pub trait Rule: RuleMeta + Sized {
 
     fn phase() -> Phases {
         <<<Self as Rule>::Query as Queryable>::Services as Phase>::phase()
+    }
+
+    /// Returns the [`RuleExecutionScope`] of the rule: the syntax trees it runs
+    /// on when a host document embeds snippets. The default, `Snippet`, runs
+    /// it on every tree.
+    fn execution_scope() -> RuleExecutionScope {
+        RuleExecutionScope::Snippet
     }
 
     /// This function is called once for each node matching `Query` in the tree
@@ -1520,11 +1634,11 @@ pub trait Rule: RuleMeta + Sized {
         None
     }
 }
-fn build_top_level_suppression<L: Language>(
+pub(crate) fn build_top_level_suppression<L: Language>(
     root: L::Root,
     category: RuleCategory,
-    group_name: &'static str,
-    rule_name: &'static str,
+    group_name: &str,
+    rule_name: &str,
     suppression_action: &dyn SuppressionAction<Language = L>,
 ) -> Option<SuppressAction<L>> {
     if matches!(
@@ -1564,15 +1678,14 @@ fn build_top_level_suppression<L: Language>(
     None
 }
 
-/// Body of [Rule::inline_suppression], kept outside the trait so it is
-/// monomorphized once per language instead of once per rule: the rule only
-/// contributes its category, group name, and rule name.
-fn build_inline_suppression<L: Language>(
+/// Shared by [Rule::inline_suppression] and plugin signals, and kept outside
+/// the trait so it is monomorphized once per language instead of once per rule.
+pub(crate) fn build_inline_suppression<L: Language>(
     root: L::Root,
     text_range: &TextRange,
     category: RuleCategory,
-    group_name: &'static str,
-    rule_name: &'static str,
+    group_name: &str,
+    rule_name: &str,
     suppression_action: &dyn SuppressionAction<Language = L>,
     suppression_reason: Option<&str>,
 ) -> Option<SuppressAction<L>> {

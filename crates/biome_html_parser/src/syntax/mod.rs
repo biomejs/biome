@@ -34,7 +34,9 @@ use crate::token_source::{
 use biome_html_syntax::HtmlSyntaxKind::*;
 use biome_html_syntax::{HtmlSyntaxKind, T, VOID_ELEMENTS};
 use biome_parser::parse_lists::ParseNodeList;
-use biome_parser::parse_recovery::{ParseRecoveryTokenSet, RecoveryResult};
+use biome_parser::parse_recovery::{
+    ParseRecovery, ParseRecoveryTokenSet, RecoveryError, RecoveryResult,
+};
 use biome_parser::parsed_syntax::ParsedSyntax::Present;
 use biome_parser::prelude::ParsedSyntax::Absent;
 use biome_parser::prelude::*;
@@ -127,18 +129,28 @@ pub(crate) fn parse_root(p: &mut HtmlParser) {
     // content from being incorrectly lexed as a FENCE token.
     p.set_after_frontmatter(true);
 
-    parse_processing_instruction(p).ok();
-    parse_doc_type(p).ok();
     // Only a real `.vue` document has single-file-component blocks. Plain HTML
     // parsed with the Vue extensions turned on keeps ordinary element nesting,
     // where an unknown top-level tag is a custom element rather than a block.
-    ElementList {
+    RootItemList {
         vue_sfc_top_level: Vue.is_supported(p) && !p.options().is_html(),
-        in_math: false,
+        can_parse_html_doctype: true,
     }
     .parse_list(p);
 
     m.complete(p, HTML_ROOT);
+}
+
+fn is_at_doc_type(p: &mut HtmlParser) -> bool {
+    if !(p.at(T![<]) && p.nth_at(1, T![!])) {
+        return false;
+    }
+
+    p.lookahead(|p| {
+        p.bump_with_context(T![<], inside_tag_context(p));
+        p.bump_with_context(T![!], HtmlLexContext::Doctype);
+        p.at(T![doctype])
+    })
 }
 
 fn parse_doc_type(p: &mut HtmlParser) -> ParsedSyntax {
@@ -255,7 +267,7 @@ fn parse_any_tag_name(p: &mut HtmlParser) -> ParsedSyntax {
         }
         Present(name)
     } else if p.cur().is_html_tag_name() {
-        // A known HTML/SVG tag, or the unknown-tag fallback.
+        // A known HTML/SVG/MathML tag, or the unknown-tag fallback.
         let m = p.start();
         p.bump_with_context(p.cur(), inside_tag_context(p));
         Present(m.complete(p, HTML_TAG_NAME))
@@ -268,6 +280,9 @@ fn parse_any_tag_name(p: &mut HtmlParser) -> ParsedSyntax {
 }
 
 /// Parses `<?instruction foo="bar" ?>
+///
+/// Every token up to the `?>` is lexed in
+/// [HtmlLexContext::ProcessingInstruction], whatever the framework of the file.
 fn parse_processing_instruction(p: &mut HtmlParser) -> ParsedSyntax {
     if !p.at(T![<?]) {
         return Absent;
@@ -276,10 +291,10 @@ fn parse_processing_instruction(p: &mut HtmlParser) -> ParsedSyntax {
     let m = p.start();
 
     let start_range = p.cur_range();
-    p.bump_with_context(T![<?], inside_tag_context(p));
+    p.bump_with_context(T![<?], HtmlLexContext::ProcessingInstruction);
 
     let name_range = p.cur_range();
-    parse_any_tag_name(p).or_add_diagnostic(p, expected_element_name);
+    parse_processing_instruction_name(p, HTML_TAG_NAME).or_add_diagnostic(p, expected_element_name);
 
     if start_range.end() != name_range.start() {
         p.error(expected_no_spaces(
@@ -288,11 +303,128 @@ fn parse_processing_instruction(p: &mut HtmlParser) -> ParsedSyntax {
         ));
     }
 
-    AttributeList::default().parse_list(p);
+    ProcessingInstructionAttributeList.parse_list(p);
 
     p.expect(T![?>]);
 
     Present(m.complete(p, HTML_PROCESSING_INSTRUCTION))
+}
+
+/// Parses a name inside a processing instruction as a node of `kind`: the
+/// target as `HTML_TAG_NAME`, or an attribute name as `HTML_ATTRIBUTE_NAME`.
+#[inline]
+fn parse_processing_instruction_name(p: &mut HtmlParser, kind: HtmlSyntaxKind) -> ParsedSyntax {
+    if !p.at(HTML_LITERAL) {
+        return Absent;
+    }
+
+    let m = p.start();
+    p.bump_with_context(HTML_LITERAL, HtmlLexContext::ProcessingInstruction);
+
+    Present(m.complete(p, kind))
+}
+
+/// Parses an attribute of a processing instruction, such as `version="1.0"`
+/// in `<?xml version="1.0"?>`. The value can be unquoted, as in `<?foo a=b?>`.
+#[inline]
+fn parse_processing_instruction_attribute(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at(HTML_LITERAL) {
+        return Absent;
+    }
+
+    let m = p.start();
+    parse_processing_instruction_name(p, HTML_ATTRIBUTE_NAME).ok();
+
+    if p.at(T![=]) {
+        let initializer = p.start();
+        p.bump_with_context(T![=], HtmlLexContext::ProcessingInstruction);
+
+        if p.at(HTML_STRING_LITERAL) || p.at(HTML_LITERAL) {
+            let value = p.start();
+            p.bump_remap_with_context(HTML_STRING_LITERAL, HtmlLexContext::ProcessingInstruction);
+            value.complete(p, HTML_STRING);
+        } else {
+            p.error(expected_initializer(p, p.cur_range()));
+        }
+
+        initializer.complete(p, HTML_ATTRIBUTE_INITIALIZER_CLAUSE);
+    }
+
+    Present(m.complete(p, HTML_ATTRIBUTE))
+}
+
+/// Whether the parser is at the `?>` that closes a processing instruction, or
+/// at a token that ends an instruction whose `?>` is missing.
+#[inline]
+fn is_at_processing_instruction_end(p: &mut HtmlParser) -> bool {
+    p.at_ts(token_set![T![?>], T![>], T![<], T![<?]])
+}
+
+struct ProcessingInstructionAttributeList;
+
+impl ParseNodeList for ProcessingInstructionAttributeList {
+    type Kind = HtmlSyntaxKind;
+    type Parser<'source> = HtmlParser<'source>;
+    const LIST_KIND: Self::Kind = HTML_ATTRIBUTE_LIST;
+
+    fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
+        parse_processing_instruction_attribute(p)
+    }
+
+    fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
+        is_at_processing_instruction_end(p)
+    }
+
+    fn recover(
+        &mut self,
+        p: &mut Self::Parser<'_>,
+        parsed_element: ParsedSyntax,
+    ) -> RecoveryResult {
+        parsed_element.or_recover(
+            p,
+            &ProcessingInstructionAttributeListRecovery,
+            expected_attribute,
+        )
+    }
+}
+
+/// Skips the tokens of a processing instruction that cannot start an
+/// attribute, such as the `"a"` of `<?php echo "a" ?>`, up to the next name or
+/// the end of the instruction.
+struct ProcessingInstructionAttributeListRecovery;
+
+impl ParseRecovery for ProcessingInstructionAttributeListRecovery {
+    type Kind = HtmlSyntaxKind;
+    type Parser<'source> = HtmlParser<'source>;
+    const RECOVERED_KIND: Self::Kind = HTML_BOGUS_ATTRIBUTE;
+
+    fn is_at_recovered(&self, p: &mut Self::Parser<'_>) -> bool {
+        p.at(HTML_LITERAL) || is_at_processing_instruction_end(p)
+    }
+
+    fn recover(&self, p: &mut Self::Parser<'_>) -> RecoveryResult {
+        if p.at(EOF) {
+            return Err(RecoveryError::Eof);
+        }
+
+        if self.is_at_recovered(p) {
+            return Err(RecoveryError::AlreadyRecovered);
+        }
+
+        if p.is_speculative_parsing() {
+            return Err(RecoveryError::RecoveryDisabled);
+        }
+
+        let m = p.start();
+
+        // The default recovery lexes the skipped tokens in the regular
+        // context, which would read the closing `?>` as text.
+        while !(self.is_at_recovered(p) || p.at(EOF)) {
+            p.bump_any_with_context(HtmlLexContext::ProcessingInstruction);
+        }
+
+        Ok(m.complete(p, Self::RECOVERED_KIND))
+    }
 }
 
 /// Whether a top-level block of a Vue single-file component holds something
@@ -370,7 +502,6 @@ fn parse_element_allowing_sfc_blocks(
     // these checks are now `O(1)` on the token kind.
     let name_kind = p.cur();
     let name_range = p.cur_range();
-    let opening_tag_name = p.cur_text().to_string();
     let should_be_self_closing = VOID_ELEMENTS.contains(name_kind);
     // In Svelte files, the preformatted elements must be parsed as regular
     // elements so that Svelte expressions inside them ({@html expr}, {expr})
@@ -383,11 +514,9 @@ fn parse_element_allowing_sfc_blocks(
             && (Svelte.is_supported(p) || Astro.is_supported(p)));
 
     // MathML is foreign content with no expressions; `<Math>` is a component.
-    let is_astro_math = Astro.is_supported(p)
-        && name_kind != HTML_COMPONENT_LITERAL
-        && opening_tag_name.eq_ignore_ascii_case("math");
+    let is_astro_math = Astro.is_supported(p) && name_kind == T![math];
 
-    parse_any_tag_name(p).or_add_diagnostic(p, expected_element_name);
+    let opening_name = parse_any_tag_name(p).or_add_diagnostic(p, expected_element_name);
 
     match html_framework(p) {
         HtmlFramework::Svelte => {
@@ -399,9 +528,12 @@ fn parse_element_allowing_sfc_blocks(
         _ => {}
     }
 
-    // Only a top-level block of a single-file component asks about `lang`, so
-    // the list looks for it there and nowhere else.
-    let mut attributes = AttributeList::new(sfc_blocks);
+    // Only a top-level block of a Vue single-file component asks about `lang`.
+    // Svelte script attributes also distinguish `generics` from templates.
+    let mut attributes = AttributeList::new(
+        sfc_blocks,
+        Svelte.is_supported(p) && name_kind == T![script],
+    );
     attributes.parse_list(p);
     let is_raw_text_block =
         sfc_blocks && is_vue_raw_text_block(name_kind, attributes.names_a_language);
@@ -466,14 +598,15 @@ fn parse_element_allowing_sfc_blocks(
             }
             list.complete(p, HTML_ELEMENT_LIST);
 
-            let closing_tag = parse_closing_tag(p);
-            if is_raw_text_block && closing_tag.is_absent() {
-                // The lexer read to the end of the file looking for the closing
-                // tag, so the block is unclosed. Give up and let the caller
-                // parse the element as ordinary markup.
-                return Absent;
+            if parse_closing_tag(p).is_none() {
+                if is_raw_text_block {
+                    // The lexer read to the end of the file looking for the
+                    // closing tag, so the block is unclosed. Give up and let
+                    // the caller parse the element as ordinary markup.
+                    return Absent;
+                }
+                p.error(expected_closing_tag(p, p.cur_range()));
             }
-            closing_tag.or_add_diagnostic(p, expected_closing_tag);
         } else {
             loop {
                 ElementList {
@@ -481,21 +614,24 @@ fn parse_element_allowing_sfc_blocks(
                     in_math: in_math || is_astro_math,
                 }
                 .parse_list(p);
-                if let Some(mut closing) =
-                    parse_closing_tag(p).or_add_diagnostic(p, expected_closing_tag)
-                {
-                    if is_void_closing_tag(p, &closing) {
-                        closing.change_to_bogus(p);
-                        continue;
-                    }
+                let Some(ClosingTag {
+                    marker: mut closing,
+                    name: closing_name,
+                }) = parse_closing_tag(p)
+                else {
+                    p.error(expected_closing_tag(p, p.cur_range()));
+                    break;
+                };
 
-                    if !closing.text(p).contains(opening_tag_name.as_str()) {
-                        p.error(
-                            expected_matching_closing_tag(p, closing.range(p)).into_diagnostic(p),
-                        );
-                        closing.change_to_bogus(p);
-                        continue;
-                    }
+                if is_void_closing_tag(p, &closing) {
+                    closing.change_to_bogus(p);
+                    continue;
+                }
+
+                if !tag_names_match(p, opening_name.as_ref(), closing_name.as_ref()) {
+                    p.error(expected_matching_closing_tag(p, closing.range(p)).into_diagnostic(p));
+                    closing.change_to_bogus(p);
+                    continue;
                 }
                 break;
             }
@@ -534,9 +670,16 @@ fn parse_astro_fragment(
     Present(m.complete(p, ASTRO_FRAGMENT))
 }
 
-fn parse_closing_tag(p: &mut HtmlParser) -> ParsedSyntax {
+/// A parsed closing tag, e.g. `</div>`.
+struct ClosingTag {
+    marker: CompletedMarker,
+    /// The tag name, which is missing in `</>`.
+    name: Option<CompletedMarker>,
+}
+
+fn parse_closing_tag(p: &mut HtmlParser) -> Option<ClosingTag> {
     if !p.at(T![<]) || !p.nth_at(1, T![/]) {
-        return Absent;
+        return None;
     }
     let m = p.start();
     p.bump_with_context(T![<], inside_tag_context(p));
@@ -545,7 +688,7 @@ fn parse_closing_tag(p: &mut HtmlParser) -> ParsedSyntax {
     // The closing tag name has been classified by the lexer; component closings
     // (`HTML_COMPONENT_LITERAL`) are never void, so this is `O(1)` and correct.
     let is_void_element = VOID_ELEMENTS.contains(p.cur());
-    let _name = parse_any_tag_name(p);
+    let name = parse_any_tag_name(p).ok();
 
     // There shouldn't be any attributes in a closing tag.
     while p.at(HTML_LITERAL) || p.at(T!["{{"]) || p.at(T!["}}"]) {
@@ -559,7 +702,33 @@ fn parse_closing_tag(p: &mut HtmlParser) -> ParsedSyntax {
         p.error(void_element_should_not_have_closing_tag(p, closing.range(p)).into_diagnostic(p));
     }
 
-    Present(closing)
+    Some(ClosingTag {
+        marker: closing,
+        name,
+    })
+}
+
+/// Returns whether a closing tag name closes the element with the given opening
+/// tag name. The whole names are compared, so `</span>` doesn't close a `<p>`.
+///
+/// HTML tag names match regardless of case, as in `<DIV></div>`. Component
+/// names, such as `<Foo>` in a Vue file, must match exactly. A missing name
+/// only matches another missing name.
+fn tag_names_match(
+    p: &HtmlParser,
+    opening: Option<&CompletedMarker>,
+    closing: Option<&CompletedMarker>,
+) -> bool {
+    match (opening, closing) {
+        (Some(opening), Some(closing)) => {
+            if opening.kind(p) == HTML_TAG_NAME && closing.kind(p) == HTML_TAG_NAME {
+                opening.text(p).eq_ignore_ascii_case(closing.text(p))
+            } else {
+                opening.text(p) == closing.text(p)
+            }
+        }
+        (opening, closing) => opening.is_none() && closing.is_none(),
+    }
 }
 
 fn is_void_closing_tag(p: &HtmlParser, closing: &CompletedMarker) -> bool {
@@ -647,6 +816,84 @@ pub(crate) fn parse_html_element(
     }
 }
 
+struct RootItemList {
+    /// Whether this list holds the top-level blocks of a Vue single-file
+    /// component. A `<docs>` nested inside a `<template>` remains ordinary markup.
+    vue_sfc_top_level: bool,
+    /// Standard HTML accepts one doctype after an optional processing instruction.
+    /// Astro accepts doctypes anywhere in the root list.
+    can_parse_html_doctype: bool,
+}
+
+impl RootItemList {
+    /// Parses a closing tag in the document root as a bogus item. Nested lists
+    /// stop at a closing tag so their enclosing element can match it.
+    #[cold]
+    fn parse_stray_closing_tag(&self, p: &mut HtmlParser) -> ParsedSyntax {
+        let Some(ClosingTag {
+            marker: mut closing,
+            ..
+        }) = parse_closing_tag(p)
+        else {
+            return Absent;
+        };
+
+        if !is_void_closing_tag(p, &closing) {
+            p.error(unexpected_closing_tag(p, closing.range(p)));
+        }
+        closing.change_to_bogus(p);
+        Present(closing)
+    }
+}
+
+impl ParseNodeList for RootItemList {
+    type Kind = HtmlSyntaxKind;
+    type Parser<'source> = HtmlParser<'source>;
+    const LIST_KIND: Self::Kind = HTML_ROOT_ITEM_LIST;
+
+    fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
+        if p.at(T![<]) && p.nth_at(1, T![/]) {
+            self.can_parse_html_doctype = false;
+            return self.parse_stray_closing_tag(p);
+        }
+        if self.can_parse_html_doctype && p.at(T![<]) && p.nth_at(1, T![!]) {
+            self.can_parse_html_doctype = false;
+            return parse_doc_type(p);
+        }
+        if Astro.is_supported(p) && is_at_doc_type(p) {
+            return parse_doc_type(p);
+        }
+        if !p.at(T![<?]) {
+            self.can_parse_html_doctype = false;
+        }
+        parse_html_element(p, self.vue_sfc_top_level, false)
+    }
+
+    fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
+        p.at(EOF)
+    }
+
+    fn recover(
+        &mut self,
+        p: &mut Self::Parser<'_>,
+        parsed_element: ParsedSyntax,
+    ) -> RecoveryResult {
+        let recovered = parsed_element.or_recover_with_token_set(
+            p,
+            &ParseRecoveryTokenSet::new(HTML_BOGUS_ELEMENT, token_set![T![<], T![>]]),
+            expected_child,
+        );
+        if recovered.is_err() && !p.at(EOF) {
+            // The root list must reach EOF. Consume a token that recovery
+            // cannot skip so the tree sink does not attach it to the EOF token.
+            let m = p.start();
+            p.bump_any();
+            return Ok(m.complete(p, HTML_BOGUS_ELEMENT));
+        }
+        recovered
+    }
+}
+
 #[derive(Default)]
 struct ElementList {
     /// Whether this list holds the top-level blocks of a Vue single-file
@@ -683,11 +930,13 @@ impl ParseNodeList for ElementList {
     }
 }
 
-#[derive(Default)]
 struct AttributeList {
     /// Whether to watch for a `lang` attribute. Off unless the caller asks, so
     /// that ordinary attribute parsing doesn't pay for the lookahead.
     track_lang: bool,
+    /// Whether the list belongs to a Svelte `<script>` element, whose `generics`
+    /// value is TypeScript rather than an interpolated attribute template.
+    is_svelte_script: bool,
     /// Whether the list held a `lang` attribute naming a language. Always false
     /// without [`Self::track_lang`].
     names_a_language: bool,
@@ -696,9 +945,10 @@ struct AttributeList {
 }
 
 impl AttributeList {
-    fn new(track_lang: bool) -> Self {
+    fn new(track_lang: bool, is_svelte_script: bool) -> Self {
         Self {
             track_lang,
+            is_svelte_script,
             names_a_language: false,
             is_raw: false,
         }
@@ -716,11 +966,11 @@ impl ParseNodeList for AttributeList {
         }
         self.is_raw |= is_at_astro_raw_directive(p);
 
-        parse_attribute(p)
+        parse_attribute(p, self.is_svelte_script)
     }
 
     fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        p.at(T![>]) || p.at(T![?>]) || p.at(T![/]) || p.at(T!['}'])
+        p.at(T![>]) || p.at(T![/]) || p.at(T!['}'])
     }
 
     fn recover(
@@ -761,7 +1011,7 @@ fn is_at_lang_naming_a_language(p: &mut HtmlParser) -> bool {
     })
 }
 
-fn parse_attribute(p: &mut HtmlParser) -> ParsedSyntax {
+fn parse_attribute(p: &mut HtmlParser, is_svelte_script: bool) -> ParsedSyntax {
     if !is_at_attribute_start(p) {
         return Absent;
     }
@@ -778,6 +1028,10 @@ fn parse_attribute(p: &mut HtmlParser) -> ParsedSyntax {
         T!["{{"] if SingleTextExpressions.is_supported(p) => {
             p.re_lex(HtmlReLexContext::SingleCurly);
             parse_single_text_expression(p, inside_tag_context(p))
+        }
+        T!["{/"] if Svelte.is_supported(p) => {
+            p.re_lex(HtmlReLexContext::SingleCurly);
+            parse_svelte_spread_or_expression(p)
         }
         T!["{{"] => {
             let m = p.start();
@@ -850,6 +1104,9 @@ fn parse_attribute(p: &mut HtmlParser) -> ParsedSyntax {
                 disabled_svelte(p, m.range(p))
             }),
         _ => {
+            let is_svelte_generics = is_svelte_script
+                && p.at(HTML_LITERAL)
+                && p.cur_text().eq_ignore_ascii_case("generics");
             let m = p.start();
             // we've already determined that this isn't a valid astro directive, so if it looks like one, we should remap it as a literal.
             if Astro.is_supported(p) && is_at_astro_directive_keyword(p) {
@@ -861,7 +1118,12 @@ fn parse_attribute(p: &mut HtmlParser) -> ParsedSyntax {
             }
 
             if p.at(T![=]) {
-                parse_attribute_initializer(p, AttrInitializerContext::Regular).ok();
+                let context = if is_svelte_generics {
+                    AttrInitializerContext::SvelteGenerics
+                } else {
+                    AttrInitializerContext::Regular
+                };
+                parse_attribute_initializer(p, context).ok();
             }
             Present(m.complete(p, HTML_ATTRIBUTE))
         }
@@ -1043,11 +1305,12 @@ fn parse_attribute_initializer(
         return Present(m.complete(p, HTML_ATTRIBUTE_INITIALIZER_CLAUSE));
     }
 
-    let attr_value_context = if Svelte.is_supported(p) {
-        HtmlLexContext::SvelteAttributeValue
-    } else {
-        HtmlLexContext::AttributeValue
-    };
+    let attr_value_context =
+        if Svelte.is_supported(p) && context != AttrInitializerContext::SvelteGenerics {
+            HtmlLexContext::SvelteAttributeValue
+        } else {
+            HtmlLexContext::AttributeValue
+        };
     p.bump_with_context(T![=], attr_value_context);
     if p.at(T!['{']) {
         HtmlSyntaxFeatures::SingleTextExpressions
@@ -1088,7 +1351,10 @@ fn parse_attribute_initializer(
                 expected_attribute,
             )
             .ok();
-    } else if Svelte.is_supported(p) && matches!(p.cur(), T!['"'] | T!["'"]) {
+    } else if Svelte.is_supported(p)
+        && context != AttrInitializerContext::SvelteGenerics
+        && matches!(p.cur(), T!['"'] | T!["'"])
+    {
         // Speculatively parse as a template. If no interpolation is found the
         // value is a plain string, so rewind and re-lex it as a single
         // `HTML_STRING_LITERAL` to parse it as a normal `HtmlString`.
@@ -1109,6 +1375,7 @@ pub(crate) enum AttrInitializerContext {
     #[default]
     Regular,
     VueVFor,
+    SvelteGenerics,
 }
 
 fn parse_cdata_section(p: &mut HtmlParser) -> ParsedSyntax {

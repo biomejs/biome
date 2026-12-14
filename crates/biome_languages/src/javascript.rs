@@ -148,19 +148,55 @@ pub enum SvelteEmbeddingKind {
     Source,
     /// A template interpolation or directive payload parsed as a single expression.
     Expression,
+    /// A template interpolation whose value Svelte converts to a string, parsed as a
+    /// single expression.
+    ///
+    /// This covers mustaches in element content, such as `<p>{value}</p>`, and
+    /// mustaches inside quoted attribute values that contain other text, such as
+    /// `class="item {value}"`. A mustache that forms an entire attribute value, such
+    /// as `prop={value}`, passes the value through unchanged and uses [Self::Expression].
+    TextInterpolation,
     /// The name and parameters from a `{#snippet ...}` block parsed as a Svelte snippet root.
     SnippetSignature,
-    /// The payload of a `{@const ...}` block parsed as an assignment expression.
+    /// The binding, optional index, and optional key after `as` in an each block.
+    EachBinding,
+    /// The binding pattern and optional type annotation after `then` or `catch`
+    /// in an await block.
+    AwaitBinding,
+    /// The payload of a `{@const ...}` block parsed as a variable declarator.
     ///
     /// The HTML syntax stores the `const` token separately, so this mode receives
-    /// only the assignment payload. It must retain expression-root parsing for
-    /// compatibility with that representation.
+    /// only the binding, optional type annotation, and initializer.
     LegacyConst,
     /// The payload of a `{let ...}` or `{const ...}` tag parsed as a Svelte declaration root.
     ///
     /// The snippet includes the keyword and must contain one `let` or `const`
     /// variable declaration, an optional semicolon, and no trailing code.
     Declaration,
+    /// Type parameters from a Svelte `<script generics="...">` attribute, parsed
+    /// without surrounding angle brackets.
+    Generics,
+}
+
+/// Identifies the JavaScript construct an MDX snippet comes from.
+///
+/// MDX keeps the Markdown between an opening and a closing JSX tag outside
+/// JavaScript, so each construct is a separate snippet with its own root.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub enum MdxEmbeddingKind {
+    /// Top-level `import` and `export` statements, parsed as a module that
+    /// may only contain imports and exports. This is where the bindings of
+    /// the document are defined.
+    #[default]
+    Esm,
+    /// The content of a `{...}` expression, parsed as a single expression
+    /// that may be empty or hold only comments.
+    Expression,
+    /// A single JSX tag, such as `<Note type="tip">` or `</Note>`.
+    Tag,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -186,6 +222,12 @@ pub enum JsEmbeddingKind {
         /// When `false`, the content is parsed as an expression via `parse_template_expression`.
         /// Source-level embeds (`<script>`) use `true`; directives and text expressions use `false`.
         allow_statements: bool,
+        /// Whether this is the value of a slot directive (e.g. `v-slot="{ item }: Props"`),
+        /// which is parsed as the parameters of an arrow function.
+        slot_props: bool,
+        /// Whether this is the value of the `generic` attribute of `<script setup>`
+        /// (e.g. `generic="T extends Item"`), which is parsed as a list of type parameters.
+        generics_list: bool,
         /// Whether this snippet is from a class-related attribute
         /// (e.g. :class="...")
         is_class_attribute: bool,
@@ -200,7 +242,12 @@ pub enum JsEmbeddingKind {
         /// Whether this snippet is from a class attribute
         /// (e.g. class={...})
         is_class_attribute: bool,
+        /// Whether this snippet is from a `<script module>` block, or the legacy
+        /// `<script context="module">` block.
+        is_module_script: bool,
     },
+    /// JavaScript embedded in an MDX document.
+    Mdx { kind: MdxEmbeddingKind },
     #[default]
     None,
 }
@@ -245,8 +292,64 @@ impl JsEmbeddingKind {
             }
         )
     }
+    pub const fn is_vue_slot_props(&self) -> bool {
+        matches!(
+            self,
+            Self::Vue {
+                slot_props: true,
+                generics_list: false,
+                ..
+            }
+        )
+    }
+    pub const fn is_generics_list(&self) -> bool {
+        matches!(
+            self,
+            Self::Vue {
+                generics_list: true,
+                ..
+            } | Self::Svelte {
+                embedding_kind: SvelteEmbeddingKind::Generics,
+                ..
+            }
+        )
+    }
     pub const fn is_svelte(&self) -> bool {
         matches!(self, Self::Svelte { .. })
+    }
+    pub const fn is_mdx(&self) -> bool {
+        matches!(self, Self::Mdx { .. })
+    }
+    pub const fn is_mdx_esm(&self) -> bool {
+        matches!(
+            self,
+            Self::Mdx {
+                kind: MdxEmbeddingKind::Esm
+            }
+        )
+    }
+    /// Returns `true` when the snippet is a single JSX tag from an MDX
+    /// document.
+    pub const fn is_mdx_tag(&self) -> bool {
+        matches!(
+            self,
+            Self::Mdx {
+                kind: MdxEmbeddingKind::Tag
+            }
+        )
+    }
+    /// Returns `true` when an expression snippet may be empty or hold only
+    /// comments, as Astro and MDX allow for `{/* comment */}`.
+    pub const fn allows_empty_expression(&self) -> bool {
+        matches!(
+            self,
+            Self::Astro {
+                frontmatter: false,
+                ..
+            } | Self::Mdx {
+                kind: MdxEmbeddingKind::Expression
+            }
+        )
     }
     pub const fn is_class_attribute(&self) -> bool {
         matches!(
@@ -290,6 +393,50 @@ impl JsEmbeddingKind {
             }
         )
     }
+    /// Returns `true` if the code comes from the instance `<script>` block of a Svelte component,
+    /// i.e. not from a `<script module>` block.
+    pub const fn is_svelte_instance_script(&self) -> bool {
+        matches!(
+            self,
+            Self::Svelte {
+                file_kind: SvelteFileKind::Component,
+                embedding_kind: SvelteEmbeddingKind::Source,
+                is_module_script: false,
+                ..
+            }
+        )
+    }
+    /// Returns `true` if the code is a Svelte template interpolation whose value is
+    /// rendered as text. See [SvelteEmbeddingKind::TextInterpolation].
+    pub const fn is_svelte_text_interpolation(&self) -> bool {
+        matches!(
+            self,
+            Self::Svelte {
+                embedding_kind: SvelteEmbeddingKind::TextInterpolation,
+                ..
+            }
+        )
+    }
+    pub const fn is_svelte_each_binding(&self) -> bool {
+        matches!(
+            self,
+            Self::Svelte {
+                embedding_kind: SvelteEmbeddingKind::EachBinding,
+                ..
+            }
+        )
+    }
+
+    pub const fn is_svelte_await_binding(&self) -> bool {
+        matches!(
+            self,
+            Self::Svelte {
+                embedding_kind: SvelteEmbeddingKind::AwaitBinding,
+                ..
+            }
+        )
+    }
+
     pub const fn is_svelte_const_block(&self) -> bool {
         matches!(
             self,
@@ -323,6 +470,10 @@ pub struct JsFileSource {
     /// Used to mark if the JavaScript is embedded inside some particular files. This affects the parsing.
     /// For example, if inside an Astro file, a top-level return statement is allowed.
     embedding_kind: JsEmbeddingKind,
+    /// Marks a Google Apps Script file (detected via the `.gs` extension).
+    /// Apps Script is plain JavaScript running in Google's runtime, so it
+    /// exposes extra service globals (e.g. `SpreadsheetApp`).
+    is_google_apps_script: bool,
 }
 
 impl JsFileSource {
@@ -387,6 +538,8 @@ impl JsFileSource {
             is_source: true,
             event_handler: false,
             allow_statements: true,
+            slot_props: false,
+            generics_list: false,
         })
     }
 
@@ -398,12 +551,15 @@ impl JsFileSource {
             is_source: true,
             event_handler: false,
             allow_statements: true,
+            slot_props: false,
+            generics_list: false,
         })
     }
 
     /// Svelte file definition
     pub fn svelte() -> Self {
         Self::js_module().with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
             is_class_attribute: false,
             file_kind: SvelteFileKind::Component,
             embedding_kind: SvelteEmbeddingKind::Source,
@@ -438,6 +594,11 @@ impl JsFileSource {
         self
     }
 
+    pub const fn with_google_apps_script(mut self, is_google_apps_script: bool) -> Self {
+        self.is_google_apps_script = is_google_apps_script;
+        self
+    }
+
     pub const fn language(&self) -> Language {
         self.language
     }
@@ -466,6 +627,10 @@ impl JsFileSource {
         self.language.is_typescript()
     }
 
+    pub const fn is_google_apps_script(&self) -> bool {
+        self.is_google_apps_script
+    }
+
     pub const fn is_jsx(&self) -> bool {
         self.variant.is_jsx()
     }
@@ -476,6 +641,7 @@ impl JsFileSource {
             JsEmbeddingKind::Svelte { .. }
                 | JsEmbeddingKind::Vue { .. }
                 | JsEmbeddingKind::Astro { .. }
+                | JsEmbeddingKind::Mdx { .. }
         )
     }
 
@@ -492,6 +658,8 @@ impl JsFileSource {
             } | JsEmbeddingKind::Astro {
                 frontmatter: true,
                 ..
+            } | JsEmbeddingKind::Mdx {
+                kind: MdxEmbeddingKind::Esm
             }
         )
     }
@@ -505,8 +673,8 @@ impl JsFileSource {
             self.embedding_kind,
             JsEmbeddingKind::Svelte {
                 embedding_kind: SvelteEmbeddingKind::Expression
-                    | SvelteEmbeddingKind::SnippetSignature
-                    | SvelteEmbeddingKind::LegacyConst,
+                    | SvelteEmbeddingKind::TextInterpolation
+                    | SvelteEmbeddingKind::SnippetSignature,
                 ..
             } | JsEmbeddingKind::Vue {
                 allow_statements: false,
@@ -514,6 +682,8 @@ impl JsFileSource {
             } | JsEmbeddingKind::Astro {
                 frontmatter: false,
                 ..
+            } | JsEmbeddingKind::Mdx {
+                kind: MdxEmbeddingKind::Expression
             }
         )
     }
@@ -521,6 +691,25 @@ impl JsFileSource {
     /// Returns true if this is a Vue event handler (v-on directive)
     pub const fn is_vue_event_handler(&self) -> bool {
         self.embedding_kind.is_vue_event_handler()
+    }
+
+    /// Returns true if this is the value of a Vue slot directive (`v-slot` or `#name`)
+    pub const fn is_vue_slot_props(&self) -> bool {
+        self.embedding_kind.is_vue_slot_props()
+    }
+
+    /// Returns `true` for type parameters from a Vue `generic` attribute or a
+    /// Svelte `generics` attribute.
+    pub const fn is_generics_list(&self) -> bool {
+        self.embedding_kind.is_generics_list()
+    }
+
+    pub const fn is_svelte_each_binding(&self) -> bool {
+        self.embedding_kind.is_svelte_each_binding()
+    }
+
+    pub const fn is_svelte_await_binding(&self) -> bool {
+        self.embedding_kind.is_svelte_await_binding()
     }
 
     /// Returns true if this is a Svelte `{@const}` block
@@ -623,6 +812,7 @@ impl JsFileSource {
             };
 
             return Ok(source.with_embedding_kind(JsEmbeddingKind::Svelte {
+                is_module_script: false,
                 is_class_attribute: false,
                 file_kind: SvelteFileKind::SourceModule,
                 embedding_kind: SvelteEmbeddingKind::Source,
@@ -642,6 +832,7 @@ impl JsFileSource {
             "js" | "mjs" => Ok(Self::js_module()),
             "jsx" => Ok(Self::jsx()),
             "cjs" => Ok(Self::js_script()),
+            "gs" => Ok(Self::js_script().with_google_apps_script(true)),
             "ts" => Ok(Self::ts()),
             "mts" | "cts" => Ok(Self::ts_restricted()),
             "tsx" => Ok(Self::tsx()),
@@ -758,9 +949,12 @@ mod tests {
                 is_source: false,
                 event_handler: false,
                 allow_statements: false,
+                slot_props: false,
+                generics_list: false,
                 is_class_attribute: true,
             },
             JsEmbeddingKind::Svelte {
+                is_module_script: false,
                 is_class_attribute: true,
                 file_kind: SvelteFileKind::Component,
                 embedding_kind: SvelteEmbeddingKind::Expression,
@@ -782,6 +976,32 @@ mod tests {
     }
 
     #[test]
+    fn svelte_text_interpolation_is_template_expression() {
+        let source = JsFileSource::js_module().with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::TextInterpolation,
+        });
+        assert!(source.is_template_expression());
+        assert!(source.as_embedding_kind().is_svelte_text_interpolation());
+        assert!(!source.is_embedded_source());
+    }
+
+    #[test]
+    fn svelte_generics_are_a_type_parameter_list() {
+        let source = JsFileSource::ts().with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::Generics,
+        });
+        assert!(source.is_generics_list());
+        assert!(!source.is_template_expression());
+        assert!(!source.is_embedded_source());
+    }
+
+    #[test]
     fn detects_svelte_typescript_source_modules_case_insensitively() {
         let source = JsFileSource::try_from(Utf8Path::new("component.SVELTE.TS")).unwrap();
 
@@ -795,5 +1015,15 @@ mod tests {
 
         assert!(source.is_svelte_source_module());
         assert!(!source.is_typescript());
+    }
+
+    #[test]
+    fn detects_google_apps_script_by_extension() {
+        // `.gs` files are parsed as scripts so module syntax is rejected.
+        let source = JsFileSource::try_from(Utf8Path::new("Code.GS")).unwrap();
+
+        assert!(source.is_script());
+        assert!(!source.is_typescript());
+        assert!(source.is_google_apps_script());
     }
 }

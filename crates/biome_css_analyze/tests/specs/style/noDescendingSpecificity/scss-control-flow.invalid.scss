@@ -1,0 +1,67 @@
+/* should generate diagnostics */
+@mixin descending {
+  .mixin-parent .mixin-target { color: red; }
+  .mixin-target { color: red; }
+}
+@include descending;
+
+@mixin content-wrapper {
+  @content;
+}
+@include content-wrapper {
+  .include-parent .include-target { color: red; }
+  .include-target { color: red; }
+}
+
+@at-root {
+  .at-root-parent .at-root-target { color: red; }
+  .at-root-target { color: red; }
+}
+
+.outer {
+  @at-root {
+    .nested-at-root-parent .nested-at-root-target { color: red; }
+    .nested-at-root-target { color: red; }
+  }
+
+  @at-root {
+    & .amp-at-root-parent .amp-at-root-target { color: red; }
+    & .amp-at-root-target { color: red; }
+  }
+
+  @at-root (with: rule) {
+    .with-rule-parent .with-rule-target { color: red; }
+    .with-rule-target { color: red; }
+  }
+
+  @at-root (without: rule) {
+    .without-rule-parent .without-rule-target { color: red; }
+    .without-rule-target { color: red; }
+  }
+}
+
+$condition: true;
+@if $condition {
+  .if-parent .if-target { color: red; }
+  .if-target { color: red; }
+} @else {
+  .else-parent .else-target { color: red; }
+  .else-target { color: red; }
+}
+
+@for $index from 1 through 2 {
+  .for-parent .for-target { color: red; }
+  .for-target { color: red; }
+}
+
+@each $name in first, second {
+  .each-parent .each-target { color: red; }
+  .each-target { color: red; }
+}
+
+$count: 0;
+@while $count < 1 {
+  .while-parent .while-target { color: red; }
+  .while-target { color: red; }
+  $count: $count + 1;
+}

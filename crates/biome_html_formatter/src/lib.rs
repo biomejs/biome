@@ -6,9 +6,10 @@
 
 use crate::prelude::*;
 use biome_formatter::comments::Comments;
-use biome_formatter::prelude::Tag::{EndEmbedded, StartEmbedded};
 use biome_formatter::trivia::{FormatToken, format_skipped_token_trivia};
-use biome_formatter::{CstFormatContext, FormatOwnedWithRule, FormatRefWithRule, prelude::*};
+use biome_formatter::{
+    CstFormatContext, FormatOwnedWithRule, FormatRefWithRule, rowan::prelude::*,
+};
 use biome_formatter::{FormatLanguage, FormatResult, Formatted, write};
 use biome_html_syntax::{HtmlLanguage, HtmlSyntaxNode, HtmlSyntaxToken};
 use biome_rowan::{AstNode, SyntaxToken, TextRange};
@@ -35,16 +36,37 @@ mod vue;
 
 /// Formats a HTML file based on its features.
 ///
+/// `embedded_node_ranges` contains the content ranges of the embedded snippets
+/// whose formatting is delegated to the formatter of their language. The nodes
+/// holding these snippets are emitted as embedded tags, which the caller fills
+/// with [Formatted::format_embedded]. With no ranges, embedded content is
+/// printed as it's written.
+///
 /// It returns a [Formatted] result, which the user can use to override a file.
 pub fn format_node(
     options: HtmlFormatOptions,
     root: &HtmlSyntaxNode,
-    delegate_fmt_embedded_nodes: bool,
+    embedded_node_ranges: Vec<TextRange>,
 ) -> FormatResult<Formatted<HtmlFormatContext>> {
+    format_node_with_verbatim_ranges(options, root, embedded_node_ranges, Vec::new())
+}
+
+/// Formats HTML while preserving failed embedded snippets in `verbatim_embedded_node_ranges`.
+/// Successful snippets in `embedded_node_ranges` remain available for guest-language replacement.
+pub fn format_node_with_verbatim_ranges(
+    options: HtmlFormatOptions,
+    root: &HtmlSyntaxNode,
+    embedded_node_ranges: Vec<TextRange>,
+    verbatim_embedded_node_ranges: Vec<TextRange>,
+) -> FormatResult<Formatted<HtmlFormatContext>> {
+    let has_embedded_nodes =
+        !embedded_node_ranges.is_empty() || !verbatim_embedded_node_ranges.is_empty();
     biome_formatter::format_node(
         root,
-        HtmlFormatLanguage::new(options),
-        delegate_fmt_embedded_nodes,
+        HtmlFormatLanguage::new(options)
+            .with_embedded_node_ranges(embedded_node_ranges)
+            .with_verbatim_embedded_node_ranges(verbatim_embedded_node_ranges),
+        has_embedded_nodes,
     )
 }
 
@@ -147,11 +169,30 @@ where
 #[derive(Debug, Clone)]
 pub struct HtmlFormatLanguage {
     options: HtmlFormatOptions,
+    embedded_node_ranges: Vec<TextRange>,
+    verbatim_embedded_node_ranges: Vec<TextRange>,
 }
 
 impl HtmlFormatLanguage {
     pub fn new(options: HtmlFormatOptions) -> Self {
-        Self { options }
+        Self {
+            options,
+            embedded_node_ranges: Vec::new(),
+            verbatim_embedded_node_ranges: Vec::new(),
+        }
+    }
+
+    pub fn with_embedded_node_ranges(mut self, embedded_node_ranges: Vec<TextRange>) -> Self {
+        self.embedded_node_ranges = embedded_node_ranges;
+        self
+    }
+
+    pub fn with_verbatim_embedded_node_ranges(
+        mut self,
+        verbatim_embedded_node_ranges: Vec<TextRange>,
+    ) -> Self {
+        self.verbatim_embedded_node_ranges = verbatim_embedded_node_ranges;
+        self
     }
 }
 
@@ -173,7 +214,9 @@ impl FormatLanguage for HtmlFormatLanguage {
         let comments = Comments::from_node(root, &HtmlCommentStyle, source_map.as_ref());
         let context = HtmlFormatContext::new(self.options, comments).with_source_map(source_map);
         if delegate_fmt_embedded_nodes {
-            context.with_fmt_embedded_nodes()
+            context
+                .with_embedded_node_ranges(self.embedded_node_ranges)
+                .with_verbatim_embedded_node_ranges(self.verbatim_embedded_node_ranges)
         } else {
             context
         }
@@ -226,28 +269,50 @@ where
 
     /// Formats the node without comments. Ignores any suppression comments.
     fn fmt_node(&self, node: &N, f: &mut HtmlFormatter) -> FormatResult<()> {
-        if let Some(range) = self.embedded_node_range(node, f) {
-            // Tokens that belong to embedded nodes are formatted later on,
-            // so we track them, even though they aren't formatted now during this pass.
-            let state = f.state_mut();
-            for token in node.syntax().tokens() {
-                state.track_token(&token);
+        if f.context().has_embedded_node_ranges() {
+            let range = self.embedded_range(node);
+            if f.context().is_verbatim_embedded_node_range(range) {
+                return self.fmt_verbatim_embedded_node(node, f);
             }
-
-            f.write_elements(vec![
-                FormatElement::Tag(StartEmbedded(range)),
-                FormatElement::Tag(EndEmbedded),
-            ])?;
-        } else {
-            self.fmt_fields(node, f)?;
+            if f.context().should_delegate_fmt_embedded_nodes()
+                && f.context().is_embedded_node_range(range)
+            {
+                let content = format_with(|f| self.fmt_fields(node, f));
+                let embedded = FormatEmbedded::new(range, &content, f)?;
+                return self.wrap_embed(node, &embedded, f);
+            }
         }
-        Ok(())
+        self.fmt_fields(node, f)
     }
 
-    /// Whether this node contains content that needs to be formatted by an external formatter.
-    /// If so, the function must return the range of the nodes that will be formatted in the second phase.
-    fn embedded_node_range(&self, _node: &N, _f: &mut HtmlFormatter) -> Option<TextRange> {
-        None
+    /// Formats a failed embedded snippet without normalizing its guest-language source.
+    fn fmt_verbatim_embedded_node(&self, node: &N, f: &mut HtmlFormatter) -> FormatResult<()> {
+        self.fmt_fields(node, f)
+    }
+
+    /// Returns the range of the embedded snippet, if applicable.
+    ///
+    /// This is useful in situations where the range the actual expression lives is smaller than the node itself,
+    /// like in Vue, where expressions are contained in attribute values, inside the quotes.
+    ///
+    /// Override this method when the code doesn't start and end with the node.
+    fn embedded_range(&self, node: &N) -> TextRange {
+        node.range()
+    }
+
+    /// Writes `embedded`, a piece of code written in another language, such as
+    /// the JavaScript inside `{ }` or inside a `<script>` tag.
+    ///
+    /// By default, the code stays on the same line as the surrounding markup, like
+    /// `<p>{name}</p>`. Override this method when the code must start on its own
+    /// line, like the content of a `<script>` tag.
+    fn wrap_embed(
+        &self,
+        _node: &N,
+        embedded: &FormatEmbedded,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        embedded.fmt(f)
     }
 
     /// Formats the node's fields.

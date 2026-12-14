@@ -1,0 +1,382 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: scss-control-flow.invalid.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@mixin descending {
+  .mixin-parent .mixin-target { color: red; }
+  .mixin-target { color: red; }
+}
+@include descending;
+
+@mixin content-wrapper {
+  @content;
+}
+@include content-wrapper {
+  .include-parent .include-target { color: red; }
+  .include-target { color: red; }
+}
+
+@at-root {
+  .at-root-parent .at-root-target { color: red; }
+  .at-root-target { color: red; }
+}
+
+.outer {
+  @at-root {
+    .nested-at-root-parent .nested-at-root-target { color: red; }
+    .nested-at-root-target { color: red; }
+  }
+
+  @at-root {
+    & .amp-at-root-parent .amp-at-root-target { color: red; }
+    & .amp-at-root-target { color: red; }
+  }
+
+  @at-root (with: rule) {
+    .with-rule-parent .with-rule-target { color: red; }
+    .with-rule-target { color: red; }
+  }
+
+  @at-root (without: rule) {
+    .without-rule-parent .without-rule-target { color: red; }
+    .without-rule-target { color: red; }
+  }
+}
+
+$condition: true;
+@if $condition {
+  .if-parent .if-target { color: red; }
+  .if-target { color: red; }
+} @else {
+  .else-parent .else-target { color: red; }
+  .else-target { color: red; }
+}
+
+@for $index from 1 through 2 {
+  .for-parent .for-target { color: red; }
+  .for-target { color: red; }
+}
+
+@each $name in first, second {
+  .each-parent .each-target { color: red; }
+  .each-target { color: red; }
+}
+
+$count: 0;
+@while $count < 1 {
+  .while-parent .while-target { color: red; }
+  .while-target { color: red; }
+  $count: $count + 1;
+}
+
+```
+
+# Diagnostics
+```
+scss-control-flow.invalid.scss:4:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    2 │ @mixin descending {
+    3 │   .mixin-parent .mixin-target { color: red; }
+  > 4 │   .mixin-target { color: red; }
+      │   ^^^^^^^^^^^^^
+    5 │ }
+    6 │ @include descending;
+  
+  i This selector specificity is (0, 2, 0)
+  
+    1 │ /* should generate diagnostics */
+    2 │ @mixin descending {
+  > 3 │   .mixin-parent .mixin-target { color: red; }
+      │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │   .mixin-target { color: red; }
+    5 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:13:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    11 │ @include content-wrapper {
+    12 │   .include-parent .include-target { color: red; }
+  > 13 │   .include-target { color: red; }
+       │   ^^^^^^^^^^^^^^^
+    14 │ }
+    15 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    10 │ }
+    11 │ @include content-wrapper {
+  > 12 │   .include-parent .include-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │   .include-target { color: red; }
+    14 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:18:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    16 │ @at-root {
+    17 │   .at-root-parent .at-root-target { color: red; }
+  > 18 │   .at-root-target { color: red; }
+       │   ^^^^^^^^^^^^^^^
+    19 │ }
+    20 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    16 │ @at-root {
+  > 17 │   .at-root-parent .at-root-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │   .at-root-target { color: red; }
+    19 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:24:5 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    22 │   @at-root {
+    23 │     .nested-at-root-parent .nested-at-root-target { color: red; }
+  > 24 │     .nested-at-root-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^^
+    25 │   }
+    26 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    21 │ .outer {
+    22 │   @at-root {
+  > 23 │     .nested-at-root-parent .nested-at-root-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │     .nested-at-root-target { color: red; }
+    25 │   }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:29:5 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+  
+    27 │   @at-root {
+    28 │     & .amp-at-root-parent .amp-at-root-target { color: red; }
+  > 29 │     & .amp-at-root-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^
+    30 │   }
+    31 │ 
+  
+  i This selector specificity is (0, 3, 0)
+  
+    27 │   @at-root {
+  > 28 │     & .amp-at-root-parent .amp-at-root-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    29 │     & .amp-at-root-target { color: red; }
+    30 │   }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:34:5 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+  
+    32 │   @at-root (with: rule) {
+    33 │     .with-rule-parent .with-rule-target { color: red; }
+  > 34 │     .with-rule-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^
+    35 │   }
+    36 │ 
+  
+  i This selector specificity is (0, 3, 0)
+  
+    32 │   @at-root (with: rule) {
+  > 33 │     .with-rule-parent .with-rule-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │     .with-rule-target { color: red; }
+    35 │   }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:39:5 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    37 │   @at-root (without: rule) {
+    38 │     .without-rule-parent .without-rule-target { color: red; }
+  > 39 │     .without-rule-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^
+    40 │   }
+    41 │ }
+  
+  i This selector specificity is (0, 2, 0)
+  
+    37 │   @at-root (without: rule) {
+  > 38 │     .without-rule-parent .without-rule-target { color: red; }
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39 │     .without-rule-target { color: red; }
+    40 │   }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:46:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    44 │ @if $condition {
+    45 │   .if-parent .if-target { color: red; }
+  > 46 │   .if-target { color: red; }
+       │   ^^^^^^^^^^
+    47 │ } @else {
+    48 │   .else-parent .else-target { color: red; }
+  
+  i This selector specificity is (0, 2, 0)
+  
+    43 │ $condition: true;
+    44 │ @if $condition {
+  > 45 │   .if-parent .if-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^
+    46 │   .if-target { color: red; }
+    47 │ } @else {
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:49:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    47 │ } @else {
+    48 │   .else-parent .else-target { color: red; }
+  > 49 │   .else-target { color: red; }
+       │   ^^^^^^^^^^^^
+    50 │ }
+    51 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    46 │   .if-target { color: red; }
+    47 │ } @else {
+  > 48 │   .else-parent .else-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^
+    49 │   .else-target { color: red; }
+    50 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:54:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    52 │ @for $index from 1 through 2 {
+    53 │   .for-parent .for-target { color: red; }
+  > 54 │   .for-target { color: red; }
+       │   ^^^^^^^^^^^
+    55 │ }
+    56 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    52 │ @for $index from 1 through 2 {
+  > 53 │   .for-parent .for-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^
+    54 │   .for-target { color: red; }
+    55 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:59:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    57 │ @each $name in first, second {
+    58 │   .each-parent .each-target { color: red; }
+  > 59 │   .each-target { color: red; }
+       │   ^^^^^^^^^^^^
+    60 │ }
+    61 │ 
+  
+  i This selector specificity is (0, 2, 0)
+  
+    57 │ @each $name in first, second {
+  > 58 │   .each-parent .each-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^
+    59 │   .each-target { color: red; }
+    60 │ }
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```
+
+```
+scss-control-flow.invalid.scss:65:3 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+  
+    63 │ @while $count < 1 {
+    64 │   .while-parent .while-target { color: red; }
+  > 65 │   .while-target { color: red; }
+       │   ^^^^^^^^^^^^^
+    66 │   $count: $count + 1;
+    67 │ }
+  
+  i This selector specificity is (0, 2, 0)
+  
+    62 │ $count: 0;
+    63 │ @while $count < 1 {
+  > 64 │   .while-parent .while-target { color: red; }
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    65 │   .while-target { color: red; }
+    66 │   $count: $count + 1;
+  
+  i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  
+
+```

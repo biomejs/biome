@@ -1,28 +1,26 @@
 use biome_db::testing::{assert_function_query_was_not_run, assert_function_query_was_run};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_module_graph::{
-    ModuleDb, ModuleInfo, ModuleInfoKind, PathInfoCache, SymbolFromModuleInfo,
-    build_import_tree_for_js, css_classes_for_module, is_class_referenced_by_importers,
-    resolve_css_module, transitive_importers_of, traverse_import_tree_for_classes,
+    ModuleDb, ModuleInfo, ModuleInfoKind, SymbolFromModuleInfo, build_import_tree_for_js,
+    css_classes_for_module, is_class_referenced_by_importers, resolve_css_module,
+    transitive_importers_of, traverse_import_tree_for_classes,
 };
-use biome_project_layout::ProjectLayout;
 use biome_service::db::WorkspaceDb;
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashSet;
 
-use super::support::{add_css_modules, add_js_modules};
-use super::{TestModuleDb, resolve_js_module_kind_for_test};
+use super::support::{TestFs, add_css_modules, add_js_modules};
+use super::{TestModuleDb, build_js_test_module_db, resolve_js_module_kind_for_test};
 
 fn graph(css: &[(&str, &str)], js: &[(&str, &str)]) -> (MemoryFileSystem, WorkspaceDb) {
     let fs = MemoryFileSystem::default();
     for (path, source) in css.iter().chain(js) {
         fs.insert((*path).into(), *source);
     }
-    let mut db = WorkspaceDb::default();
+    let mut db = WorkspaceDb::new(fs.share());
     add_css_modules(
         &mut db,
         &fs,
-        &ProjectLayout::default(),
         &css.iter()
             .map(|(p, _)| BiomePath::new(*p))
             .collect::<Vec<_>>(),
@@ -30,7 +28,6 @@ fn graph(css: &[(&str, &str)], js: &[(&str, &str)]) -> (MemoryFileSystem, Worksp
     add_js_modules(
         &mut db,
         &fs,
-        &ProjectLayout::default(),
         &js.iter()
             .map(|(p, _)| BiomePath::new(*p))
             .collect::<Vec<_>>(),
@@ -51,13 +48,14 @@ fn test_jsx_imports_css_file() {
             "import \"./styles.css\";\n\nexport function App() {\n    return <div className=\"button header\">Hello</div>;\n}",
         )],
     );
-    let info = db
-        .js_module_info_for_path(Utf8Path::new("/src/App.jsx"))
-        .unwrap();
+    let module = db.module_for_path(Utf8Path::new("/src/App.jsx")).unwrap();
+    let kind = module.kind(&db);
+    let info = kind.as_js_module_info().unwrap();
     assert!(
         info.import_paths
             .iter()
-            .any(|path| path.as_path() == Some(Utf8Path::new("/src/styles.css")))
+            .any(|path| path.resolve_js(&db, module).path().as_path()
+                == Some(Utf8Path::new("/src/styles.css")))
     );
     assert!(["button", "header"].into_iter().all(|name| {
         info.referenced_classes
@@ -251,6 +249,134 @@ fn css_class_upward_traversal_does_not_revisit_the_start() {
     );
 }
 
+/// Builds `module_count` JavaScript modules in which each module imports the
+/// previous one, and returns them in chain order.
+fn import_chain(module_count: usize) -> (TestModuleDb, Vec<ModuleInfo>) {
+    let fs = MemoryFileSystem::default();
+    let paths = (0..module_count)
+        .map(|index| format!("/c-{index}.js"))
+        .collect::<Vec<_>>();
+    for (index, path) in paths.iter().enumerate() {
+        let source = if index == 0 {
+            String::new()
+        } else {
+            format!("import './c-{}.js';", index - 1)
+        };
+        fs.insert(path.into(), source);
+    }
+    let path_refs = paths.iter().map(String::as_str).collect::<Vec<_>>();
+    let db = build_js_test_module_db(&fs, &path_refs, false);
+    let modules = paths
+        .iter()
+        .map(|path| db.module_for_path(Utf8Path::new(path)).unwrap())
+        .collect();
+    (db, modules)
+}
+
+#[test]
+fn css_class_queries_share_module_enumeration() {
+    let (db, modules) = import_chain(16);
+    db.take_module_enumeration_count();
+
+    for module in &modules {
+        assert!(traverse_import_tree_for_classes(&db, *module).is_empty());
+    }
+    assert!(build_import_tree_for_js(&db, modules[0]).is_some());
+
+    // The class provider index and the importer index each enumerate once.
+    assert_eq!(db.take_module_enumeration_count(), 2);
+}
+
+#[test]
+fn css_class_traversal_of_every_module_in_a_chain_is_linear() {
+    const MODULE_COUNT: usize = 64;
+
+    let (db, modules) = import_chain(MODULE_COUNT);
+    db.take_module_lookup_count();
+
+    for module in &modules {
+        assert!(traverse_import_tree_for_classes(&db, *module).is_empty());
+    }
+
+    // Walking the importers of every module separately looks up each
+    // importer's imports again, which takes about MODULE_COUNT² / 2 lookups.
+    let lookups = db.take_module_lookup_count();
+    assert!(lookups <= 4 * MODULE_COUNT, "{lookups} module lookups");
+}
+
+#[test]
+fn css_class_traversal_collects_each_reachable_importer_once() {
+    let (_, db) = graph(
+        &[
+            ("/cycle.css", ".cycle{}"),
+            ("/lazy.css", ".lazy{}"),
+            ("/right.css", ".right{}"),
+            ("/top.css", ".top{}"),
+            ("/types.css", ".types{}"),
+        ],
+        &[
+            ("/leaf.js", "export const leaf = true;"),
+            ("/left.js", "import './leaf.js';"),
+            ("/right.js", "import './leaf.js'; import './right.css';"),
+            (
+                "/top.js",
+                "import './left.js'; import './right.js'; import './top.css';",
+            ),
+            (
+                "/lazy.js",
+                "import './lazy.css'; export const load = () => import('./leaf.js');",
+            ),
+            ("/cycle-a.js", "import './leaf.js'; import './cycle-b.js';"),
+            (
+                "/cycle-b.js",
+                "import './cycle-a.js'; import './cycle.css';",
+            ),
+            (
+                "/types.ts",
+                "import type { leaf } from './leaf.js'; import './types.css';",
+            ),
+        ],
+    );
+
+    let leaf = db.module_for_path(Utf8Path::new("/leaf.js")).unwrap();
+    assert_eq!(
+        traverse_import_tree_for_classes(&db, leaf)
+            .iter()
+            .map(|step| step.css_path.as_path())
+            .collect::<Vec<_>>(),
+        [
+            Utf8Path::new("/cycle.css"),
+            Utf8Path::new("/lazy.css"),
+            Utf8Path::new("/right.css"),
+            Utf8Path::new("/top.css"),
+        ]
+    );
+}
+
+#[test]
+fn css_class_traversal_invalidates_importer_index() {
+    let fs = MemoryFileSystem::default();
+    fs.insert("/style.css".into(), ".available {}");
+    fs.insert("/leaf.js".into(), "export const leaf = true;");
+    fs.insert(
+        "/app.js".into(),
+        "import './style.css'; import './leaf.js';",
+    );
+
+    let mut db = WorkspaceDb::new(fs.share());
+    add_css_modules(&mut db, &fs, &[BiomePath::new("/style.css")]);
+    add_js_modules(&mut db, &fs, &[BiomePath::new("/leaf.js")], false);
+    let leaf = db.module_for_path(Utf8Path::new("/leaf.js")).unwrap();
+    assert!(traverse_import_tree_for_classes(&db, leaf).is_empty());
+
+    add_js_modules(&mut db, &fs, &[BiomePath::new("/app.js")], false);
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 1);
+
+    fs.insert("/app.js".into(), "import './style.css';");
+    add_js_modules(&mut db, &fs, &[BiomePath::new("/app.js")], false);
+    assert!(traverse_import_tree_for_classes(&db, leaf).is_empty());
+}
+
 #[test]
 fn css_importers_and_parent_nodes_are_sorted_and_deduplicated() {
     let (_, db) = graph(
@@ -275,7 +401,7 @@ fn css_importers_and_parent_nodes_are_sorted_and_deduplicated() {
     );
 
     let leaf = db.module_for_path(Utf8Path::new("/leaf.js")).unwrap();
-    let tree = build_import_tree_for_js(&db, leaf).unwrap();
+    let tree = build_import_tree_for_js(&db, leaf).as_ref().unwrap();
     assert_eq!(
         tree.parent_components
             .iter()
@@ -290,14 +416,48 @@ fn resolve_css_module_kind_for_test(fs: &MemoryFileSystem, path: &str) -> Module
     let (_, root) = biome_test_utils::get_css_added_paths(fs, &paths)
         .pop()
         .unwrap();
-    let (info, _, _) = resolve_css_module(
-        root,
-        &paths[0],
-        fs,
-        &ProjectLayout::default(),
-        &PathInfoCache::default(),
-    );
+    let (info, _, _) = resolve_css_module(&TestModuleDb::with_fs(fs), root, &paths[0]);
     ModuleInfoKind::Css(info)
+}
+
+#[test]
+fn css_class_traversal_reuses_unrelated_edits_and_invalidates_importer_edits() {
+    let fs = MemoryFileSystem::default();
+    fs.insert("/style.css".into(), ".available {}");
+    fs.insert("/leaf.js".into(), "export const leaf = true;");
+    fs.insert(
+        "/app.js".into(),
+        "import './style.css'; import './leaf.js';",
+    );
+    fs.insert("/unrelated.js".into(), "export const unrelated = true;");
+
+    let mut db = build_js_test_module_db(&fs, &["/leaf.js", "/app.js", "/unrelated.js"], false);
+    let style = ModuleInfo::new(
+        &db,
+        Utf8PathBuf::from("/style.css"),
+        resolve_css_module_kind_for_test(&fs, "/style.css"),
+    );
+    db.modules.insert(Utf8PathBuf::from("/style.css"), style);
+    let leaf = db.module_for_path(Utf8Path::new("/leaf.js")).unwrap();
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 1);
+
+    let unrelated = db.module_for_path(Utf8Path::new("/unrelated.js")).unwrap();
+    fs.insert("/unrelated.js".into(), "export const unrelated = false;");
+    let kind = resolve_js_module_kind_for_test(&fs, "/unrelated.js", false);
+    salsa::Setter::to(unrelated.set_kind(&mut db), kind);
+    db.clear_salsa_events();
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 1);
+    let events = db.take_salsa_events();
+    assert_function_query_was_not_run(&db, traverse_import_tree_for_classes, leaf, &events);
+
+    let app = db.module_for_path(Utf8Path::new("/app.js")).unwrap();
+    fs.insert("/app.js".into(), "import './style.css';");
+    let kind = resolve_js_module_kind_for_test(&fs, "/app.js", false);
+    salsa::Setter::to(app.set_kind(&mut db), kind);
+    db.clear_salsa_events();
+    assert!(traverse_import_tree_for_classes(&db, leaf).is_empty());
+    let events = db.take_salsa_events();
+    assert_function_query_was_run(&db, traverse_import_tree_for_classes, leaf, &events);
 }
 
 #[test]
@@ -307,20 +467,14 @@ fn css_classes_query_reuses_unrelated_edits_and_invalidates_dependency_edits() {
     fs.insert("/theme.css".into(), ".theme{}");
     fs.insert("/unrelated.css".into(), ".unrelated{}");
 
-    let mut db = TestModuleDb::new();
+    let mut db = TestModuleDb::with_fs(&fs);
     for path in ["/theme.css", "/unrelated.css"] {
-        let module = ModuleInfo::new(
-            &db,
-            Utf8PathBuf::from(path),
-            resolve_css_module_kind_for_test(&fs, path),
-        );
+        let kind = resolve_css_module_kind_for_test(&fs, path);
+        let module = ModuleInfo::new(&db, Utf8PathBuf::from(path), kind);
         db.modules.insert(Utf8PathBuf::from(path), module);
     }
-    let app = ModuleInfo::new(
-        &db,
-        Utf8PathBuf::from("/app.js"),
-        resolve_js_module_kind_for_test(&fs, "/app.js", false),
-    );
+    let kind = resolve_js_module_kind_for_test(&fs, "/app.js", false);
+    let app = ModuleInfo::new(&db, Utf8PathBuf::from("/app.js"), kind);
     db.modules.insert(Utf8PathBuf::from("/app.js"), app);
 
     assert_eq!(css_classes_for_module(&db, app).len(), 1);

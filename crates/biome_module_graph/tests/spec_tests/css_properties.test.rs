@@ -1,7 +1,6 @@
 use biome_db::Db;
 use biome_fs::BiomePath;
 use biome_module_graph::{ModuleDb, SymbolFromModuleInfo, css_property_definitions};
-use biome_project_layout::ProjectLayout;
 use biome_rowan::TextSize;
 use camino::Utf8Path;
 
@@ -188,9 +187,7 @@ fn css_property_query_reads_the_current_semantic_model() {
     let parsed = db
         .parsed_source_for_path(Utf8Path::new("/value.css"))
         .unwrap();
-    let replacement =
-        biome_css_parser::parse_css(".value{}", Default::default(), Default::default());
-    salsa::Setter::to(parsed.set_parsed(&mut db), replacement.into());
+    salsa::Setter::to(parsed.set_text(&mut db), ".value{}".into());
     let module = db.module_for_path(Utf8Path::new("/value.css")).unwrap();
     assert!(
         css_property_definitions(&db, SymbolFromModuleInfo::new(&db, "--value", module)).is_empty()
@@ -210,7 +207,6 @@ fn js_definitions(js: &str, target: &str) -> Vec<String> {
     add_js_modules(
         &mut db,
         &fs,
-        &ProjectLayout::default(),
         &[BiomePath::new(app_path), BiomePath::new("/component.js")],
         false,
     );
@@ -544,6 +540,57 @@ fn css_property_query_only_exposes_global_html_importer_styles() {
         .is_empty()
     );
 }
+
+#[test]
+fn css_property_query_treats_open_astro_define_vars_as_definitions() {
+    assert_eq!(
+        workspace_definitions(
+            &[(
+                "/Component.astro",
+                "<style define:vars={{ ...dynamic }}></style><style>.card {}</style>"
+            )],
+            "/Component.astro"
+        ),
+        ["/Component.astro"]
+    );
+    assert!(
+        workspace_definitions(
+            &[(
+                "/Component.astro",
+                "<style define:vars={{ foreground }}></style><style>.card {}</style>"
+            )],
+            "/Component.astro"
+        )
+        .is_empty()
+    );
+    assert_eq!(
+        workspace_definitions(
+            &[
+                (
+                    "/Global.astro",
+                    "<style is:global define:vars={{ ...dynamic }}></style><link rel='stylesheet' href='./leaf.css'>"
+                ),
+                ("/leaf.css", ".leaf{}")
+            ],
+            "/leaf.css"
+        ),
+        ["/Global.astro"]
+    );
+    assert!(
+        workspace_definitions(
+            &[
+                (
+                    "/Local.astro",
+                    "<style define:vars={{ ...dynamic }}></style><link rel='stylesheet' href='./leaf.css'>"
+                ),
+                ("/leaf.css", ".leaf{}")
+            ],
+            "/leaf.css"
+        )
+        .is_empty()
+    );
+}
+
 #[test]
 fn css_property_query_follows_stylesheets_linked_from_html() {
     assert_eq!(

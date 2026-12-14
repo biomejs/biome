@@ -2,7 +2,7 @@ use biome_analyze::{
     ActionFilter, AnalysisFilter, AnalyzerAction, AnalyzerPluginSlice, ControlFlow, Never,
     Queryable, RegistryVisitor, Rule, RuleDomain, RuleFilter, RuleGroup,
 };
-use biome_db::ParsedSource;
+use biome_db::Source;
 use biome_diagnostics::advice::CodeSuggestionAdvice;
 use biome_fs::OsFileSystem;
 use biome_js_analyze::JsAnalyzerServices;
@@ -10,6 +10,8 @@ use biome_js_parser::{JsParserOptions, parse};
 use biome_js_syntax::{AnyJsRoot, JsLanguage};
 use biome_languages::{DocumentFileSource, JsFileSource, LanguageDb, javascript::ModuleKind};
 use biome_package::PackageType;
+use biome_parser::AnyParse;
+use biome_parser::db::{ParseDb, ParseHandle, SourceOutput};
 use biome_plugin_loader::AnalyzerGritPlugin;
 use biome_rowan::{AstNode, FileSourceError};
 use biome_test_utils::{
@@ -27,17 +29,30 @@ use std::sync::Arc;
 use std::{fs::read_to_string, slice};
 
 // Spec cases are discovered from the filesystem during macro expansion.
-tests_macros::gen_tests! {"tests/specs/**/*.{cjs,cts,js,mjs,jsx,tsx,ts,json,jsonc,svelte,vue,html,astro}", crate::run_test, "module"}
-tests_macros::gen_tests! {"tests/suppression/**/*.{cjs,cts,js,jsx,tsx,ts,json,jsonc,svelte,vue}", crate::run_suppression_test, "module"}
+tests_macros::gen_tests! {"tests/specs/**/*.{cjs,cts,js,mjs,jsx,tsx,ts,json,jsonc,svelte,vue,html,astro,gs}", crate::run_test, "module"}
+tests_macros::gen_tests! {"tests/suppression/**/*.{cjs,cts,js,jsx,tsx,ts,json,jsonc,svelte,vue,astro}", crate::run_suppression_test, "module"}
 tests_macros::gen_tests! {"tests/multiple_rules/**/*.{cjs,cts,js,jsx,tsx,ts,json,jsonc,svelte,vue}", crate::run_multi_rule_test, "module"}
 tests_macros::gen_tests! {"tests/plugin/*.grit", crate::run_plugin_test, "module"}
 
 #[salsa::db]
-#[derive(Default)]
 struct TestDb {
-    parsed: Option<ParsedSource>,
+    parsed: Option<Source>,
+    parse: ParseHandle,
     source_type: Option<DocumentFileSource>,
     storage: Storage<Self>,
+}
+
+/// Returns the parse that the test made of the text, which is the tree the
+/// analyzer analyzes.
+#[salsa::db]
+impl ParseDb for TestDb {
+    fn parse_source(&self, _source: Source) -> SourceOutput {
+        SourceOutput {
+            parse: self.parse.clone(),
+            document_source_index: 0,
+            snippets: Vec::new(),
+        }
+    }
 }
 
 #[salsa::db]
@@ -49,7 +64,7 @@ impl LanguageDb for TestDb {
 
 #[salsa::db]
 impl biome_db::Db for TestDb {
-    fn parsed_source_for_path(&self, _path: &Utf8Path) -> Option<ParsedSource> {
+    fn parsed_source_for_path(&self, _path: &Utf8Path) -> Option<Source> {
         self.parsed
     }
 }
@@ -61,15 +76,15 @@ fn embedded_db(
     parsed: &AnyJsRoot,
     path: impl Into<Utf8PathBuf>,
     source_type: &JsFileSource,
-) -> (Rc<dyn LanguageDb>, ParsedSource) {
-    let mut db = TestDb::default();
-    let parsed = ParsedSource::new(
-        &db,
-        path.into(),
-        parsed.syntax().as_send().unwrap().into(),
-        0,
-        vec![],
-    );
+) -> (Rc<dyn LanguageDb>, Source) {
+    let mut db = TestDb {
+        parsed: None,
+        parse: AnyParse::from(parsed.syntax().as_send().unwrap()).into(),
+        source_type: None,
+        storage: Storage::default(),
+    };
+    let text = parsed.syntax().text_with_trivia().to_string();
+    let parsed = Source::new(&db, path.into(), text.into(), 0);
     db.parsed = Some(parsed);
     db.source_type = Some(DocumentFileSource::from(*source_type));
     (Rc::new(db), parsed)
@@ -405,6 +420,21 @@ pub(crate) fn run_suppression_test(input: &'static str, _: &str, _: &str, _: &st
 
     let input_file = Utf8Path::new(input);
     let file_name = input_file.file_name().unwrap();
+
+    if matches!(input_file.extension(), Some("vue" | "svelte" | "astro")) {
+        let input_code = read_to_string(input_file)
+            .unwrap_or_else(|err| panic!("failed to read {input_file:?}: {err:?}"));
+        let (group, rule) = parse_test_path(input_file);
+        let snapshot = analyze_with_workspace(input_file, input_code, group, rule);
+        insta::with_settings!({
+            prepend_module_to_snapshot => false,
+            snapshot_path => input_file.parent().unwrap(),
+        }, {
+            insta::assert_snapshot!(file_name, snapshot, file_name);
+        });
+        return;
+    }
+
     let source_type = match input_file.extension() {
         Some("js" | "mjs" | "jsx") => JsFileSource::jsx(),
         Some("cjs") => JsFileSource::js_script(),

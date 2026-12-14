@@ -17,9 +17,7 @@ expression: snapshot
 HtmlRoot {
     bom_token: missing (optional),
     frontmatter: missing (optional),
-    processing_instruction: missing (optional),
-    directive: missing (optional),
-    html: HtmlElementList [
+    items: HtmlRootItemList [
         HtmlElement {
             opening_element: HtmlOpeningElement {
                 l_angle_token: L_ANGLE@0..1 "<" [] [],
@@ -32,9 +30,16 @@ HtmlRoot {
                         value: SvelteDirectiveValue {
                             colon_token: COLON@10..11 ":" [] [],
                             property: SvelteLiteral {
-                                value_token: HTML_LITERAL@11..26 "color|important" [] [],
+                                value_token: HTML_LITERAL@11..16 "color" [] [],
                             },
-                            modifiers: SvelteDirectiveModifierList [],
+                            modifiers: SvelteDirectiveModifierList [
+                                SvelteDirectiveModifier {
+                                    bitwise_or_token: PIPE@16..17 "|" [] [],
+                                    name: SvelteName {
+                                        ident_token: IDENT@17..26 "important" [] [],
+                                    },
+                                },
+                            ],
                             initializer: HtmlAttributeInitializerClause {
                                 eq_token: EQ@26..27 "=" [] [],
                                 value: HtmlString {
@@ -71,9 +76,7 @@ HtmlRoot {
 0: HTML_ROOT@0..53
   0: (empty)
   1: (empty)
-  2: (empty)
-  3: (empty)
-  4: HTML_ELEMENT_LIST@0..52
+  2: HTML_ROOT_ITEM_LIST@0..52
     0: HTML_ELEMENT@0..52
       0: HTML_OPENING_ELEMENT@0..33
         0: L_ANGLE@0..1 "<" [] []
@@ -84,9 +87,13 @@ HtmlRoot {
             0: STYLE_KW@5..10 "style" [] []
             1: SVELTE_DIRECTIVE_VALUE@10..32
               0: COLON@10..11 ":" [] []
-              1: SVELTE_LITERAL@11..26
-                0: HTML_LITERAL@11..26 "color|important" [] []
-              2: SVELTE_DIRECTIVE_MODIFIER_LIST@26..26
+              1: SVELTE_LITERAL@11..16
+                0: HTML_LITERAL@11..16 "color" [] []
+              2: SVELTE_DIRECTIVE_MODIFIER_LIST@16..26
+                0: SVELTE_DIRECTIVE_MODIFIER@16..26
+                  0: PIPE@16..17 "|" [] []
+                  1: SVELTE_NAME@17..26
+                    0: IDENT@17..26 "important" [] []
               3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@26..32
                 0: EQ@26..27 "=" [] []
                 1: HTML_STRING@27..32
@@ -101,6 +108,6 @@ HtmlRoot {
         2: HTML_TAG_NAME@48..51
           0: DIV_KW@48..51 "div" [] []
         3: R_ANGLE@51..52 ">" [] []
-  5: EOF@52..53 "" [Newline("\n")] []
+  3: EOF@52..53 "" [Newline("\n")] []
 
 ```

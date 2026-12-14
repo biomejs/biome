@@ -2,7 +2,7 @@ name: Close issues
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: '0 0 * * *'
 
 jobs:
   close-issues:
@@ -15,9 +15,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.14.0
 
       - name: Find stale issues
         id: find-stale

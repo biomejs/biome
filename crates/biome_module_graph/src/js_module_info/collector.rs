@@ -1,3 +1,4 @@
+use super::flow::{FlowRootScanner, ModuleFlow};
 use crate::css_module_info::CssClassReference;
 use std::{borrow::Cow, sync::Arc};
 
@@ -5,23 +6,23 @@ use biome_js_semantic::{Reference, ScopeId, SemanticModel, TsBindingReference};
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsCombinedSpecifier, AnyJsDeclaration,
     AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsImportClause, JsArrowFunctionExpression,
-    JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter, JsRestParameter,
-    JsSyntaxNode, JsVariableDeclaration, TsTypeParameter, inner_string_text,
+    JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
+    JsRestParameter, JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType,
+    TsModuleDeclaration, TsTypeParameter, inner_string_text,
 };
 use biome_js_type_info::{
     FunctionParameter, FunctionParameterBinding, GenericTypeParameter, RawTypeCollector,
     RawTypeData, RawTypeId, TypeData, TypeId, TypeImportQualifier, TypeMember, TypeMemberKind,
     TypeReference, TypeStore, UnionCollector, resolved::InferredLocalTypeId,
 };
-use biome_resolver::ResolutionKind;
-use biome_rowan::{AstNode, Text, TextRange, TokenText};
+use biome_rowan::{AstNode, SyntaxKindSet, Text, TextRange, TokenText};
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap;
 
 use super::utils::MAX_NUM_TYPES;
 use super::{
     Exports, ImportSymbol, Imports, JsExport, JsImport, JsModuleInfo, JsModuleInfoDiagnostic,
-    JsModuleInfoInner, JsOwnExport, JsReexport, ResolvedPath, binding::JsBindingData,
+    JsModuleInfoInner, JsOwnExport, JsReexport, NamespaceMember, binding::JsBindingData,
     is_named_type_declaration,
 };
 use crate::{ImportPathMap, JsImportKind, JsImportPath, JsImportPhase};
@@ -86,6 +87,9 @@ pub(super) struct JsModuleInfoCollector {
     /// CSS class references from JSX `className` or `class` attributes
     /// (static string literals only).
     pub(super) referenced_classes: Vec<CssClassReference>,
+
+    /// Values of the module's directives, without quotes, in source order.
+    pub(super) directives: Box<[TokenText]>,
 }
 
 /// Intermediary representation for an exported symbol.
@@ -128,9 +132,8 @@ impl JsModuleInfoCollector {
                 .tree()
                 .name_token()
                 .ok()
-                .map(|t| t.token_text_trimmed().into())
-                .unwrap_or_default();
-            let range = binding.syntax().text_trimmed_range();
+                .map_or_default(|t| t.token_text_trimmed().into());
+            let range = binding.range();
 
             bindings.push(JsBindingData {
                 name,
@@ -155,8 +158,16 @@ impl JsModuleInfoCollector {
             diagnostics: Vec::new(),
             inference_mode: TypeInferenceMode::Disabled,
             referenced_classes: Vec::new(),
+            directives: Box::default(),
         }
     }
+
+    /// The kinds of the nodes that [Self::leave_node] reads.
+    pub(super) const LEAVE_NODE_KINDS: SyntaxKindSet<JsLanguage> = AnyJsExpression::KIND_SET
+        .union(JsFormalParameter::KIND_SET)
+        .union(JsRestParameter::KIND_SET)
+        .union(JsVariableDeclaration::KIND_SET)
+        .union(biome_js_syntax::JsImport::KIND_SET);
 
     pub fn leave_node(&mut self, node: &JsSyntaxNode) {
         if let Some(expr) = AnyJsExpression::cast_ref(node) {
@@ -193,7 +204,7 @@ impl JsModuleInfoCollector {
                 let source = node.source().ok()?;
                 let source_token = source.as_js_module_source()?.value_token().ok()?;
                 let source = inner_string_text(&source_token);
-                let JsImportPath { resolved_path, .. } = self.import_paths.get(source.text())?;
+                self.import_paths.get(source.text())?;
 
                 let default_specifier = node.default_specifier().ok()?;
                 let local_name = default_specifier.local_name().ok()?;
@@ -203,7 +214,6 @@ impl JsModuleInfoCollector {
                     local_name_token.token_text_trimmed().into(),
                     JsImport {
                         specifier: source.clone().into(),
-                        resolved_path: resolved_path.clone(),
                         symbol: ImportSymbol::Default,
                     },
                 );
@@ -223,7 +233,6 @@ impl JsModuleInfoCollector {
                                 local_name_token.token_text_trimmed().into(),
                                 JsImport {
                                     specifier: source.clone().into(),
-                                    resolved_path: resolved_path.clone(),
                                     symbol: ImportSymbol::Named(symbol_name.into()),
                                 },
                             );
@@ -237,7 +246,6 @@ impl JsModuleInfoCollector {
                             local_name_token.token_text_trimmed().into(),
                             JsImport {
                                 specifier: source.into(),
-                                resolved_path: resolved_path.clone(),
                                 symbol: ImportSymbol::All,
                             },
                         );
@@ -248,7 +256,7 @@ impl JsModuleInfoCollector {
                 let source = node.source().ok()?;
                 let source_token = source.as_js_module_source()?.value_token().ok()?;
                 let source = inner_string_text(&source_token);
-                let JsImportPath { resolved_path, .. } = self.import_paths.get(source.text())?;
+                self.import_paths.get(source.text())?;
 
                 let local_name = node.default_specifier().ok()?.local_name().ok()?;
                 let local_name = local_name.as_js_identifier_binding()?;
@@ -257,7 +265,6 @@ impl JsModuleInfoCollector {
                     local_name_token.token_text_trimmed().into(),
                     JsImport {
                         specifier: source.into(),
-                        resolved_path: resolved_path.clone(),
                         symbol: ImportSymbol::Default,
                     },
                 );
@@ -266,7 +273,7 @@ impl JsModuleInfoCollector {
                 let source = node.source().ok()?;
                 let source_token = source.as_js_module_source()?.value_token().ok()?;
                 let source = inner_string_text(&source_token);
-                let JsImportPath { resolved_path, .. } = self.import_paths.get(source.text())?;
+                self.import_paths.get(source.text())?;
 
                 for specifier in node.named_specifiers().ok()?.specifiers() {
                     let specifier = specifier.ok()?;
@@ -281,7 +288,6 @@ impl JsModuleInfoCollector {
                         local_name_token.token_text_trimmed().into(),
                         JsImport {
                             specifier: source.clone().into(),
-                            resolved_path: resolved_path.clone(),
                             symbol: ImportSymbol::Named(symbol_name.into()),
                         },
                     );
@@ -291,7 +297,7 @@ impl JsModuleInfoCollector {
                 let source = node.source().ok()?;
                 let source_token = source.as_js_module_source()?.value_token().ok()?;
                 let source = inner_string_text(&source_token);
-                let JsImportPath { resolved_path, .. } = self.import_paths.get(source.text())?;
+                self.import_paths.get(source.text())?;
 
                 let specifier = node.namespace_specifier().ok()?;
                 let local_name = specifier.local_name().ok()?;
@@ -301,7 +307,6 @@ impl JsModuleInfoCollector {
                     local_name_token.token_text_trimmed().into(),
                     JsImport {
                         specifier: source.into(),
-                        resolved_path: resolved_path.clone(),
                         symbol: ImportSymbol::All,
                     },
                 );
@@ -340,35 +345,21 @@ impl JsModuleInfoCollector {
         self.blanket_reexports.push(reexport);
     }
 
-    pub fn register_static_import_path(
-        &mut self,
-        specifier: TokenText,
-        resolved_path: ResolvedPath,
-        resolution_kind: ResolutionKind,
-        phase: JsImportPhase,
-    ) {
+    pub fn register_static_import_path(&mut self, specifier: TokenText, phase: JsImportPhase) {
         let import_path = JsImportPath {
-            resolved_path,
+            specifier: specifier.clone().into(),
             phase,
             kind: JsImportKind::Static,
-            resolution_kind,
         };
         self.import_paths
             .insert_with(specifier.into(), import_path, merge_import_paths);
     }
 
-    pub fn register_dynamic_import_path(
-        &mut self,
-        specifier: TokenText,
-        resolved_path: ResolvedPath,
-        resolution_kind: ResolutionKind,
-        phase: JsImportPhase,
-    ) {
+    pub fn register_dynamic_import_path(&mut self, specifier: TokenText, phase: JsImportPhase) {
         let import_path = JsImportPath {
-            resolved_path,
+            specifier: specifier.clone().into(),
             phase,
             kind: JsImportKind::Dynamic,
-            resolution_kind,
         };
         self.import_paths
             .insert_with(specifier.into(), import_path, merge_import_paths);
@@ -468,8 +459,7 @@ impl JsModuleInfoCollector {
     ) -> Vec<Reference> {
         semantic_model
             .as_binding_by_range(range)
-            .map(|binding| binding.all_writes().collect())
-            .unwrap_or_default()
+            .map_or_default(|binding| binding.all_writes().collect())
     }
 
     fn infer_type(
@@ -487,7 +477,7 @@ impl JsModuleInfoCollector {
         {
             return TypeReference::from(TypeImportQualifier {
                 symbol: import.symbol.clone(),
-                resolved_path: import.resolved_path.clone(),
+                specifier: Arc::new(import.specifier.clone()),
                 type_only: binding.declaration_kind.is_import_type_declaration(),
             });
         }
@@ -540,27 +530,38 @@ impl JsModuleInfoCollector {
                 {
                     return ty;
                 }
-                return self
+                let ty = self
                     .function_parameters
                     .get(param.syntax())
-                    .map(|param| param.binding_type(binding_name))
-                    .unwrap_or_default();
+                    .map_or_default(|param| param.binding_type(binding_name));
+                if self.has_writable_reference(semantic_model, binding.range) {
+                    return ty;
+                }
+                return self.defaulted_parameter_binding_type(scope_id, &param, ty);
             } else if let Some(param) = JsRestParameter::cast_ref(&ancestor) {
                 return self
                     .function_parameters
                     .get(param.syntax())
-                    .map(|param| param.binding_type(binding_name))
-                    .unwrap_or_default();
+                    .map_or_default(|param| param.binding_type(binding_name));
             } else if let Some(arrow) = JsArrowFunctionExpression::cast_ref(&ancestor)
                 && let Ok(AnyJsArrowFunctionParameters::AnyJsBinding(param)) = arrow.parameters()
                 && param.syntax().text_trimmed_range() == node.text_trimmed_range()
             {
                 // `value => value` has no `JsFormalParameter` node.
                 return TypeData::from_contextual_js_arrow_function_binding(self, scope_id, &arrow)
-                    .map(|ty| self.reference_to_owned_data(ty))
-                    .unwrap_or_default();
+                    .map_or_default(|ty| self.reference_to_owned_data(ty));
             } else if let Some(param) = TsTypeParameter::cast_ref(&ancestor) {
                 return match GenericTypeParameter::from_ts_type_parameter(self, scope_id, &param) {
+                    Some(generic) => self.reference_to_owned_data(TypeData::from(generic)),
+                    None => TypeReference::unknown(),
+                };
+            } else if let Some(mapped) = TsMappedType::cast_ref(&ancestor) {
+                return match GenericTypeParameter::from_ts_mapped_type(&mapped) {
+                    Some(generic) => self.reference_to_owned_data(TypeData::from(generic)),
+                    None => TypeReference::unknown(),
+                };
+            } else if let Some(infer) = TsInferType::cast_ref(&ancestor) {
+                return match GenericTypeParameter::from_ts_infer_type(self, scope_id, &infer) {
                     Some(generic) => self.reference_to_owned_data(TypeData::from(generic)),
                     None => TypeReference::unknown(),
                 };
@@ -592,6 +593,33 @@ impl JsModuleInfoCollector {
             return Some(RawTypeId::Local(self.optional(ty)).into());
         }
         Some(ty)
+    }
+
+    /// Binding type of a parameter declared as `name: T = default`, whose
+    /// default replaces `undefined` in `ty`. Returns `ty` for any other
+    /// parameter.
+    ///
+    /// The caller must keep `ty` for a parameter that is reassigned, since an
+    /// assignment can bring `undefined` back.
+    fn defaulted_parameter_binding_type(
+        &mut self,
+        scope_id: ScopeId,
+        param: &JsFormalParameter,
+        ty: TypeReference,
+    ) -> TypeReference {
+        let Some(default) = param
+            .initializer()
+            .and_then(|initializer| initializer.expression().ok())
+        else {
+            return ty;
+        };
+        if param.type_annotation().is_none()
+            || !matches!(param.binding(), Ok(AnyJsBindingPattern::AnyJsBinding(_)))
+        {
+            return ty;
+        }
+        let data = TypeData::from_defaulted_parameter(self, scope_id, ty, &default);
+        self.reference_to_owned_data(data)
     }
 
     /// Widen the type of binding from its writable references.
@@ -897,8 +925,7 @@ impl RawTypeCollector for JsModuleInfoCollector {
     ) -> TypeReference {
         self.parsed_expressions
             .get(&expression.range())
-            .map(|id| TypeReference::Resolved(RawTypeId::Local(*id)))
-            .unwrap_or_default()
+            .map_or_default(|id| TypeReference::Resolved(RawTypeId::Local(*id)))
     }
 }
 
@@ -1009,6 +1036,7 @@ impl JsModuleInfo {
         mut collector: JsModuleInfoCollector,
         semantic_model: std::sync::Arc<biome_js_semantic::SemanticModel>,
         inference_mode: TypeInferenceMode,
+        flow_roots: FlowRootScanner,
     ) -> Self {
         collector.inference_mode = inference_mode;
         let finalised = collector.finalise(&semantic_model);
@@ -1028,6 +1056,21 @@ impl JsModuleInfo {
             .collect::<Vec<_>>();
         named_type_ids.sort_unstable();
         named_type_ids.dedup();
+        let namespace_members = collect_namespace_members(
+            &semantic_model,
+            &finalised.raw_types,
+            &finalised.raw_binding_types,
+        );
+        let flow = if collector.inference_mode == TypeInferenceMode::Disabled {
+            ModuleFlow::default()
+        } else {
+            ModuleFlow::collect(
+                flow_roots,
+                &semantic_model,
+                &finalised.raw_types,
+                &finalised.raw_binding_types,
+            )
+        };
 
         Self(Arc::new(JsModuleInfoInner {
             static_imports: Imports(collector.static_imports),
@@ -1039,11 +1082,63 @@ impl JsModuleInfo {
             raw_expressions: finalised.raw_expressions,
             raw_binding_types: finalised.raw_binding_types,
             named_type_ids: named_type_ids.into_boxed_slice(),
+            namespace_members,
             diagnostics: collector.diagnostics.into_iter().map(Into::into).collect(),
             infer_types: collector.inference_mode != TypeInferenceMode::Disabled,
+            flow,
             referenced_classes: collector.referenced_classes,
+            directives: collector.directives,
         }))
     }
+}
+
+/// Groups the bindings declared inside each `namespace` or `module`
+/// declaration by the raw type ID of that declaration.
+///
+/// See [`JsModuleInfoInner::namespace_members`] for the ordering contract.
+fn collect_namespace_members(
+    semantic_model: &SemanticModel,
+    raw_types: &[RawTypeData],
+    raw_binding_types: &FxHashMap<TextRange, TypeReference>,
+) -> FxHashMap<TypeId, Box<[NamespaceMember]>> {
+    let mut members = FxHashMap::<TypeId, Vec<NamespaceMember>>::default();
+    for binding in semantic_model.all_bindings() {
+        let Some(TypeReference::Resolved(RawTypeId::Local(type_id))) =
+            raw_binding_types.get(&binding.range())
+        else {
+            continue;
+        };
+        if !matches!(
+            raw_types.get(type_id.index()),
+            Some(RawTypeData::Module(_) | RawTypeData::Namespace(_))
+        ) {
+            continue;
+        }
+        let Some(declaration) = binding
+            .tree()
+            .declaration()
+            .and_then(|declaration| TsModuleDeclaration::cast(declaration.into_syntax()))
+        else {
+            continue;
+        };
+
+        let entry = members.entry(*type_id).or_default();
+        for member in semantic_model.scope(declaration.syntax()).bindings() {
+            let Ok(name) = member.tree().name_token() else {
+                continue;
+            };
+            entry.push(NamespaceMember {
+                name: name.token_text_trimmed().into(),
+                range: member.range(),
+            });
+        }
+    }
+
+    members
+        .into_iter()
+        .filter(|(_, members)| !members.is_empty())
+        .map(|(type_id, members)| (type_id, members.into_boxed_slice()))
+        .collect()
 }
 
 struct FinalisedModuleTypes {

@@ -1,31 +1,72 @@
+use std::collections::BTreeMap;
+
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
-use biome_css_semantic::model::{AnyRuleStart, Rule as CssSemanticRule, RuleId, Specificity};
-use biome_css_syntax::{AnyCssRoot, AnyCssSelector, CssLayerAtRule};
+use biome_css_semantic::model::{
+    AnyRuleStart, ResolvedSelector, Rule as CssSemanticRule, RuleId, SimpleSelector,
+    SimpleSelectorKind, Specificity,
+};
+use biome_css_syntax::{
+    AnyCssRoot, CssContainerAtRule, CssDeclaration, CssLanguage, CssLayerAtRule, CssMediaAtRule,
+    CssRelativeSelectorList, CssScopeAtRule, CssSelectorList, CssStartingStyleAtRule,
+    CssSupportsAtRule, CssSupportsFeatureDeclaration, ScssAtRootAtRule, ScssEachAtRule,
+    ScssElseClause, ScssForAtRule, ScssFunctionAtRule, ScssIfAtRule, ScssIncludeAtRule,
+    ScssMixinAtRule, ScssWhileAtRule,
+};
 use biome_diagnostics::Severity;
-use biome_rowan::TextRange;
-
-use biome_rowan::AstNode;
+use biome_rowan::{AstNode, SyntaxKindSet, TextRange, WalkEvent};
 use biome_rule_options::no_descending_specificity::NoDescendingSpecificityOptions;
 
 use crate::services::semantic::Semantic;
+use crate::utils::is_pseudo_elements;
+
+const INDEPENDENT_AT_RULE_KINDS: SyntaxKindSet<CssLanguage> = CssContainerAtRule::KIND_SET
+    .union(CssMediaAtRule::KIND_SET)
+    .union(CssScopeAtRule::KIND_SET)
+    .union(CssStartingStyleAtRule::KIND_SET)
+    .union(CssSupportsAtRule::KIND_SET);
+
+const SCSS_SELECTOR_CONTEXT_KINDS: SyntaxKindSet<CssLanguage> = ScssAtRootAtRule::KIND_SET
+    .union(ScssEachAtRule::KIND_SET)
+    .union(ScssElseClause::KIND_SET)
+    .union(ScssForAtRule::KIND_SET)
+    .union(ScssFunctionAtRule::KIND_SET)
+    .union(ScssIfAtRule::KIND_SET)
+    .union(ScssIncludeAtRule::KIND_SET)
+    .union(ScssMixinAtRule::KIND_SET)
+    .union(ScssWhileAtRule::KIND_SET);
 
 declare_lint_rule! {
-    /// Disallow a lower specificity selector from coming after a higher specificity selector.
+    /// Disallow lower-specificity selectors after higher-specificity selectors.
     ///
-    /// Source order is important in CSS, and when two selectors have the same specificity, the one that occurs last will take priority.
-    /// However, the situation is different when one of the selectors has a higher specificity.
-    /// In that case, source order does not matter: the selector with higher specificity will win out even if it comes first.
+    /// Specificity is the priority score CSS calculates from a selector. When two selectors have
+    /// the same specificity, the later declaration wins. A selector with higher specificity wins
+    /// regardless of source order.
     ///
-    /// The clashes of these two mechanisms for prioritization, source order and specificity, can cause some confusion when reading stylesheets.
-    /// If a selector with higher specificity comes before the selector it overrides, we have to think harder to understand it, because it violates the source order expectation.
-    /// **Stylesheets are most legible when overriding selectors always come after the selectors they override.**
-    /// That way both mechanisms, source order and specificity, work together nicely.
+    /// A lower-specificity selector placed later can therefore look like an override even though it
+    /// cannot replace the earlier style. Ordering selectors from lower to higher specificity makes
+    /// the cascade easier to read.
     ///
-    /// This rule enforces that practice as best it can, reporting fewer errors than it should.
-    /// It cannot catch every actual overriding selector, but it can catch certain common mistakes.
+    /// The rule reports likely conflicts between selectors that end with the same target under the
+    /// same surrounding rules, such as `@media` or `@layer`. It cannot determine every case where
+    /// two selectors match the same element. Nested selectors are combined with their parent
+    /// selectors before comparison, so `nav { a { &:hover {} } }` behaves like `nav a:hover {}`.
+    ///
+    /// Rules without declarations, such as a rule that only contains a comment or nested rules,
+    /// are ignored. These rules set no styles, so their position doesn't matter.
+    ///
+    /// ## SCSS limitations
+    ///
+    /// This rule does not evaluate SCSS. It compares statically written selectors within the same
+    /// SCSS block, but not selectors across mixin or include boundaries, or across mutually exclusive
+    /// control-flow branches. Selectors containing interpolation or placeholders are ignored because
+    /// their emitted selector and specificity depend on SCSS evaluation.
+    ///
+    /// In SCSS, an `@include` inserts the contents of a mixin. The rule can't see what the mixin
+    /// contains, so it treats every `@include` as a declaration. Stylelint does this only for an
+    /// `@include` with a `{ ... }` block, so this rule can report selectors that Stylelint doesn't.
     ///
     /// ## Examples
     ///
@@ -82,15 +123,15 @@ declare_lint_rule! {
     /// ```
     ///
     /// ```css
-    /// a:hover { color: red; }
     /// a { color: red; }
+    /// a:hover { color: red; }
     /// ```
     ///
     /// ```css
     /// a b {
     ///     color: red;
     /// }
-    /// /* This selector is overwritten by the one above it, but this is not an error because the rule only evaluates it as a compound selector */
+    /// /* The rule cannot determine that these selectors target the same elements. */
     /// :where(a) :is(b) {
     ///     color: blue;
     /// }
@@ -139,7 +180,8 @@ impl Rule for NoDescendingSpecificity {
         let root = ctx.root();
         let mut visited_rules = FxHashSet::default();
         let mut visited_selectors = SelectorContexts::default();
-        let mut descending_selectors = Vec::new();
+        let mut descending_selectors = BTreeMap::new();
+        let mut key = String::new();
 
         let mut rules = model
             .rules()
@@ -153,6 +195,21 @@ impl Rule for NoDescendingSpecificity {
             }
 
             let rule_node = rule.node(&root);
+            let child_at_rule_context =
+                if INDEPENDENT_AT_RULE_KINDS.matches(rule_node.syntax().kind()) {
+                    Some(rule.id())
+                } else {
+                    at_rule_context
+                };
+            for child_id in rule.child_ids().iter().rev() {
+                if let Some(child_rule) = model.get_rule_by_id(child_id) {
+                    rules.push((child_rule, child_at_rule_context));
+                }
+            }
+
+            if rule.selectors().is_empty() || !has_declarations(&rule, &rule_node) {
+                continue;
+            }
             find_descending_selector(
                 &rule,
                 SelectorContext {
@@ -162,26 +219,21 @@ impl Rule for NoDescendingSpecificity {
                         .ancestors()
                         .find_map(CssLayerAtRule::cast)
                         .map(|layer| layer.range()),
+                    scss: rule_node
+                        .syntax()
+                        .ancestors()
+                        .find(|ancestor| SCSS_SELECTOR_CONTEXT_KINDS.matches(ancestor.kind()))
+                        .map(|ancestor| ancestor.text_trimmed_range()),
                 },
                 &mut visited_selectors,
                 &mut descending_selectors,
+                &mut key,
             );
-
-            let child_at_rule_context = match rule_node {
-                AnyRuleStart::CssContainerAtRule(_)
-                | AnyRuleStart::CssMediaAtRule(_)
-                | AnyRuleStart::CssScopeAtRule(_)
-                | AnyRuleStart::CssStartingStyleAtRule(_)
-                | AnyRuleStart::CssSupportsAtRule(_) => Some(rule.id()),
-                _ => at_rule_context,
-            };
-            for child_id in rule.child_ids().iter().rev() {
-                if let Some(child_rule) = model.get_rule_by_id(child_id) {
-                    rules.push((child_rule, child_at_rule_context));
-                }
-            }
         }
-        descending_selectors.into_boxed_slice()
+        descending_selectors
+            .into_values()
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
     }
 
     fn diagnostic(_: &RuleContext<Self>, node: &Self::State) -> Option<RuleDiagnostic> {
@@ -215,38 +267,76 @@ struct SelectorContext {
     at_rule: Option<RuleId>,
     /// The range of the nearest enclosing `@layer` block, or `None` for unlayered selectors.
     layer: Option<TextRange>,
+    /// The nearest enclosing SCSS block whose emitted position requires evaluation.
+    scss: Option<TextRange>,
 }
 
 type SelectorContexts = FxHashMap<SelectorContext, FxHashMap<String, (TextRange, Specificity)>>;
-/// find tail selector
+/// Builds a key that identifies the element a selector styles, so selectors that style the same
+/// element can be compared. The key is built from the selector's last compound (`li:hover` in
+/// `.a ul li:hover`), with pseudo-classes removed, its parts sorted, and element names lowercased:
+///  - The parts are sorted because `.a.b` and `.b.a` match the same elements, and element names
+///    are lowercased because `A` and `a` do too. Each pair needs the same key.
+///  - Pseudo-elements stay, even single-colon ones such as `:before`, because they style a
+///    different element.
+///
+/// Returns `false` when nothing is left, as for `:hover`.
+///
 /// ```css
-/// a b:hover {
-///   ^^^^^^^
-/// }
+/// .a ul li:hover {}
+///       ^^
 /// ```
-fn find_tail_selector_str(selector: &AnyCssSelector) -> Option<String> {
-    match selector {
-        AnyCssSelector::CssCompoundSelector(s) => {
-            let mut result = String::new();
-            if let Some(simple) = s.simple_selector() {
-                simple.syntax().text_trimmed().for_each_chunk(|chunk| {
-                    result.push_str(chunk);
-                });
-            }
-
-            s.sub_selectors()
-                .syntax()
-                .text_trimmed()
-                .for_each_chunk(|chunk| result.push_str(chunk));
-
-            Some(result)
-        }
-        AnyCssSelector::CssComplexSelector(s) => {
-            // negligible recursion
-            s.right().as_ref().ok().and_then(find_tail_selector_str)
-        }
-        _ => None,
+fn subject_key<'a>(
+    selector: &'a ResolvedSelector,
+    parts: &mut Vec<SimpleSelector<'a>>,
+    key: &mut String,
+) -> bool {
+    let Some(subject) = selector.subject() else {
+        return false;
+    };
+    parts.extend(subject.simple_selectors().filter(|part| {
+        part.kind() != SimpleSelectorKind::PseudoClass
+            || part.name().is_some_and(is_pseudo_elements)
+    }));
+    parts.sort_unstable_by(SimpleSelector::cmp_in_compound);
+    for part in parts.iter() {
+        part.write_normalized(key);
     }
+    !key.is_empty()
+}
+
+/// Returns whether the rule has declarations, directly, inside SCSS control flow such as `@if`,
+/// or inside a nested at-rule such as `@media`. Declarations in a nested rule don't count, because
+/// that rule is checked on its own. An SCSS `@include` counts as a declaration, because the rule
+/// can't see what the mixin it inserts contains. Rules without declarations set no styles, so
+/// their order doesn't matter.
+fn has_declarations(rule: &CssSemanticRule, rule_node: &AnyRuleStart) -> bool {
+    if !rule.declarations().is_empty() {
+        return true;
+    }
+    let node = rule_node.syntax();
+    let mut events = node.preorder();
+    while let Some(event) = events.next() {
+        let WalkEvent::Enter(child) = event else {
+            continue;
+        };
+        let kind = child.kind();
+        if CssDeclaration::can_cast(kind) || ScssIncludeAtRule::can_cast(kind) {
+            return true;
+        }
+        // Selectors can't contain declarations, `@supports` conditions only test them, and nested
+        // rules declare for themselves.
+        if CssSupportsFeatureDeclaration::can_cast(kind)
+            || CssSelectorList::can_cast(kind)
+            || CssRelativeSelectorList::can_cast(kind)
+            || (child != *node
+                && AnyRuleStart::can_cast(kind)
+                && !INDEPENDENT_AT_RULE_KINDS.matches(kind))
+        {
+            events.skip_subtree();
+        }
+    }
+    false
 }
 
 /// Checks selectors against the highest preceding specificity with the same tail selector in the same at-rule context.
@@ -255,34 +345,47 @@ fn find_descending_selector(
     rule: &CssSemanticRule,
     context: SelectorContext,
     visited_selectors: &mut SelectorContexts,
-    descending_selectors: &mut Vec<DescendingSelector>,
+    descending_selectors: &mut BTreeMap<TextRange, DescendingSelector>,
+    key: &mut String,
 ) {
     let visited_selectors = visited_selectors.entry(context).or_default();
+    let mut parts = Vec::new();
 
     for selector in rule.selectors() {
-        let Some(casted_selector) = AnyCssSelector::cast(selector.node().syntax().clone()) else {
+        let resolved_selector = selector.resolved();
+        // SCSS placeholders may not emit CSS, and interpolation prevents static specificity.
+        if resolved_selector.requires_scss_evaluation() {
             continue;
-        };
-        let Some(tail_selector_str) = find_tail_selector_str(&casted_selector) else {
+        }
+        key.clear();
+        parts.clear();
+        if !subject_key(resolved_selector, &mut parts, key) {
             continue;
-        };
+        }
 
-        if let Some(seen) = visited_selectors.get_mut(&tail_selector_str) {
+        if let Some(seen) = visited_selectors.get_mut(key.as_str()) {
             let (last_text_range, last_specificity) = *seen;
             let specificity = selector.specificity();
             if last_specificity > specificity {
-                descending_selectors.push(DescendingSelector {
-                    high: (last_text_range, last_specificity),
-                    low: (selector.range(), specificity),
-                });
+                let selector_range = selector.range();
+                if let Some(descending_selector) = descending_selectors.get_mut(&selector_range) {
+                    if last_specificity > descending_selector.high.1 {
+                        descending_selector.high = (last_text_range, last_specificity);
+                    }
+                } else {
+                    descending_selectors.insert(
+                        selector_range,
+                        DescendingSelector {
+                            high: (last_text_range, last_specificity),
+                            low: (selector_range, specificity),
+                        },
+                    );
+                }
             } else if specificity > last_specificity {
                 *seen = (selector.range(), specificity);
             }
         } else {
-            visited_selectors.insert(
-                tail_selector_str,
-                (selector.range(), selector.specificity()),
-            );
+            visited_selectors.insert(key.clone(), (selector.range(), selector.specificity()));
         }
     }
 }

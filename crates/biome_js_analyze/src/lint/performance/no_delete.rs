@@ -1,4 +1,4 @@
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
@@ -63,10 +63,19 @@ declare_lint_rule! {
     /// delete process.env.FOO;
     ///```
     ///
+    /// ## See Also
+    ///
+    /// - To report `delete` only on array elements, see
+    ///   [`noArrayDelete`](https://biomejs.dev/linter/rules/no-array-delete/). That rule uses
+    ///   type information to know whether a value is an array, so it also reports keys that are
+    ///   variables, such as `delete array[index]`. Its fix removes the element with `splice()`
+    ///   instead of assigning `undefined`.
+    ///
     pub NoDelete {
         version: "1.0.0",
         name: "noDelete",
         language: "js",
+        sources: &[RuleSource::Eslint("no-delete-var").same()],
         severity: Severity::Warning,
         fix_kind: FixKind::Unsafe,
     }
@@ -127,13 +136,18 @@ impl Rule for NoDelete {
 
     fn diagnostic(ctx: &RuleContext<Self>, _: &Self::State) -> Option<RuleDiagnostic> {
         let node = ctx.query();
-        Some(RuleDiagnostic::new(
-            rule_category!(),
-            node.range(),
-            markup! {
-                "Avoid the "<Emphasis>"delete"</Emphasis>" operator which can impact performance."
-            },
-        ))
+        Some(
+            RuleDiagnostic::new(
+                rule_category!(),
+                node.range(),
+                markup! {
+                    "Avoid the "<Emphasis>"delete"</Emphasis>" operator."
+                },
+            )
+            .note(markup! {
+                "Deleting a property changes the shape of the object, which can prevent JavaScript engines from optimizing code that uses it."
+            }),
+        )
     }
 
     fn action(ctx: &RuleContext<Self>, argument: &Self::State) -> Option<JsRuleAction> {

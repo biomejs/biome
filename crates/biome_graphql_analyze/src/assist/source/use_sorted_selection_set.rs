@@ -1,7 +1,7 @@
 use crate::GraphqlRuleAction;
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleAction, RuleDiagnostic, RuleSource, context::RuleContext,
-    declare_source_rule,
+    Ast, FixKind, Rule, RuleAction, RuleDiagnostic, RuleSource, RuleSuppressions,
+    context::RuleContext, declare_source_rule,
 };
 use biome_console::markup;
 use biome_graphql_syntax::{
@@ -10,19 +10,21 @@ use biome_graphql_syntax::{
 };
 use biome_rowan::{
     AstNode, AstNodeList, BatchMutation, BatchMutationExt, NodeOrToken, SyntaxNode, TokenText,
+    WalkEvent,
 };
 use biome_rule_options::use_sorted_selection_set::UseSortedSelectionSetOptions;
 use biome_string_case::comparable_token::ComparableToken;
 use std::cmp::Ordering;
 
 declare_source_rule! {
-    /// Sort GraphQL selection sets.
+    /// Sort selections inside GraphQL operations and fragments.
     ///
-    /// This rule orders fields first, fragment spreads next, and inline fragments last.
-    /// Within each category, identifiers are sorted alphabetically.
+    /// The action places fields first, named fragment spreads such as `...UserFields` next, and
+    /// inline fragments such as `... on User` last. Within each group, names use natural order,
+    /// which compares numbers by value.
     ///
-    /// For fields, aliases are used as the sort key when present.
-    /// This keeps selections deterministic and easier to scan in reviews.
+    /// An aliased field is sorted by its alias. For example, `firstName: name` is sorted under
+    /// `firstName`, which is the name returned in the response.
     ///
     /// ## Examples
     ///
@@ -89,6 +91,23 @@ impl Rule for UseSortedSelectionSet {
             None
         } else {
             Some(())
+        }
+    }
+
+    fn suppressed_nodes(
+        ctx: &RuleContext<Self>,
+        _state: &Self::State,
+        suppressions: &mut RuleSuppressions<GraphqlLanguage>,
+    ) {
+        for event in ctx
+            .query()
+            .syntax()
+            .preorder_of_kinds(GraphqlSelectionSet::KIND_SET)
+            .skip(1)
+        {
+            if let WalkEvent::Enter(node) = event {
+                suppressions.suppress_node(node);
+            }
         }
     }
 

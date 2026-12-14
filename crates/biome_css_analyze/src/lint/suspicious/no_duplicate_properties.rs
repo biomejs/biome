@@ -14,6 +14,11 @@ declare_lint_rule! {
     ///
     /// This rule checks the declaration blocks for duplicate properties. It ignores custom properties and declarations inside `@keyframes` blocks.
     ///
+    /// ## SCSS limitations
+    ///
+    /// Declarations are compared within each authored declaration block. The rule does not expand
+    /// mixins or includes, so duplicates introduced only after SCSS expansion are not reported.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -54,11 +59,11 @@ impl Rule for NoDuplicateProperties {
         let node = ctx.query();
         let model = ctx.model();
 
-        let rule = model.get_rule_by_range(node.range())?;
+        let declarations = model.get_declarations_by_range(node.range());
 
         let mut seen: FxHashMap<TokenText, TextRange> = FxHashMap::default();
 
-        for declaration in rule.declarations().iter().filter(|declaration| {
+        for declaration in declarations.iter().filter(|declaration| {
             declaration
                 .declaration()
                 .syntax()

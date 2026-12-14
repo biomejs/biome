@@ -1,4 +1,4 @@
-use crate::globals::{is_js_global, is_ts_global};
+use crate::globals::{is_google_apps_script_global, is_js_global, is_ts_global};
 use crate::services::embedded::EmbeddedService;
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
@@ -98,8 +98,23 @@ impl Rule for NoUndeclaredVariables {
             return None;
         }
 
-        if embedded.contains_binding(token_text)
-            || store_name.is_some_and(|store_name| embedded.contains_binding_text(store_name))
+        if embedded.may_resolve_reference(
+            token.text_trimmed_range(),
+            token_text,
+            store_name,
+        ) {
+            return None;
+        }
+
+        // The content of an MDX document receives `props` from the code that
+        // renders it. ESM blocks are module code, where `props` isn't defined.
+        // The components that JSX tags name can come from that code too,
+        // through the `components` prop or an `MDXProvider`, which also
+        // provides them to the functions that ESM blocks export.
+        let embedding_kind = source_type.as_embedding_kind();
+        if embedding_kind.is_mdx()
+            && ((text == "props" && !embedding_kind.is_mdx_esm())
+                || matches!(identifier, AnyJsIdentifierReference::JsxReferenceIdentifier(_)))
         {
             return None;
         }
@@ -141,15 +156,28 @@ impl Rule for NoUndeclaredVariables {
             markup! {
                 "The "<Emphasis>{token.text_trimmed()}</Emphasis>" variable is undeclared."
             },
-        ).note(markup! {
+        )
+        .note(markup! {
+            "Using an undeclared variable at runtime can throw a "<Emphasis>"ReferenceError"</Emphasis>". It often points to a typo or a missing import."
+        })
+        .note(markup! {
+            "Declare or import the variable, or fix its name."
+        })
+        .note(markup! {
             "By default, Biome recognizes browser and Node.js globals.\nYou can ignore more globals using the "<Hyperlink href="https://biomejs.dev/reference/configuration/#javascriptglobals">"javascript.globals"</Hyperlink>" configuration."
         }))
     }
 }
 
 fn is_global(reference_name: &str, source_type: &JsFileSource) -> bool {
+    // Google Apps Script runs plain JavaScript in Google's runtime, which exposes
+    // extra service globals (e.g. `SpreadsheetApp`) on top of the language ones.
+    let is_gas_global =
+        source_type.is_google_apps_script() && is_google_apps_script_global(reference_name);
     match source_type.language() {
-        Language::JavaScript => is_js_global(reference_name),
-        Language::TypeScript { .. } => is_js_global(reference_name) || is_ts_global(reference_name),
+        Language::JavaScript => is_js_global(reference_name) || is_gas_global,
+        Language::TypeScript { .. } => {
+            is_js_global(reference_name) || is_ts_global(reference_name) || is_gas_global
+        }
     }
 }

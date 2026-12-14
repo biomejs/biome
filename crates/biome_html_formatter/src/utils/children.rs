@@ -7,9 +7,11 @@ use biome_console::{
     fmt::{Display, Formatter as ConsoleFormatter},
     markup,
 };
-use biome_formatter::{Buffer, Format, FormatElement, FormatResult, prelude::*};
+use biome_formatter::rowan::FormatElement;
+use biome_formatter::{Buffer, Format, FormatResult, rowan::prelude::*};
 use biome_html_syntax::{
-    AnyHtmlContent, AnyHtmlElement, HtmlClosingElement, HtmlLanguage, HtmlSyntaxToken,
+    AnyHtmlContent, AnyHtmlElement, AnyHtmlRootItem, HtmlDirective, HtmlLanguage, HtmlSyntaxNode,
+    HtmlSyntaxToken,
 };
 use biome_rowan::{
     AstNode, SyntaxResult, TextLen, TextRange, TextSize, TokenText, syntax::SyntaxTrivia,
@@ -20,8 +22,10 @@ use biome_unicode_table::{
 };
 
 use crate::{
-    HtmlFormatter, comments::HtmlComments, context::HtmlFormatContext,
-    utils::metadata::get_element_css_display,
+    HtmlFormatter,
+    comments::HtmlComments,
+    context::HtmlFormatContext,
+    utils::{css_display::CssDisplay, metadata::get_element_css_display},
 };
 
 pub(crate) static HTML_WHITESPACE_CHARS: [u8; 4] = *b" \n\t\r";
@@ -95,6 +99,54 @@ impl Format<HtmlFormatContext> for HtmlWord {
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
+pub(crate) enum HtmlChildElement {
+    Element(AnyHtmlElement),
+    Directive(HtmlDirective),
+}
+
+impl HtmlChildElement {
+    pub(crate) fn syntax(&self) -> &HtmlSyntaxNode {
+        match self {
+            Self::Element(element) => element.syntax(),
+            Self::Directive(directive) => directive.syntax(),
+        }
+    }
+
+    pub(crate) fn as_element(&self) -> Option<&AnyHtmlElement> {
+        match self {
+            Self::Element(element) => Some(element),
+            Self::Directive(_) => None,
+        }
+    }
+
+    pub(crate) fn css_display(&self) -> CssDisplay {
+        match self {
+            Self::Element(element) => get_element_css_display(element),
+            Self::Directive(_) => CssDisplay::Block,
+        }
+    }
+
+    pub(crate) fn closing_r_angle_token(&self) -> Option<HtmlSyntaxToken> {
+        self.as_element()?.closing_r_angle_token()
+    }
+}
+
+impl From<AnyHtmlElement> for HtmlChildElement {
+    fn from(element: AnyHtmlElement) -> Self {
+        Self::Element(element)
+    }
+}
+
+impl From<AnyHtmlRootItem> for HtmlChildElement {
+    fn from(item: AnyHtmlRootItem) -> Self {
+        match item {
+            AnyHtmlRootItem::AnyHtmlElement(element) => Self::Element(element),
+            AnyHtmlRootItem::HtmlDirective(directive) => Self::Directive(directive),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub(crate) enum HtmlChild {
     /// A Single word in a HTML text. For example, the words for `a b\nc` are `[a, b, c]`
     Word(HtmlWord),
@@ -147,12 +199,12 @@ pub(crate) enum HtmlChild {
     PreservedSegmentBreak,
 
     /// Any other content that isn't a text. Should be formatted as is.
-    NonText(AnyHtmlElement),
+    NonText(HtmlChildElement),
 
     /// Any content that should be formatted verbatim, and not transformed in any way.
     ///
     /// Used for content that has formatting suppressed.
-    Verbatim(AnyHtmlElement),
+    Verbatim(HtmlChildElement),
 }
 
 impl HtmlChild {
@@ -166,7 +218,7 @@ impl HtmlChild {
 
 /// A debug helper for displaying a sequence of [HtmlChild] in a more human readable way. Can be activated in debug builds by setting `DEBUG_HTML_FORMATTER_CHILDREN=1` in the environment variables.
 ///
-/// This exists because just dbg! printing the the children can be very verbose, and its hard to tell what CssDisplay each element has, which is often the most important part when debugging whitespace sensitivity issues.
+/// This exists because just dbg! printing the children can be very verbose, and its hard to tell what CssDisplay each element has, which is often the most important part when debugging whitespace sensitivity issues.
 #[cfg(debug_assertions)]
 pub(crate) struct DisplayHtmlChildSequence<'a>(&'a [HtmlChild]);
 
@@ -218,24 +270,21 @@ impl fmt::Display for HtmlChildDetail<'_> {
 }
 
 #[cfg(debug_assertions)]
-struct HtmlElementDetail<'a>(&'a AnyHtmlElement);
+struct HtmlElementDetail<'a>(&'a HtmlChildElement);
 
 #[cfg(debug_assertions)]
 impl fmt::Display for HtmlElementDetail<'_> {
     fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(name) = self.0.name() {
-            std::write!(
-                fmt,
-                "<{}> display={:?}",
-                name.text(),
-                get_element_css_display(self.0)
-            )
+        if let Some(element) = self.0.as_element()
+            && let Some(name) = element.name()
+        {
+            std::write!(fmt, "<{}> display={:?}", name.text(), self.0.css_display())
         } else {
             std::write!(
                 fmt,
                 "{:?} display={:?}",
                 self.0.syntax().kind(),
-                get_element_css_display(self.0)
+                self.0.css_display()
             )
         }
     }
@@ -258,19 +307,29 @@ const fn html_child_kind(child: &HtmlChild) -> &'static str {
 pub(crate) fn html_split_children<I>(
     children: I,
     opening_r_angle: Option<&HtmlSyntaxToken>,
-    closing_element: Option<&HtmlClosingElement>,
+    closing_token: Option<&HtmlSyntaxToken>,
     f: &mut HtmlFormatter,
 ) -> SyntaxResult<Vec<HtmlChild>>
 where
-    I: IntoIterator<Item = AnyHtmlElement>,
+    I: IntoIterator,
+    I::Item: Into<HtmlChildElement>,
 {
     let mut builder = HtmlSplitChildrenBuilder::new();
+    let mut children = children
+        .into_iter()
+        .map(Into::<HtmlChildElement>::into)
+        .peekable();
 
     if let Some(opening_r_angle) = opening_r_angle {
+        // The comments in the trailing trivia of the opening token are leading comments of the
+        // first child, so the verbatim output of a suppressed first child prints them.
+        let is_first_child_suppressed = children
+            .peek()
+            .is_some_and(|child| f.comments().is_suppressed(child.syntax()));
         push_trivia_children(
             &mut builder,
             &opening_r_angle.trailing_trivia(),
-            false,
+            is_first_child_suppressed,
             f.comments(),
         );
     }
@@ -278,18 +337,18 @@ where
     let mut prev_child_was_content = false;
     for child in children {
         let element_has_content = matches!(
-            &child,
-            AnyHtmlElement::AnyHtmlContent(
+            child.as_element(),
+            Some(AnyHtmlElement::AnyHtmlContent(
                 AnyHtmlContent::HtmlContent(_) | AnyHtmlContent::HtmlEmbeddedContent(_)
-            )
+            ))
         );
 
         if element_has_content {
-            let (text_syntax, value_token) = match &child {
-                AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlContent(text)) => {
+            let (text_syntax, value_token) = match child.as_element() {
+                Some(AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlContent(text))) => {
                     (text.syntax(), text.value_token()?)
                 }
-                AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlEmbeddedContent(text)) => {
+                Some(AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlEmbeddedContent(text))) => {
                     (text.syntax(), text.value_token()?)
                 }
                 _ => unreachable!(
@@ -482,36 +541,48 @@ where
 
             prev_child_was_content = true;
         } else {
-            let text = child.to_string();
-            let mut chunks = HtmlSplitChunksIterator::new(&text).peekable();
-
-            // Text starting with a whitespace
-            if let Some((_, HtmlTextChunk::Whitespace(_whitespace))) = chunks.peek() {
-                // SAFETY: We just checked this above.
-                match chunks.next().unwrap() {
-                    (_, HtmlTextChunk::Whitespace(whitespace)) => {
-                        if whitespace.contains('\n') {
-                            // A text only consisting of whitespace that also contains a new line isn't considered meaningful text.
-                            // It can be entirely removed from the content without changing the semantics.
-                            let newlines = whitespace.chars().filter(|c| *c == '\n').count();
-
-                            // Keep up to one blank line between tags.
-                            // ```html
-                            // <div>
-                            //
-                            //   <MyElement />
-                            // </div>
-                            // ```
-                            if newlines > 1 {
-                                builder.entry(HtmlChild::EmptyLine);
-                            } else {
-                                builder.entry(HtmlChild::Newline);
+            // Only the leading whitespace of the child's text (including trivia) matters here,
+            // so scan the text chunk by chunk and stop at the first non-whitespace character
+            // instead of stringifying the whole subtree.
+            let mut has_leading_whitespace = false;
+            let mut newlines = 0usize;
+            let _ = child
+                .syntax()
+                .text_with_trivia()
+                .try_for_each_chunk(|chunk| {
+                    for c in chunk.chars() {
+                        match c {
+                            '\n' => {
+                                has_leading_whitespace = true;
+                                newlines += 1;
                             }
-                        } else {
-                            builder.entry(HtmlChild::Whitespace)
+                            ' ' | '\t' | '\r' => has_leading_whitespace = true,
+                            _ => return Err(()),
                         }
                     }
-                    _ => unreachable!(),
+                    Ok(())
+                });
+
+            // Text starting with a whitespace
+            if has_leading_whitespace {
+                if newlines > 0 {
+                    // A text only consisting of whitespace that also contains a new line isn't considered meaningful text.
+                    // It can be entirely removed from the content without changing the semantics.
+
+                    // Keep up to one blank line between tags.
+                    // ```html
+                    // <div>
+                    //
+                    //   <MyElement />
+                    // </div>
+                    // ```
+                    if newlines > 1 {
+                        builder.entry(HtmlChild::EmptyLine);
+                    } else {
+                        builder.entry(HtmlChild::Newline);
+                    }
+                } else {
+                    builder.entry(HtmlChild::Whitespace)
                 }
             }
 
@@ -553,19 +624,18 @@ where
         }
     }
 
-    // Include trailing whitespace from the closing element's l_angle_token leading trivia.
+    // Include trailing whitespace from the leading trivia of the closing token, which is the
+    // closing element's `<`, or the `{:` or `{/` that ends a Svelte block's children.
     // We do this because it makes handling whitespace sensitivity easier. We take the full content
     // of what is within the element so that we can properly classify what whitespace is meaningful
     // and what isn't.
     //
     // The reason this is necessary is because the trivia adjacent to the closing tag is attached to
     // the closing tag's leading trivia, not the content's trailing trivia.
-    if let Some(closing_element) = closing_element
-        && let Ok(l_angle_token) = closing_element.l_angle_token()
-    {
+    if let Some(closing_token) = closing_token {
         push_trivia_children(
             &mut builder,
-            &l_angle_token.leading_trivia(),
+            &closing_token.leading_trivia(),
             false,
             f.comments(),
         );
@@ -692,7 +762,7 @@ impl HtmlSplitChildrenBuilder {
             _ => return, // avoid panicking in release builds
         };
 
-        if !get_element_css_display(element).is_externally_whitespace_sensitive(f)
+        if !element.css_display().is_externally_whitespace_sensitive(f)
             && matches!(self.buffer.last(), Some(HtmlChild::Whitespace))
             && matches!(
                 self.buffer.iter().rev().nth(1),

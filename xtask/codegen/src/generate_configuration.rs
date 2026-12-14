@@ -8,6 +8,7 @@ use biome_js_syntax::JsLanguage;
 use biome_json_syntax::JsonLanguage;
 use biome_markdown_syntax::MarkdownLanguage;
 use biome_string_case::Case;
+use biome_yaml_syntax::YamlLanguage;
 use proc_macro2::{Ident, Literal, Span};
 use quote::{format_ident, quote};
 use std::collections::{BTreeMap, BTreeSet};
@@ -152,6 +153,25 @@ impl RegistryVisitor<MarkdownLanguage> for LintRulesVisitor {
     }
 }
 
+impl RegistryVisitor<YamlLanguage> for LintRulesVisitor {
+    fn record_category<C: GroupCategory<Language = YamlLanguage>>(&mut self) {
+        if matches!(C::CATEGORY, RuleCategory::Lint) {
+            C::record_groups(self);
+        }
+    }
+
+    fn record_rule<R>(&mut self)
+    where
+        R: Rule<Options: Default, Query: Queryable<Language = YamlLanguage, Output: Clone>>
+            + 'static,
+    {
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
+    }
+}
+
 // ======= ASSIST ======
 #[derive(Default)]
 struct AssistActionsVisitor {
@@ -271,6 +291,34 @@ impl RegistryVisitor<MarkdownLanguage> for AssistActionsVisitor {
     }
 }
 
+impl RegistryVisitor<YamlLanguage> for AssistActionsVisitor {
+    fn record_category<C: GroupCategory<Language = YamlLanguage>>(&mut self) {
+        if matches!(C::CATEGORY, RuleCategory::Action) {
+            C::record_groups(self);
+        }
+    }
+
+    fn record_rule<R>(&mut self)
+    where
+        R: Rule<Options: Default, Query: Queryable<Language = YamlLanguage, Output: Clone>>
+            + 'static,
+    {
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
+    }
+}
+
+fn assist_group_description(group_name: &str) -> Option<&'static str> {
+    match group_name {
+        "source" => Some(
+            "Configures source-level actions such as organizing imports and sorting declarations. These actions are exposed through editor source actions and through CLI checking and application.",
+        ),
+        _ => None,
+    }
+}
+
 pub(crate) fn generate_rule_options(mode: Mode) -> Result<()> {
     let rule_options_root = get_analyzer_rule_options_path();
     let lib_root = rule_options_root.join("lib.rs");
@@ -288,6 +336,8 @@ pub(crate) fn generate_rule_options(mode: Mode) -> Result<()> {
     biome_html_analyze::visit_registry(&mut assist_visitor);
     biome_markdown_analyze::visit_registry(&mut lint_visitor);
     biome_markdown_analyze::visit_registry(&mut assist_visitor);
+    biome_yaml_analyze::visit_registry(&mut lint_visitor);
+    biome_yaml_analyze::visit_registry(&mut assist_visitor);
 
     let mut rule_names = BTreeSet::default();
     let mut lib_exports = vec![quote! {
@@ -349,6 +399,8 @@ pub(crate) fn generate_rules_configuration(mode: Mode) -> Result<()> {
     biome_html_analyze::visit_registry(&mut assist_visitor);
     biome_markdown_analyze::visit_registry(&mut lint_visitor);
     biome_markdown_analyze::visit_registry(&mut assist_visitor);
+    biome_yaml_analyze::visit_registry(&mut lint_visitor);
+    biome_yaml_analyze::visit_registry(&mut assist_visitor);
 
     // let LintRulesVisitor { groups } = lint_visitor;
 
@@ -383,8 +435,10 @@ fn generate_for_groups(
     let mut group_pascal_idents = Vec::with_capacity(groups.len());
     let mut group_idents = Vec::with_capacity(groups.len());
     let mut group_strings = Vec::with_capacity(groups.len());
+    let mut group_descriptions = Vec::with_capacity(groups.len());
     let mut group_as_default_rules = Vec::with_capacity(groups.len());
     let mut group_as_disabled_rules = Vec::with_capacity(groups.len());
+    let mut group_as_explicitly_enabled_rules = Vec::with_capacity(groups.len());
     #[derive(Debug)]
     struct RuleGroup {
         group_name: &'static str,
@@ -424,9 +478,19 @@ fn generate_for_groups(
             }
         });
 
+        group_as_explicitly_enabled_rules.push(quote! {
+            if let Some(group) = self.#group_ident.as_ref() {
+                enabled_rules.extend(&group.get_enabled_rules());
+            }
+        });
+
         group_pascal_idents.push(group_pascal_ident);
         group_idents.push(group_ident.clone());
         group_strings.push(Literal::string(group_name));
+        group_descriptions.push(
+            assist_group_description(group_name)
+                .map_or_default(|description| quote! { #[doc = #description] }),
+        );
         rule_group_names.extend(rules.keys().map(|rule_name| RuleGroup {
             rule_name,
             group_name,
@@ -611,15 +675,20 @@ fn generate_for_groups(
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Actions {
-                /// It enables the assist actions recommended by Biome. `true` by default.
+                /// Enables or disables Biome's recommended assist actions across all action groups.
+                /// Defaults to `true`.
                 #[serde(skip_serializing_if = "Option::is_none")]
                 pub recommended: Option<bool>,
 
-                /// The actions preset to use.
+                /// Selects the baseline set of assist actions. `recommended` enables Biome's
+                /// recommended actions, `all` enables all actions, and `none` starts with no actions
+                /// enabled. Group presets and explicit action settings override this preset.
+                /// Defaults to `recommended`.
                 #[serde(skip_serializing_if = "Option::is_none")]
                 pub preset: Option<PresetConfig>,
 
                 #(
+                    #group_descriptions
                     #[deserializable(rename = #group_strings)]
                     #[serde(skip_serializing_if = "Option::is_none")]
                     pub #group_idents: Option<#group_pascal_idents>,
@@ -762,11 +831,17 @@ fn generate_for_groups(
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Rules {
-                /// It enables the lint rules recommended by Biome. `true` by default.
+                /// Enables or disables Biome's recommended non-nursery rules. Defaults to `true`.
+                ///
+                /// **Deprecated:** This option will be removed in the next major version. Use
+                /// `linter.rules.preset` instead, or run `biome migrate` to update the configuration.
                 #[serde(skip_serializing_if = "Option::is_none")]
                 pub recommended: Option<bool>,
 
-                /// The rule presets to use.
+                /// Selects the baseline set of lint rules. `recommended` enables Biome's recommended
+                /// non-nursery rules, `all` enables all non-nursery rules, and `none` starts with no
+                /// rules enabled. Group-level settings and explicit rule settings override this
+                /// preset. Defaults to `recommended`.
                 #[serde(skip_serializing_if = "Option::is_none")]
                 pub preset: Option<PresetConfig>,
 
@@ -833,6 +908,13 @@ fn generate_for_groups(
                     let mut disabled_rules = FxHashSet::default();
                     #( #group_as_disabled_rules )*
                     disabled_rules
+                }
+
+                /// It returns the rules enabled by configuration, excluding the ones enabled by presets
+                pub fn as_explicitly_enabled_rules(&self) -> FxHashSet<RuleFilter<'static>> {
+                    let mut enabled_rules = FxHashSet::default();
+                    #( #group_as_explicitly_enabled_rules )*
+                    enabled_rules
                 }
             }
 
@@ -1006,6 +1088,8 @@ fn generate_for_domains(
         });
     }
 
+    // `domains` only contains domains that at least one rule declares, so a
+    // valid `RuleDomain` without rules falls through to the `_` arms.
     let stream = quote! {
         use std::sync::LazyLock;
         use crate::analyzer::DomainSelector;
@@ -1017,10 +1101,7 @@ fn generate_for_domains(
             pub fn as_rule_filters(&self) -> Vec<RuleFilter<'static>> {
                 match self.0 {
                     #( #as_rule_filters_arms ),*,
-                    _ => unreachable!(
-                        "DomainFilter::as_rule_filters: domain {} not found",
-                        self.0
-                    )
+                    _ => Vec::new(),
                 }
             }
 

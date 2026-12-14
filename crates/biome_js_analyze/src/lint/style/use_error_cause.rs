@@ -2,8 +2,8 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsBindingPattern, AnyJsObjectMember, JsCatchClause, JsIdentifierBinding,
-    JsReferenceIdentifier, JsThrowStatement,
+    AnyJsBindingPattern, AnyJsExpression, AnyJsObjectMember, JsCallArgumentList, JsCatchClause,
+    JsIdentifierBinding, JsReferenceIdentifier, JsThrowStatement, global_identifier,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange};
 use biome_rule_options::use_error_cause::UseErrorCauseOptions;
@@ -187,14 +187,19 @@ impl Rule for UseErrorCause {
                     };
                     let args = arguments.args();
 
-                    if args.len() < 2 {
-                        return Some(State::WithoutCause(throw_statement.range()));
-                    }
-
-                    let Some(Ok(second_arg_expr)) = args.iter().nth(1) else {
+                    let Some(options_position) = new_expression
+                        .callee()
+                        .ok()
+                        .and_then(|callee| builtin_error_options_position(callee, model))
+                        .or_else(|| custom_error_options_position(&args))
+                    else {
                         return Some(State::WithoutCause(throw_statement.range()));
                     };
-                    let Some(expr) = second_arg_expr.as_any_js_expression() else {
+
+                    let Some(Ok(options_arg)) = args.iter().nth(options_position) else {
+                        return Some(State::WithoutCause(throw_statement.range()));
+                    };
+                    let Some(expr) = options_arg.as_any_js_expression() else {
                         return Some(State::WithoutCause(throw_statement.range()));
                     };
                     let Some(obj_expr) = expr.as_js_object_expression() else {
@@ -278,15 +283,25 @@ impl Rule for UseErrorCause {
 
     fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
         match state {
-            State::WithoutCause(range) => Some(RuleDiagnostic::new(
-                rule_category!(),
-                range,
-                markup! {
-                    "The original error is not being passed to the new `Error` object.\
-                    Include the original error in the `cause` property to preserve it."
-                },
-            )),
-            State::ShadowedCause { cause_range, catch_binding_range } => Some(
+            State::WithoutCause(range) => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    range,
+                    markup! {
+                        "The original error is not passed to the new `Error` object."
+                    },
+                )
+                .note(markup! {
+                    "Without the original error as its `cause`, the stack trace and context of the first failure are lost. This makes the failure harder to trace."
+                })
+                .note(markup! {
+                    "Pass the original error in the `cause` option, for example `new Error(\"message\", { cause: error })`."
+                }),
+            ),
+            State::ShadowedCause {
+                cause_range,
+                catch_binding_range,
+            } => Some(
                 RuleDiagnostic::new(
                     rule_category!(),
                     cause_range,
@@ -297,26 +312,44 @@ impl Rule for UseErrorCause {
                 .detail(
                     catch_binding_range,
                     "The original error is declared here.",
-                ),
+                )
+                .note(markup! {
+                    "The `cause` refers to a different value than the caught error, so the original error is still lost."
+                })
+                .note(markup! {
+                    "Rename the variable that shadows the caught error, or pass the caught error as the `cause`."
+                }),
             ),
-            State::NoErrorBinding(range) => Some(RuleDiagnostic::new(
-                rule_category!(),
-                range,
-                markup! {
-                    "The original error is being discarded because the `catch` clause doesn't have a parameter.\
-                    Specify an error object in the `catch` clause to access the original error."
-                },
-            )),
-            State::DestructuringBinding(range) => Some(RuleDiagnostic::new(
-                rule_category!(),
-                range,
-                markup! {
-                    "Destructuring the error in a `catch` clause is not recommended, \
-                    as it can lead to losing important information from the error object, \
-                    such as the stack trace.\
-                    Use a single variable to catch the error, and then access its properties."
-                },
-            )),
+            State::NoErrorBinding(range) => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    range,
+                    markup! {
+                        "The original error is discarded because the `catch` clause has no parameter."
+                    },
+                )
+                .note(markup! {
+                    "Without a parameter, the code cannot access the original error, so its details are lost."
+                })
+                .note(markup! {
+                    "Add a parameter to the `catch` clause and pass it as the `cause` of the new error."
+                }),
+            ),
+            State::DestructuringBinding(range) => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    range,
+                    markup! {
+                        "The error is destructured in the `catch` clause."
+                    },
+                )
+                .note(markup! {
+                    "Destructuring can lose information from the error object, such as the stack trace. The original error also cannot be passed as the `cause`."
+                })
+                .note(markup! {
+                    "Catch the error in a single variable, read its properties from that variable, and pass the variable as the `cause`."
+                }),
+            ),
         }
     }
 }
@@ -325,6 +358,43 @@ enum CauseValueCheckResult {
     Correct,
     Shadowed,
     Incorrect,
+}
+
+/// Returns the index of the options argument when `callee` is a global built-in error
+/// constructor, such as `Error` or `globalThis.AggregateError`.
+fn builtin_error_options_position(
+    callee: AnyJsExpression,
+    model: &SemanticModel,
+) -> Option<usize> {
+    let (reference, name) = callee
+        .omit_parentheses()
+        .as_any_global_identifier_expression()
+        .and_then(|expr| global_identifier(&expr))?;
+    if model.binding(&reference).is_some() {
+        return None;
+    }
+    match name.text() {
+        "Error" | "EvalError" | "RangeError" | "ReferenceError" | "SyntaxError" | "TypeError"
+        | "URIError" => Some(1),
+        "AggregateError" => Some(2),
+        _ => None,
+    }
+}
+
+/// Returns the index of the options argument of a constructor with an unknown signature: the
+/// second argument when it is an object literal, otherwise the last argument. Returns `None`
+/// when there are fewer than two arguments.
+fn custom_error_options_position(args: &JsCallArgumentList) -> Option<usize> {
+    if args.len() < 2 {
+        return None;
+    }
+    let second_is_object = args.iter().nth(1).is_some_and(|arg| {
+        arg.is_ok_and(|arg| {
+            arg.as_any_js_expression()
+                .is_some_and(|expr| expr.as_js_object_expression().is_some())
+        })
+    });
+    Some(if second_is_object { 1 } else { args.len() - 1 })
 }
 
 fn is_cause_value_correct_error(

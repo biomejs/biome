@@ -601,8 +601,28 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::JsSuperExpression::new_unchecked(node) };
                     $body
                 }
+                $crate::JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT => {
+                    let $pattern = unsafe { $crate::JsSvelteAwaitBindingRoot::new_unchecked(node) };
+                    $body
+                }
                 $crate::JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT => {
                     let $pattern = unsafe { $crate::JsSvelteDeclarationRoot::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT => {
+                    let $pattern = unsafe { $crate::JsSvelteEachBindingRoot::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_SVELTE_EACH_INDEX => {
+                    let $pattern = unsafe { $crate::JsSvelteEachIndex::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_SVELTE_EACH_KEY => {
+                    let $pattern = unsafe { $crate::JsSvelteEachKey::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_SVELTE_LEGACY_CONST_ROOT => {
+                    let $pattern = unsafe { $crate::JsSvelteLegacyConstRoot::new_unchecked(node) };
                     $body
                 }
                 $crate::JsSyntaxKind::JS_SVELTE_SNIPPET_ROOT => {
@@ -660,6 +680,14 @@ macro_rules! map_syntax_node {
                 }
                 $crate::JsSyntaxKind::JS_VARIABLE_STATEMENT => {
                     let $pattern = unsafe { $crate::JsVariableStatement::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_VUE_GENERIC_ROOT => {
+                    let $pattern = unsafe { $crate::JsVueGenericRoot::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JS_VUE_SLOT_PROPS_ROOT => {
+                    let $pattern = unsafe { $crate::JsVueSlotPropsRoot::new_unchecked(node) };
                     $body
                 }
                 $crate::JsSyntaxKind::JS_WHILE_STATEMENT => {
@@ -742,6 +770,10 @@ macro_rules! map_syntax_node {
                 }
                 $crate::JsSyntaxKind::JSX_SHORTHAND_ATTRIBUTE => {
                     let $pattern = unsafe { $crate::JsxShorthandAttribute::new_unchecked(node) };
+                    $body
+                }
+                $crate::JsSyntaxKind::JSX_SINGLE_TAG_ROOT => {
+                    let $pattern = unsafe { $crate::JsxSingleTagRoot::new_unchecked(node) };
                     $body
                 }
                 $crate::JsSyntaxKind::JSX_SPREAD_ATTRIBUTE => {
@@ -1502,4 +1534,3 @@ macro_rules! map_syntax_node {
         }
     };
 }
-pub(crate) use map_syntax_node;

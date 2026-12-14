@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/commands/rage.rs
 expression: content
 ---
+## Command
+
+```shell
+biome rage
+```
+
 ## `biome.json`
 
 ```json
@@ -50,6 +56,10 @@ Biome Configuration:
   Assist enabled:               true
   VCS enabled:                  false
   HTML full support enabled:    unset
+
+Files:
+  Ignore Unknown:               unset
+  Includes:                     unset
 
 Server:
   Version:                      0.0.0

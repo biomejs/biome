@@ -23,3 +23,7 @@
 <a><Image alt="description" /></a>
 <a><CustomIcon /></a>
 <a><CustomIcon></CustomIcon></a>
+
+<!-- A slot renders the content that the parent passes -->
+<a href="/docs"><slot /></a>
+<a href="/docs"><slot name="label"></slot></a>

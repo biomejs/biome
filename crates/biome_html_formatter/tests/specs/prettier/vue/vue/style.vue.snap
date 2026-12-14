@@ -61,7 +61,7 @@ info: vue/vue/style.vue
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,42 +1,48 @@
+@@ -1,20 +1,25 @@
 -<script></script>
 +<script>
 +</script>
@@ -92,17 +92,13 @@ info: vue/vue/style.vue
  }
  </style>
  
- <style lang="less">
--#foo5{ color: #f00;
-+#foo5 {
-+  color: #f00;
+@@ -23,20 +28,20 @@
  }
  </style>
  <style lang="less" scoped>
 -#foo6{
--         @color: #f00;
-+#foo6 {
-+  @color : #f00;
++#foo6{ 
+          @color: #f00;
    color: @color;
  }
  </style>
@@ -151,13 +147,12 @@ info: vue/vue/style.vue
 </style>
 
 <style lang="less">
-#foo5 {
-  color: #f00;
+#foo5{ color: #f00;
 }
 </style>
 <style lang="less" scoped>
-#foo6 {
-  @color : #f00;
+#foo6{ 
+         @color: #f00;
   color: @color;
 }
 </style>

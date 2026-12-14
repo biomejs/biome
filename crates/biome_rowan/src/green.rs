@@ -2,12 +2,14 @@ mod element;
 mod node;
 mod node_cache;
 mod token;
+mod token_walk;
 mod trivia;
 
 pub(crate) use self::{
     element::{GreenElement, GreenElementRef},
-    node::{Child, Children, GreenNode, GreenNodeData, Slot},
-    token::{GreenToken, GreenTokenData},
+    node::{Child, Children, GreenNode, GreenNodeRef, Slot},
+    token::{GreenToken, GreenTokenRef},
+    token_walk::{GreenTokens, GreenTokensForRange, GreenTokensWithComments},
     trivia::GreenTrivia,
 };
 
@@ -53,7 +55,7 @@ impl GreenElementFlags {
 }
 
 pub use self::node_cache::NodeCache;
-pub(crate) use self::node_cache::NodeCacheNodeEntryMut;
+pub(crate) use self::node_cache::{CacheChild, NodeCacheNodeEntryMut};
 
 /// RawSyntaxKind is a type tag for each token or node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -75,6 +77,7 @@ mod tests {
         f::<GreenNode>();
         f::<GreenToken>();
         f::<GreenElement>();
+        f::<CacheChild>();
     }
 
     #[test]

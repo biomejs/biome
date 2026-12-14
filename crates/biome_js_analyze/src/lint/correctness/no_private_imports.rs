@@ -4,11 +4,11 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_fs::BiomePath;
+use biome_fs::is_node_modules_path;
 use biome_js_syntax::{AnyJsImportClause, AnyJsImportLike, JsModuleSource};
 use biome_jsdoc_comment::JsdocComment;
 use biome_module_graph::{
-    JsImportPath, ModuleDb, ModuleInfo, SymbolFromModuleInfo, find_jsdoc_for_exported_symbol,
+    ModuleDb, ModuleInfo, ModuleInfoKind, SymbolFromModuleInfo, find_jsdoc_for_exported_symbol,
 };
 use biome_rowan::{AstNode, Text, TextRange};
 use biome_rule_options::no_private_imports::{NoPrivateImportsOptions, Visibility};
@@ -165,18 +165,27 @@ impl Rule for NoPrivateImports {
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let self_path = ctx.file_path();
-        let Some(module_info) = ctx.js_module_info_for_path(ctx.file_path()) else {
+        let Some(owner) = ctx.module_info_for_path(self_path) else {
+            return Vec::new();
+        };
+        let ModuleInfoKind::Js(module_info) = owner.kind(ctx.db()) else {
             return Vec::new();
         };
 
         let node = ctx.query();
-        let Some(target_path) = node
+        let Some(import_path) = node
             .is_static_import()
             .then(|| node.inner_string_text())
             .flatten()
             .and_then(|specifier| module_info.import_paths.get(specifier.text()))
-            .and_then(JsImportPath::as_path)
-            .filter(|path| !BiomePath::new(path).is_dependency())
+        else {
+            return Vec::new();
+        };
+        let resolved = import_path.resolve_js(ctx.db(), owner);
+        let Some(target_path) = resolved
+            .path()
+            .as_path()
+            .filter(|path| !is_node_modules_path(path))
         else {
             return Vec::new();
         };
@@ -208,8 +217,7 @@ impl Rule for NoPrivateImports {
     fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
         let cwd = Utf8PathBuf::from(
             std::env::current_dir()
-                .map(|cwd| cwd.to_string_lossy().to_string())
-                .unwrap_or_default(),
+                .map_or_default(|cwd| cwd.to_string_lossy().to_string()),
         );
 
         // Use the relative path if possible.

@@ -1,5 +1,5 @@
 use super::Settings;
-use crate::projects::{NestedPath, ProjectDb, ProjectInput};
+use crate::projects::{NestedPath, ProjectInput};
 use camino::Utf8Path;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -70,9 +70,9 @@ impl SettingsQuerySelection {
         self.selection.clone()
     }
 
-    pub(crate) fn selected_settings(
+    pub(crate) fn selected_settings<Db: ?Sized + salsa::Database>(
         &self,
-        db: &dyn ProjectDb,
+        db: &Db,
         project: ProjectInput,
     ) -> SettingsIdentity {
         match &self.selection {
@@ -136,6 +136,27 @@ impl SettingsQuery {
         }
     }
 
+    /// Creates a query that selects project settings without path-matched overrides.
+    pub(crate) fn new_without_overrides(
+        project: ProjectInput,
+        project_selection: SettingsSelectionKey,
+        inline_settings: Option<Settings>,
+    ) -> Self {
+        let selection = SettingsQuerySelection {
+            selection: project_selection,
+            override_indices: Box::default(),
+        };
+        let inline = inline_settings.map(|settings| InlineSettingsQuery {
+            settings: SettingsIdentity::from(Arc::new(settings)),
+            override_indices: Box::default(),
+        });
+        Self {
+            project,
+            selection,
+            inline,
+        }
+    }
+
     pub(crate) fn project(&self) -> ProjectInput {
         self.project
     }
@@ -146,6 +167,10 @@ impl SettingsQuery {
 
     pub(crate) fn inline_settings(&self) -> Option<&SettingsIdentity> {
         self.inline.as_ref().map(|inline| &inline.settings)
+    }
+
+    pub(crate) fn effective_settings<'a>(&'a self, settings: &'a Settings) -> &'a Settings {
+        self.inline_settings().map_or(settings, AsRef::as_ref)
     }
 
     pub(crate) fn override_indices(&self) -> &[usize] {

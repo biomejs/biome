@@ -13,28 +13,35 @@ mod format_inferred_type_info;
 mod format_type_info;
 pub(crate) mod generated;
 mod globals;
-mod globals_builder;
 pub(crate) mod globals_ids;
 mod inferred_type;
 pub mod interned_types;
 mod local_inference;
+mod narrowing;
 pub mod resolved;
 mod return_type_relation;
 mod stringification;
 mod type_data;
 mod type_operations;
+mod type_relation;
 mod type_store;
 mod type_transform;
 mod type_traversal;
 
 pub use globals::{
-    GlobalTypes, global_type_id_for_qualifier, global_type_id_for_value, global_types,
+    GlobalTypeInput, GlobalTypes, global_type_id_for_qualifier, global_type_id_for_value,
+    global_types,
 };
 pub use globals_ids::GlobalTypeId;
 pub use inferred_type::{
-    IgnoredPrimitiveTypes, InferredSwitchCase, InferredType, TypeTraversalError,
+    AnyTypeKind, BooleanCoercion, IgnoredPrimitiveTypes, InferredSwitchCase, InferredType,
+    ObjectSpreadMisuse, TypeTraversalError,
 };
 pub use interned_types::{RawTypeData, TypeDb};
+pub use narrowing::{
+    NarrowingPredicate, RawPrimitiveTarget, TypeofKind, falsy_values, is_narrowing_invariant,
+    is_raw_narrowing_invariant, narrow_type, raw_primitive_target,
+};
 pub use return_type_relation::{
     NarrowedTypeCandidates, ReturnTypeRelation, ReturnTypeVerdict, compare_declared_return_type,
 };

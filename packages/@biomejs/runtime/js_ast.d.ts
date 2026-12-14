@@ -1974,6 +1974,19 @@ export interface JsSuperExpression extends JsAstNode {
 	token(field: "superToken"): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
+export interface JsSvelteAwaitBindingRoot extends JsAstNode {
+	readonly kind: "JS_SVELTE_AWAIT_BINDING_ROOT";
+	readonly binding: AnyJsBindingPattern | undefined;
+	withBinding(value: AnyJsBindingPattern): JsSvelteAwaitBindingRoot;
+	readonly typeAnnotation: TsTypeAnnotation | undefined;
+	withTypeAnnotation(
+		value: TsTypeAnnotation | undefined,
+	): JsSvelteAwaitBindingRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsSvelteAwaitBindingRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
 export interface JsSvelteDeclarationRoot extends JsAstNode {
 	readonly kind: "JS_SVELTE_DECLARATION_ROOT";
 	readonly declaration: AnyJsSvelteDeclaration | undefined;
@@ -1985,12 +1998,62 @@ export interface JsSvelteDeclarationRoot extends JsAstNode {
 	token(field: "semicolonToken" | "eofToken"): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
+export interface JsSvelteEachBindingRoot extends JsAstNode {
+	readonly kind: "JS_SVELTE_EACH_BINDING_ROOT";
+	readonly context: AnyJsBindingPattern | undefined;
+	withContext(value: AnyJsBindingPattern): JsSvelteEachBindingRoot;
+	readonly typeAnnotation: TsTypeAnnotation | undefined;
+	withTypeAnnotation(
+		value: TsTypeAnnotation | undefined,
+	): JsSvelteEachBindingRoot;
+	readonly index: JsSvelteEachIndex | undefined;
+	withIndex(value: JsSvelteEachIndex | undefined): JsSvelteEachBindingRoot;
+	readonly key: JsSvelteEachKey | undefined;
+	withKey(value: JsSvelteEachKey | undefined): JsSvelteEachBindingRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsSvelteEachBindingRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsSvelteEachIndex extends JsAstNode {
+	readonly kind: "JS_SVELTE_EACH_INDEX";
+	readonly commaToken: string | undefined;
+	withCommaToken(value: JsAstToken): JsSvelteEachIndex;
+	readonly binding: AnyJsBinding | undefined;
+	withBinding(value: AnyJsBinding): JsSvelteEachIndex;
+	token(field: "commaToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsSvelteEachKey extends JsAstNode {
+	readonly kind: "JS_SVELTE_EACH_KEY";
+	readonly lParenToken: string | undefined;
+	withLParenToken(value: JsAstToken): JsSvelteEachKey;
+	readonly expression: AnyJsExpression | undefined;
+	withExpression(value: AnyJsExpression): JsSvelteEachKey;
+	readonly rParenToken: string | undefined;
+	withRParenToken(value: JsAstToken): JsSvelteEachKey;
+	token(field: "lParenToken" | "rParenToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsSvelteLegacyConstRoot extends JsAstNode {
+	readonly kind: "JS_SVELTE_LEGACY_CONST_ROOT";
+	readonly declarator: AnyJsSvelteLegacyConstDeclarator | undefined;
+	withDeclarator(
+		value: AnyJsSvelteLegacyConstDeclarator,
+	): JsSvelteLegacyConstRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsSvelteLegacyConstRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
 export interface JsSvelteSnippetRoot extends JsAstNode {
 	readonly kind: "JS_SVELTE_SNIPPET_ROOT";
 	readonly name: AnyJsBinding | undefined;
 	withName(value: AnyJsBinding): JsSvelteSnippetRoot;
-	readonly parameters: JsParameters | undefined;
-	withParameters(value: JsParameters): JsSvelteSnippetRoot;
+	readonly typeParameters: TsTypeParameters | undefined;
+	withTypeParameters(value: TsTypeParameters | undefined): JsSvelteSnippetRoot;
+	readonly parameters: AnyJsSvelteSnippetParameters | undefined;
+	withParameters(value: AnyJsSvelteSnippetParameters): JsSvelteSnippetRoot;
 	readonly eofToken: string | undefined;
 	withEofToken(value: JsAstToken): JsSvelteSnippetRoot;
 	token(field: "eofToken"): JsAstToken | undefined;
@@ -2146,6 +2209,24 @@ export interface JsVariableStatement extends JsAstNode {
 	readonly semicolonToken: string | undefined;
 	withSemicolonToken(value: JsAstToken | undefined): JsVariableStatement;
 	token(field: "semicolonToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsVueGenericRoot extends JsAstNode {
+	readonly kind: "JS_VUE_GENERIC_ROOT";
+	readonly items: AnyJsVueGenericTypeParameters | undefined;
+	withItems(value: AnyJsVueGenericTypeParameters): JsVueGenericRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsVueGenericRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsVueSlotPropsRoot extends JsAstNode {
+	readonly kind: "JS_VUE_SLOT_PROPS_ROOT";
+	readonly parameters: JsParameterList;
+	withParameters(value: JsParameterListNode): JsVueSlotPropsRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsVueSlotPropsRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
 export interface JsWhileStatement extends JsAstNode {
@@ -2369,11 +2450,20 @@ export interface JsxShorthandAttribute extends JsAstNode {
 	readonly kind: "JSX_SHORTHAND_ATTRIBUTE";
 	readonly lCurlyToken: string | undefined;
 	withLCurlyToken(value: JsAstToken): JsxShorthandAttribute;
-	readonly name: JsReferenceIdentifier | undefined;
-	withName(value: JsReferenceIdentifier): JsxShorthandAttribute;
+	readonly expression: AnyJsExpression | undefined;
+	withExpression(value: AnyJsExpression): JsxShorthandAttribute;
 	readonly rCurlyToken: string | undefined;
 	withRCurlyToken(value: JsAstToken): JsxShorthandAttribute;
 	token(field: "lCurlyToken" | "rCurlyToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
+export interface JsxSingleTagRoot extends JsAstNode {
+	readonly kind: "JSX_SINGLE_TAG_ROOT";
+	readonly tag: AnyJsxSingleTag | undefined;
+	withTag(value: AnyJsxSingleTag): JsxSingleTagRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsxSingleTagRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
 export interface JsxSpreadAttribute extends JsAstNode {
@@ -3943,9 +4033,7 @@ export type AnyJsArrayAssignmentPatternElement =
 	| JsArrayAssignmentPatternRestElement
 	| JsArrayHole;
 export type AnyJsArrayBindingPatternElement =
-	| JsArrayBindingPatternElement
-	| JsArrayBindingPatternRestElement
-	| JsArrayHole;
+	JsArrayBindingPatternElement | JsArrayBindingPatternRestElement | JsArrayHole;
 export type AnyJsArrayElement = AnyJsExpression | JsArrayHole | JsSpread;
 export type AnyJsArrowFunctionParameters = AnyJsBinding | JsParameters;
 export type AnyJsAssignment =
@@ -3959,22 +4047,14 @@ export type AnyJsAssignment =
 	| TsSatisfiesAssignment
 	| TsTypeAssertionAssignment;
 export type AnyJsAssignmentPattern =
-	| AnyJsAssignment
-	| JsArrayAssignmentPattern
-	| JsObjectAssignmentPattern;
+	AnyJsAssignment | JsArrayAssignmentPattern | JsObjectAssignmentPattern;
 export type AnyJsBinding =
-	| JsBogusBinding
-	| JsIdentifierBinding
-	| JsMetavariable;
+	JsBogusBinding | JsIdentifierBinding | JsMetavariable;
 export type AnyJsBindingPattern =
-	| AnyJsBinding
-	| JsArrayBindingPattern
-	| JsObjectBindingPattern;
+	AnyJsBinding | JsArrayBindingPattern | JsObjectBindingPattern;
 export type AnyJsCallArgument = AnyJsExpression | JsSpread;
 export type AnyJsClass =
-	| JsClassDeclaration
-	| JsClassExportDefaultDeclaration
-	| JsClassExpression;
+	JsClassDeclaration | JsClassExportDefaultDeclaration | JsClassExpression;
 export type AnyJsClassMember =
 	| JsBogusMember
 	| JsConstructorClassMember
@@ -3998,12 +4078,9 @@ export type AnyJsClassMemberName =
 	| JsMetavariable
 	| JsPrivateClassMemberName;
 export type AnyJsCombinedSpecifier =
-	| JsNamedImportSpecifiers
-	| JsNamespaceImportSpecifier;
+	JsNamedImportSpecifiers | JsNamespaceImportSpecifier;
 export type AnyJsConstructorParameter =
-	| AnyJsFormalParameter
-	| JsRestParameter
-	| TsPropertyParameter;
+	AnyJsFormalParameter | JsRestParameter | TsPropertyParameter;
 export type AnyJsDeclaration =
 	| JsClassDeclaration
 	| JsFunctionDeclaration
@@ -4050,8 +4127,7 @@ export type AnyJsExportDefaultDeclaration =
 	| TsDeclareFunctionExportDefaultDeclaration
 	| TsInterfaceDeclaration;
 export type AnyJsExportNamedSpecifier =
-	| JsExportNamedShorthandSpecifier
-	| JsExportNamedSpecifier;
+	JsExportNamedShorthandSpecifier | JsExportNamedSpecifier;
 export type AnyJsExpression =
 	| AnyJsLiteralExpression
 	| JsArrayExpression
@@ -4092,13 +4168,10 @@ export type AnyJsExpression =
 	| TsSatisfiesExpression
 	| TsTypeAssertionExpression;
 export type AnyJsForInOrOfInitializer =
-	| AnyJsAssignmentPattern
-	| JsForVariableDeclaration;
+	AnyJsAssignmentPattern | JsForVariableDeclaration;
 export type AnyJsForInitializer = AnyJsExpression | JsVariableDeclaration;
 export type AnyJsFormalParameter =
-	| JsBogusParameter
-	| JsFormalParameter
-	| JsMetavariable;
+	JsBogusParameter | JsFormalParameter | JsMetavariable;
 export type AnyJsFunction =
 	| JsArrowFunctionExpression
 	| JsFunctionDeclaration
@@ -4106,8 +4179,7 @@ export type AnyJsFunction =
 	| JsFunctionExpression;
 export type AnyJsFunctionBody = AnyJsExpression | JsFunctionBody;
 export type AnyJsImportAssertionEntry =
-	| JsBogusImportAssertionEntry
-	| JsImportAssertionEntry;
+	JsBogusImportAssertionEntry | JsImportAssertionEntry;
 export type AnyJsImportClause =
 	| JsImportBareClause
 	| JsImportCombinedClause
@@ -4124,10 +4196,7 @@ export type AnyJsLiteralExpression =
 	| JsRegexLiteralExpression
 	| JsStringLiteralExpression;
 export type AnyJsMethodModifier =
-	| JsDecorator
-	| JsStaticModifier
-	| TsAccessibilityModifier
-	| TsOverrideModifier;
+	JsDecorator | JsStaticModifier | TsAccessibilityModifier | TsOverrideModifier;
 export type AnyJsModuleItem = AnyJsStatement | JsExport | JsImport;
 export type AnyJsModuleSource = JsMetavariable | JsModuleSource;
 export type AnyJsName = JsMetavariable | JsName | JsPrivateName;
@@ -4156,13 +4225,9 @@ export type AnyJsObjectMember =
 	| JsShorthandPropertyObjectMember
 	| JsSpread;
 export type AnyJsObjectMemberName =
-	| JsComputedMemberName
-	| JsLiteralMemberName
-	| JsMetavariable;
+	JsComputedMemberName | JsLiteralMemberName | JsMetavariable;
 export type AnyJsParameter =
-	| AnyJsFormalParameter
-	| JsRestParameter
-	| TsThisParameter;
+	AnyJsFormalParameter | JsRestParameter | TsThisParameter;
 export type AnyJsPropertyModifier =
 	| JsAccessorModifier
 	| JsDecorator
@@ -4175,8 +4240,14 @@ export type AnyJsRoot =
 	| JsExpressionTemplateRoot
 	| JsModule
 	| JsScript
+	| JsSvelteAwaitBindingRoot
 	| JsSvelteDeclarationRoot
+	| JsSvelteEachBindingRoot
+	| JsSvelteLegacyConstRoot
 	| JsSvelteSnippetRoot
+	| JsVueGenericRoot
+	| JsVueSlotPropsRoot
+	| JsxSingleTagRoot
 	| TsDeclarationModule;
 export type AnyJsStatement =
 	| JsBlockStatement
@@ -4213,21 +4284,17 @@ export type AnyJsStatement =
 	| TsModuleDeclaration
 	| TsTypeAliasDeclaration;
 export type AnyJsSvelteDeclaration =
-	| JsBogusVariableDeclaration
-	| JsVariableDeclaration;
+	JsBogusVariableDeclaration | JsVariableDeclaration;
+export type AnyJsSvelteLegacyConstDeclarator = JsBogus | JsVariableDeclarator;
+export type AnyJsSvelteSnippetParameters = JsBogus | JsParameters;
 export type AnyJsSwitchClause = JsCaseClause | JsDefaultClause;
 export type AnyJsTemplateElement = JsTemplateChunkElement | JsTemplateElement;
+export type AnyJsVueGenericTypeParameters = JsBogus | TsTypeParameterList;
 export type AnyJsxAttribute =
-	| JsMetavariable
-	| JsxAttribute
-	| JsxShorthandAttribute
-	| JsxSpreadAttribute;
+	JsMetavariable | JsxAttribute | JsxShorthandAttribute | JsxSpreadAttribute;
 export type AnyJsxAttributeName = JsxName | JsxNamespaceName;
 export type AnyJsxAttributeValue =
-	| AnyJsxTag
-	| JsTemplateExpression
-	| JsxExpressionAttributeValue
-	| JsxString;
+	AnyJsxTag | JsTemplateExpression | JsxExpressionAttributeValue | JsxString;
 export type AnyJsxChild =
 	| JsMetavariable
 	| JsxElement
@@ -4244,20 +4311,20 @@ export type AnyJsxElementName =
 	| JsxReferenceIdentifier;
 export type AnyJsxName = JsxName | JsxNamespaceName;
 export type AnyJsxObjectName =
-	| JsxMemberName
-	| JsxNamespaceName
-	| JsxReferenceIdentifier;
-export type AnyJsxTag =
-	| AstroImplicitFragment
-	| JsxElement
-	| JsxFragment
+	JsxMemberName | JsxNamespaceName | JsxReferenceIdentifier;
+export type AnyJsxSingleTag =
+	| JsBogus
+	| JsxClosingElement
+	| JsxClosingFragment
+	| JsxOpeningElement
+	| JsxOpeningFragment
 	| JsxSelfClosingElement;
+export type AnyJsxTag =
+	AstroImplicitFragment | JsxElement | JsxFragment | JsxSelfClosingElement;
 export type AnyTsEnumMemberName =
-	| JsComputedMemberName
-	| TsLiteralEnumMemberName;
+	JsComputedMemberName | TsLiteralEnumMemberName;
 export type AnyTsExternalModuleDeclarationBody =
-	| TsEmptyExternalModuleDeclarationBody
-	| TsModuleBlock;
+	TsEmptyExternalModuleDeclarationBody | TsModuleBlock;
 export type AnyTsIdentifierBinding = JsMetavariable | TsIdentifierBinding;
 export type AnyTsIndexSignatureModifier = JsStaticModifier | TsReadonlyModifier;
 export type AnyTsMethodSignatureModifier =
@@ -4274,12 +4341,9 @@ export type AnyTsPropertyAnnotation =
 	| TsOptionalPropertyAnnotation
 	| TsTypeAnnotation;
 export type AnyTsPropertyParameterModifier =
-	| TsAccessibilityModifier
-	| TsOverrideModifier
-	| TsReadonlyModifier;
+	TsAccessibilityModifier | TsOverrideModifier | TsReadonlyModifier;
 export type AnyTsPropertySignatureAnnotation =
-	| TsOptionalPropertyAnnotation
-	| TsTypeAnnotation;
+	TsOptionalPropertyAnnotation | TsTypeAnnotation;
 export type AnyTsPropertySignatureModifier =
 	| JsAccessorModifier
 	| JsDecorator
@@ -4290,9 +4354,7 @@ export type AnyTsPropertySignatureModifier =
 	| TsOverrideModifier
 	| TsReadonlyModifier;
 export type AnyTsReturnType =
-	| AnyTsType
-	| TsAssertsReturnType
-	| TsPredicateReturnType;
+	AnyTsType | TsAssertsReturnType | TsPredicateReturnType;
 export type AnyTsTemplateElement = TsTemplateChunkElement | TsTemplateElement;
 export type AnyTsTupleTypeElement =
 	| AnyTsType
@@ -4347,15 +4409,11 @@ export type AnyTsTypeMember =
 	| TsPropertySignatureTypeMember
 	| TsSetterSignatureTypeMember;
 export type AnyTsTypeParameterModifier =
-	| TsConstModifier
-	| TsInModifier
-	| TsOutModifier;
+	TsConstModifier | TsInModifier | TsOutModifier;
 export type AnyTsTypePredicateParameterName =
-	| JsReferenceIdentifier
-	| TsThisType;
+	JsReferenceIdentifier | TsThisType;
 export type AnyTsVariableAnnotation =
-	| TsDefiniteVariableAnnotation
-	| TsTypeAnnotation;
+	TsDefiniteVariableAnnotation | TsTypeAnnotation;
 export interface JsNodeByKind {
 	readonly ASTRO_IMPLICIT_FRAGMENT: AstroImplicitFragment;
 	readonly JS_ACCESSOR_MODIFIER: JsAccessorModifier;
@@ -4495,7 +4553,12 @@ export interface JsNodeByKind {
 	readonly JS_STATIC_MODIFIER: JsStaticModifier;
 	readonly JS_STRING_LITERAL_EXPRESSION: JsStringLiteralExpression;
 	readonly JS_SUPER_EXPRESSION: JsSuperExpression;
+	readonly JS_SVELTE_AWAIT_BINDING_ROOT: JsSvelteAwaitBindingRoot;
 	readonly JS_SVELTE_DECLARATION_ROOT: JsSvelteDeclarationRoot;
+	readonly JS_SVELTE_EACH_BINDING_ROOT: JsSvelteEachBindingRoot;
+	readonly JS_SVELTE_EACH_INDEX: JsSvelteEachIndex;
+	readonly JS_SVELTE_EACH_KEY: JsSvelteEachKey;
+	readonly JS_SVELTE_LEGACY_CONST_ROOT: JsSvelteLegacyConstRoot;
 	readonly JS_SVELTE_SNIPPET_ROOT: JsSvelteSnippetRoot;
 	readonly JS_SWITCH_STATEMENT: JsSwitchStatement;
 	readonly JS_TEMPLATE_CHUNK_ELEMENT: JsTemplateChunkElement;
@@ -4510,6 +4573,8 @@ export interface JsNodeByKind {
 	readonly JS_VARIABLE_DECLARATION_CLAUSE: JsVariableDeclarationClause;
 	readonly JS_VARIABLE_DECLARATOR: JsVariableDeclarator;
 	readonly JS_VARIABLE_STATEMENT: JsVariableStatement;
+	readonly JS_VUE_GENERIC_ROOT: JsVueGenericRoot;
+	readonly JS_VUE_SLOT_PROPS_ROOT: JsVueSlotPropsRoot;
 	readonly JS_WHILE_STATEMENT: JsWhileStatement;
 	readonly JS_WITH_STATEMENT: JsWithStatement;
 	readonly JS_YIELD_ARGUMENT: JsYieldArgument;
@@ -4530,6 +4595,7 @@ export interface JsNodeByKind {
 	readonly JSX_REFERENCE_IDENTIFIER: JsxReferenceIdentifier;
 	readonly JSX_SELF_CLOSING_ELEMENT: JsxSelfClosingElement;
 	readonly JSX_SHORTHAND_ATTRIBUTE: JsxShorthandAttribute;
+	readonly JSX_SINGLE_TAG_ROOT: JsxSingleTagRoot;
 	readonly JSX_SPREAD_ATTRIBUTE: JsxSpreadAttribute;
 	readonly JSX_SPREAD_CHILD: JsxSpreadChild;
 	readonly JSX_STRING: JsxString;

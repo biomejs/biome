@@ -10,7 +10,7 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::{
-    AnyHtmlAttribute, AnyVueDirective, HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
+    HtmlString, HtmlSyntaxKind, HtmlSyntaxToken, T,
     element_ext::AnyHtmlTagElement,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TextRange};
@@ -76,8 +76,8 @@ impl Rule for NoInvalidFileInputAccept {
 
         let type_attribute = element.find_attribute_by_name("type")?;
         let accept_attribute = element.find_attribute_by_name("accept")?;
-        if has_trailing_dynamic_spread(element, &type_attribute)
-            || has_trailing_dynamic_spread(element, &accept_attribute)
+        if element.has_trailing_dynamic_spread(&type_attribute)
+            || element.has_trailing_dynamic_spread(&accept_attribute)
         {
             return None;
         }
@@ -119,7 +119,13 @@ impl Rule for NoInvalidFileInputAccept {
                 rule_category!(),
                 state.range,
                 markup! { "The file input "<Emphasis>"accept"</Emphasis>" attribute has no value." },
-            ),
+            )
+            .note(markup! {
+                "An empty "<Emphasis>"accept"</Emphasis>" attribute does not limit the files that the user can select."
+            })
+            .note(markup! {
+                "Add comma-separated filename extensions, such as "<Emphasis>".png"</Emphasis>", or valid MIME types, such as "<Emphasis>"image/png"</Emphasis>", or remove the attribute."
+            }),
             Problem::Invalid(error) => {
                 RuleDiagnostic::new(
                     rule_category!(),
@@ -127,6 +133,9 @@ impl Rule for NoInvalidFileInputAccept {
                     markup! { "The file input "<Emphasis>"accept"</Emphasis>" value is invalid." },
                 )
                 .note(error.explanation())
+                .note(markup! {
+                    "Replace the value with comma-separated filename extensions, such as "<Emphasis>".png"</Emphasis>", or valid MIME types, such as "<Emphasis>"image/png"</Emphasis>"."
+                })
             }
             Problem::NeedsNormalization(string) => {
                 let value = string.inner_string_text().ok()?;
@@ -181,28 +190,6 @@ impl Rule for NoInvalidFileInputAccept {
             mutation,
         ))
     }
-}
-
-fn has_trailing_dynamic_spread(
-    element: &AnyHtmlTagElement,
-    current_attribute: &AnyHtmlAttribute,
-) -> bool {
-    element.attributes().into_iter().any(|attribute| {
-        if attribute.range().start() < current_attribute.range().end() {
-            return false;
-        }
-        let has_static_name = attribute.name().is_some();
-        match attribute {
-            AnyHtmlAttribute::HtmlSpreadAttribute(_) => true,
-            AnyHtmlAttribute::AnyVueDirective(
-                AnyVueDirective::VueVBindShorthandDirective(_),
-            ) => !has_static_name,
-            AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
-                directive.is_binding() && !has_static_name
-            }
-            _ => false,
-        }
-    })
 }
 
 fn has_single_attribute(element: &AnyHtmlTagElement, name: &str) -> bool {

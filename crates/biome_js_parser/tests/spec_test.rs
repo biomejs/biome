@@ -6,12 +6,17 @@ use biome_diagnostics::DiagnosticExt;
 use biome_diagnostics::display::PrintDiagnostic;
 use biome_diagnostics::{print_diagnostic_to_string, termcolor};
 use biome_fs::BiomePath;
-use biome_js_parser::{JsParserOptions, parse};
+use biome_js_parser::{JsParserOptions, parse, parse_with_metavariables};
 use biome_languages::JsFileSource;
-use biome_languages::javascript::{JsEmbeddingKind, SvelteEmbeddingKind, SvelteFileKind};
+use biome_languages::javascript::{
+    JsEmbeddingKind, MdxEmbeddingKind, SvelteEmbeddingKind, SvelteFileKind,
+};
 use biome_rowan::SyntaxKind;
 use biome_service::settings::Settings;
-use biome_test_utils::{has_bogus_nodes_or_empty_slots, validate_eof_token};
+use biome_test_utils::{
+    grit_metavariable_ranges, has_bogus_nodes_or_empty_slots,
+    validate_borrowed_tokens_with_comments, validate_eof_token, validate_text_trimmed_ranges,
+};
 use camino::Utf8Path;
 use std::fmt::Write;
 use std::fs;
@@ -67,10 +72,6 @@ pub fn run(test_case: &str, _snapshot_name: &str, test_directory: &str, outcome_
             options = options.with_parse_class_parameter_decorators();
         }
 
-        if settings.grit_metavariables.unwrap_or_default().into() {
-            options = options.with_metavariables();
-        }
-
         if !diagnostics.is_empty() {
             for diagnostic in diagnostics {
                 println!("{:?}", print_diagnostic_to_string(&diagnostic));
@@ -87,21 +88,89 @@ pub fn run(test_case: &str, _snapshot_name: &str, test_directory: &str, outcome_
     if file_name.contains(".inline_expr.") {
         // Use Svelte embedding kind for testing (any embedding kind would work)
         file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
             is_class_attribute: false,
             file_kind: SvelteFileKind::Component,
             embedding_kind: SvelteEmbeddingKind::Expression,
         });
+    } else if file_name.contains(".svelte_const.") {
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::LegacyConst,
+        });
+    } else if file_name.contains(".svelte_snippet.") {
+        // Fixture text is the signature of a Svelte `{#snippet}` block.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::SnippetSignature,
+        });
+    } else if file_name.contains(".svelte_each_binding.") {
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::EachBinding,
+        });
+    } else if file_name.contains(".svelte_await_binding.") {
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
+            is_class_attribute: false,
+            file_kind: SvelteFileKind::Component,
+            embedding_kind: SvelteEmbeddingKind::AwaitBinding,
+        });
     } else if file_name.contains(".svelte_declaration.") {
         file_source = file_source.with_embedding_kind(JsEmbeddingKind::Svelte {
+            is_module_script: false,
             is_class_attribute: false,
             file_kind: SvelteFileKind::Component,
             embedding_kind: SvelteEmbeddingKind::Declaration,
+        });
+    } else if file_name.contains(".vue_slot_props.") {
+        // Fixture text is the value of a Vue `v-slot` directive.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Vue {
+            is_class_attribute: false,
+            setup: false,
+            is_source: false,
+            event_handler: false,
+            allow_statements: false,
+            slot_props: true,
+            generics_list: false,
+        });
+    } else if file_name.contains(".vue_generics_list.") {
+        // Fixture text is the value of the `generic` attribute of a Vue `<script setup>`.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Vue {
+            is_class_attribute: false,
+            setup: false,
+            is_source: false,
+            event_handler: false,
+            allow_statements: false,
+            slot_props: false,
+            generics_list: true,
         });
     } else if file_name.contains(".astro_expr.") {
         // Fixture text is the brace-less body of an Astro `{...}` expression.
         file_source = file_source.with_embedding_kind(JsEmbeddingKind::Astro {
             frontmatter: false,
             is_class_attribute: false,
+        });
+    } else if file_name.contains(".mdx_esm.") {
+        // Fixture text is an MDX ESM block: top-level imports and exports.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Mdx {
+            kind: MdxEmbeddingKind::Esm,
+        });
+    } else if file_name.contains(".mdx_expr.") {
+        // Fixture text is the brace-less body of an MDX `{...}` expression.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Mdx {
+            kind: MdxEmbeddingKind::Expression,
+        });
+    } else if file_name.contains(".mdx_tag.") {
+        // Fixture text is a single JSX tag of an MDX document.
+        file_source = file_source.with_embedding_kind(JsEmbeddingKind::Mdx {
+            kind: MdxEmbeddingKind::Tag,
         });
     } else if file_name.contains(".astro_frontmatter.") {
         // Fixture text is the TypeScript between the `---` fences of an Astro file.
@@ -112,8 +181,15 @@ pub fn run(test_case: &str, _snapshot_name: &str, test_directory: &str, outcome_
     }
 
     let extension = file_source.file_extension();
-    let parsed = parse(&content, file_source, options);
+    let metavariables = if test_case.contains("grit_metavariable") {
+        grit_metavariable_ranges(&content)
+    } else {
+        Vec::new()
+    };
+    let parsed = parse_with_metavariables(&content, file_source, options, &metavariables);
     validate_eof_token(parsed.syntax());
+    validate_text_trimmed_ranges(&parsed.syntax());
+    validate_borrowed_tokens_with_comments(&parsed.syntax());
 
     let formatted_ast = format!("{:#?}", parsed.tree());
 

@@ -1,4 +1,4 @@
-use crate::{JsRuleAction, services::aria::Aria};
+use crate::{JsRuleAction, a11y::TabindexSpelling, services::aria::Aria};
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -51,7 +51,11 @@ declare_lint_rule! {
         version: "1.4.0",
         name: "noAriaHiddenOnFocusable",
         language: "jsx",
-        sources: &[RuleSource::EslintJsxA11y("no-aria-hidden-on-focusable").same(), RuleSource::HtmlEslint("no-aria-hidden-on-focusable").inspired()],
+        sources: &[
+            RuleSource::EslintJsxA11y("no-aria-hidden-on-focusable").same(),
+            RuleSource::HtmlEslint("no-aria-hidden-on-focusable").inspired(),
+            RuleSource::EslintAstro("jsx-a11y/no-aria-hidden-on-focusable").same(),
+        ],
         recommended: true,
         severity: Severity::Error,
         fix_kind: FixKind::Unsafe,
@@ -75,7 +79,7 @@ impl Rule for NoAriaHiddenOnFocusable {
                 return None;
             }
 
-            if let Some(tabindex_attr) = node.find_attribute_by_name("tabIndex") {
+            if let Some(tabindex_attr) = TabindexSpelling::from_context(ctx).find_attribute(node) {
                 let tabindex_val = tabindex_attr.initializer()?.value().ok()?;
 
                 match tabindex_val {

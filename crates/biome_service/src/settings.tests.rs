@@ -3,11 +3,16 @@ use crate::settings::{
     LanguageSettings, ModuleGraphResolutionKind, ServiceLanguage, Settings, VcsIgnoredPatterns,
     to_json_language_settings,
 };
+use crate::workspace::IgnoreKind;
 use biome_analyze::RuleFilter;
 use biome_configuration::analyzer::{GroupPlainConfiguration, SeverityOrGroup, Style};
 use biome_configuration::html::{HtmlConfiguration, HtmlParserConfiguration};
 use biome_configuration::javascript::{JsResolverConfiguration, JsxRuntime};
 use biome_configuration::json::{JsonAssistConfiguration, JsonLinterConfiguration};
+#[cfg(feature = "lang_md")]
+use biome_configuration::markdown::{
+    MarkdownConfiguration, MarkdownFormatterConfiguration, MarkdownLinterConfiguration,
+};
 use biome_configuration::max_size::MaxSize;
 use biome_configuration::{
     Configuration, FormatterConfiguration, JsConfiguration, JsonConfiguration, LinterConfiguration,
@@ -20,6 +25,8 @@ use biome_html_syntax::HtmlLanguage;
 use biome_js_syntax::JsLanguage;
 use biome_languages::DocumentFileSource;
 use biome_languages::HtmlFileSource;
+#[cfg(feature = "lang_md")]
+use biome_markdown_syntax::MarkdownLanguage;
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashSet;
 use std::num::NonZeroU64;
@@ -99,6 +106,8 @@ fn vue_template_expressions_get_instance_properties() {
         is_source: false,
         event_handler: false,
         allow_statements: false,
+        slot_props: false,
+        generics_list: false,
     });
     let options =
         settings.analyzer_options::<JsLanguage>(&[], &DocumentFileSource::from(template_source));
@@ -120,6 +129,8 @@ fn vue_event_handlers_get_dollar_event() {
             is_source: false,
             event_handler: true,
             allow_statements: false,
+            slot_props: false,
+            generics_list: false,
         });
     let options = settings
         .analyzer_options::<JsLanguage>(&[], &DocumentFileSource::from(event_handler_source));
@@ -238,6 +249,32 @@ fn merge_override_files_max_size_rule() {
 }
 
 #[test]
+fn matching_override_indices_preserve_declaration_order() {
+    let patterns = ["**/*.js", "**/*.test.js", "**/*.css"].map(|pattern| OverridePattern {
+        includes: Some(OverrideGlobs::Globs(Box::new([
+            biome_glob::NormalizedGlob::from_str(pattern).unwrap(),
+        ]))),
+        ..OverridePattern::default()
+    });
+    let configuration = Configuration {
+        overrides: Some(Overrides(patterns.into())),
+        ..Configuration::default()
+    };
+    let mut settings = Settings::default();
+    settings
+        .merge_with_configuration(configuration, None, vec![])
+        .expect("valid configuration");
+
+    assert_eq!(
+        settings
+            .override_settings
+            .matching_indices(Utf8Path::new("src/file.test.js"))
+            .collect::<Vec<_>>(),
+        [0, 1]
+    );
+}
+
+#[test]
 fn json_to_settings_includes_linter_and_assist() {
     let config = JsonConfiguration {
         linter: Some(JsonLinterConfiguration {
@@ -253,6 +290,115 @@ fn json_to_settings_includes_linter_and_assist() {
 
     assert_eq!(settings.linter.enabled, Some(true.into()));
     assert_eq!(settings.assist.enabled, Some(true.into()));
+}
+
+#[cfg(feature = "lang_md")]
+#[test]
+fn markdown_linter_override_respects_matching_and_language_precedence() {
+    for enabled in [true, false] {
+        for global_enabled in [None, Some(!enabled)] {
+            let configuration = Configuration {
+                markdown: Some(MarkdownConfiguration {
+                    linter: Some(MarkdownLinterConfiguration {
+                        enabled: Some((!enabled).into()),
+                    }),
+                    ..Default::default()
+                }),
+                overrides: Some(Overrides(vec![OverridePattern {
+                    includes: Some(OverrideGlobs::Globs(Box::new([
+                        biome_glob::NormalizedGlob::from_str("special/**").unwrap(),
+                    ]))),
+                    linter: global_enabled.map(|enabled| OverrideLinterConfiguration {
+                        enabled: Some(enabled.into()),
+                        ..Default::default()
+                    }),
+                    markdown: Some(MarkdownConfiguration {
+                        linter: Some(MarkdownLinterConfiguration {
+                            enabled: Some(enabled.into()),
+                        }),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }])),
+                ..Default::default()
+            };
+            let mut settings = Settings::default();
+            settings
+                .merge_with_configuration(configuration, None, vec![])
+                .expect("valid configuration");
+
+            assert_eq!(
+                settings.override_settings.patterns[0]
+                    .languages
+                    .markdown
+                    .linter
+                    .enabled,
+                Some(enabled.into())
+            );
+            assert_eq!(
+                MarkdownLanguage::linter_enabled_for_file_path(
+                    &settings,
+                    Utf8Path::new("special/file.md"),
+                ),
+                enabled,
+                "Markdown {enabled} must take precedence over global {global_enabled:?}"
+            );
+            assert_eq!(
+                MarkdownLanguage::linter_enabled_for_file_path(&settings, Utf8Path::new("file.md")),
+                !enabled
+            );
+        }
+    }
+}
+
+#[cfg(feature = "lang_md")]
+#[test]
+fn markdown_linter_override_omission_preserves_earlier_setting() {
+    for enabled in [true, false] {
+        let overrides = [
+            Some(MarkdownLinterConfiguration {
+                enabled: Some(enabled.into()),
+            }),
+            None,
+            Some(MarkdownLinterConfiguration::default()),
+        ]
+        .map(|linter| OverridePattern {
+            includes: Some(OverrideGlobs::Globs(Box::new([
+                biome_glob::NormalizedGlob::from_str("special/**").unwrap(),
+            ]))),
+            markdown: Some(MarkdownConfiguration {
+                formatter: Some(MarkdownFormatterConfiguration::default()),
+                linter,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let configuration = Configuration {
+            markdown: Some(MarkdownConfiguration {
+                linter: Some(MarkdownLinterConfiguration {
+                    enabled: Some((!enabled).into()),
+                }),
+                ..Default::default()
+            }),
+            overrides: Some(Overrides(overrides.into())),
+            ..Default::default()
+        };
+        let mut settings = Settings::default();
+        settings
+            .merge_with_configuration(configuration, None, vec![])
+            .expect("valid configuration");
+
+        for pattern in &settings.override_settings.patterns[1..] {
+            assert_eq!(pattern.languages.markdown.linter.enabled, None);
+        }
+        assert_eq!(
+            MarkdownLanguage::linter_enabled_for_file_path(
+                &settings,
+                Utf8Path::new("special/file.md"),
+            ),
+            enabled
+        );
+    }
 }
 
 #[test]
@@ -378,6 +524,19 @@ fn test_module_graph_resolution_kind_from_scan_kind() {
     );
 
     assert_eq!(
+        ModuleGraphResolutionKind::from(&ScanKind::ReferencedFiles),
+        ModuleGraphResolutionKind::None
+    );
+
+    assert_eq!(
+        ModuleGraphResolutionKind::from(&ScanKind::TargetedReferencedFiles {
+            target_paths: vec![],
+            descend_from_targets: false,
+        }),
+        ModuleGraphResolutionKind::None
+    );
+
+    assert_eq!(
         ModuleGraphResolutionKind::from(&ScanKind::Project),
         ModuleGraphResolutionKind::Modules
     );
@@ -418,17 +577,137 @@ fn test_project_scan_disables_module_graph_type_inference() {
 
 #[test]
 fn vcs_ignore_whitelist_patterns_apply_to_child_paths() {
+    let root = BiomePath::new("repo");
     let ignored_patterns = VcsIgnoredPatterns::Git {
         root: VcsIgnoredPatterns::git_ignore(
-            Utf8Path::new("repo"),
+            &root,
             &["/*", "!/src", "!/biome.jsonc", "!/.gitignore"],
         )
         .unwrap(),
         nested: vec![],
     };
 
-    assert!(!ignored_patterns.is_ignored(Utf8Path::new("repo/src/file.js"), false, None));
-    assert!(ignored_patterns.is_ignored(Utf8Path::new("repo/tests/file.js"), false, None));
+    assert!(!ignored_patterns.is_ignored(
+        &BiomePath::new("repo/src/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("repo/tests/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+}
+
+#[test]
+fn nested_vcs_ignore_patterns_override_parent_patterns() {
+    let root = BiomePath::new("repo");
+    let mut ignored_patterns = VcsIgnoredPatterns::Git {
+        root: VcsIgnoredPatterns::git_ignore(&root, &["*.js"]).unwrap(),
+        nested: vec![],
+    };
+    ignored_patterns.insert_git_match(
+        VcsIgnoredPatterns::git_ignore(&BiomePath::new("repo/src/generated"), &["keep.js"])
+            .unwrap(),
+    );
+    ignored_patterns.insert_git_match(
+        VcsIgnoredPatterns::git_ignore(&BiomePath::new("repo/src"), &["!keep.js", "dist/"])
+            .unwrap(),
+    );
+
+    assert!(!ignored_patterns.is_ignored(
+        &BiomePath::new("repo/src/keep.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("repo/src/generated/keep.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("repo/src/dist/file.css"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("repo/other.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+}
+
+#[test]
+fn nested_vcs_whitelist_cannot_reinclude_file_below_ignored_parent() {
+    let root = BiomePath::new("repo");
+    let mut ignored_patterns = VcsIgnoredPatterns::Git {
+        root: VcsIgnoredPatterns::git_ignore(&root, &["ignored/"]).unwrap(),
+        nested: vec![],
+    };
+    ignored_patterns.insert_git_match(
+        VcsIgnoredPatterns::git_ignore(&BiomePath::new("repo/ignored"), &["!file.js"]).unwrap(),
+    );
+
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("repo/ignored/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+}
+
+#[test]
+fn nested_vcs_directory_whitelist_does_not_reinclude_files_matched_by_parent_rules() {
+    let mut ignored_patterns = VcsIgnoredPatterns::Git {
+        root: VcsIgnoredPatterns::git_ignore(&BiomePath::new("/repo"), &["*.js"]).unwrap(),
+        nested: vec![],
+    };
+    ignored_patterns.insert_git_match(
+        VcsIgnoredPatterns::git_ignore(&BiomePath::new("/repo/pkg"), &["*.css", "!src/"]).unwrap(),
+    );
+    ignored_patterns.insert_git_match(
+        VcsIgnoredPatterns::git_ignore(&BiomePath::new("/repo/pkg/src"), &["!b/"]).unwrap(),
+    );
+
+    assert!(!ignored_patterns.is_ignored(
+        &BiomePath::new("/repo/pkg/src"),
+        true,
+        IgnoreKind::Ancestors
+    ));
+    assert!(!ignored_patterns.is_ignored(
+        &BiomePath::new("/repo/pkg/src/file.json"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("/repo/pkg/src/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("/repo/pkg/src/b/file.css"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+}
+
+#[test]
+fn relative_vcs_root_is_stripped_once() {
+    let ignored_patterns = VcsIgnoredPatterns::Git {
+        root: VcsIgnoredPatterns::git_ignore(&BiomePath::new("lib"), &["/lib/file.js", "/rary"])
+            .unwrap(),
+        nested: vec![],
+    };
+
+    assert!(ignored_patterns.is_ignored(
+        &BiomePath::new("lib/lib/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
+    assert!(!ignored_patterns.is_ignored(
+        &BiomePath::new("lib/library/file.js"),
+        false,
+        IgnoreKind::Ancestors
+    ));
 }
 
 fn resolve_html_parse_options(

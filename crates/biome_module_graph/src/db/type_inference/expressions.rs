@@ -1,15 +1,16 @@
 use super::{
     collected_type_result,
     lookup::{
-        MemberLookupMode, MemberLookupResolver, apply_substitutions,
+        MemberLookupKey, MemberLookupMode, MemberLookupResolver, apply_substitutions,
+        evaluate_mapped_type_with_resolver, find_member_key_type_with_resolver,
         find_member_type_with_resolver, substitutions_for_instance,
     },
-    normalize_structural_type,
     resolver::ResolutionCtx,
 };
 use crate::db::queries::{
-    CallArgumentTypeInput, ResolvedCallArgument, infer_call_argument_type,
-    infer_call_expression_return_type_from_args, infer_constructor_argument_type,
+    CallArgumentTypeInput, CallableFunctionInput, MemberTypeInput, ResolvedCallArgument,
+    infer_call_argument_type, infer_call_expression_return_type_from_args,
+    infer_constructor_argument_type, member_type_needs_normalization, normalize_member_type,
     resolve_callable_function,
 };
 use biome_js_semantic::ScopeId;
@@ -23,8 +24,9 @@ use biome_js_type_info::{
         InternedClass as InferredClass, InternedConstructor as InferredConstructor,
         InternedFunction as InferredFunction,
         InternedGenericTypeParameter as InferredGenericTypeParameter,
-        InternedLiteral as InferredInternedLiteral, InternedTuple as InferredTuple,
-        Literal as InferredLiteral, LocalTypeHandle as InferredLocalTypeHandle,
+        InternedLiteral as InferredInternedLiteral, InternedMappedType as InferredMappedType,
+        InternedTuple as InferredTuple, Literal as InferredLiteral,
+        LocalTypeHandle as InferredLocalTypeHandle,
         NamedFunctionParameter as InferredNamedFunctionParameter, ReturnType as InferredReturnType,
         TupleElementType as InferredTupleElementType, TypeData as InferredTypeData,
         TypeMember as InferredTypeMember, TypeofExpression as InferredTypeofExpression,
@@ -36,11 +38,15 @@ use rustc_hash::FxHashSet;
 
 const MAX_CONDITIONAL_TYPE_STEPS: usize = 1024;
 const MAX_CONDITIONAL_FILTER_STEPS: usize = 1024;
+/// Maximum number of conditional types whose branch is followed to find the
+/// type of a unary operand.
+const MAX_CONDITIONAL_BRANCH_STEPS: usize = 64;
 const MAX_PROMISE_UNWRAP_STEPS: usize = 64;
 const MAX_REST_MEMBER_STEPS: usize = 1024;
 const MAX_AWAIT_EXPRESSION_STEPS: usize = 1024;
 const MAX_CALL_CALLEE_STEPS: usize = 64;
 const MAX_ELEMENT_INDEX_STEPS: usize = 1024;
+const MAX_PROPERTY_KEY_STEPS: usize = 64;
 
 /// `Promise.prototype` methods that receive synthesized signatures during
 /// member lookup, parsed from the member name.
@@ -81,16 +87,45 @@ impl<'db> MemberLookupResolver<'db> for ResolutionCtx<'db, '_> {
         substitutions: &[biome_js_type_info::interned_types::TypeSubstitution<'db>],
         crossed_instance: bool,
     ) -> InferredTypeData<'db> {
+        if biome_js_type_info::interned_types::well_known_symbol_name(ty).is_some() {
+            return self.member_type(ty, is_optional);
+        }
+        if let Some(ty) = self.inherited_promise_instance_method_type(ty, substitutions) {
+            return self.member_type(ty, false);
+        }
         let ty = if crossed_instance {
             self.resolve_member_references(ty)
         } else {
             ty
         };
-        let Ok(ty) = normalize_structural_type(db, ty, |ty| ty) else {
-            return InferredTypeData::Unknown;
-        };
         let ty = apply_substitutions(db, ty, substitutions);
+        let ty = if member_type_needs_normalization(ty) {
+            match normalize_member_type(db, MemberTypeInput::new(db, ty)) {
+                Some(ty) => ty,
+                None => return InferredTypeData::Unknown,
+            }
+        } else {
+            ty
+        };
         self.member_type(ty, is_optional)
+    }
+
+    fn evaluate_mapped_type(
+        &mut self,
+        db: &'db dyn crate::ModuleDb,
+        mapped: InferredMappedType<'db>,
+        substitutions: &[biome_js_type_info::interned_types::TypeSubstitution<'db>],
+    ) -> Option<InferredTypeData<'db>> {
+        let key = (mapped, substitutions.to_vec());
+        if let Some(evaluated) = self.mapped_types.get(&key) {
+            return *evaluated;
+        }
+        let in_progress_reads = self.in_progress_reads.get();
+        let evaluated = evaluate_mapped_type_with_resolver(db, self, mapped, substitutions);
+        if self.in_progress_reads.get() == in_progress_reads {
+            self.mapped_types.insert(key, evaluated);
+        }
+        evaluated
     }
 }
 
@@ -142,26 +177,54 @@ impl<'db> ResolutionCtx<'db, '_> {
                 let function = self.resolve(&expression.function);
                 self.resolve_parameter(function, expression.index, expression.has_initializer)
             }
+            RawTypeofExpression::ComputedMember(expression) => {
+                let object = self.resolve_static_member_object(&expression.object);
+                let member = self.resolve(&expression.member);
+                self.resolve_computed_member_expression(object, member)
+                    .map(|result| {
+                        if expression.is_optional_chain {
+                            self.optional_chain_result(object, result)
+                        } else {
+                            result
+                        }
+                    })
+            }
             RawTypeofExpression::Conditional(expression) => {
                 let test = self.resolve(&expression.test);
                 let consequent = self.resolve(&expression.consequent);
                 let alternate = self.resolve(&expression.alternate);
                 self.resolve_conditional_expression(test, consequent, alternate)
             }
+            RawTypeofExpression::DefaultedParameter(expression) => {
+                let ty = self.resolve(&expression.ty);
+                let default = self.resolve(&expression.default);
+                Some(self.defaulted_parameter_type(ty, default))
+            }
             RawTypeofExpression::Destructure(expression) => {
                 if self.import_resolution.is_on_demand()
-                    && let RawDestructureField::Name(name) = &expression.destructure_field
+                    && let RawDestructureField::Name {
+                        name,
+                        has_initializer,
+                    } = &expression.destructure_field
                     && let Some(ty) = self.resolve_namespace_import_member(&expression.ty, name)
                 {
-                    return Some(ty);
+                    return Some(self.destructured_type(ty, *has_initializer));
                 }
                 let subject = self.resolve(&expression.ty);
                 match &expression.destructure_field {
-                    RawDestructureField::Index(index) => {
-                        self.resolve_element_type_at_index(subject, *index)
+                    RawDestructureField::Index {
+                        index,
+                        has_initializer,
+                    } => {
+                        let ty = self.resolve_element_type_at_index(subject, *index)?;
+                        Some(self.destructured_type(ty, *has_initializer))
                     }
-                    RawDestructureField::Name(name) => {
-                        self.resolve_static_member_expression(subject, name.text())
+                    RawDestructureField::Name {
+                        name,
+                        has_initializer,
+                    } => {
+                        let ty = self.resolve_static_member_expression(subject, name.text())?;
+                        Some(self.destructured_type(ty, *has_initializer))
                     }
                     RawDestructureField::RestExcept(names) => {
                         Some(self.resolve_rest_except_expression(subject, names))
@@ -196,11 +259,11 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
             RawTypeofExpression::New(expression) => {
                 let callee = self.resolve(&expression.callee);
-                let arguments = self.resolve_call_arguments(&expression.arguments);
-                let arguments = arguments
-                    .into_iter()
-                    .map(ResolvedCallArgument::ty)
-                    .collect::<Vec<_>>();
+                let arguments = if self.has_const_call_parameters(callee) {
+                    self.resolve_const_call_arguments(&expression.arguments)
+                } else {
+                    self.resolve_call_arguments(&expression.arguments)
+                };
                 self.resolve_new_expression(callee, &arguments)
             }
             RawTypeofExpression::NullishCoalescing(expression) => {
@@ -276,19 +339,40 @@ impl<'db> ResolutionCtx<'db, '_> {
                 expression.index,
                 expression.has_initializer,
             ),
+            InferredTypeofExpression::ComputedMember(expression) => self
+                .resolve_computed_member_expression(expression.object, expression.member)
+                .map(|result| {
+                    if expression.is_optional_chain {
+                        self.optional_chain_result(expression.object, result)
+                    } else {
+                        result
+                    }
+                }),
             InferredTypeofExpression::Conditional(expression) => self
                 .resolve_conditional_expression(
                     expression.test,
                     expression.consequent,
                     expression.alternate,
                 ),
+            InferredTypeofExpression::DefaultedParameter(expression) => {
+                Some(self.defaulted_parameter_type(expression.ty, expression.default))
+            }
             InferredTypeofExpression::Destructure(expression) => {
                 match &expression.destructure_field {
-                    RawDestructureField::Index(index) => {
-                        self.resolve_element_type_at_index(expression.ty, *index)
+                    RawDestructureField::Index {
+                        index,
+                        has_initializer,
+                    } => {
+                        let ty = self.resolve_element_type_at_index(expression.ty, *index)?;
+                        Some(self.destructured_type(ty, *has_initializer))
                     }
-                    RawDestructureField::Name(name) => {
-                        self.resolve_static_member_expression(expression.ty, name.text())
+                    RawDestructureField::Name {
+                        name,
+                        has_initializer,
+                    } => {
+                        let ty =
+                            self.resolve_static_member_expression(expression.ty, name.text())?;
+                        Some(self.destructured_type(ty, *has_initializer))
                     }
                     RawDestructureField::RestExcept(names) => {
                         Some(self.resolve_rest_except_expression(expression.ty, names))
@@ -315,10 +399,6 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
             InferredTypeofExpression::New(expression) => {
                 let arguments = self.resolve_inferred_call_arguments(&expression.arguments);
-                let arguments = arguments
-                    .into_iter()
-                    .map(ResolvedCallArgument::ty)
-                    .collect::<Vec<_>>();
                 self.resolve_new_expression(expression.callee, &arguments)
             }
             InferredTypeofExpression::NullishCoalescing(expression) => {
@@ -428,7 +508,19 @@ impl<'db> ResolutionCtx<'db, '_> {
         callee: InferredTypeData<'db>,
         arguments: &[RawCallArgumentType],
     ) -> InferredTypeData<'db> {
-        let args = if let InferredTypeData::Function(function) = callee
+        self.resolve_call_expression_with_overrides(callee, arguments, &[])
+    }
+
+    pub(super) fn resolve_call_expression_with_overrides(
+        &mut self,
+        callee: InferredTypeData<'db>,
+        arguments: &[RawCallArgumentType],
+        overrides: &[Option<InferredTypeData<'db>>],
+    ) -> InferredTypeData<'db> {
+        let callee = self.resolve_call_callee(callee);
+        let mut args = if self.has_const_call_parameters(callee) {
+            self.resolve_const_call_arguments(arguments)
+        } else if let InferredTypeData::Function(function) = callee
             && arguments
                 .iter()
                 .all(|argument| matches!(argument, RawCallArgumentType::Argument(_)))
@@ -441,8 +533,236 @@ impl<'db> ResolutionCtx<'db, '_> {
         } else {
             self.resolve_call_arguments(arguments)
         };
-        let callee = self.resolve_call_callee(callee);
+        for (argument, replacement) in args.iter_mut().zip(overrides) {
+            if let Some(ty) = replacement {
+                *argument = match argument {
+                    ResolvedCallArgument::ConstArgument { .. } => {
+                        ResolvedCallArgument::ConstArgument {
+                            ty: *ty,
+                            const_ty: *ty,
+                        }
+                    }
+                    ResolvedCallArgument::Argument(_)
+                    | ResolvedCallArgument::Optional(_)
+                    | ResolvedCallArgument::Spread(_) => ResolvedCallArgument::Argument(*ty),
+                };
+            }
+        }
         infer_call_expression_return_type_from_args(self.db, callee, &args)
+    }
+
+    fn has_const_call_parameters(&mut self, callee: InferredTypeData<'db>) -> bool {
+        let mut pending = vec![callee];
+        for _ in 0..MAX_CALL_CALLEE_STEPS {
+            let Some(ty) = pending.pop() else {
+                return false;
+            };
+            match self.resolve_call_callee(ty) {
+                InferredTypeData::Generic(generic) if generic.is_const(self.db) => return true,
+                InferredTypeData::Function(function) => {
+                    pending.extend(function.type_parameters(self.db))
+                }
+                InferredTypeData::Constructor(constructor) => {
+                    pending.extend(constructor.type_parameters(self.db))
+                }
+                InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(self.db)),
+                InferredTypeData::Class(class) => {
+                    pending.extend(class.type_parameters(self.db));
+                    pending.extend(
+                        class
+                            .members(self.db)
+                            .iter()
+                            .filter(|member| {
+                                member.kind.is_call_signature() || member.kind.is_constructor()
+                            })
+                            .map(|member| member.ty),
+                    );
+                }
+                InferredTypeData::Interface(interface) => pending.extend(
+                    interface
+                        .members(self.db)
+                        .iter()
+                        .filter(|member| {
+                            member.kind.is_call_signature() || member.kind.is_constructor()
+                        })
+                        .map(|member| member.ty),
+                ),
+                InferredTypeData::Object(object) => pending.extend(
+                    object
+                        .members(self.db)
+                        .iter()
+                        .filter(|member| {
+                            member.kind.is_call_signature() || member.kind.is_constructor()
+                        })
+                        .map(|member| member.ty),
+                ),
+                InferredTypeData::Union(union) => pending.extend(union.types(self.db)),
+                InferredTypeData::Unknown
+                | InferredTypeData::Global
+                | InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Null
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol
+                | InferredTypeData::Undefined
+                | InferredTypeData::Conditional
+                | InferredTypeData::Module(_)
+                | InferredTypeData::Namespace(_)
+                | InferredTypeData::Tuple(_)
+                | InferredTypeData::Generic(_)
+                | InferredTypeData::Local(_)
+                | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
+                | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::Extends(_)
+                | InferredTypeData::Intersection(_)
+                | InferredTypeData::TypeOperator(_)
+                | InferredTypeData::Literal(_)
+                | InferredTypeData::MergedReference(_)
+                | InferredTypeData::TypeofExpression(_)
+                | InferredTypeData::TypeofType(_)
+                | InferredTypeData::TypeofValue(_)
+                | InferredTypeData::AnyKeyword
+                | InferredTypeData::NeverKeyword
+                | InferredTypeData::ObjectKeyword
+                | InferredTypeData::ThisKeyword
+                | InferredTypeData::UnknownKeyword
+                | InferredTypeData::VoidKeyword => {}
+            }
+        }
+        true
+    }
+
+    fn resolve_const_call_arguments(
+        &mut self,
+        arguments: &[RawCallArgumentType],
+    ) -> Vec<ResolvedCallArgument<'db>> {
+        let mut args = Vec::new();
+        for argument in arguments {
+            match argument {
+                RawCallArgumentType::Argument(reference) => {
+                    let ty = self.resolve(reference);
+                    let const_ty = self.resolve_const_argument(reference, 64, &mut 1024);
+                    args.push(ResolvedCallArgument::ConstArgument { ty, const_ty });
+                }
+                RawCallArgumentType::Spread(reference) => {
+                    let ty = self.resolve(reference);
+                    self.push_spread_argument(ty, &mut args);
+                }
+            }
+        }
+        args
+    }
+
+    /// Preserves literals only inside inline object and array expressions. Named
+    /// references use normal resolution so existing variables retain their types.
+    fn resolve_const_argument(
+        &mut self,
+        reference: &TypeReference,
+        depth: usize,
+        remaining: &mut usize,
+    ) -> InferredTypeData<'db> {
+        if depth == 0 || *remaining == 0 {
+            return InferredTypeData::Unknown;
+        }
+        *remaining -= 1;
+        let TypeReference::Resolved(id) = reference else {
+            return self.resolve(reference);
+        };
+        if id.level() != TypeResolverLevel::Thin || self.js_info.is_named_type(id.id()) {
+            return self.resolve(reference);
+        }
+        let Some(mut raw) = self.js_info.raw_types.get(id.id().index()).cloned() else {
+            return InferredTypeData::Unknown;
+        };
+        if let RawTypeData::TypeofExpression(expression) = &raw
+            && let RawTypeofExpression::UnaryMinus(unary) = expression.as_ref()
+            && unary.is_literal_argument
+            && let TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(argument)) =
+                &unary.argument
+            && let Some(RawTypeData::Literal(literal)) =
+                self.js_info.raw_types.get(argument.index())
+        {
+            let literal = match literal.as_ref() {
+                RawLiteral::Number(value) => Some(InferredLiteral::Number(NumberLiteral::new(
+                    format!("-{}", value.as_str()).into(),
+                ))),
+                RawLiteral::BigInt(value) => {
+                    Some(InferredLiteral::BigInt(format!("-{value}").into()))
+                }
+                RawLiteral::Boolean(_)
+                | RawLiteral::Object(_)
+                | RawLiteral::RegExp(_)
+                | RawLiteral::String(_)
+                | RawLiteral::Template(_) => None,
+            };
+            if let Some(literal) = literal {
+                return InferredTypeData::Literal(InferredInternedLiteral::new(self.db, literal));
+            }
+        }
+        let is_tuple = matches!(raw, RawTypeData::Tuple(_));
+        match &mut raw {
+            RawTypeData::Object(object) => {
+                for member in &mut object.members {
+                    member.kind = member.kind.clone().with_const_asserted();
+                }
+            }
+            RawTypeData::Tuple(tuple) => tuple.is_inferred_array = false,
+            RawTypeData::Unknown
+            | RawTypeData::Global
+            | RawTypeData::BigInt
+            | RawTypeData::Boolean
+            | RawTypeData::Null
+            | RawTypeData::Number
+            | RawTypeData::String
+            | RawTypeData::Symbol
+            | RawTypeData::Undefined
+            | RawTypeData::Conditional
+            | RawTypeData::ImportNamespace(_)
+            | RawTypeData::Class(_)
+            | RawTypeData::Constructor(_)
+            | RawTypeData::Function(_)
+            | RawTypeData::Interface(_)
+            | RawTypeData::Module(_)
+            | RawTypeData::Namespace(_)
+            | RawTypeData::Generic(_)
+            | RawTypeData::IndexedAccess(_)
+            | RawTypeData::MappedType(_)
+            | RawTypeData::Extends(_)
+            | RawTypeData::Intersection(_)
+            | RawTypeData::Union(_)
+            | RawTypeData::TypeOperator(_)
+            | RawTypeData::Literal(_)
+            | RawTypeData::InstanceOf(_)
+            | RawTypeData::Reference(_)
+            | RawTypeData::MergedReference(_)
+            | RawTypeData::TypeofExpression(_)
+            | RawTypeData::TypeofType(_)
+            | RawTypeData::TypeofValue(_)
+            | RawTypeData::AnyKeyword
+            | RawTypeData::NeverKeyword
+            | RawTypeData::ObjectKeyword
+            | RawTypeData::ThisKeyword
+            | RawTypeData::UnknownKeyword
+            | RawTypeData::VoidKeyword => return self.resolve(reference),
+        }
+        let db = self.db;
+        let ty = InferredTypeData::from_raw_with_resolver(db, &raw, false, &mut |reference| {
+            self.resolve_const_argument(reference, depth - 1, remaining)
+        });
+        if is_tuple {
+            InferredTypeData::TypeOperator(
+                biome_js_type_info::interned_types::InternedTypeOperatorType::new(
+                    db,
+                    ty,
+                    biome_js_type_info::TypeOperator::Readonly,
+                ),
+            )
+        } else {
+            ty
+        }
     }
 
     /// Resolves the arguments that can influence the return type of a direct function.
@@ -586,6 +906,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -606,6 +927,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
@@ -651,7 +974,8 @@ impl<'db> ResolutionCtx<'db, '_> {
         has_initializer: bool,
     ) -> Option<InferredTypeData<'db>> {
         let function = self.resolve_inferred_type(function);
-        let function = resolve_callable_function(self.db, function)?;
+        let function =
+            resolve_callable_function(self.db, CallableFunctionInput::new(self.db, function))?;
         let parameter = function
             .parameters(self.db)
             .iter()
@@ -664,6 +988,52 @@ impl<'db> ResolutionCtx<'db, '_> {
                 self.optional_element_type(parameter.ty(), parameter.is_optional())
             }
         })
+    }
+
+    /// A default value in a destructuring pattern replaces `undefined`.
+    ///
+    /// A defaulted binding is a union of this type and the default's type, so a
+    /// value that is only `undefined` contributes `never` and leaves the default.
+    fn destructured_type(
+        &mut self,
+        ty: InferredTypeData<'db>,
+        has_initializer: bool,
+    ) -> InferredTypeData<'db> {
+        if !has_initializer {
+            return ty;
+        }
+        let ty = self.resolve_inferred_type(ty);
+        if ty == InferredTypeData::Undefined {
+            return InferredTypeData::NeverKeyword;
+        }
+        self.type_without_undefined(ty)
+    }
+
+    /// A parameter's default value replaces `undefined` in its declared type
+    /// `ty`, unless the type of `default` may be `undefined` itself or is
+    /// unknown.
+    fn defaulted_parameter_type(
+        &mut self,
+        ty: InferredTypeData<'db>,
+        default: InferredTypeData<'db>,
+    ) -> InferredTypeData<'db> {
+        let default = self.resolve_inferred_type(default);
+        let default_may_be_undefined = if let InferredTypeData::Union(union) = default {
+            union
+                .types(self.db)
+                .iter()
+                .any(|variant| self.resolve_inferred_type(*variant) == InferredTypeData::Undefined)
+        } else {
+            default == InferredTypeData::Undefined || default == InferredTypeData::Unknown
+        };
+        if default_may_be_undefined {
+            return ty;
+        }
+        let ty = self.resolve_inferred_type(ty);
+        if ty == InferredTypeData::Undefined {
+            return InferredTypeData::NeverKeyword;
+        }
+        self.type_without_undefined(ty)
     }
 
     fn type_without_undefined(&mut self, ty: InferredTypeData<'db>) -> InferredTypeData<'db> {
@@ -778,6 +1148,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             ty @ (InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -799,6 +1170,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -831,13 +1204,18 @@ impl<'db> ResolutionCtx<'db, '_> {
     fn resolve_new_expression(
         &mut self,
         callee: InferredTypeData<'db>,
-        args: &[InferredTypeData<'db>],
+        args: &[ResolvedCallArgument<'db>],
     ) -> Option<InferredTypeData<'db>> {
-        let callee = self.resolve_inferred_type(callee);
+        // Namespace members such as `Intl.Collator` refer to global classes by handle.
+        let callee = self
+            .resolve_inferred_type(callee)
+            .expand_canonical_global(self.db);
         let (class_ty, class, explicit_type_parameters) = match callee {
             InferredTypeData::Class(class) => (callee, class, Box::default()),
             InferredTypeData::InstanceOf(instance) => {
-                let class_ty = self.resolve_inferred_type(instance.ty(self.db));
+                let class_ty = self
+                    .resolve_inferred_type(instance.ty(self.db))
+                    .expand_canonical_global(self.db);
                 let InferredTypeData::Class(class) = class_ty else {
                     return None;
                 };
@@ -853,6 +1231,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -874,6 +1253,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -900,6 +1281,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Null
@@ -922,6 +1304,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Union(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::Extends(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
                 | InferredTypeData::MergedReference(_)
@@ -936,8 +1320,25 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::VoidKeyword => None,
             });
         let constructed_ty = constructor
-            .and_then(|constructor| constructor.return_type(self.db))
+            .and_then(|constructor| {
+                let constructed_ty = constructor.return_type(self.db)?;
+                Some(self.instantiate_constructed_type(constructor, constructed_ty))
+            })
             .unwrap_or(class_ty);
+        // Explicit class arguments replace the arguments of a declared self-instance return.
+        // Wrapping that return instead would treat its concrete arguments as generic parameters.
+        let constructed_ty = if !explicit_type_parameters.is_empty()
+            && let InferredTypeData::InstanceOf(instance) =
+                self.resolve_inferred_type(constructed_ty)
+            && self
+                .resolve_inferred_type(instance.ty(self.db))
+                .expand_canonical_global(self.db)
+                == class_ty
+        {
+            class_ty
+        } else {
+            constructed_ty
+        };
         let type_parameters = if !explicit_type_parameters.is_empty() {
             explicit_type_parameters
         } else if constructed_ty == class_ty {
@@ -957,11 +1358,53 @@ impl<'db> ResolutionCtx<'db, '_> {
         ))
     }
 
+    /// Replaces the type parameters that a construct signature declares in the
+    /// type it constructs.
+    ///
+    /// A construct signature such as `new <T>(executor: Executor<T>): Promise<T>`
+    /// declares `T` for a single `new` expression. These parameters are not
+    /// inferred from the arguments, so each one is replaced by `Unknown`. The
+    /// constructed type then never refers to a parameter outside the signature
+    /// that declares it.
+    ///
+    /// A parameter's default is not used. A default only applies when the
+    /// arguments provide no candidate, which is indistinguishable here from an
+    /// argument that would have provided one.
+    fn instantiate_constructed_type(
+        &mut self,
+        constructor: InferredConstructor<'db>,
+        constructed_ty: InferredTypeData<'db>,
+    ) -> InferredTypeData<'db> {
+        let substitutions: Vec<_> = constructor
+            .type_parameters(self.db)
+            .iter()
+            .filter_map(|type_parameter| type_parameter.as_generic_reference(self.db))
+            .flat_map(|generic| {
+                let generic = InferredTypeData::Generic(generic);
+                [
+                    InferredTypeData::instance_of(self.db, generic, Box::default()),
+                    generic,
+                ]
+            })
+            .map(
+                |generic| biome_js_type_info::interned_types::TypeSubstitution {
+                    generic,
+                    replacement: InferredTypeData::Unknown,
+                },
+            )
+            .collect();
+        if substitutions.is_empty() {
+            return constructed_ty;
+        }
+        let constructed_ty = self.resolve_inferred_type(constructed_ty);
+        apply_substitutions(self.db, constructed_ty, &substitutions)
+    }
+
     fn infer_constructor_type_parameters(
         &self,
         class: InferredClass<'db>,
         constructor: InferredConstructor<'db>,
-        args: &[InferredTypeData<'db>],
+        args: &[ResolvedCallArgument<'db>],
     ) -> Option<Box<[InferredTypeData<'db>]>> {
         let declared_parameters = class.type_parameters(self.db);
         if declared_parameters.is_empty() {
@@ -971,7 +1414,8 @@ impl<'db> ResolutionCtx<'db, '_> {
         let mut inferred_parameters = declared_parameters.to_vec();
         for (parameter, arg) in constructor.parameters(self.db).iter().zip(args) {
             let parameter_ty = parameter.parameter.ty();
-            let substitutions = parameter_ty.collect_generic_replacements(self.db, *arg)?;
+            let arg = arg.for_parameter(self.db, parameter_ty);
+            let substitutions = parameter_ty.collect_generic_replacements(self.db, arg)?;
             for substitution in substitutions {
                 for (index, declared_parameter) in declared_parameters.iter().enumerate() {
                     if substitution.generic == *declared_parameter
@@ -987,7 +1431,10 @@ impl<'db> ResolutionCtx<'db, '_> {
                 }
             }
 
-            let Some(parameter_function) = resolve_callable_function(self.db, parameter_ty) else {
+            let Some(parameter_function) = resolve_callable_function(
+                self.db,
+                CallableFunctionInput::new(self.db, parameter_ty),
+            ) else {
                 continue;
             };
             let InferredReturnType::Type(parameter_return_ty) =
@@ -995,7 +1442,9 @@ impl<'db> ResolutionCtx<'db, '_> {
             else {
                 continue;
             };
-            let Some(argument_function) = resolve_callable_function(self.db, *arg) else {
+            let Some(argument_function) =
+                resolve_callable_function(self.db, CallableFunctionInput::new(self.db, arg))
+            else {
                 continue;
             };
             let InferredReturnType::Type(argument_return_ty) =
@@ -1162,7 +1611,9 @@ impl<'db> ResolutionCtx<'db, '_> {
 
     fn is_promise_like_target(&mut self, target: InferredTypeData<'db>) -> bool {
         match self.resolve_inferred_type(target) {
-            target if target.is_promise_class(self.db) => true,
+            target if target.is_promise_class(self.db) || target.is_promise_like_interface() => {
+                true
+            }
             InferredTypeData::Class(class) => class
                 .name(self.db)
                 .as_ref()
@@ -1173,6 +1624,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -1193,6 +1645,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
@@ -1218,6 +1672,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -1239,6 +1694,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
@@ -1252,6 +1709,67 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::UnknownKeyword
             | InferredTypeData::VoidKeyword => InferredTypeData::Unknown,
         }
+    }
+
+    pub(super) fn resolve_computed_member_expression(
+        &mut self,
+        object: InferredTypeData<'db>,
+        member: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        let member = self.resolve_property_key(member)?;
+        if biome_js_type_info::interned_types::well_known_symbol_name(member).is_some() {
+            return find_member_key_type_with_resolver(
+                self.db,
+                self,
+                object,
+                MemberLookupKey::Symbol(member),
+                MemberLookupMode::Value,
+            );
+        }
+        if let InferredTypeData::Literal(literal) = member {
+            match literal.literal(self.db) {
+                InferredLiteral::String(name) => {
+                    return self.resolve_static_member_expression(object, name.as_str());
+                }
+                InferredLiteral::Number(index) => {
+                    return index
+                        .text()
+                        .parse()
+                        .ok()
+                        .and_then(|index| self.resolve_element_type_at_index(object, index));
+                }
+                InferredLiteral::BigInt(_)
+                | InferredLiteral::Boolean(_)
+                | InferredLiteral::Object(_)
+                | InferredLiteral::RegExp(_)
+                | InferredLiteral::Template(_) => {}
+            }
+        }
+        if member == InferredTypeData::Number {
+            return self.resolve_element_type_at_unknown_index(object);
+        }
+        None
+    }
+
+    /// Unwraps key annotations without widening well-known symbol identities.
+    /// Cycles and chains longer than 64 wrappers produce no resolved key.
+    fn resolve_property_key(
+        &mut self,
+        mut key: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        for _ in 0..MAX_PROPERTY_KEY_STEPS {
+            key = self.resolve_inferred_type(key);
+            if let InferredTypeData::TypeofType(ty) = key {
+                key = ty.ty(self.db);
+            } else if let InferredTypeData::TypeofValue(value) = key {
+                key = value.ty(self.db);
+            } else if let InferredTypeData::InstanceOf(instance) = key {
+                key = instance.ty(self.db);
+            } else {
+                return Some(key);
+            }
+        }
+        None
     }
 
     pub(in crate::db::type_inference) fn resolve_static_member_expression(
@@ -1269,7 +1787,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         match object {
             ty @ InferredTypeData::Class(_) => {
                 if ty.is_promise_class(self.db) && member_name == "resolve" {
-                    return Some(self.promise_resolve_type(ty));
+                    return Some(self.promise_resolve_type());
                 }
                 self.find_member_type_on_resolved_type(ty, member_name, MemberLookupMode::Class)
             }
@@ -1288,11 +1806,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 if target.is_promise_class(self.db)
                     && let Ok(method) = member_name.parse::<PromiseInstanceMethod>()
                 {
-                    let ty = self.promise_instance_method_type(
-                        target,
-                        instance.type_parameters(self.db),
-                        method,
-                    );
+                    let ty = self
+                        .promise_instance_method_type(instance.type_parameters(self.db), method);
                     return Some(self.member_type(ty, false));
                 }
                 let object = InferredTypeData::instance_of(
@@ -1317,6 +1832,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                         InferredTypeData::Unknown => types.push(InferredTypeData::Unknown),
                         ty @ (InferredTypeData::Global
                         | InferredTypeData::GlobalType(_)
+                        | InferredTypeData::GlobalLocal(_)
                         | InferredTypeData::BigInt
                         | InferredTypeData::Boolean
                         | InferredTypeData::Null
@@ -1338,6 +1854,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                         | InferredTypeData::Union(_)
                         | InferredTypeData::TypeOperator(_)
                         | InferredTypeData::IndexedAccess(_)
+                        | InferredTypeData::MappedType(_)
+                        | InferredTypeData::Extends(_)
                         | InferredTypeData::Literal(_)
                         | InferredTypeData::InstanceOf(_)
                         | InferredTypeData::MergedReference(_)
@@ -1387,6 +1905,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
             ty @ (InferredTypeData::Unknown
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -1406,6 +1925,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Intersection(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -1529,6 +2050,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | RawTypeData::Union(_)
             | RawTypeData::TypeOperator(_)
             | RawTypeData::IndexedAccess(_)
+            | RawTypeData::MappedType(_)
+            | RawTypeData::Extends(_)
             | RawTypeData::InstanceOf(_)
             | RawTypeData::Reference(_)
             | RawTypeData::MergedReference(_)
@@ -1552,13 +2075,74 @@ impl<'db> ResolutionCtx<'db, '_> {
         Some(self.member_type(ty, member.is_optional()))
     }
 
+    /// Looks up a member, reusing the result of an identical earlier lookup.
+    ///
+    /// A result is cached only when computing it read no type whose resolution
+    /// was still in progress and encountered no inference cycle, since either
+    /// can make it less precise than the same lookup performed later.
     fn find_member_type_on_resolved_type(
         &mut self,
         ty: InferredTypeData<'db>,
         member_name: &str,
         mode: MemberLookupMode,
     ) -> Option<InferredTypeData<'db>> {
-        find_member_type_with_resolver(self.db, self, ty, member_name, mode)
+        let key = (ty, Text::from(member_name.to_owned()), mode);
+        if let Some(member_ty) = self.member_lookups.get(&key) {
+            return *member_ty;
+        }
+        let in_progress_reads = self.in_progress_reads.get();
+        let encountered_inference_cycle = self.encountered_inference_cycle();
+        let member_ty = find_member_type_with_resolver(self.db, self, ty, member_name, mode);
+        if self.in_progress_reads.get() == in_progress_reads
+            && self.encountered_inference_cycle() == encountered_inference_cycle
+        {
+            self.member_lookups.insert(key, member_ty);
+        }
+        member_ty
+    }
+
+    /// Returns the simplified method type for a `then`, `catch`, or `finally`
+    /// member that lookup found on the built-in `Promise` class.
+    ///
+    /// Lookup reaches these members through a type derived from `Promise`, such
+    /// as a subclass, an interface that extends `Promise<T>`, or a member of a
+    /// union. `substitutions` supplies the value type of the receiver. See
+    /// [`Self::promise_instance_method_type`] for why the declared member is not
+    /// used. Returns `None` for any other member.
+    fn inherited_promise_instance_method_type(
+        &self,
+        member_ty: InferredTypeData<'db>,
+        substitutions: &[biome_js_type_info::interned_types::TypeSubstitution<'db>],
+    ) -> Option<InferredTypeData<'db>> {
+        // The name rules out most members before the class is expanded.
+        let InferredTypeData::Function(function) = member_ty else {
+            return None;
+        };
+        let method = function
+            .name(self.db)
+            .as_ref()?
+            .text()
+            .parse::<PromiseInstanceMethod>()
+            .ok()?;
+        let target = InferredTypeData::promise_class().expand_canonical_global(self.db);
+        let InferredTypeData::Class(class) = target else {
+            return None;
+        };
+        class.members(self.db).iter().find(|member| {
+            !member.kind.is_static() && member.ty.expand_global_local(self.db) == member_ty
+        })?;
+        let receiver_value = class
+            .type_parameters(self.db)
+            .first()
+            .and_then(|type_parameter| {
+                substitutions
+                    .iter()
+                    .find(|substitution| substitution.generic == *type_parameter)
+            })
+            .map_or(InferredTypeData::Unknown, |substitution| {
+                substitution.replacement
+            });
+        Some(self.promise_instance_method_type(&[receiver_value], method))
     }
 
     /// Builds the simplified `Promise` method type used by call inference.
@@ -1578,9 +2162,16 @@ impl<'db> ResolutionCtx<'db, '_> {
     /// The handler types default to `V` and `never`. Calls with an omitted
     /// handler therefore retain the receiver value type instead of leaving an
     /// unresolved generic in the result.
+    ///
+    /// The declared methods are not used because call inference can't infer a
+    /// handler's result through a parameter that is a union of the handler with
+    /// `null` and `undefined`.
+    ///
+    /// The returned `Promise` is an instance of the canonical `Promise` handle.
+    /// Call inference substitutes type arguments into the return type, and a
+    /// substitution visits every member of a class that is an instance target.
     fn promise_instance_method_type(
         &self,
-        target: InferredTypeData<'db>,
         receiver_type_parameters: &[InferredTypeData<'db>],
         method: PromiseInstanceMethod,
     ) -> InferredTypeData<'db> {
@@ -1591,6 +2182,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         let generic = |name, default| {
             InferredTypeData::Generic(InferredGenericTypeParameter::new(
                 self.db,
+                false,
                 None,
                 Some(default),
                 Text::new_static(name),
@@ -1620,7 +2212,11 @@ impl<'db> ResolutionCtx<'db, '_> {
             )
         };
         let promise = |value| {
-            InferredTypeData::instance_of(self.db, target, Vec::from([value]).into_boxed_slice())
+            InferredTypeData::instance_of(
+                self.db,
+                InferredTypeData::promise_class(),
+                Vec::from([value]).into_boxed_slice(),
+            )
         };
 
         match method {
@@ -1692,10 +2288,16 @@ impl<'db> ResolutionCtx<'db, '_> {
     /// `Promise.resolve` call inference.
     ///
     /// This omits the overload and unwrapping details of the TypeScript library
-    /// declarations. The returned `Promise` is an instance of `target`.
-    fn promise_resolve_type(&self, target: InferredTypeData<'db>) -> InferredTypeData<'db> {
+    /// declarations, which return `Promise<Awaited<T>>`. Call inference does
+    /// not reliably evaluate `Awaited<T>` in a return type, so the declared
+    /// overloads are not used.
+    ///
+    /// The returned `Promise` is an instance of the canonical `Promise` handle,
+    /// for the reason given on [`Self::promise_instance_method_type`].
+    fn promise_resolve_type(&self) -> InferredTypeData<'db> {
         let value = InferredTypeData::Generic(InferredGenericTypeParameter::new(
             self.db,
+            false,
             None,
             None,
             Text::new_static("TResolveValue"),
@@ -1714,7 +2316,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             Vec::from([parameter]).into_boxed_slice(),
             InferredReturnType::Type(InferredTypeData::instance_of(
                 self.db,
-                target,
+                InferredTypeData::promise_class(),
                 Vec::from([value]).into_boxed_slice(),
             )),
             false,
@@ -1745,7 +2347,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         }
     }
 
-    fn optional_chain_result(
+    pub(super) fn optional_chain_result(
         &mut self,
         object: InferredTypeData<'db>,
         result: InferredTypeData<'db>,
@@ -1779,9 +2381,16 @@ impl<'db> ResolutionCtx<'db, '_> {
                 InferredTypeData::Union(union) => {
                     pending.extend(union.types(self.db).iter().copied());
                 }
+                InferredTypeData::Extends(extends) => match self.select_conditional_branch(extends)
+                {
+                    Some(branch) => pending.push(branch),
+                    // Either branch may be nullish.
+                    None => return true,
+                },
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Number
@@ -1801,6 +2410,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Intersection(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
                 | InferredTypeData::MergedReference(_)
@@ -1820,6 +2430,28 @@ impl<'db> ResolutionCtx<'db, '_> {
 
     /// Resolves the type held at a fixed index of `subject`.
     ///
+    /// See [`Self::resolve_element_type`] for how unions contribute.
+    fn resolve_element_type_at_index(
+        &mut self,
+        subject: InferredTypeData<'db>,
+        index: usize,
+    ) -> Option<InferredTypeData<'db>> {
+        self.resolve_element_type(subject, Some(index))
+    }
+
+    /// Resolves the type read by indexing `subject` with a `number` whose value
+    /// is not known, such as `items[i]`. Every element of a tuple can be read,
+    /// and the index may be out of bounds, so the result includes `undefined`.
+    fn resolve_element_type_at_unknown_index(
+        &mut self,
+        subject: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        self.resolve_element_type(subject, None)
+    }
+
+    /// Resolves the type held at `index` of `subject`, or at any index when
+    /// `index` is `None`.
+    ///
     /// Each member of a union contributes the type it holds at that index, and
     /// the contributions are collected into a union. A member that holds
     /// nothing there, which includes `null` and `undefined`, contributes
@@ -1834,10 +2466,10 @@ impl<'db> ResolutionCtx<'db, '_> {
     /// The result is `None` when nothing contributes. Nesting deeper than the
     /// work limit yields `Unknown`, because the unvisited members may hold any
     /// type.
-    fn resolve_element_type_at_index(
+    fn resolve_element_type(
         &mut self,
         subject: InferredTypeData<'db>,
-        index: usize,
+        index: Option<usize>,
     ) -> Option<InferredTypeData<'db>> {
         let mut seen = FxHashSet::default();
         let mut pending = Vec::from([subject]);
@@ -1859,15 +2491,23 @@ impl<'db> ResolutionCtx<'db, '_> {
             remaining_steps -= 1;
 
             match subject {
-                InferredTypeData::Tuple(tuple) => {
-                    if let Some(element) = tuple.elements(self.db).get(index) {
-                        let element_ty = self.optional_element_type(
-                            element.ty,
-                            element.is_optional || element.is_rest,
-                        );
-                        types.push(element_ty);
+                InferredTypeData::Tuple(tuple) => match index {
+                    Some(index) => {
+                        if let Some(element) = tuple.elements(self.db).get(index) {
+                            let element_ty = self.optional_element_type(
+                                element.ty,
+                                element.is_optional || element.is_rest,
+                            );
+                            types.push(element_ty);
+                        }
                     }
-                }
+                    None => {
+                        for element in tuple.elements(self.db) {
+                            let element_ty = self.optional_element_type(element.ty, true);
+                            types.push(element_ty);
+                        }
+                    }
+                },
                 InferredTypeData::InstanceOf(instance)
                     if self
                         .resolve_inferred_type(instance.ty(self.db))
@@ -1881,9 +2521,15 @@ impl<'db> ResolutionCtx<'db, '_> {
                 InferredTypeData::Union(union) => {
                     pending.extend(union.types(self.db).iter().copied());
                 }
+                InferredTypeData::Extends(extends) => match self.select_conditional_branch(extends)
+                {
+                    Some(branch) => pending.push(branch),
+                    None => return Some(InferredTypeData::Unknown),
+                },
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Null
@@ -1904,6 +2550,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Intersection(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
                 | InferredTypeData::MergedReference(_)
@@ -1957,6 +2604,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -1978,6 +2626,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
@@ -2018,6 +2668,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             subject @ (InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::BigInt
             | InferredTypeData::Boolean
             | InferredTypeData::Null
@@ -2039,6 +2690,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::Literal(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -2129,9 +2782,15 @@ impl<'db> ResolutionCtx<'db, '_> {
                         pending.push(prototype);
                     }
                 }
+                InferredTypeData::Extends(extends) => match self.select_conditional_branch(extends)
+                {
+                    Some(branch) => pending.push(branch),
+                    None => return InferredTypeData::Unknown,
+                },
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Boolean
                 | InferredTypeData::Null
@@ -2149,6 +2808,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Union(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
                 | InferredTypeData::MergedReference(_)
                 | InferredTypeData::TypeofExpression(_)
                 | InferredTypeData::TypeofType(_)
@@ -2165,18 +2825,86 @@ impl<'db> ResolutionCtx<'db, '_> {
         InferredTypeData::object_from_members(self.db, members)
     }
 
+    /// Returns the type of the values that `for...of` produces from `subject`.
     fn resolve_iterable_value_type(
         &mut self,
         subject: InferredTypeData<'db>,
     ) -> Option<InferredTypeData<'db>> {
         let subject = self.resolve_inferred_type(subject);
-        let InferredTypeData::InstanceOf(instance) = subject else {
-            return None;
+        if let InferredTypeData::InstanceOf(instance) = subject
+            && self
+                .resolve_inferred_type(instance.ty(self.db))
+                .is_array_class(self.db)
+        {
+            return instance.type_parameters(self.db).first().copied();
+        }
+        self.resolve_iterator_protocol_value_type(subject)
+    }
+
+    /// Follows the iteration protocol, `subject[Symbol.iterator]().next()`, and
+    /// returns the `value` of the results that are not marked `done: true`.
+    fn resolve_iterator_protocol_value_type(
+        &mut self,
+        subject: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        let symbol = biome_js_type_info::interned_types::well_known_symbol_type("iterator")?;
+        let iterator_method = self.resolve_computed_member_expression(subject, symbol)?;
+        let iterator = self.resolve_inferred_call_expression(iterator_method, &[]);
+        let next = self.resolve_static_member_expression(iterator, "next")?;
+        let result = self.resolve_inferred_call_expression(next, &[]);
+        let result = self.expand_generic_alias_instance(result);
+        let results = if let InferredTypeData::Union(union) = result {
+            union.types(self.db).to_vec()
+        } else {
+            Vec::from([result])
         };
-        self.resolve_inferred_type(instance.ty(self.db))
-            .is_array_class(self.db)
-            .then(|| instance.type_parameters(self.db).first().copied())
-            .flatten()
+
+        let mut values = Vec::new();
+        for result in results {
+            let done = self
+                .resolve_static_member_expression(result, "done")
+                .map(|done| self.resolve_inferred_type(done));
+            if let Some(InferredTypeData::Literal(literal)) = done
+                && matches!(literal.literal(self.db), InferredLiteral::Boolean(done) if done.as_bool())
+            {
+                continue;
+            }
+            values.push(self.resolve_static_member_expression(result, "value")?);
+        }
+        match <[_; 1]>::try_from(values) {
+            Ok([value]) => Some(value),
+            Err(values) if values.is_empty() => None,
+            Err(values) => Some(InferredTypeData::union_from_types(self.db, values)),
+        }
+    }
+
+    /// Expands an instance of a generic type alias, such as
+    /// `IteratorResult<T, TReturn>`, into the aliased type with the instance's
+    /// type arguments substituted. Other types are returned resolved.
+    fn expand_generic_alias_instance(
+        &mut self,
+        ty: InferredTypeData<'db>,
+    ) -> InferredTypeData<'db> {
+        let ty = self.resolve_inferred_type(ty);
+        let InferredTypeData::InstanceOf(instance) = ty else {
+            return ty;
+        };
+        let alias = self.resolve_inferred_type(instance.ty(self.db));
+        let InferredTypeData::InstanceOf(alias_instance) = alias else {
+            return ty;
+        };
+        if alias_instance.type_parameters(self.db).is_empty() {
+            return ty;
+        }
+        let substitutions = super::lookup::substitutions_for_instance(
+            self.db,
+            alias,
+            instance.type_parameters(self.db),
+            &[],
+        );
+        let expanded =
+            super::lookup::apply_substitutions(self.db, alias_instance.ty(self.db), &substitutions);
+        self.resolve_inferred_type(expanded)
     }
 
     fn optional_element_type(
@@ -2195,7 +2923,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         }
     }
 
-    fn resolve_addition_expression(
+    pub(super) fn resolve_addition_expression(
         &mut self,
         left: InferredTypeData<'db>,
         right: InferredTypeData<'db>,
@@ -2250,6 +2978,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown => Some(InferredTypeData::Unknown),
             InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::Symbol
             | InferredTypeData::Conditional
             | InferredTypeData::Constructor(_)
@@ -2262,6 +2991,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
             | InferredTypeData::TypeofType(_)
@@ -2278,45 +3009,68 @@ impl<'db> ResolutionCtx<'db, '_> {
         &mut self,
         argument: InferredTypeData<'db>,
     ) -> InferredTypeData<'db> {
-        match self.resolve_inferred_type(argument) {
-            InferredTypeData::BigInt => InferredTypeData::BigInt,
-            InferredTypeData::Unknown
-            | InferredTypeData::Global
-            | InferredTypeData::GlobalType(_)
-            | InferredTypeData::Boolean
-            | InferredTypeData::Null
-            | InferredTypeData::Number
-            | InferredTypeData::String
-            | InferredTypeData::Symbol
-            | InferredTypeData::Undefined
-            | InferredTypeData::Conditional
-            | InferredTypeData::Class(_)
-            | InferredTypeData::Constructor(_)
-            | InferredTypeData::Function(_)
-            | InferredTypeData::Interface(_)
-            | InferredTypeData::Module(_)
-            | InferredTypeData::Namespace(_)
-            | InferredTypeData::Object(_)
-            | InferredTypeData::Tuple(_)
-            | InferredTypeData::Generic(_)
-            | InferredTypeData::Local(_)
-            | InferredTypeData::Intersection(_)
-            | InferredTypeData::Union(_)
-            | InferredTypeData::TypeOperator(_)
-            | InferredTypeData::IndexedAccess(_)
-            | InferredTypeData::Literal(_)
-            | InferredTypeData::InstanceOf(_)
-            | InferredTypeData::MergedReference(_)
-            | InferredTypeData::TypeofExpression(_)
-            | InferredTypeData::TypeofType(_)
-            | InferredTypeData::TypeofValue(_)
-            | InferredTypeData::AnyKeyword
-            | InferredTypeData::NeverKeyword
-            | InferredTypeData::ObjectKeyword
-            | InferredTypeData::ThisKeyword
-            | InferredTypeData::UnknownKeyword
-            | InferredTypeData::VoidKeyword => InferredTypeData::Number,
+        let mut argument = argument;
+        for _ in 0..MAX_CONDITIONAL_BRANCH_STEPS {
+            match self.resolve_inferred_type(argument) {
+                // Annotations such as `bigint` are instances of the keyword.
+                InferredTypeData::InstanceOf(instance)
+                    if instance.type_parameters(self.db).is_empty() =>
+                {
+                    argument = instance.ty(self.db);
+                }
+                InferredTypeData::Extends(extends) => {
+                    match self.select_conditional_branch(extends) {
+                        Some(branch) => argument = branch,
+                        None => return InferredTypeData::Unknown,
+                    }
+                }
+                InferredTypeData::BigInt => return InferredTypeData::BigInt,
+                InferredTypeData::Literal(literal)
+                    if matches!(literal.literal(self.db), InferredLiteral::BigInt(_)) =>
+                {
+                    return InferredTypeData::BigInt;
+                }
+                InferredTypeData::Unknown
+                | InferredTypeData::Global
+                | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
+                | InferredTypeData::Boolean
+                | InferredTypeData::Null
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol
+                | InferredTypeData::Undefined
+                | InferredTypeData::Conditional
+                | InferredTypeData::Class(_)
+                | InferredTypeData::Constructor(_)
+                | InferredTypeData::Function(_)
+                | InferredTypeData::Interface(_)
+                | InferredTypeData::Module(_)
+                | InferredTypeData::Namespace(_)
+                | InferredTypeData::Object(_)
+                | InferredTypeData::Tuple(_)
+                | InferredTypeData::Generic(_)
+                | InferredTypeData::Local(_)
+                | InferredTypeData::Intersection(_)
+                | InferredTypeData::Union(_)
+                | InferredTypeData::TypeOperator(_)
+                | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::Literal(_)
+                | InferredTypeData::InstanceOf(_)
+                | InferredTypeData::MergedReference(_)
+                | InferredTypeData::TypeofExpression(_)
+                | InferredTypeData::TypeofType(_)
+                | InferredTypeData::TypeofValue(_)
+                | InferredTypeData::AnyKeyword
+                | InferredTypeData::NeverKeyword
+                | InferredTypeData::ObjectKeyword
+                | InferredTypeData::ThisKeyword
+                | InferredTypeData::UnknownKeyword
+                | InferredTypeData::VoidKeyword => return InferredTypeData::Number,
+            }
         }
+        InferredTypeData::Unknown
     }
 
     fn resolve_typeof_operator(
@@ -2349,6 +3103,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             InferredTypeData::Unknown
             | InferredTypeData::Global
             | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
             | InferredTypeData::Conditional
             | InferredTypeData::Class(_)
             | InferredTypeData::Constructor(_)
@@ -2361,6 +3116,8 @@ impl<'db> ResolutionCtx<'db, '_> {
             | InferredTypeData::Union(_)
             | InferredTypeData::TypeOperator(_)
             | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
             | InferredTypeData::InstanceOf(_)
             | InferredTypeData::MergedReference(_)
             | InferredTypeData::TypeofExpression(_)
@@ -2430,6 +3187,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                     InferredTypeData::Unknown
                     | InferredTypeData::Global
                     | InferredTypeData::GlobalType(_)
+                    | InferredTypeData::GlobalLocal(_)
                     | InferredTypeData::BigInt
                     | InferredTypeData::Boolean
                     | InferredTypeData::Null
@@ -2450,6 +3208,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                     | InferredTypeData::Local(_)
                     | InferredTypeData::TypeOperator(_)
                     | InferredTypeData::IndexedAccess(_)
+                    | InferredTypeData::MappedType(_)
+                    | InferredTypeData::Extends(_)
                     | InferredTypeData::Literal(_)
                     | InferredTypeData::AnyKeyword
                     | InferredTypeData::NeverKeyword
@@ -2509,6 +3269,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                     InferredTypeData::Unknown
                     | InferredTypeData::Global
                     | InferredTypeData::GlobalType(_)
+                    | InferredTypeData::GlobalLocal(_)
                     | InferredTypeData::BigInt
                     | InferredTypeData::Boolean
                     | InferredTypeData::Null
@@ -2530,6 +3291,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                     | InferredTypeData::Intersection(_)
                     | InferredTypeData::TypeOperator(_)
                     | InferredTypeData::IndexedAccess(_)
+                    | InferredTypeData::MappedType(_)
+                    | InferredTypeData::Extends(_)
                     | InferredTypeData::Literal(_)
                     | InferredTypeData::MergedReference(_)
                     | InferredTypeData::AnyKeyword
@@ -2553,14 +3316,18 @@ impl<'db> ResolutionCtx<'db, '_> {
     ) -> FilterAction<'db> {
         match subset {
             ConditionalSubset::Falsy => match ty {
+                // `0n`, `false`, and `""` are the only falsy values of their
+                // types. `number` stays broad because `-0` and `NaN` are falsy
+                // as well as `0`.
                 InferredTypeData::BigInt => FilterAction::Mapped(self.bigint_literal("0n")),
                 InferredTypeData::Boolean => FilterAction::Mapped(self.boolean_literal(false)),
-                InferredTypeData::Number => FilterAction::Mapped(self.number_literal("0")),
                 InferredTypeData::String => FilterAction::Mapped(self.string_literal("")),
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::Null
+                | InferredTypeData::Number
                 | InferredTypeData::Symbol
                 | InferredTypeData::Undefined
                 | InferredTypeData::Conditional
@@ -2578,6 +3345,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Union(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::Extends(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
                 | InferredTypeData::MergedReference(_)
@@ -2605,6 +3374,7 @@ impl<'db> ResolutionCtx<'db, '_> {
                 InferredTypeData::Unknown
                 | InferredTypeData::Global
                 | InferredTypeData::GlobalType(_)
+                | InferredTypeData::GlobalLocal(_)
                 | InferredTypeData::BigInt
                 | InferredTypeData::Null
                 | InferredTypeData::Number
@@ -2626,6 +3396,8 @@ impl<'db> ResolutionCtx<'db, '_> {
                 | InferredTypeData::Union(_)
                 | InferredTypeData::TypeOperator(_)
                 | InferredTypeData::IndexedAccess(_)
+                | InferredTypeData::MappedType(_)
+                | InferredTypeData::Extends(_)
                 | InferredTypeData::Literal(_)
                 | InferredTypeData::InstanceOf(_)
                 | InferredTypeData::MergedReference(_)
@@ -2672,13 +3444,6 @@ impl<'db> ResolutionCtx<'db, '_> {
         InferredTypeData::Literal(InferredInternedLiteral::new(
             self.db,
             InferredLiteral::Boolean(value.into()),
-        ))
-    }
-
-    fn number_literal(&self, value: &'static str) -> InferredTypeData<'db> {
-        InferredTypeData::Literal(InferredInternedLiteral::new(
-            self.db,
-            InferredLiteral::Number(NumberLiteral::new(Text::new_static(value))),
         ))
     }
 

@@ -12,23 +12,19 @@ categories.workspace = true
 include              = ["!**/*_test.*", "!**/*_tests.*", "build.rs", "src/**/*"]
 publish              = false
 
+[features]
+schema = ["biome_glob/schema", "schemars"]
+
 [[bench]]
 harness = false
 name    = "js_analyzer"
-
-[[bench]]
-harness = false
-name    = "use_sorted_classes_parser"
-
-[[bench]]
-harness = false
-name    = "use_sorted_classes_v4"
 
 [dependencies]
 biome_analyze             = { workspace = true }
 biome_analyze_macros      = { workspace = true }
 biome_aria                = { workspace = true }
 biome_aria_metadata       = { workspace = true }
+biome_astro_semantic      = { workspace = true }
 biome_console             = { workspace = true }
 biome_control_flow        = { workspace = true }
 biome_css_parser          = { workspace = true }
@@ -51,27 +47,31 @@ biome_languages           = { workspace = true, features = ["lang_js"] }
 biome_module_graph        = { workspace = true }
 biome_module_replacements = { workspace = true }
 biome_package             = { workspace = true }
-biome_parser              = { workspace = true }
+biome_parser              = { workspace = true, features = ["db"] }
 biome_project_layout      = { workspace = true }
 biome_react_compiler      = { workspace = true }
 biome_resolver            = { workspace = true }
 biome_rowan               = { workspace = true }
 biome_rule_options        = { workspace = true }
+biome_semantic            = { workspace = true }
 biome_string_case         = { workspace = true, features = ["biome_rowan"] }
 biome_suppression         = { workspace = true }
+biome_svelte_semantic     = { workspace = true }
 biome_tailwind_logic      = { workspace = true }
 biome_tailwind_parser     = { workspace = true }
 biome_tailwind_syntax     = { workspace = true }
 biome_unicode_table       = { workspace = true }
-bitvec                    = "1.0.1"
+biome_vue_semantic        = { workspace = true }
 camino                    = { workspace = true }
 either                    = { workspace = true }
 enumflags2                = { workspace = true }
 globset                   = { workspace = true }
 phf                       = { workspace = true }
 regex                     = { workspace = true }
-roaring                   = "0.11.3"
+regex-syntax              = { workspace = true }
+roaring                   = { workspace = true }
 rustc-hash                = { workspace = true }
+ryu-js                    = { workspace = true }
 schemars                  = { workspace = true, optional = true }
 serde                     = { workspace = true, features = ["derive"] }
 smallvec                  = { workspace = true }
@@ -79,26 +79,21 @@ smallvec                  = { workspace = true }
 [dev-dependencies]
 biome_db            = { path = "../biome_db" }
 biome_fs            = { path = "../biome_fs" }
+biome_html_parser   = { path = "../biome_html_parser" }
 biome_js_parser     = { path = "../biome_js_parser", features = ["tests"] }
 biome_plugin_loader = { path = "../biome_plugin_loader" }
 biome_service       = { path = "../biome_service" }
 biome_test_utils    = { path = "../biome_test_utils", features = ["html_embeds", "module_graph"] }
-criterion           = { package = "codspeed-criterion-compat", version = "=5.0.1" }
+criterion           = { workspace = true }
 insta               = { workspace = true, features = ["glob"] }
 salsa               = { workspace = true }
 tests_macros        = { path = "../tests_macros" }
-
-[build-dependencies]
-filetime = { workspace = true }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]
 tikv-jemallocator = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 mimalloc = { workspace = true }
-
-[features]
-schema = ["biome_glob/schema", "schemars"]
 
 [lints]
 workspace = true

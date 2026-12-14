@@ -17,16 +17,20 @@ pub(crate) use crate::trivia::*;
 use biome_deserialize::TextRange;
 use biome_formatter::comments::Comments;
 use biome_formatter::formatter::Formatter;
-use biome_formatter::prelude::{
+use biome_formatter::rowan::Printed;
+use biome_formatter::rowan::prelude::{
     format_dangling_comments, format_leading_comments, format_trailing_comments,
 };
 use biome_formatter::trivia::{FormatToken, format_skipped_token_trivia};
 use biome_formatter::{
     Buffer, CstFormatContext, Format, FormatContext, FormatLanguage, FormatOwnedWithRule,
-    FormatRefWithRule, FormatResult, FormatRule, Formatted, Printed, TransformSourceMap,
+    FormatRefWithRule, FormatResult, FormatRule, Formatted, TransformSourceMap,
 };
 use biome_rowan::{AstNode, SyntaxNode};
-use biome_yaml_syntax::{YamlLanguage, YamlSyntaxNode, YamlSyntaxToken};
+use biome_yaml_syntax::{
+    AnyYamlBlockMapEntry, AnyYamlBlockSequenceEntry, AnyYamlDocument, YamlLanguage, YamlSyntaxNode,
+    YamlSyntaxToken,
+};
 use std::iter::FusedIterator;
 
 use crate::comments::YamlCommentStyle;
@@ -267,8 +271,14 @@ impl FormatLanguage for YamlFormatLanguage {
     type Context = YamlFormatContext;
     type FormatRule = FormatYamlSyntaxNode;
 
-    fn is_range_formatting_node(&self, _node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
-        true
+    // For YAML, range formatting allows:
+    // - any block mapping entry
+    // - any block sequence entry
+    // - any document
+    fn is_range_formatting_node(&self, node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
+        AnyYamlBlockMapEntry::can_cast(node.kind())
+            || AnyYamlBlockSequenceEntry::can_cast(node.kind())
+            || AnyYamlDocument::can_cast(node.kind())
     }
 
     fn options(&self) -> &<Self::Context as FormatContext>::Options {
@@ -387,5 +397,24 @@ mod tests {
         let formatted = format_node(options, &parse.syntax()).unwrap();
 
         assert_eq!(formatted.print().unwrap().as_code(), "foo: bar\n");
+    }
+
+    #[test]
+    fn bracket_spacing() {
+        let parse = parse_yaml("{items: [1, {}, []]}");
+        for (options, expected) in [
+            (YamlFormatOptions::default(), "{ items: [1, {}, []] }\n"),
+            (
+                YamlFormatOptions::default().with_bracket_spacing(true.into()),
+                "{ items: [ 1, {}, [] ] }\n",
+            ),
+            (
+                YamlFormatOptions::default().with_bracket_spacing(false.into()),
+                "{items: [1, {}, []]}\n",
+            ),
+        ] {
+            let formatted = format_node(options, &parse.syntax()).unwrap();
+            assert_eq!(formatted.print().unwrap().as_code(), expected);
+        }
     }
 }

@@ -1,9 +1,8 @@
-use crate::run_cli;
+use crate::TestArgs as Args;
 use crate::snap_test::{CliSnapshot, SnapshotPayload};
-use biome_cli::CliDiagnostic;
+use crate::{CliRunResult, run_cli};
 use biome_console::{BufferConsole, Console};
 use biome_fs::MemoryFileSystem;
-use bpaf::Args;
 use camino::{Utf8Path, Utf8PathBuf};
 use serial_test::serial;
 use std::{env, fs};
@@ -188,6 +187,38 @@ fn with_malformed_configuration() {
 
 #[test]
 #[serial]
+fn with_files_configuration() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        Utf8Path::new("biome.json").to_path_buf(),
+        r#"{
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**/*.js",
+      "**/*.ts",
+      "!**/generated/**"
+    ]
+  }
+}"#,
+    );
+
+    let (fs, result) = run_rage(fs, &mut console, Args::from(["rage"].as_slice()));
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_rage_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "with_files_configuration",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+#[serial]
 fn with_formatter_configuration() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
@@ -271,7 +302,7 @@ fn with_linter_configuration() {
         "noAutofocus": "off"
       },
       "complexity": {
-        "recommended": true
+        "preset": "recommended"
       },
       "suspicious": {
         "noCommentText": {
@@ -345,7 +376,7 @@ fn run_rage(
     fs: MemoryFileSystem,
     console: &mut dyn Console,
     args: Args,
-) -> (MemoryFileSystem, Result<(), CliDiagnostic>) {
+) -> (MemoryFileSystem, CliRunResult) {
     let _test_dir = TestLogDir::new("biome-rage-test");
     run_cli(fs, console, args)
 }

@@ -5,13 +5,17 @@ pub use query::SettingsIdentity;
 pub(crate) use query::SettingsQuerySelection;
 pub(crate) use query::{SettingsQuery, SettingsSelectionKey};
 
-use crate::workspace::{FeatureKind, ScanKind};
-use crate::{WorkspaceError, is_dir};
-use biome_analyze::{AnalyzerOptions, AnalyzerRules};
+use crate::WorkspaceError;
+use crate::workspace::{FeatureKind, IgnoreKind, ScanKind};
+use biome_analyze::{
+    AnalyzerOptions, AnalyzerRules, ExtendedConfigurationProvider, options::TailwindOptions,
+};
 #[cfg(feature = "lang_css")]
 use biome_configuration::CssConfiguration;
 #[cfg(feature = "lang_js")]
 use biome_configuration::JsConfiguration;
+#[cfg(feature = "lang_md")]
+use biome_configuration::MarkdownConfiguration;
 use biome_configuration::analyzer::assist::{Actions, AssistConfiguration, AssistEnabled};
 use biome_configuration::analyzer::{LinterEnabled, RuleDomains};
 use biome_configuration::bool::Bool;
@@ -25,12 +29,14 @@ use biome_configuration::javascript::{
 };
 use biome_configuration::max_size::MaxSize;
 use biome_configuration::vcs::{VcsClientKind, VcsConfiguration, VcsEnabled, VcsUseIgnoreFile};
+#[cfg(feature = "lang_yaml")]
+use biome_configuration::yaml::YamlConfiguration;
 use biome_configuration::{
-    BiomeDiagnostic, Configuration, ConfigurationSource, DEFAULT_SCANNER_IGNORE_ENTRIES,
-    ExtendedConfigurations, FilesConfiguration, FilesIgnoreUnknownEnabled, FormatterConfiguration,
-    JsonConfiguration, LinterConfiguration, OverrideAssistConfiguration,
-    OverrideFormatterConfiguration, OverrideGlobs, OverrideLinterConfiguration, Overrides, Rules,
-    push_to_analyzer_assist, push_to_analyzer_rules,
+    BiomeDiagnostic, Configuration, ConfigurationSource, ConfigurationSourceEntry,
+    DEFAULT_SCANNER_IGNORE_ENTRIES, ExtendedConfigurations, FilesConfiguration,
+    FilesIgnoreUnknownEnabled, FormatterConfiguration, JsonConfiguration, LinterConfiguration,
+    OverrideAssistConfiguration, OverrideFormatterConfiguration, OverrideGlobs,
+    OverrideLinterConfiguration, Overrides, Rules, push_to_analyzer_assist, push_to_analyzer_rules,
 };
 #[cfg(feature = "lang_css")]
 use biome_css_formatter::context::CssFormatOptions;
@@ -43,7 +49,7 @@ use biome_formatter::{
     AttributePosition, BracketSameLine, BracketSpacing, DelimiterSpacing, Expand, IndentStyle,
     IndentWidth, LineEnding, LineWidth, TrailingNewline,
 };
-use biome_fs::BiomePath;
+use biome_fs::{BiomePath, PathRelation};
 #[cfg(feature = "lang_graphql")]
 use biome_graphql_syntax::GraphqlLanguage;
 #[cfg(feature = "lang_grit")]
@@ -68,11 +74,20 @@ use biome_json_formatter::context::JsonFormatOptions;
 use biome_json_parser::JsonParserOptions;
 use biome_json_syntax::JsonLanguage;
 use biome_languages::DocumentFileSource;
+#[cfg(feature = "lang_md")]
+use biome_markdown_formatter::context::MdFormatOptions;
+#[cfg(feature = "lang_md")]
+use biome_markdown_syntax::MarkdownLanguage;
 #[cfg(feature = "plugins")]
 use biome_plugin_loader::Plugins;
+#[cfg(feature = "lang_yaml")]
+use biome_yaml_formatter::YamlFormatOptions;
+#[cfg(feature = "lang_yaml")]
+use biome_yaml_syntax::YamlLanguage;
 use camino::{Utf8Path, Utf8PathBuf};
 use enumflags2::BitFlags;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use rustc_hash::FxHashSet;
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::sync::{Arc, RwLock};
@@ -84,6 +99,8 @@ use std::sync::{Arc, RwLock};
 pub struct Settings {
     /// The configuration that originated this setting if applicable.
     source: Option<Arc<ConfigurationSource>>,
+
+    configuration_provider: Option<Arc<dyn ExtendedConfigurationProvider>>,
 
     pub(crate) module_graph_resolution_kind: ModuleGraphResolutionKind,
 
@@ -105,6 +122,9 @@ pub struct Settings {
     /// The VCS settings of the project
     pub vcs_settings: VcsSettings,
 
+    /// Settings used to recognize Tailwind class strings.
+    pub tailwind: TailwindOptions,
+
     // TODO: remove once HTML full support is stable
     #[cfg(feature = "lang_html")]
     pub experimental_full_html_support: Option<ExperimentalFullSupportEnabled>,
@@ -119,6 +139,57 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Returns `file_source` with the variants that the parser settings
+    /// select: JSX in JavaScript files, CSS modules or Tailwind CSS directives
+    /// in CSS files, and CJK-friendly emphasis in Markdown files.
+    #[cfg_attr(
+        not(any(feature = "lang_js", feature = "lang_css", feature = "lang_md")),
+        expect(unused_mut)
+    )]
+    pub(crate) fn file_source_with_parser_variants(
+        &self,
+        mut file_source: DocumentFileSource,
+    ) -> DocumentFileSource {
+        #[cfg(feature = "lang_js")]
+        if let DocumentFileSource::Js(js) = &mut file_source
+            && !js.is_typescript()
+            && !js.is_jsx()
+            && self
+                .languages
+                .javascript
+                .parser
+                .jsx_everywhere
+                .unwrap_or_default()
+                .into()
+        {
+            js.set_variant(biome_languages::javascript::LanguageVariant::Jsx);
+        }
+
+        #[cfg(feature = "lang_css")]
+        if let DocumentFileSource::Css(css) = &mut file_source {
+            let parser = &self.languages.css.parser;
+            if parser.css_modules_enabled.unwrap_or_default().into() {
+                css.set_variant(biome_languages::css::CssVariant::CssModules)
+            } else if parser.tailwind_directives.unwrap_or_default().into() {
+                css.set_variant(biome_languages::css::CssVariant::TailwindCss)
+            }
+        }
+
+        #[cfg(feature = "lang_md")]
+        if let DocumentFileSource::Markdown(markdown) = &mut file_source {
+            markdown.set_cjk_friendly_emphasis(
+                self.languages
+                    .markdown
+                    .parser
+                    .cjk_friendly_emphasis
+                    .unwrap_or_default()
+                    .into(),
+            );
+        }
+
+        file_source
+    }
+
     pub fn format_options<L>(
         &self,
         override_indices: &[usize],
@@ -157,13 +228,7 @@ impl Settings {
 
     pub(crate) fn with_inline_configuration(&self, configuration: Configuration) -> Self {
         let mut settings = self.clone();
-        let workspace_directory = self.source.as_ref().and_then(|source| {
-            source
-                .as_ref()
-                .source
-                .as_ref()
-                .and_then(|source| source.1.clone())
-        });
+        let workspace_directory = self.source_path();
 
         // TODO handle error
         let _ = settings.merge_with_configuration(configuration, workspace_directory, vec![]);
@@ -197,15 +262,17 @@ impl Settings {
     }
 
     pub fn source(&self) -> Option<Configuration> {
-        self.source.as_ref()?.source()
+        self.source.as_ref().map(|source| source.resolve())
+    }
+
+    /// Returns the files that these settings reference by path, and that Biome
+    /// reads to analyze other files.
+    pub(crate) fn referenced_files(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.tailwind.stylesheet().into_iter()
     }
 
     pub fn source_path(&self) -> Option<Utf8PathBuf> {
         self.source.as_ref()?.source_path()
-    }
-
-    pub fn full_source(&self) -> Option<Arc<ConfigurationSource>> {
-        self.source.clone()
     }
 
     /// Merges the [Configuration] into the settings.
@@ -216,12 +283,40 @@ impl Settings {
         working_directory: Option<Utf8PathBuf>,
         extended_configurations: Vec<(Utf8PathBuf, Configuration)>,
     ) -> Result<(), WorkspaceError> {
+        let extended_configurations = ExtendedConfigurations::from(extended_configurations);
+        self.configuration_provider = Some(Arc::new(extended_configurations));
         self.source = Some(Arc::new(ConfigurationSource {
-            source: Some((configuration.clone(), working_directory.clone())),
-            extended_configurations: ExtendedConfigurations::from(extended_configurations),
+            directory_path: working_directory.clone(),
+            root: Some(ConfigurationSourceEntry {
+                configuration: Some(configuration.clone()),
+                file_path: None,
+                file_source: None,
+            }),
+            extended_configurations: ExtendedConfigurations::default(),
         }));
+        self.apply_configuration(configuration, working_directory)
+    }
 
-        // formatter part§
+    /// Merges a configuration and retains the files used to resolve it.
+    #[tracing::instrument(level = "debug", skip_all)]
+    pub fn merge_with_configuration_source(
+        &mut self,
+        source: impl Into<Arc<ConfigurationSource>>,
+    ) -> Result<(), WorkspaceError> {
+        let source = source.into();
+        let configuration = source.resolve();
+        let working_directory = source.directory_path.clone();
+        self.configuration_provider = Some(source.clone());
+        self.source = Some(source);
+        self.apply_configuration(configuration, working_directory)
+    }
+
+    fn apply_configuration(
+        &mut self,
+        configuration: Configuration,
+        working_directory: Option<Utf8PathBuf>,
+    ) -> Result<(), WorkspaceError> {
+        // formatter part
         if let Some(formatter) = configuration.formatter {
             self.formatter = to_format_settings(
                 working_directory
@@ -239,6 +334,15 @@ impl Settings {
                     .map(|p| p.as_path().to_path_buf()),
                 linter,
             )?;
+        }
+
+        if let Some(tailwind) = configuration.tailwind {
+            let stylesheet = tailwind.stylesheet.as_deref().map(|stylesheet| {
+                working_directory
+                    .as_deref()
+                    .map_or_else(|| stylesheet.into(), |directory| directory.join(stylesheet))
+            });
+            self.tailwind = TailwindOptions::from(tailwind).with_stylesheet(stylesheet);
         }
 
         // assist part
@@ -312,12 +416,28 @@ impl Settings {
             }
         }
 
+        #[cfg(feature = "lang_grit")]
+        {
+            if let Some(grit) = configuration.grit {
+                self.languages.grit = grit.into();
+            }
+        }
+
         // plugin settings
         #[cfg(feature = "plugins")]
         {
             if let Some(plugins) = configuration.plugins {
                 self.plugins = plugins;
             }
+        }
+
+        // A Tailwind CSS stylesheet uses Tailwind directives, so CSS files parse
+        // them unless the user decides otherwise.
+        #[cfg(feature = "lang_css")]
+        if self.tailwind.stylesheet().is_some()
+            && self.languages.css.parser.tailwind_directives.is_none()
+        {
+            self.languages.css.parser.tailwind_directives = Some(true.into());
         }
 
         // NOTE: keep this last. Computing the overrides require reading the settings computed by the parent settings.
@@ -399,6 +519,33 @@ impl Settings {
                     Some(Cow::Borrowed(pattern_rules))
                 };
             }
+        }
+        result
+    }
+
+    /// Returns the rules explicitly enabled by the base configuration and selected overrides.
+    ///
+    /// Each configuration layer is inspected separately because merging a group-wide severity with
+    /// per-rule overrides expands the severity into individual rule settings.
+    pub(crate) fn as_linter_explicitly_enabled_rules_by_indices(
+        &self,
+        indices: &[usize],
+    ) -> FxHashSet<biome_analyze::RuleFilter<'static>> {
+        let mut result = self
+            .linter
+            .rules
+            .as_ref()
+            .map_or_default(Rules::as_explicitly_enabled_rules);
+        for &index in indices {
+            let Some(pattern_rules) = self
+                .override_settings
+                .patterns
+                .get(index)
+                .and_then(|pattern| pattern.linter.rules.as_ref())
+            else {
+                continue;
+            };
+            result.extend(pattern_rules.as_explicitly_enabled_rules());
         }
         result
     }
@@ -534,9 +681,14 @@ impl Settings {
     /// Returns whether the given `path` is ignored for the given `feature`,
     /// based on the current settings.
     ///
-    /// `path` is expected to point to a file and not a directory.
+    /// `is_dir` selects whether `path` is matched as a directory or as a file.
     #[inline]
-    pub fn is_path_ignored_for_feature(&self, path: &Utf8Path, feature: FeatureKind) -> bool {
+    pub fn is_path_ignored_for_feature(
+        &self,
+        path: &Utf8Path,
+        is_dir: bool,
+        feature: FeatureKind,
+    ) -> bool {
         let feature_includes_files = match feature {
             FeatureKind::Format => &self.formatter.includes,
             FeatureKind::Lint => &self.linter.includes,
@@ -546,11 +698,29 @@ impl Settings {
             FeatureKind::Debug => return false,
         };
 
-        if is_dir(path) {
+        if is_dir {
             !feature_includes_files.is_dir_included(path)
         } else {
             !feature_includes_files.is_file_included(path)
         }
+    }
+
+    /// Returns whether `feature` ignores the file at `path`, matching the file
+    /// itself and each of its directories below `project_path`.
+    pub fn is_file_ignored_for_feature(
+        &self,
+        path: &Utf8Path,
+        project_path: &Utf8Path,
+        feature: FeatureKind,
+    ) -> bool {
+        self.is_path_ignored_for_feature(path, false, feature)
+            || path
+                .ancestors()
+                .skip(1)
+                .take_while(|ancestor| {
+                    *ancestor != project_path && ancestor.starts_with(project_path)
+                })
+                .any(|ancestor| self.is_path_ignored_for_feature(ancestor, true, feature))
     }
 }
 
@@ -573,9 +743,11 @@ impl ModuleGraphResolutionKind {
 impl From<&ScanKind> for ModuleGraphResolutionKind {
     fn from(value: &ScanKind) -> Self {
         match value {
-            ScanKind::NoScanner | ScanKind::KnownFiles | ScanKind::TargetedKnownFiles { .. } => {
-                Self::None
-            }
+            ScanKind::NoScanner
+            | ScanKind::KnownFiles
+            | ScanKind::TargetedKnownFiles { .. }
+            | ScanKind::ReferencedFiles
+            | ScanKind::TargetedReferencedFiles { .. } => Self::None,
             ScanKind::Project => Self::Modules,
             ScanKind::TypeAware => Self::ModulesAndTypes,
         }
@@ -695,14 +867,14 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         self.features().contains(EditorFeature::GotoDefinition)
     }
 
-    pub(crate) fn full_source(&self) -> Option<Arc<ConfigurationSource>> {
-        self.as_ref().source.clone()
+    pub(crate) fn configuration_provider(&self) -> Option<Arc<dyn ExtendedConfigurationProvider>> {
+        self.as_ref().configuration_provider.clone()
     }
 
-    fn effective_settings(&self) -> &Settings {
-        self.query()
-            .inline_settings()
-            .map_or_else(|| self.as_ref(), AsRef::as_ref)
+    /// Returns the settings that the query's override indices refer to: the
+    /// inline settings when the query has them, the project settings otherwise.
+    pub(crate) fn effective_settings(&self) -> &Settings {
+        self.query().effective_settings(self.as_ref())
     }
 
     /// Resolve the formatting options for the given language
@@ -727,6 +899,21 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         let language_settings = &L::lookup_settings(&settings.languages).parser;
 
         L::resolve_parse_options(overrides, language_settings, path, file_source)
+    }
+
+    /// Resolves the parser options of `L` with the overrides that match the
+    /// file this handle was queried for.
+    pub fn parse_options_by_query<L>(&self, file_source: &DocumentFileSource) -> L::ParserOptions
+    where
+        L: ServiceLanguage,
+    {
+        let settings = self.effective_settings();
+        L::resolve_parse_options_by_indices(
+            &settings.override_settings,
+            &L::lookup_settings(&settings.languages).parser,
+            self.query().override_indices(),
+            file_source,
+        )
     }
 
     pub fn analyzer_options<L>(&self, file_source: &DocumentFileSource) -> AnalyzerOptions
@@ -756,6 +943,15 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
         L: ServiceLanguage,
     {
         L::formatter_enabled_for_file_path(self.effective_settings(), path)
+    }
+
+    /// Whether the formatter of `L` is enabled for the file this handle was
+    /// queried for.
+    pub fn formatter_enabled<L>(&self) -> bool
+    where
+        L: ServiceLanguage,
+    {
+        L::formatter_enabled_by_indices(self.effective_settings(), self.query().override_indices())
     }
 
     /// Whether the assist is enabled for this file path
@@ -1125,6 +1321,10 @@ impl From<biome_configuration::MarkdownConfiguration>
         if let Some(formatter) = markdown.formatter {
             language_setting.formatter = formatter.into();
         }
+        if let Some(linter) = markdown.linter {
+            language_setting.linter.enabled = linter.enabled;
+        }
+        language_setting.linter.analyze_embeds = markdown.analyze_embeds;
 
         language_setting
     }
@@ -1177,6 +1377,15 @@ pub trait ServiceLanguage: biome_rowan::Language {
         file_source: &DocumentFileSource,
     ) -> Self::ParserOptions;
 
+    /// Returns the parser options of this language, with the overrides at
+    /// `override_indices` applied.
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions;
+
     /// Resolve the formatter options from the global (workspace level),
     /// per-language and editor provided formatter settings
     fn resolve_format_options(
@@ -1204,6 +1413,10 @@ pub trait ServiceLanguage: biome_rowan::Language {
 
     /// Responsible to check whether this file has formatter enabled. The language is responsible to check this
     fn formatter_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool;
+
+    /// Whether the formatter of this language is enabled, given the overrides
+    /// at `override_indices`.
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool;
 
     /// Responsible to check whether this file has assist enabled. The language is responsible to check this
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool;
@@ -1263,13 +1476,14 @@ impl VcsSettings {
     }
 
     /// Returns whether the given `path` should be ignored per the VCS settings.
+    ///
+    /// `ignore_kind` selects whether the parent directories of `path` are checked too.
     #[inline]
-    pub fn is_ignored(&self, path: &Utf8Path, is_dir: bool, root_path: Option<&Utf8Path>) -> bool {
+    pub fn is_ignored(&self, path: &BiomePath, is_dir: bool, ignore_kind: IgnoreKind) -> bool {
         self.should_use_ignore_file()
-            && self
-                .ignore_matches
-                .as_ref()
-                .is_some_and(|ignored_matches| ignored_matches.is_ignored(path, is_dir, root_path))
+            && self.ignore_matches.as_ref().is_some_and(|ignored_matches| {
+                ignored_matches.is_ignored(path, is_dir, ignore_kind)
+            })
     }
 
     #[inline]
@@ -1297,7 +1511,7 @@ impl VcsSettings {
     /// Stores the patterns of the root ignore file
     pub fn store_root_ignore_patterns(
         &mut self,
-        path: &Utf8Path,
+        path: &BiomePath,
         patterns: &[&str],
     ) -> Result<(), WorkspaceError> {
         match self.client_kind {
@@ -1318,102 +1532,163 @@ impl VcsSettings {
 #[derive(Clone, Debug)]
 pub enum VcsIgnoredPatterns {
     Git {
-        /// Represents the `.gitignore` file at the root of the project
-        root: Gitignore,
-        /// The list of nested `.gitignore` files found inside the project
-        nested: Vec<Gitignore>,
+        /// Matches the ignore file at the configured VCS root.
+        root: GitIgnoreMatcher,
+        /// Matches ignore files discovered below the configured VCS root.
+        nested: Vec<GitIgnoreMatcher>,
     },
 }
 
-impl VcsIgnoredPatterns {
-    /// Checks whether the path ignored by any ignore file found inside the project
+/// Associates compiled Git ignore patterns with the logical root they apply to.
+#[derive(Clone, Debug)]
+pub struct GitIgnoreMatcher {
+    /// The normalized logical directory containing the ignore file.
+    root: BiomePath,
+    /// The compiled patterns evaluated with paths relative to `root`.
+    matcher: Gitignore,
+}
+
+impl GitIgnoreMatcher {
+    /// Returns the directory of the ignore file of this matcher.
+    pub(crate) fn root(&self) -> &BiomePath {
+        &self.root
+    }
+
+    /// Returns whether the ignore file of this matcher is located in `scope`.
+    pub(crate) fn is_in(&self, scope: &BiomePath) -> bool {
+        !matches!(scope.relation_to(&self.root), PathRelation::Outside)
+    }
+
+    /// Returns whether the last pattern matching `path` itself ignores or whitelists it.
     ///
-    /// The `root_path` represents the root of the project, as we want to match all ignore files untile the root.
-    pub fn is_ignored(&self, path: &Utf8Path, is_dir: bool, root_path: Option<&Utf8Path>) -> bool {
+    /// Parent directories aren't considered, and paths outside the matcher root never match.
+    fn matched(&self, path: &BiomePath, is_dir: bool) -> Option<bool> {
+        let PathRelation::Descendant(relative) = self.root.relation_to(path) else {
+            return None;
+        };
+        let matched = self.matcher.matched(relative, is_dir);
+        if matched.is_ignore() {
+            Some(true)
+        } else if matched.is_whitelist() {
+            Some(false)
+        } else {
+            None
+        }
+    }
+}
+
+impl VcsIgnoredPatterns {
+    pub(crate) fn root_path(&self) -> &BiomePath {
         match self {
-            Self::Git { root, nested, .. } => {
-                match root_path {
-                    None => Self::is_git_ignore(root, nested.as_slice(), path, is_dir),
-                    Some(root_path) => {
-                        // NOTE: this could be a bug of the library, need to explore. Let's assume it isn't
-                        // When crawling the file system with the CLI, we correctly exclude ignored folders
-                        // such as `dist/` or `build/`, in case the path to match is `/Users/foo/project/dist`
-                        //
-                        // However, the LSP sends absolute file paths, e.g. `/Users/foo/project/dist/a.min.js`,
-                        // and they **don't** match globs such as `dist/`.
-                        // To work around this limitation, we crawl upwards the parents of the path, until
-                        // we arrive at the `root_path`.
-                        let mut current_path = path;
-                        loop {
-                            if current_path == root_path {
-                                break false;
-                            }
-                            if Self::is_git_ignore(
-                                root,
-                                nested.as_slice(),
-                                current_path,
-                                current_path.is_dir(),
-                            ) {
-                                break true;
-                            }
-                            if let Some(parent) = current_path.parent() {
-                                current_path = parent;
-                            } else {
-                                break false;
-                            }
-                        }
-                    }
+            Self::Git { root, .. } => &root.root,
+        }
+    }
+
+    /// Returns the decision for `path` itself from the deepest ignore file with a matching pattern.
+    ///
+    /// Patterns from a nested ignore file take precedence over patterns from its parents.
+    fn match_git_path(
+        root: &GitIgnoreMatcher,
+        nested: &[GitIgnoreMatcher],
+        path: &BiomePath,
+        is_dir: bool,
+    ) -> Option<bool> {
+        nested
+            .iter()
+            .rev()
+            .find_map(|matcher| matcher.matched(path, is_dir))
+            .or_else(|| root.matched(path, is_dir))
+    }
+
+    /// Returns whether a configured ignore file excludes `path`.
+    ///
+    /// A path is excluded when its own decision ignores it or when any of its parent directories is
+    /// ignored. Git doesn't descend into ignored directories, so no pattern can re-include their
+    /// contents. Whitelisting a directory only allows descending into it: each child is still
+    /// matched on its own.
+    ///
+    /// With [`IgnoreKind::Path`], only the decision for `path` itself is evaluated, so the caller
+    /// must have checked the parent directories already.
+    pub fn is_ignored(&self, path: &BiomePath, is_dir: bool, ignore_kind: IgnoreKind) -> bool {
+        match self {
+            Self::Git { root, nested } => {
+                if Self::match_git_path(root, nested, path, is_dir) == Some(true) {
+                    return true;
                 }
+                if ignore_kind == IgnoreKind::Path {
+                    return false;
+                }
+
+                let PathRelation::Descendant(relative) = root.root.relation_to(path) else {
+                    return false;
+                };
+                let Some(parent) = relative.parent() else {
+                    return false;
+                };
+                let mut ancestor = root.root.to_path_buf();
+                parent.components().any(|component| {
+                    ancestor.push(component.as_str());
+                    Self::match_git_path(root, nested, &BiomePath::new(&ancestor), true)
+                        == Some(true)
+                })
             }
         }
     }
 
-    fn is_git_ignore(
-        root: &Gitignore,
-        nested: &[Gitignore],
-        path: &Utf8Path,
-        is_dir: bool,
-    ) -> bool {
-        let root_ignored = {
-            let path = path.strip_prefix(root.path()).unwrap_or(path);
-            root.matched_path_or_any_parents(path, is_dir).is_ignore()
-        };
-
-        let nested_ignored = nested.iter().any(|gitignore| {
-            if let Ok(stripped_path) = path.strip_prefix(gitignore.path()) {
-                // Ignore patterns apply to descendants, not the containing directory itself.
-                !stripped_path.as_str().is_empty()
-                    && gitignore.matched(stripped_path, is_dir).is_ignore()
-            } else {
-                false
-            }
-        });
-
-        root_ignored || nested_ignored
+    pub(crate) fn replace_root_git_match(&mut self, git_ignore: GitIgnoreMatcher) {
+        match self {
+            Self::Git { root, .. } => *root = git_ignore,
+        }
     }
 
-    pub fn insert_git_match(&mut self, git_ignore: Gitignore) {
+    /// Adds a matcher for an ignore file below the configured VCS root.
+    pub fn insert_git_match(&mut self, git_ignore: GitIgnoreMatcher) {
         match self {
             Self::Git { nested, .. } => {
                 nested.push(git_ignore);
+                nested.sort_by_key(|matcher| matcher.root.as_path().components().count());
             }
         }
     }
 
-    /// Creates an instance of [Gitignore] for the given patterns.
+    pub(crate) fn has_git_matches_in(&self, scope: &BiomePath) -> bool {
+        match self {
+            Self::Git { nested, .. } => nested.iter().any(|matcher| matcher.is_in(scope)),
+        }
+    }
+
+    pub(crate) fn replace_git_matches(
+        &mut self,
+        scope: &BiomePath,
+        replacements: &[GitIgnoreMatcher],
+    ) {
+        match self {
+            Self::Git { nested, .. } => {
+                nested.retain(|matcher| !matcher.is_in(scope));
+                nested.extend_from_slice(replacements);
+                nested.sort_by_key(|matcher| matcher.root.as_path().components().count());
+            }
+        }
+    }
+
+    /// Builds a matcher rooted at `path` from the supplied ignore patterns.
     ///
-    /// ## Error
-    ///
-    /// If the patterns are invalid
+    /// Returns an error when a pattern is invalid.
     pub(crate) fn git_ignore(
-        path: &Utf8Path,
+        path: &BiomePath,
         patterns: &[&str],
-    ) -> Result<Gitignore, WorkspaceError> {
-        let mut gitignore_builder = GitignoreBuilder::new(path.as_std_path());
+    ) -> Result<GitIgnoreMatcher, WorkspaceError> {
+        let root = path.clone();
+        // Candidates are already relative to `root`. Rooting the builder at `.` stops the `ignore`
+        // crate from stripping a relative root from them a second time.
+        let mut gitignore_builder = GitignoreBuilder::new(".");
 
         for the_match in patterns {
             gitignore_builder
-                .add_line(Some(path.to_path_buf().into_std_path_buf()), the_match)
+                .add_line(
+                    Some(root.as_path().to_path_buf().into_std_path_buf()),
+                    the_match,
+                )
                 .map_err(|err| {
                     BiomeDiagnostic::InvalidIgnorePattern(InvalidIgnorePattern {
                         message: err.to_string(),
@@ -1427,7 +1702,10 @@ impl VcsIgnoredPatterns {
                 file_path: Some(path.to_string()),
             })
         })?;
-        Ok(gitignore)
+        Ok(GitIgnoreMatcher {
+            root,
+            matcher: gitignore,
+        })
     }
 }
 
@@ -1590,11 +1868,15 @@ fn to_vcs_settings(config: VcsConfiguration) -> Result<VcsSettings, WorkspaceErr
     })
 }
 
+pub(crate) fn settings_without_overrides(settings: &Settings) -> Settings {
+    let mut settings = settings.clone();
+    settings.override_settings = OverrideSettings::default();
+    settings
+}
+
 impl Settings {
     pub fn matching_override_indices(&self, path: &Utf8Path) -> Box<[usize]> {
-        self.override_settings
-            .matching_indices(path)
-            .into_boxed_slice()
+        self.override_settings.matching_indices(path).collect()
     }
 
     /// Whether the formatter should format with parsing errors, for this file path
@@ -1643,14 +1925,23 @@ pub struct OverrideSettings {
 }
 
 impl OverrideSettings {
-    fn matching_indices(&self, path: &Utf8Path) -> Vec<usize> {
+    /// Returns the override patterns at `indices`, in the order of `indices`.
+    pub(crate) fn patterns_by_indices<'a>(
+        &'a self,
+        indices: &'a [usize],
+    ) -> impl DoubleEndedIterator<Item = &'a OverrideSettingPattern> + 'a {
+        indices.iter().filter_map(|&index| self.patterns.get(index))
+    }
+
+    /// Returns the declaration indices of overrides matching `path`.
+    pub fn matching_indices<'a>(&'a self, path: &'a Utf8Path) -> impl Iterator<Item = usize> + 'a {
         self.patterns
             .iter()
             .enumerate()
             .filter_map(|(index, pattern)| pattern.is_file_included(path).then_some(index))
-            .collect()
     }
 
+    /// It scans the current override rules and return the formatting options that of the first override is matched
     #[cfg(feature = "lang_js")]
     pub(crate) fn override_js_format_options_by_indices(
         &self,
@@ -1768,6 +2059,49 @@ impl OverrideSettings {
         }
     }
 
+    #[cfg(feature = "lang_js")]
+    pub(crate) fn apply_override_js_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut JsParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_js_parser_options(options);
+        }
+    }
+
+    pub(crate) fn apply_override_json_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut JsonParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_json_parser_options(options);
+        }
+    }
+
+    #[cfg(feature = "lang_html")]
+    pub(crate) fn apply_override_html_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut HtmlParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_html_parser_options(options);
+        }
+    }
+
+    #[cfg(feature = "lang_css")]
+    pub(crate) fn apply_override_css_parser_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut CssParserOptions,
+    ) {
+        for pattern in self.patterns_by_indices(indices) {
+            pattern.apply_overrides_to_css_parser_options(options);
+        }
+    }
+
     #[cfg(feature = "lang_css")]
     pub(crate) fn apply_override_css_format_options_by_indices(
         &self,
@@ -1815,6 +2149,32 @@ impl OverrideSettings {
         for &index in indices {
             if let Some(pattern) = self.patterns.get(index) {
                 pattern.apply_overrides_to_graphql_format_options(options);
+            }
+        }
+    }
+
+    #[cfg(feature = "lang_md")]
+    pub fn apply_override_markdown_format_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut MdFormatOptions,
+    ) {
+        for &index in indices {
+            if let Some(pattern) = self.patterns.get(index) {
+                pattern.apply_overrides_to_markdown_format_options(options);
+            }
+        }
+    }
+
+    #[cfg(feature = "lang_yaml")]
+    pub fn apply_override_yaml_format_options_by_indices(
+        &self,
+        indices: &[usize],
+        options: &mut YamlFormatOptions,
+    ) {
+        for &index in indices {
+            if let Some(pattern) = self.patterns.get(index) {
+                pattern.apply_overrides_to_yaml_format_options(options);
             }
         }
     }
@@ -2180,6 +2540,62 @@ impl OverrideSettingPattern {
         }
     }
 
+    #[cfg(feature = "lang_md")]
+    fn apply_overrides_to_markdown_format_options(&self, options: &mut MdFormatOptions) {
+        let md_formatter = &self.languages.markdown.formatter;
+        let formatter = &self.formatter;
+
+        if let Some(indent_style) = md_formatter.indent_style.or(formatter.indent_style) {
+            options.set_indent_style(indent_style);
+        }
+        if let Some(indent_width) = md_formatter.indent_width.or(formatter.indent_width) {
+            options.set_indent_width(indent_width);
+        }
+        if let Some(line_ending) = md_formatter.line_ending.or(formatter.line_ending) {
+            options.set_line_ending(line_ending);
+        }
+        if let Some(line_width) = md_formatter.line_width.or(formatter.line_width) {
+            options.set_line_width(line_width);
+        }
+        if let Some(trailing_newline) = md_formatter.trailing_newline.or(formatter.trailing_newline)
+        {
+            options.set_trailing_newline(trailing_newline);
+        }
+
+        if let Some(prose_wrap) = md_formatter.prose_wrap {
+            options.set_prose_wrap(prose_wrap);
+        }
+    }
+
+    #[cfg(feature = "lang_yaml")]
+    fn apply_overrides_to_yaml_format_options(&self, options: &mut YamlFormatOptions) {
+        let yaml_formatter = &self.languages.yaml.formatter;
+        let formatter = &self.formatter;
+
+        if let Some(indent_width) = yaml_formatter.indent_width.or(formatter.indent_width) {
+            options.set_indent_width(indent_width);
+        }
+        if let Some(line_ending) = yaml_formatter.line_ending.or(formatter.line_ending) {
+            options.set_line_ending(line_ending);
+        }
+        if let Some(line_width) = yaml_formatter.line_width.or(formatter.line_width) {
+            options.set_line_width(line_width);
+        }
+        if let Some(trailing_newline) = yaml_formatter
+            .trailing_newline
+            .or(formatter.trailing_newline)
+        {
+            options.set_trailing_newline(trailing_newline);
+        }
+        if let Some(quote_style) = yaml_formatter.quote_style {
+            options.set_quote_style(quote_style);
+        }
+        if let Some(bracket_spacing) = yaml_formatter.bracket_spacing.or(formatter.bracket_spacing)
+        {
+            options.set_bracket_spacing(bracket_spacing);
+        }
+    }
+
     #[cfg(feature = "lang_js")]
     fn apply_overrides_to_js_parser_options(&self, options: &mut JsParserOptions) {
         let js_parser = &self.languages.javascript.parser;
@@ -2250,7 +2666,7 @@ pub fn to_override_settings(
     for mut pattern in overrides.0 {
         let formatter = pattern
             .formatter
-            .map(|formatter| OverrideFormatSettings {
+            .map_or_default(|formatter| OverrideFormatSettings {
                 enabled: formatter.enabled.or(current_settings.formatter.enabled),
                 format_with_errors: formatter
                     .format_with_errors
@@ -2267,30 +2683,24 @@ pub fn to_override_settings(
                 #[cfg(feature = "lang_js")]
                 trailing_commas: formatter.trailing_commas,
                 trailing_newline: formatter.trailing_newline,
-            })
-            .unwrap_or_default();
+            });
         let linter = pattern
             .linter
-            .map(|linter| OverrideLinterSettings {
+            .map_or_default(|linter| OverrideLinterSettings {
                 enabled: linter.enabled.or(current_settings.linter.enabled),
                 rules: linter.rules,
                 domains: linter.domains,
-            })
-            .unwrap_or_default();
+            });
         let assist = pattern
             .assist
-            .map(|assist| OverrideAssistSettings {
+            .map_or_default(|assist| OverrideAssistSettings {
                 enabled: assist.enabled.or(current_settings.assist.enabled),
                 actions: assist.actions,
-            })
-            .unwrap_or_default();
+            });
 
-        let files = pattern
-            .files
-            .map(|files| OverrideFilesSettings {
-                max_size: files.max_size,
-            })
-            .unwrap_or_default();
+        let files = pattern.files.map_or_default(|files| OverrideFilesSettings {
+            max_size: files.max_size,
+        });
 
         let mut languages = LanguageListSettings::default();
         #[cfg(feature = "lang_js")]
@@ -2300,6 +2710,10 @@ pub fn to_override_settings(
         let css = pattern.css.take().unwrap_or_default();
         #[cfg(feature = "lang_html")]
         let html = pattern.html.take().unwrap_or_default();
+        #[cfg(feature = "lang_md")]
+        let markdown = pattern.markdown.take().unwrap_or_default();
+        #[cfg(feature = "lang_yaml")]
+        let yaml = pattern.yaml.take().unwrap_or_default();
 
         #[cfg(feature = "lang_js")]
         {
@@ -2327,6 +2741,15 @@ pub fn to_override_settings(
         #[cfg(feature = "lang_html")]
         {
             languages.html = to_html_language_settings(html, &current_settings.languages.html);
+        }
+        #[cfg(feature = "lang_md")]
+        {
+            languages.markdown =
+                to_markdown_language_settings(markdown, &current_settings.languages.markdown);
+        }
+        #[cfg(feature = "lang_yaml")]
+        {
+            languages.yaml = to_yaml_language_settings(yaml, &current_settings.languages.yaml);
         }
 
         let pattern_setting = OverrideSettingPattern {
@@ -2358,6 +2781,9 @@ fn to_javascript_language_settings(
 
     let linter = conf.linter.take().unwrap_or_default();
     language_setting.linter.enabled = linter.enabled;
+
+    let assist = conf.assist.take().unwrap_or_default();
+    language_setting.assist.enabled = assist.enabled;
 
     let parser = conf.parser.take().unwrap_or_default();
     let parent_parser = &parent_settings.parser;
@@ -2470,6 +2896,44 @@ fn to_html_language_settings(
     _parent_settings: &LanguageSettings<HtmlLanguage>,
 ) -> LanguageSettings<HtmlLanguage> {
     let mut language_setting: LanguageSettings<HtmlLanguage> = LanguageSettings::default();
+    let formatter = conf.formatter.take().unwrap_or_default();
+
+    language_setting.formatter = formatter.into();
+
+    let parser = conf.parser.take().unwrap_or_default();
+    language_setting.parser = parser.into();
+
+    let linter = conf.linter.take().unwrap_or_default();
+    language_setting.linter = linter.into();
+
+    let assist = conf.assist.take().unwrap_or_default();
+    language_setting.assist = assist.into();
+
+    language_setting
+}
+#[cfg(feature = "lang_md")]
+fn to_markdown_language_settings(
+    mut conf: MarkdownConfiguration,
+    _parent_settings: &LanguageSettings<MarkdownLanguage>,
+) -> LanguageSettings<MarkdownLanguage> {
+    let mut language_setting: LanguageSettings<MarkdownLanguage> = LanguageSettings::default();
+    let formatter = conf.formatter.take().unwrap_or_default();
+
+    language_setting.formatter = formatter.into();
+
+    let linter = conf.linter.take().unwrap_or_default();
+    language_setting.linter.enabled = linter.enabled;
+    language_setting.linter.analyze_embeds = conf.analyze_embeds;
+
+    language_setting
+}
+
+#[cfg(feature = "lang_yaml")]
+fn to_yaml_language_settings(
+    mut conf: YamlConfiguration,
+    _parent_settings: &LanguageSettings<YamlLanguage>,
+) -> LanguageSettings<YamlLanguage> {
+    let mut language_setting: LanguageSettings<YamlLanguage> = LanguageSettings::default();
     let formatter = conf.formatter.take().unwrap_or_default();
 
     language_setting.formatter = formatter.into();

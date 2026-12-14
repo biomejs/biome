@@ -4,7 +4,10 @@ use crate::requests::syntax_tree::{SYNTAX_TREE_REQUEST, SyntaxTreePayload};
 use crate::session::{
     CapabilitySet, CapabilityStatus, ClientInformation, Session, SessionHandle, SessionKey,
 };
-use crate::utils::{cancelled_to_lsp_error, into_lsp_error, panic_to_lsp_error};
+use crate::utils::{
+    cancelled_to_lsp_error, into_lsp_error, panic_to_lsp_error, workspace_cancelled_to_lsp_error,
+    workspace_error_to_lsp,
+};
 use crate::{handlers, requests};
 use biome_console::markup;
 use biome_diagnostics::panic::PanicError;
@@ -237,11 +240,18 @@ impl LSPServer {
                     .collect(),
             };
             let relative_pattern_support = self.session.supports_relative_watched_file_patterns();
-            let watchers: Vec<_> = base_uris
+            let mut watchers: Vec<_> = base_uris
                 .into_iter()
                 .filter_map(|base_uri| watched_file_watchers(base_uri, relative_pattern_support))
                 .flatten()
                 .collect();
+            let mut vcs_watch_paths = self.session.vcs_watch_paths();
+            vcs_watch_paths.sort_unstable();
+            vcs_watch_paths.dedup();
+            watchers.extend(vcs_watch_paths.into_iter().map(|path| FileSystemWatcher {
+                glob_pattern: GlobPattern::String(escape_string_glob_base(path.as_str())),
+                kind: Some(WatchKind::all()),
+            }));
 
             if watchers.is_empty() {
                 CapabilityStatus::Disable
@@ -427,43 +437,34 @@ impl LanguageServer for LSPServer {
         let file_paths = params
             .changes
             .iter()
-            .filter_map(|change| change.uri.to_file_path())
+            .filter_map(|change| Session::filesystem_path(&change.uri))
             .collect::<Vec<_>>();
         for file_path in file_paths {
-            let base_path = self.session.base_path();
-            if let Some(base_path) = base_path {
-                let possible_biome_json = file_path.strip_prefix(&base_path);
-                if let Ok(watched_file) = possible_biome_json
-                    && (ConfigName::file_names()
-                        .iter()
-                        .any(|file_name| watched_file.ends_with(file_name))
-                        || (watched_file.ends_with(".editorconfig"))
-                        || watched_file.ends_with("pnpm-workspace.yaml")
-                        || watched_file.ends_with(".gitignore")
-                        || watched_file.ends_with(".ignore"))
-                {
-                    info!(
-                        path = %watched_file.display(),
-                        "Received watched file change notification"
-                    );
-                    self.session
-                        .client
-                        .log_message(
-                            MessageType::INFO,
-                            format!(
-                                "Received watched file change notification: {}",
-                                watched_file.display()
-                            ),
-                        )
-                        .await;
-                    self.session.load_extension_settings(None).await;
-                    self.session.load_workspace_settings(true).await;
-                    self.setup_capabilities().await;
-                    self.session.update_all_diagnostics().await;
-                    // for now we are only interested to the configuration file,
-                    // so it's OK to exit the loop
-                    break;
-                }
+            let is_watched_file = ConfigName::file_names()
+                .iter()
+                .any(|file_name| file_path.ends_with(file_name))
+                || file_path.ends_with(".editorconfig")
+                || file_path.ends_with("pnpm-workspace.yaml")
+                || file_path.ends_with(".gitignore")
+                || file_path.ends_with(".ignore")
+                || self.session.is_vcs_watch_path(&file_path);
+            if is_watched_file {
+                info!(
+                    path = %file_path,
+                    "Received watched file change notification"
+                );
+                self.session
+                    .client
+                    .log_message(
+                        MessageType::INFO,
+                        format!("Received watched file change notification: {}", file_path),
+                    )
+                    .await;
+                self.session.load_extension_settings(None).await;
+                self.session.load_workspace_settings(true).await;
+                self.setup_capabilities().await;
+                self.session.update_all_diagnostics().await;
+                break;
             }
         }
     }
@@ -494,30 +495,79 @@ impl LanguageServer for LSPServer {
 
     #[instrument(level = "debug", skip_all)]
     async fn did_change_workspace_folders(&self, params: DidChangeWorkspaceFoldersParams) {
+        let mut removed_projects = Vec::new();
         for removed in &params.event.removed {
-            if let Some(project_key) = self
-                .session
-                .file_path(&removed.uri)
-                .ok()
-                .and_then(|project_path| self.session.project_for_path(&project_path))
+            if let Some(project_path) = Session::filesystem_path(&removed.uri)
+                && let Some(project_key) = self.session.project_for_path(&project_path)
+                && !removed_projects.contains(&project_key)
             {
-                let result = self
-                    .session
-                    .workspace()
-                    .close_project(CloseProjectParams { project_key })
-                    .map_err(LspError::from);
-
-                if let Err(err) = result {
-                    error!("Failed to remove project from the workspace: {}", err);
-                    self.notify_error(err).await;
-                }
+                removed_projects.push(project_key);
             }
         }
 
         self.session
             .update_workspace_folders(params.event.added, params.event.removed);
+        for project_key in &removed_projects {
+            self.session.unregister_project(*project_key);
+        }
         self.session.clear_configuration_cache().await;
         self.session.load_workspace_settings(true).await;
+
+        for project_key in removed_projects {
+            if self.session.is_project_registered(project_key) {
+                continue;
+            }
+            if self.session.has_documents_for_project(project_key) {
+                self.session.detach_project(project_key);
+                continue;
+            }
+
+            let result = self
+                .session
+                .workspace()
+                .close_project(CloseProjectParams { project_key })
+                .map_err(LspError::from);
+            if let Err(err) = result {
+                error!("Failed to remove project from the workspace: {}", err);
+                self.notify_error(err).await;
+            }
+        }
+
+        let replacement_project = self
+            .session
+            .primary_project_path()
+            .as_deref()
+            .and_then(|path| self.session.project_for_path(path));
+        if let Some(replacement_project) = replacement_project {
+            for project_key in self.session.detached_project_keys() {
+                if let Err(err) = self
+                    .session
+                    .rebind_virtual_documents(project_key, replacement_project)
+                {
+                    error!("Failed to rebind virtual documents: {err}");
+                    self.notify_error(err.into()).await;
+                    continue;
+                }
+                if self.session.has_documents_for_project(project_key) {
+                    continue;
+                }
+                let result = self
+                    .session
+                    .workspace()
+                    .close_project(CloseProjectParams { project_key })
+                    .map_err(LspError::from);
+                match result {
+                    Ok(()) => {
+                        self.session.forget_detached_project(project_key);
+                    }
+                    Err(err) => {
+                        error!("Failed to remove project from the workspace: {}", err);
+                        self.notify_error(err).await;
+                    }
+                }
+            }
+        }
+
         self.setup_capabilities().await;
         self.session.update_all_diagnostics().await;
     }
@@ -631,15 +681,31 @@ impl SessionLifecycle {
             return;
         }
 
-        let Ok(mut sessions) = self.sessions.lock() else {
-            return;
+        let (removed, is_last) = {
+            let Ok(mut sessions) = self.sessions.lock() else {
+                return;
+            };
+            let removed = sessions.remove(&self.session_key);
+            debug_assert!(removed.is_some(), "Session did not exist.");
+            (removed, sessions.is_empty())
         };
-        let removed = sessions.remove(&self.session_key);
-        debug_assert!(removed.is_some(), "Session did not exist.");
+        let is_removed = removed.is_some();
+        // Closing the files of the session runs after the lock of the sessions
+        // is released, so that other connections can start or end meanwhile.
+        // It waits for the reads of the database to end, so it runs on the
+        // blocking thread pool rather than on the async runtime.
+        if let Some(session) = removed {
+            match tokio::runtime::Handle::try_current() {
+                Ok(runtime) => {
+                    runtime.spawn_blocking(move || session.close_files());
+                }
+                Err(_) => session.close_files(),
+            }
+        }
 
-        if removed.is_some()
+        if is_removed
             && self.stop_on_disconnect
-            && sessions.is_empty()
+            && is_last
             && self.is_initialized.load(Ordering::Acquire)
         {
             self.cancellation.notify_one();
@@ -745,8 +811,8 @@ macro_rules! workspace_method {
                     // Salsa cancellation, and the inner result is the workspace method.
                     match result {
                         Ok(Ok(Ok(Ok(result)))) => Ok(result),
-                        Ok(Ok(Ok(Err(err)))) => Err(into_lsp_error(err)),
-                        Ok(Ok(Err(cancelled))) => Err(cancelled_to_lsp_error(cancelled)),
+                        Ok(Ok(Ok(Err(err)))) => Err(workspace_error_to_lsp(err)),
+                        Ok(Ok(Err(cancelled))) => Err(workspace_cancelled_to_lsp_error(cancelled)),
                         Ok(Err(err)) => Err(into_lsp_error(err)),
                         Err(err) => match err.try_into_panic() {
                             Ok(err) => Err(panic_to_lsp_error(err)),
@@ -791,6 +857,11 @@ pub struct ServerFactory {
     /// If we receive a notification here, diagnostics for open documents are
     /// all refreshed.
     service_rx: watch::Receiver<ServiceNotification>,
+
+    /// The sender of the service notifications, which tests use to count
+    /// their receivers.
+    #[cfg(test)]
+    service_tx: watch::Sender<ServiceNotification>,
 }
 
 impl Default for ServerFactory {
@@ -803,16 +874,19 @@ impl ServerFactory {
     /// Regular constructor for use in the daemon.
     pub fn new(stop_on_disconnect: bool, instruction_tx: Sender<WatcherInstruction>) -> Self {
         let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
+        let fs: Arc<dyn FsWithResolverProxy> = Arc::new(OsFileSystem::default());
         Self {
             cancellation: Arc::default(),
+            db_state: Arc::new(DbState::lsp(fs.clone())),
+            #[cfg(test)]
+            service_tx: service_tx.clone(),
             workspace: Arc::new(WorkspaceServer::new(
-                Arc::new(OsFileSystem::default()),
+                fs,
                 instruction_tx,
                 service_tx,
                 Arc::new(biome_service::workspace::GritSearchQuery::default()),
                 None,
             )),
-            db_state: Arc::new(DbState::lsp()),
             sessions: Sessions::default(),
             next_session_key: AtomicU64::new(0),
             stop_on_disconnect,
@@ -823,7 +897,7 @@ impl ServerFactory {
 
     /// Constructor for use in tests.
     pub fn new_with_fs(fs: Arc<dyn FsWithResolverProxy>) -> Self {
-        Self::new_with_fs_and_db_state(fs, Arc::new(DbState::lsp()))
+        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::lsp(fs)))
     }
 
     /// Constructor for CLI socket tests.
@@ -831,7 +905,7 @@ impl ServerFactory {
     /// These tests exercise CLI traversal through the socket transport, but
     /// should keep the CLI database update strategy.
     pub fn new_cli_test_with_fs(fs: Arc<dyn FsWithResolverProxy>) -> Self {
-        Self::new_with_fs_and_db_state(fs, Arc::new(DbState::default()))
+        Self::new_with_fs_and_db_state(fs.clone(), Arc::new(DbState::new(fs)))
     }
 
     fn new_with_fs_and_db_state(fs: Arc<dyn FsWithResolverProxy>, db_state: Arc<DbState>) -> Self {
@@ -839,6 +913,8 @@ impl ServerFactory {
         let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
         Self {
             cancellation: Arc::default(),
+            #[cfg(test)]
+            service_tx: service_tx.clone(),
             workspace: Arc::new(WorkspaceServer::new(
                 fs,
                 watcher_tx,
@@ -910,6 +986,7 @@ impl ServerFactory {
         workspace_method!(builder, get_syntax_tree);
         workspace_method!(builder, get_control_flow_graph);
         workspace_method!(builder, get_formatter_ir);
+        workspace_method!(builder, get_semantic_model);
         workspace_method!(builder, get_module_graph);
         workspace_method!(builder, get_type_info);
         workspace_method!(builder, change_file);
@@ -974,7 +1051,14 @@ impl ServerConnection {
     {
         let stdin = DisconnectOnEof::new(stdin, self.lifecycle.clone());
         let service = DisconnectOnExit::new(self.service, self.lifecycle);
-        Server::new(stdin, stdout, self.socket).serve(service).await;
+        // Workspace methods run on the blocking thread pool, so this limit
+        // decides how many cores a single client can keep busy. The default of
+        // 4 starves `--use-server` runs, which send one request per file.
+        let concurrency = std::thread::available_parallelism().map_or(4, |n| n.get().max(4));
+        Server::new(stdin, stdout, self.socket)
+            .concurrency_level(concurrency)
+            .serve(service)
+            .await;
     }
 }
 
@@ -987,8 +1071,16 @@ mod server_lifecycle;
 mod tests;
 
 #[cfg(test)]
+#[path = "server_astro.tests.rs"]
+mod server_astro;
+
+#[cfg(test)]
 #[path = "server_goto.tests.rs"]
 mod server_goto;
+
+#[cfg(test)]
+#[path = "server_svelte.tests.rs"]
+mod server_svelte;
 
 #[cfg(test)]
 #[path = "server_type_on_format.tests.rs"]

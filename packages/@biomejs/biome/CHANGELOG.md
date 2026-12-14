@@ -1,28 +1,5240 @@
 # @biomejs/biome
 
+## 2.6.11
+
+### Patch Changes
+
+- [#13537](https://github.com/biomejs/biome/pull/13537) [`751a127`](https://github.com/biomejs/biome/commit/751a1277c174883757bc3473d157658baad842bd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUnsafeMemberAccess`](https://biomejs.dev/linter/rules/no-unsafe-member-access/), which reports property accesses on values typed as `any`, and computed accesses whose key is typed as `any`.
+  
+  ```ts
+  declare const value: any;
+  value.name;
+  ```
+
+- [#13532](https://github.com/biomejs/biome/pull/13532) [`f626d12`](https://github.com/biomejs/biome/commit/f626d120d87e7ebeef05dc8d1ab30ea0deb2df6b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useAwaitInsteadOfThen`](https://biomejs.dev/linter/rules/use-await-instead-of-then/), which reports `.then()`, `.catch()`, and `.finally()` calls inside functions and suggests using `await` instead.
+  
+  ```js
+  function example() {
+      return myPromise.then(doSomethingSync);
+  }
+  ```
+
+- [#13604](https://github.com/biomejs/biome/pull/13604) [`b0cba6c`](https://github.com/biomejs/biome/commit/b0cba6cddb50d9aa9ad6f9c8678a7cad21fa6ab3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentGenericConstructors`](https://biomejs.dev/linter/rules/use-consistent-generic-constructors/), which requires the type arguments of a constructor call to be written in one place: on the constructor call (default) or on the type annotation.
+  
+  ```ts
+  const map: Map<string, number> = new Map();
+  ```
+
+- [#13529](https://github.com/biomejs/biome/pull/13529) [`ec307b1`](https://github.com/biomejs/biome/commit/ec307b134490f76eee55974f140fe10895a933c3) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`usePackageJsonValidOs`](https://biomejs.dev/linter/rules/use-package-json-valid-os/), which reports an `os` field in `package.json` that isn't an array of known operating systems. The `os` field lists the operating systems that the package supports.
+  
+  For example, the rule reports the following `package.json` file because `windows` isn't an operating system that package managers recognize. Package managers use `win32` instead:
+  
+  ```json
+  {
+    "name": "my-package",
+    "os": ["windows"]
+  }
+  ```
+
+- [#13531](https://github.com/biomejs/biome/pull/13531) [`1a97493`](https://github.com/biomejs/biome/commit/1a974931747f6bb98b1555f4888f1ed77719f5cf) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`usePromiseParamNames`](https://biomejs.dev/linter/rules/use-promise-param-names/). It requires the parameters of the function passed to `new Promise()` to be named `resolve` and `reject`, in this order. A leading underscore, such as `_reject`, is allowed. The `resolveNames` and `rejectNames` options set other allowed names.
+  
+  ```js
+  new Promise((reject, resolve) => {});
+  ```
+
+- [#13605](https://github.com/biomejs/biome/pull/13605) [`e4f87bc`](https://github.com/biomejs/biome/commit/e4f87bcb512719a836562e04da4be6c0f1e540f0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSetHas`](https://biomejs.dev/linter/rules/use-set-has/), which reports arrays that can become a `Set` when `includes()` is called on them repeatedly.
+  
+  ```js
+  const allowed = ["read", "write"];
+  const isAllowed = (permission) => allowed.includes(permission);
+  ```
+
+- [#13596](https://github.com/biomejs/biome/pull/13596) [`5e259f8`](https://github.com/biomejs/biome/commit/5e259f838825b13892eb82ae7ca41d4b664ea6b6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#4802](https://github.com/biomejs/biome/issues/4802): `biome migrate` now loads JavaScript configurations that export a promise, such as those created with `@antfu/eslint-config`. It also loads configurations with cyclic references in read-only properties, which previously failed with the error `Converting circular structure to JSON`.
+
+- [#13678](https://github.com/biomejs/biome/pull/13678) [`6da52a9`](https://github.com/biomejs/biome/commit/6da52a98c91a022907457b5424c1ec1b318545a7) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of [`noImportCycles`](https://biomejs.dev/linter/rules/no-import-cycles/) in projects that have import cycles. When the rule searches for a cycle, it now skips the modules that cannot lead back to the file being checked.
+
+- [#13726](https://github.com/biomejs/biome/pull/13726) [`3cfa6a4`](https://github.com/biomejs/biome/commit/3cfa6a4aeb444b34cd438cca80ab571aa3c0f91f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a rare panic in `biome rage --linter` when the configuration enabled a linter domain that has no rules.
+
+- [#13602](https://github.com/biomejs/biome/pull/13602) [`0ccda56`](https://github.com/biomejs/biome/commit/0ccda5661afb3199e7066a77fa08dab9b3fbb6ad) Thanks [@jaeminbird](https://github.com/jaeminbird)! - Fixed the formatting of a type aliases. Now the alias is formatted on multiple lines only if it doesn't fit the `lineWidth`.
+  
+  ```diff
+    type Browser =
+  -   | "chromium"
+  -   | "webkit"
+  -   | "firefox"
+  -   | "chromium-msedge"
+  -   | "chromium-chrome";
+  +   "chromium" | "webkit" | "firefox" | "chromium-msedge" | "chromium-chrome";
+  ```
+
+- [#13614](https://github.com/biomejs/biome/pull/13614) [`e62fec5`](https://github.com/biomejs/biome/commit/e62fec511c2d614aa9af50dfa5836f961d3a7f57) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13376](https://github.com/biomejs/biome/issues/13376): the fix of [`useExponentiationOperator`](https://biomejs.dev/linter/rules/use-exponentiation-operator/) no longer merges the result into the previous statement when that statement doesn't end with a semicolon. The fix now inserts a `;` before a result that starts with a token such as `(`.
+  
+  ```diff
+    const r = f
+  - Math.pow(1 + 2, 3);
+  + ;(1 + 2) ** 3;
+  ```
+
+- [#13725](https://github.com/biomejs/biome/pull/13725) [`ea4a8a5`](https://github.com/biomejs/biome/commit/ea4a8a5b655f3ea28f2f1ec449ab33cfc2c18c96) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13382](https://github.com/biomejs/biome/issues/13382): the fix of [`useObjectSpread`](https://biomejs.dev/linter/rules/use-object-spread/) no longer turns the end of the previous statement into a function call. The fix now adds a `;` when the previous statement doesn't end with one.
+  
+  ```diff
+    const result = f
+  - Object.assign({}, { a: 1 })
+  + ;({ a: 1 })
+  ```
+
+- [#13689](https://github.com/biomejs/biome/pull/13689) [`e53aedc`](https://github.com/biomejs/biome/commit/e53aedc8d3fb11129b959b102d3f3d1aefc1b44a) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13667](https://github.com/biomejs/biome/issues/13667), where format on type and format range wasn't properly wired for Markdown and YAML languages. Now the Biome Language Server doesn't throw an error anymore, and it correctly formats the files.
+
+- [#13692](https://github.com/biomejs/biome/pull/13692) [`00286fc`](https://github.com/biomejs/biome/commit/00286fc4dd84d257892941bf35ec8f3f03231241) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where an editor that reloaded its configuration could stop the Biome daemon from indexing new files that another editor still needed for the same project, for example for project rules such as [`noImportCycles`](https://biomejs.dev/linter/rules/no-import-cycles/). A project indexed for project rules now stays indexed for them until it is closed.
+
+- [#13656](https://github.com/biomejs/biome/pull/13656) [`1e26add`](https://github.com/biomejs/biome/commit/1e26addf36d22aa7643bfb6fbf1fddbb71e829c4) Thanks [@github-actions](https://github.com/apps/github-actions)! - The [noRestrictedDependencies](https://biomejs.dev/linter/rules/no-restricted-dependencies/) rule has been updated with new module replacement data, it should now detect for more relevant replacements.
+
+- [#13068](https://github.com/biomejs/biome/pull/13068) [`6b67f60`](https://github.com/biomejs/biome/commit/6b67f606877684d32eb9ef5e955989e32fc38cbc) Thanks [@bonchevskyi](https://github.com/bonchevskyi)! - Added the nursery rule [`noUnknownAtRuleDescriptor`](https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor/), which disallows unknown descriptors in CSS at-rules such as `@font-face`, `@property`, and `@counter-style`.
+  
+  ```css
+  @font-face {
+    font-famliy: "Example";
+  }
+  ```
+
+- [#13652](https://github.com/biomejs/biome/pull/13652) [`0d6408f`](https://github.com/biomejs/biome/commit/0d6408f1a766298c9e118d00a6046565c99f4a70) Thanks [@MuhammadFaizan-prog](https://github.com/MuhammadFaizan-prog)! - Fixed [#13645](https://github.com/biomejs/biome/issues/13645): [`useDomNodeTextContent`](https://biomejs.dev/linter/rules/use-dom-node-text-content/) no longer reports calls to an `innerText` method, such as Playwright's `locator.innerText()`.
+
+- [#13668](https://github.com/biomejs/biome/pull/13668) [`f294c1c`](https://github.com/biomejs/biome/commit/f294c1cc570c4bfd58702047abe9928d02f88bc9) Thanks [@ematipico](https://github.com/ematipico)! - Fixed `biome check` reporting formatting diagnostics for files inside a folder excluded by `formatter.includes`, such as `"!**/folder"`. Biome now matches the folders of a file against the `includes` of the formatter, linter, and assist, so these files are no longer formatted when other features still process them.
+
+- [#13568](https://github.com/biomejs/biome/pull/13568) [`d4e1b82`](https://github.com/biomejs/biome/commit/d4e1b8292df290c4bd1da69dbe3a8e8e3b78c9e9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13545](https://github.com/biomejs/biome/issues/13545): [`noMisleadingCharacterClass`](https://biomejs.dev/linter/rules/no-misleading-character-class/) no longer adds the `u` flag to regular expressions that are invalid with it. The rule still reports them, for example `/[👍]{$/`.
+
+- [#13610](https://github.com/biomejs/biome/pull/13610) [`d22cf33`](https://github.com/biomejs/biome/commit/d22cf33817714158e99fcdf0175d84264f6fab67) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10662](https://github.com/biomejs/biome/issues/10662): [`noStaticElementInteractions`](https://biomejs.dev/linter/rules/no-static-element-interactions/) no longer reports event handlers on elements that Vue renders as components, such as the built-in `<component>` element and elements with an `is="vue:..."` attribute.
+
+- [#13598](https://github.com/biomejs/biome/pull/13598) [`54a5b15`](https://github.com/biomejs/biome/commit/54a5b1540d356eb7ca16a0ed9ad89421102ba935) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#8285](https://github.com/biomejs/biome/issues/8285): [`useRegexpExec`](https://biomejs.dev/linter/rules/use-regexp-exec/) now reports `String#match()` calls that receive a regular expression created with `RegExp()` or `new RegExp()`, when it is known to have no `g` flag.
+  
+  ```js
+  "something".match(new RegExp("thing"));
+  ```
+
+- [#13600](https://github.com/biomejs/biome/pull/13600) [`4eee35d`](https://github.com/biomejs/biome/commit/4eee35dad1995a158066f4dd1f6660b0e2005b81) Thanks [@dyc3](https://github.com/dyc3)! - Fixed `biome migrate eslint` ignoring the rules of plugins that a flat configuration registers under a custom name. For example, `ts/no-explicit-any` now migrates to [`noExplicitAny`](https://biomejs.dev/linter/rules/no-explicit-any/) when `ts` refers to `@typescript-eslint/eslint-plugin`.
+
+- [#13569](https://github.com/biomejs/biome/pull/13569) [`3ca94af`](https://github.com/biomejs/biome/commit/3ca94af65d5e73a6d934f3f1c7b84db4292f6cba) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11947](https://github.com/biomejs/biome/issues/11947): [`noDuplicateObjectKeys`](https://biomejs.dev/linter/rules/no-duplicate-object-keys/) and [`noDuplicateClassMembers`](https://biomejs.dev/linter/rules/no-duplicate-class-members/) now compare numeric names by the property they define. For example, `{ 0x1: "a", 1: "b" }` and `{ 1n: "a", 1: "b" }` are now reported, and `{ "0x1": "a", 0x1: "b" }` is no longer reported.
+
+- [#13568](https://github.com/biomejs/biome/pull/13568) [`d4e1b82`](https://github.com/biomejs/biome/commit/d4e1b8292df290c4bd1da69dbe3a8e8e3b78c9e9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13544](https://github.com/biomejs/biome/issues/13544): the fix of [`useUnicodeRegex`](https://biomejs.dev/linter/rules/use-unicode-regex/) no longer adds the `u` flag when it can change what the regular expression matches. The rule still reports these regular expressions, for example `/k/i`, `/^.$/`, and `/a*/`.
+
+- [#13576](https://github.com/biomejs/biome/pull/13576) [`837bf48`](https://github.com/biomejs/biome/commit/837bf485bec145fa5bc2316111b590eb164c77d1) Thanks [@diluuuu10](https://github.com/diluuuu10)! - Fixed [#13518](https://github.com/biomejs/biome/issues/13518): the [`useRegexpExec`](https://biomejs.dev/linter/rules/use-regexp-exec/) rule now reports optional chaining calls to `match()` on nullable strings.
+
+- [#13657](https://github.com/biomejs/biome/pull/13657) [`2782fe1`](https://github.com/biomejs/biome/commit/2782fe170d2b8dce2c7f30d557f25dbf1f68c90e) Thanks [@github-actions](https://github.com/apps/github-actions)! - Updated the Baseline data of the [`useBaseline`](https://biomejs.dev/linter/rules/use-baseline/) rule. The rule now reports CSS features according to their latest Baseline status.
+
+- [#13606](https://github.com/biomejs/biome/pull/13606) [`56facc8`](https://github.com/biomejs/biome/commit/56facc80b6cfe418ea81c72c71048c93228d53f2) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useRegexIgnoreCase`](https://biomejs.dev/linter/rules/use-regex-ignore-case/), which reports regular expressions that the `i` flag can simplify without changing the text they match. The rule is recommended.
+  
+  ```js
+  const letters = /[a-zA-Z]/; // use `/[a-z]/i` instead
+  ```
+
+## 2.6.10
+
+### Patch Changes
+
+- [#13387](https://github.com/biomejs/biome/pull/13387) [`00e98fc`](https://github.com/biomejs/biome/commit/00e98fc05e23bd1a55291da23574fa48675529ed) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noAmd`](https://biomejs.dev/linter/rules/no-amd/), which reports AMD `define()` and `require()` calls that load modules from a list, so they can be replaced with `import` statements.
+  
+  ```js
+  define(["a", "b"], function (a, b) {});
+  ```
+
+- [#13357](https://github.com/biomejs/biome/pull/13357) [`9407920`](https://github.com/biomejs/biome/commit/9407920ee3b72ae403eb1e01de77cb82a044c837) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noArrayReduce`](https://biomejs.dev/linter/rules/no-array-reduce/), which disallows the `reduce()` and `reduceRight()` array methods in favor of loops and methods such as `map()` and `filter()`. Calls whose function only returns a single arithmetic, comparison, or bitwise operation, such as `(total, item) => total + item`, are allowed.
+  
+  ```js
+  const counts = words.reduce((counts, word) => {
+      counts[word] = (counts[word] ?? 0) + 1;
+      return counts;
+  }, {});
+  ```
+
+- [#13358](https://github.com/biomejs/biome/pull/13358) [`d82324e`](https://github.com/biomejs/biome/commit/d82324eda969e01100eeba9d1cc04394d3575a98) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noBreakInNestedLoop`](https://biomejs.dev/linter/rules/no-break-in-nested-loop/), which reports `break` statements without a label inside nested loops and inside `switch` statements in loops. Enable the `checkContinue` option to also report `continue` statements without a label.
+  
+  ```js
+  for (const item of items) {
+    for (const child of item.children) {
+      break; // reported
+    }
+  }
+  ```
+
+- [#13488](https://github.com/biomejs/biome/pull/13488) [`674687a`](https://github.com/biomejs/biome/commit/674687a4dcdc463fc914b46f1912561218f24090) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noCollectionBracketAccess`](https://biomejs.dev/linter/rules/no-collection-bracket-access/). It reports square brackets used on a `Map`, `Set`, `WeakMap`, or `WeakSet`, which read or change a property of the object instead of one of its entries.
+  
+  ```js
+  const map = new Map();
+  map["foo"] = "bar";
+  ```
+
+- [#13477](https://github.com/biomejs/biome/pull/13477) [`de81ca9`](https://github.com/biomejs/biome/commit/de81ca905aecb36468fbdbba4ff437c51c73a983) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexCollectInQuery`](https://biomejs.dev/linter/rules/no-convex-collect-in-query/), which reports Convex database queries that load every matching document with `.collect()`. Use `.take()` or `.paginate()` instead.
+  
+  ```js
+  const messages = await ctx.db.query("messages").collect();
+  ```
+
+- [#13323](https://github.com/biomejs/biome/pull/13323) [`fae973f`](https://github.com/biomejs/biome/commit/fae973f9c455b3da1c654df89b664728c7e11781) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexDuplicateIndexes`](https://biomejs.dev/linter/rules/no-convex-duplicate-indexes/), which reports Convex database indexes whose fields are the first fields of another index on the same table. The rule is part of the `convex` domain.
+  
+  ```js
+  defineTable({ author: v.string(), channel: v.string() })
+  	.index("by_author", ["author"]) // reported
+  	.index("by_author_and_channel", ["author", "channel"]);
+  ```
+
+- [#13481](https://github.com/biomejs/biome/pull/13481) [`4de1a09`](https://github.com/biomejs/biome/commit/4de1a0976a1214647c157d308f6408d0384e2edd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexOldRegisteredFunctionSyntax`](https://biomejs.dev/linter/rules/no-convex-old-registered-function-syntax/), which reports Convex queries, mutations, and actions registered with a plain function instead of an object. The object syntax lets you declare an `args` validator.
+  
+  ```js
+  export const list = query(async (ctx) => {
+    return await ctx.db.query("messages").collect();
+  });
+  ```
+
+- [#13325](https://github.com/biomejs/biome/pull/13325) [`e7dab31`](https://github.com/biomejs/biome/commit/e7dab31061bd969a93ef389909aace8c0b8e7304) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noConvexProcessEnv`](https://biomejs.dev/linter/rules/no-convex-process-env/) to the `convex` domain. It reports uses of `process.env` in the `convex` folder of a package, and recommends reading environment variables from the typed `env` object exported by `_generated/server` instead. Its unsafe fix replaces `process.env` with `env` and adds the import.
+  
+  ```ts
+  // convex/giphy.ts
+  const apiKey = process.env.GIPHY_KEY;
+  ```
+
+- [#13324](https://github.com/biomejs/biome/pull/13324) [`6609054`](https://github.com/biomejs/biome/commit/6609054393fb2ce3253aed37a84fbd933beb9d38) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexQueryFilter`](https://biomejs.dev/linter/rules/no-convex-query-filter/), which reports `.filter()` calls on Convex database queries. The database reads every document in the query before `.filter()` drops the ones that don't match, so `.withIndex()` or filtering the collected results in code is preferred. The rule belongs to the `convex` domain.
+  
+  ```js
+  const messages = await ctx.db
+      .query("messages")
+      .filter((q) => q.eq(q.field("author"), args.author))
+      .collect();
+  ```
+
+- [#13476](https://github.com/biomejs/biome/pull/13476) [`cfec26a`](https://github.com/biomejs/biome/commit/cfec26a241ea931657750141128a987de14d8e06) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexTimeOrRandomInQueries`](https://biomejs.dev/linter/rules/no-convex-time-or-random-in-queries/), which reports Convex queries that read the current time or generate random values. Convex caches query results, so these values can be outdated or stay the same between calls.
+  
+  ```js
+  export const pickWinner = query({
+    handler: async (ctx) => {
+      const entries = await ctx.db.query("entries").collect();
+      return entries[Math.floor(Math.random() * entries.length)];
+    },
+  });
+  ```
+
+- [#13300](https://github.com/biomejs/biome/pull/13300) [`1001924`](https://github.com/biomejs/biome/commit/1001924412f9e612a6cd99654b788fcae527ee39) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexTopOfHourCrons`](https://biomejs.dev/linter/rules/no-convex-top-of-hour-crons/), which reports Convex cron jobs scheduled at the start of the hour, the busiest time for most apps.
+  
+  ```js
+  crons.hourly("cleanup", { minuteUTC: 0 }, internal.tasks.cleanup);
+  ```
+
+- [#13482](https://github.com/biomejs/biome/pull/13482) [`0466735`](https://github.com/biomejs/biome/commit/0466735888b8522112af6dad7f7c48971a8d8d97) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConvexWrongRuntimeImports`](https://biomejs.dev/linter/rules/no-convex-wrong-runtime-imports/), which reports files in a Convex `convex` folder that run in the Convex runtime but import a file with the `"use node"` directive.
+  
+  ```ts
+  // convex/payments.ts, where convex/stripe.ts starts with "use node"
+  import { formatAmount } from "./stripe";
+  ```
+
+- [#13371](https://github.com/biomejs/biome/pull/13371) [`adae706`](https://github.com/biomejs/biome/commit/adae706c4e9a3ca0a89bc1c1a3794bfa1cbca721) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDuplicateExports`](https://biomejs.dev/linter/rules/no-duplicate-exports/). It reports a module or TypeScript namespace that exports the same name more than once, or has more than one default export. It also reports two `export * from` statements that export the same name from different declarations. The rule belongs to the `project` domain.
+  
+  ```js
+  export const foo = 1;
+  function bar() {}
+  export { bar as foo };
+  ```
+
+- [#13395](https://github.com/biomejs/biome/pull/13395) [`3f1f7ce`](https://github.com/biomejs/biome/commit/3f1f7ce831e40a265bfd174f30ff9f2383459f54) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDuplicateIfBranches`](https://biomejs.dev/linter/rules/no-duplicate-if-branches/), which reports branches of an `if` statement that run the same code as the branch right before them.
+  
+  ```js
+  if (value === "a") {
+    doThing();
+  } else if (value === "b") {
+    doThing();
+  }
+  ```
+
+- [#13504](https://github.com/biomejs/biome/pull/13504) [`ae4791f`](https://github.com/biomejs/biome/commit/ae4791f8cd630b89d23ea1c3b90a5fa14df56baf) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMixedReturns`](https://biomejs.dev/linter/rules/no-mixed-returns/), which reports functions where some `return` statements return a value and others don't, including functions that can reach the end of their body after returning a value elsewhere.
+  
+  ```js
+  function doSomething(condition) {
+      if (condition) {
+          return true;
+      }
+  }
+  ```
+
+- [#13366](https://github.com/biomejs/biome/pull/13366) [`48da9c2`](https://github.com/biomejs/biome/commit/48da9c2347a52109745ece6c15ee740de91a03a5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMutableExports`](https://biomejs.dev/linter/rules/no-mutable-exports/). It reports exported variables declared with `let` or `var`, which other modules see change whenever they are reassigned.
+  
+  ```js
+  export let count = 1;
+  ```
+
+- [#13505](https://github.com/biomejs/biome/pull/13505) [`72c3a7e`](https://github.com/biomejs/biome/commit/72c3a7ead53d746e0d3cfc25d81b2e5b610aecdf) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noNegatedComparison`](https://biomejs.dev/linter/rules/no-negated-comparison/), which reports equality comparisons that are negated as a whole and suggests the opposite operator instead.
+  
+  ```js
+  const isDifferent = !(a === b); // use `a !== b` instead
+  ```
+
+- [#13282](https://github.com/biomejs/biome/pull/13282) [`5201ae5`](https://github.com/biomejs/biome/commit/5201ae561ba112df83a263fb7c17d6fad705353a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noOuterScopeInIsolatedFunctions`](https://biomejs.dev/linter/rules/no-outer-scope-in-isolated-functions/), which reports uses of variables, `this`, and `super` from outside a function that runs apart from the code around it, such as a function passed to `makeSynchronous()` or marked with an `@isolated` comment.
+  
+  ```js
+  const url = "https://example.com";
+  
+  makeSynchronous(async () => {
+  	const response = await fetch(url); // `url` doesn't exist where the function runs
+  	return response.text();
+  });
+  ```
+
+- [#13474](https://github.com/biomejs/biome/pull/13474) [`100d4d7`](https://github.com/biomejs/biome/commit/100d4d7fa9f95f701c47e6734b00553e4de0b9c6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindLegacyImportant`](https://biomejs.dev/linter/rules/no-tailwind-legacy-important/) for JavaScript and HTML. It reports Tailwind CSS classes that put the `!` important modifier at the start, as Tailwind CSS v3 did, and moves the `!` to the end of the class name.
+  
+  ```jsx
+  <div className="!flex hover:!bg-red-500" />; // use `flex!` and `hover:bg-red-500!`
+  ```
+
+- [#13224](https://github.com/biomejs/biome/pull/13224) [`19fb503`](https://github.com/biomejs/biome/commit/19fb503d9e6cd75d9987578ef99affb24f4595a1) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noTanstackQueryUnstableDeps`](https://biomejs.dev/linter/rules/no-tanstack-query-unstable-deps/), which reports the object returned by a TanStack Query hook, such as `useQuery` or `useMutation`, when it is used directly as a dependency of `useEffect`, `useMemo`, or `useCallback`. This object can be a new object on every render, so React treats the dependencies as changed on every render.
+  
+  ```js
+  const mutation = useMutation({ mutationFn });
+  const callback = useCallback(() => mutation.mutate("hello"), [mutation]);
+  ```
+
+- [#13371](https://github.com/biomejs/biome/pull/13371) [`adae706`](https://github.com/biomejs/biome/commit/adae706c4e9a3ca0a89bc1c1a3794bfa1cbca721) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessReExportAll`](https://biomejs.dev/linter/rules/no-useless-re-export-all/). It reports `export * from` a module that has no named exports, which exports nothing. The rule belongs to the `project` domain.
+  
+  ```js
+  // foo.js only has a default export.
+  export * from "./foo.js";
+  ```
+
+- [#12560](https://github.com/biomejs/biome/pull/12560) [`1413bf8`](https://github.com/biomejs/biome/commit/1413bf886b75b7559d80622b3591bff13c93fdb7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueComputedPropertyCall`](https://biomejs.dev/linter/rules/no-vue-computed-property-call/), which disallows calling a Vue computed property whose value is not a function. Calling such a value throws an error when the code runs.
+  
+  ```vue
+  <script>
+  export default {
+    computed: {
+      total() {
+        return 42;
+      },
+    },
+    methods: {
+      log() {
+        console.log(this.total()); // reported
+      },
+    },
+  };
+  </script>
+  ```
+
+- [#13322](https://github.com/biomejs/biome/pull/13322) [`025c012`](https://github.com/biomejs/biome/commit/025c012387af813760e09b4926af360a413fd71e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueContentOutsideBlock`](https://biomejs.dev/linter/rules/no-vue-content-outside-block/), which reports text and code placed outside of the top-level blocks of a Vue component. Vue drops this content, so it never renders or runs.
+  
+  For example, `console.log(1);` below is reported:
+  
+  ```vue
+  <template>
+    <div>Hello</div>
+  </template>
+  
+  console.log(1);
+  
+  <script>
+  export default {};
+  </script>
+  ```
+
+- [#13369](https://github.com/biomejs/biome/pull/13369) [`7940a3f`](https://github.com/biomejs/biome/commit/7940a3f090c307f4e67c01ae474e24f3c6b5c2dd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentDefaultExportStyle`](https://biomejs.dev/linter/rules/use-consistent-default-export-style/), which enforces whether default-exported functions and classes are declared inside the `export default` statement or declared separately and exported by name.
+  
+  ```js
+  function foo() {}
+  export default foo; // reported
+  ```
+
+- [#13248](https://github.com/biomejs/biome/pull/13248) [`b7a3678`](https://github.com/biomejs/biome/commit/b7a36784d62521c33b9a8121cd69cb9859e72752) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentExistenceIndexCheck`](https://biomejs.dev/linter/rules/use-consistent-existence-index-check/), which reports checks such as `index < 0`, `index >= 0`, and `index > -1` on the result of `indexOf()`, `lastIndexOf()`, `findIndex()`, or `findLastIndex()`, and suggests comparing with `-1` instead.
+  
+  ```js
+  const index = list.indexOf(item);
+  if (index < 0) {}
+  ```
+
+- [#13305](https://github.com/biomejs/biome/pull/13305) [`4bcb0ee`](https://github.com/biomejs/biome/commit/4bcb0eee15a7e05b61d443e69f043d7936a217be) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConvexAccessControl`](https://biomejs.dev/linter/rules/use-convex-access-control/), which reports exported Convex queries, mutations and actions whose handler doesn't call an access control function, such as `requireUser(ctx)`. The rule belongs to the `convex` domain.
+  
+  ```js
+  import { mutation } from "./_generated/server";
+  
+  export const send = mutation({
+      args: {},
+      handler: async (ctx) => {
+          await ctx.db.insert("messages", { body: "hello" });
+      },
+  });
+  ```
+
+- [#13475](https://github.com/biomejs/biome/pull/13475) [`1cb1e56`](https://github.com/biomejs/biome/commit/1cb1e565a8db7befef8dbd2aad4947bfc010f7f8) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConvexArgsValidator`](https://biomejs.dev/linter/rules/use-convex-args-validator/), which requires Convex queries, mutations, and actions to define an `args` validator, so that Convex checks the arguments of every call before the handler runs.
+  
+  ```js
+  export const list = query({
+    handler: async (ctx) => {
+      return await ctx.db.query("tasks").collect();
+    },
+  });
+  ```
+
+- [#13473](https://github.com/biomejs/biome/pull/13473) [`88aa8a5`](https://github.com/biomejs/biome/commit/88aa8a57b163c91d096c99985da8d1941eac4655) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConvexExplicitTableIds`](https://biomejs.dev/linter/rules/use-convex-explicit-table-ids/), which reports Convex `db.get()`, `db.patch()`, `db.replace()`, and `db.delete()` calls that don't pass the table name as the first argument.
+  
+  ```js
+  const message = await ctx.db.get(messageId);
+  ```
+
+- [#13503](https://github.com/biomejs/biome/pull/13503) [`764aba8`](https://github.com/biomejs/biome/commit/764aba8d017cf2f69eac8076d4a24a08c20a5657) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useCustomErrorDefinition`](https://biomejs.dev/linter/rules/use-custom-error-definition/), which enforces a consistent way of defining custom error classes. It reports error classes whose name doesn't start with an uppercase letter and end with `Error`, that don't set their `name` property to the class name, that assign `this.message` instead of passing the message to `super()`, or that don't forward an `options` parameter to a built-in error.
+  
+  ```js
+  class FooError extends Error {
+      constructor(message) {
+          super();
+          this.message = message;
+      }
+  }
+  ```
+
+- [#13365](https://github.com/biomejs/biome/pull/13365) [`6bdb1ff`](https://github.com/biomejs/biome/commit/6bdb1ffbf5f9ef5e56730b735268864a77fbe321) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useElseIf`](https://biomejs.dev/linter/rules/use-else-if/). It reports an `if` statement that follows another `if` statement and compares the same variable or property against a different value, since only one of them can match. The rule offers an unsafe fix that adds `else` before the second `if` statement.
+  
+  ```js
+  if (status === "loading") {}
+  if (status === "error") {}
+  ```
+
+- [#13351](https://github.com/biomejs/biome/pull/13351) [`73a0cb6`](https://github.com/biomejs/biome/commit/73a0cb67b7bc3f4de955199e401a89fcda1da577) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useNegativeIndex`](https://biomejs.dev/linter/rules/use-negative-index/), which reports index arguments of `slice()`, `at()`, `subarray()`, `splice()`, and `toSpliced()` that subtract a number from `.length`, and suggests a negative index instead.
+  
+  ```js
+  foo.at(foo.length - 1); // reported: write `foo.at(-1)` instead
+  ```
+
+- [#13306](https://github.com/biomejs/biome/pull/13306) [`74c72ae`](https://github.com/biomejs/biome/commit/74c72ae8a60b014d7b8378b1882ff621c014ec6a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSetMethods`](https://biomejs.dev/linter/rules/use-set-methods/), which reports code that combines or compares `Set`s by copying them into arrays, and suggests the matching `Set` method, such as `union()`, `intersection()`, `difference()`, `isSubsetOf()`, or `isDisjointFrom()`.
+  
+  ```js
+  const a = new Set([1, 2]);
+  const b = new Set([2, 3]);
+  
+  new Set([...a, ...b]);
+  [...a].filter((value) => b.has(value));
+  [...a].every((value) => b.has(value));
+  a.intersection(b).size === 0;
+  ```
+
+- [#13326](https://github.com/biomejs/biome/pull/13326) [`c3bd8ba`](https://github.com/biomejs/biome/commit/c3bd8ba5d346422d123a31114c39abde086e87ad) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTanstackQueryQueryOptions`](https://biomejs.dev/linter/rules/use-tanstack-query-query-options/), which reports TanStack Query options that set `queryKey` or `queryFn` where the query is used, and query keys that are written by hand in query client methods. Creating the options once with `queryOptions()` keeps the key and the function of a query together.
+  
+  ```js
+  import { useQuery, useQueryClient } from "@tanstack/react-query";
+  
+  function Todo({ id }) {
+      const query = useQuery({ queryKey: ["todo", id], queryFn: () => fetchTodo(id) });
+  
+      const queryClient = useQueryClient();
+      const refresh = () => queryClient.invalidateQueries({ queryKey: ["todo", id] });
+  }
+  ```
+
+- [#13431](https://github.com/biomejs/biome/pull/13431) [`c8e0488`](https://github.com/biomejs/biome/commit/c8e04886875f7cd3e7f1c99ab6079be157d58745) Thanks [@ematipico](https://github.com/ematipico)! - Improved the performance of commands that process files, such as `biome check`, `biome lint` and `biome format` between 14% and 18%.
+
+- [#13367](https://github.com/biomejs/biome/pull/13367) [`addf04a`](https://github.com/biomejs/biome/commit/addf04a90e9d73b935ab390e64c09d547f271b4e) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13320](https://github.com/biomejs/biome/issues/13320): [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/) no longer reports loops whose condition is the literal `true`, such as `while (true) {}`, `do {} while (true)`, and `for (; true;) {}`.
+
+- [#13608](https://github.com/biomejs/biome/pull/13608) [`c1ac8a0`](https://github.com/biomejs/biome/commit/c1ac8a018bf556a2d2f5b6b4a91a541a22b02e59) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13574](https://github.com/biomejs/biome/issues/13574): the Tailwind CSS rules no longer make Biome scan the whole project. When [`tailwind.stylesheet`](https://biomejs.dev/reference/configuration/#tailwindstylesheet) is set, Biome reads only that stylesheet and the files it imports. It now reports an error if the stylesheet is missing, outside the project folder, or force-ignored by `files.includes`.
+  
+  [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/), [`noTailwindRawColors`](https://biomejs.dev/linter/rules/no-tailwind-raw-colors/), [`noTailwindRestrictedClasses`](https://biomejs.dev/linter/rules/no-tailwind-restricted-classes/), and [`noTailwindConflictingClasses`](https://biomejs.dev/linter/rules/no-tailwind-conflicting-classes/) no longer belong to the `project` domain.
+
+- [#13571](https://github.com/biomejs/biome/pull/13571) [`7ac32bd`](https://github.com/biomejs/biome/commit/7ac32bda5410e3e9e91bc3c50410759633495c12) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13511](https://github.com/biomejs/biome/issues/13511): Biome no longer skips indexing a project located inside a directory that the scanner ignores by default. These are meant to be places where the scanner should not look for files, but if a project is explicitly located inside one, it should still be indexed.
+
+- [#13484](https://github.com/biomejs/biome/pull/13484) [`c12cd1c`](https://github.com/biomejs/biome/commit/c12cd1cc20a62a54225fe3823cdcedf2c9fbdea0) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) reporting promises that are handled through a method named by a string literal. The following code is no longer reported:
+  
+  ```ts
+  declare const promise: Promise<number>;
+  promise["then"]((value) => value, () => {});
+  promise["catch"](() => {});
+  ```
+
+- [#12903](https://github.com/biomejs/biome/pull/12903) [`16aaa88`](https://github.com/biomejs/biome/commit/16aaa88bb3fb45d041f1efd93ebaab26159ff5d8) Thanks [@yeliex](https://github.com/yeliex)! - Added the nursery rule [`useConsistentBooleanProps`](https://biomejs.dev/linter/rules/use-consistent-boolean-props/). When enabled, it requires `<Foo bar={true} />` by default. Set `mode` to `"implicit"` to require the shorthand `<Foo bar />`.
+
+- [#13540](https://github.com/biomejs/biome/pull/13540) [`f1259d2`](https://github.com/biomejs/biome/commit/f1259d2d50c050a3f0cfaed203ad0d02a895c425) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13538](https://github.com/biomejs/biome/issues/13538): Tailwind classes with an arbitrary value that calls a function whose name starts with `--`, such as `w-[--spacing(80)]` or `text-[--alpha(red/50%)]`, are parsed correctly again. [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) no longer treats them as unknown classes or moves them to the front.
+
+- [#13420](https://github.com/biomejs/biome/pull/13420) [`c199c75`](https://github.com/biomejs/biome/commit/c199c75ada835390d18b5c7bfd8e258897e2c81e) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a bug where the Biome Scanner would index the same dependencies in `node_modules` more than once. This would result a slightly faster scanner.
+
+- [#13468](https://github.com/biomejs/biome/pull/13468) [`a98859c`](https://github.com/biomejs/biome/commit/a98859cfa535c12b4ea46f322eb333e1c36643ad) Thanks [@ematipico](https://github.com/ematipico)! - Improved the performance of formatting JavaScript and TypeScript code.
+
+- [#12681](https://github.com/biomejs/biome/pull/12681) [`6dbca4c`](https://github.com/biomejs/biome/commit/6dbca4c7347361fbea3bd1f42948097c298c9ebb) Thanks [@NavpreetSSidhu](https://github.com/NavpreetSSidhu)! - Fixed [#12625](https://github.com/biomejs/biome/issues/12625): [`noComponentHookFactories`](https://biomejs.dev/linter/rules/no-component-hook-factories/) no longer reports a capitalised object property inside a function unless its function renders JSX or calls a hook.
+  
+  ```ts
+  function methods(player) {
+    return { Next: () => player.next() };
+  }
+  ```
+
+- [#13575](https://github.com/biomejs/biome/pull/13575) [`644c81a`](https://github.com/biomejs/biome/commit/644c81ae1f6a882777482e0278139fe7f6fc17ca) Thanks [@carlosrobert0](https://github.com/carlosrobert0)! - Fixed [#12991](https://github.com/biomejs/biome/issues/12991): the CSS parser no longer panics on a stray `)` in an `@layer` prelude, such as `@layer)` or `@layer a b){}`. It now reports a parse error and recovers.
+
+- [#12550](https://github.com/biomejs/biome/pull/12550) [`6b63f72`](https://github.com/biomejs/biome/commit/6b63f72a1caedcd632ec19bcd70059c663d1a20c) Thanks [@atharv1205](https://github.com/atharv1205)! - Fixed the formatter output changing on a second run for logical chains. The formatter now flattens a parenthesized right operand with the same logical operator and more than two operands into the surrounding chain on the first pass. Previously, the operands of the removed group stayed together and the next format changed the output again.
+  
+  ```diff
+    return (
+      aaaaaaaaaaaaaaaaaaaa &&
+      bbbbbbbbbbbbbbbbbbbbbbb &&
+  -   cccccccccccccccccccc && dddddddddddddddddddddd &&
+  +   cccccccccccccccccccc &&
+  +   dddddddddddddddddddddd &&
+      eeeeeeeeeeeeeeeeeeeeeeeee
+    );
+  ```
+
+- [#13498](https://github.com/biomejs/biome/pull/13498) [`4755be1`](https://github.com/biomejs/biome/commit/4755be12e8a2ba4114a0522e2224371528ef8b77) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13396](https://github.com/biomejs/biome/issues/13396): the Markdown formatter no longer duplicates an HTML comment at the start of an HTML block on every format when the HTML formatter is enabled.
+  
+  ```diff
+  - <!-- foo --><!-- foo -->*bar*
+  + <!-- foo -->*bar*
+  ```
+
+- [#13497](https://github.com/biomejs/biome/pull/13497) [`8f3c808`](https://github.com/biomejs/biome/commit/8f3c8083c944ff6da2a0a224085583d6a72c2ec7) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13397](https://github.com/biomejs/biome/issues/13397): the Markdown formatter no longer turns a paragraph into a heading when a lazy continuation line looks like a setext heading underline. The formatter adds the block quote prefix or list indentation to such a line, so it now escapes the line's first marker.
+  
+  ```diff
+    > foo
+  - bar
+  - ===
+  + > bar
+  + > \===
+  ```
+
+- [#13499](https://github.com/biomejs/biome/pull/13499) [`e2fff80`](https://github.com/biomejs/biome/commit/e2fff808dbdc6d4eec72eac3612ec50dbe5bbe63) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13466](https://github.com/biomejs/biome/issues/13466): the Markdown formatter no longer merges a whitespace-only line in a fenced code block inside a list item with the next line. The line is now printed as an empty line, and the next line keeps its indentation.
+  
+  ````diff
+    1. Item:
+  
+       ```shell
+        echo a
+  -        echo b
+  +
+  +     echo b
+       ```
+  ````
+
+- [#13496](https://github.com/biomejs/biome/pull/13496) [`fb8cede`](https://github.com/biomejs/biome/commit/fb8cede482bdc942733fc460b14fcf6d000da44d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13408](https://github.com/biomejs/biome/issues/13408): the Markdown parser now keeps the content of a fenced code block in a list item inside a block quote when a tab follows the `>` marker. Previously the code block ended after its opening fence, and the formatter moved the code out of the block.
+  
+  ````md
+  >	- ```text
+  >	  hello
+  >	  ```
+  ````
+
+- [#13495](https://github.com/biomejs/biome/pull/13495) [`8a89af1`](https://github.com/biomejs/biome/commit/8a89af19935e2bcfc3eaef4b6deab817cf2a7c56) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13386](https://github.com/biomejs/biome/issues/13386): the Markdown parser no longer reports a false "Expected a list item" diagnostic when a list inside a block quote ends with a fenced code block or heading and a list item outside the quote follows a blank line.
+  
+  ````md
+  - > - ```text
+    >   hello
+    >   ```
+  
+  - > - ```text
+    >   there
+    >   ```
+  ````
+
+- [#13289](https://github.com/biomejs/biome/pull/13289) [`b6b42d7`](https://github.com/biomejs/biome/commit/b6b42d78053e133d7f265f87346c4e837f3ebec7) Thanks [@srikar2130](https://github.com/srikar2130)! - Fixed part of [#13165](https://github.com/biomejs/biome/issues/13165): the CSS formatter no longer double-indents the arguments of a functional pseudo-class in a nested selector without a leading combinator, such as `&:has(...)` or `.a:not(...)`.
+
+- [#13528](https://github.com/biomejs/biome/pull/13528) [`66386c5`](https://github.com/biomejs/biome/commit/66386c5b3b4f708e771ad04cfc48926f20084f6c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13525](https://github.com/biomejs/biome/issues/13525): [`noProcessGlobal`](https://biomejs.dev/linter/rules/no-process-global/) no longer offers a fix for accesses through the global object, such as `globalThis.process` or `window["process"]`. Adding an import doesn't change what these accesses refer to, so `biome lint --write` no longer loops on them.
+
+- [#13528](https://github.com/biomejs/biome/pull/13528) [`66386c5`](https://github.com/biomejs/biome/commit/66386c5b3b4f708e771ad04cfc48926f20084f6c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13527](https://github.com/biomejs/biome/issues/13527): the fix of [`noProcessGlobal`](https://biomejs.dev/linter/rules/no-process-global/) now adds the `process` import at the top level of the module instead of inside a TypeScript namespace.
+
+- [#13491](https://github.com/biomejs/biome/pull/13491) [`cc402fa`](https://github.com/biomejs/biome/commit/cc402faf81045099f969986f708d2bae1d816d10) Thanks [@2tsoftwareapp](https://github.com/2tsoftwareapp)! - Fixed [#13428](https://github.com/biomejs/biome/issues/13428), where [`noUntrustedLicenses`](https://biomejs.dev/linter/rules/no-untrusted-licenses/) reported valid SPDX license expressions with the `+` ("or later") operator (such as `Apache-2.0+` and `MPL-2.0+`) as untrusted.
+
+- [#13160](https://github.com/biomejs/biome/pull/13160) [`b56e180`](https://github.com/biomejs/biome/commit/b56e1801db073073e26fe13d540207c90ba33083) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13108](https://github.com/biomejs/biome/issues/13108): [`noUnusedExpressions`](https://biomejs.dev/linter/rules/no-unused-expressions/) no longer reports `satisfies` expressions used as statements, such as `shape satisfies never;` for exhaustiveness checks.
+
+- [#13514](https://github.com/biomejs/biome/pull/13514) [`aef78f6`](https://github.com/biomejs/biome/commit/aef78f6e1fdf8c4b49f0005f024aa56611557e2b) Thanks [@Yshuro](https://github.com/Yshuro)! - Fixed `node_semver` caret range expansion for `^0.0.0` and `^0.0` so that they match the expected upper bounds (`<0.0.1` and `<0.1.0`, respectively) when resolving `package.json` version ranges.
+
+- [#13405](https://github.com/biomejs/biome/pull/13405) [`771de3e`](https://github.com/biomejs/biome/commit/771de3e3c23f44ff69c20f4dc97bc1e9e2ed8f1d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13392](https://github.com/biomejs/biome/issues/13392): [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/) no longer reports `flag || other` when `flag` is a parameter whose default value removes `undefined` from its type, such as `flag: boolean | undefined = false`.
+
+- [#13281](https://github.com/biomejs/biome/pull/13281) [`b6c1d06`](https://github.com/biomejs/biome/commit/b6c1d0661a83ef0010f11fab16ed7942c4667db6) Thanks [@GBra-4-669](https://github.com/GBra-4-669)! - Fixed [#13280](https://github.com/biomejs/biome/issues/13280): the suppression parser no longer panics on non-ASCII whitespace.
+
+- [#12945](https://github.com/biomejs/biome/pull/12945) [`18975d9`](https://github.com/biomejs/biome/commit/18975d97458630ab3973b02a1e70efcfc96d6332) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noUnknownTypeSelector`](https://biomejs.dev/linter/rules/no-unknown-type-selector/) reporting `from` and `to` rules directly inside SCSS mixins and `@include` blocks that Sass places inside `@keyframes`:
+  
+  ```scss
+  @mixin frames {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  
+  @keyframes fade {
+    @include frames;
+  }
+  ```
+
+- [#13520](https://github.com/biomejs/biome/pull/13520) [`f733558`](https://github.com/biomejs/biome/commit/f733558b82e4d7bdb09d333612357e3ebd7ca7ad) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11942](https://github.com/biomejs/biome/issues/11942): [`useArrayLiterals`](https://biomejs.dev/linter/rules/use-array-literals/) no longer offers a fix for `Array(...args)`, `Array(x, ...args)`, and other calls whose spread arguments may expand to a single argument. The rule still reports them, but rewriting `Array(...args)` to `[...args]` changes the result when `args` is a single number.
+
+- [#13522](https://github.com/biomejs/biome/pull/13522) [`41a4f06`](https://github.com/biomejs/biome/commit/41a4f065d1643b9c4371b1a6b83e060a76d79e42) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13331](https://github.com/biomejs/biome/issues/13331): the safe fix of [`useImportType`](https://biomejs.dev/linter/rules/use-import-type/) with the `separatedType` style no longer turns a default import used as a value into `import type`. For example, `import spec, { type A, B } from "./mod"` now keeps `spec` as a value import.
+
+- [#13559](https://github.com/biomejs/biome/pull/13559) [`dc7e82a`](https://github.com/biomejs/biome/commit/dc7e82ac54f57f0469768d9a43363f209b508b12) Thanks [@MaxWang007](https://github.com/MaxWang007)! - Fixed [#13548](https://github.com/biomejs/biome/issues/13548): the unsafe fix of [`useLiteralKeys`](https://biomejs.dev/linter/rules/use-literal-keys/) now escapes `"` and `'` when it turns a computed key into a string literal. `['a"b']` and `` [`a"b`] `` are rewritten to `"a\"b"` instead of invalid syntax. A computed key that contains a raw line break is left unchanged.
+
+- [#13565](https://github.com/biomejs/biome/pull/13565) [`32ada57`](https://github.com/biomejs/biome/commit/32ada578902142266f56e5250362e32fed1f27c3) Thanks [@diluuuu10](https://github.com/diluuuu10)! - Fixed [#13546](https://github.com/biomejs/biome/issues/13546): Fixed a false positive in `useNamedCaptureGroup` by correctly handling escaped parentheses in RegExp strings.
+
+- [#13560](https://github.com/biomejs/biome/pull/13560) [`735dddc`](https://github.com/biomejs/biome/commit/735dddccf4b22f7de561a0eb3bede82fb88d47cf) Thanks [@diluuuu10](https://github.com/diluuuu10)! - Fixed [#13547](https://github.com/biomejs/biome/issues/13547): Updated the `useUnifiedTypeSignatures` unsafe fix to wrap function types in parentheses when merging them into a union type, preventing invalid TypeScript syntax.
+
+- [#13485](https://github.com/biomejs/biome/pull/13485) [`f50b262`](https://github.com/biomejs/biome/commit/f50b26295e4e828c54a1376e4c0dd338a7bde43a) Thanks [@dyc3](https://github.com/dyc3)! - Improved type inference for `Promise`. Biome now knows every static member that the TypeScript standard library declares for it, and the types of the `resolve` and `reject` callbacks passed to a `new Promise()` executor. For example, [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) now reports the unhandled Promise created by `Promise.withResolvers()`:
+  
+  ```ts
+  Promise.withResolvers().promise;
+  ```
+
+- [#13506](https://github.com/biomejs/biome/pull/13506) [`87ad81b`](https://github.com/biomejs/biome/commit/87ad81bc6566a3714e3775e28fc480546c2851f9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13380](https://github.com/biomejs/biome/issues/13380): [`useNumberNamespace`](https://biomejs.dev/linter/rules/use-number-namespace/) no longer offers a fix when `Number` is shadowed by a local binding, because the fix changed the runtime behavior of the code. The rule still reports the global.
+
+- [#13502](https://github.com/biomejs/biome/pull/13502) [`ee1f211`](https://github.com/biomejs/biome/commit/ee1f2113271fc009b8827c70d75e5bdef23f85c0) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11938](https://github.com/biomejs/biome/issues/11938): [`noUselessUndefinedInitialization`](https://biomejs.dev/linter/rules/no-useless-undefined-initialization/) no longer offers a fix for `var` declarations. Removing `= undefined` from a `var` declaration inside a loop or from a redeclaration changed the behavior of the program, because `var x;` doesn't reset the variable.
+
+- [#13501](https://github.com/biomejs/biome/pull/13501) [`b11b273`](https://github.com/biomejs/biome/commit/b11b2731a904e4740ccd24ac6cbda938378785f1) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a false positive in [`useTanstackQueryExhaustiveDependencies`](https://biomejs.dev/linter/rules/use-tanstack-query-exhaustive-dependencies/): the rule no longer reports the variable that holds the query key when the query function reads it. Previously, the fix added the variable to its own value.
+  
+  ```js
+  function useTodo(id, queryClient) {
+      const queryKey = ["todo", id];
+      return useQuery({
+          queryKey,
+          queryFn: () =>
+              fetchTodo(id).then((todo) => {
+                  queryClient.setQueryData(queryKey, todo); // No longer reported.
+                  return todo;
+              }),
+      });
+  }
+  ```
+
+- [#13595](https://github.com/biomejs/biome/pull/13595) [`d15af62`](https://github.com/biomejs/biome/commit/d15af62485bd79eaa32ee7f15f3319ac3eece354) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10716](https://github.com/biomejs/biome/issues/10716): `biome migrate` now migrates `"recommended": true` to `"preset": "recommended"` regardless of the whitespace and comments around the value. Previously, configurations such as `{ "recommended": true }` were migrated to `"preset": "none"`, which disabled the recommended rules.
+
+- [#12635](https://github.com/biomejs/biome/pull/12635) [`2936d85`](https://github.com/biomejs/biome/commit/2936d85d4995e828a05322ca3cd5636e5fae676c) Thanks [@NavpreetSSidhu](https://github.com/NavpreetSSidhu)! - Fixed [#12626](https://github.com/biomejs/biome/issues/12626): [`usePlaywrightValidDescribeCallback`](https://biomejs.dev/linter/rules/use-playwright-valid-describe-callback/) no longer reports calls to a `describe` function declared in the same file.
+
+- [#13484](https://github.com/biomejs/biome/pull/13484) [`c12cd1c`](https://github.com/biomejs/biome/commit/c12cd1cc20a62a54225fe3823cdcedf2c9fbdea0) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) and [`noMisusedPromises`](https://biomejs.dev/linter/rules/no-misused-promises/) not recognizing the `PromiseLike` that the methods of a `PromiseLike` value return. For example, `noFloatingPromises` now reports the following code:
+  
+  ```ts
+  declare const thenable: PromiseLike<number>;
+  thenable.then((value) => value);
+  ```
+
+- [#13618](https://github.com/biomejs/biome/pull/13618) [`505a73f`](https://github.com/biomejs/biome/commit/505a73f2545007fa157cf907bad049e94741dfa5) Thanks [@avens19](https://github.com/avens19)! - Fixed [#13588](https://github.com/biomejs/biome/issues/13588): rules that scan the project, such as [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/), are faster in projects with many dependencies. The CLI no longer prepares to watch dependency folders when it doesn't watch the project.
+
+- [#12865](https://github.com/biomejs/biome/pull/12865) [`7166077`](https://github.com/biomejs/biome/commit/71660779e6520d8d8e6aa5bf58f18830276cfbea) Thanks [@carlosrobert0](https://github.com/carlosrobert0)! - Fixed [#5172](https://github.com/biomejs/biome/issues/5172): the JUnit reporter now includes formatting diagnostics, so `biome check` and `biome format` list the affected files. Test cases are now grouped into one `<testsuite>` per file.
+
+- [#13270](https://github.com/biomejs/biome/pull/13270) [`2d30ad9`](https://github.com/biomejs/biome/commit/2d30ad92fe94dcb8863757f9cb7a4a7d4f135a1a) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noScssDeprecatedColorFunctions`](https://biomejs.dev/linter/rules/no-scss-deprecated-color-functions/). It reports the deprecated Sass functions that read one channel of a color, such as `red()`, `color.hue()` and `opacity()`, and suggests `color.channel()` instead.
+  
+  ```scss
+  a {
+    opacity: opacity($brand);
+  }
+  ```
+
+- [#13218](https://github.com/biomejs/biome/pull/13218) [`840b293`](https://github.com/biomejs/biome/commit/840b29352ba5f1258c365608b0db633a8f19d320) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13088](https://github.com/biomejs/biome/issues/13088): [`useHeadingContent`](https://biomejs.dev/linter/rules/use-heading-content/) now recognizes `set:html` and `set:text` as heading content inside Astro template expressions.
+
+- [#13567](https://github.com/biomejs/biome/pull/13567) [`6ea6489`](https://github.com/biomejs/biome/commit/6ea64899ada1b620a2ba0e2244b4d22bd833c8bc) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13563](https://github.com/biomejs/biome/issues/13563): Applying the unsafe fix of [`noConsole`](https://biomejs.dev/linter/rules/no-console/) no longer hangs when a `console` call is used as a value, such as in a variable declaration, a function argument, or a ternary. The rule still reports these calls, but doesn't offer a fix for them.
+  
+  ```js
+  const result = ok && console.log("x");
+  ```
+
+- [#13483](https://github.com/biomejs/biome/pull/13483) [`e3987d2`](https://github.com/biomejs/biome/commit/e3987d2ad10ed28f77da1074df341f9eb6e8495a) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13421](https://github.com/biomejs/biome/issues/13421): in Astro templates and in projects that depend on `solid-js`, the rules [`useFocusableInteractive`](https://biomejs.dev/linter/rules/use-focusable-interactive/), [`noPositiveTabindex`](https://biomejs.dev/linter/rules/no-positive-tabindex/), [`noNoninteractiveTabindex`](https://biomejs.dev/linter/rules/no-noninteractive-tabindex/), [`useAriaActivedescendantWithTabindex`](https://biomejs.dev/linter/rules/use-aria-activedescendant-with-tabindex/), and [`noAriaHiddenOnFocusable`](https://biomejs.dev/linter/rules/no-aria-hidden-on-focusable/) now recognize the lowercase `tabindex` attribute on JSX elements, and their diagnostics and fixes suggest `tabindex` instead of `tabIndex`.
+  
+  The following code is no longer reported in a Solid project or inside an Astro template expression:
+  
+  ```jsx
+  <div role="button" tabindex={0} onClick={() => {}} />
+  ```
+
+- [#13418](https://github.com/biomejs/biome/pull/13418) [`4de11d2`](https://github.com/biomejs/biome/commit/4de11d24c5618dc1d79ba1236c9dd3568c2228dc) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a bug where Biome couldn't properly parse Svelte `{#each}` blocks when some syntax was used to define the keys.
+
+- [#13597](https://github.com/biomejs/biome/pull/13597) [`7a56cf9`](https://github.com/biomejs/biome/commit/7a56cf97c24f54b2848da2bdd3d8e3f716ca2c99) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13588](https://github.com/biomejs/biome/issues/13588), a regression where Biome accidentally followed symbolic links inside `node_modules`.
+
+- [#13521](https://github.com/biomejs/biome/pull/13521) [`3ad6f36`](https://github.com/biomejs/biome/commit/3ad6f36c97cc345a3ea7e048fd63ad6916f2878c) Thanks [@github-actions](https://github.com/apps/github-actions)! - Updated the Baseline data of the [`useBaseline`](https://biomejs.dev/linter/rules/use-baseline/) rule. The rule now reports CSS features according to their latest Baseline status.
+
+- [#12587](https://github.com/biomejs/biome/pull/12587) [`e97ca39`](https://github.com/biomejs/biome/commit/e97ca39e6916278c4e65ee52c59e4898e0dd2a6a) Thanks [@kristoferma](https://github.com/kristoferma)! - Fixed [#10987](https://github.com/biomejs/biome/issues/10987): [`useErrorCause`](https://biomejs.dev/linter/rules/use-error-cause/) now finds the `cause` in the last argument of a custom error class whose second argument isn't an object, such as `new ErrorWithCode("message", "E_CODE", { cause: err })`. Built-in errors keep their usual options position, which is the third argument for `AggregateError`: `new AggregateError(errors, "message", { cause: err })` is now valid, and `new AggregateError(errors, { cause: err })` is now reported, because that object is the message and the cause is lost.
+
+- [#13430](https://github.com/biomejs/biome/pull/13430) [`b465622`](https://github.com/biomejs/biome/commit/b4656227455325138a16db283c58ffce567cda19) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRestrictedComponentOptions`](https://biomejs.dev/linter/rules/no-vue-restricted-component-options/), which reports Vue component options that are listed in its `componentOptions` option.
+  
+  For example, with `"componentOptions": ["init", ["props", "*", "twoWay"]]`, the following component is reported twice:
+  
+  ```vue
+  <script>
+  export default {
+    init() {},
+    props: {
+      name: { type: String, twoWay: true },
+    },
+  };
+  </script>
+  ```
+
+## 2.6.9
+
+### Patch Changes
+
+- [#13192](https://github.com/biomejs/biome/pull/13192) [`d9e86ab`](https://github.com/biomejs/biome/commit/d9e86ab4712dccb8b357dcbac886df54a373b2e0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noArrayDelete`](https://biomejs.dev/linter/rules/no-array-delete/). It reports the `delete` operator used on array elements, which leaves an empty slot in the array instead of removing the element. The rule needs type information, and offers an unsafe fix that replaces the `delete` with a `splice()` call.
+  
+  ```ts
+  declare const array: number[];
+  delete array[0];
+  ```
+
+- [#13209](https://github.com/biomejs/biome/pull/13209) [`4408dd4`](https://github.com/biomejs/biome/commit/4408dd4ea9ba7937a98506810745d5f14d13df35) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noExpectToHaveBeenCalledOnce`](https://biomejs.dev/linter/rules/no-expect-to-have-been-called-once/), which reports `toHaveBeenCalledOnce()` and `toBeCalledOnce()` assertions and suggests `toHaveBeenCalledTimes(1)` and `toBeCalledTimes(1)` instead. The rule belongs to the `test` domain.
+  
+  ```js
+  expect(sendEmail).toHaveBeenCalledOnce();
+  ```
+
+- [#13217](https://github.com/biomejs/biome/pull/13217) [`c0dc090`](https://github.com/biomejs/biome/commit/c0dc0904a8a46fbb22ed97cb7a6afca505accc03) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noImmediateMutation`](https://biomejs.dev/linter/rules/no-immediate-mutation/), which reports arrays, objects, `Set`s, and `Map`s that are changed in the statement right after they are created, and variables that are assigned right after they are declared.
+  
+  ```js
+  const array = [1, 2];
+  array.push(3); // reported: write `[1, 2, 3]` instead
+  
+  let foo;
+  foo = 1; // reported: write `let foo = 1` instead
+  ```
+
+- [#13120](https://github.com/biomejs/biome/pull/13120) [`54eb224`](https://github.com/biomejs/biome/commit/54eb22453cfcf704a12658377555fb7f0b9dcb89) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noJasmineGlobals`](https://biomejs.dev/linter/rules/no-jasmine-globals/), which reports Jasmine globals in Jest tests, such as `spyOn()`, `fail()`, `pending()`, and the `jasmine` object. Jest's default test runner doesn't provide them.
+  
+  ```js
+  jasmine.DEFAULT_TIMEOUT_INTERVAL = 5000;
+  ```
+
+- [#13122](https://github.com/biomejs/biome/pull/13122) [`6e2b42e`](https://github.com/biomejs/biome/commit/6e2b42e354c3e6ec31d55498a1118fae63d45ff2) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noReturnInTest`](https://biomejs.dev/linter/rules/no-return-in-test/), which reports `return` statements directly inside the body of a test function. The rule belongs to the `test` domain.
+  
+  ```js
+  test("adds two numbers", () => {
+      return expect(add(1, 2)).toBe(3);
+  });
+  ```
+
+- [#13161](https://github.com/biomejs/biome/pull/13161) [`37692e2`](https://github.com/biomejs/biome/commit/37692e2e1bc99350f9cc8561dae265b6ce92d12d) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindConflictingClasses`](https://biomejs.dev/linter/rules/no-tailwind-conflicting-classes/), which reports Tailwind CSS classes that set the same CSS properties on an element. Only one of the conflicting classes takes effect, so the other one does nothing.
+  
+  ```jsx
+  <div className="flex grid" />;
+  ```
+
+- [#13119](https://github.com/biomejs/biome/pull/13119) [`0cc8548`](https://github.com/biomejs/biome/commit/0cc85487e5180821773912c5b79d5694247b3cbd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTestGlobals`](https://biomejs.dev/linter/rules/no-test-globals/), which reports Jest and Vitest APIs that are used as global variables instead of being imported.
+  
+  ```js
+  describe("sum", () => {});
+  ```
+
+- [#13121](https://github.com/biomejs/biome/pull/13121) [`5065890`](https://github.com/biomejs/biome/commit/5065890df8502048307d5da6749095f314b471e6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTestHooks`](https://biomejs.dev/linter/rules/no-test-hooks/), which reports setup and teardown hooks in tests, such as `beforeEach` and `afterAll`.
+  
+  ```js
+  beforeEach(() => { // reported
+  	cart = createCart();
+  });
+  ```
+
+- [#13207](https://github.com/biomejs/biome/pull/13207) [`328be47`](https://github.com/biomejs/biome/commit/328be47bcf2834253ac08cf2f5ea4e22f28f6e20) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUnsafeSqliteInterpolation`](https://biomejs.dev/linter/rules/no-unsafe-sqlite-interpolation/), which reports SQL strings that insert values with `${}` or use a tagged template when passed to the `exec()` and `prepare()` methods of a `node:sqlite` database.
+  
+  ```js
+  import { DatabaseSync } from "node:sqlite";
+  
+  const database = new DatabaseSync(":memory:");
+  database.exec(`SELECT * FROM users WHERE id = ${id}`);
+  ```
+
+- [#12544](https://github.com/biomejs/biome/pull/12544) [`0d70b09`](https://github.com/biomejs/biome/commit/0d70b099ae1884037c16050d8187b3d9e559c583) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessBind`](https://biomejs.dev/linter/rules/no-useless-bind/), which disallows `.bind()` calls on functions that don't use `this`, and on arrow functions.
+  
+  ```js
+  const handler = function () {
+    console.log("clicked");
+  }.bind(this); // reported
+  ```
+
+- [#13216](https://github.com/biomejs/biome/pull/13216) [`a1c2950`](https://github.com/biomejs/biome/commit/a1c2950a3ad7a8dc79fa07d7230ff8b6ca6830fa) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessDefaultAssignment`](https://biomejs.dev/linter/rules/no-useless-default-assignment/), which uses type information to report default values that can never be used, because the value they replace can't be `undefined`.
+  
+  ```ts
+  function greet({ name = "friend" }: { name: string }) {} // reported
+  ```
+
+- [#13101](https://github.com/biomejs/biome/pull/13101) [`981cd33`](https://github.com/biomejs/biome/commit/981cd3341c1780ca54f82cd3f206bc8cf39e5604) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessNestedTernary`](https://biomejs.dev/linter/rules/no-useless-nested-ternary/), which reports nested ternary expressions that repeat a result of the expression around them. The conditions of such expressions can be combined with `&&` or `||`.
+  
+  ```js
+  const result = a ? (b ? c : d) : d;
+  ```
+
+- [#13100](https://github.com/biomejs/biome/pull/13100) [`8ece6a5`](https://github.com/biomejs/biome/commit/8ece6a5fb61dd3d35f795ebbf625308b06c60897) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessSetConstruction`](https://biomejs.dev/linter/rules/no-useless-set-construction/), which reports a `new Set()` that only copies a value used with a `Set` method such as `union()` or `isSubsetOf()`. These methods accept a `Set` or a `Map` directly, don't change the `Set` they are called on, and return a new `Set` when they combine values.
+  
+  ```js
+  const selected = new Set([1, 2]);
+  const other = new Set([2, 3]);
+  
+  selected.union(new Set(other));
+  new Set(selected).union(other);
+  new Set(selected.union(other));
+  ```
+
+- [#13164](https://github.com/biomejs/biome/pull/13164) [`dc11dea`](https://github.com/biomejs/biome/commit/dc11deaa4bca032f26bc44e7d59d78aefa157577) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDuplicateVElseIf`](https://biomejs.dev/linter/rules/no-vue-duplicate-v-else-if/), which reports `v-else-if` conditions in Vue templates that repeat, or are covered by, earlier conditions of the same `v-if` / `v-else-if` chain.
+  
+  For example, the second element below can never be rendered:
+  
+  ```vue
+  <template>
+    <div v-if="a || b" />
+    <div v-else-if="a" />
+  </template>
+  ```
+
+- [#13194](https://github.com/biomejs/biome/pull/13194) [`9bd7f56`](https://github.com/biomejs/biome/commit/9bd7f562525a2382c18bd4a4e6eb5f02d75f7028) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueNegationElse`](https://biomejs.dev/linter/rules/no-vue-negation-else/), which reports a negated condition in `v-if` or `v-else-if` when a `v-else` branch follows it. Its fix removes the negation and swaps the two branches.
+  
+  ```vue
+  <template>
+    <div v-if="!isLoading">Content</div> <!-- reported -->
+    <div v-else>Loading...</div>
+  </template>
+  ```
+
+- [#13271](https://github.com/biomejs/biome/pull/13271) [`31fad4a`](https://github.com/biomejs/biome/commit/31fad4a43a030771baa8599066d7ce1f64452660) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useBiomeKindSets`](https://biomejs.dev/linter/rules/use-biome-kind-sets/), which reports Biome JS plugins that check the `kind` of a node or token against several strings. A kind set created with `nodeKinds()` or `tokenKinds()` reads the kind natively, which is faster.
+  
+  The rule belongs to the new `biomePlugin` domain. Biome doesn't enable this domain automatically, so enable it in the linter configuration of your plugin project.
+  
+  ```js
+  if (node.kind === "JS_CALL_EXPRESSION" || node.kind === "JS_NEW_EXPRESSION") {}
+  ```
+
+- [#13271](https://github.com/biomejs/biome/pull/13271) [`31fad4a`](https://github.com/biomejs/biome/commit/31fad4a43a030771baa8599066d7ce1f64452660) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useBiomeTopLevelTypes`](https://biomejs.dev/linter/rules/use-biome-top-level-types/), which reports the use of `nodeKinds()`, `tokenKinds()`, or `union()` inside a function. The rule belongs to the `biomePlugin` domain.
+  
+  ```js
+  import { defineRule, nodeKinds } from "@biomejs/runtime/plugin";
+  
+  export const rule = defineRule({
+    run(node) {
+      return nodeKinds("JS_CALL_EXPRESSION").has(node);
+    },
+  });
+  ```
+
+- [#13191](https://github.com/biomejs/biome/pull/13191) [`4a21426`](https://github.com/biomejs/biome/commit/4a21426e60a88b77296019cbf0b2630a31ce08a5) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useConsistentIndexedObjectStyle`](https://biomejs.dev/linter/rules/use-consistent-indexed-object-style/), which requires one style for object types with arbitrary keys. By default, it requires the `Record` type instead of index signatures and mapped types.
+  
+  ```ts
+  // reported, prefer `Record<string, number>`
+  interface Scores {
+    [name: string]: number;
+  }
+  ```
+
+- [#13205](https://github.com/biomejs/biome/pull/13205) [`adde697`](https://github.com/biomejs/biome/commit/adde69705c7e795c358239796b747949236fab87) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useDescribeFunctionTitle`](https://biomejs.dev/linter/rules/use-describe-function-title/), which reports test suites (`describe` blocks) whose title is a string or a `.name` property that repeats the name of an imported value, and suggests passing the value itself as the title.
+  
+  ```js
+  import { myFunction } from "./myFunction";
+  
+  describe("myFunction", () => {}); // reported
+  ```
+
+- [#13206](https://github.com/biomejs/biome/pull/13206) [`32daef0`](https://github.com/biomejs/biome/commit/32daef0c6ef376ab198688bc9da5fe44096e38cd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useEarlyContinue`](https://biomejs.dev/linter/rules/use-early-continue/), which reports an `if` statement that wraps the rest of a loop body and suggests skipping the iteration early with `continue` instead.
+  
+  ```js
+  for (const item of items) {
+    if (item.isActive) {
+      process(item);
+      save(item);
+    }
+  }
+  ```
+
+- [#13211](https://github.com/biomejs/biome/pull/13211) [`aaf89d6`](https://github.com/biomejs/biome/commit/aaf89d6961645fa3fd474beb67595d1a74ebbc31) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectEqualityMatcher`](https://biomejs.dev/linter/rules/use-expect-equality-matcher/), which reports assertions that compare two values with `===` or `!==` inside `expect()` and check the result against a boolean. Using an equality matcher instead makes failing tests show both values.
+  
+  ```js
+  // Invalid
+  expect(total === 10).toBe(true);
+  // Valid
+  expect(total).toBe(10);
+  ```
+
+- [#13092](https://github.com/biomejs/biome/pull/13092) [`432e8c8`](https://github.com/biomejs/biome/commit/432e8c8ebba29e9a58157f56ac78aa991b0492d9) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectToHaveLength`](https://biomejs.dev/linter/rules/use-expect-to-have-length/), which reports tests that check the `length` property with `toBe()`, `toEqual()`, or `toStrictEqual()`, and suggests using `toHaveLength()` instead.
+  
+  ```js
+  expect(files.length).toBe(1);
+  ```
+
+- [#13091](https://github.com/biomejs/biome/pull/13091) [`6f231d0`](https://github.com/biomejs/biome/commit/6f231d0831f18458801381849ad7ab2e34197304) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectToStrictEqual`](https://biomejs.dev/linter/rules/use-expect-to-strict-equal/), which reports tests that compare values with `toEqual()`, and suggests using `toStrictEqual()` instead. `toEqual()` ignores properties set to `undefined`, so the following test passes even though the two objects are different.
+  
+  ```js
+  expect({ a: "a", b: undefined }).toEqual({ a: "a" });
+  ```
+
+- [#13215](https://github.com/biomejs/biome/pull/13215) [`3677e52`](https://github.com/biomejs/biome/commit/3677e5251e65b5f325292a6970a127e4ca6ff075) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useTanstackQueryExhaustiveDependencies`](https://biomejs.dev/linter/rules/use-tanstack-query-exhaustive-dependencies/), which reports TanStack Query options whose `queryKey` doesn't include every value that `queryFn` uses. When the key misses a value, changing that value doesn't fetch new data, and the query keeps returning data for the old value.
+  
+  ```js
+  function Todo({ todoId }) {
+    useQuery({
+      queryKey: ["todo"],
+      queryFn: () => fetchTodo(todoId),
+    });
+  }
+  ```
+
+- [#13212](https://github.com/biomejs/biome/pull/13212) [`32f5c05`](https://github.com/biomejs/biome/commit/32f5c0529d51d6a729eeb9792726e9b53ff6a94a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTanstackQueryMutationPropertyOrder`](https://biomejs.dev/linter/rules/use-tanstack-query-mutation-property-order/), which requires `onMutate` to come before `onError` and `onSettled` in the options of TanStack Query's `useMutation`. The type of the value that `onMutate` returns can be wrong in a property that comes before it.
+  
+  ```js
+  import { useMutation } from "@tanstack/react-query";
+  
+  useMutation({
+    mutationFn: (todo) => saveTodo(todo),
+    onError: (error, todo, saved) => restoreTodo(saved.previousTodo),
+    onMutate: (todo) => ({ previousTodo: readTodo(todo.id) }),
+  });
+  ```
+
+- [#13103](https://github.com/biomejs/biome/pull/13103) [`c3f850e`](https://github.com/biomejs/biome/commit/c3f850ed725f285f4ecbddce55037da53e77c6fb) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTopLevelDescribe`](https://biomejs.dev/linter/rules/use-top-level-describe/), which reports tests and hooks that are not inside a `describe` block. The `maxTopLevelDescribes` option also limits how many top-level `describe` blocks a file can have.
+  
+  ```js
+  test("adds two numbers", () => {});
+  ```
+
+- [#13344](https://github.com/biomejs/biome/pull/13344) [`60da8a9`](https://github.com/biomejs/biome/commit/60da8a9bf2eebe11c673b9f0c9fdcc61889fa985) Thanks [@Jayllyz](https://github.com/Jayllyz)! - Improved the performance of GritQL plugins on files with many matches. Evaluation time no longer grows quadratically with the number of matches.
+
+- [#13008](https://github.com/biomejs/biome/pull/13008) [`01ce2dd`](https://github.com/biomejs/biome/commit/01ce2dd3d8cf050ac1c1e483d05973a14d1456b1) Thanks [@ematipico](https://github.com/ematipico)! - Improved Astro cross-language JavaScript analysis by resolving embedded bindings and references through Astro scopes instead of document-wide name matching.
+
+- [#13011](https://github.com/biomejs/biome/pull/13011) [`a5aa4f2`](https://github.com/biomejs/biome/commit/a5aa4f234cec4ae43c42be57cda79bd9a60411f4) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12818](https://github.com/biomejs/biome/issues/12818): [`useFilenamingConvention`](https://biomejs.dev/linter/rules/use-filenaming-convention/) now reports a filename diagnostic once per HTML, Vue, Svelte, or Astro document instead of once per embedded JavaScript snippet.
+
+- [#11372](https://github.com/biomejs/biome/pull/11372) [`6ce9395`](https://github.com/biomejs/biome/commit/6ce93955b1aa4b3acf0798f10542580d74807892) Thanks [@renovate](https://github.com/apps/renovate)! - Improved how Biome aligns edits in diagnostic fix previews. Suggested fixes now group nearby edits more clearly, which can change which repeated lines are shown as unchanged.
+
+- [#13273](https://github.com/biomejs/biome/pull/13273) [`9add717`](https://github.com/biomejs/biome/commit/9add7177802382e2d1afec7698cfe6bf893da9f4) Thanks [@tats-u](https://github.com/tats-u)! - Fixed [#13267](https://github.com/biomejs/biome/issues/13267): `biome migrate prettier` now enables `markdown.parser.frontmatter`, matching Prettier's parsing of YAML frontmatter in Markdown files.
+
+- [#13013](https://github.com/biomejs/biome/pull/13013) [`e2a8e85`](https://github.com/biomejs/biome/commit/e2a8e85d66359cabded2975d5fe4c45f0bf28dd8) Thanks [@ematipico](https://github.com/ematipico)! - Implemented the runtime default-export case from [#11463](https://github.com/biomejs/biome/issues/11463) with the new [`noAstroComponentDefaultExport`](https://biomejs.dev/linter/rules/no-astro-component-default-export/) nursery rule. The rule reports runtime default exports in Astro component frontmatter while allowing named and type-only exports.
+  
+  ```astro
+  ---
+  export default function render() {}
+  ---
+  ```
+
+- [#13010](https://github.com/biomejs/biome/pull/13010) [`8bdb36c`](https://github.com/biomejs/biome/commit/8bdb36c19af396cac05154135a87a39699f9ecc7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12956](https://github.com/biomejs/biome/issues/12956): [`useImportType`](https://biomejs.dev/linter/rules/use-import-type/) now distinguishes Astro template type and value uses, while [`useConst`](https://biomejs.dev/linter/rules/use-const/) and [`noVar`](https://biomejs.dev/linter/rules/no-var/) account for template writes. Cross-language references now prevent unsafe unused-variable rename suggestions.
+
+- [#13015](https://github.com/biomejs/biome/pull/13015) [`2ec6bbe`](https://github.com/biomejs/biome/commit/2ec6bbe2b26d1abb1d1e37dd770e029f738bb6d0) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#5242](https://github.com/biomejs/biome/issues/5242): the HTML-family formatter now collapses whitespace in static `class` attributes and formats valid `style` attributes as inline CSS declarations. Component props, dynamic Astro template values, and style attributes containing invalid CSS remain conservative. Embedded replacements also recompute parent layout so formatting converges in one pass.
+  
+  ```diff
+  -<div class="  card   selected  " style="color:red;font-size:10px"></div>
+  +<div class="card selected" style="color: red; font-size: 10px;"></div>
+  ```
+
+- [#13018](https://github.com/biomejs/biome/pull/13018) [`cfb4467`](https://github.com/biomejs/biome/commit/cfb4467e8e9f6e4f8c5247b81335efb9427c6c6f) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12956](https://github.com/biomejs/biome/issues/12956): React, React Native, and Next.js rules that rely on framework-specific JSX behavior no longer report Astro template expressions. Mixed-framework projects can enable those rule domains without receiving React- or Next-specific diagnostics for Astro markup such as `<head>`, `<img>`, component `children` props, string refs, Astro list rendering, or Polyfill.io scripts.
+
+- [#12419](https://github.com/biomejs/biome/pull/12419) [`03b0edd`](https://github.com/biomejs/biome/commit/03b0eddf48175b384196717a23a42852bd682a94) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [#9768](https://github.com/biomejs/biome/issues/9768): [`noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) no longer reports nested selectors that style different elements. The following code is now valid:
+  
+  ```scss
+  .aaa {
+    ul li {
+      &:hover { color: #1684fc; }
+    }
+  }
+  
+  .bbb {
+    a {
+      &:hover { background: #fff; }
+    }
+  }
+  ```
+  
+  The rule now reports `a:hover { color: red; }` followed by `a { color: blue; }`, as Stylelint does, and ignores rules without declarations.
+
+- [#13103](https://github.com/biomejs/biome/pull/13103) [`c3f850e`](https://github.com/biomejs/biome/commit/c3f850ed725f285f4ecbddce55037da53e77c6fb) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the detection of `describe` blocks in the test rules [`noIdenticalTestTitle`](https://biomejs.dev/linter/rules/no-identical-test-title/), [`useTestHooksOnTop`](https://biomejs.dev/linter/rules/use-test-hooks-on-top/), and [`useTestHooksInOrder`](https://biomejs.dev/linter/rules/use-test-hooks-in-order/). These rules treated `describe.todo`, `describe.shuffle`, `test.describe.parallel`, and `test.describe.serial` as tests, and they didn't recognize conditional blocks such as `describe.skipIf(condition)("title", () => {})`. As a result, they didn't check the tests and hooks inside those blocks.
+  
+  For example, `noIdenticalTestTitle` now reports the second test:
+  
+  ```js
+  test.describe.serial("checkout", () => {
+    test("pays", async ({ page }) => {});
+    test("pays", async ({ page }) => {});
+  });
+  ```
+  
+  The nursery rule [`useValidTestTitle`](https://biomejs.dev/linter/rules/use-valid-test-title/) now also checks the titles of tagged-template tables such as ``test.each`table`("title", () => {})`` and of conditional calls such as `test.skipIf(condition)("title", () => {})`.
+
+- [#12548](https://github.com/biomejs/biome/pull/12548) [`c919f1c`](https://github.com/biomejs/biome/commit/c919f1cbe8949835c6da55f64d1aee2f29c86900) Thanks [@pkallos](https://github.com/pkallos)! - Fixed [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/) reporting `inert || undefined` when `inert` is destructured with a default value, such as `{ inert = false }`.
+
+- [#12419](https://github.com/biomejs/biome/pull/12419) [`03b0edd`](https://github.com/biomejs/biome/commit/03b0eddf48175b384196717a23a42852bd682a94) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noDuplicateSelectors`](https://biomejs.dev/linter/rules/no-duplicate-selectors/) missing some duplicates. The rule now reports these selectors:
+  
+  ```css
+  .c:is(.a .b) {}
+  :is(.a .b).c {}
+  
+  [data-progress="50%"] {}
+  [data-progress="50%"] {}
+  ```
+
+- [#13262](https://github.com/biomejs/biome/pull/13262) [`b359a58`](https://github.com/biomejs/biome/commit/b359a583cc3faca5795fed149d61ff0e6d5173ee) Thanks [@GBra-4-669](https://github.com/GBra-4-669)! - Fixed [#13258](https://github.com/biomejs/biome/issues/13258): the HTML parser no longer panics when a CDATA section starts with a second `<![CDATA[` marker. The marker is kept as literal text.
+
+- [#13301](https://github.com/biomejs/biome/pull/13301) [`d06ae5d`](https://github.com/biomejs/biome/commit/d06ae5dd29bac3dfebf728ed26400d6c44e380e2) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13299](https://github.com/biomejs/biome/issues/13299): the HTML formatter no longer adds a line break between whitespace-sensitive siblings that touch in the source, such as an element next to a self-closing element, a Svelte `{@render}` tag, or a text expression. The line break rendered as a space that wasn't in the source.
+  
+  ```diff
+   <p>
+  -	<span class="label">label</span><img src="image.png">
+  -	<span class="hint">hint</span>
+  +	<span class="label">label</span><img src="image.png"><span class="hint"
+  +		>hint</span
+  +	>
+   </p>
+  ```
+
+- [#13180](https://github.com/biomejs/biome/pull/13180) [`ee7e535`](https://github.com/biomejs/biome/commit/ee7e535d7520a43268d25cdb13bc449e052a03e2) Thanks [@GBra-4-669](https://github.com/GBra-4-669)! - Fixed [#13178](https://github.com/biomejs/biome/issues/13178): the JS parser no longer panics on `import.defer` or `import.source` when either is parsed as an expression without a following parenthesized argument list. It reports a syntax error instead.
+
+- [#13269](https://github.com/biomejs/biome/pull/13269) [`b6e7d37`](https://github.com/biomejs/biome/commit/b6e7d37e3070d59da103e05bd7ac1d5e0f19d870) Thanks [@andrew-hesse](https://github.com/andrew-hesse)! - Fixed [#13268](https://github.com/biomejs/biome/issues/13268): the Markdown formatter no longer pairs emphasis markers across paragraphs of a blockquote.
+  
+  ```diff
+  -> a _**, b
+  +> a ___, b
+   >
+  -> c 20**.
+  +> c 20__.
+  ```
+
+- [#13372](https://github.com/biomejs/biome/pull/13372) [`399f3a1`](https://github.com/biomejs/biome/commit/399f3a1e5d41abfa1e555637acc89c502629e34f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13334](https://github.com/biomejs/biome/issues/13334): the Markdown formatter now uses `indentWidth` to indent the content of list items, as Prettier does with `tabWidth`. Some content keeps its current alignment, such as blockquotes, HTML blocks, and lists inside blockquotes.
+  
+  With `indentWidth` set to `4`:
+  
+  ```diff
+   - parent
+  
+  -  second paragraph
+  -  - child
+  +    second paragraph
+  +    - child
+  ```
+
+- [#13083](https://github.com/biomejs/biome/pull/13083) [`a0acfd5`](https://github.com/biomejs/biome/commit/a0acfd55a0b94d6f63547e20349dacc22e88aabb) Thanks [@jfmcdowell](https://github.com/jfmcdowell)! - Fixed a Markdown parser hang on block quote lines that contain only spaces after the `>`. For example, Biome no longer hangs when the second line below has two or more spaces after the `>`:
+  
+  ```md
+  - > - a
+    >
+  ```
+
+- [#13375](https://github.com/biomejs/biome/pull/13375) [`70d6154`](https://github.com/biomejs/biome/commit/70d61546055b68acefb43fa7b9d505d52825056b) Thanks [@garysassano](https://github.com/garysassano)! - Fixed the HTML formatter adding a line break between a Svelte block (`{#if}`, `{#each}`, `{#await}`, `{#key}`, `{#snippet}`) or tag (`{@const}`, `{let}`, `{@debug}`) and a sibling that touches it in the source. Svelte keeps that line break as a text node, so the page rendered a space that wasn't in the source.
+  
+  ```diff
+   <p>
+  -	Total:
+  -	{#each items as item}
+  +	Total:{#each items as item}
+   		<b>{item}</b>
+  -	{/each}
+  -	.
+  +	{/each}.
+   </p>
+  ```
+
+- [#13012](https://github.com/biomejs/biome/pull/13012) [`ef2d71a`](https://github.com/biomejs/biome/commit/ef2d71a585267984babd7f6fea50567614a0d2fc) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12707](https://github.com/biomejs/biome/issues/12707): [`useValidAriaValues`](https://biomejs.dev/linter/rules/use-valid-aria-values/) no longer reports Astro template-literal attributes that contain substitutions because their runtime value is unknown. Static template-literal attributes remain checked.
+
+- [#13184](https://github.com/biomejs/biome/pull/13184) [`3f72ebe`](https://github.com/biomejs/biome/commit/3f72ebedcfbfcdc939c522f02829ad2a21ab8e30) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/), which now detects unhandled promises returned through generic class methods, such as `factory.create<Promise<void>>()`.
+
+- [#13342](https://github.com/biomejs/biome/pull/13342) [`eb51fdb`](https://github.com/biomejs/biome/commit/eb51fdb2c5f49a4ac05ebeb3fb225507a309463b) Thanks [@Jayllyz](https://github.com/Jayllyz)! - Improved the performance of GritQL plugins, especially for plugins that report many matches in large files.
+
+- [#13009](https://github.com/biomejs/biome/pull/13009) [`4ea9690`](https://github.com/biomejs/biome/commit/4ea969043489423eef01e15df00d431ba8aa8b6f) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12956](https://github.com/biomejs/biome/issues/12956): [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) now respects Astro server and client scopes, `define:vars`, and type/value namespaces. [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/), [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/), and [`noUnusedFunctionParameters`](https://biomejs.dev/linter/rules/no-unused-function-parameters/) now follow resolved Astro symbols and treat write-only template references as unused.
+
+- [#13193](https://github.com/biomejs/biome/pull/13193) [`f0e63ff`](https://github.com/biomejs/biome/commit/f0e63ffb05da280a7f7efe7c0118074d0e0f0628) Thanks [@dyc3](https://github.com/dyc3)! - Improved performance of all parsers. On large projects, `biome lint` is up to 1.7% faster.
+
+- [#13016](https://github.com/biomejs/biome/pull/13016) [`5d4d474`](https://github.com/biomejs/biome/commit/5d4d4745a4b6815f0a5d69e3e805af7ba7214725) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12956](https://github.com/biomejs/biome/issues/12956): Biome now leaves the contents of unsupported `<script>` and `<style>` blocks unchanged instead of trying to format them as JavaScript or CSS. This includes embedded languages such as Less, SCSS, PostCSS, CoffeeScript, and custom `lang` or `type` values.
+  
+  ```astro
+  <style lang="less">
+    @color: red;
+    .card { color: @color; }
+  </style>
+  
+  <script lang="coffee">
+    square = (value) -> value * value
+  </script>
+  ```
+  
+  Malformed Astro frontmatter, expressions, scripts, and styles also retain their original text while Biome formats the surrounding markup.
+
+- [#13208](https://github.com/biomejs/biome/pull/13208) [`c4d56be`](https://github.com/biomejs/biome/commit/c4d56be36cbfc738a13d076422a353386e1c299e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noCanvasToImage`](https://biomejs.dev/linter/rules/no-canvas-to-image/), which reports canvases that are converted to an image or copied pixel by pixel only to be drawn onto another canvas. Pass the canvas to `drawImage()` instead.
+  
+  ```js
+  const image = await loadImage(canvas.toDataURL());
+  context.drawImage(image, 0, 0);
+  ```
+
+- [#13195](https://github.com/biomejs/biome/pull/13195) [`f126262`](https://github.com/biomejs/biome/commit/f12626245291452e13941783ced3225e5f646f12) Thanks [@dyc3](https://github.com/dyc3)! - Added trivia APIs to JavaScript plugins. `leadingTrivia()` and `trailingTrivia()` on nodes and tokens return the whitespace, line breaks, and comments around them, and `leadingComments()` and `trailingComments()` on tokens return only the comments. Each piece has an `isComment()` method. `registerDiagnostic()` now also accepts tokens and trivia pieces, and highlights only that element.
+  
+  ```js
+  const keyword = statement.declaration.token("kindToken");
+  for (const comment of keyword.leadingComments()) {
+    if (comment.text.includes("TODO")) {
+      registerDiagnostic(comment, "warning", "Resolve this TODO.");
+    }
+  }
+  ```
+
+- [#12962](https://github.com/biomejs/biome/pull/12962) [`2ae8b51`](https://github.com/biomejs/biome/commit/2ae8b516203aba18af4855a09cf8a752e3fa9189) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of linting with many rules enabled, such as Biome's recommended rules. In exchange, Biome can use more memory, because each thread now keeps some freed memory for reuse.
+
+- [#12937](https://github.com/biomejs/biome/pull/12937) [`4dc698a`](https://github.com/biomejs/biome/commit/4dc698a18bc995c610ed4946e82c19d1524ef99a) Thanks [@b84330808](https://github.com/b84330808)! - Fixed `.editorconfig` section globs that have a negative number in a numeric range. `[{-3..3}]` now matches the files named `-3` to `3`, instead of only a file named `{-3..3}`.
+
+- [#12960](https://github.com/biomejs/biome/pull/12960) [`9ff9ee4`](https://github.com/biomejs/biome/commit/9ff9ee43859575c6f299b3623e4794d45de8f755) Thanks [@vibbix](https://github.com/vibbix)! - Fixed a crash when a dependency's `package.json` maps an `exports` entry to its own package name, such as `"exports": { "sass": "my-package" }`. Like Node.js, Biome now rejects `exports` targets that don't start with `./`.
+
+- [#12960](https://github.com/biomejs/biome/pull/12960) [`9ff9ee4`](https://github.com/biomejs/biome/commit/9ff9ee43859575c6f299b3623e4794d45de8f755) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noUnusedClasses`](https://biomejs.dev/linter/rules/no-unused-classes/) reporting classes of SCSS partials loaded with `@use`, `@forward` or `@import`. Biome now resolves these loads the way Sass does, including partials such as `_card.scss`, `index` files, and import-only files, so a class in `_card.scss` counts as used when a component imports `styles.scss`, which contains `@use "card"`.
+
+- [#13139](https://github.com/biomejs/biome/pull/13139) [`103dc4e`](https://github.com/biomejs/biome/commit/103dc4ef7de049f6b5a1e2a49df852daa324bc54) Thanks [@dyc3](https://github.com/dyc3)! - Made [`noArrayForEach`](https://biomejs.dev/linter/rules/no-array-for-each/), [`noArraySortForMinMax`](https://biomejs.dev/linter/rules/no-array-sort-for-min-max/), [`noBooleanSortComparator`](https://biomejs.dev/linter/rules/no-boolean-sort-comparator/), [`noNegatedArrayPredicate`](https://biomejs.dev/linter/rules/no-negated-array-predicate/), [`noReturnArrayPush`](https://biomejs.dev/linter/rules/no-return-array-push/), and [`useIteratorZip`](https://biomejs.dev/linter/rules/use-iterator-zip/) agree on which values are known not to be arrays. They now all ignore calls on literals, object literals, functions, classes, `new` expressions other than `new Array()` or a typed array, and variables whose type annotation, type alias, or `const` value is one of those or a built-in type such as `Map`, `Set`, or `string | undefined`. A type declared in the file with the same name as a built-in type, such as `type Set<T> = T[]`, is no longer treated as the built-in type.
+  
+  ```js
+  // No longer reported by noArrayForEach
+  new Collection().forEach((value) => console.log(value));
+  ```
+
+- [#12941](https://github.com/biomejs/biome/pull/12941) [`ea3b347`](https://github.com/biomejs/biome/commit/ea3b347b1d2c19da80bace044bf1cf111f93468a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of `biome lint`, `biome check`, and `biome ci` on Linux. Biome now spends less time in the operating system for each file it analyzes, so linting large projects is faster.
+
+- [#13343](https://github.com/biomejs/biome/pull/13343) [`b9fdaba`](https://github.com/biomejs/biome/commit/b9fdaba473a58559007a1fe238c37feadadf0d2d) Thanks [@ematipico](https://github.com/ematipico)! - Fixed range formatting in the editor for Vue, Svelte, and Astro files when full HTML support is disabled. Selections that end before the script block no longer format it or report an error, and edits for selections inside the script block are now applied at the selected location.
+
+- [#13007](https://github.com/biomejs/biome/pull/13007) [`6981d43`](https://github.com/biomejs/biome/commit/6981d43a27650101f4ca14788dfbe09ea294ea54) Thanks [@ematipico](https://github.com/ematipico)! - Recognized Astro `<style define:vars>` keys as custom-property declarations. The [`noUndeclaredCustomProperties`](https://biomejs.dev/linter/rules/no-undeclared-custom-properties/) rule now accepts statically supplied variables and avoids diagnostics when dynamic keys may provide a declaration.
+
+- [#13001](https://github.com/biomejs/biome/pull/13001) [`11027d4`](https://github.com/biomejs/biome/commit/11027d45a6f26033f115a334cc07539424cb7164) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#10547](https://github.com/biomejs/biome/issues/10547): Astro files can now place `<!doctype html>` after top-level elements such as inline scripts without parse errors, and formatting preserves the source order.
+  
+  ```diff
+  -<script is:inline>console.log("ready");</script>
+  +<script is:inline>
+  +	console.log("ready");
+  +</script>
+   <!doctype html>
+  ```
+
+- [#13343](https://github.com/biomejs/biome/pull/13343) [`b9fdaba`](https://github.com/biomejs/biome/commit/b9fdaba473a58559007a1fe238c37feadadf0d2d) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13257](https://github.com/biomejs/biome/issues/13257): untitled VS Code documents now use their existing workspace project, retain it across workspace-folder removal and re-addition, avoid creating projects from non-file URIs, and preserve URI extensions for language detection.
+
+- [#13345](https://github.com/biomejs/biome/pull/13345) [`c071912`](https://github.com/biomejs/biome/commit/c0719125755cb7fb1eba9e4fb54b087a702e1428) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13335](https://github.com/biomejs/biome/issues/13335): Svelte `{#snippet}` blocks with type parameters, such as `{#snippet row<T extends string>(item: T)}`, are now parsed and formatted. Invalid snippet signatures no longer make the linter panic.
+
+- [#13343](https://github.com/biomejs/biome/pull/13343) [`b9fdaba`](https://github.com/biomejs/biome/commit/b9fdaba473a58559007a1fe238c37feadadf0d2d) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12317](https://github.com/biomejs/biome/issues/12317) and [#12984](https://github.com/biomejs/biome/issues/12984): VCS ignore matching now preserves logical paths for external and symlinked inputs, normalizes stdin paths, combines coexisting `.gitignore` and `.ignore` rules, respects nested ignore precedence and Git's repository exclude file, and reloads ignore state when ignore files change.
+
+- [#13014](https://github.com/biomejs/biome/pull/13014) [`0c0dfe2`](https://github.com/biomejs/biome/commit/0c0dfe29883b16b358775d96e8708fe27ee6b7a7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12349](https://github.com/biomejs/biome/issues/12349): Biome now reads quote character references, such as `&quot;` and `&[#39](https://github.com/biomejs/biome/issues/39);`, as string quotes in the CSS of HTML and SVG `style` attributes. Valid values such as `font-family: &quot;Rotis Sans&quot;` no longer produce CSS parse diagnostics.
+
+- [#13356](https://github.com/biomejs/biome/pull/13356) [`abe482c`](https://github.com/biomejs/biome/commit/abe482c3d50b4b27f1b0fa49c4248acc18ca1069) Thanks [@github-actions](https://github.com/apps/github-actions)! - Updated the Baseline data of the [`useBaseline`](https://biomejs.dev/linter/rules/use-baseline/) rule. The rule now reports CSS features according to their latest Baseline status.
+
+## 2.6.8
+
+### Patch Changes
+
+- [#13080](https://github.com/biomejs/biome/pull/13080) [`a68137d`](https://github.com/biomejs/biome/commit/a68137d85f375843f50e951b129e29f05f948640) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noBufferConstructor`](https://biomejs.dev/linter/rules/no-buffer-constructor/), which disallows the deprecated Node.js `Buffer()` and `new Buffer()` constructors. Use `Buffer.from()`, `Buffer.alloc()`, or `Buffer.allocUnsafe()` instead.
+  
+  ```js
+  new Buffer(5);
+  ```
+
+- [#12966](https://github.com/biomejs/biome/pull/12966) [`82651f5`](https://github.com/biomejs/biome/commit/82651f53420bdb71ec73d4470fb9bc83acb54a46) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConfusingArraySplice`](https://biomejs.dev/linter/rules/no-confusing-array-splice/), which reports `splice()` and `toSpliced()` calls that replace a single element or insert at index `-1`.
+  
+  ```js
+  array.splice(index, 1, element); // use `array[index] = element` instead
+  ```
+
+- [#12924](https://github.com/biomejs/biome/pull/12924) [`0a9d204`](https://github.com/biomejs/biome/commit/0a9d2044b859b5fb1c651bffa6e5ed20e97d9b92) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDynamicRequire`](https://biomejs.dev/linter/rules/no-dynamic-require/), which disallows `require()` calls whose module name is built at runtime. When the `checkDynamicImports` option is enabled, the rule also checks `import()` calls.
+  
+  ```js
+  require("./locales/" + language);
+  ```
+
+- [#12907](https://github.com/biomejs/biome/pull/12907) [`6f2635a`](https://github.com/biomejs/biome/commit/6f2635af88e671bc67d753eabed9c355c1e4ee55) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noLateCurrentTargetAccess`](https://biomejs.dev/linter/rules/no-late-current-target-access/), which reports reads of `event.currentTarget` that run after the browser has finished handling the event, when `currentTarget` is `null`.
+  
+  ```js
+  element.addEventListener("click", async (event) => {
+    await save();
+    event.currentTarget.disabled = false;
+  });
+  ```
+
+- [#12904](https://github.com/biomejs/biome/pull/12904) [`04f30c4`](https://github.com/biomejs/biome/commit/04f30c4d45ebe4cd63ca7993d2d323e037f690d9) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMisusedSpread`](https://biomejs.dev/linter/rules/no-misused-spread/), which uses type information to report spreads that produce unexpected results: strings spread into arrays or arguments, and promises, functions, maps, arrays, iterables, class instances, and classes spread into objects or JSX attributes.
+  
+  ```ts
+  declare function getUser(): Promise<{ name: string }>;
+  const user = { ...getUser() };
+  ```
+
+- [#12893](https://github.com/biomejs/biome/pull/12893) [`5d7ca32`](https://github.com/biomejs/biome/commit/5d7ca32a80f2a86c2794748aa03ada4ce9ad7652) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTripleSlashReference`](https://biomejs.dev/linter/rules/no-triple-slash-reference/), which reports `/// <reference path="..." />` comments and `/// <reference types="..." />` comments for packages that the file also imports. The `lib`, `path`, and `types` options control which kinds of references are allowed.
+  
+  ```ts
+  /// <reference path="./globals.d.ts" />
+  ```
+
+- [#12561](https://github.com/biomejs/biome/pull/12561) [`746c421`](https://github.com/biomejs/biome/commit/746c4217ba5b0d39ae696e7932ca95dadad8dae0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueAsyncComputed`](https://biomejs.dev/linter/rules/no-vue-async-computed/), which reports asynchronous code in Vue computed properties, such as `async` functions, `await`, promises, `setTimeout()`, and `nextTick()`.
+  
+  ```vue
+  <script>
+  export default {
+    computed: {
+      async user() {
+        return fetchUser(this.userId);
+      },
+    },
+  };
+  </script>
+  ```
+
+- [#12964](https://github.com/biomejs/biome/pull/12964) [`149d729`](https://github.com/biomejs/biome/commit/149d7290dff8abd6576ca2ac0364cbc50d31aba0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDefineModelDefault`](https://biomejs.dev/linter/rules/no-vue-define-model-default/), which disallows the `default` option in Vue's `defineModel()`. When a parent component passes `undefined` with `v-model`, the child component uses the default value while the parent keeps `undefined`, so the two components show different values.
+  
+  ```vue
+  <script setup>
+  const model = defineModel({ type: String, default: "" });
+  </script>
+  ```
+
+- [#13060](https://github.com/biomejs/biome/pull/13060) [`67bc9d5`](https://github.com/biomejs/biome/commit/67bc9d5c29faf5e5c2652877b44cc99ea1a2b699) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedFilter`](https://biomejs.dev/linter/rules/no-vue-deprecated-filter/), which reports the filter syntax that Vue 3 removed.
+  
+  For example, the following template uses the `currency` filter:
+  
+  ```vue
+  <template>
+    <p>{{ price | currency }}</p>
+  </template>
+  ```
+
+- [#12545](https://github.com/biomejs/biome/pull/12545) [`0bbe4f1`](https://github.com/biomejs/biome/commit/0bbe4f1b0399f6790bd7112152178f21025b8c94) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueDeprecatedVIs`](https://biomejs.dev/linter/rules/no-vue-deprecated-v-is/), which reports the deprecated Vue `v-is` directive. Use the `is` attribute with a `vue:` prefix instead.
+  
+  ```vue
+  <template>
+    <div v-is="'MyComponent'"></div>
+  </template>
+  ```
+
+- [#12580](https://github.com/biomejs/biome/pull/12580) [`3fdc987`](https://github.com/biomejs/biome/commit/3fdc987f3de1216baed3b1e87f5fe0b9ee854ef0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueExportInScriptSetup`](https://biomejs.dev/linter/rules/no-vue-export-in-script-setup/), which disallows `export` in Vue `<script setup>` blocks. Vue fails to compile a component when its `<script setup>` block exports a value. TypeScript type exports are allowed.
+  
+  ```vue
+  <script setup>
+  export const message = "Hello";
+  </script>
+  ```
+
+- [#13063](https://github.com/biomejs/biome/pull/13063) [`d4e90c8`](https://github.com/biomejs/biome/commit/d4e90c8ec52e4313f6fd3a6da742e41717790fd3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noYamlEmptyMapKeys`](https://biomejs.dev/linter/rules/no-yaml-empty-map-keys/), which reports YAML map entries whose key is missing, or has only a tag or an anchor. The rule is recommended.
+  
+  ```yaml
+  : value
+  ```
+
+- [#13061](https://github.com/biomejs/biome/pull/13061) [`97aa183`](https://github.com/biomejs/biome/commit/97aa1838863c7d70618879ec96cfa0d287fd08f0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noYamlEmptyMapValues`](https://biomejs.dev/linter/rules/no-yaml-empty-map-values/), which reports keys in YAML maps that have no value.
+  
+  ```yaml
+  name:
+  ```
+
+- [#13062](https://github.com/biomejs/biome/pull/13062) [`6aad75f`](https://github.com/biomejs/biome/commit/6aad75fc66892ccaa9407b2eb85fd7dc09a8126e) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noYamlEmptySequenceEntries`](https://biomejs.dev/linter/rules/no-yaml-empty-sequence-entries/), which reports empty items in YAML lists.
+  
+  ```yaml
+  fruits:
+    - apple
+    -
+    - banana
+  ```
+
+- [#13082](https://github.com/biomejs/biome/pull/13082) [`c1c8c85`](https://github.com/biomejs/biome/commit/c1c8c85c8cbe4719ea5c75cca3f0f4087e0ec01e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useCalledWith`](https://biomejs.dev/linter/rules/use-called-with/), which reports `toHaveBeenCalled()`, `toBeCalled()`, and `toHaveBeenCalledOnce()` assertions, because they don't check the arguments that the function was called with. The rule belongs to the `test` domain.
+  
+  ```js
+  expect(sendEmail).toHaveBeenCalled();
+  ```
+
+- [#13075](https://github.com/biomejs/biome/pull/13075) [`acfeaf9`](https://github.com/biomejs/biome/commit/acfeaf917acd1a2ef790c046cc1c1cae78e67693) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectToHaveBeenCalled`](https://biomejs.dev/linter/rules/use-expect-to-have-been-called/), which reports tests that compare the number of calls of a mock function to zero, and suggests using `toHaveBeenCalled()` instead.
+  
+  ```js
+  expect(sendEmail).toHaveBeenCalledTimes(0);
+  ```
+
+- [#13076](https://github.com/biomejs/biome/pull/13076) [`cf5b1a6`](https://github.com/biomejs/biome/commit/cf5b1a63452a63cad8fc52bd148b7a12aa2acacf) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectToHaveBeenCalledTimes`](https://biomejs.dev/linter/rules/use-expect-to-have-been-called-times/), which reports tests that check the length of `mock.calls` with `toHaveLength()`, and suggests using `toHaveBeenCalledTimes()` instead.
+  
+  ```js
+  expect(onSave.mock.calls).toHaveLength(1);
+  ```
+
+- [#13020](https://github.com/biomejs/biome/pull/13020) [`5d28641`](https://github.com/biomejs/biome/commit/5d286411d2330d925ddbb5413687f2b190aa72fd) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`usePackageJsonValidLicense`](https://biomejs.dev/linter/rules/use-package-json-valid-license/), which reports a `license` field in `package.json` that isn't a valid license. The rule accepts SPDX license identifiers and expressions, `UNLICENSED`, and references to a license file such as `SEE LICENSE IN LICENSE.md`.
+  
+  For example, the rule reports the following `package.json` file because `GPL3` isn't an SPDX license identifier:
+  
+  ```json
+  {
+    "name": "my-package",
+    "license": "GPL3"
+  }
+  ```
+
+- [#13079](https://github.com/biomejs/biome/pull/13079) [`058d7a1`](https://github.com/biomejs/biome/commit/058d7a133c354abc310a0cfceab332bb495a4c9a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSpyOn`](https://biomejs.dev/linter/rules/use-spy-on/), which reports properties that are overwritten with `jest.fn()` or `vi.fn()`. Overwriting a property loses its original value, while `jest.spyOn()` and `vi.spyOn()` keep it so it can be restored after the test.
+  
+  ```js
+  Date.now = jest.fn(() => 10);
+  ```
+
+- [#13081](https://github.com/biomejs/biome/pull/13081) [`be58f67`](https://github.com/biomejs/biome/commit/be58f67ee304345e237c0c269f6a88c77fdaf99f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTopLevelRequire`](https://biomejs.dev/linter/rules/use-top-level-require/), which reports `require()` calls that aren't at the top level of the module, such as calls inside functions, blocks, or `try` statements.
+  
+  ```js
+  function readFile(filename, callback) {
+      const fs = require("fs");
+      fs.readFile(filename, callback);
+  }
+  ```
+
+- [#13054](https://github.com/biomejs/biome/pull/13054) [`4d81f0d`](https://github.com/biomejs/biome/commit/4d81f0d51046b70267a27d137dd87c0ced3737d2) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useValidNamespaceImports`](https://biomejs.dev/linter/rules/use-valid-namespace-imports/), which reports names read from a namespace import that the imported module doesn't export. It also reports assignments to members of a namespace import, and namespace imports of modules that have no exports.
+  
+  ```js
+  import * as utils from "./utils.js";
+  
+  utils.subtract(2, 1); // `./utils.js` doesn't export `subtract`
+  ```
+
+- [#13058](https://github.com/biomejs/biome/pull/13058) [`ae251e4`](https://github.com/biomejs/biome/commit/ae251e4f6f92b63ccd59a0a983e072e52ad69af8) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueConsistentVOnHandlerStyle`](https://biomejs.dev/linter/rules/use-vue-consistent-v-on-handler-style/), which enforces one style of event handler in Vue `v-on` directives. By default, it prefers the name of a method, and an inline function where a method name can't be used.
+  
+  ```vue
+  <template>
+    <button @click="save()">Save</button>
+  </template>
+  ```
+
+- [#12965](https://github.com/biomejs/biome/pull/12965) [`c33c03d`](https://github.com/biomejs/biome/commit/c33c03dcf80abc1b0775893ca21f179e55af31fe) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueRegisteredComponentNameCasing`](https://biomejs.dev/linter/rules/use-vue-registered-component-name-casing/), which requires the names of components registered in the `components` option of a Vue component to use one casing style. By default, names must be in PascalCase. The `casing` option switches the rule to camelCase or kebab-case.
+  
+  ```vue
+  <script>
+  export default {
+    components: {
+      "todo-item": TodoItem,
+    },
+  };
+  </script>
+  ```
+
+- [#12145](https://github.com/biomejs/biome/pull/12145) [`596a2b1`](https://github.com/biomejs/biome/commit/596a2b17fbc642fca92ab6b8040314818f49d144) Thanks [@ematipico](https://github.com/ematipico)! - Added type narrowing for unwritten local `let`/`const` variables and parameters after `typeof`, equality, nullish, and truthiness checks. Type-aware rules now use these refinements in branches, short-circuit expressions, and after early returns, including [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/) and [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/). Types such as `{}` no longer imply that a value is always truthy.
+
+- [#12935](https://github.com/biomejs/biome/pull/12935) [`e506ff1`](https://github.com/biomejs/biome/commit/e506ff18271f360b64396d4038e7bddf68feda7c) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the rules [`noRedeclare`](https://biomejs.dev/linter/rules/no-redeclare/) and [`noUnsafeDeclarationMerging`](https://biomejs.dev/linter/rules/no-unsafe-declaration-merging/). `biome lint` with Biome's default rules is now about 3% to 5% faster on large projects, and up to 11% faster on some TypeScript projects.
+
+- [#13181](https://github.com/biomejs/biome/pull/13181) [`e1556ae`](https://github.com/biomejs/biome/commit/e1556ae721ee8fb90970bf4f6990d0d5d34aeba6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the HTML formatter printing a comment twice when it ends the line of an element's opening tag. For example, `<div><!-- comment -->` followed by `<i>x</i></div>` on the next line is now formatted as:
+  
+  ```diff
+  - <div><!-- comment -->
+  + <div>
+    	<!-- comment -->
+    	<i>x</i>
+    </div>
+  ```
+
+- [#13130](https://github.com/biomejs/biome/pull/13130) [`1b350ed`](https://github.com/biomejs/biome/commit/1b350ed5027da8778b73efbe99983a627a633acc) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13107](https://github.com/biomejs/biome/issues/13107): the unsafe fix of [`noDistractingElements`](https://biomejs.dev/linter/rules/no-distracting-elements/) now removes the whole element, including its closing tag and children, instead of only the opening tag. The fix is no longer offered when removing the element would produce invalid code, such as `const Ticker = () => <marquee>News</marquee>;`.
+
+- [#13054](https://github.com/biomejs/biome/pull/13054) [`4d81f0d`](https://github.com/biomejs/biome/commit/4d81f0d51046b70267a27d137dd87c0ced3737d2) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUnresolvedImports`](https://biomejs.dev/linter/rules/no-unresolved-imports/) reporting names that a module re-exports from a CommonJS module or from a file that isn't JavaScript, such as `export { foo } from "./legacy.cjs"`. The rule now also reports default imports from a module that only re-exports another module with `export * from`, because `export * from` doesn't forward the default export.
+
+- [#12602](https://github.com/biomejs/biome/pull/12602) [`d5da394`](https://github.com/biomejs/biome/commit/d5da3946fb3a9a0b610c7cf613b26dc084d494ae) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12600](https://github.com/biomejs/biome/issues/12600): `biome lint --suppress` now adds suppression comments for diagnostics emitted by plugins, such as ``// biome-ignore lint/plugin/noFoo: ignored using `--suppress` ``.
+
+- [#13097](https://github.com/biomejs/biome/pull/13097) [`3be9e3d`](https://github.com/biomejs/biome/commit/3be9e3d0a45b28d2d59ca71c33d503f462e63f3c) Thanks [@ashokram-si](https://github.com/ashokram-si)! - Fixed [#13064](https://github.com/biomejs/biome/issues/13064): The [`noUnknownTypeSelector`](https://biomejs.dev/linter/rules/no-unknown-type-selector/) rule now correctly accepts the valid `<selectedcontent>` HTML element used in customizable select controls.
+
+- [#13181](https://github.com/biomejs/biome/pull/13181) [`e1556ae`](https://github.com/biomejs/biome/commit/e1556ae721ee8fb90970bf4f6990d0d5d34aeba6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13167](https://github.com/biomejs/biome/issues/13167): The HTML formatter no longer deletes comments that follow a Svelte block delimiter on the same line, such as `{#if}`, `{:else}`, or `{#each}`. For example, `{#if a}<!-- comment --><i>x</i>{/if}` is now formatted as:
+  
+  ```diff
+    {#if a}
+  - 	<i>x</i>
+  + 	<!-- comment --><i>x</i>
+    {/if}
+  ```
+
+- [#12845](https://github.com/biomejs/biome/pull/12845) [`e3ab04d`](https://github.com/biomejs/biome/commit/e3ab04d52933e1716ad14a04f153d5ad9f33a612) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the location of Tailwind CSS diagnostics reported on unquoted object keys. In `clsx({ shadow: active })`, diagnostics now highlight `shadow` instead of starting one character later at `hadow:`.
+
+- [#13098](https://github.com/biomejs/biome/pull/13098) [`d3be626`](https://github.com/biomejs/biome/commit/d3be626ab75ea3a4db7df9e3180864d97f86f8d5) Thanks [@ashokram-si](https://github.com/ashokram-si)! - Fixed [#13084](https://github.com/biomejs/biome/issues/13084): The [`useThisInClassMethods`](https://biomejs.dev/linter/rules/use-this-in-class-methods/) rule now correctly recognizes `this` when used inside parameter default values for methods, setters, and class fields.
+
+- [#13131](https://github.com/biomejs/biome/pull/13131) [`a788cac`](https://github.com/biomejs/biome/commit/a788cac014f5972ae65e634d283b04ea966dbc85) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13129](https://github.com/biomejs/biome/issues/13129): the fix of [`useArrowFunction`](https://biomejs.dev/linter/rules/use-arrow-function/) no longer produces invalid code when the function is in the initializer of a `for` statement and returns an `in` expression. The arrow function body is now wrapped in parentheses.
+  
+  ```js
+  // Before
+  for (let has = function (k) { return k in cache; }; ;) {}
+  // After the fix
+  for (let has = (k) => (k in cache); ;) {}
+  ```
+
+- [#12840](https://github.com/biomejs/biome/pull/12840) [`8908627`](https://github.com/biomejs/biome/commit/8908627b26d3263ec332d327297f2b347e4e3e97) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12796](https://github.com/biomejs/biome/issues/12796): [`useMathMinMax`](https://biomejs.dev/linter/rules/use-math-min-max/) no longer reports comparisons with a `bigint` written as an expression, such as `-1n` or `2n ** 62n - 1n`, or with a `const` variable initialized with one. Its unsafe fix turned these comparisons into `Math.min()` or `Math.max()` calls, which throw a `TypeError` when given a `bigint`.
+  
+  ```js
+  const MAX = 2n ** 62n - 1n;
+  const clamp = (x) => (x > MAX ? MAX : x);
+  ```
+
+- [#13152](https://github.com/biomejs/biome/pull/13152) [`61924f6`](https://github.com/biomejs/biome/commit/61924f6e0766c390c681e984cb8eeca0243562c6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noVueWatchAfterAwait`](https://biomejs.dev/linter/rules/no-vue-watch-after-await/), [`noVueLifecycleAfterAwait`](https://biomejs.dev/linter/rules/no-vue-lifecycle-after-await/) and [`noVueRestrictedCallAfterAwait`](https://biomejs.dev/linter/rules/no-vue-restricted-call-after-await/), which now also check the `setup()` function passed as the first argument of `defineComponent()`. The following code is now reported:
+  
+  ```js
+  import { defineComponent, onMounted } from "vue";
+  
+  defineComponent(async (props) => {
+    await load();
+    onMounted(() => {});
+  }, { props: ["id"] });
+  ```
+  
+  When `defineComponent()` receives both a function and an options object, these rules now ignore the `setup` option, because Vue runs the function instead.
+
+- [#13152](https://github.com/biomejs/biome/pull/13152) [`61924f6`](https://github.com/biomejs/biome/commit/61924f6e0766c390c681e984cb8eeca0243562c6) Thanks [@dyc3](https://github.com/dyc3)! - [`noVueDuplicateKeys`](https://biomejs.dev/linter/rules/no-vue-duplicate-keys/) now checks the properties returned by a `setup()` method of an options object, so `return { foo }` conflicts with a prop, data property, method or computed property named `foo`.
+
+- [#13152](https://github.com/biomejs/biome/pull/13152) [`61924f6`](https://github.com/biomejs/biome/commit/61924f6e0766c390c681e984cb8eeca0243562c6) Thanks [@dyc3](https://github.com/dyc3)! - The Vue emit rules now read events declared with a function type, as in `defineEmits<(e: "change", value: string) => void>()`, and event names written as template literals without substitutions, as in ``emit(`change`)``. [`noVueUndeclaredEmits`](https://biomejs.dev/linter/rules/no-vue-undeclared-emits/), [`noVueUnusedEmitDeclarations`](https://biomejs.dev/linter/rules/no-vue-unused-emit-declarations/), [`useVueSingleEventPayload`](https://biomejs.dev/linter/rules/use-vue-single-event-payload/) and [`useVueEmitValidator`](https://biomejs.dev/linter/rules/use-vue-emit-validator/) previously skipped events declared in these forms.
+  
+  [`noVueShadowNativeEvents`](https://biomejs.dev/linter/rules/no-vue-shadow-native-events/) now checks `this.$emit()` only where `this` is the component, and no longer reports `$emit()` called through a variable that holds `this`, as in `const vm = this; vm.$emit("click")`.
+
+- [#12947](https://github.com/biomejs/biome/pull/12947) [`a54965d`](https://github.com/biomejs/biome/commit/a54965de793ea8e5abf0a549cd020ec688c00fdf) Thanks [@machadinhos](https://github.com/machadinhos)! - Added the nursery rule [`noDrizzleDbObjectInsideTransaction`](https://biomejs.dev/linter/rules/no-drizzle-db-object-inside-transaction/), which reports a Drizzle ORM instance used inside its own transaction callback instead of the transaction object.
+  
+  ```js
+  await db.transaction(async (tx) => {
+    await db.insert(users).values({ name: "John" });
+  });
+  ```
+
+- [#13123](https://github.com/biomejs/biome/pull/13123) [`e7c8297`](https://github.com/biomejs/biome/commit/e7c8297cf2979618655f3dcd6c28d0d0d7d25de6) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12176](https://github.com/biomejs/biome/issues/12176): type-aware rules now select the matching overload of a method declared several times in an interface or object type. For example, [`useAwaitThenable`](https://biomejs.dev/linter/rules/use-await-thenable/) no longer reports `await app.listen({ port: 0 })` on a Fastify server, and still reports `await app.listen({ port: 0 }, callback)`.
+
+- [#12059](https://github.com/biomejs/biome/pull/12059) [`87784c7`](https://github.com/biomejs/biome/commit/87784c7b9ad9e67da665687cfc22430308f17ffe) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUnsafePlusOperands`](https://biomejs.dev/linter/rules/no-unsafe-plus-operands/) treating the negation of a `bigint` value as a `number`. Code such as `-value + 1n`, where `value` is declared as `bigint`, is no longer reported for mixing `number` and `bigint`.
+
+- [#13151](https://github.com/biomejs/biome/pull/13151) [`be372b5`](https://github.com/biomejs/biome/commit/be372b53483f488a47bb36b0cc11760275f2109d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed Vue lint rules such as [`useVueVModel`](https://biomejs.dev/linter/rules/use-vue-v-model/) and [`useVueVOnExact`](https://biomejs.dev/linter/rules/use-vue-v-on-exact/) treating MathML elements like `<math>` and `<mi>` as components. Biome now recognizes the MathML Core elements as native elements, and in Vue, Svelte, and Astro files it treats known hyphenated elements such as `<annotation-xml>` and the SVG `<font-face>` as native elements instead of components.
+
+- [#12059](https://github.com/biomejs/biome/pull/12059) [`87784c7`](https://github.com/biomejs/biome/commit/87784c7b9ad9e67da665687cfc22430308f17ffe) Thanks [@dyc3](https://github.com/dyc3)! - Type inference now evaluates conditional types such as `T extends U ? X : Y`, including `infer` and distribution over unions, instead of treating them as a union of both branches. This also applies to built-in types such as `Exclude`, `Extract`, `ReturnType`, `Parameters`, and `Awaited`, which improves the accuracy of type-aware rules such as [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/).
+  
+  ```ts
+  type Unwrap<T> = T extends Promise<infer U> ? U : T;
+  // Previously inferred as `unknown | Promise<number>`, now as `number`.
+  type Value = Unwrap<Promise<number>>;
+  ```
+
+- [#12602](https://github.com/biomejs/biome/pull/12602) [`d5da394`](https://github.com/biomejs/biome/commit/d5da3946fb3a9a0b610c7cf613b26dc084d494ae) Thanks [@dyc3](https://github.com/dyc3)! - Biome now reports an error when a GritQL plugin file name contains invalid characters that could conflict with Biome suppressions.
+
+- [#12838](https://github.com/biomejs/biome/pull/12838) [`81d8d28`](https://github.com/biomejs/biome/commit/81d8d28b79aa4297829b55bf70754741bb51d31e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindRestrictedClasses`](https://biomejs.dev/linter/rules/no-tailwind-restricted-classes/) for JavaScript and HTML. It reports the Tailwind CSS classes and variants listed in its options with a custom message, and can replace them with a configured class or variant.
+  
+  ```json
+  {
+    "linter": {
+      "rules": {
+        "nursery": {
+          "noTailwindRestrictedClasses": {
+            "level": "error",
+            "options": {
+              "classes": {
+                "bg-green-500": { "message": "Use the success color.", "use": "bg-success" },
+                "float-*": "Use flexbox or grid for layout."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  ```
+  
+  ```jsx
+  <div className="hover:bg-green-500 float-left" />; // both classes are reported
+  ```
+
+- [#12932](https://github.com/biomejs/biome/pull/12932) [`68e6887`](https://github.com/biomejs/biome/commit/68e688703310ec260c61044edd892de6364eba9b) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of linting files that have no suppression comments by up to 61%.
+
+- [#13136](https://github.com/biomejs/biome/pull/13136) [`dcb1eab`](https://github.com/biomejs/biome/commit/dcb1eab0dd24a7f1e40f62c8afcd4ca84d28e0d7) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of linting JavaScript and HTML files when Tailwind rules are enabled.
+
+- [#13094](https://github.com/biomejs/biome/pull/13094) [`ae66383`](https://github.com/biomejs/biome/commit/ae663830fae75dc0f368446aa553ae7c05e1b830) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12994](https://github.com/biomejs/biome/issues/12994): the HTML formatter no longer moves a word onto its own line when it follows an inline element or `{expression}` that starts a line. Formatting such text is now stable after one pass.
+  
+  ```diff
+   <span>
+   	Showing the first {shown} of
+  -	{total}
+  -	references
+  +	{total} references
+   </span>
+  ```
+
+- [#13162](https://github.com/biomejs/biome/pull/13162) [`854ff15`](https://github.com/biomejs/biome/commit/854ff15ad1cbdaf532d4a68d8044f4b5fdef3a9d) Thanks [@Punisheroot](https://github.com/Punisheroot)! - Fixed [#13125](https://github.com/biomejs/biome/issues/13125): [`noUselessThisAlias`](https://biomejs.dev/linter/rules/no-useless-this-alias/) no longer reports aliases used in instance and static class field initializers, where replacing the alias with `this` changes which object is accessed.
+
+- [#12059](https://github.com/biomejs/biome/pull/12059) [`87784c7`](https://github.com/biomejs/biome/commit/87784c7b9ad9e67da665687cfc22430308f17ffe) Thanks [@dyc3](https://github.com/dyc3)! - Fixed type inference for the intersection of a primitive type and one of its literal types, such as `string & "a"`, which Biome inferred as `never` instead of `"a"`. Type-aware rules such as [`useExhaustiveSwitchCases`](https://biomejs.dev/linter/rules/use-exhaustive-switch-cases/) and [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) now see the literal, so the following switch is reported for missing the `"a"` case.
+  
+  ```ts
+  type Kind = ("a" & string) | "b";
+  
+  function handle(kind: Kind) {
+    switch (kind) {
+      case "b":
+        break;
+    }
+  }
+  ```
+
+- [#12551](https://github.com/biomejs/biome/pull/12551) [`ca039a1`](https://github.com/biomejs/biome/commit/ca039a13fb60ee7895a7eb2ef6f47170f4844738) Thanks [@pkallos](https://github.com/pkallos)! - Fixed [#9842](https://github.com/biomejs/biome/issues/9842): [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/) no longer skips `||` and `||=` inside a call to a locally declared `Boolean` when `ignoreBooleanCoercion` is enabled.
+
+## 2.6.7
+
+### Patch Changes
+
+- [#12906](https://github.com/biomejs/biome/pull/12906) [`b3375d2`](https://github.com/biomejs/biome/commit/b3375d2caf4ba351ac887801144bc4258fc66a6e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noAsyncPromiseFinally`](https://biomejs.dev/linter/rules/no-async-promise-finally/), which reports async functions passed to a promise's `.finally()` method. If such a function fails, its error replaces the original result or error of the promise.
+  
+  ```js
+  promise.finally(async () => {
+      await cleanup();
+  });
+  ```
+
+- [#12894](https://github.com/biomejs/biome/pull/12894) [`e24da6f`](https://github.com/biomejs/biome/commit/e24da6f6705a0e302bcabdc96ef53c7eebeab814) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDuplicateTypeConstituents`](https://biomejs.dev/linter/rules/no-duplicate-type-constituents/), which reports types listed more than once in a union or intersection type, and `undefined` in the type of an optional parameter.
+  
+  ```ts
+  type T = string | number | string;
+  function f(a?: string | undefined) {}
+  ```
+
+- [#12899](https://github.com/biomejs/biome/pull/12899) [`6c15027`](https://github.com/biomejs/biome/commit/6c15027cdb24e768435fa7fbfb12c2c02c12b3f8) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noExcessiveSelectorComplexity`](https://biomejs.dev/linter/rules/no-excessive-selector-complexity/), which limits how many IDs, type selectors, attribute selectors, pseudo-classes, universal selectors, compound selectors, and combinators a CSS selector can contain. It can also disallow chosen combinators, pseudo-classes, pseudo-elements, attributes, and attribute operators. The rule does nothing until an option is set.
+  
+  For example, with `"maxIds": 1`, the following selector is reported:
+  
+  ```css
+  #main #sidebar {}
+  ```
+
+- [#12897](https://github.com/biomejs/biome/pull/12897) [`0b8f429`](https://github.com/biomejs/biome/commit/0b8f429a38805f0779bdb9b06d95e498acee829b) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noInvalidFetchOptions`](https://biomejs.dev/linter/rules/no-invalid-fetch-options/), which reports a `body` in the options of `fetch()` and `new Request()` when the method is `GET` or `HEAD`. These calls throw a `TypeError` at runtime. When no `method` is given, the request uses `GET`.
+  
+  ```js
+  await fetch("/", { method: "GET", body: "foo=bar" });
+  ```
+
+- [#12926](https://github.com/biomejs/biome/pull/12926) [`9b6b9f4`](https://github.com/biomejs/biome/commit/9b6b9f46459977dbd69899de67456cd02736cbaa) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noNewArray`](https://biomejs.dev/linter/rules/no-new-array/), which reports `new Array()` calls with a single argument. Such a call creates an empty array of the given length when the argument is a number, and an array that holds the argument otherwise.
+  
+  ```js
+  const array = new Array(length);
+  ```
+
+- [#12895](https://github.com/biomejs/biome/pull/12895) [`739440f`](https://github.com/biomejs/biome/commit/739440f66a3bf6781e2276196f4a3135877614d1) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noRedundantTypeConstituents`](https://biomejs.dev/linter/rules/no-redundant-type-constituents/), which reports members of union and intersection types that have no effect, such as a literal type next to its primitive type, or `never` in a union.
+  
+  ```ts
+  type Status = "active" | string;
+  ```
+
+- [#12810](https://github.com/biomejs/biome/pull/12810) [`71ab61b`](https://github.com/biomejs/biome/commit/71ab61bced2604fc17329472e5bff65b7d7a1bcd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteAsyncStore`](https://biomejs.dev/linter/rules/no-svelte-async-store/), which disallows passing async functions to the `writable()`, `readable()`, and `derived()` stores from `svelte/store`.
+  
+  ```js
+  import { writable } from "svelte/store";
+  const user = writable(null, async (set) => {
+      set(await fetchUser());
+  });
+  ```
+
+- [#12917](https://github.com/biomejs/biome/pull/12917) [`37d9f41`](https://github.com/biomejs/biome/commit/37d9f4143469221735aa5d0e8a09cd5ea3d42684) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUnresolvedDefaultImport`](https://biomejs.dev/linter/rules/no-unresolved-default-import/), which reports default imports from modules that have no default export. The rule is part of the `project` domain.
+  
+  ```js
+  // foo.js only contains `export function foo() {}`
+  import foo from "./foo.js";
+  ```
+
+- [#12892](https://github.com/biomejs/biome/pull/12892) [`f16842e`](https://github.com/biomejs/biome/commit/f16842ed8ad85191da172ca63e9452d7d76efcb6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessFallbackInSpread`](https://biomejs.dev/linter/rules/no-useless-fallback-in-spread/), which reports empty object fallbacks when spreading a value into an object. Spreading `null`, `undefined`, or another falsy value into an object adds no properties, so the fallback has no effect.
+  
+  ```js
+  const object = { ...(options || {}) };
+  ```
+
+- [#12785](https://github.com/biomejs/biome/pull/12785) [`c198be2`](https://github.com/biomejs/biome/commit/c198be2b71b01dead768987b96506ce674515cc2) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessParameterPropertyAssignment`](https://biomejs.dev/linter/rules/no-useless-parameter-property-assignment/), which reports constructor assignments such as `this.name = name` when `name` is a parameter property. TypeScript already sets the property to the parameter's value, so the assignment does nothing.
+  
+  ```ts
+  class User {
+    constructor(public name: string) {
+      this.name = name;
+    }
+  }
+  ```
+
+- [#12900](https://github.com/biomejs/biome/pull/12900) [`a4d1b0f`](https://github.com/biomejs/biome/commit/a4d1b0fd45d83c650689460add99f99de6495662) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessSpread`](https://biomejs.dev/linter/rules/no-useless-spread/), which reports spread syntax that has no effect. For example, `[first, ...[second]]` can be written as `[first, second]`, and `new Set([...items])` can be written as `new Set(items)`.
+
+- [#12902](https://github.com/biomejs/biome/pull/12902) [`d7d755b`](https://github.com/biomejs/biome/commit/d7d755b0d90cf8a38334d136239129eadbd3a4e7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueExposeAfterAwait`](https://biomejs.dev/linter/rules/no-vue-expose-after-await/), which reports `expose()` and `defineExpose()` calls that come after an `await` in a Vue component's setup code. These calls run too late, so a parent component might not receive the exposed properties.
+  
+  ```vue
+  <script setup>
+  await fetchUser();
+  defineExpose({ reload });
+  </script>
+  ```
+
+- [#12596](https://github.com/biomejs/biome/pull/12596) [`d33e56e`](https://github.com/biomejs/biome/commit/d33e56e958b97360355ac220cc6393dc5916a6c6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useAtomicUpdates`](https://biomejs.dev/linter/rules/use-atomic-updates/), which reports assignments in async functions and generators that can be based on an outdated value because the function paused at an `await` or `yield` after reading it.
+  
+  ```js
+  let total = 0;
+  async function addToTotal(getAmount) {
+      total += await getAmount(); // reported
+  }
+  ```
+
+- [#12901](https://github.com/biomejs/biome/pull/12901) [`48e3572`](https://github.com/biomejs/biome/commit/48e357294beebfbe930c46bf54cc66d3a736e3a3) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useConsistentBooleanName`](https://biomejs.dev/linter/rules/use-consistent-boolean-name/). It requires variables, parameters, and functions that hold or return a boolean to start with a prefix such as `is` or `has`, and reports names with those prefixes that don't hold or return a boolean.
+  
+  ```js
+  const completed = progress === 100;
+  const hasName = "Sindre";
+  ```
+
+- [#12905](https://github.com/biomejs/biome/pull/12905) [`5b00387`](https://github.com/biomejs/biome/commit/5b003879a1d82398ee8a43af19455a1b470252d8) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentFontWeightNotation`](https://biomejs.dev/linter/rules/use-consistent-font-weight-notation/), which enforces writing font weights either as numbers or as the keywords `normal` and `bold` where possible. It checks the `font-weight` and `font` properties, and its safe fix converts between `normal`/`bold` and `400`/`700`.
+  
+  ```css
+  a { font-weight: bold; }
+  ```
+
+- [#12922](https://github.com/biomejs/biome/pull/12922) [`8d33c85`](https://github.com/biomejs/biome/commit/8d33c8541cd3067b122629b3ab5032592d94f537) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentTupleLabels`](https://biomejs.dev/linter/rules/use-consistent-tuple-labels/), which reports tuple type elements without a label when other elements of the same tuple have one.
+  
+  ```ts
+  type Point = [x: number, number];
+  ```
+
+- [#12925](https://github.com/biomejs/biome/pull/12925) [`7252cbd`](https://github.com/biomejs/biome/commit/7252cbd6e57033df127c6e157d2c77533c8bd532) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useGlobalRegexInMatchAll`](https://biomejs.dev/linter/rules/use-global-regex-in-match-all/), which reports calls to `matchAll()` with a regular expression that doesn't have the `g` flag. These calls throw a `TypeError` at runtime.
+  
+  ```js
+  text.matchAll(/pattern/);
+  ```
+
+- [#12891](https://github.com/biomejs/biome/pull/12891) [`e781bc3`](https://github.com/biomejs/biome/commit/e781bc3037396ed000d2ec56bfc9e92e5b10fefd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useGlobalRegexInReplaceAll`](https://biomejs.dev/linter/rules/use-global-regex-in-replace-all/), which reports regular expressions without the `g` flag passed to `replaceAll()`. These calls throw a `TypeError` instead of replacing text.
+  
+  ```js
+  withSpaces.replaceAll(/\s+/, ",");
+  ```
+
+- [#12896](https://github.com/biomejs/biome/pull/12896) [`a968e1a`](https://github.com/biomejs/biome/commit/a968e1a0e2fa99837f6fa731e326960bf594beed) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useValidCharacterComparison`](https://biomejs.dev/linter/rules/use-valid-character-comparison/), which reports comparisons between a single character and a string that has more than one character. Such comparisons are always `false`, or always `true` with `!==` and `!=`.
+  
+  ```js
+  text.charAt(0) === "ab";
+  ```
+
+- [#13085](https://github.com/biomejs/biome/pull/13085) [`7a795d0`](https://github.com/biomejs/biome/commit/7a795d07e188adaf726ce818a07b7ef979eee4ac) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [withastro/compiler-rs#221](https://github.com/withastro/compiler-rs/issues/221) so Astro template expressions containing comment-only JSX expression children, such as `<span>{<!-- x -->}</span>`, parse without diagnostics.
+
+- [#12621](https://github.com/biomejs/biome/pull/12621) [`79ce388`](https://github.com/biomejs/biome/commit/79ce388835afd7a402a2378a426ff495686177c4) Thanks [@latin-1](https://github.com/latin-1)! - Fixed [#12413](https://github.com/biomejs/biome/issues/12413) and [#12414](https://github.com/biomejs/biome/issues/12414): [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) now sorts consecutive groups of properties independently, preserving the positions of nested rules, at-rules, and SCSS variable declarations.
+
+- [#13065](https://github.com/biomejs/biome/pull/13065) [`bd9faae`](https://github.com/biomejs/biome/commit/bd9faae50e48d17a8ac908029e6729f39b665e61) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#5848](https://github.com/biomejs/biome/issues/5848): running [`useSortedKeys`](https://biomejs.dev/assist/actions/use-sorted-keys/) or [`useSortedSelectionSet`](https://biomejs.dev/assist/actions/use-sorted-selection-set/) as an editor source action no longer corrupts nested objects or selection sets.
+
+- [#13056](https://github.com/biomejs/biome/pull/13056) [`98f4d53`](https://github.com/biomejs/biome/commit/98f4d533a1e68b8f170cfdc1a7a128df77845510) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#10607](https://github.com/biomejs/biome/issues/10607): [`noUndeclaredDependencies`](https://biomejs.dev/linter/rules/no-undeclared-dependencies/) no longer reports imports resolved through TypeScript's `compilerOptions.paths` mappings.
+
+- [#13033](https://github.com/biomejs/biome/pull/13033) [`7638393`](https://github.com/biomejs/biome/commit/76383936f3a4e4224ad3e87956642f752c01097a) Thanks [@GBra-4-669](https://github.com/GBra-4-669)! - Fixed [#12980](https://github.com/biomejs/biome/issues/12980): the CSS parser no longer panics on a `composes` declaration whose value contains a non-identifier token, such as `composes: 1px;`. It reports a diagnostic instead.
+
+- [#12917](https://github.com/biomejs/biome/pull/12917) [`37d9f41`](https://github.com/biomejs/biome/commit/37d9f4143469221735aa5d0e8a09cd5ea3d42684) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUnresolvedImports`](https://biomejs.dev/linter/rules/no-unresolved-imports/): it now reports default imports from modules that only forward exports with `export * from "..."`. `export *` never re-exports a default export, so `import foo from "./barrel.js"` fails when `./barrel.js` contains only `export * from "./foo.js"`.
+
+- [#12596](https://github.com/biomejs/biome/pull/12596) [`d33e56e`](https://github.com/biomejs/biome/commit/d33e56e958b97360355ac220cc6393dc5916a6c6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUnreachableSuper`](https://biomejs.dev/linter/rules/no-unreachable-super/) ignoring the default values of constructor parameters. Using `this` in a default value is now reported, because it runs before `super()`, and calling `super()` in a default value is now recognized.
+  
+  ```js
+  class Child extends Parent {
+  	constructor(options = this.defaults()) { // reported
+  		super(options);
+  	}
+  }
+  ```
+
+- [#12596](https://github.com/biomejs/biome/pull/12596) [`d33e56e`](https://github.com/biomejs/biome/commit/d33e56e958b97360355ac220cc6393dc5916a6c6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUselessAssignment`](https://biomejs.dev/linter/rules/no-useless-assignment/) ignoring variables that are used in the iterated value of a `for...of` or `for...in` loop, in the default values of a destructuring declaration or of parameters, or in the body of an arrow function written as a single expression. These variables are now checked too.
+  
+  ```js
+  function process(first, second) {
+  	let list = first; // reported: this value is never read
+  	list = second;
+  	for (const item of list) {
+  		handle(item);
+  	}
+  }
+  ```
+
+- [#12805](https://github.com/biomejs/biome/pull/12805) [`2468384`](https://github.com/biomejs/biome/commit/2468384ab3cd0cab5457bc09050e00b7b099b0d2) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [#12332](https://github.com/biomejs/biome/issues/12332): [`noUnknownUnit`](https://biomejs.dev/linter/rules/no-unknown-unit/) no longer reports hex colors that start with a digit in SCSS custom properties or in unquoted legacy IE `filter` values. The rule now accepts `--accent: #4566a8;` instead of reporting the unknown unit `a8`.
+
+- [#12549](https://github.com/biomejs/biome/pull/12549) [`7fdb28f`](https://github.com/biomejs/biome/commit/7fdb28f7a636f8737e3b3e3a974d584f20959018) Thanks [@pkallos](https://github.com/pkallos)! - Fixed [#10464](https://github.com/biomejs/biome/issues/10464): [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/) no longer reports a ternary or `if` statement that checks only `null` or only `undefined` when the type can also be the other, because `??` would change its behavior.
+
+- [#12952](https://github.com/biomejs/biome/pull/12952) [`d1896a0`](https://github.com/biomejs/biome/commit/d1896a07302b835acf2894083f7829736bee7537) Thanks [@arendjr](https://github.com/arendjr)! - Added `grit()` queries to JavaScript plugins. A rule can now use a GritQL pattern to select the nodes passed to `run()` instead of listing syntax kinds with `ast()`.
+  
+  For example:
+  
+  ```ts
+  export const noConsole = defineRule({
+    query: grit("`console.log($args)`"),
+    run(element) {
+      if (element.kind !== "JS_CALL_EXPRESSION") return;
+      registerDiagnostic(element, "warning", "Unexpected console.log.");
+    },
+  });
+  ```
+  
+  Usage of Grit patterns can be particularly useful when it would take several checks to verify the shape of a snippet that involves multiple AST nodes.
+  
+  Grit sequence patterns call `run()` for each matched node. Matching on leaf tokens is also supported for patterns, while patterns containing rewrites are rejected. Plugins using GritQL patterns should report diagnostics from `run()` as usual.
+  
+  Plugins using Grit queries can still request the semantic model as well:
+  
+  ```ts
+  export const rule = defineRule({
+    query: grit("function $fn($args) { $body }", { semantic: true }),
+    run(node, { model }) {
+      // You can use `model` here similar to a query specified using `ast(..., { semantic: true })`.
+    },
+  });
+  ```
+
+- [#13022](https://github.com/biomejs/biome/pull/13022) [`81d0187`](https://github.com/biomejs/biome/commit/81d0187ed947e3647e4ad422112d012f7f1283d9) Thanks [@arendjr](https://github.com/arendjr)! - Fixed an issue where GritQL patterns wouldn't match snippets if they contain a trailing list separator.
+  
+  For example, the pattern `` `a, b` `` wouldn't match the arguments in `function(a, b,)`, whereas now they do.
+
+- [#12999](https://github.com/biomejs/biome/pull/12999) [`ace98cf`](https://github.com/biomejs/biome/commit/ace98cff2ed85b13b537143ec89adc22843a75e4) Thanks [@deepsingh132](https://github.com/deepsingh132)! - Fixed [#12953](https://github.com/biomejs/biome/issues/12953): the Markdown formatter no longer removes the blank line between a blockquote that ends a list item and the block that follows it, matching Prettier. Removing that line could also move a following paragraph into the blockquote. The same applies to a list item that ends with a hard line break.
+  
+  ```diff
+   - a
+     > b
+  +
+   #### Heading
+  ```
+
+- [#13067](https://github.com/biomejs/biome/pull/13067) [`45c8c4d`](https://github.com/biomejs/biome/commit/45c8c4d9f1420a1ea6eda028ce1a3aaf8224fd78) Thanks [@ematipico](https://github.com/ematipico)! - Added the nursery rule [`noDisabledAttribute`](https://biomejs.dev/linter/rules/no-disabled-attribute/), which warns when buttons and other form controls use the native `disabled` attribute. A disabled control can't be reached with the Tab key, so the rule suggests `aria-disabled` or `readonly` instead.
+  
+  ```jsx
+  <button disabled>Save</button>
+  <input type="email" disabled />
+  ```
+
+- [#12923](https://github.com/biomejs/biome/pull/12923) [`0668c8f`](https://github.com/biomejs/biome/commit/0668c8ff61f7f2ef066c6ae5019ec5a79a7f24d5) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noScssNullComparison`](https://biomejs.dev/linter/rules/no-scss-null-comparison/). It reports comparisons to `null` in Sass `@if` and `@else if` conditions, because `null` already counts as false in a condition.
+  
+  ```scss
+  a {
+    @if $value == null {}
+  }
+  ```
+
+- [#12955](https://github.com/biomejs/biome/pull/12955) [`e1ef913`](https://github.com/biomejs/biome/commit/e1ef91390ce3c02bc15ebf58482b082a6ab97a46) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where Biome could silently skip configured plugins. Biome now reports an error when those plugins are unavailable during analysis.
+
+- [#12997](https://github.com/biomejs/biome/pull/12997) [`419aa5d`](https://github.com/biomejs/biome/commit/419aa5dd1ddc8ae3d698f7901a068104d048ec2d) Thanks [@Riccardo-bit-cpu](https://github.com/Riccardo-bit-cpu)! - Fixed [#12475](https://github.com/biomejs/biome/issues/12475): [`noSwitchDeclarations`](https://biomejs.dev/linter/rules/no-switch-declarations/) no longer reports `var` declarations inside `switch` clauses, matching ESLint's `no-case-declarations`.
+
+- [#12867](https://github.com/biomejs/biome/pull/12867) [`6a25d72`](https://github.com/biomejs/biome/commit/6a25d72694a0cfb8f38667d148cbedaefac56559) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessQualifier`](https://biomejs.dev/linter/rules/no-useless-qualifier/), which reports namespace and enum names that are repeated before a member inside that same namespace or enum. Biome provides a fix that removes the repeated name.
+  
+  ```ts
+  namespace Shapes {
+    export type Point = { x: number; y: number };
+    const origin: Shapes.Point = { x: 0, y: 0 };
+  }
+  ```
+
+- [#12050](https://github.com/biomejs/biome/pull/12050) [`60f4695`](https://github.com/biomejs/biome/commit/60f46952be732210d52fc4a45c01fbbf88acdb3c) Thanks [@dor-sr](https://github.com/dor-sr)! - Fixed [#11933](https://github.com/biomejs/biome/issues/11933): [`useUnicodeRegex`](https://biomejs.dev/linter/rules/use-unicode-regex/) no longer offers to add the `u` flag to patterns that become invalid or change meaning in Unicode mode, such as `/{/`, `/\-/` or `/[\d-z]/`. The rule still reports them.
+
+- [#13035](https://github.com/biomejs/biome/pull/13035) [`478e056`](https://github.com/biomejs/biome/commit/478e0561852b269b0fe2d13ce80baa9a26c88478) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13026](https://github.com/biomejs/biome/issues/13026): the Markdown formatter no longer indents the rows of a table inside a blockquote when the table follows a paragraph of two or more lines. Previously, every run of the formatter indented the rows further until they were joined onto the header line.
+  
+  ```diff
+    > First line of a paragraph,
+    > second line of it.
+    >
+    > | A   | B   |
+  -   > | --- | --- |
+  -   > | x   | y   |
+  + > | --- | --- |
+  + > | x   | y   |
+  ```
+
+- [#13066](https://github.com/biomejs/biome/pull/13066) [`f6cf28e`](https://github.com/biomejs/biome/commit/f6cf28e3518f6030861f1e4063c30a6091b57197) Thanks [@arendjr](https://github.com/arendjr)! - Removed the `semantic()` query function from the JavaScript plugin API. Pass `{ semantic: true }` to `ast()` instead to provide the semantic model to a rule.
+  
+  ```ts
+  export const rule = defineRule({
+    query: semantic("JS_REFERENCE_IDENTIFIER"),
+    run(node, { model }) {
+      // Use `model` here.
+    },
+  });
+  ```
+  
+  Becomes:
+  
+  ```ts
+  export const rule = defineRule({
+    query: ast("JS_REFERENCE_IDENTIFIER", { semantic: true }),
+    run(node, { model }) {
+      // Use `model` here.
+    },
+  });
+  ```
+  
+  This behaviour matches the `grit()` query function, which also accepts the `{ semantic: true }` option.
+
+- [#12951](https://github.com/biomejs/biome/pull/12951) [`014b976`](https://github.com/biomejs/biome/commit/014b976ba021119c5c99cfe6bb07361c8e89edc9) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#10782](https://github.com/biomejs/biome/issues/10782): [`noUndeclaredClasses`](https://biomejs.dev/linter/rules/no-undeclared-classes/) no longer appears to hang on projects with long component import chains.
+
+- [#13073](https://github.com/biomejs/biome/pull/13073) [`827e610`](https://github.com/biomejs/biome/commit/827e6103c9baf8c4d42ff50692ea98f32d4a2d2c) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [#13072](https://github.com/biomejs/biome/issues/13072): a comment before a SCSS map entry whose value is a parenthesized group no longer indents that group one level too deep. This matches Prettier 3.10 behavior now.
+  ```diff
+    $map: (
+      /* comment */
+      key: (
+  -       a: 1,
+  -       b: 2,
+  -     ),
+  +     a: 1,
+  +     b: 2,
+  +   ),
+    );
+  ```
+
+- [#12928](https://github.com/biomejs/biome/pull/12928) [`ae0e186`](https://github.com/biomejs/biome/commit/ae0e186b7ba1a245595d5685c525b6ce60cf5a62) Thanks [@dyc3](https://github.com/dyc3)! - Improved [`noUselessStringConcat`](https://biomejs.dev/linter/rules/no-useless-string-concat/). The rule now reports literals joined after another value, such as `foo + "a" + "b"`, and fixes template literals with placeholders, so `` `Hello, ${name}` + "!" `` becomes `` `Hello, ${name}!` ``.
+  
+  The rule no longer reports strings that would join into text that looks like a placeholder, such as `"$" + "{name}"`, or into a directive such as `"use strict"`. It also no longer reports `obj.foo * "a" + "b"`, which its fix used to change to `obj.foo * "ab"`.
+  
+  The fix no longer changes the value of the string in two cases. It used to change `1 + 2 + "b" + "c"` to `"12bc"` instead of `1 + 2 + "bc"`. It used to change `"\1" + "2"` to `"\12"`, which is a different escape sequence.
+  
+  The fix no longer joins literals that are on different lines when the concatenation ends with two literals on the same line. It also no longer puts a line break from a template literal into a string literal, which made the code invalid.
+
+- [#13048](https://github.com/biomejs/biome/pull/13048) [`24734a8`](https://github.com/biomejs/biome/commit/24734a8a91befa250d3466d555af5c8b77c4c070) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13028](https://github.com/biomejs/biome/issues/13028): Biome now keeps a paragraph in its outer block quote when a quote-only blank line closes a nested block quote.
+  
+  ```diff
+   > > b
+   >
+  -> > c
+  +> c
+  ```
+
+- [#12967](https://github.com/biomejs/biome/pull/12967) [`bd0988e`](https://github.com/biomejs/biome/commit/bd0988e566acadb7375026c3f24b27b0d491eb15) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [#12827](https://github.com/biomejs/biome/issues/12827): [`noDuplicateProperties`](https://biomejs.dev/linter/rules/no-duplicate-properties/), [`noDuplicateCustomProperties`](https://biomejs.dev/linter/rules/no-duplicate-custom-properties/), and [`noMissingVarFunction`](https://biomejs.dev/linter/rules/no-missing-var-function/) now check declarations at the top level of embedded CSS templates, such as `` styled.div`...` ``.
+
+- [#13048](https://github.com/biomejs/biome/pull/13048) [`24734a8`](https://github.com/biomejs/biome/commit/24734a8a91befa250d3466d555af5c8b77c4c070) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13029](https://github.com/biomejs/biome/issues/13029): the Markdown formatter now normalizes spaces inside inline and reference link text without removing whitespace-only text.
+  
+  ```diff
+  -something [ text   ](   destination)
+  -something [    ](   destination)
+  +something [ text ](destination)
+  +something [ ](destination)
+  ```
+
+- [#13021](https://github.com/biomejs/biome/pull/13021) [`05a1409`](https://github.com/biomejs/biome/commit/05a14096d37cc6a83211125ce51241c98c1b681d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12993](https://github.com/biomejs/biome/issues/12993): Svelte `{@const}` tags with TypeScript type annotations, such as `{@const doubled: number = item * 2}`, now parse and format in components with `<script lang="ts">`.
+
+- [#12968](https://github.com/biomejs/biome/pull/12968) [`ec0142b`](https://github.com/biomejs/biome/commit/ec0142bfd45d7260f5241ad291a7c02bd0bfe24e) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [#12826](https://github.com/biomejs/biome/issues/12826): Biome now detects CSS in styled-components templates that use `.attrs()`, such as `` styled.button.attrs({ type: "button" })`...` `` and `` styled(Component).attrs(() => ({}))`...` ``, so they are formatted and linted like `` styled.button`...` ``.
+
+- [#13048](https://github.com/biomejs/biome/pull/13048) [`24734a8`](https://github.com/biomejs/biome/commit/24734a8a91befa250d3466d555af5c8b77c4c070) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13027](https://github.com/biomejs/biome/issues/13027): the Markdown formatter now preserves spaces around text after a code span that crosses block quote lines.
+  
+  ```diff
+   > `a
+  -> b`c`d`
+  +> b` c `d`
+  ```
+
+- [#13055](https://github.com/biomejs/biome/pull/13055) [`78c744a`](https://github.com/biomejs/biome/commit/78c744ad9b730c1429eac6979c2a7c9c04170d83) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13053](https://github.com/biomejs/biome/issues/13053): Biome now reports missing CLI paths as file-system errors without the `INTERNAL` tag or advice that the path was ignored by configuration. File-system diagnostics now use specific `fs/*` categories, with underlying I/O errors categorized as `fs/io`.
+
+- [#12927](https://github.com/biomejs/biome/pull/12927) [`c6feec1`](https://github.com/biomejs/biome/commit/c6feec1a09da6d3176e0443ed63a4510500be2d0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useCatchErrorName`](https://biomejs.dev/linter/rules/use-catch-error-name/), which requires a specific name for caught errors in `try...catch` statements and in the error handlers of `promise.catch()` and `promise.then()`. The name defaults to `error` and can be changed with the `name` option.
+  
+  ```js
+  try {} catch (err) {} // `err` should be named `error`
+  ```
+
+- [#12788](https://github.com/biomejs/biome/pull/12788) [`7f971ed`](https://github.com/biomejs/biome/commit/7f971eddf9af7e1bb6e05dce9cd0ba80d04da509) Thanks [@dyc3](https://github.com/dyc3)! - Extended [`useWhile`](https://biomejs.dev/linter/rules/use-while/) to report `for (;;)` loops and to fix them to `while (true)`.
+
+- [#12967](https://github.com/biomejs/biome/pull/12967) [`bd0988e`](https://github.com/biomejs/biome/commit/bd0988e566acadb7375026c3f24b27b0d491eb15) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [`noMissingVarFunction`](https://biomejs.dev/linter/rules/no-missing-var-function/) so it also checks declarations inside at-rules such as `@page` and `@font-face`. For example, `@page { margin: --page-margin; }` is now reported when `--page-margin` is declared in `:root`.
+
+- [#13057](https://github.com/biomejs/biome/pull/13057) [`d9267a5`](https://github.com/biomejs/biome/commit/d9267a5e5f46b8f768902e48007d76c0819771cf) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#10896](https://github.com/biomejs/biome/issues/10896) so Svelte `<script generics>` attributes containing object type constraints parse and format as TypeScript type parameters.
+
+- [#13048](https://github.com/biomejs/biome/pull/13048) [`24734a8`](https://github.com/biomejs/biome/commit/24734a8a91befa250d3466d555af5c8b77c4c070) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#13038](https://github.com/biomejs/biome/issues/13038): Biome now aligns wrapped task-list paragraphs with the text following the checkbox.
+  
+  ```diff
+   - [ ] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc varius
+  -  malesuada eros, faucibus dapibus odio rhoncus in.
+  +      malesuada eros, faucibus dapibus odio rhoncus in.
+  ```
+
+## 2.6.6
+
+### Patch Changes
+
+- [#12887](https://github.com/biomejs/biome/pull/12887) [`da0422e`](https://github.com/biomejs/biome/commit/da0422e5201555239e49f81e5236068935b9445a) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noArrayMethodsOnArguments`](https://biomejs.dev/linter/rules/no-array-methods-on-arguments/). It reports calls to array methods on the `arguments` object, which isn't an array, so these calls throw a `TypeError` when the code runs.
+  
+  ```js
+  function sum() {
+    return arguments.reduce((total, value) => total + value, 0);
+  }
+  ```
+
+- [#12877](https://github.com/biomejs/biome/pull/12877) [`cd9e10f`](https://github.com/biomejs/biome/commit/cd9e10f1510d043ee2b5148a5e069fee3638ad65) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noConstantComparisons`](https://biomejs.dev/linter/rules/no-constant-comparisons/), which reports `&&` and `||` conditions that can never be true, are always true, or contain a check with no effect.
+  
+  ```js
+  if (statusCode <= 400 && statusCode > 500) {}
+  ```
+
+- [#12876](https://github.com/biomejs/biome/pull/12876) [`a7c9586`](https://github.com/biomejs/biome/commit/a7c9586a6ff00e455a1d647d8707036bd705bcda) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noErasingOperation`](https://biomejs.dev/linter/rules/no-erasing-operation/), which disallows operations with `0` that always result in zero: multiplying by `0`, a bitwise AND with `0`, and dividing `0` by a number. The other value in these operations has no effect on the result, which usually means the code has a mistake.
+  
+  ```js
+  const total = price * 0;
+  ```
+
+- [#12841](https://github.com/biomejs/biome/pull/12841) [`e954f55`](https://github.com/biomejs/biome/commit/e954f55b09f271ab97a79c732be53c7523b7f2bc) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noNegatedArrayPredicate`](https://biomejs.dev/linter/rules/no-negated-array-predicate/), which reports negated calls to `Array#some()` and `Array#every()` and suggests moving the negation into the callback function.
+  
+  ```js
+  // Invalid: use `array.every((item) => !isUnicorn(item))` instead.
+  const isMissing = !array.some((item) => isUnicorn(item));
+  ```
+
+- [#12888](https://github.com/biomejs/biome/pull/12888) [`15039f7`](https://github.com/biomejs/biome/commit/15039f762513ec3e20eb0f5d8c4584aba76c7d38) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noNumberArgumentOutOfRange`](https://biomejs.dev/linter/rules/no-number-argument-out-of-range/), which reports number literal arguments of `toString()`, `toFixed()`, `toExponential()` and `toPrecision()` that are outside the range the method accepts. These calls throw a `RangeError` at runtime.
+  
+  ```js
+  value.toString(64);
+  ```
+
+- [#12889](https://github.com/biomejs/biome/pull/12889) [`1cd7520`](https://github.com/biomejs/biome/commit/1cd7520c8eda7409db0b5648493370cb95aa5f23) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSharedBranchCode`](https://biomejs.dev/linter/rules/no-shared-branch-code/), which reports code that is repeated at the start or end of every branch of an `if` statement. That code runs no matter which branch is taken, so it can be moved before or after the `if` statement.
+  
+  ```js
+  if (condition) {
+    doSomething();
+    cleanup();
+  } else {
+    doSomethingElse();
+    cleanup();
+  }
+  ```
+
+- [#12842](https://github.com/biomejs/biome/pull/12842) [`d47fcfd`](https://github.com/biomejs/biome/commit/d47fcfd99c36c19751eb785cae6fb7b655a2432b) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noSubtractionComparison`](https://biomejs.dev/linter/rules/no-subtraction-comparison/), which reports subtracting two values only to compare the difference with `0`, and suggests comparing the values directly.
+  
+  ```js
+  if (a - b > 0) {}
+  ```
+
+- [#12866](https://github.com/biomejs/biome/pull/12866) [`7c1cd5f`](https://github.com/biomejs/biome/commit/7c1cd5f09604b9762e2cc91e5f96ee0ddc04d485) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteIgnoredUnsubscribe`](https://biomejs.dev/linter/rules/no-svelte-ignored-unsubscribe/), which reports calls to a store's `subscribe()` method when the returned function is ignored. Without that function, the subscription can never be stopped, which causes a memory leak.
+  
+  ```svelte
+  <script>
+    import { count } from "./stores.js";
+  
+    count.subscribe((value) => console.log(value));
+  </script>
+  ```
+
+- [#12890](https://github.com/biomejs/biome/pull/12890) [`6b73fcf`](https://github.com/biomejs/biome/commit/6b73fcfa5a0177ae03550d510bf97daaf640b058) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUninvokedArrayCallback`](https://biomejs.dev/linter/rules/no-uninvoked-array-callback/), which reports array methods such as `map()` and `forEach()` called with a callback on an array that only has empty slots. The callback never runs in this case.
+  
+  ```js
+  const list = new Array(5).map(() => createElement());
+  ```
+
+- [#12886](https://github.com/biomejs/biome/pull/12886) [`3bb18d8`](https://github.com/biomejs/biome/commit/3bb18d85ca16f9cd18bc84810b69bbb04b2136ca) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useNextScriptForGoogleAnalytics`](https://biomejs.dev/linter/rules/use-next-script-for-google-analytics/), which reports `<script>` elements that load Google Analytics or Google Tag Manager. Use the `GoogleAnalytics` and `GoogleTagManager` components from `@next/third-parties/google` instead, which load these scripts after the page becomes interactive.
+  
+  ```jsx
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XYZ" />
+  ```
+  
+  The rule belongs to the `next` domain.
+
+- [#12309](https://github.com/biomejs/biome/pull/12309) [`0538e30`](https://github.com/biomejs/biome/commit/0538e30afeaf0eb9fd97170e8bcbe05b67d9bb57) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`usePackageJsonCpu`](https://biomejs.dev/linter/rules/use-package-json-cpu/), which reports `package.json` files that have no `cpu` field. The `cpu` field lists the processor types that the package supports.
+  
+  The following `package.json` file satisfies the rule:
+  
+  ```json
+  {
+    "name": "my-package",
+    "version": "1.0.0",
+    "cpu": ["x64", "arm64"]
+  }
+  ```
+
+- [#12310](https://github.com/biomejs/biome/pull/12310) [`191111d`](https://github.com/biomejs/biome/commit/191111d99b6c8e0638cc8b9fc7950d55ad18d654) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`usePackageJsonEngines`](https://biomejs.dev/linter/rules/use-package-json-engines/), which reports `package.json` files that have no `engines` field.
+  
+  A `package.json` passes the rule once it declares the field:
+  
+  ```json
+  {
+    "name": "my-package",
+    "engines": {
+      "node": ">=20"
+    }
+  }
+  ```
+
+- [#12986](https://github.com/biomejs/biome/pull/12986) [`cc929af`](https://github.com/biomejs/biome/commit/cc929aff46bd49ae0bfc5c02a6f7b093caa82d25) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12954](https://github.com/biomejs/biome/issues/12954), where configuring rules in groups with more than 256 rules could enable or disable the wrong rule.
+
+- [#12931](https://github.com/biomejs/biome/pull/12931) [`fe9248e`](https://github.com/biomejs/biome/commit/fe9248e58613d2326d17b3de9c80859e7f0d8d71) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of linting. Each lint pass now spends less time stepping over syntax nodes that no enabled rule looks at.
+
+- [#12969](https://github.com/biomejs/biome/pull/12969) [`22d27e8`](https://github.com/biomejs/biome/commit/22d27e8e49965757087c8284ddcab1f207d20ed9) Thanks [@vibbix](https://github.com/vibbix)! - Improved the performance of CSS linting. Rules that compare selectors, such as [`noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) and [`noDuplicateSelectors`](https://biomejs.dev/linter/rules/no-duplicate-selectors/), now make fewer memory allocations.
+
+- [#12973](https://github.com/biomejs/biome/pull/12973) [`5a06df5`](https://github.com/biomejs/biome/commit/5a06df57d0dd2a84b1930c56cbf4495fc82db55d) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`useGenericFontNames`](https://biomejs.dev/linter/rules/use-generic-font-names/) reporting `font-family` inside `@font-palette-values`. There, `font-family` names the font families the palette applies to, so it doesn't take a generic family.
+  
+  ```css
+  @font-palette-values --palette {
+    font-family: Bixa;
+    override-colors: 0 red;
+  }
+  ```
+
+- [#12930](https://github.com/biomejs/biome/pull/12930) [`ce71284`](https://github.com/biomejs/biome/commit/ce7128402663d4af0a2d22e0731a0d6127e21489) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12073](https://github.com/biomejs/biome/issues/12073): [`useExhaustiveSwitchCases`](https://biomejs.dev/linter/rules/use-exhaustive-switch-cases/) now reports non-exhaustive switches over values read from `for...of` loops over `Array.prototype.entries()`, `Map`, and `Set`, and over properties of array elements indexed by a `number` variable.
+  
+  [`noMisusedPromises`](https://biomejs.dev/linter/rules/no-misused-promises/) now also reports Promise-returning callbacks passed to array methods such as `find` and `every`.
+
+- [#12983](https://github.com/biomejs/biome/pull/12983) [`2987b54`](https://github.com/biomejs/biome/commit/2987b54ef12d6949fefe97363fd8df8bedfa34f9) Thanks [@ashokram-si](https://github.com/ashokram-si)! - Fixed [#12957](https://github.com/biomejs/biome/issues/12957): Biome now correctly parses SCSS negative interpolation list items as separate values instead of an invalid subtraction operator.
+  
+  ```diff
+  -margin: -#{$s} - #{$s} - #{$s} auto;
+  +margin: -#{$s} -#{$s} -#{$s} auto;
+  ```
+
+## 2.6.5
+
+### Patch Changes
+
+- [#12755](https://github.com/biomejs/biome/pull/12755) [`bbc4887`](https://github.com/biomejs/biome/commit/bbc4887f1b885d8f9bea8e265108c919f021eec4) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noArrayForEach`](https://biomejs.dev/linter/rules/no-array-for-each/), which reports `forEach()` calls that can be written as `for...of` loops. Values known not to be arrays, such as a `Map` or a `Set`, are ignored.
+  
+  ```js
+  array.forEach((element) => {
+  	bar(element);
+  });
+  ```
+
+- [#12777](https://github.com/biomejs/biome/pull/12777) [`ba692e4`](https://github.com/biomejs/biome/commit/ba692e45d4e9ad0d7c0d6b341a603bbbdbeaa4c8) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noAwaitInPromiseMethods`](https://biomejs.dev/linter/rules/no-await-in-promise-methods/), which reports `await` inside the array passed to `Promise.all()`, `Promise.allSettled()`, `Promise.any()`, or `Promise.race()`. The `await` pauses the code before the method is called, so the promises no longer run at the same time.
+  
+  ```js
+  Promise.all([await promise, anotherPromise]);
+  ```
+
+- [#12765](https://github.com/biomejs/biome/pull/12765) [`af84fb4`](https://github.com/biomejs/biome/commit/af84fb4a9b63510c0527b712f1f860f44f137672) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noChainedComparison`](https://biomejs.dev/linter/rules/no-chained-comparison/), which reports comparisons chained like `a < b < c` or `a === b === c`. JavaScript compares `a` with `b` first, and then compares the resulting `true` or `false` with `c`, so `3 > 2 > 1` is `false`.
+  
+  ```js
+  if (a < b < c) {}
+  ```
+
+- [#12547](https://github.com/biomejs/biome/pull/12547) [`0a2073d`](https://github.com/biomejs/biome/commit/0a2073d8b9716a56f053e375ca8bba6a4e9f72f4) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDynamicDelete`](https://biomejs.dev/linter/rules/no-dynamic-delete/), which disallows using `delete` with a property name that is computed at runtime. Fixed property names written as string or number literals are allowed.
+  
+  ```js
+  delete container[name];
+  ```
+
+- [#12481](https://github.com/biomejs/biome/pull/12481) [`ed7adc2`](https://github.com/biomejs/biome/commit/ed7adc2cf8ed2fe01d0fa2fa12fa711a3205acb4) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noLateEventControl`](https://biomejs.dev/linter/rules/no-late-event-control/), which reports calls to `preventDefault()`, `stopPropagation()`, and `stopImmediatePropagation()` that run after the browser has finished handling the event, where they have no effect.
+  
+  ```js
+  element.addEventListener("click", async (event) => {
+    await save();
+    event.preventDefault();
+  });
+  ```
+
+- [#12795](https://github.com/biomejs/biome/pull/12795) [`179666d`](https://github.com/biomejs/biome/commit/179666da36810a25c310dc125c7e5a64c10a20c4) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMapSpread`](https://biomejs.dev/linter/rules/no-map-spread/), which disallows spreading objects or arrays in the values returned by `map()` and `flatMap()` callbacks. Each spread copies a whole object or array for every item, which is slow for large arrays. Its unsafe fix replaces an object that starts with a spread with `Object.assign()`.
+  
+  ```js
+  const users = getUsers();
+  const rows = users.map((user) => ({ ...user, role: getRole(user) }));
+  ```
+
+- [#12793](https://github.com/biomejs/biome/pull/12793) [`d9a99fd`](https://github.com/biomejs/biome/commit/d9a99fd0cde0285dba6d048ae86db0e3d152fd85) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMismatchedMapKey`](https://biomejs.dev/linter/rules/no-mismatched-map-key/), which reports `get()` and `set()` calls that use a different key than the `has()` check before them. Checking one key and then using another is usually a copy-paste mistake.
+  
+  ```js
+  if (map.has(key)) {
+    map.get(otherKey); // reported
+  }
+  ```
+
+- [#12342](https://github.com/biomejs/biome/pull/12342) [`1db7c0d`](https://github.com/biomejs/biome/commit/1db7c0d725178c53f1db9075c3711a873b0da754) Thanks [@vibbix](https://github.com/vibbix)! - Added the nursery rule [`noMissingScssInterpolation`](https://biomejs.dev/linter/rules/no-missing-scss-interpolation/), which disallows Sass variables and function calls in custom property values without `#{}` interpolation. Sass copies these values into the CSS unchanged, so the browser receives `$gap` or `math.div(8px, 2)` instead of their results. Its unsafe fix wraps variables in `#{}`.
+  
+  ```scss
+  :root {
+    --gap: $gap;
+    --half: math.div(8px, 2);
+  }
+  ```
+
+- [#12792](https://github.com/biomejs/biome/pull/12792) [`de86b37`](https://github.com/biomejs/biome/commit/de86b37aa68197ef8f58635a3e50a62d361c95f0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMissingThrow`](https://biomejs.dev/linter/rules/no-missing-throw/), which reports errors that are created with `new` but never thrown. Its unsafe fix adds the missing `throw` keyword.
+  
+  ```js
+  function check(value) {
+    if (!value) {
+      new Error("Missing value");
+    }
+  }
+  ```
+
+- [#12790](https://github.com/biomejs/biome/pull/12790) [`c23e4c3`](https://github.com/biomejs/biome/commit/c23e4c3e03fdccf38abfb2b9713923715b745eae) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noObjectLiteralComparison`](https://biomejs.dev/linter/rules/no-object-literal-comparison/), which reports comparisons with an empty object `{}` or an empty array `[]`. These comparisons never check whether a value is empty, because objects and arrays are compared by reference.
+  
+  ```js
+  if (value === {}) {}
+  ```
+
+- [#12450](https://github.com/biomejs/biome/pull/12450) [`793f07d`](https://github.com/biomejs/biome/commit/793f07d99712a7fa352e5075834991eecfc36254) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noPlaywrightUnsafeReferences`](https://biomejs.dev/linter/rules/no-playwright-unsafe-references/), which reports functions passed to `page.evaluate()` or `page.addInitScript()` that use variables declared outside of them. Playwright runs these functions in the browser page, where those variables don't exist.
+  
+  ```js
+  const x = 7;
+  await page.evaluate(() => x * 2); // reported: `x` must be passed as an argument
+  ```
+
+- [#12388](https://github.com/biomejs/biome/pull/12388) [`a0160a4`](https://github.com/biomejs/biome/commit/a0160a4fea9e0d9092d4edde315a7e52559d19e1) Thanks [@vibbix](https://github.com/vibbix)! - Added the nursery rule [`noPseudoElementInFunctionalPseudoClass`](https://biomejs.dev/linter/rules/no-pseudo-element-in-functional-pseudo-class/), which disallows pseudo-elements inside `:is()`, `:where()`, `:not()` and `:has()`. Browsers drop these selectors, so the styles never apply to the pseudo-element.
+  
+  ```css
+  .card:is(::before, ::after) {
+    content: "";
+  }
+  ```
+
+- [#12779](https://github.com/biomejs/biome/pull/12779) [`bc1befb`](https://github.com/biomejs/biome/commit/bc1befb26387e85a228d2c54e6c628c126ab7d38) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noSinglePromiseInPromiseMethods`](https://biomejs.dev/linter/rules/no-single-promise-in-promise-methods/), which reports an array with a single element passed to `Promise.all()`, `Promise.any()`, or `Promise.race()`. The rule offers a fix that awaits the value directly or uses `Promise.resolve()`.
+  
+  ```js
+  const result = await Promise.all([promise]);
+  ```
+
+- [#12241](https://github.com/biomejs/biome/pull/12241) [`d96de1d`](https://github.com/biomejs/biome/commit/d96de1d2d69295f4a557f99a972fb8c5d694d863) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteBindValueOnCheckableInputs`](https://biomejs.dev/linter/rules/no-svelte-bind-value-on-checkable-inputs/), which reports `bind:value` on checkbox and radio inputs in Svelte files. Users change whether these inputs are checked, not their `value`, so `bind:value` does not track their choice.
+  
+  ```svelte
+  <input type="checkbox" bind:value={accepted} />
+  ```
+
+- [#12764](https://github.com/biomejs/biome/pull/12764) [`e166d08`](https://github.com/biomejs/biome/commit/e166d087dff428fae0b4a22e2129e53b26652aa3) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noSyncMethods`](https://biomejs.dev/linter/rules/no-sync-methods/), which reports calls to functions whose names end with `Sync`, such as `fs.readFileSync()`. These calls block the program until they finish. The `allowAtRootLevel` option allows them outside of functions, and the `ignore` option allows specific function names.
+  
+  ```js
+  const contents = fs.readFileSync("data.txt");
+  ```
+
+- [#12515](https://github.com/biomejs/biome/pull/12515) [`c0a4174`](https://github.com/biomejs/biome/commit/c0a4174e393d06c5a019d943937865f1bdba65bd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTanstackQueryVoidQueryFn`](https://biomejs.dev/linter/rules/no-tanstack-query-void-query-fn/), which disallows TanStack Query functions that don't return any data. TanStack Query doesn't accept `undefined` as the data of a query, so the query fails with an error.
+  
+  ```js
+  import { useQuery } from "@tanstack/react-query";
+  
+  useQuery({
+      queryKey: ["todos"],
+      queryFn: async () => {
+          await fetch("/api/todos");
+      },
+  });
+  ```
+  
+  The rule belongs to the `tanstackQuery` and `types` domains.
+
+- [#12482](https://github.com/biomejs/biome/pull/12482) [`1e6e407`](https://github.com/biomejs/biome/commit/1e6e4070f8b135a8e39700e74d9b856bc6663fa3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUnnecessaryStringTrim`](https://biomejs.dev/linter/rules/no-unnecessary-string-trim/), which reports `trim()` calls before `startsWith()` or `endsWith()` when only one side of the string matters. Use `trimStart()` or `trimEnd()` instead.
+  
+  ```js
+  value.trim().startsWith("-");
+  ```
+
+- [#12772](https://github.com/biomejs/biome/pull/12772) [`a108773`](https://github.com/biomejs/biome/commit/a10877303f48602c104312d08f5a0227f41ee5c0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessAwait`](https://biomejs.dev/linter/rules/no-useless-await/), which reports `await` on values that are never promises, such as literals, arrays, and the results of comparisons.
+  
+  ```js
+  await [fetchUser(), fetchPosts()];
+  ```
+
+- [#12783](https://github.com/biomejs/biome/pull/12783) [`d0931b0`](https://github.com/biomejs/biome/commit/d0931b02379218191df68cd6369c95e97a8df998) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessLengthCheck`](https://biomejs.dev/linter/rules/no-useless-length-check/), which reports array length checks that don't change the result: a check that the array is empty next to `every()`, a check that it isn't empty next to `some()`, or a check that it isn't empty around a `for...of` loop over the same array.
+  
+  ```js
+  if (array.length > 0 && array.some(Boolean)) {}
+  ```
+
+- [#12488](https://github.com/biomejs/biome/pull/12488) [`93e0e73`](https://github.com/biomejs/biome/commit/93e0e736d6137bb3ca07c5dc48ed05b84978526a) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessTypeAssertion`](https://biomejs.dev/linter/rules/no-useless-type-assertion/), which reports type assertions that don't change the type of an expression, such as a non-null assertion on a value that can't be `null` or `undefined`.
+  
+  ```ts
+  function double(value: number): number {
+    return value! * 2;
+  }
+  ```
+
+- [#12632](https://github.com/biomejs/biome/pull/12632) [`0e197b4`](https://github.com/biomejs/biome/commit/0e197b4ba88dbc5f4be6316bc7fd83a77407a573) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueChildContent`](https://biomejs.dev/linter/rules/no-vue-child-content/), which disallows content inside elements that use `v-html` or `v-text`. These directives replace the content of their element, so Vue discards anything written there.
+  
+  ```vue
+  <template>
+    <div v-html="html">Loading...</div>
+  </template>
+  ```
+
+- [#12616](https://github.com/biomejs/biome/pull/12616) [`cb7b888`](https://github.com/biomejs/biome/commit/cb7b8886dd292c47ed269677ff99638dc7a5e516) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueDeprecatedConfigKeyCodes`](https://biomejs.dev/linter/rules/no-vue-deprecated-config-key-codes/), which reports uses of `Vue.config.keyCodes`. Vue 3 removed this option, so custom key names defined with it no longer work.
+  
+  ```js
+  Vue.config.keyCodes = { f1: 112 };
+  ```
+
+- [#12568](https://github.com/biomejs/biome/pull/12568) [`59f3a42`](https://github.com/biomejs/biome/commit/59f3a42754bbf933259cab7ada1ec18d5306b3f9) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedDestroyedLifecycle`](https://biomejs.dev/linter/rules/no-vue-deprecated-destroyed-lifecycle/), which reports the `beforeDestroy` and `destroyed` lifecycle hooks in Vue components. Vue 3 renamed them to `beforeUnmount` and `unmounted`, and no longer calls hooks with the old names.
+  
+  ```vue
+  <script>
+  export default {
+    destroyed() {},
+  };
+  </script>
+  ```
+
+- [#12654](https://github.com/biomejs/biome/pull/12654) [`bcb1e0f`](https://github.com/biomejs/biome/commit/bcb1e0f08fa337ccefcacc1293b2478aec61dc99) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedEventsApi`](https://biomejs.dev/linter/rules/no-vue-deprecated-events-api/), which reports calls to the `$on`, `$off`, and `$once` instance methods in Vue components. Vue 3 removed these methods, so calling them throws an error.
+  
+  ```vue
+  <script>
+  export default {
+    mounted() {
+      this.$on("start", handler); // reported
+    },
+  };
+  </script>
+  ```
+
+- [#12590](https://github.com/biomejs/biome/pull/12590) [`b9872ef`](https://github.com/biomejs/biome/commit/b9872efde52dfb2672aa3e183d73693ad384d627) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedFunctionalTemplate`](https://biomejs.dev/linter/rules/no-vue-deprecated-functional-template/), which reports the `functional` attribute on the `<template>` of a Vue component. Vue 3 no longer supports this attribute.
+  
+  ```vue
+  <template functional>
+    <div>{{ props.message }}</div>
+  </template>
+  ```
+
+- [#12552](https://github.com/biomejs/biome/pull/12552) [`b71b705`](https://github.com/biomejs/biome/commit/b71b705308673423084ac4d919b83a114b5d329f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedHtmlElementIs`](https://biomejs.dev/linter/rules/no-vue-deprecated-html-element-is/), which disallows the `is` attribute on HTML elements in Vue templates. Vue 3 no longer renders a component in place of these elements, unless the value starts with `vue:`.
+  
+  ```vue
+  <template>
+    <tr is="my-row"></tr>
+  </template>
+  ```
+
+- [#12553](https://github.com/biomejs/biome/pull/12553) [`4a613e1`](https://github.com/biomejs/biome/commit/4a613e130f854a5bfba6ad87ce7a19d683f4a574) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedInlineTemplate`](https://biomejs.dev/linter/rules/no-vue-deprecated-inline-template/), which disallows the `inline-template` attribute on Vue components. Vue 3 removed this feature, so the content between the component's tags is no longer used as its template.
+  
+  ```vue
+  <template>
+    <my-component inline-template>
+      <div>{{ message }}</div>
+    </my-component>
+  </template>
+  ```
+
+- [#12617](https://github.com/biomejs/biome/pull/12617) [`0e9ca5b`](https://github.com/biomejs/biome/commit/0e9ca5bde52cd526092711b52989e9a703f5cee2) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedModelDefinition`](https://biomejs.dev/linter/rules/no-vue-deprecated-model-definition/), which reports the `model` option in Vue components. Vue 3 ignores this option, so `v-model` on the component always uses the `modelValue` prop and the `update:modelValue` event.
+  
+  ```vue
+  <script>
+  export default {
+    model: {
+      prop: "checked",
+      event: "change",
+    },
+  };
+  </script>
+  ```
+
+- [#12604](https://github.com/biomejs/biome/pull/12604) [`e998921`](https://github.com/biomejs/biome/commit/e998921d0fa85dfbe51e8f7f40d1c943d0d5ddd7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedPropsDefaultThis`](https://biomejs.dev/linter/rules/no-vue-deprecated-props-default-this/), which reports `this` inside the function that computes the default value of a Vue prop. Vue doesn't give this function access to the component, so `this` doesn't point to it. Read other props from the function's first argument instead.
+  
+  ```vue
+  <script>
+  export default {
+    props: {
+      size: Number,
+      sizes: {
+        type: Array,
+        default() {
+          return [this.size];
+        },
+      },
+    },
+  };
+  </script>
+  ```
+
+- [#12633](https://github.com/biomejs/biome/pull/12633) [`f65fe1e`](https://github.com/biomejs/biome/commit/f65fe1ee180e9b77d951afff2c12713e209ecd25) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedSlotAttribute`](https://biomejs.dev/linter/rules/no-vue-deprecated-slot-attribute/), which reports the `slot` attribute in Vue templates. Vue 3 no longer uses this attribute to fill named slots, so use `v-slot` (or `#`) on a `<template>` element instead.
+  
+  ```vue
+  <template>
+    <MyComponent>
+      <template slot="header">Title</template>
+    </MyComponent>
+  </template>
+  ```
+
+- [#12589](https://github.com/biomejs/biome/pull/12589) [`8ccb19a`](https://github.com/biomejs/biome/commit/8ccb19a56316053a4c390224f736d4a61fcbffb2) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueDeprecatedVBindSync`](https://biomejs.dev/linter/rules/no-vue-deprecated-v-bind-sync/), which reports the `.sync` modifier on Vue `v-bind` directives. Vue 3 removed this modifier, so the rule suggests `v-model` with the same argument instead.
+  
+  ```vue
+  <MyComponent :title.sync="pageTitle" />
+  ```
+
+- [#12609](https://github.com/biomejs/biome/pull/12609) [`e1e102b`](https://github.com/biomejs/biome/commit/e1e102b01fffb275bcb32e5c9ed927ae3c063722) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueDeprecatedVOnNativeModifier`](https://biomejs.dev/linter/rules/no-vue-deprecated-v-on-native-modifier/), which disallows the `.native` modifier on Vue's `v-on` directive. Vue 3 removed this modifier.
+  
+  ```vue
+  <MyComponent @click.native="onClick" />
+  ```
+
+- [#12667](https://github.com/biomejs/biome/pull/12667) [`de354e7`](https://github.com/biomejs/biome/commit/de354e7dba07d1d2edb4b501dfe2a04ebb9350c1) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueExcessiveProps`](https://biomejs.dev/linter/rules/no-vue-excessive-props/), which reports Vue components that declare more props than the `maxProps` option allows. The default limit is `10`.
+  
+  ```vue
+  <!-- With "maxProps": 2 -->
+  <script setup lang="ts">
+  defineProps<{ title: string; subtitle: string; icon: string }>(); // reported
+  </script>
+  ```
+
+- [#12666](https://github.com/biomejs/biome/pull/12666) [`c3dc557`](https://github.com/biomejs/biome/commit/c3dc55754b60fe72e6713f7306e9531bcc4872ec) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueLoneTemplate`](https://biomejs.dev/linter/rules/no-vue-lone-template/), which reports `<template>` elements inside a Vue template that don't use `v-if`, `v-else-if`, `v-else`, `v-for`, or `v-slot`. Vue renders these as regular HTML `<template>` elements, so their content isn't shown.
+  
+  ```vue
+  <template>
+    <template>
+      <p>Hello</p>
+    </template>
+  </template>
+  ```
+
+- [#12533](https://github.com/biomejs/biome/pull/12533) [`4b1089d`](https://github.com/biomejs/biome/commit/4b1089d25b3e5cf7ca45b53c6c56360ef31a0f22) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueMixin`](https://biomejs.dev/linter/rules/no-vue-mixin/), which reports the `mixins` option in Vue components. In Vue 3, composables are the recommended way to share logic between components. The rule is recommended and part of the `vue` domain.
+  
+  ```vue
+  <script>
+  export default {
+    mixins: [counterMixin],
+  };
+  </script>
+  ```
+
+- [#12658](https://github.com/biomejs/biome/pull/12658) [`807e358`](https://github.com/biomejs/biome/commit/807e358ceebc3d4fc616a998a7caca07355a3915) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueMultipleObjectsInClass`](https://biomejs.dev/linter/rules/no-vue-multiple-objects-in-class/), which reports `:class` arrays in Vue templates that contain more than one object. Merge the conditional classes into a single object instead.
+  
+  ```vue
+  <template>
+    <div :class="[{ active: isActive }, { disabled: isDisabled }]" />
+  </template>
+  ```
+
+- [#12564](https://github.com/biomejs/biome/pull/12564) [`78c1dd5`](https://github.com/biomejs/biome/commit/78c1dd5acc3319257ad83a515d06aa672d5a3da0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRefObjectReactivityLoss`](https://biomejs.dev/linter/rules/no-vue-ref-object-reactivity-loss/), which reports reads of a Vue ref's value that run only once, in the same function that creates the ref. Such a read copies the current value, and the copy doesn't update when the ref changes.
+  
+  ```js
+  import { ref } from "vue";
+  
+  const count = ref(0);
+  const doubled = count.value * 2;
+  ```
+
+- [#12517](https://github.com/biomejs/biome/pull/12517) [`5044c56`](https://github.com/biomejs/biome/commit/5044c5630dea2cce501dba065a5653fd6887a7d6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRestrictedCallAfterAwait`](https://biomejs.dev/linter/rules/no-vue-restricted-call-after-await/), which reports calls to configured functions that come after an `await` in a Vue component's `setup()` function.
+  
+  For example, with `{ "functions": [{ "module": "vue-i18n", "path": "useI18n" }] }`, the following call is reported:
+  
+  ```vue
+  <script>
+  import { useI18n } from "vue-i18n";
+  
+  export default {
+    async setup() {
+      await fetchUser();
+      const { t } = useI18n();
+      return { t };
+    },
+  };
+  </script>
+  ```
+
+- [#12558](https://github.com/biomejs/biome/pull/12558) [`e898da4`](https://github.com/biomejs/biome/commit/e898da44868c773a9e3f3b0fe8258127a14ce5ca) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRestrictedVOn`](https://biomejs.dev/linter/rules/no-vue-restricted-v-on/), which reports `v-on` event listeners that are disallowed through the `listeners` option. An entry can match an event name, a set of modifiers, and an element. For example, with `{ "listeners": [{ "event": "click", "element": "MyButton" }] }`, `<MyButton @click="onClick" />` is now reported.
+
+- [#12573](https://github.com/biomejs/biome/pull/12573) [`65c6b0b`](https://github.com/biomejs/biome/commit/65c6b0bf225f2583243750c127b918e0e802fcaf) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueTemplateKey`](https://biomejs.dev/linter/rules/no-vue-template-key/), which disallows the `key` attribute on `<template>` elements in Vue files. A `key` on a `<template>` that also uses `v-for` is still allowed.
+  
+  ```vue
+  <template>
+    <template :key="item.id"><div /></template>
+  </template>
+  ```
+
+- [#12629](https://github.com/biomejs/biome/pull/12629) [`2a34da1`](https://github.com/biomejs/biome/commit/2a34da196fcb52f32ef5a20c68a49496729b12dd) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueTemplateShadow`](https://biomejs.dev/linter/rules/no-vue-template-shadow/), which disallows `v-for` and `v-slot` variables that hide a variable with the same name from an outer scope of a Vue template.
+  
+  ```vue
+  <template>
+    <div v-for="item in groups">
+      <span v-for="item in item.children">{{ item }}</span>
+    </div>
+  </template>
+  ```
+
+- [#12610](https://github.com/biomejs/biome/pull/12610) [`40de561`](https://github.com/biomejs/biome/commit/40de561cb0c7892b3796b717e76d091160ae361a) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueTextareaMustache`](https://biomejs.dev/linter/rules/no-vue-textarea-mustache/), which disallows `{{ }}` text interpolation inside a Vue `<textarea>`. Vue doesn't support it there; use `v-model` instead.
+  
+  ```vue
+  <template>
+    <textarea>{{ message }}</textarea>
+  </template>
+  ```
+
+- [#12665](https://github.com/biomejs/biome/pull/12665) [`7742209`](https://github.com/biomejs/biome/commit/7742209e022c43474dbe0baef960c40e6ecfcf92) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueThisInBeforeRouteEnter`](https://biomejs.dev/linter/rules/no-vue-this-in-before-route-enter/), which reports `this` in the `beforeRouteEnter` navigation guard of a Vue component. Vue Router calls this guard before it creates the component, so `this` is `undefined` there.
+  
+  ```vue
+  <script>
+  export default {
+    beforeRouteEnter(to, from, next) {
+      this.loadUser(to.params.id); // reported
+      next();
+    },
+  };
+  </script>
+  ```
+
+- [#12620](https://github.com/biomejs/biome/pull/12620) [`70d7173`](https://github.com/biomejs/biome/commit/70d7173b3e300593eaa3601a0c794d687c439693) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueThisInTemplate`](https://biomejs.dev/linter/rules/no-vue-this-in-template/), which reports `this` in Vue templates. Templates can read the properties of the component directly, so `this.text` can be written as `text`:
+  
+  ```vue
+  <template>
+    <p>{{ this.text }}</p>
+  </template>
+  ```
+
+- [#12601](https://github.com/biomejs/biome/pull/12601) [`1d4ed92`](https://github.com/biomejs/biome/commit/1d4ed92730752da668157e85ab23d811ad967952) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueUndeclaredEmits`](https://biomejs.dev/linter/rules/no-vue-undeclared-emits/), which reports events that a Vue component emits without declaring them in the `emits` option or in `defineEmits()`.
+  
+  ```vue
+  <script setup>
+  const emit = defineEmits(["change"]);
+  
+  emit("close"); // reported: "close" is not declared
+  </script>
+  ```
+
+- [#12583](https://github.com/biomejs/biome/pull/12583) [`4e870a8`](https://github.com/biomejs/biome/commit/4e870a8db8a9148520ecdc8dac390331b9a750db) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueUndeclaredProperties`](https://biomejs.dev/linter/rules/no-vue-undeclared-properties/), which reports names that a Vue component uses but doesn't declare, in its template, in `this.name`, and in `props.name`.
+  
+  ```vue
+  <script setup>
+  const count = 0;
+  </script>
+  
+  <template>
+    <!-- `cnt` isn't declared -->
+    <p>{{ cnt }}</p>
+  </template>
+  ```
+
+- [#12657](https://github.com/biomejs/biome/pull/12657) [`b45fe79`](https://github.com/biomejs/biome/commit/b45fe796e9868a6a46fa7ac4f94ecae05cd58cc5) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueUndeclaredSlots`](https://biomejs.dev/linter/rules/no-vue-undeclared-slots/), which reports `<slot>` elements in Vue components written in TypeScript when the slot isn't declared with `defineSlots()` or with the `slots` option.
+  
+  ```vue
+  <script setup lang="ts">
+  defineSlots<{
+    default(props: { msg: string }): any;
+  }>();
+  </script>
+  
+  <template>
+    <slot name="footer" /> <!-- reported -->
+  </template>
+  ```
+
+- [#12789](https://github.com/biomejs/biome/pull/12789) [`041c800`](https://github.com/biomejs/biome/commit/041c8004bfda15703bc36adf5212cd304f5501a7) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueUselessTemplateAttributes`](https://biomejs.dev/linter/rules/no-vue-useless-template-attributes/), which reports attributes and directives that have no effect on a `<template>` element with `v-if`, `v-else-if`, `v-else`, `v-for`, or `v-slot` in Vue files. Vue renders only the content of such an element, so it ignores the other attributes.
+  
+  ```vue
+  <template>
+    <template v-if="visible" class="heading">Title</template>
+  </template>
+  ```
+
+- [#12592](https://github.com/biomejs/biome/pull/12592) [`36531cc`](https://github.com/biomejs/biome/commit/36531cc1fe781766707c3df58054d7cf8f99e42b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueUselessVBind`](https://biomejs.dev/linter/rules/no-vue-useless-v-bind/), which reports `v-bind` directives whose value is a fixed string. A plain attribute does the same thing.
+  
+  ```vue
+  <template>
+    <div :id="'foo'" /> <!-- reported, use id="foo" instead -->
+  </template>
+  ```
+
+- [#12522](https://github.com/biomejs/biome/pull/12522) [`59838bb`](https://github.com/biomejs/biome/commit/59838bbb94a8c64ecd712d1e1de2ee20a8409153) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueVForTemplateKeyOnChild`](https://biomejs.dev/linter/rules/no-vue-v-for-template-key-on-child/), which reports a `key` placed on a child element of a `<template v-for>` instead of on the `<template>` tag.
+  
+  ```vue
+  <template>
+    <template v-for="todo in todos">
+      <TodoItem :key="todo.id" />
+    </template>
+  </template>
+  ```
+
+- [#12516](https://github.com/biomejs/biome/pull/12516) [`2d9e57e`](https://github.com/biomejs/biome/commit/2d9e57ee6b74fcabba803fdd55793b36a5ce9a6e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useAccessorPairs`](https://biomejs.dev/linter/rules/use-accessor-pairs/). The rule reports setters that have no matching getter in object literals, classes, and property descriptors.
+  
+  ```js
+  const user = {
+      set name(value) {
+          this._name = value;
+      },
+  };
+  ```
+
+- [#12756](https://github.com/biomejs/biome/pull/12756) [`1c6e3ef`](https://github.com/biomejs/biome/commit/1c6e3ef015a74a6f15965fad09af7109bcfc207e) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useObjectFromEntries`](https://biomejs.dev/linter/rules/use-object-from-entries/), which reports code that builds an object from a list of key-value pairs with `reduce()`, a `for...of` loop, or `_.fromPairs()` instead of `Object.fromEntries()`. The `functions` option adds other helper functions to report.
+  
+  ```js
+  const object = pairs.reduce((object, [key, value]) => ({ ...object, [key]: value }), {});
+  ```
+
+- [#12778](https://github.com/biomejs/biome/pull/12778) [`5432756`](https://github.com/biomejs/biome/commit/54327569df524014e48d9e73d375ea1f5b416315) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useSetSize`](https://biomejs.dev/linter/rules/use-set-size/), which reports code that copies a `Set` into an array only to read the array's `length`, and suggests reading the `size` property of the `Set` instead.
+  
+  ```js
+  const uniqueCount = [...new Set(userIds)].length;
+  ```
+
+- [#12302](https://github.com/biomejs/biome/pull/12302) [`b0d3390`](https://github.com/biomejs/biome/commit/b0d339031ff3c2c2ce31fd3a5c80d0d21d39daf1) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteStoreInitialValue`](https://biomejs.dev/linter/rules/use-svelte-store-initial-value/), which requires `writable()`, `readable()`, and `derived()` stores from `svelte/store` to be created with an initial value.
+  
+  ```js
+  import { writable } from "svelte/store";
+  
+  export const count = writable();
+  ```
+
+- [#12290](https://github.com/biomejs/biome/pull/12290) [`c973fed`](https://github.com/biomejs/biome/commit/c973fed0cc08c4e310c3a99e5a08dc9b47004855) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTailwindVariablesShorthand`](https://biomejs.dev/linter/rules/use-tailwind-variables-shorthand/) for JavaScript and HTML. It reports Tailwind CSS classes that read a CSS variable with `[var()]`, and fixes them to the shorthand that Tailwind CSS v4 added.
+  
+  ```jsx
+  <div className="bg-[var(--brand)]" />; // use `bg-(--brand)`
+  ```
+
+- [#12518](https://github.com/biomejs/biome/pull/12518) [`e9d9616`](https://github.com/biomejs/biome/commit/e9d9616d6d79f04ce29c565b5bd497e3f5a8cd41) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTanstackQueryStableQueryClient`](https://biomejs.dev/linter/rules/use-tanstack-query-stable-query-client/), which reports a TanStack Query `QueryClient` created inside a React component or custom hook. Such a client is created again on every render, and its cache starts empty each time.
+  
+  ```jsx
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+  
+  function App() {
+      const queryClient = new QueryClient();
+      return <QueryClientProvider client={queryClient}><Home /></QueryClientProvider>;
+  }
+  ```
+
+- [#12650](https://github.com/biomejs/biome/pull/12650) [`0ddd08f`](https://github.com/biomejs/biome/commit/0ddd08ff12c1b8af63725f01985bf9d962bfe325) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueBlockOrder`](https://biomejs.dev/linter/rules/use-vue-block-order/), which enforces the order of the top-level blocks in Vue components. By default, `<script>` and `<template>` blocks come first, in any order, followed by `<style>` blocks. The order can be changed with the `order` option.
+  
+  ```vue
+  <style></style>
+  <script></script>
+  ```
+
+- [#12715](https://github.com/biomejs/biome/pull/12715) [`7863f32`](https://github.com/biomejs/biome/commit/7863f32eab9aac994e19767e0e897f6679eb42c6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueBooleanPropTypeFirst`](https://biomejs.dev/linter/rules/use-vue-boolean-prop-type-first/), which requires `Boolean` to come first in the list of types of a Vue prop. When `String` comes before `Boolean`, a prop written in a template without a value is set to an empty string instead of `true`.
+  
+  ```vue
+  <script setup>
+  defineProps({
+    disabled: [String, Boolean],
+  });
+  </script>
+  ```
+
+- [#12563](https://github.com/biomejs/biome/pull/12563) [`91ac4cb`](https://github.com/biomejs/biome/commit/91ac4cb327f4cc579fda63de3a2ba5a094f627f1) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueComputedPropertyReturn`](https://biomejs.dev/linter/rules/use-vue-computed-property-return/), which requires the getters of Vue computed properties to return a value on every path.
+  
+  ```vue
+  <script setup>
+  import { computed, ref } from "vue";
+  
+  const count = ref(0);
+  const double = computed(() => {
+    count.value * 2; // reported: the getter never returns a value
+  });
+  </script>
+  ```
+
+- [#12716](https://github.com/biomejs/biome/pull/12716) [`ae535ea`](https://github.com/biomejs/biome/commit/ae535ea552eb7afb7f0ececaa9124e6f1449f39d) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueConsistentBooleanPropStyle`](https://biomejs.dev/linter/rules/use-vue-consistent-boolean-prop-style/), which enforces a consistent style for Vue component props set to `true`. By default, it requires the shorthand form; the `style` option can require the longhand form instead.
+  
+  ```vue
+  <template>
+    <MyComponent :disabled="true" />
+  </template>
+  ```
+
+- [#12675](https://github.com/biomejs/biome/pull/12675) [`2a16d59`](https://github.com/biomejs/biome/commit/2a16d59c3ea4e4875b2b3dd9c79bba4055442fcc) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueConsistentDefineEmitsDeclaration`](https://biomejs.dev/linter/rules/use-vue-consistent-define-emits-declaration/), which enforces one declaration style for `defineEmits` in `<script setup lang="ts">`. By default, events must be declared with a type. The `style` option can instead require each event to be a property of that type, such as `change: [id: number]`, or require an argument, such as `defineEmits(["change"])`.
+  
+  ```vue
+  <script setup lang="ts">
+  const emit = defineEmits(["change", "update"]);
+  </script>
+  ```
+
+- [#12612](https://github.com/biomejs/biome/pull/12612) [`ab53e4f`](https://github.com/biomejs/biome/commit/ab53e4f8285461ffe1dbd471ec760f38b3b5c99e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueConsistentPropNameCasing`](https://biomejs.dev/linter/rules/use-vue-consistent-prop-name-casing/), which requires prop names in Vue components to use one casing style. By default, prop names must be in camelCase. The `casing` option switches the rule to snake_case.
+  
+  ```vue
+  <script setup>
+  defineProps({
+    greeting_text: String,
+  });
+  </script>
+  ```
+
+- [#12608](https://github.com/biomejs/biome/pull/12608) [`0928a75`](https://github.com/biomejs/biome/commit/0928a7512f78f2149ed91cb6d3d7929aa757ad93) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueConsistentVForDelimiter`](https://biomejs.dev/linter/rules/use-vue-consistent-v-for-delimiter/), which requires the same word, `in` or `of`, between the item and the list in every Vue `v-for` directive. The default is `in`, and the `delimiter` option switches it to `of`.
+  
+  ```vue
+  <!-- reported by default -->
+  <div v-for="item of items"></div>
+  ```
+
+- [#12611](https://github.com/biomejs/biome/pull/12611) [`d2df495`](https://github.com/biomejs/biome/commit/d2df495cd5424cfe5cdcd2f589d777479dc8d37f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueConsistentVSlotStyle`](https://biomejs.dev/linter/rules/use-vue-consistent-v-slot-style/), which enforces one style for Vue slots: `#name`, `v-slot:name`, or `v-slot` for the default slot. By default, it expects `v-slot` on a component and `#` on `<template>` elements.
+  
+  ```vue
+  <template>
+    <MyComponent>
+      <template v-slot:header>Title</template>
+    </MyComponent>
+  </template>
+  ```
+
+- [#12780](https://github.com/biomejs/biome/pull/12780) [`69467e0`](https://github.com/biomejs/biome/commit/69467e0e9c67e97c8806f5ca417e66d149682557) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueDefaultExport`](https://biomejs.dev/linter/rules/use-vue-default-export/), which reports a `<script>` block of a Vue component that has no default export, when the file has no `<script setup>` block.
+  
+  ```vue
+  <script>
+  const foo = "foo";
+  </script>
+  ```
+
+- [#12655](https://github.com/biomejs/biome/pull/12655) [`8a576b4`](https://github.com/biomejs/biome/commit/8a576b49b633c69d5bdcf616e0647f5db5123f84) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueDefaultProp`](https://biomejs.dev/linter/rules/use-vue-default-prop/), which reports optional props of Vue components that have no default value. Props that only accept `Boolean` are not reported.
+  
+  For example, the following component doesn't say what `size` is when a parent component leaves it out:
+  
+  ```vue
+  <script setup>
+  defineProps({
+    size: Number,
+  });
+  </script>
+  ```
+
+- [#12676](https://github.com/biomejs/biome/pull/12676) [`530000a`](https://github.com/biomejs/biome/commit/530000adb37b76145aaede97e609cc37ed7a0549) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueEmitValidator`](https://biomejs.dev/linter/rules/use-vue-emit-validator/), which requires a validator function for each event declared in the `emits` option or in `defineEmits()`.
+  
+  ```vue
+  <script setup>
+  // Reported: the event "change" has no validator function.
+  defineEmits(["change"]);
+  </script>
+  ```
+
+- [#12605](https://github.com/biomejs/biome/pull/12605) [`093c7ca`](https://github.com/biomejs/biome/commit/093c7ca849828ceb3011a72e4f1dcdce6bf3f769) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueEmitsValidatorReturn`](https://biomejs.dev/linter/rules/use-vue-emits-validator-return/), which reports Vue event validators that never return a true value. Vue prints a warning in development mode each time such an event is emitted.
+  
+  ```vue
+  <script setup>
+  defineEmits({
+    submit(payload) {
+      payload.email.includes("@");
+    },
+  });
+  </script>
+  ```
+
+- [#12668](https://github.com/biomejs/biome/pull/12668) [`1690307`](https://github.com/biomejs/biome/commit/1690307ef07f2886ba2874c2c860c536b2e28e82) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueMacroVariableName`](https://biomejs.dev/linter/rules/use-vue-macro-variable-name/), which requires specific variable names for the results of `defineProps()`, `defineEmits()`, `defineSlots()`, `useSlots()` and `useAttrs()` in Vue `<script setup>` blocks. The names can be changed with the rule's options.
+  
+  ```vue
+  <script setup>
+  const propsDefined = defineProps({ msg: String }); // reported, should be `props`
+  </script>
+  ```
+
+- [#12773](https://github.com/biomejs/biome/pull/12773) [`8f28e3f`](https://github.com/biomejs/biome/commit/8f28e3f8aceb4af7004813ec330e8fa284ad56a6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueOneComponentPerFile`](https://biomejs.dev/linter/rules/use-vue-one-component-per-file/), which reports files that define more than one Vue component. The rule counts `<script setup>` blocks, `export default { ... }` in `.vue` files, and `defineComponent()` and `createApp()` calls that define a component in place with an options object or a setup function. It doesn't report the main component of a `.vue` file.
+  
+  ```vue
+  <script setup>
+  import { defineComponent, h } from "vue";
+  
+  const Badge = defineComponent({
+    render: () => h("span", "New"),
+  });
+  </script>
+  ```
+
+- [#12571](https://github.com/biomejs/biome/pull/12571) [`a357b2f`](https://github.com/biomejs/biome/commit/a357b2fef2acc86bf0032c9530fed5f220b1f890) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVuePropTypeConstructor`](https://biomejs.dev/linter/rules/use-vue-prop-type-constructor/), which reports Vue prop types that aren't constructors, such as a type name written as a string.
+  
+  ```vue
+  <script>
+  export default {
+    props: {
+      size: 'Number', // reported, use `Number` instead
+    },
+  };
+  </script>
+  ```
+
+- [#12566](https://github.com/biomejs/biome/pull/12566) [`e69572b`](https://github.com/biomejs/biome/commit/e69572b6fd7130ebd1ae060590d8459495b71c71) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueRenderReturn`](https://biomejs.dev/linter/rules/use-vue-render-return/), which requires the `render` function of a Vue component to return a value on every path.
+  
+  The following example is invalid because the `render` function returns nothing when `this.visible` is `false`:
+  
+  ```vue
+  <script>
+  import { h } from "vue";
+  
+  export default {
+    render() {
+      if (this.visible) {
+        return h("div", "hello");
+      }
+    },
+  };
+  </script>
+  ```
+
+- [#12619](https://github.com/biomejs/biome/pull/12619) [`3703a36`](https://github.com/biomejs/biome/commit/3703a3673c38795523dab25856f1ef2fb3b75e80) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueSeparateStaticClass`](https://biomejs.dev/linter/rules/use-vue-separate-static-class/), which reports class names in a Vue `:class` binding that always apply, such as `header` in `<div :class="['header', theme]">`. These classes belong in the plain `class` attribute.
+
+- [#12677](https://github.com/biomejs/biome/pull/12677) [`f6b7f15`](https://github.com/biomejs/biome/commit/f6b7f15f86e9832e83a07cce4555139484ce910f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueSingleEventPayload`](https://biomejs.dev/linter/rules/use-vue-single-event-payload/), which reports Vue component events that are emitted or declared with more than one value. A listener written inline in a template, such as `@change="onChange($event)"`, only receives the first value.
+  
+  ```vue
+  <script setup>
+  const emit = defineEmits(["change"]);
+  emit("change", value, extra);
+  </script>
+  ```
+
+- [#12646](https://github.com/biomejs/biome/pull/12646) [`3d92356`](https://github.com/biomejs/biome/commit/3d9235693dff24df2ac25fd70cff00ab02b538d2) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueSlotNameCasing`](https://biomejs.dev/linter/rules/use-vue-slot-name-casing/), which enforces a consistent casing for the names of `<slot>` elements in Vue templates. Slot names must be in camelCase by default. The `casing` option can require kebab-case or a single lowercase word instead.
+  
+  ```vue
+  <template>
+    <slot name="foo-bar" />
+  </template>
+  ```
+
+- [#12572](https://github.com/biomejs/biome/pull/12572) [`cb16268`](https://github.com/biomejs/biome/commit/cb16268813469cc3443833aacfe9271e78589589) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueSlotsAsFunctions`](https://biomejs.dev/linter/rules/use-vue-slots-as-functions/), which reports slots in `this.$slots` that are used as their content instead of being called. In Vue 3, each slot is a function that returns its content.
+  
+  ```js
+  export default {
+    render() {
+      return this.$slots.default.filter(isVisible); // reported
+    },
+  };
+  ```
+
+- [#12659](https://github.com/biomejs/biome/pull/12659) [`e7691f7`](https://github.com/biomejs/biome/commit/e7691f70def50a26cd47cd8d23a26d3b1efdd3b6) Thanks [@Object,](https://github.com/Object,)! - Added the new nursery rule [`useVueTypedObjectProps`](https://biomejs.dev/linter/rules/use-vue-typed-object-props/), which reports Vue props declared with `Object` or `Array` without a TypeScript type in TypeScript files and Vue files with `<script lang="ts">`.
+  
+  ```vue
+  <script setup lang="ts">
+  defineProps({
+   // reported
+    items: Array as PropType<string[]>,
+  });
+  </script>
+  ```
+
+- [#12574](https://github.com/biomejs/biome/pull/12574) [`bb8ca38`](https://github.com/biomejs/biome/commit/bb8ca38c284a3a491c110e02d1f90f767826ca32) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidAttributeName`](https://biomejs.dev/linter/rules/use-vue-valid-attribute-name/), which reports invalid attribute names in Vue templates, including names bound with `v-bind`. Attributes on components aren't checked.
+  
+  ```vue
+  <template>
+    <p 0abc :-def="value"></p>
+  </template>
+  ```
+
+- [#12582](https://github.com/biomejs/biome/pull/12582) [`f6ac8eb`](https://github.com/biomejs/biome/commit/f6ac8ebf370df78630beea575e190581a87cacb8) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidDefaultProp`](https://biomejs.dev/linter/rules/use-vue-valid-default-prop/), which requires the default value of a Vue prop to match the type of the prop. Default objects and arrays must also be returned from a function, so that each component instance gets its own copy.
+  
+  ```vue
+  <script>
+  export default {
+    props: {
+      count: { type: Number, default: "zero" }, // reported
+      items: { type: Array, default: [] }, // reported
+    },
+  };
+  </script>
+  ```
+
+- [#12613](https://github.com/biomejs/biome/pull/12613) [`071324d`](https://github.com/biomejs/biome/commit/071324d0e3d836fb17a871c1a8d12f4073f77117) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidDefineOptions`](https://biomejs.dev/linter/rules/use-vue-valid-define-options/), which reports invalid calls to Vue's `defineOptions()` macro in `<script setup>`. It reports a call that is repeated, that has no options or has type arguments, that declares `props`, `emits`, `expose`, or `slots`, or that uses variables declared in `<script setup>`.
+  
+  ```vue
+  <script setup>
+  const options = { name: "Foo" };
+  defineOptions(options);
+  </script>
+  ```
+
+- [#12557](https://github.com/biomejs/biome/pull/12557) [`f1eb303`](https://github.com/biomejs/biome/commit/f1eb30335182a413b85e7463aabfe56fd16f2f3d) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueValidNextTick`](https://biomejs.dev/linter/rules/use-vue-valid-next-tick/), which reports Vue `nextTick` calls that don't wait for Vue to update the page. The rule is recommended and part of the Vue domain.
+  
+  ```js
+  import { nextTick } from "vue";
+  
+  nextTick(); // reported: the Promise is ignored
+  nextTick.then(callback); // reported: `nextTick` isn't called
+  ```
+
+- [#12674](https://github.com/biomejs/biome/pull/12674) [`361c9f2`](https://github.com/biomejs/biome/commit/361c9f259b3f91565adc93f01e310d61a0ab615e) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12672](https://github.com/biomejs/biome/issues/12672): Astro and Svelte formatting now preserves comments and whitespace inside preformatted elements such as `<pre>` and `<textarea>`.
+  
+  ```diff
+  -<pre><code>Hello</code></pre>
+  +<pre>
+  +  <!-- hello -->
+  +  <code>Hello</code>
+  +</pre>
+  ```
+
+- [#12746](https://github.com/biomejs/biome/pull/12746) [`2ebd7b6`](https://github.com/biomejs/biome/commit/2ebd7b6e70159e1f91c09f965a229321e0a8c56d) Thanks [@ematipico](https://github.com/ematipico)! - Improved [#2730](https://github.com/biomejs/biome/issues/2730): Biome now reports the active analyzer rule and source range when a rule panics, and suggests disabling the rule as a workaround.
+
+- [#12758](https://github.com/biomejs/biome/pull/12758) [`1df6d85`](https://github.com/biomejs/biome/commit/1df6d855ef2bcc97107a83ec3cca43e10b72a178) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12739](https://github.com/biomejs/biome/issues/12739), [#12741](https://github.com/biomejs/biome/issues/12741), and [#12742](https://github.com/biomejs/biome/issues/12742): the Markdown formatter now adds a blank line between a top-level paragraph and a header, fenced code block, list, or blockquote that directly follows it, matching Prettier.
+  
+  ```diff
+   Some text:
+  +
+   - bullet 1
+   - bullet 2
+  ```
+
+- [#12806](https://github.com/biomejs/biome/pull/12806) [`03261de`](https://github.com/biomejs/biome/commit/03261decbca0380a9fc334c890732030b1a2308d) Thanks [@Jayllyz](https://github.com/Jayllyz)! - Added the nursery rule [`useTanstackQueryInfiniteQueryPropertyOrder`](https://biomejs.dev/linter/rules/use-tanstack-query-infinite-query-property-order/), which enforces the order `queryFn`, `getPreviousPageParam`, `getNextPageParam` in the options of TanStack Query infinite queries. TanStack Query infers types from this order.
+  
+  ```js
+  import { useInfiniteQuery } from "@tanstack/react-query";
+  
+  useInfiniteQuery({
+    getNextPageParam: (lastPage) => lastPage.nextId,
+    queryFn: ({ pageParam }) => fetchProjects(pageParam),
+  });
+  ```
+
+- [#12762](https://github.com/biomejs/biome/pull/12762) [`69187a9`](https://github.com/biomejs/biome/commit/69187a9f5276f9bdc9b0087d898e4e3b544eafbb) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12738](https://github.com/biomejs/biome/issues/12738): the Markdown formatter now collapses consecutive blank lines between blocks into a single blank line.
+  
+  ```diff
+   Some paragraph.
+  
+  -
+  -
+   ## Next section
+  ```
+
+- [#12708](https://github.com/biomejs/biome/pull/12708) [`e87ec37`](https://github.com/biomejs/biome/commit/e87ec37e9c1737f44b6e2bcb6f7bf9fbc08e92c2) Thanks [@nhedger](https://github.com/nhedger)! - Fixed `.editorconfig` section globs that skipped the character following a bracket expression. For example, `[{[ab],c}.json]` now matches `a.json`, `b.json`, and `c.json`.
+
+- [#11623](https://github.com/biomejs/biome/pull/11623) [`37440f9`](https://github.com/biomejs/biome/commit/37440f93d22f2b7a9f41a0b6b55679efff0e457d) Thanks [@Bsibz](https://github.com/Bsibz)! - Fixed [#11548](https://github.com/biomejs/biome/issues/11548): The `typeMember` selector of [`useNamingConvention`](https://biomejs.dev/linter/rules/use-naming-convention) no longer applies to TypeScript type parameters.
+
+- [#12106](https://github.com/biomejs/biome/pull/12106) [`ff1d8b8`](https://github.com/biomejs/biome/commit/ff1d8b805d4ac09a78dbf306c5e972f055a3ee75) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noExcessiveNestedBlocks`](https://biomejs.dev/linter/rules/no-excessive-nested-blocks/), which reports blocks nested deeper than the configured maximum (4 by default). It checks `if`, `switch`, `try`, and loop statements in JavaScript, and nested rules and at-rules in CSS.
+
+- [#12747](https://github.com/biomejs/biome/pull/12747) [`397b0eb`](https://github.com/biomejs/biome/commit/397b0eb28ca9d5a5eadc552d0a81b45540611d79) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#8094](https://github.com/biomejs/biome/issues/8094): Biome's language server now skips unchanged dynamic capability registrations, preventing duplicate watched-file notifications in affected editors.
+
+- [#12708](https://github.com/biomejs/biome/pull/12708) [`e87ec37`](https://github.com/biomejs/biome/commit/e87ec37e9c1737f44b6e2bcb6f7bf9fbc08e92c2) Thanks [@nhedger](https://github.com/nhedger)! - Fixed [#12683](https://github.com/biomejs/biome/issues/12683): `.editorconfig` section globs with nested braces, such as `[{*.{js,json},biome.jsonc}]`, are now supported instead of being ignored.
+
+- [#12910](https://github.com/biomejs/biome/pull/12910) [`6f8313d`](https://github.com/biomejs/biome/commit/6f8313d5da4776544cdefa07f409125100d31c11) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a slowdown in `biome lint`, `biome check` and `biome format` that grew with the number of files: looking up an open file took longer after every file Biome had already processed. Large projects are processed faster again.
+
+- [#12787](https://github.com/biomejs/biome/pull/12787) [`53c3a49`](https://github.com/biomejs/biome/commit/53c3a4979c0ad3f530de0fb23f7a00a1d2125bfc) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the GritQL formatter treating a single line break between list items as a blank line. Formatting a broken list no longer adds blank lines between its items, and blank lines from the source are still kept.
+  
+  ```diff
+    $x <: [
+  -   `1`,
+  -
+  -   `2`,
+  +   `1`, `2`,
+  
+      `3`
+    ]
+  ```
+
+- [#12864](https://github.com/biomejs/biome/pull/12864) [`c2c2590`](https://github.com/biomejs/biome/commit/c2c259089211ad0628105779650ee366f7994958) Thanks [@nhedger](https://github.com/nhedger)! - Fixed [#12862](https://github.com/biomejs/biome/issues/12862): Biome now applies the options under the top-level `grit` configuration key. Previously, options such as `grit.formatter.lineWidth` and `grit.formatter.enabled` were ignored, and Grit files were formatted with the global `formatter` settings.
+
+- [#12543](https://github.com/biomejs/biome/pull/12543) [`0ec0a72`](https://github.com/biomejs/biome/commit/0ec0a72238832324009db81722cb1d80fb164ad0) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noVueUndeclaredDirectives`](https://biomejs.dev/linter/rules/no-vue-undeclared-directives/) not reporting undeclared custom directives in components that export their options with `export { options as default }`.
+  
+  ```vue
+  <script>
+  const options = {};
+  export { options as default };
+  </script>
+  
+  <template>
+    <div v-highlight></div>
+  </template>
+  ```
+
+- [#12745](https://github.com/biomejs/biome/pull/12745) [`86be8b8`](https://github.com/biomejs/biome/commit/86be8b84db6218cb3d89c0cfabc4f97388d9beb5) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter removing the parentheses that end an optional chain when a non-null assertion, type arguments or more parentheses follow them. The output either short-circuited the rest of the chain, as in `a?.b!.c` for `(a?.b)!.c`, or didn't parse, as with `new a?.b!()`, a template tag or an assignment target.
+  
+  ```diff
+  - a?.b!.c;
+  + (a?.b)!.c;
+  - new a?.b!();
+  + new (a?.b)!();
+  - a?.b`template`;
+  + (a?.b)`template`;
+  ```
+
+- [#12821](https://github.com/biomejs/biome/pull/12821) [`44626ba`](https://github.com/biomejs/biome/commit/44626baf6ae2eb75d4fd5ab47a055ab6df2dad5a) Thanks [@Suto-Michimasa](https://github.com/Suto-Michimasa)! - Fixed [#12820](https://github.com/biomejs/biome/issues/12820): [`usePlaywrightValidDescribeCallback`](https://biomejs.dev/linter/rules/use-playwright-valid-describe-callback/) no longer reports an anonymous `test.describe(callback)` as a missing callback.
+  
+  ```js
+  test.describe(() => {
+    test.use({ colorScheme: "dark" });
+  });
+  ```
+
+- [#12819](https://github.com/biomejs/biome/pull/12819) [`b620cbc`](https://github.com/biomejs/biome/commit/b620cbceed195542cb3c051f265e1f9e043a3749) Thanks [@Suto-Michimasa](https://github.com/Suto-Michimasa)! - Fixed [#12766](https://github.com/biomejs/biome/issues/12766): [`usePlaywrightValidDescribeCallback`](https://biomejs.dev/linter/rules/use-playwright-valid-describe-callback/) no longer reports `test.describe(title, details, callback)`. The rule now validates the last argument as the callback, as the original ESLint rule does.
+  
+  ```js
+  test.describe("suite", { tag: "@smoke" }, () => {});
+  ```
+
+- [#12898](https://github.com/biomejs/biome/pull/12898) [`291f034`](https://github.com/biomejs/biome/commit/291f03479144607ca337605711c995af9d652498) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12882](https://github.com/biomejs/biome/issues/12882): the Tailwind class parser no longer reports a parse error for unknown utilities with a dashed name and an arbitrary value or a CSS variable, such as `foo-bar-[1px]` or `foo-bar-(--my-var)`. [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) sorts these classes first, like other unknown classes.
+
+- [#12639](https://github.com/biomejs/biome/pull/12639) [`bd19436`](https://github.com/biomejs/biome/commit/bd19436c94ae8bae276610c9e75bdfc9d2af4b7b) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12623](https://github.com/biomejs/biome/issues/12623): the safe fix of [`useConsistentTestIt`](https://biomejs.dev/linter/rules/use-consistent-test-it/) no longer leaves an unused import when applied to every call in a file. When all calls to an imported test function are renamed, the import is now replaced with an alias, such as `test as it`, instead of keeping the original specifier. When the original specifier is kept, the alias is now added as `test, test as it` instead of `test , test as it`.
+
+- [#12870](https://github.com/biomejs/biome/pull/12870) [`378798f`](https://github.com/biomejs/biome/commit/378798f2a26a2ad66b879669df06b2c5718b7615) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of grit plugins that use regexes.
+
+- [#12769](https://github.com/biomejs/biome/pull/12769) [`6d23980`](https://github.com/biomejs/biome/commit/6d239806a8c851dc1f309f0d283e7cd418c274fe) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12757](https://github.com/biomejs/biome/issues/12757): the Markdown formatter no longer turns an indented paragraph line that starts with `-`, `1.`, `#`, or `>` into a list, heading, or blockquote. Such a line now joins the previous line, matching Prettier.
+  
+  ```diff
+  -- Item
+  -      - Nested item
+  +- Item - Nested item
+     continuation line
+  ```
+
+- [#12737](https://github.com/biomejs/biome/pull/12737) [`162ed76`](https://github.com/biomejs/biome/commit/162ed76924abe28d4620a627ce54965e9845bd73) Thanks [@xgbtxy](https://github.com/xgbtxy)! - Fixed [#12726](https://github.com/biomejs/biome/issues/12726): [`useMathMinMax`](https://biomejs.dev/linter/rules/use-math-min-max/) now recognizes directly listed nonnumeric elements in array reductions, such as `["foo", "bar"].reduce((a, b) => a > b ? a : b)`. This also covers Date values and local constant arrays used only by reductions, including parentheses and TypeScript assertions. Spread elements and other unclassified inputs retain their existing behavior.
+
+- [#12782](https://github.com/biomejs/biome/pull/12782) [`44d6768`](https://github.com/biomejs/biome/commit/44d6768a2a195a06a7b092cd57916175744a4d8b) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noInvalidRemoveEventListener`](https://biomejs.dev/linter/rules/no-invalid-remove-event-listener/), which reports calls to `removeEventListener()` that pass an inline function or the result of `.bind()`. These create a new function, so the listener that was added is never removed.
+  
+  ```js
+  window.removeEventListener("click", listener.bind(window));
+  ```
+
+- [#12858](https://github.com/biomejs/biome/pull/12858) [`b312e95`](https://github.com/biomejs/biome/commit/b312e95f21a887fccd5fd50926ad172a00726d32) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12851](https://github.com/biomejs/biome/issues/12851): a plugin that throws or fails to run now reports an error diagnostic instead of an info diagnostic, so `biome lint` and `biome check` exit with a non-zero code.
+
+- [#12813](https://github.com/biomejs/biome/pull/12813) [`a55d360`](https://github.com/biomejs/biome/commit/a55d360354cd727080aa45eb51dc28016f6777cc) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of JavaScript plugins that read `node.kind` or `token.kind`.
+
+- [#12913](https://github.com/biomejs/biome/pull/12913) [`4ada6fc`](https://github.com/biomejs/biome/commit/4ada6fc89522bc60fcfb1b29b671977d98e9da97) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12909](https://github.com/biomejs/biome/issues/12909): Biome no longer crashes with an access violation when formatting, linting or checking files on Windows ARM64.
+
+- [#12443](https://github.com/biomejs/biome/pull/12443) [`cccbc03`](https://github.com/biomejs/biome/commit/cccbc0360f99f37613391f7907741c6dfcc4a3a6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the code fixes of [`noMisusedPromises`](https://biomejs.dev/linter/rules/no-misused-promises/), [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/), and [`noVueDataObjectDeclaration`](https://biomejs.dev/linter/rules/no-vue-data-object-declaration/) duplicating comments attached to the wrapped expression. For example, the `noFloatingPromises` fix for an array of promises preceded by a comment no longer copies that comment into `Promise.all(...)`.
+
+- [#12769](https://github.com/biomejs/biome/pull/12769) [`6d23980`](https://github.com/biomejs/biome/commit/6d239806a8c851dc1f309f0d283e7cd418c274fe) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12768](https://github.com/biomejs/biome/issues/12768): the Markdown formatter no longer splits a blockquote in two when an empty `>` line separates its list items.
+  
+  ```diff
+   > - one
+   > - two
+  -
+  +>
+   > - three
+  ```
+
+- [#12769](https://github.com/biomejs/biome/pull/12769) [`6d23980`](https://github.com/biomejs/biome/commit/6d239806a8c851dc1f309f0d283e7cd418c274fe) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12767](https://github.com/biomejs/biome/issues/12767): the Markdown formatter no longer moves a list item out of a blockquote when the item follows a nested list item. The formatter also keeps the `>` of a line that directly follows a list inside a blockquote and starts a nested blockquote, a heading, or a different list.
+  
+  ```diff
+   > - one
+   >   - nested
+  -  - two
+  +> - two
+  ```
+
+- [#12769](https://github.com/biomejs/biome/pull/12769) [`6d23980`](https://github.com/biomejs/biome/commit/6d239806a8c851dc1f309f0d283e7cd418c274fe) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12703](https://github.com/biomejs/biome/issues/12703): the Markdown formatter no longer indents the empty `>` line between a list and a paragraph in a blockquote. Formatting again no longer moves the paragraph out of the quote.
+  
+  ```diff
+   > - item one
+   >   continued.
+  -  >
+  +>
+   > Paragraph line one
+   > line two.
+  ```
+
+- [#12465](https://github.com/biomejs/biome/pull/12465) [`5127af1`](https://github.com/biomejs/biome/commit/5127af14387870e242ac3e5070bee4796c07783c) Thanks [@Th3S4mur41](https://github.com/Th3S4mur41)! - Expanded [`useLogicalProperties`](https://biomejs.dev/linter/rules/use-logical-properties) to report multi-value physical shorthands and logical longhand pairs that can be combined. Dynamic shorthands such as `padding: var(--spacing) 2px` are also reported without an automatic fix because the variable may supply multiple values.
+  
+  ---
+
+- [#12860](https://github.com/biomejs/biome/pull/12860) [`31f1820`](https://github.com/biomejs/biome/commit/31f1820c01f3f27c70a5b2f985665867222713b5) Thanks [@vibbix](https://github.com/vibbix)! - Fixed the SCSS formatter joining comma-separated multi-value declarations onto one line. SCSS now prints them one value per line, as the CSS formatter and Prettier do.
+  
+  ```diff
+   .a {
+  -	transition: opacity 1s, color 2s;
+  +	transition:
+  +		opacity 1s,
+  +		color 2s;
+   }
+  ```
+
+- [#12868](https://github.com/biomejs/biome/pull/12868) [`ac70a85`](https://github.com/biomejs/biome/commit/ac70a85ff9bb3f597010c687f94cf115ba52769a) Thanks [@dyc3](https://github.com/dyc3)! - Added `node.descendants(kinds)` and `node.walk(kinds, enter, exit)` to JavaScript plugins. They find the nodes inside a node whose kind is in a set created with `nodeKinds()`, and are much faster than visiting every node with `node.children()`.
+  
+  ```js
+  const CALLS = nodeKinds("JS_CALL_EXPRESSION");
+  
+  for (const call of root.descendants(CALLS)) {
+    registerDiagnostic(call, "information", "Found a call.");
+  }
+  ```
+
+- [#12786](https://github.com/biomejs/biome/pull/12786) [`126c172`](https://github.com/biomejs/biome/commit/126c172049c69167d70977f1b6de8b1c7fb47de7) Thanks [@dyc3](https://github.com/dyc3)! - Added the `allowBlackAndWhite` option to [`noTailwindRawColors`](https://biomejs.dev/linter/rules/no-tailwind-raw-colors/). It defaults to `true`. When set to `false`, the rule also reports classes that use `black` or `white`, such as `bg-white` and `text-black/50`, and suggests similar colors from your theme when `tailwind.stylesheet` is set.
+  
+  ```json
+  { "options": { "allowBlackAndWhite": false } }
+  ```
+
+- [#12754](https://github.com/biomejs/biome/pull/12754) [`a00eb5a`](https://github.com/biomejs/biome/commit/a00eb5a2227eebd9b6b0ce0f847a9398eea62567) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12724](https://github.com/biomejs/biome/issues/12724): when `proseWrap` is `"always"` or `"never"`, the Markdown formatter now wraps the text inside emphasis, strong emphasis, and strikethrough like the surrounding prose, instead of keeping their source line breaks and forcing line breaks around them. Text inside block quotes keeps its current formatting. With a `lineWidth` of 50:
+  
+  ```diff
+  - Some words before the strong text,
+  - **stop and tell
+  - them**
+  - after the strong text.
+  + Some words before the strong text, **stop and tell
+  + them** after the strong text.
+  ```
+
+- [#12708](https://github.com/biomejs/biome/pull/12708) [`e87ec37`](https://github.com/biomejs/biome/commit/e87ec37e9c1737f44b6e2bcb6f7bf9fbc08e92c2) Thanks [@nhedger](https://github.com/nhedger)! - Fixed `.editorconfig` section globs with unbalanced braces. As in the EditorConfig reference implementation, all braces in such a glob are now matched literally, so `[{a,b}}.json]` only matches a file named `{a,b}}.json`.
+
+## 2.6.4
+
+### Patch Changes
+
+- [#12261](https://github.com/biomejs/biome/pull/12261) [`19fbfb2`](https://github.com/biomejs/biome/commit/19fbfb2311b5dc4bf1b6ee8dd5b258d9699436a5) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noConsoleSpaces`](https://biomejs.dev/linter/rules/no-console-spaces/), which reports a leading or trailing space in a `console.log()`, `console.debug()`, `console.info()`, `console.warn()`, or `console.error()` argument that sits next to another argument. These methods already put a space between arguments, so such a space prints twice.
+  
+  ```js
+  console.log("abc ", "def");
+  ```
+
+- [#12469](https://github.com/biomejs/biome/pull/12469) [`cd716d3`](https://github.com/biomejs/biome/commit/cd716d38575ce603d8cddbabec97b3d52463858b) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noMagicArrayFlatDepth`](https://biomejs.dev/linter/rules/no-magic-array-flat-depth/), which reports number literals other than `1` passed as the depth of `Array.prototype.flat()` unless a comment inside the parentheses explains them.
+  
+  ```js
+  const items = array.flat(2);
+  ```
+
+- [#12470](https://github.com/biomejs/biome/pull/12470) [`92c9e81`](https://github.com/biomejs/biome/commit/92c9e81bd7c767b4b3e583a312f75c0f364298dd) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noNull`](https://biomejs.dev/linter/rules/no-null/), which reports uses of the `null` literal and suggests `undefined` instead. Strict comparisons such as `foo === null` are allowed.
+  
+  ```js
+  let foo = null;
+  ```
+
+- [#12483](https://github.com/biomejs/biome/pull/12483) [`9bd3527`](https://github.com/biomejs/biome/commit/9bd35277c99fffa6b252a594a2a74e553e977b3b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noReturnArrayPush`](https://biomejs.dev/linter/rules/no-return-array-push/), which reports code that uses the return value of `push()` or `unshift()`. These methods return the new length of the array, not the added item or the array.
+  
+  ```js
+  function add(item) {
+    return items.push(item);
+  }
+  ```
+
+- [#12477](https://github.com/biomejs/biome/pull/12477) [`a384892`](https://github.com/biomejs/biome/commit/a384892c6b9f882b9c1751bf725cb84d9c8738b6) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUnreadableIife`](https://biomejs.dev/linter/rules/no-unreadable-iife/), which reports arrow functions that are called right where they are defined and whose body is wrapped in parentheses.
+  
+  ```js
+  const foo = (bar => (bar ? bar.baz : baz))(getBar());
+  ```
+
+- [#12447](https://github.com/biomejs/biome/pull/12447) [`0a963e4`](https://github.com/biomejs/biome/commit/0a963e4a30cfb550e0994bd925d16391e725bf4f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessRecursion`](https://biomejs.dev/linter/rules/no-useless-recursion/), which reports functions that return a call to themselves when a loop can do the same work. Too many nested calls can crash the program with a stack overflow error.
+  
+  ```js
+  function findRoot(node) {
+      if (node.parent) {
+          return findRoot(node.parent);
+      }
+      return node;
+  }
+  ```
+
+- [#12554](https://github.com/biomejs/biome/pull/12554) [`2eddda9`](https://github.com/biomejs/biome/commit/2eddda9046fc36aa5ef455d8fd57b2900b7dc319) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueComputedPropertiesInData`](https://biomejs.dev/linter/rules/no-vue-computed-properties-in-data/), which reports computed properties used inside the `data` function of a Vue component. Vue runs `data` before it sets up computed properties, so the value read there is `undefined`.
+  
+  ```vue
+  <script>
+  export default {
+    data() {
+      return { total: this.doubled };
+    },
+    computed: {
+      doubled() {
+        return 2;
+      },
+    },
+  };
+  </script>
+  ```
+
+- [#12586](https://github.com/biomejs/biome/pull/12586) [`824df15`](https://github.com/biomejs/biome/commit/824df15e1e7c4bd433c3efaa999c4aa3e495c625) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedDeleteSet`](https://biomejs.dev/linter/rules/no-vue-deprecated-delete-set/), which reports calls to the `$set` and `$delete` functions, `Vue.set` and `Vue.delete`, and `set` and `del` imported from `vue`. Vue 3 removed these functions, so calling them throws an error.
+  
+  ```vue
+  <script>
+  export default {
+    mounted() {
+      this.$set(this.user, "name", "Alice");
+    },
+  };
+  </script>
+  ```
+
+- [#12648](https://github.com/biomejs/biome/pull/12648) [`6fc1a51`](https://github.com/biomejs/biome/commit/6fc1a51e9e9493c6519892e10478d2e1fdf226db) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedRouterLinkTagProp`](https://biomejs.dev/linter/rules/no-vue-deprecated-router-link-tag-prop/), which disallows the `tag` prop on `RouterLink`. Vue Router 4 ignores this prop, so the link still renders as an `<a>` element.
+  
+  ```vue
+  <template>
+    <RouterLink tag="li" to="/">Home</RouterLink>
+  </template>
+  ```
+
+- [#12631](https://github.com/biomejs/biome/pull/12631) [`de1188f`](https://github.com/biomejs/biome/commit/de1188fce7bd6205361225ae53c6dc32d16f3600) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueDeprecatedScopeAttribute`](https://biomejs.dev/linter/rules/no-vue-deprecated-scope-attribute/), which reports the `scope` attribute on `<template>` elements in Vue files. Vue no longer supports this attribute, so use `v-slot` to receive slot props instead.
+  
+  ```vue
+  <template>
+    <ListComponent>
+      <template scope="props">{{ props.title }}</template>
+    </ListComponent>
+  </template>
+  ```
+
+- [#12562](https://github.com/biomejs/biome/pull/12562) [`5d7553b`](https://github.com/biomejs/biome/commit/5d7553b94a472c8f4e9739b35efd15eb56eff7dd) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueMultipleSlotArgs`](https://biomejs.dev/linter/rules/no-vue-multiple-slot-args/), which disallows passing more than one argument to a Vue slot from a render function. Slot content written in a template receives only the first argument.
+  
+  ```vue
+  <script>
+  export default {
+    render() {
+      return this.$slots.default(item, index); // reported
+    },
+  };
+  </script>
+  ```
+
+- [#12513](https://github.com/biomejs/biome/pull/12513) [`2e520d8`](https://github.com/biomejs/biome/commit/2e520d81799678deedd2de0ef0f9be1c071415c3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueMutatingProps`](https://biomejs.dev/linter/rules/no-vue-mutating-props/), which reports code that changes the props of a Vue component, in the script or in the template. Props belong to the parent component, so the child should emit an event or copy the value instead.
+  
+  ```vue
+  <script setup>
+  const props = defineProps({ items: Array });
+  
+  props.items.push("new item");
+  </script>
+  ```
+
+- [#12567](https://github.com/biomejs/biome/pull/12567) [`144b786`](https://github.com/biomejs/biome/commit/144b7865bc9981258929e742785d75946b6bc077) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueSideEffectsInComputed`](https://biomejs.dev/linter/rules/no-vue-side-effects-in-computed/), which reports Vue computed properties that change state. Vue decides when to run a computed property, so changes made inside one happen at unpredictable times.
+  
+  ```vue
+  <script setup>
+  import { computed, ref } from "vue";
+  
+  const items = ref([]);
+  // `reverse()` changes `items.value` in place.
+  const reversedItems = computed(() => items.value.reverse());
+  </script>
+  ```
+
+- [#12603](https://github.com/biomejs/biome/pull/12603) [`861b288`](https://github.com/biomejs/biome/commit/861b2888c4a8ab324f888cfc2d9b68a5cb41671c) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueUnusedRefs`](https://biomejs.dev/linter/rules/no-vue-unused-refs/), which reports template refs in Vue components that nothing reads through `$refs`, `useTemplateRef()`, or a variable of the same name in `<script setup>`. The rule needs `html.experimentalFullSupportEnabled` to be `true`.
+  
+  ```vue
+  <template>
+    <input ref="input" />
+  </template>
+  ```
+
+- [#12285](https://github.com/biomejs/biome/pull/12285) [`68770e0`](https://github.com/biomejs/biome/commit/68770e008365f0351d82c39cc6498293e4717110) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noYamlBooleanKeys`](https://biomejs.dev/linter/rules/no-yaml-boolean-keys/), which disallows boolean values as keys in YAML. For example, the following key is a boolean instead of text, so it is reported:
+  
+  ```yaml
+  true: enabled
+  ```
+
+- [#12338](https://github.com/biomejs/biome/pull/12338) [`f46411b`](https://github.com/biomejs/biome/commit/f46411b97772e24221dc1a8f406c8d07004f23e3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteEventDispatcherTypes`](https://biomejs.dev/linter/rules/use-svelte-event-dispatcher-types/), which reports `createEventDispatcher()` calls that don't declare the types of their events in Svelte components written in TypeScript.
+  
+  The rule accepts a call that declares its events:
+  
+  ```svelte
+  <script lang="ts">
+    import { createEventDispatcher } from "svelte";
+  
+    const dispatch = createEventDispatcher<{ save: string }>();
+  </script>
+  ```
+
+- [#12615](https://github.com/biomejs/biome/pull/12615) [`ade9845`](https://github.com/biomejs/biome/commit/ade9845477b4914fb07d47c64fe0cb1b29aec9d5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueDefineOptions`](https://biomejs.dev/linter/rules/use-vue-define-options/), which reports the default export of a plain `<script>` block in Vue components that also use `<script setup>`, and suggests setting those options with `defineOptions()` instead.
+  
+  ```vue
+  <script>
+  export default { name: "MyComponent" }; // reported
+  </script>
+  
+  <script setup>
+  const props = defineProps(["title"]);
+  </script>
+  ```
+
+- [#12514](https://github.com/biomejs/biome/pull/12514) [`e74b4dc`](https://github.com/biomejs/biome/commit/e74b4dc1cdf066076f67be9c9b437fa1ce0a1e07) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueDefinePropsDestructuring`](https://biomejs.dev/linter/rules/use-vue-define-props-destructuring/), which requires destructuring the props returned by `defineProps()` in Vue `<script setup>` blocks. It also reports `withDefaults()`, because destructured props can set their default values directly.
+  
+  ```vue
+  <script setup lang="ts">
+  const props = defineProps<{ foo?: string }>();
+  </script>
+  ```
+
+- [#12559](https://github.com/biomejs/biome/pull/12559) [`94985ba`](https://github.com/biomejs/biome/commit/94985ba66b7cfbab5b8e66fe8b925ea7de074fd3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueTemplateRef`](https://biomejs.dev/linter/rules/use-vue-template-ref/), which requires `useTemplateRef()` instead of `ref()` or `shallowRef()` to access elements of the template in `<script setup>`.
+  
+  ```vue
+  <template>
+    <input ref="input" />
+  </template>
+  
+  <script setup>
+  import { ref } from "vue";
+  
+  const input = ref(); // reported
+  </script>
+  ```
+
+- [#12512](https://github.com/biomejs/biome/pull/12512) [`6be5078`](https://github.com/biomejs/biome/commit/6be5078e64484b64eae77510742dfd8cb2fe95ae) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueTypedProps`](https://biomejs.dev/linter/rules/use-vue-typed-props/), which reports Vue props declared without a type, in the `props` option, `defineProps()`, or `defineModel()`. Without a type, Vue accepts any value for the prop and can't warn when a component receives the wrong kind of value.
+  
+  ```vue
+  <script setup>
+  defineProps(["title"]);
+  </script>
+  ```
+
+- [#12653](https://github.com/biomejs/biome/pull/12653) [`f307633`](https://github.com/biomejs/biome/commit/f30763352aff8b5a4f5269ffd3c1c026192da22e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueVModel`](https://biomejs.dev/linter/rules/use-vue-v-model/), which reports a prop binding on a Vue component paired with an `update:` listener that only writes the new value back, and suggests `v-model` instead.
+  
+  ```vue
+  <template>
+    <MyComponent :title="title" @update:title="title = $event" />
+  </template>
+  ```
+
+- [#12591](https://github.com/biomejs/biome/pull/12591) [`a810209`](https://github.com/biomejs/biome/commit/a810209d4f09e9c07b8ec73ef05480ad0e17c1eb) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidDefineEmits`](https://biomejs.dev/linter/rules/use-vue-valid-define-emits/), which enforces valid usage of Vue's `defineEmits` macro in `<script setup>`.
+  
+  For example, the following code is now reported, because `defineEmits` declares its events with both a type and an argument:
+  
+  ```vue
+  <script setup lang="ts">
+  const emit = defineEmits<(e: "notify") => void>(["submit"]);
+  </script>
+  ```
+
+- [#12614](https://github.com/biomejs/biome/pull/12614) [`9308110`](https://github.com/biomejs/biome/commit/9308110c3c5c7c84675f1f4bf419c3dd65031254) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidDefineProps`](https://biomejs.dev/linter/rules/use-vue-valid-define-props/), which reports `defineProps()` calls that Vue can't compile or that declare props incorrectly. For example, it reports a component that calls `defineProps()` twice, or whose `defineProps()` argument uses a variable declared in `<script setup>`:
+  
+  ```vue
+  <script setup>
+  const definition = { msg: String };
+  defineProps(definition);
+  </script>
+  ```
+
+- [#12570](https://github.com/biomejs/biome/pull/12570) [`222a230`](https://github.com/biomejs/biome/commit/222a230c6026a9a741dddbe35a10dd1507d3e978) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidVIs`](https://biomejs.dev/linter/rules/use-vue-valid-v-is/), which reports `v-is` directives that have an argument or modifiers, have no value, or are used on a component instead of a native HTML element.
+  
+  For example, the following `v-is` directive has no value:
+  
+  ```vue
+  <template>
+    <tr v-is></tr>
+  </template>
+  ```
+
+- [#12521](https://github.com/biomejs/biome/pull/12521) [`4010bb7`](https://github.com/biomejs/biome/commit/4010bb76235ef66297c1cc4ebc97df40653f5e89) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidVMemo`](https://biomejs.dev/linter/rules/use-vue-valid-v-memo/), which reports invalid `v-memo` directives in Vue templates. A `v-memo` directive must have an array value, can't have an argument or modifiers, and doesn't work inside an element with `v-for`.
+  
+  For example, the following value is an object instead of an array:
+  
+  ```vue
+  <template>
+    <div v-memo="{ id }"></div>
+  </template>
+  ```
+
+- [#12597](https://github.com/biomejs/biome/pull/12597) [`aff42a7`](https://github.com/biomejs/biome/commit/aff42a73b0f03fc477d86208d44aff71df62acc4) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidVModel`](https://biomejs.dev/linter/rules/use-vue-valid-v-model/), which reports `v-model` directives that Vue can't use: on unsupported elements or file inputs, with an argument or unknown modifier on a native element, without a value, or with a value that can't be assigned to.
+  
+  For example, the following `v-model` directives are invalid:
+  
+  ```vue
+  <template>
+    <div v-model="foo"></div>
+    <input v-model="foo + bar" />
+  </template>
+  ```
+
+- [#12569](https://github.com/biomejs/biome/pull/12569) [`3058597`](https://github.com/biomejs/biome/commit/3058597e79e4e79438432ede4d729a1907dd945c) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useVueValidVShow`](https://biomejs.dev/linter/rules/use-vue-valid-v-show/), which reports `v-show` directives that have an argument, a modifier, or no value, or that are placed on a `<template>` element.
+  
+  ```vue
+  <template v-show="isVisible"><div></div></template>
+  ```
+
+- [#12525](https://github.com/biomejs/biome/pull/12525) [`e2e5a36`](https://github.com/biomejs/biome/commit/e2e5a36e1be8581419742a85268ad82f020da62e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueValidVSlot`](https://biomejs.dev/linter/rules/use-vue-valid-v-slot/), which reports misplaced, duplicated, or malformed `v-slot` directives in Vue templates.
+  
+  For example, the rule reports two `<template>` elements that fill the same slot:
+  
+  ```vue
+  <MyComponent>
+    <template #header>First title</template>
+    <template #header>Second title</template>
+  </MyComponent>
+  ```
+
+- [#12472](https://github.com/biomejs/biome/pull/12472) [`efd16bd`](https://github.com/biomejs/biome/commit/efd16bd44d84ad0580d59d27bba6843323761b42) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useWhileLoopCondition`](https://biomejs.dev/linter/rules/use-while-loop-condition/), which reports loops such as `while (true)` and `for (;;)` that start with an `if` statement containing only a `break`, and moves that condition into the `while` statement.
+  
+  ```js
+  while (true) {
+    if (!hasMore()) {
+      break;
+    } // reported
+    processNext();
+  }
+  ```
+
+- [#12640](https://github.com/biomejs/biome/pull/12640) [`167bb00`](https://github.com/biomejs/biome/commit/167bb00ed962640cb72bc1d896fd5f6e98e8ef4d) Thanks [@latin-1](https://github.com/latin-1)! - Updated [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) to follow `stylelint-config-recess-order` 7.9.0, adding sorting support for `scroll-behavior`, anchor positioning, multi-column layout, and other properties known to Biome.
+
+- [#12719](https://github.com/biomejs/biome/pull/12719) [`40a82b0`](https://github.com/biomejs/biome/commit/40a82b0c5e11d825c3b3d42fc56950ca53d4b79a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the linter. Biome now spends less time setting up the enabled rules for each file it analyzes.
+
+- [#12722](https://github.com/biomejs/biome/pull/12722) [`f074730`](https://github.com/biomejs/biome/commit/f07473021c756cc1e3f2582b55959b91878a1d1a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of `biome lint` by about 1% to 3% on large projects, most noticeably with Biome's default rules and with rules that track variables or unreachable code.
+
+- [#12501](https://github.com/biomejs/biome/pull/12501) [`90a4d74`](https://github.com/biomejs/biome/commit/90a4d74f206dd262f82bfdb2dda7420bde3770a3) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12466](https://github.com/biomejs/biome/issues/12466): the Biome daemon used more memory with every `biome check --use-server` run. The daemon now reuses the data that it stores for each file and project, and it keeps syntax trees only for the files that it read most recently.
+
+- [#12501](https://github.com/biomejs/biome/pull/12501) [`90a4d74`](https://github.com/biomejs/biome/commit/90a4d74f206dd262f82bfdb2dda7420bde3770a3) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [biomejs/biome-vscode#923](https://github.com/biomejs/biome-vscode/issues/923): when a file open in the editor changed on disk, the language server replaced the editor's text with the text on disk. Biome now keeps the editor's text of open files until they are closed, so diagnostics, code actions and formatting stay at the right positions.
+
+- [#12652](https://github.com/biomejs/biome/pull/12652) [`59ff42a`](https://github.com/biomejs/biome/commit/59ff42a79c795edd9bbdc64719bb43b7d4cf822c) Thanks [@kurovskyiii](https://github.com/kurovskyiii)! - Fixed [#12651](https://github.com/biomejs/biome/issues/12651): an imported name that the other module exports as both a type and a value now resolves to the type in type annotations, so [`noBaseToString`](https://biomejs.dev/linter/rules/no-base-to-string/) no longer reports `slug` below as an object.
+  
+  ```ts
+  // rule-slug.ts
+  export type RuleSlug = string;
+  export const RuleSlug = { create: (text: string): RuleSlug => text } as const;
+  
+  // main.ts
+  import { RuleSlug } from "./rule-slug";
+  export const label = (slug: RuleSlug): string => `rule ${slug}`;
+  ```
+
+- [#12678](https://github.com/biomejs/biome/pull/12678) [`301402f`](https://github.com/biomejs/biome/commit/301402f9bcaec9087dc00fac2d2240880dc48921) Thanks [@nhedger](https://github.com/nhedger)! - Fixed [biomejs/biome-vscode#1113](https://github.com/biomejs/biome-vscode/issues/1113): the language server now shows a warning when the configuration file can't be parsed. Previously, Biome stopped processing files without telling the user why.
+
+- [#12662](https://github.com/biomejs/biome/pull/12662) [`8c836eb`](https://github.com/biomejs/biome/commit/8c836eb1b7e80af3674dfd124887612c5f975faa) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12645](https://github.com/biomejs/biome/issues/12645): the Markdown formatter no longer removes the blank line between a blockquote and the list that follows it, matching Prettier.
+  
+  ```md
+  > A note.
+  
+  - one
+  - two
+  ```
+
+- [#12662](https://github.com/biomejs/biome/pull/12662) [`8c836eb`](https://github.com/biomejs/biome/commit/8c836eb1b7e80af3674dfd124887612c5f975faa) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12663](https://github.com/biomejs/biome/issues/12663): the Markdown formatter no longer removes the blank line between a table and the list that follows it, matching Prettier.
+  
+  ```md
+  | Table |
+  | ----- |
+  | Value |
+  
+  - Hello
+  ```
+
+- [#12576](https://github.com/biomejs/biome/pull/12576) [`735d370`](https://github.com/biomejs/biome/commit/735d37073eb0c213dab5caf75db1e0bdbcb580cc) Thanks [@jfmcdowell](https://github.com/jfmcdowell)! - Fixed [#12541](https://github.com/biomejs/biome/issues/12541): Markdown list items whose markers are indented 4 or more spaces now nest at the correct level. Previously the formatter could move such an item under the item before it, or join it to that item's text.
+  
+  ```diff
+   1. Step
+      - a
+        - x
+  -       - y
+  -         - b
+  +     - y
+  +   - b
+  ```
+
+- [#12575](https://github.com/biomejs/biome/pull/12575) [`0da9080`](https://github.com/biomejs/biome/commit/0da9080f34514c18cdc012e75b4c18d113c7ca01) Thanks [@jfmcdowell](https://github.com/jfmcdowell)! - Fixed formatting of Markdown block quotes inside deeply indented list items. With `proseWrap: "always"`, consecutive quote lines now wrap together within the same quote, while setext headings and fenced code blocks keep their structure.
+  
+  ```diff
+   10. item
+  -    > first line
+  -    > second line
+  +    > first line second line
+  ```
+
+- [#12607](https://github.com/biomejs/biome/pull/12607) [`896d53e`](https://github.com/biomejs/biome/commit/896d53eff2984a8e96d39f4419dd12ccdff15493) Thanks [@xucian](https://github.com/xucian)! - Fixed [#12542](https://github.com/biomejs/biome/issues/12542): the Markdown formatter is now idempotent when it formats tables.
+  
+  ```diff
+  - | a        | b     |
+  - | -------- | ----- |
+  - | x        | `y` z |
+  - | `p` z`q` | r     |
+  + | a         | b     |
+  + | --------- | ----- |
+  + | x         | `y` z |
+  + | `p` z `q` | r     |
+  ```
+
+- [#12692](https://github.com/biomejs/biome/pull/12692) [`8ff63f4`](https://github.com/biomejs/biome/commit/8ff63f42593e4fbc92679d6585320b950b20381d) Thanks [@NikitaCOEUR](https://github.com/NikitaCOEUR)! - Fixed the `linux-x64-musl` binary not using jemalloc, which it already ships: it fell back to musl's allocator, and `biome check` on several threads could take minutes instead of seconds, for example in Alpine-based CI images.
+
+- [#12682](https://github.com/biomejs/biome/pull/12682) [`fa7cf4c`](https://github.com/biomejs/biome/commit/fa7cf4c0511ac2a07d6af42064c4108488aca0c6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12679](https://github.com/biomejs/biome/issues/12679): when `markdown.parser.frontmatter` and `markdown.formatter.formatEmbeds` are enabled, the Markdown formatter keeps the frontmatter of a fenced Markdown code block as written. Previously, it formatted the frontmatter as a thematic break and a paragraph, which removed the indentation of its YAML.
+  
+  ````md
+  ```markdown
+  ---
+  verified:
+    by: human
+  ---
+  # Policy
+  ```
+  ````
+
+- [#12649](https://github.com/biomejs/biome/pull/12649) [`343c8ca`](https://github.com/biomejs/biome/commit/343c8ca9cc718d76717b334338cc7eff94b0d426) Thanks [@JamBalaya56562](https://github.com/JamBalaya56562)! - Fixed [#12643](https://github.com/biomejs/biome/issues/12643) and [#12669](https://github.com/biomejs/biome/issues/12669): Biome now migrates the Prettier option `bracketSpacing` to `formatter.bracketSpacing`, both at the top level and inside `overrides`. JSON and GraphQL files are now formatted with the same bracket spacing as JavaScript files.
+
+- [#12640](https://github.com/biomejs/biome/pull/12640) [`167bb00`](https://github.com/biomejs/biome/commit/167bb00ed962640cb72bc1d896fd5f6e98e8ef4d) Thanks [@latin-1](https://github.com/latin-1)! - Fixed [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) to withhold sorting fixes that would change the effective values of overlapping declarations, physical/logical border or corner properties, or declarations followed by `all`.
+  Updated [`noShorthandPropertyOverrides`](https://biomejs.dev/linter/rules/no-shorthand-property-overrides/) to recognize logical border, corner shape, `position-try`, `text-box`, and `transition-behavior` overrides.
+
+- [#12723](https://github.com/biomejs/biome/pull/12723) [`b6cbec8`](https://github.com/biomejs/biome/commit/b6cbec881cd6e10381ee6194aa6e2437c47b6e28) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of `biome lint`, `biome check`, and `biome ci` on files where rules report diagnostics with code fixes, by up to 12% with the default rules.
+
+- [#12664](https://github.com/biomejs/biome/pull/12664) [`6021da0`](https://github.com/biomejs/biome/commit/6021da0fad40d556123ff227b9034cbed90b2ea2) Thanks [@MindTooth](https://github.com/MindTooth)! - Fixed Biome processing `pnpm-lock.yaml` files. These generated lockfiles are now protected from processing.
+
+- [#12501](https://github.com/biomejs/biome/pull/12501) [`90a4d74`](https://github.com/biomejs/biome/commit/90a4d74f206dd262f82bfdb2dda7420bde3770a3) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where the CLI, when it ran with `--use-server` alongside an editor connected to the same daemon, checked the unsaved text of the files open in the editor instead of the files on disk, and could make the editor's text get lost. The CLI now checks the files on disk, and every editor and CLI run connected to the daemon keeps its own text of the files it opens.
+
+- [#12519](https://github.com/biomejs/biome/pull/12519) [`9ae56ba`](https://github.com/biomejs/biome/commit/9ae56ba6e2cac09c4883fd0cf5fa21d3a94751a0) Thanks [@dyc3](https://github.com/dyc3)! - The rule [`noVueVIfWithVFor`](https://biomejs.dev/linter/rules/no-vue-v-if-with-v-for/) now also reports `v-else-if` and `v-else` on the same element as `v-for`.
+  
+  ```vue
+  <div v-if="loading">Loading...</div>
+  <TodoItem v-else v-for="todo in todos" :todo="todo" />
+  ```
+
+- [#12702](https://github.com/biomejs/biome/pull/12702) [`df0f7cc`](https://github.com/biomejs/biome/commit/df0f7ccad27358a61a6b60f8e4a2992097c3a29b) Thanks [@dyc3](https://github.com/dyc3)! - Fixed parsing of default values in Vue `v-for` bindings. Biome now parses the default value as JavaScript, so it is formatted and linted like other template expressions instead of being reported as a parse error.
+  
+  ```vue
+  <div v-for="{ value = gt('v-for default') } in rows" />
+  ```
+
+- [#12656](https://github.com/biomejs/biome/pull/12656) [`25a00a2`](https://github.com/biomejs/biome/commit/25a00a2a4c61eb24923ff8c91f60672320c80833) Thanks [@dyc3](https://github.com/dyc3)! - Fixed non-JSON files inside the global settings directories of Zed, VS Code, and Cursor being parsed as JSON.
+
+- [#12501](https://github.com/biomejs/biome/pull/12501) [`90a4d74`](https://github.com/biomejs/biome/commit/90a4d74f206dd262f82bfdb2dda7420bde3770a3) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where the language server kept using the previous parser options for open files after the configuration changed. Open files are now parsed again with the new options, for example `json.parser.allowComments`.
+
+- [#12656](https://github.com/biomejs/biome/pull/12656) [`25a00a2`](https://github.com/biomejs/biome/commit/25a00a2a4c61eb24923ff8c91f60672320c80833) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of Biome when it processes many files by up to 7%.
+
+- [#12661](https://github.com/biomejs/biome/pull/12661) [`066a077`](https://github.com/biomejs/biome/commit/066a077c28ddd1d39bc10ca60afa592ad02cf2f5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueDeprecatedListeners`](https://biomejs.dev/linter/rules/no-vue-deprecated-listeners/). It reports references to `$listeners`, which Vue 3 removed, in Vue templates and component objects. For example, Biome now reports `<div v-on="$listeners" />` and `this.$listeners` inside a Vue component.
+
+## 2.6.3
+
+### Patch Changes
+
+- [#12275](https://github.com/biomejs/biome/pull/12275) [`807e616`](https://github.com/biomejs/biome/commit/807e6163873a529e2c0621ce8a6190369335d592) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noArraySortForMinMax`](https://biomejs.dev/linter/rules/no-array-sort-for-min-max/), which reports sorting an array only to read its smallest or largest value. Use `Math.min()` or `Math.max()` instead.
+  
+  ```js
+  const minimum = array.toSorted((a, b) => a - b)[0];
+  ```
+
+- [#12432](https://github.com/biomejs/biome/pull/12432) [`cf61682`](https://github.com/biomejs/biome/commit/cf616829c267779491679e61abb683a83925a6e3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noBooleanSortComparator`](https://biomejs.dev/linter/rules/no-boolean-sort-comparator/), which reports sort comparators that return a boolean instead of a number. For example, `array.sort((a, b) => a > b)` never puts the first item before the second, so the array isn't sorted correctly.
+
+- [#12304](https://github.com/biomejs/biome/pull/12304) [`b4654c5`](https://github.com/biomejs/biome/commit/b4654c569884c169fa1ab4c4cef8cc731911d416) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noEagerArrayMethodsInLoops`](https://biomejs.dev/linter/rules/no-eager-array-methods-in-loops/), which reports `.map()` and `.filter()` calls in the header of `for...of` loops. These calls build a new array that is only used by the loop.
+  
+  ```js
+  for (const name of users.map((user) => user.name)) {
+    console.log(name);
+  }
+  ```
+
+- [#12121](https://github.com/biomejs/biome/pull/12121) [`66c3791`](https://github.com/biomejs/biome/commit/66c3791371042b85e4a8a80a911bfb947c0f0312) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noNewRequire`](https://biomejs.dev/linter/rules/no-new-require/), which disallows calling `require` with `new`, such as `new require("app-header")`.
+
+- [#12316](https://github.com/biomejs/biome/pull/12316) [`34b520d`](https://github.com/biomejs/biome/commit/34b520d95741637ca18c4846d8f829c454a825a7) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noObsoleteAttributes`](https://biomejs.dev/linter/rules/no-obsolete-attributes/), which disallows obsolete attributes on HTML elements and suggests what to use instead.
+  
+  ```html
+  <table bgcolor="#ffffff" cellpadding="5"></table>
+  ```
+
+- [#12258](https://github.com/biomejs/biome/pull/12258) [`cce2385`](https://github.com/biomejs/biome/commit/cce238514f19501649f3ac7d33ed15858c77c15a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noPathConcat`](https://biomejs.dev/linter/rules/no-path-concat/), which disallows building file paths and URLs by joining strings to `__dirname`, `__filename`, `import.meta.dirname`, `import.meta.filename`, or `import.meta.url`.
+  
+  ```js
+  const fullPath = __dirname + "/foo.js"; // reported
+  ```
+
+- [#12287](https://github.com/biomejs/biome/pull/12287) [`e12ad78`](https://github.com/biomejs/biome/commit/e12ad788e77a08748eb622a8f1fa852a1f3dc555) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noPlaywrightNthMethods`](https://biomejs.dev/linter/rules/no-playwright-nth-methods/), which disallows selecting Playwright elements by position with `first()`, `last()`, and `nth()`. A test that relies on the position of an element can act on a different element when the page changes.
+  
+  ```js
+  await page.locator("button").first().click();
+  ```
+
+- [#12343](https://github.com/biomejs/biome/pull/12343) [`62ad123`](https://github.com/biomejs/biome/commit/62ad1238763fed802efaf88bf8f3d9f86890bf45) Thanks [@vibbix](https://github.com/vibbix)! - Added the nursery rule [`noSelfNestedLayer`](https://biomejs.dev/linter/rules/no-self-nested-layer/), which disallows nesting a cascade layer inside a layer with the same name. Layer names inside an `@layer` block are relative to it, so the inner layer below creates the sublayer `components.components` instead of adding to `components`.
+  
+  ```css
+  @layer components {
+    @layer components {
+      .button {
+        color: red;
+      }
+    }
+  }
+  ```
+
+- [#12289](https://github.com/biomejs/biome/pull/12289) [`bbbd95d`](https://github.com/biomejs/biome/commit/bbbd95d7711cb3a50ff4891464d1d231fb7fe1d5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noShortTimeValues`](https://biomejs.dev/linter/rules/no-short-time-values/), which reports CSS animation and transition times that are shorter than the configured `minimum` number of milliseconds. The rule does nothing until `minimum` is set.
+  
+  For example, the following code is invalid when `minimum` is `100`:
+  
+  ```css
+  a {
+    transition-duration: 80ms;
+  }
+  ```
+
+- [#12431](https://github.com/biomejs/biome/pull/12431) [`f748ec0`](https://github.com/biomejs/biome/commit/f748ec062706d1140511b8857485f00e0c557068) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteInternal`](https://biomejs.dev/linter/rules/no-svelte-internal/), which disallows importing from `svelte/internal` and its submodules. These modules are private to Svelte and can change or disappear in any release.
+  
+  ```js
+  import { get_current_component } from "svelte/internal";
+  ```
+
+- [#12270](https://github.com/biomejs/biome/pull/12270) [`8ae35c4`](https://github.com/biomejs/biome/commit/8ae35c4ba70ba68b3f710a2d7be5059b5bf5e14a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTanstackQueryRestDestructuring`](https://biomejs.dev/linter/rules/no-tanstack-query-rest-destructuring/), which disallows rest destructuring and object spread on TanStack Query results. Both read every property of the result, so the component updates on every change to the query.
+  
+  ```js
+  import { useQuery } from "@tanstack/react-query";
+  
+  const { data, ...rest } = useQuery({ queryKey: ["todos"], queryFn: fetchTodos });
+  ```
+  
+  The rule belongs to the new `tanstackQuery` domain.
+
+- [#12308](https://github.com/biomejs/biome/pull/12308) [`372af2a`](https://github.com/biomejs/biome/commit/372af2aa4199f05dc71d498b3b9eb71f14da9f79) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUnreadableForOfExpression`](https://biomejs.dev/linter/rules/no-unreadable-for-of-expression/), which reports `for...of` and `for await...of` loops that go through the result of a complex expression instead of a variable, a property, or a short call.
+  
+  ```js
+  for (const item of getItems(createArgument(seed))) {} // reported
+  ```
+
+- [#12422](https://github.com/biomejs/biome/pull/12422) [`0be8d10`](https://github.com/biomejs/biome/commit/0be8d10cd226050c08eaba7d76aaf9d7650dd17f) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUnsafeReturn`](https://biomejs.dev/linter/rules/no-unsafe-return/), which disallows returning a value typed as `any` from a function.
+  
+  ```ts
+  function parse(text: string) {
+    return JSON.parse(text); // reported
+  }
+  ```
+
+- [#12311](https://github.com/biomejs/biome/pull/12311) [`8434c92`](https://github.com/biomejs/biome/commit/8434c927b5bd99c3d66783dbc7a55963b4503e38) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessSplice`](https://biomejs.dev/linter/rules/no-useless-splice/), which reports `splice()` calls that have a simpler alternative. For example, `array.splice(0, 1)` can be written as `array.shift()`.
+
+- [#12293](https://github.com/biomejs/biome/pull/12293) [`eaa4a2b`](https://github.com/biomejs/biome/commit/eaa4a2b57b97d6e58d051c043174555371c68125) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueUnusedEmitDeclarations`](https://biomejs.dev/linter/rules/no-vue-unused-emit-declarations/), which reports events that a Vue component declares but never emits.
+  
+  For example, the following component never emits `close`:
+  
+  ```vue
+  <script setup>
+  const emit = defineEmits(["change", "close"]);
+  emit("change");
+  </script>
+  ```
+
+- [#12386](https://github.com/biomejs/biome/pull/12386) [`f01ebb0`](https://github.com/biomejs/biome/commit/f01ebb01cbec4f6a762d57ae7c6be50cc1dbce23) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueVTextVHtmlOnComponent`](https://biomejs.dev/linter/rules/no-vue-v-text-v-html-on-component/), which disallows `v-text` and `v-html` on Vue components. These directives replace everything inside the component's root element instead of filling its slot.
+  
+  ```vue
+  <template>
+    <MyComponent v-html="html"></MyComponent>
+  </template>
+  ```
+
+- [#12385](https://github.com/biomejs/biome/pull/12385) [`7bd38b7`](https://github.com/biomejs/biome/commit/7bd38b73372d60cb99b42a3017acd78df91727b6) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueWatchAfterAwait`](https://biomejs.dev/linter/rules/no-vue-watch-after-await/), which disallows creating watchers after an `await` in a Vue component's `setup()` function. Vue doesn't stop these watchers when the component is removed. A watcher is allowed when the function it returns is stored, so that function can be called later to stop the watcher.
+  
+  ```vue
+  <script>
+  import { watch } from "vue";
+  
+  export default {
+    async setup() {
+      await fetchUser();
+      watch(source, () => {});
+    },
+  };
+  </script>
+  ```
+
+- [#12286](https://github.com/biomejs/biome/pull/12286) [`50d2a4e`](https://github.com/biomejs/biome/commit/50d2a4e483e5bceeb9f1e5c5ce491ae5d59ae666) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noZeroLengthUnit`](https://biomejs.dev/linter/rules/no-zero-length-unit/), which disallows units on zero lengths in CSS. Biome can remove the unit.
+  
+  ```css
+  a {
+    top: 0px;
+  }
+  ```
+
+- [#12300](https://github.com/biomejs/biome/pull/12300) [`ab2eb9e`](https://github.com/biomejs/biome/commit/ab2eb9eb519aa6fdbcdb4d9b37b7b36ed1cc5fbc) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useBlockStatementOverIife`](https://biomejs.dev/linter/rules/use-block-statement-over-iife/), which reports functions that are called immediately when a block statement can replace them. Biome can replace these functions with a block statement.
+  
+  **Invalid:**
+  
+  ```js
+  (() => {
+      const value = getValue();
+      run(value);
+  })();
+  ```
+
+- [#12421](https://github.com/biomejs/biome/pull/12421) [`1c2cac0`](https://github.com/biomejs/biome/commit/1c2cac09266ca70e43eef04e712a77ffbf625939) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentLightnessNotation`](https://biomejs.dev/linter/rules/use-consistent-lightness-notation/), which enforces writing the lightness of `lab()`, `lch()`, `oklab()`, and `oklch()` colors as a percentage, or as a number with the `notation` option. For example, with the default options, `oklch(0.85 0.17 88)` is reported and can be fixed to `oklch(85% 0.17 88)`.
+
+- [#12224](https://github.com/biomejs/biome/pull/12224) [`fef7ed4`](https://github.com/biomejs/biome/commit/fef7ed417492fe45b261a0bc15c322e4a0a4706a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useExpectToContain`](https://biomejs.dev/linter/rules/use-expect-to-contain/), which reports tests that compare the result of `includes()` to a boolean, and suggests using `toContain()` instead.
+  
+  ```js
+  expect(fruits.includes("apple")).toBe(true);
+  ```
+
+- [#12299](https://github.com/biomejs/biome/pull/12299) [`0d5025d`](https://github.com/biomejs/biome/commit/0d5025da59eb6d87655acc2a7a108200cdbd63fb) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useIteratorZip`](https://biomejs.dev/linter/rules/use-iterator-zip/), which reports `for` loops that use an index only to read the same position from several arrays. Such loops can use `Iterator.zip()` instead.
+  
+  ```js
+  // reported
+  for (let index = 0; index < Math.min(names.length, scores.length); index++) {
+    save(names[index], scores[index]);
+  }
+  ```
+
+- [#12298](https://github.com/biomejs/biome/pull/12298) [`a234d2f`](https://github.com/biomejs/biome/commit/a234d2fa3b0fcf848fd6e6b192471c666f9da492) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useMathAbs`](https://biomejs.dev/linter/rules/use-math-abs/), which reports manual absolute value calculations and range checks that can use `Math.abs()`. For example, `value < 0 ? -value : value` can be written as `Math.abs(value)`, and `value > limit || value < -limit` can be written as `Math.abs(value) > limit`.
+
+- [#12499](https://github.com/biomejs/biome/pull/12499) [`bd024cc`](https://github.com/biomejs/biome/commit/bd024cc1a5dd9b52ce387185040c397b77dbe6d3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useMathTrunc`](https://biomejs.dev/linter/rules/use-math-trunc/), which requires `Math.trunc()` instead of bitwise operations or `parseInt(String(x), 10)` for removing the decimal part of a number. For example, `const result = value | 0;` and `const result = ~~value;` are now reported.
+
+- [#12314](https://github.com/biomejs/biome/pull/12314) [`9e875a4`](https://github.com/biomejs/biome/commit/9e875a470159cb51ac9948a9b0c6b1e3758d12b4) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`usePackageJsonValidCpu`](https://biomejs.dev/linter/rules/use-package-json-valid-cpu/), which reports a `cpu` field in `package.json` that isn't an array of known processor types. The `cpu` field lists the processor types that the package supports.
+  
+  For example, the rule reports the following `package.json` file because `x86` isn't a processor type that package managers recognize:
+  
+  ```json
+  {
+    "name": "my-package",
+    "cpu": ["x86"]
+  }
+  ```
+
+- [#12315](https://github.com/biomejs/biome/pull/12315) [`cb30544`](https://github.com/biomejs/biome/commit/cb30544c8c6b6fc4bdb62a3b610496ced0438e0c) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`usePackageJsonValidEngines`](https://biomejs.dev/linter/rules/use-package-json-valid-engines/), which reports an invalid `engines` field in `package.json`. The field must be an object, and each of its values must be a non-empty string.
+  
+  For example, the following `engines` field is reported because the version of `node` is a number:
+  
+  ```json
+  {
+      "engines": {
+          "node": 24
+      }
+  }
+  ```
+
+- [#12400](https://github.com/biomejs/biome/pull/12400) [`407604d`](https://github.com/biomejs/biome/commit/407604d86fae87148b6ddba348940ac01167eaa8) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueComponentIs`](https://biomejs.dev/linter/rules/use-vue-component-is/), which requires Vue `<component>` elements to bind the `is` attribute with `:is` or `v-bind:is`. Without it, Vue has no component to render.
+  
+  ```vue
+  <template>
+    <component :is="currentView" />
+  </template>
+  ```
+
+- [#12337](https://github.com/biomejs/biome/pull/12337) [`c371520`](https://github.com/biomejs/biome/commit/c3715206026fc24e3b779236c7b31f7df0f789e3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueToggleInsideTransition`](https://biomejs.dev/linter/rules/use-vue-toggle-inside-transition/), which requires the element inside a Vue `<Transition>` to be shown and hidden with `v-if` or `v-show`. Without one of them, the element is always shown and the transition never plays.
+  
+  ```vue
+  <template>
+    <Transition>
+      <div>Content</div>
+    </Transition>
+  </template>
+  ```
+
+- [#12387](https://github.com/biomejs/biome/pull/12387) [`64472e9`](https://github.com/biomejs/biome/commit/64472e92ba4533f7d62450ecca01fd1a8af0e00e) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueTypedRef`](https://biomejs.dev/linter/rules/use-vue-typed-ref/), which reports `ref()` and `shallowRef()` calls in TypeScript that have no type argument and no initial value other than `null` or `undefined`. Without a type, TypeScript can't tell which values these refs are meant to hold.
+  
+  ```ts
+  import { ref } from "vue";
+  
+  const count = ref();
+  ```
+
+- [#12423](https://github.com/biomejs/biome/pull/12423) [`bf1a55a`](https://github.com/biomejs/biome/commit/bf1a55a47e024342d89b2d911e017e6c03e53efe) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueVOnExact`](https://biomejs.dev/linter/rules/use-vue-v-on-exact/), which requires the `.exact` modifier on a `v-on` listener when another listener for the same event on the element needs more modifier keys, such as `.ctrl`. Without `.exact`, both listeners run when those keys are held down. The rule accepts the following code:
+  
+  ```vue
+  <template>
+    <button @click.exact="select" @click.ctrl="open"></button>
+  </template>
+  ```
+
+- [#12418](https://github.com/biomejs/biome/pull/12418) [`208730e`](https://github.com/biomejs/biome/commit/208730e286205a4bd965489e47072283425b18a7) Thanks [@latin-1](https://github.com/latin-1)! - Fixed [#12417](https://github.com/biomejs/biome/issues/12417): [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) could produce invalid CSS when sorting properties without a final semicolon. Comments attached to reordered properties are preserved.
+
+- [#12216](https://github.com/biomejs/biome/pull/12216) [`f2a3c71`](https://github.com/biomejs/biome/commit/f2a3c71a20f3cc614257bbf7ed0c955aac8115da) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noDanglingUnderscore`](https://biomejs.dev/linter/rules/no-dangling-underscore/), which disallows variable names, function names, and property accesses that start or end with an underscore.
+  
+  ```js
+  const _count = 0; // reported
+  user._id; // reported
+  ```
+
+- [#12536](https://github.com/biomejs/biome/pull/12536) [`438997f`](https://github.com/biomejs/biome/commit/438997f31311122759a5b4a0ff61b36dccd56a9b) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter removing the parentheses around an instantiation expression before `+`, `-`, `<`, `>`, `>=`, `>>` and `>>>`. TypeScript reads `make<T> + y` as `make < T > +y`, and `make<T> >> y` doesn't parse.
+  
+  ```diff
+  - x = make<T> + y;
+  + x = (make<T>) + y;
+  - x = make<T> >> y;
+  + x = (make<T>) >> y;
+  ```
+
+- [#12540](https://github.com/biomejs/biome/pull/12540) [`7d3e8a1`](https://github.com/biomejs/biome/commit/7d3e8a1ef070ea5af92b9cdc3ca017036e981465) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter removing the parentheses around an instantiation expression before a non-null assertion or type arguments of a class heritage, which produced code that doesn't parse.
+  
+  ```diff
+  - const a = make<T>!;
+  + const a = (make<T>)!;
+  - class D extends B<T><T> {}
+  + class D extends (B<T>)<T> {}
+  ```
+
+- [#12496](https://github.com/biomejs/biome/pull/12496) [`09d89b9`](https://github.com/biomejs/biome/commit/09d89b9c994f53f2a0436663bf0dbaef8b560db1) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter removing the parentheses around binary, logical, type-cast and instantiation operands of an instantiation expression. The type arguments then applied to the last operand only, and a nested instantiation expression didn't parse.
+  
+  ```diff
+  - const x = a + b<T>;
+  + const x = (a + b)<T>;
+  - const y = a as B<T>;
+  + const y = (a as B)<T>;
+  - const z = f<A><B>;
+  + const z = (f<A>)<B>;
+  ```
+
+- [#12526](https://github.com/biomejs/biome/pull/12526) [`dbcdab1`](https://github.com/biomejs/biome/commit/dbcdab137fcaa169c4c892c2d22deb13a3e8f8bb) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12524](https://github.com/biomejs/biome/issues/12524): the Markdown formatter no longer removes the blank line between a paragraph and the list that follows it. Removing it could change the document, because an ordered list that doesn't start at `1` can't interrupt a paragraph and became part of the paragraph text.
+  
+  ```md
+  Steps:
+  
+  3. three
+  4. four
+  ```
+
+- [#12509](https://github.com/biomejs/biome/pull/12509) [`470018b`](https://github.com/biomejs/biome/commit/470018bad7841189aab883a82137dfbc58a2ca4d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12507](https://github.com/biomejs/biome/issues/12507): the Markdown formatter no longer drops the `>` markers after an empty quote line when `proseWrap` is `"always"` or `"never"`. Previously, the text after the empty line was moved out of the blockquote.
+  
+  ```diff
+    > a
+    >
+  - b
+  + > b
+  ```
+
+- [#12598](https://github.com/biomejs/biome/pull/12598) [`5699601`](https://github.com/biomejs/biome/commit/5699601ea942b35b8fe9b17ee61faaef2346a34d) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter removing the parentheses around the callee of a `new` expression when it contains a dynamic `import()` call, which produced code that doesn't parse.
+  
+  ```diff
+  - new import("foo").bar();
+  + new (import("foo").bar)();
+  ```
+
+- [#12508](https://github.com/biomejs/biome/pull/12508) [`87d9e6b`](https://github.com/biomejs/biome/commit/87d9e6bfdb3a70c4ec344b46b5807de61cb075cf) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12502](https://github.com/biomejs/biome/issues/12502): [`noInvalidGridAreas`](https://biomejs.dev/linter/rules/no-invalid-grid-areas/) now counts the cells in each row of `grid-template-areas` instead of comparing the length of the row text. Rows such as `"a" "bb"` are no longer reported, and rows such as `"abc" "d e"` are now reported.
+
+- [#12530](https://github.com/biomejs/biome/pull/12530) [`7f467b2`](https://github.com/biomejs/biome/commit/7f467b2b69ce0d2b656f17ac1394e2530d969301) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12529](https://github.com/biomejs/biome/issues/12529): [`noUselessElse`](https://biomejs.dev/linter/rules/no-useless-else/) no longer reports an `else` clause when the `if` block ends with a `switch` statement that has no `default` clause. If no case matches, such a `switch` doesn't exit, so the `else` clause is needed.
+
+- [#12511](https://github.com/biomejs/biome/pull/12511) [`d4ea663`](https://github.com/biomejs/biome/commit/d4ea66310d0f354863ee74c62ecda2ac55197ea6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12505](https://github.com/biomejs/biome/issues/12505): [`useDomNodeTextContent`](https://biomejs.dev/linter/rules/use-dom-node-text-content/) no longer reports `innerText` on values whose type annotation shows they aren't DOM nodes. The following code is now valid:
+  
+  ```tsx
+  const Link = ({ innerText }: { innerText: string }) => <a>{innerText}</a>;
+  ```
+
+- [#12588](https://github.com/biomejs/biome/pull/12588) [`e262362`](https://github.com/biomejs/biome/commit/e2623625878d7fcb91e64a19d58a712c2b1fcb87) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) to compare resolved nested selector targets. Biome no longer reports nested selectors that resolve to different targets, detects equivalent explicit and nested targets, and emits one diagnostic when a parent selector list expands the same nested selector multiple times.
+  
+  For example, the following selectors are no longer reported because their final targets are `.column` and `code`, respectively:
+  
+  ```css
+  .card {
+    .column {
+      :root[data-theme="dark"] & {}
+    }
+  
+    code {
+      :root[data-theme="dark"] & {}
+    }
+  }
+  ```
+
+- [#12534](https://github.com/biomejs/biome/pull/12534) [`e59a324`](https://github.com/biomejs/biome/commit/e59a3242223c733fba2fc5bbd9785b230ec3d8f8) Thanks [@Netail](https://github.com/Netail)! - Improved the diagnostics of [`noIdenticalTestTitle`](https://biomejs.dev/linter/rules/no-identical-test-title/). Biome now reports one diagnostic per repeated title, pointing at the first occurrence and at every later occurrence, instead of one diagnostic per duplicate.
+
+- [#12528](https://github.com/biomejs/biome/pull/12528) [`a3132dc`](https://github.com/biomejs/biome/commit/a3132dcded0826c947cae3b1adcba6ed7e03b5b9) Thanks [@ff1451](https://github.com/ff1451)! - Fixed [#12503](https://github.com/biomejs/biome/issues/12503): [`noUnknownProperty`](https://biomejs.dev/linter/rules/no-unknown-property/) now checks SCSS nested properties by the name Sass emits for them. For example, `radius` in `border: { radius: 4px; }` is checked as `border-radius` and is no longer reported, while `color` in `font: { color: red; }` is checked as `font-color` and is now reported.
+
+- [#12113](https://github.com/biomejs/biome/pull/12113) [`ec4eb2d`](https://github.com/biomejs/biome/commit/ec4eb2d51d03799024d7e0dc3ce86f00095cc3bb) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentUnicodeBom`](https://biomejs.dev/linter/rules/use-consistent-unicode-bom/), which disallows a leading Unicode byte order mark by default and can require one with `bom: "always"`. The rule supports JavaScript, TypeScript, JSON, CSS, GraphQL, HTML, and Markdown, provides a fix, and preserves the `unicode-bom` option during ESLint migration.
+  
+  The following example is invalid by default because it starts with an invisible U+FEFF character:
+  
+  ```js
+  ﻿const value = 1;
+  ```
+
+- [#12248](https://github.com/biomejs/biome/pull/12248) [`afbc81e`](https://github.com/biomejs/biome/commit/afbc81ea78877d83413a642814c2f8ab7e344daa) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useReactNativeValidPlatformColors`](https://biomejs.dev/linter/rules/use-react-native-valid-platform-colors/), which requires `PlatformColor()` and `DynamicColorIOS()` calls to use values written directly in the call, so React Native can optimize them.
+  
+  ```js
+  import { PlatformColor } from "react-native";
+  
+  const labelColor = "labelColor";
+  const color = PlatformColor(labelColor);
+  ```
+
+- [#12599](https://github.com/biomejs/biome/pull/12599) [`b62494a`](https://github.com/biomejs/biome/commit/b62494ac1de56e0f73c44d743d1864fc12b4db07) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12532](https://github.com/biomejs/biome/issues/12532): checking the project root no longer applies `files.includes` exclusions to directories above the project.
+
+- [#12578](https://github.com/biomejs/biome/pull/12578) [`6162922`](https://github.com/biomejs/biome/commit/6162922a4348ce44d49f4c1d0406b3d5fbdfdf87) Thanks [@ematipico](https://github.com/ematipico)! - Fixed GraphQL parsing and formatting for executable descriptions and legacy fragment variables. Biome now formats inputs such as `"Description" query { field }` without panicking and removes insignificant commas consistently.
+
+- [#12593](https://github.com/biomejs/biome/pull/12593) [`35c69ad`](https://github.com/biomejs/biome/commit/35c69ade9bf8c5aac23d871f1da34b0890a5aeef) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12555](https://github.com/biomejs/biome/issues/12555): the default reporter now prints the command summary, the `--max-diagnostics` warning, and the skipped-fixes notice to stderr instead of stdout. Diagnostics already go to stderr, so the summary can no longer get mixed into the middle of a diagnostic when a tool reads the two streams separately.
+
+- [#12415](https://github.com/biomejs/biome/pull/12415) [`9520907`](https://github.com/biomejs/biome/commit/9520907600501f4119db28c12f60cc0ad6f4bb10) Thanks [@latin-1](https://github.com/latin-1)! - Fixed [#12412](https://github.com/biomejs/biome/discussions/12412): [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) now sorts properties inside `@keyframes` animations in CSS and SCSS.
+
+## 2.6.2
+
+### Minor Changes
+
+- [#11479](https://github.com/biomejs/biome/pull/11479) [`5c60ba8`](https://github.com/biomejs/biome/commit/5c60ba83b6bb2442eb3d6157b328719d0c39a5c2) Thanks [@nhedger](https://github.com/nhedger)! - Added a `--git` flag to `biome init`. The flag enables Git VCS integration and sets `vcs.useIgnoreFile` to `true` in the generated configuration, even when the command runs outside a Git repository.
+
+- [#11742](https://github.com/biomejs/biome/pull/11742) [`3a1356d`](https://github.com/biomejs/biome/commit/3a1356d089ee0e99c7a1c9f20df7785efe3f11b4) Thanks [@Netail](https://github.com/Netail)! - Added the `biome migrate stylelint` command. It imports a Stylelint configuration and its ignore settings into your Biome configuration, mapping Stylelint rules to their Biome equivalents. Pass `--write` to apply the changes, and `--include-inspired` or `--include-nursery` to migrate additional rules.
+
+- [#12318](https://github.com/biomejs/biome/pull/12318) [`774b5b5`](https://github.com/biomejs/biome/commit/774b5b573259745d7b6a8545d39eed20f1620421) Thanks [@Netail](https://github.com/Netail)! - Added the new assist action [`useGraphqlSortedDefinitions`](https://biomejs.dev/assist/actions/use-graphql-sorted-definitions/), which sorts the named definitions of a GraphQL document, such as types, type extensions, directives, fragments, and operations.
+
+  **Invalid**:
+
+  ```graphql
+  type User {
+    id: ID!
+  }
+
+  enum Role {
+    ADMIN
+    USER
+  }
+
+  directive @auth on FIELD_DEFINITION
+  ```
+
+- [#6886](https://github.com/biomejs/biome/pull/6886) [`3479d15`](https://github.com/biomejs/biome/commit/3479d1583a888e2d393b32129616c7327af7c320) Thanks [@christymcgrory](https://github.com/christymcgrory)! - `biome rage` now shows the resolved `files.includes` and `files.ignoreUnknown` configuration.
+
+- [#11102](https://github.com/biomejs/biome/pull/11102) [`0874b7f`](https://github.com/biomejs/biome/commit/0874b7f87a17474029763988c0c1f17812298441) Thanks [@gameroman](https://github.com/gameroman)! - Added support for [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) rule in HTML-ish files.
+
+- [#10711](https://github.com/biomejs/biome/pull/10711) [`40de5a0`](https://github.com/biomejs/biome/commit/40de5a0383473d37a4667f7cdb46817e0e73b686) Thanks [@soconnor-seeq](https://github.com/soconnor-seeq)! - Adds a new `resolutionKind` option for object-syntax plugin entries.
+
+  This allows shared Biome configs in monorepos to load local Grit plugins from the package that declares them instead of resolving plugin paths from the consuming project.
+
+  ```json
+  {
+    "plugins": [
+      { "path": "./grit/no-debugger.grit", "resolutionKind": "config" },
+      { "path": "local-plugin.grit", "resolutionKind": "project" },
+      { "path": "local-plugin.grit" }
+    ]
+  }
+  ```
+
+  Use `resolutionKind: "config"` to resolve the plugin from the configuration file that declares it. Use `resolutionKind: "project"` to resolve the plugin from the consuming project. When omitted, `resolutionKind` defaults to `project`. This only affects plugin resolution; `includes` still apply to end-user project files as usual.
+
+- [#11432](https://github.com/biomejs/biome/pull/11432) [`4befd08`](https://github.com/biomejs/biome/commit/4befd08057836e6d3881c768bf7a49e5820a7352) Thanks [@ematipico](https://github.com/ematipico)! - Added `biome inspect config` to show resolved configuration values and their origins as human-readable diagnostics, including matching overrides.
+
+  Configuration files can also extend other configurations up to ten levels deep. Repeated references to the same resolved file are ignored with an information diagnostic, while resolving multiple versions of one extended package produces an error.
+
+- [#11477](https://github.com/biomejs/biome/pull/11477) [`ab05554`](https://github.com/biomejs/biome/commit/ab05554518c2e2afef6294c191ef62f907cbc36e) Thanks [@nhedger](https://github.com/nhedger)! - Added automatic Git VCS integration when running `biome init` inside a Git repository, including from nested directories and Git worktrees. The generated configuration sets `vcs.enabled` and `vcs.useIgnoreFile` to `true`, with `vcs.clientKind` set to `"git"`.
+
+- [#11451](https://github.com/biomejs/biome/pull/11451) [`1ac4b09`](https://github.com/biomejs/biome/commit/1ac4b09511fdef6af98369196854a6db0f2822e1) Thanks [@ematipico](https://github.com/ematipico)! - #### YAML is now supported
+
+  Added support for formatting YAML files, both `.yaml` and `.yml` extensions
+
+- [#11432](https://github.com/biomejs/biome/pull/11432) [`4befd08`](https://github.com/biomejs/biome/commit/4befd08057836e6d3881c768bf7a49e5820a7352) Thanks [@ematipico](https://github.com/ematipico)! - Configuration files can now recursively extend local files and npm package configurations up to ten levels. Every repeated reference participates in the merge, while resolving multiple versions of one extended package produces an error.
+
+- [#11713](https://github.com/biomejs/biome/pull/11713) [`ac6a640`](https://github.com/biomejs/biome/commit/ac6a640a1223ff57ac480926be6143db29fdfbdf) Thanks [@dyc3](https://github.com/dyc3)! - Added support for Grit [`range()` patterns](https://docs.grit.io/language/patterns#range-patterns), addressing [#8454](https://github.com/biomejs/biome/issues/8454). Plugins can filter syntax nodes by optional `start_line`, `start_column`, `end_line`, and `end_column` bounds.
+
+  For example, this pattern matches function calls contained entirely on line 2.
+
+  ```grit
+  range(start_line=2, end_line=2) as $call where {
+      $call <: call_expression()
+  }
+  ```
+
+- [#11244](https://github.com/biomejs/biome/pull/11244) [`0628b53`](https://github.com/biomejs/biome/commit/0628b53121ba9ad28ba9395f808eabbcb00a6ac2) Thanks [@ematipico](https://github.com/ematipico)! - Added the new CLI option `--profile-type-inference` to the commands `lint` and `check`.
+
+  The profiler is designed to track the execution time of internal queries and operations, group them by file, and sort them from the most expensive to the least expensive.
+
+  ```shell
+  biome lint --profile-type-inference
+  ```
+
+  ```text
+  profiler ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    i Type inference profile (Biome <version>)
+
+    src/index.ts
+
+      Requests (top 5 of 12 groups; 28 source records; 46 executions)
+        1. Promise classification <- nursery/noFloatingPromises
+        ...
+
+      Queries (top 8 of 25 groups; 61 source records; 94 executions)
+        1. Promises / infer_expression_is_promise
+        ...
+
+      Whole-module inference (top 1 of 1 group; 1 source record; 1 execution)
+        1. Import depth limit
+        ...
+
+    68 files omitted.
+
+    ℹ To show all the information, use the --verbose option. The output might be very verbose, so it's advised to analyze a single file.
+
+    $ biome lint --profile-type-inference --verbose ./path/to/file.ts
+  ```
+
+  Use `--verbose` to include detailed timings, attribution, breadth, and implementation references for the top source records in each file.
+
+- [#12108](https://github.com/biomejs/biome/pull/12108) [`4fcb880`](https://github.com/biomejs/biome/commit/4fcb8806ec03ac79be2846853bacc23449d4f9ec) Thanks [@ematipico](https://github.com/ematipico)! - Promoted 59 nursery rules to stable groups.
+
+  #### Correctness
+
+  Promoted the following rules to the `correctness` group with error severity. All of them are recommended:
+
+  - [`noDuplicateFieldDefinitionNames`](https://biomejs.dev/linter/rules/no-duplicate-field-definition-names/)
+  - [`noVueRefAsOperand`](https://biomejs.dev/linter/rules/no-vue-ref-as-operand/)
+  - [`noVueImportCompilerMacros`](https://biomejs.dev/linter/rules/no-vue-import-compiler-macros/)
+  - [`noVueVOnNumberValues`](https://biomejs.dev/linter/rules/no-vue-v-on-number-values/)
+  - [`useVueValidVFor`](https://biomejs.dev/linter/rules/use-vue-valid-v-for/)
+  - [`noComponentHookFactories`](https://biomejs.dev/linter/rules/no-component-hook-factories/)
+  - [`noJsxNamespace`](https://biomejs.dev/linter/rules/no-jsx-namespace/)
+  - [`useReactAsyncServerFunction`](https://biomejs.dev/linter/rules/use-react-async-server-function/)
+  - [`noReactNativeRawText`](https://biomejs.dev/linter/rules/no-react-native-raw-text/)
+  - [`useReactNativePlatformComponents`](https://biomejs.dev/linter/rules/use-react-native-platform-components/)
+  - [`useQwikLoaderLocation`](https://biomejs.dev/linter/rules/use-qwik-loader-location/)
+  - [`noPlaywrightMissingAwait`](https://biomejs.dev/linter/rules/no-playwright-missing-await/)
+  - [`usePlaywrightValidDescribeCallback`](https://biomejs.dev/linter/rules/use-playwright-valid-describe-callback/)
+
+  #### Suspicious
+
+  Promoted the following rules to the `suspicious` group:
+
+  - [`noLoopFunc`](https://biomejs.dev/linter/rules/no-loop-func/)
+  - [`noJsxLeakedDollar`](https://biomejs.dev/linter/rules/no-jsx-leaked-dollar/)
+  - [`noReactStringRefs`](https://biomejs.dev/linter/rules/no-react-string-refs/) (recommended)
+  - [`useScopedStyles`](https://biomejs.dev/linter/rules/use-scoped-styles/) (recommended)
+  - [`noReactNativeDeepImports`](https://biomejs.dev/linter/rules/no-react-native-deep-imports/) (recommended, error severity)
+  - [`noDrizzleDeleteWithoutWhere`](https://biomejs.dev/linter/rules/no-drizzle-delete-without-where/) (recommended, error severity)
+  - [`noDrizzleUpdateWithoutWhere`](https://biomejs.dev/linter/rules/no-drizzle-update-without-where/) (recommended, error severity)
+  - [`noConditionalExpect`](https://biomejs.dev/linter/rules/no-conditional-expect/)
+  - [`useExpect`](https://biomejs.dev/linter/rules/use-expect/)
+  - [`noIdenticalTestTitle`](https://biomejs.dev/linter/rules/no-identical-test-title/) (recommended)
+  - [`noPlaywrightForceOption`](https://biomejs.dev/linter/rules/no-playwright-force-option/)
+  - [`noPlaywrightNetworkidle`](https://biomejs.dev/linter/rules/no-playwright-networkidle/)
+  - [`noPlaywrightPagePause`](https://biomejs.dev/linter/rules/no-playwright-page-pause/)
+  - [`noPlaywrightWaitForNavigation`](https://biomejs.dev/linter/rules/no-playwright-wait-for-navigation/)
+  - [`noPlaywrightWaitForTimeout`](https://biomejs.dev/linter/rules/no-playwright-wait-for-timeout/)
+  - [`noDuplicateSelectors`](https://biomejs.dev/linter/rules/no-duplicate-selectors/)
+  - [`noEmptyObjectKeys`](https://biomejs.dev/linter/rules/no-empty-object-keys/)
+  - [`useBaseline`](https://biomejs.dev/linter/rules/use-baseline/)
+  - [`noUntrustedLicenses`](https://biomejs.dev/linter/rules/no-untrusted-licenses/)
+
+  #### Security
+
+  Promoted [`useIframeSandbox`](https://biomejs.dev/linter/rules/use-iframe-sandbox/) to the `security` group with error severity.
+
+  #### Performance
+
+  Promoted the recommended rule [`useDomNodeTextContent`](https://biomejs.dev/linter/rules/use-dom-node-text-content/) to the `performance` group with warning severity.
+
+  #### Complexity
+
+  Promoted the following rules to the `complexity` group:
+
+  - [`useArraySome`](https://biomejs.dev/linter/rules/use-array-some/)
+  - [`useRegexpTest`](https://biomejs.dev/linter/rules/use-regexp-test/)
+  - [`noUnnecessaryTemplateExpression`](https://biomejs.dev/linter/rules/no-unnecessary-template-expression/)
+  - [`noPlaywrightUselessAwait`](https://biomejs.dev/linter/rules/no-playwright-useless-await/)
+  - [`noExcessiveSelectorClasses`](https://biomejs.dev/linter/rules/no-excessive-selector-classes/)
+  - [`useMathMinMax`](https://biomejs.dev/linter/rules/use-math-min-max/) (recommended, warning severity)
+  - [`noExcessiveNestedCallbacks`](https://biomejs.dev/linter/rules/no-excessive-nested-callbacks/)
+
+  #### Style
+
+  Promoted the following rules to the `style` group with information severity:
+
+  - [`useVueConsistentDefinePropsDeclaration`](https://biomejs.dev/linter/rules/use-vue-consistent-define-props-declaration/)
+  - [`useVueNextTickPromise`](https://biomejs.dev/linter/rules/use-vue-next-tick-promise/) (recommended)
+  - [`noReactNativeLiteralColors`](https://biomejs.dev/linter/rules/no-react-native-literal-colors/)
+  - [`useConsistentTestIt`](https://biomejs.dev/linter/rules/use-consistent-test-it/)
+  - [`useTestHooksInOrder`](https://biomejs.dev/linter/rules/use-test-hooks-in-order/)
+  - [`useTestHooksOnTop`](https://biomejs.dev/linter/rules/use-test-hooks-on-top/)
+  - [`noPlaywrightEval`](https://biomejs.dev/linter/rules/no-playwright-eval/)
+  - [`noPlaywrightElementHandle`](https://biomejs.dev/linter/rules/no-playwright-element-handle/)
+  - [`noPlaywrightWaitForSelector`](https://biomejs.dev/linter/rules/no-playwright-wait-for-selector/)
+  - [`useReduceTypeParameter`](https://biomejs.dev/linter/rules/use-reduce-type-parameter/)
+  - [`useNamedCaptureGroup`](https://biomejs.dev/linter/rules/use-named-capture-group/)
+  - [`useUnicodeRegex`](https://biomejs.dev/linter/rules/use-unicode-regex/)
+  - [`useImportsFirst`](https://biomejs.dev/linter/rules/use-imports-first/)
+  - [`useVarsOnTop`](https://biomejs.dev/linter/rules/use-vars-on-top/)
+  - [`useThisInClassMethods`](https://biomejs.dev/linter/rules/use-this-in-class-methods/)
+  - [`noInlineStyles`](https://biomejs.dev/linter/rules/no-inline-styles/)
+  - [`useDomQuerySelector`](https://biomejs.dev/linter/rules/use-dom-query-selector/)
+  - [`noTopLevelLiterals`](https://biomejs.dev/linter/rules/no-top-level-literals/)
+
+- [#12206](https://github.com/biomejs/biome/pull/12206) [`0f984fb`](https://github.com/biomejs/biome/commit/0f984fbfdd05db43a245be3150eb3156088e1558) Thanks [@dyc3](https://github.com/dyc3)! - Added the `ignoreUsingDeclarations` option to [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/). When enabled, the rule no longer reports unused variables declared with `using` or `await using`, because these declarations clean up their value automatically even when the code never reads it.
+
+  ```json
+  {
+    "linter": {
+      "rules": {
+        "correctness": {
+          "noUnusedVariables": {
+            "options": { "ignoreUsingDeclarations": true }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+- [#12424](https://github.com/biomejs/biome/pull/12424) [`6a41490`](https://github.com/biomejs/biome/commit/6a41490f6127f3ff57259609a0bf88902598c4cf) Thanks [@siketyan](https://github.com/siketyan)! - Removed the `javascript.parser.gritMetavariables` option. It was intended for internal use only and had no effect on how Biome parses JavaScript and TypeScript files. Biome now reports it as an unknown key and exits with a configuration error, so remove it from your configuration file.
+
+- [#12055](https://github.com/biomejs/biome/pull/12055) [`54870c0`](https://github.com/biomejs/biome/commit/54870c07e843a809a2c4cc485a411a22a224f153) Thanks [@ff1451](https://github.com/ff1451)! - Added the new assist action [`useGraphqlSortedVariables`](https://biomejs.dev/assist/actions/use-graphql-sorted-variables/), which sorts the variable definitions of GraphQL operations.
+
+  **Invalid**:
+
+  ```graphql
+  query GetUser($userId: ID!, $includePosts: Boolean = false, $after: String) {
+    user(id: $userId) {
+      name
+    }
+  }
+  ```
+
+- [#12149](https://github.com/biomejs/biome/pull/12149) [`83df808`](https://github.com/biomejs/biome/commit/83df80848ec24a57d91bc9d5a1364abe45d85c98) Thanks [@dyc3](https://github.com/dyc3)! - Added the `tailwind.stylesheet` option, which points Biome at the CSS file that holds your Tailwind CSS configuration. [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) reads the `@theme`, `@utility`, and `@custom-variant` rules in that file and in the local files it imports, so your own theme values, utilities, and variants sort correctly.
+
+  ```json5
+  // biome.json
+  {
+    "tailwind": { "stylesheet": "./src/app.css" }
+  }
+  ```
+
+  ```css
+  /* src/app.css */
+  @import "tailwindcss";
+
+  @theme {
+    --color-brand: #3b82f6;
+  }
+
+  @utility content-auto {
+    content-visibility: auto;
+  }
+
+  @custom-variant theme-midnight (&:where([data-theme="midnight"] *));
+  ```
+
+- [#12206](https://github.com/biomejs/biome/pull/12206) [`0f984fb`](https://github.com/biomejs/biome/commit/0f984fbfdd05db43a245be3150eb3156088e1558) Thanks [@dyc3](https://github.com/dyc3)! - Added migration of the `ignoreRestSiblings` and `ignoreUsingDeclarations` options of `no-unused-vars`, `@typescript-eslint/no-unused-vars`, and `unused-imports/no-unused-vars` to [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) in `biome migrate eslint`. Options that the ESLint configuration omits are set to ESLint's defaults, so the migrated rule reports the same variables. For example, `"no-unused-vars": "error"` now migrates `ignoreRestSiblings` as `false`.
+
+- [#11709](https://github.com/biomejs/biome/pull/11709) [`32d12cb`](https://github.com/biomejs/biome/commit/32d12cb593533901fa0a6466a4ba966de76d8967) Thanks [@ematipico](https://github.com/ematipico)! - Added the new command `biome inspect file`, which returns developer information for the given file.
+
+  ```shell
+  biome inspect file path/to/file.ts
+  ```
+
+  By default, the command returns the CST of the file. The command accepts the following arguments:
+  - `--ast`, which returns the AST of a file.
+  - `--ir`, which returns the formatting IR of a file.
+  - `--semantic`, which returns the semantic model information of a file, if available.
+
+- [#12221](https://github.com/biomejs/biome/pull/12221) [`cb571af`](https://github.com/biomejs/biome/commit/cb571af7362beedccaf4983190cecc6e9780f017) Thanks [@dyc3](https://github.com/dyc3)! - The rule [`noEmptySource`](https://biomejs.dev/linter/rules/no-empty-source/) now supports Markdown files. It reports files that contain only blank lines and HTML comments. For example, the following file is now reported:
+
+  ```md
+  <!-- TODO -->
+  ```
+
+- [#12214](https://github.com/biomejs/biome/pull/12214) [`8955b56`](https://github.com/biomejs/biome/commit/8955b561e0d2107e9288b4f2ad20489a9a1c9372) Thanks [@dyc3](https://github.com/dyc3)! - The rule [`noEmptySource`](https://biomejs.dev/linter/rules/no-empty-source/) now supports YAML files. It reports files with no documents and each document that has no content. For example, the second document in the following code is now reported:
+
+  ```yaml
+  name: foo
+  ---
+  ```
+
+- [#12033](https://github.com/biomejs/biome/pull/12033) [`8669e53`](https://github.com/biomejs/biome/commit/8669e536bbbbf2f459ad0b74826f7a40133120ac) Thanks [@dyc3](https://github.com/dyc3)! - Added the `ignoreElements` option to [`noRedundantRoles`](https://biomejs.dev/linter/rules/no-redundant-roles/). Elements listed in this option are not checked by the rule.
+
+  ```json
+  {
+    "linter": {
+      "rules": {
+        "a11y": {
+          "noRedundantRoles": {
+            "options": {
+              "ignoreElements": ["button"]
+            }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+- [#12084](https://github.com/biomejs/biome/pull/12084) [`04e3750`](https://github.com/biomejs/biome/commit/04e3750f0e8169893fe63737616fcaf710e07fb6) Thanks [@dyc3](https://github.com/dyc3)! - The rule [`noRestrictedElements`](https://biomejs.dev/linter/rules/no-restricted-elements/) now supports HTML, Vue, Svelte, and Astro files. For example, with `{ "elements": { "marquee": "Use CSS animations instead." } }`, the following code is now reported:
+
+  ```html
+  <marquee>Breaking news</marquee>
+  ```
+
+- [#11408](https://github.com/biomejs/biome/pull/11408) [`5a870f2`](https://github.com/biomejs/biome/commit/5a870f2be6851c54a597c01e28ff4b9a711fc956) Thanks [@ematipico](https://github.com/ematipico)! - Added support for distributing named Grit rules, rule presets, and configurations through packages that have a manifest file.
+
+  The field `plugins` is used to export named Grit plugins, and `configs` is used to export named configurations.
+  Package entries must select a named export: `package/rule`, `package/presets/preset`, or `package/configs/config`. Bare package entries aren't supported.
+  Rules consumed from another package are exposed under the consuming package's name, while package authors continue to reference them by their source package inside the manifest.
+  Configurations consumed from another package are also exposed under the consuming package's name.
+
+  ```json5
+  // biome-manifest.json
+  {
+    "$schema": "./node_modules/@biomejs/biome/manifest_schema.json",
+    "version": 1,
+    "plugins": {
+      "rules": [
+        "@org/shared-rules/noDeprecatedApi",
+        "@org/strict-rules/presets/recommended",
+        { "useCompanyLogger": "./rules/useCompanyLogger.grit" }
+      ],
+      "presets": {
+        "recommended": [
+          "useCompanyLogger",
+          "@org/shared-rules/noDeprecatedApi"
+        ]
+      }
+    },
+    "configs": [
+      "@org/shared-configs/configs/recommended",
+      { "base": "./configs/base.json" }
+    ]
+  }
+  ```
+
+  The package must publish the manifest and every referenced file, for example, through the `files` field in `package.json`.
+  Plugin authors can expose their manifest through the `biome` condition with `./biome-manifest.json` as its value.
+
+  ```json5
+  // package.json
+  {
+    "name": "@org/biome-plugin",
+    "exports": {
+      "biome": "./biome-manifest.json",
+      "default": "./index.js"
+    },
+    "files": ["biome-manifest.json", "rules", "configs"]
+  }
+  ```
+
+  And then, you can load the rules in your `biome.json`:
+
+  ```json
+  // biome.json
+  {
+    "plugins": [
+      "@org/biome-plugin/useCompanyLogger",
+      "@org/biome-plugin/presets/recommended"
+    ]
+  }
+  ```
+
+  For more information on how to create a plugin to distribute via npm, check the relative [guide](https://biomejs.dev/guides/publish-packages/).
+
+- [#12264](https://github.com/biomejs/biome/pull/12264) [`90f2eaf`](https://github.com/biomejs/biome/commit/90f2eafe69230f98a29f3e2c831ece0a7153af07) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11082](https://github.com/biomejs/biome/issues/11082): glob patterns in the `includes` option of a plugin are now matched against file paths relative to the directory of the configuration file, the same as `files.includes` and `overrides[].includes`.
+
+  Previously, the patterns were matched against the absolute file path, so a pattern such as `packages/**/src/**` matched no files and the plugin never ran.
+
+  ```json
+  {
+    "plugins": [
+      { "path": "./my-plugin.grit", "includes": ["packages/**/src/**"] }
+    ]
+  }
+  ```
+
+  Patterns that start with `**/` keep working. Patterns that contain the absolute path of the project no longer match, and must be rewritten as relative patterns.
+
+- [#11133](https://github.com/biomejs/biome/pull/11133) [`1df00de`](https://github.com/biomejs/biome/commit/1df00deddfcde159e62171c991542eab6563aad8) Thanks [@dlecan](https://github.com/dlecan)! - Added Android (Termux) support to the npm distribution ([#1340](https://github.com/biomejs/biome/issues/1340)). `npm install @biomejs/biome` now works on Termux through the new `@biomejs/cli-android-arm64` and `@biomejs/cli-android-x64` packages, which reuse the static musl binaries.
+
+- [#12132](https://github.com/biomejs/biome/pull/12132) [`c5fadc4`](https://github.com/biomejs/biome/commit/c5fadc4a38758e46f4caee71d6d18b657ddb329b) Thanks [@ematipico](https://github.com/ematipico)! - Added SCSS support throughout the toolchain. Biome can now format and lint `.scss` files, and recognizes `.module.scss` files as CSS Modules.
+
+- [#10837](https://github.com/biomejs/biome/pull/10837) [`754432c`](https://github.com/biomejs/biome/commit/754432cae3c36722cdd4c654fe8b18f0a2fef3b2) Thanks [@JamBalaya56562](https://github.com/JamBalaya56562)! - Added support for Google Apps Script (`.gs`) files.
+
+  They are parsed as JavaScript scripts, so ES module `import`/`export` statements are reported as errors (Apps Script has no module system). Common Apps Script service globals (e.g. `SpreadsheetApp`, `DriveApp`, `Logger`) are recognized by `noUndeclaredVariables` and `noGlobalAssign`, and the list can be extended through the `javascript.globals` option.
+
+- [#11126](https://github.com/biomejs/biome/pull/11126) [`fa63050`](https://github.com/biomejs/biome/commit/fa63050d37f0ee45195ca62bf192c5e9800705b6) Thanks [@Punisheroot](https://github.com/Punisheroot)! - Biome now recognizes files with the `.htm` extension as HTML.
+
+- [#12291](https://github.com/biomejs/biome/pull/12291) [`6c6619e`](https://github.com/biomejs/biome/commit/6c6619e55e1ca9a2cf93483bd8eed67477c2f548) Thanks [@dyc3](https://github.com/dyc3)! - Changed the dependency that enables the [`tailwind` domain](https://biomejs.dev/linter/domains/#tailwind) automatically. The domain is now enabled when `package.json` declares `tailwindcss` v4 or later, instead of v3 or later, because we are currently targeting Tailwind v4 support. The domain can always be enabled manually.
+
+- [#11394](https://github.com/biomejs/biome/pull/11394) [`de1ad4c`](https://github.com/biomejs/biome/commit/de1ad4c4c5898524d783f5ea2c22254c1b130ef4) Thanks [@ematipico](https://github.com/ematipico)! - #### Markdown is now supported
+
+  Added support for linting and formatting Markdown files. The first version of Biome Markdown parser has 100% compatibility
+  against CommonMark.
+
+  Other variants of Markdown, such as GitHub Flavored Markdown (GFM) aren't currently supported; however, we plan to support them soon.
+
+  Formatter and Linter are automatically enabled by default.
+
+  ##### Markdown parser
+
+  The parser comes with an opt-in option to enable frontmatter parsing. When enabled, the first thematic break `---` is considered the opening fence of the frontmatter:
+
+  ```json5
+  // biome.json
+  {
+    "markdown": {
+      "parser": {
+        "frontmatter": true
+      }
+    }
+  }
+  ```
+
+  ````md
+  ---
+  title: Lorem ipsum
+  ---
+  ````
+
+  The parser also comes with an opt-in option called `cjkFriendlyEmphasis`. When enabled, the parser follows the [CommonMark CJK-friendly amendments](https://github.com/tats-u/markdown-cjk-friendly/blob/main/specification.md) and recognizes emphasis markers, such as `**`, placed directly next to Chinese, Japanese, or Korean text. Enable it only when the tool that renders your Markdown supports the same amendments, because the option changes which text Biome formats and lints as emphasis:
+
+  ```json5
+  // biome.json
+  {
+    "markdown": {
+      "parser": {
+        "cjkFriendlyEmphasis": true
+      }
+    }
+  }
+  ```
+
+  With the option enabled, the following text is parsed as bold, instead of as literal `**`:
+
+  ```md
+  **このアスタリスクは強調記号として認識されず、そのまま表示されます。**この文のせいで。
+  ```
+
+  ##### Markdown formatter
+
+  The formatter has great compatibility with Prettier formatting, more than 90% detected by our infrastructure. The formatter ships with
+  a new option called `proseWrap`, that allows controlling how the Biome formatter should wrap paragraphs.
+
+  For example, when `proseWrap` is set to `always`, the formatter will wrap the paragraph to match the configured `lineWidth`:
+
+  ```json5
+  // biome.json
+  {
+    "markdown": {
+      "formatter": {
+        "lineWidth": 20,
+        "proseWrap": "always"
+      }
+    }
+  }
+  ```
+
+  ```md
+  Very tiny line width, so
+  the paragraph is more
+  compact.
+  ```
+
+  ##### Markdown linter
+
+  The linter ships with a few rules inspired by [markdownlint](https://github.com/markdownlint/markdownlint). We plan to ship more rules in the upcoming releases.
+
+  Some rules you can start using already:
+  - [`useTopLevelHeading`](https://biomejs.dev/linter/rules/use-top-level-heading/)
+  - [`useConsistentHeadingLevel`](https://biomejs.dev/linter/rules/use-consistent-heading-level/)
+
+  ##### Markdown snippets
+
+  Biome recognizes the code inside fenced code blocks, frontmatter, and HTML blocks as embedded languages, and formats it with
+  the formatter of its language and your configuration:
+
+  ````diff
+   ```js
+  -const   value   =   {a:1,b:2}
+  +const value = { a: 1, b: 2 };
+   ```
+  ````
+
+  HTML blocks are formatted only when the HTML formatter is enabled. A block with a syntax error stays as written, and Biome
+  still formats the rest of the file.
+
+  The option `markdown.formatter.formatEmbeds` controls this behavior, and it's enabled by default. Set it to `false` to keep
+  the code of these blocks as written:
+
+  ```json5
+  // biome.json
+  {
+    "markdown": {
+      "formatter": {
+        "formatEmbeds": false
+      }
+    }
+  }
+  ```
+
+  The command `biome migrate prettier` migrates the Prettier option [`embeddedLanguageFormatting`](https://prettier.io/docs/options#embedded-language-formatting)
+  to `markdown.formatter.formatEmbeds`.
+
+  The option `markdown.analyzeEmbeds` runs the linter and assist actions on the same blocks, with the rules and actions of
+  their language, and reports their syntax errors. It's disabled by default, because fenced code blocks usually contain
+  examples or partial code:
+
+  ```json5
+  // biome.json
+  {
+    "markdown": {
+      "analyzeEmbeds": true
+    }
+  }
+  ```
+
+- [#11634](https://github.com/biomejs/biome/pull/11634) [`04c3f5d`](https://github.com/biomejs/biome/commit/04c3f5d95ba0c1bbdc21ac5d9b2dbc94c2930a1d) Thanks [@ematipico](https://github.com/ematipico)! - Added `biome inspect plugins` to list resolved rules by plugin and importing preset without loading or executing plugin code. Include globs show which files each import targets, and `--path` selects a target file. Fixed Markdown linter overrides and their configuration inspection.
+
+- [#12282](https://github.com/biomejs/biome/pull/12282) [`a3fa0d6`](https://github.com/biomejs/biome/commit/a3fa0d6526e5ce6ab3b0c87fb74813ecdef0b2bd) Thanks [@ff1451](https://github.com/ff1451)! - Added the new assist action [`useGraphqlSortedArguments`](https://biomejs.dev/assist/actions/use-graphql-sorted-arguments/), which sorts the arguments of GraphQL fields and directives, and the arguments declared by field and directive definitions.
+
+  **Invalid**:
+
+  ```graphql
+  query {
+    users(orderBy: NAME, first: 10, after: "cursor") {
+      name
+    }
+  }
+  ```
+
+- [#10631](https://github.com/biomejs/biome/pull/10631) [`1077238`](https://github.com/biomejs/biome/commit/1077238e6361e163ab2462a3a81616cd026a7e4d) Thanks [@thibaut-pro](https://github.com/thibaut-pro)! - Added the `sortFirst` option to the [useSortedAttributes](https://biomejs.dev/assist/actions/use-sorted-attributes/) action (JSX and HTML). It takes a list of attribute names that are sorted before all other attributes, in the order given, while the remaining attributes keep their usual sort. This is useful to keep attributes such as `key` first.
+
+  With the following configuration:
+
+  ```json
+  {
+    "assist": {
+      "actions": {
+        "source": {
+          "useSortedAttributes": {
+            "level": "on",
+            "options": { "sortFirst": ["key"] }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+  The attributes are reordered so that `key` comes first:
+
+  ```jsx
+  // Before
+  <div className={styles.investment} key={investment.id} />;
+
+  // After
+  <div key={investment.id} className={styles.investment} />;
+  ```
+
+- [#10424](https://github.com/biomejs/biome/pull/10424) [`189b7ba`](https://github.com/biomejs/biome/commit/189b7ba08bab5bb7c1dfc3edd4029bee0e68c01e) Thanks [@LinusU](https://github.com/LinusU)! - Added the `partitionByNewLine` option to the `useSortedInterfaceMembers` assist. When enabled, members separated by a blank line are kept in their own section and sorted only within that section, preserving the logical groupings the author intentionally introduced with empty lines.
+
+### Patch Changes
+
+- [#11953](https://github.com/biomejs/biome/pull/11953) [`354f74c`](https://github.com/biomejs/biome/commit/354f74c3c96b459fa59da9d5ce7d13abe929add1) Thanks [@Th3S4mur41](https://github.com/Th3S4mur41)! - Enhanced the nursery rule [`useLogicalProperties`](https://biomejs.dev/linter/rules/use-logical-properties/) to check physical CSS values in addition to physical property names.
+
+  The rule recognizes physical values in `frame-sizing`, `anchor-size()`, and `anchor()`, with direction-aware replacements controlled by the existing `direction` option.
+
+  For `justify-content: left` and `justify-content: right`, the rule reports a diagnostic without an automatic replacement because the correct logical alignment depends on the layout axis.
+
+  This is a second part of the rule covering parts of [#9034](https://github.com/biomejs/biome/issues/9034)
+
+- [#12175](https://github.com/biomejs/biome/pull/12175) [`3730b32`](https://github.com/biomejs/biome/commit/3730b329dfddd65d89f40975cc6efd732c0ec0b7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDoubleComparison`](https://biomejs.dev/linter/rules/no-double-comparison/), which reports two comparisons of the same values that can be combined into one. For example, `x === y || x < y` can be written as `x <= y`.
+
+- [#12166](https://github.com/biomejs/biome/pull/12166) [`25eb10c`](https://github.com/biomejs/biome/commit/25eb10c1536469e597007d9bc31089900b5a7c19) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noNestedSwitch`](https://biomejs.dev/linter/rules/no-nested-switch/), which disallows `switch` statements inside other `switch` statements.
+
+  ```js
+  switch (n) {
+    case 0:
+      switch (m) {} // reported
+  }
+  ```
+
+- [#12170](https://github.com/biomejs/biome/pull/12170) [`872ac9f`](https://github.com/biomejs/biome/commit/872ac9f47d88b1fb31ff88e5c964442a38dcfd46) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noNestedTemplateLiterals`](https://biomejs.dev/linter/rules/no-nested-template-literals/), which disallows template literals written inside other template literals.
+
+  ```js
+  const message = `I have ${color ? `${count} ${color}` : count} apples`;
+  ```
+
+- [#12111](https://github.com/biomejs/biome/pull/12111) [`f72375f`](https://github.com/biomejs/biome/commit/f72375f9bf96123771a7c74362c9003c448e076c) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noObjectConstructor`](https://biomejs.dev/linter/rules/no-object-constructor/), which disallows calling the `Object` constructor without arguments, such as `new Object()` or `Object()`. Biome can replace these calls with the object literal `{}`.
+
+- [#12254](https://github.com/biomejs/biome/pull/12254) [`cb88f07`](https://github.com/biomejs/biome/commit/cb88f072f66f90c478908fcb42786ea9b6b30851) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteClassDirective`](https://biomejs.dev/linter/rules/no-svelte-class-directive/), which reports Svelte's `class:` directive. Since Svelte 5.16, the `class` attribute accepts objects and arrays, and Svelte recommends them over the directive.
+
+  ```svelte
+  <div class:active={isActive}></div>
+  ```
+
+- [#12186](https://github.com/biomejs/biome/pull/12186) [`30aa7d2`](https://github.com/biomejs/biome/commit/30aa7d2c0e911cfa36507b3624763614b11afdc1) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUselessDateGetTime`](https://biomejs.dev/linter/rules/no-useless-date-get-time/), which reports dates converted with `.getTime()` before being passed to the `Date` constructor. Passing the date directly, as in `new Date(date)`, already creates a copy.
+
+  ```js
+  const copy = new Date(date.getTime());
+  ```
+
+- [#12229](https://github.com/biomejs/biome/pull/12229) [`5f8ea6c`](https://github.com/biomejs/biome/commit/5f8ea6cc9a75f666e5f8cba2f7fb5aa6b13d8da5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueLifecycleAfterAwait`](https://biomejs.dev/linter/rules/no-vue-lifecycle-after-await/), which reports Vue lifecycle hooks, such as `onMounted()`, that are registered after an `await` in a component's `setup()` function. Vue doesn't run these hooks.
+
+  ```vue
+  <script>
+  import { onMounted } from "vue";
+
+  export default {
+    async setup() {
+      await fetchUser();
+      onMounted(() => {});
+    },
+  };
+  </script>
+  ```
+
+- [#12077](https://github.com/biomejs/biome/pull/12077) [`3dd096f`](https://github.com/biomejs/biome/commit/3dd096f2123eb393160cb76056a52402e3d325b7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRootVIf`](https://biomejs.dev/linter/rules/no-vue-root-v-if/), which disallows `v-if` on the only root element of a Vue component template.
+
+  ```vue
+  <template>
+    <div v-if="visible">Content</div>
+  </template>
+  ```
+
+- [#12136](https://github.com/biomejs/biome/pull/12136) [`b92638b`](https://github.com/biomejs/biome/commit/b92638b40689c7714fe3d84db06a7a62110f796d) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueShadowNativeEvents`](https://biomejs.dev/linter/rules/no-vue-shadow-native-events/), which reports Vue component events named after built-in browser events, such as `click` or `keydown`.
+
+  ```vue
+  <script setup>
+  // Invalid
+  const emit = defineEmits(["click"]);
+  emit("click");
+  </script>
+  ```
+
+- [#12135](https://github.com/biomejs/biome/pull/12135) [`31a29b6`](https://github.com/biomejs/biome/commit/31a29b6e7ef736d2bdf6eec0a0a1bbf91b62032d) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueVHtml`](https://biomejs.dev/linter/rules/no-vue-v-html/), which disallows Vue's `v-html` directive. `v-html` inserts its value into the page as HTML, so text from users can run code on your page (cross-site scripting, or XSS).
+
+  ```vue
+  <template>
+    <div v-html="content"></div>
+  </template>
+  ```
+
+- [#12134](https://github.com/biomejs/biome/pull/12134) [`60329af`](https://github.com/biomejs/biome/commit/60329afef23f5e314c499d0114f3d7fc35a956c3) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noVueVText`](https://biomejs.dev/linter/rules/no-vue-v-text/), which disallows Vue's `v-text` directive in favor of text interpolation.
+
+  For example, the following snippet triggers the rule:
+
+  ```vue
+  <div v-text="message"></div>
+  ```
+
+- [#9817](https://github.com/biomejs/biome/pull/9817) [`241b861`](https://github.com/biomejs/biome/commit/241b86197fb26d230edf37febcfb1de3f2dfb1e0) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noZeroFractions`](https://biomejs.dev/linter/rules/no-zero-fractions/), which disallows numeric literals with redundant zero fractions or dangling dots such as `1.0` and `1.`. Biome can now simplify these literals to shorter equivalents.
+
+- [#12109](https://github.com/biomejs/biome/pull/12109) [`b45d426`](https://github.com/biomejs/biome/commit/b45d4263287de9848701e8c3e634a9371975b4a9) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentJsonFileRead`](https://biomejs.dev/linter/rules/use-consistent-json-file-read/), which enforces a consistent way of reading JSON files before passing them to `JSON.parse()`. By default, it reports files read as a `Buffer`; set `readAs` to `"buffer"` to report files read as a UTF-8 string instead.
+
+  ```js
+  const packageJson = JSON.parse(await fs.readFile("./package.json"));
+  ```
+
+- [#12129](https://github.com/biomejs/biome/pull/12129) [`b57f874`](https://github.com/biomejs/biome/commit/b57f874123b9f7ea20440fa6a670193a5bf7c5b5) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useMatchingFunctionName`](https://biomejs.dev/linter/rules/use-matching-function-name/), which requires a named function expression to have the same name as the variable or property it's assigned to.
+
+  ```js
+  // The function name `bar` doesn't match the variable name `foo`.
+  const foo = function bar() {};
+  ```
+
+- [#12169](https://github.com/biomejs/biome/pull/12169) [`0f1ae53`](https://github.com/biomejs/biome/commit/0f1ae5301c7d253660b8a41a07ea08a4f8e6935f) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useSimplifiedBooleanReturn`](https://biomejs.dev/linter/rules/use-simplified-boolean-return/), which reports `if` statements that only return `true` or `false` and can be replaced by returning the condition directly.
+
+  ```js
+  function isPositive(value) {
+    if (value > 0) {
+      return true;
+    }
+    return false;
+  }
+  ```
+
+- [#11957](https://github.com/biomejs/biome/pull/11957) [`b2db9f2`](https://github.com/biomejs/biome/commit/b2db9f2c089928a28fe40a8b48be8f9b868164ab) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteKitResolve`](https://biomejs.dev/linter/rules/use-svelte-kit-resolve/), which requires internal links and calls to `goto()`, `pushState()`, and `replaceState()` to use paths built with SvelteKit's `resolve()`.
+
+  ```svelte
+  <a href="/about">About</a>
+  ```
+
+- [#12235](https://github.com/biomejs/biome/pull/12235) [`b7c1870`](https://github.com/biomejs/biome/commit/b7c1870a9d02c23afe522ef9d12b3547a31ce363) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteReactiveClasses`](https://biomejs.dev/linter/rules/use-svelte-reactive-classes/), which reports `Date`, `Map`, `Set`, `URL`, and `URLSearchParams` objects that are modified in Svelte files or exported from Svelte modules. Svelte doesn't detect changes made inside these built-in objects, so the rule suggests the matching classes from `svelte/reactivity`.
+
+  ```svelte
+  <script>
+    const tags = new Set();
+    function addTag(tag) {
+      tags.add(tag);
+    }
+  </script>
+  ```
+
+- [#12172](https://github.com/biomejs/biome/pull/12172) [`b47674d`](https://github.com/biomejs/biome/commit/b47674dc21e16a829818aa4331948fea3e2abff0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteShorthandDirective`](https://biomejs.dev/linter/rules/use-svelte-shorthand-directive/), which enforces the shorthand syntax for Svelte `bind:`, `class:`, and `style:` directives. For example, `<input bind:value={value} />` is now reported and can be fixed to `<input bind:value />`.
+
+- [#12137](https://github.com/biomejs/biome/pull/12137) [`4aeca96`](https://github.com/biomejs/biome/commit/4aeca9688f062c712046ff1fc62fea5a8b8eaff5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueMatchingComponentFileName`](https://biomejs.dev/linter/rules/use-vue-matching-component-file-name/), which requires the name of a Vue component to match its file name. The following component in `MyComponent.vue` is now reported:
+
+  ```vue
+  <script>
+  export default {
+    name: "MyButton",
+  };
+  </script>
+  ```
+
+- [#12075](https://github.com/biomejs/biome/pull/12075) [`de453c0`](https://github.com/biomejs/biome/commit/de453c0fc8a73f8e875c2f5ad3c8f3fec3e01ed6) Thanks [@tionway](https://github.com/tionway)! - Fixed [#11902](https://github.com/biomejs/biome/issues/11902): `biome migrate --write` now successfully migrates empty nested configuration files without introducing an invalid trailing comma.
+
+- [#12149](https://github.com/biomejs/biome/pull/12149) [`83df808`](https://github.com/biomejs/biome/commit/83df80848ec24a57d91bc9d5a1364abe45d85c98) Thanks [@dyc3](https://github.com/dyc3)! - Switched [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) to the Tailwind CSS v4 class order. The rule now checks the attributes and functions set in the top-level `tailwind` configuration, and its own `attributes` and `functions` options were removed. Run `biome migrate --write` to move them to `tailwind.attributes`, `tailwind.mergeFunctions`, and `tailwind.variantFunctions`.
+
+  The rule is now part of the `project` domain, so enabling it makes Biome scan your project.
+
+- [#12202](https://github.com/biomejs/biome/pull/12202) [`9f1cfde`](https://github.com/biomejs/biome/commit/9f1cfdea333b1bdb10eeaca1f985f161e4e658db) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12184](https://github.com/biomejs/biome/issues/12184): [`useImportExtensions`](https://biomejs.dev/linter/rules/use-import-extensions/) no longer misses relative imports with `.jsx` or `.tsx` extensions when using `extensionMappings` or `forceJsExtensions`. The rule reports these imports when the configured replacement resolves to an existing file.
+
+- [#12081](https://github.com/biomejs/biome/pull/12081) [`fd4df34`](https://github.com/biomejs/biome/commit/fd4df3476f8fe1f88784ff0f5687e8a9180348be) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useCapitalizedConstructors`](https://biomejs.dev/linter/rules/use-capitalized-constructors/), a port of ESLint's `new-cap`. It reports `new` expressions whose callee name starts with a lowercase letter, and calls without `new` whose callee name starts with an uppercase letter.
+
+  ```js
+  const friend = new person();
+  const other = Person();
+  ```
+
+- [#12061](https://github.com/biomejs/biome/pull/12061) [`36aa8c3`](https://github.com/biomejs/biome/commit/36aa8c34e2b1f88e1dee476e3adbc1318193b4b0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noExcessiveStatementsPerFunction`](https://biomejs.dev/linter/rules/no-excessive-statements-per-function/), a port of ESLint's [`max-statements`](https://eslint.org/docs/latest/rules/max-statements). It reports functions that contain more statements than the configured `max` (default: `10`).
+
+- [#12053](https://github.com/biomejs/biome/pull/12053) [`b91a445`](https://github.com/biomejs/biome/commit/b91a4452b790e7f6b5dab34e9fc009bbc0b0cc83) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useVueConsistentEventHyphenation`](https://biomejs.dev/linter/rules/use-vue-consistent-event-hyphenation/), a port of `vue/v-on-event-hyphenation`. It enforces a consistent hyphenation style for event names in `v-on` directives on custom components. By default, hyphenated names are required, so `<MyComponent @customEvent="handler" />` is reported.
+
+- [#12327](https://github.com/biomejs/biome/pull/12327) [`2266df2`](https://github.com/biomejs/biome/commit/2266df231e43960c04804ea7ff81ab51d4aaad0a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the Biome CLI on projects with many files during cleanup.
+
+- [#12110](https://github.com/biomejs/biome/pull/12110) [`cf408d5`](https://github.com/biomejs/biome/commit/cf408d5c8d95a3de8a1db8dc11022c68e871c704) Thanks [@dyc3](https://github.com/dyc3)! - Added the recommended nursery rule [`noOctal`](https://biomejs.dev/linter/rules/no-octal/), which disallows legacy octal literals such as `071` and decimal literals with leading zeros such as `08`. Use `0o71` for explicit octal notation.
+
+- [#12066](https://github.com/biomejs/biome/pull/12066) [`d13d1ba`](https://github.com/biomejs/biome/commit/d13d1ba6c82da9593856bc69e35d7af5ae92c209) Thanks [@dyc3](https://github.com/dyc3)! - Updated rule source metadata.
+
+- [#12393](https://github.com/biomejs/biome/pull/12393) [`c80f28c`](https://github.com/biomejs/biome/commit/c80f28cd192db22650c847cbd570e73fdd175c40) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12389](https://github.com/biomejs/biome/issues/12389): the Svelte formatter no longer duplicates binding names when converting redundant `bind:` initializers to shorthand syntax.
+
+  ```diff
+  -<input bind:valuevalue>
+  +<input bind:value>
+  ```
+
+- [#12325](https://github.com/biomejs/biome/pull/12325) [`31a2fb0`](https://github.com/biomejs/biome/commit/31a2fb0a2c37ff9243a20cc385230eeb8e4eb221) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the formatter in files with little or no comments.
+
+- [#12223](https://github.com/biomejs/biome/pull/12223) [`9f246d7`](https://github.com/biomejs/biome/commit/9f246d7382d60f5c2047c5261e5ec43833d63d56) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noAccidentalBitwiseOperators`](https://biomejs.dev/linter/rules/no-accidental-bitwise-operators/), which reports the bitwise operators `&`, `|`, and `|=` where the logical operators `&&`, `||`, and `||=` were likely intended.
+
+  ```js
+  if (obj & obj.prop) {}
+  options = options | {};
+  ```
+
+- [#12052](https://github.com/biomejs/biome/pull/12052) [`1a6fb41`](https://github.com/biomejs/biome/commit/1a6fb418c47708524fe85293ce2a0350f72b3160) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueBooleanDefault`](https://biomejs.dev/linter/rules/no-vue-boolean-default/), which disallows default values for Boolean props in Vue components. Vue already defaults an absent Boolean prop to `false`.
+
+  ```vue
+  <script setup lang="ts">
+  withDefaults(defineProps<{ disabled?: boolean }>(), {
+    disabled: true,
+  });
+  </script>
+  ```
+
+- [#12177](https://github.com/biomejs/biome/pull/12177) [`215288b`](https://github.com/biomejs/biome/commit/215288b1c1463ccb77fe53cfe2cf864826b2c03e) Thanks [@MustafaKemal0146](https://github.com/MustafaKemal0146)! - Fixed [#4517](https://github.com/biomejs/biome/issues/4517): [`noConfusingVoidType`](https://biomejs.dev/linter/rules/no-confusing-void-type/) no longer reports `void` in union types that contain only `void` and `never`, such as `void | never`.
+
+- [#12461](https://github.com/biomejs/biome/pull/12461) [`259a84e`](https://github.com/biomejs/biome/commit/259a84e89b9fe061e31beb816d7bdf67647c01ab) Thanks [@ematipico](https://github.com/ematipico)! - Fixed GritQL JSON snippets so patterns such as `{ $key: $value }` can now bind metavariables in object keys and values.
+
+- [#12185](https://github.com/biomejs/biome/pull/12185) [`08cfbd2`](https://github.com/biomejs/biome/commit/08cfbd22d2eea517df081ad22f63bd1f4984f455) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the Tailwind CSS parser splitting dashed utility names. Classes such as `drop-shadow!`, `flex-grow-0`, and `max-w-screen-lg` now keep `drop-shadow`, `flex-grow`, and `max-w-screen` as their utility names.
+
+- [#12444](https://github.com/biomejs/biome/pull/12444) [`ef61338`](https://github.com/biomejs/biome/commit/ef61338b24b7125fbc3cb3d4792ec90fa005a86e) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the match count reported by `biome search`. The summary and the `matches` field of the JSON reporters now count every match, instead of the number of searched files.
+
+- [#12292](https://github.com/biomejs/biome/pull/12292) [`4eadd57`](https://github.com/biomejs/biome/commit/4eadd575d6890a785998279193ceeff9d3098850) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [withastro/compiler-rs#199](https://github.com/withastro/compiler-rs/issues/199): processing instructions such as `<?xml version="1.0" encoding="UTF-8"?>` no longer cause parse errors in Astro and Vue files.
+
+- [#12152](https://github.com/biomejs/biome/pull/12152) [`7a573de`](https://github.com/biomejs/biome/commit/7a573de6ad415b1549a6852ae3576088e99319cd) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the Tailwind class parser rejecting arbitrary variants whose selector starts with an attribute selector. Classes like `[[data-variant=legend]+&]:-mt-1.5` and `group-has-[[data-slot=item-description]]/item:self-start` now parse correctly.
+
+- [#12155](https://github.com/biomejs/biome/pull/12155) [`851d803`](https://github.com/biomejs/biome/commit/851d803c150df25c53009a324641509a20110e16) Thanks [@erenbati](https://github.com/erenbati)! - [biomejs/biome#11949](https://github.com/biomejs/biome/issues/11949): Fixed [`noSelfAssign`](https://biomejs.dev/linter/rules/no-self-assign/) to detect self-assignments when equivalent property names use dot and bracket notation, including numeric and string-literal keys.
+
+- [#12112](https://github.com/biomejs/biome/pull/12112) [`db7ede6`](https://github.com/biomejs/biome/commit/db7ede6a8279fec3bcb97e03b4f105868ee5f967) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noPromiseExecutorReturn`](https://biomejs.dev/linter/rules/no-promise-executor-return/), which disallows returning values from the function passed to `new Promise()`, because `new Promise()` ignores them.
+
+  ```js
+  new Promise((resolve) => resolve(1));
+  ```
+
+- [#12404](https://github.com/biomejs/biome/pull/12404) [`fcd3d74`](https://github.com/biomejs/biome/commit/fcd3d7400d346df6fdcd0ba3f23afdbf86ce55b6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12374](https://github.com/biomejs/biome/issues/12374): `biome migrate eslint` now preserves `eqeqeq`'s null comparison options when configuring [`noDoubleEquals`](https://biomejs.dev/linter/rules/no-double-equals/). Migrating the default ESLint configuration now sets `ignoreNull: false`, so comparisons such as `x == null` remain reported.
+
+- [#12426](https://github.com/biomejs/biome/pull/12426) [`0fe3d2b`](https://github.com/biomejs/biome/commit/0fe3d2b85a89ea3cb8b4bb8a3bc0a7adf10b1d37) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of linting by computing the range of a syntax node without allocating its edge tokens.
+
+- [#12441](https://github.com/biomejs/biome/pull/12441) [`c4199d7`](https://github.com/biomejs/biome/commit/c4199d791f59f2c1df243a5ea0421c18fc80e33d) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of commands that run with `--use-server`, such as `biome check --use-server`. The Biome daemon now processes the files of a command on all available CPU cores, instead of at most four files at a time.
+
+- [#12183](https://github.com/biomejs/biome/pull/12183) [`c08e3c3`](https://github.com/biomejs/biome/commit/c08e3c3f4ebc93e43d6b10d4bd995201b4128f21) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the Tailwind class parser rejecting CSS variable shorthands whose fallback contains parentheses. Classes like `bg-(--a,var(--b))`, `bg-(--a,calc(1px))`, and `after:bg-(--drawer-bleed-background,var(--color-popover))` now parse correctly, including in variants (`max-(--a,var(--b)):flex`) and modifiers (`bg-red-500/(--a,var(--b))`).
+
+- [#12441](https://github.com/biomejs/biome/pull/12441) [`c4199d7`](https://github.com/biomejs/biome/commit/c4199d791f59f2c1df243a5ea0421c18fc80e33d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed `biome stop` waiting 15 seconds and then failing with "the request to the remote workspace timed out", even though the Biome daemon had stopped. The command now returns as soon as the daemon shuts down.
+
+- [#12117](https://github.com/biomejs/biome/pull/12117) [`ae0cabd`](https://github.com/biomejs/biome/commit/ae0cabd51cddaaa0716221463cf2e0766b290501) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noUnreachable`](https://biomejs.dev/linter/rules/no-unreachable/), [`noUnreachableSuper`](https://biomejs.dev/linter/rules/no-unreachable-super/), [`useGetterReturn`](https://biomejs.dev/linter/rules/use-getter-return/), [`useIterableCallbackReturn`](https://biomejs.dev/linter/rules/use-iterable-callback-return/) and [`noFallthroughSwitchClause`](https://biomejs.dev/linter/rules/no-fallthrough-switch-clause/) skipping functions that contain an unlabeled `break` or `continue` inside a labeled loop or `switch`.
+
+  For example, `noUnreachable` now reports `afterBreak()` here:
+
+  ```js
+  function f(xs) {
+    outer: for (const x of xs) {
+      break;
+      afterBreak();
+    }
+  }
+  ```
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed CSS formatting for multiline function arguments preceded by comments:
+
+  ```diff
+   .example {
+     value: outer(
+       1,
+       /* comment */
+       nested(
+  -      first,
+  -      second
+  -    )
+  +        first,
+  +        second
+  +      )
+     );
+   }
+  ```
+
+- [#12474](https://github.com/biomejs/biome/pull/12474) [`e55a750`](https://github.com/biomejs/biome/commit/e55a750b69c6f31756d3794379b8acd15ee08b7a) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12471](https://github.com/biomejs/biome/issues/12471): a comment above a CSS rule no longer removes the indentation of the rule's wrapped selector.
+
+  ```css
+  /* comment */
+  .sidebar-navigation
+    .sidebar-navigation-item-with-a-long-descriptive-class-name {
+    color: red;
+  }
+  ```
+
+- [#12180](https://github.com/biomejs/biome/pull/12180) [`6ddce62`](https://github.com/biomejs/biome/commit/6ddce62ba25364ce66987fd75625052357b8e02e) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12179](https://github.com/biomejs/biome/issues/12179): the CSS parser now accepts Tailwind `@custom-variant` names that start with a digit, such as the `2xl` breakpoint.
+
+  ```css
+  @custom-variant 2xl (@container page (width >= 96rem));
+  ```
+
+- [#12440](https://github.com/biomejs/biome/pull/12440) [`6636760`](https://github.com/biomejs/biome/commit/6636760be362588232aed2b9df06c5426b0ec740) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12433](https://github.com/biomejs/biome/issues/12433): with `html.experimentalFullSupportEnabled`, the editor now offers code actions for diagnostics inside embedded code, such as expressions and scripts in Astro, Vue, Svelte, and HTML files.
+
+- [#12480](https://github.com/biomejs/biome/pull/12480) [`00771b4`](https://github.com/biomejs/biome/commit/00771b48c3ffecdbf1c62383ceff0bdb3430d48f) Thanks [@vidigoat](https://github.com/vidigoat)! - Fixed the formatter duplicating comments inside an empty object, array, or class that is spread in JSX. Each formatting pass added another copy of the comment.
+
+  ```diff
+    <div
+    	{
+    		...{
+    			/* comment */
+  - 		}/* comment */
+  + 		}
+    	}
+    />
+  ```
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10131](https://github.com/biomejs/biome/issues/10131): Biome now correctly parses curried arrow functions in ternary consequents when the inner arrow's parameters use a destructuring pattern, e.g. `cond ? (x) => ({ a, b }) => body : alt`.
+
+- [#11563](https://github.com/biomejs/biome/pull/11563) [`a4e6528`](https://github.com/biomejs/biome/commit/a4e6528a4a0ff0405d159b5ada0e30f8f2c759e2) Thanks [@santichausis](https://github.com/santichausis)! - Fixed [#11419](https://github.com/biomejs/biome/issues/11419): [`noAdjacentSpacesInRegex`](https://biomejs.dev/linter/rules/no-adjacent-spaces-in-regex/) no longer applies its fix inside a regex character class (`[...]`), where it was changing what the class matches instead of just clarifying the spacing.
+
+  For example, Biome used to "fix" this regex into matching different characters:
+
+  ```js
+  const before = /[\s   ]/;
+  // Biome used to rewrite this to /[\s {3}]/, which is a different regex:
+  // {3} isn't a quantifier inside a character class, it's three more
+  // characters to match — the fixed regex now also matches "1", "2", "{", "}".
+  ```
+
+  Adjacent spaces outside a character class are still merged into a quantifier as before.
+
+- [#12451](https://github.com/biomejs/biome/pull/12451) [`c71fe6a`](https://github.com/biomejs/biome/commit/c71fe6afdf2342e38ccc4153e49f6c2ddc3a3aaa) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12445](https://github.com/biomejs/biome/issues/12445): [`noTsIgnore`](https://biomejs.dev/linter/rules/no-ts-ignore/) no longer reports comments that merely mention `@ts-ignore`, such as `// see the note on @ts-ignore below` or JSDoc prose. The rule now follows TypeScript and only reports `@ts-ignore` at the start of a comment, or at the start of the last line of a block comment. The fix now rewrites only the directive.
+
+- [#12266](https://github.com/biomejs/biome/pull/12266) [`33fef85`](https://github.com/biomejs/biome/commit/33fef858a6116777bd7cd4084b4a558dd33e79f3) Thanks [@JamBalaya56562](https://github.com/JamBalaya56562)! - Fixed [#12265](https://github.com/biomejs/biome/issues/12265): Biome now uses the correct defaults for `semi` and `singleQuote` when migrating a Prettier configuration that doesn't set them. The migrated configuration uses `"semicolons": "always"` and `"quoteStyle": "double"`, matching Prettier's defaults.
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10515](https://github.com/biomejs/biome/issues/10515): `biome check --write` was not idempotent on Svelte files — multi-line template literals in `<script>` blocks and block comments in `<style>` blocks gained an extra indent level on every run.
+
+- [#12246](https://github.com/biomejs/biome/pull/12246) [`b073c2f`](https://github.com/biomejs/biome/commit/b073c2f6382ab08aa2808ffcbb1d96da279efdea) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the parsing of Svelte `class:` and `style:` directive names. Modifiers such as `|important` in `style:color|important` are now parsed as modifiers instead of being part of the name, and `/` in `<input class:invalid/>` now closes the tag.
+
+- [#12246](https://github.com/biomejs/biome/pull/12246) [`b073c2f`](https://github.com/biomejs/biome/commit/b073c2f6382ab08aa2808ffcbb1d96da279efdea) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11215](https://github.com/biomejs/biome/issues/11215): [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) no longer reports variables in Svelte components that are only used through the `class:` and `style:` directive shorthands, such as `<div class:active>` and `<div style:color>`.
+
+- [#12104](https://github.com/biomejs/biome/pull/12104) [`2bb4838`](https://github.com/biomejs/biome/commit/2bb4838a6823cc05283adc3d125ccc6d75938a23) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12098](https://github.com/biomejs/biome/issues/12098): [`useImportExtensions`](https://biomejs.dev/linter/rules/use-import-extensions/) now reports relative imports without extensions in Vue, Svelte, and Astro files when `html.experimentalFullSupportEnabled` is enabled.
+
+- [#12441](https://github.com/biomejs/biome/pull/12441) [`c4199d7`](https://github.com/biomejs/biome/commit/c4199d791f59f2c1df243a5ea0421c18fc80e33d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed commands that run with `--use-server` reporting `cancelled because of pending write` for some files instead of checking them. Biome now sends a cancelled request again, so the command reports the same diagnostics as a run without `--use-server`.
+
+- [#12242](https://github.com/biomejs/biome/pull/12242) [`0ec0a46`](https://github.com/biomejs/biome/commit/0ec0a4627a008a21ec29860d2ef5a80845e90202) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a false positive in [`useVueConsistentDefinePropsDeclaration`](https://biomejs.dev/linter/rules/use-vue-consistent-define-props-declaration/). The rule no longer reports calls such as `a.b.c(0)` or calls to a locally imported `defineProps` function. It now only checks calls to Vue's `defineProps` macro.
+
+- [#12244](https://github.com/biomejs/biome/pull/12244) [`fe217c6`](https://github.com/biomejs/biome/commit/fe217c6b794157b5430a8890f3f7b14cfd3bc38e) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a false positive in [`noVueDuplicateKeys`](https://biomejs.dev/linter/rules/no-vue-duplicate-keys/) where variables created from props wrapped in `withDefaults()` were reported as duplicates of those props. The following code is now valid:
+
+  ```vue
+  <script setup lang="ts">
+  import { toRefs } from "vue";
+
+  const props = withDefaults(defineProps<{ text: string }>(), {});
+  const { text } = toRefs(props);
+  </script>
+  ```
+
+- [#12240](https://github.com/biomejs/biome/pull/12240) [`e26a76b`](https://github.com/biomejs/biome/commit/e26a76bd989e57d7c44f38cb89a39637de7fee6a) Thanks [@latent-9](https://github.com/latent-9)! - Fixed a false negative in [noUnreachable](https://biomejs.dev/linter/rules/no-unreachable/) and [useGetterReturn](https://biomejs.dev/linter/rules/use-getter-return/): `for` loops whose test is a truthy literal, such as `for (; true ;)`, are now handled as infinite loops, consistent with `while` and `do...while`.
+
+- [#12212](https://github.com/biomejs/biome/pull/12212) [`513f7db`](https://github.com/biomejs/biome/commit/513f7db33774c66c05c0d472b115aec9cc9b96e4) Thanks [@siketyan](https://github.com/siketyan)! - Added support for formatting CSS-in-JS templates with interpolations, such as the ones of styled-components and Emotion, when `javascript.experimentalEmbeddedSnippetsEnabled` is enabled. The interpolations are formatted as JavaScript, and the text glued to them is kept as is.
+
+  ```diff
+   const Button = styled.button`
+  -  color:${ (props)=>props.color };
+  -  width : ${({width})=>width}px;
+  +  color: ${(props) => props.color};
+  +  width: ${({ width }) => width}px;
+   `;
+  ```
+
+- [#12131](https://github.com/biomejs/biome/pull/12131) [`05e3036`](https://github.com/biomejs/biome/commit/05e30367ad0e3ab9b12c44228dd6f15bffe97089) Thanks [@dyc3](https://github.com/dyc3)! - The HTML formatter now formats the JavaScript inside quoted Vue directive values, such as `:prop`, `v-bind`, `v-if`, `@event` handlers that reference a function, and `v-slot`. These values and `v-for` values are written between double quotes, and the strings inside them use single quotes.
+
+  ```diff
+  - <div :bar="foo   + 1" v-if='isVisible&&ready'></div>
+  - <li v-for='item in ["a","b"]'></li>
+  + <div :bar="foo + 1" v-if="isVisible && ready"></div>
+  + <li v-for="item in ['a', 'b']"></li>
+  ```
+
+- [#12218](https://github.com/biomejs/biome/pull/12218) [`73e169e`](https://github.com/biomejs/biome/commit/73e169edadbde32ca4db94c37a051d3b91774ca8) Thanks [@dyc3](https://github.com/dyc3)! - The HTML formatter now formats Vue `@event` handlers that contain statements. A single expression stays on one line without a semicolon, and multiple statements are written on lines of their own inside the quotes, like Prettier does.
+
+  ```diff
+  - <button @click="count  +=   1"></button>
+  - <button @click="save( );close( )"></button>
+  + <button @click="count += 1"></button>
+  + <button
+  +   @click="
+  +     save();
+  +     close();
+  +   "
+  + ></button>
+  ```
+
+  The parser also accepts handlers that start with a statement, such as `@click="if (ok) save()"`. The formatter adds the `;` that Vue needs to compile them as the body of a function:
+
+  ```diff
+  - <button @click="if (ok) save()"></button>
+  + <button @click="if (ok) save();"></button>
+  ```
+
+  Handlers that Vue compiles as the body of a function keep their semicolons with `"semicolons": "asNeeded"`, because Vue compiles a handler without a `;` as an expression.
+
+- [#12192](https://github.com/biomejs/biome/pull/12192) [`4d056a5`](https://github.com/biomejs/biome/commit/4d056a58f4da64a1115ec53bb7a1370d3f51f48d) Thanks [@dyc3](https://github.com/dyc3)! - Fixed CSS package imports that use the `style` export condition, such as `tw-animate-css`. With `tailwind.stylesheet` configured, [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/) now reads utilities and theme values from imported packages, including their transitive CSS imports.
+
+- [#12217](https://github.com/biomejs/biome/pull/12217) [`8a253f8`](https://github.com/biomejs/biome/commit/8a253f82e9ab00bdba1c54ecacc09d645fd4646d) Thanks [@dyc3](https://github.com/dyc3)! - Updated `biome migrate eslint` to migrate `tailwindcss/enforces-shorthand` to [`useTailwindShorthandClasses`](https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes/) when nursery rules are included, and `@html-eslint/no-target-blank` to [`noBlankTarget`](https://biomejs.dev/linter/rules/no-blank-target/). Corrected the reported reasons for unsupported legacy, deprecated, formatter-covered, and compiler-dependent rules.
+
+- [#12047](https://github.com/biomejs/biome/pull/12047) [`4db3f58`](https://github.com/biomejs/biome/commit/4db3f58ce3146b44a61a133fc85a21d289601996) Thanks [@denbezrukov](https://github.com/denbezrukov)! - Fixed parsing of bare `if` identifiers in CSS `if()` branch values, such as `if(style(--enabled: true): if; else: serif)`.
+
+- [#12401](https://github.com/biomejs/biome/pull/12401) [`e295f02`](https://github.com/biomejs/biome/commit/e295f02b1841ded718d4d2cabcf3314a231b3a5f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`useTailwindShorthandClasses`](https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes/) suggesting invalid or behavior-changing shorthands for rotations, dividers, content alignment, and custom width and height tokens. Shorthand fixes now preserve `!important` with either leading or trailing `!` markers.
+
+- [#11854](https://github.com/biomejs/biome/pull/11854) [`2917939`](https://github.com/biomejs/biome/commit/2917939943c2983536f2d317816a62a81efc0b52) Thanks [@dyc3](https://github.com/dyc3)! - Added support for mapped types such as `{ [K in keyof T]: T[K] }` to type inference. Type-aware rules now resolve the properties of mapped types, including generic aliases instantiated with concrete type arguments:
+
+  ```ts
+  type Optional<T> = { [K in keyof T]?: T[K] };
+  declare const config: Optional<{ retries: number }>;
+  // `config.retries` is now inferred as `number | undefined`.
+  ```
+
+  Mapped types that remap keys with an `as` clause remain unsupported.
+
+- [#12251](https://github.com/biomejs/biome/pull/12251) [`7d55c42`](https://github.com/biomejs/biome/commit/7d55c429c0a7232f8b68d5779ff92c00305ccd54) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12233](https://github.com/biomejs/biome/issues/12233): the `biome` command installed from npm now exits with a non-zero code when the Biome binary is killed by a signal, such as a crash from `SIGABRT` or `SIGSEGV`. Previously, it exited with code `0` and reported the run as successful.
+
+- [#12157](https://github.com/biomejs/biome/pull/12157) [`a1320b1`](https://github.com/biomejs/biome/commit/a1320b1cbcf032799eb1134865d483d54e25c831) Thanks [@dyc3](https://github.com/dyc3)! - Renamed the nursery rule `useSortedClasses` to [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/). Run `biome migrate --write` to update your configuration.
+
+- [#12124](https://github.com/biomejs/biome/pull/12124) [`d5ace64`](https://github.com/biomejs/biome/commit/d5ace64d98584d670e125ead225afaa29b8b5ce5) Thanks [@levrik](https://github.com/levrik)! - Biome now parses and formats the `generic` attribute of Vue `<script setup lang="ts">` blocks, such as `generic="TData extends RowData"`. The declared type parameters are no longer reported by [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/), [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) and [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) also take the parameters into account now.
+
+  ```diff
+  - <script setup lang="ts" generic="T   extends   Item,U">
+  + <script setup lang="ts" generic="T extends Item, U">
+  ```
+
+- [#12350](https://github.com/biomejs/biome/pull/12350) [`97c51a8`](https://github.com/biomejs/biome/commit/97c51a89da06cb93406371af735ea64043df86c2) Thanks [@Netail](https://github.com/Netail)! - Improved the diagnostics of the GraphQL rules [`noDuplicateArgumentNames`](https://biomejs.dev/linter/rules/no-duplicate-argument-names/), [`noDuplicateEnumValueNames`](https://biomejs.dev/linter/rules/no-duplicate-enum-value-names/), [`noDuplicateFieldDefinitionNames`](https://biomejs.dev/linter/rules/no-duplicate-field-definition-names/), [`noDuplicateGraphqlOperationName`](https://biomejs.dev/linter/rules/no-duplicate-graphql-operation-name/), [`noDuplicateInputFieldNames`](https://biomejs.dev/linter/rules/no-duplicate-input-field-names/) and [`noDuplicateVariableNames`](https://biomejs.dev/linter/rules/no-duplicate-variable-names/). Each diagnostic now names the duplicated identifier, highlights its first occurrence and points to every repeated occurrence, instead of highlighting the whole parent node or only the repeated occurrences. Names that are duplicated more than once in the same list are reported separately.
+
+- [#12178](https://github.com/biomejs/biome/pull/12178) [`8c4469c`](https://github.com/biomejs/biome/commit/8c4469c722516c00bbccfb17757935feb4a54960) Thanks [@MustafaKemal0146](https://github.com/MustafaKemal0146)! - Fixed [#10212](https://github.com/biomejs/biome/issues/10212): [`useConsistentObjectDefinitions`](https://biomejs.dev/linter/rules/use-consistent-object-definitions/) no longer reports named function expressions such as `{ b: function c() {} }`, because converting them to methods can change the function's `name` or how its name is resolved inside the body.
+
+- [`9361d23`](https://github.com/biomejs/biome/commit/9361d23b9f16ffbe1c557655e73b5d57a2d4d5a4) Thanks [@florian-lefebvre](https://github.com/florian-lefebvre)! - The JavaScript formatter now wraps a sequence expression returned from a `return` or `throw` statement in parentheses, matching Prettier.
+
+  ```diff
+  -return a, b;
+  +return (a, b);
+  ```
+
+- [#12362](https://github.com/biomejs/biome/pull/12362) [`ac71f2b`](https://github.com/biomejs/biome/commit/ac71f2b1fe2bb10cf370537a6da0d2af03be727a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the linter and assists, most of all when few rules are enabled, for example with `--only`.
+
+- [#12185](https://github.com/biomejs/biome/pull/12185) [`08cfbd2`](https://github.com/biomejs/biome/commit/08cfbd22d2eea517df081ad22f63bd1f4984f455) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindLegacyUtilities`](https://biomejs.dev/linter/rules/no-tailwind-legacy-utilities/) for JavaScript and HTML. It reports Tailwind CSS classes that Tailwind CSS only keeps for backward compatibility, and fixes them to their current names.
+
+  ```jsx
+  <div className="flex-grow bg-gradient-to-r" />; // use `grow` and `bg-linear-to-r`
+  ```
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Improved the accuracy of type-aware lint rules by resolving more inferred types. For example, [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) now detects floating Promises returned by aliased callbacks and arrays of Promises created by async mapping callbacks.
+
+  The following statements are now reported:
+
+  ```ts
+  type AsyncCallback = () => Promise<void>;
+  declare const callback: AsyncCallback;
+  callback();
+
+  [1, 2, 3].map(async value => value);
+  ```
+
+- [#12063](https://github.com/biomejs/biome/pull/12063) [`8724a5d`](https://github.com/biomejs/biome/commit/8724a5dda6b444f8e6a56f8344e5ab9e7f6ebaa9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#9749](https://github.com/biomejs/biome/issues/9749): in GritQL plugins and `biome search`, a `contains` followed by further conditions now tries every node it matches, instead of failing when the first match doesn't satisfy the remaining conditions.
+
+- [#12154](https://github.com/biomejs/biome/pull/12154) [`79c1643`](https://github.com/biomejs/biome/commit/79c164378ed7618be8cf2ae757072464d6cfd967) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`useLowercaseTestTitle`](https://biomejs.dev/linter/rules/use-lowercase-test-title/), which requires test, test suite, and benchmark titles to start with a lowercase letter.
+
+  ```js
+  // Invalid
+  it("Returns the cached value", () => {});
+  ```
+
+- [#12086](https://github.com/biomejs/biome/pull/12086) [`27a34f9`](https://github.com/biomejs/biome/commit/27a34f9b3abe2344b08796e0c50c7ab4028acba1) Thanks [@dyc3](https://github.com/dyc3)! - `biome migrate eslint` now preserves the element lists of `react/forbid-elements`, `svelte/no-restricted-html-elements`, and `vue/no-restricted-html-elements` when migrating them to [`noRestrictedElements`](https://biomejs.dev/linter/rules/no-restricted-elements/). When several of these rules are configured, their lists are merged.
+
+- [#12174](https://github.com/biomejs/biome/pull/12174) [`bee1e54`](https://github.com/biomejs/biome/commit/bee1e54a4a156c66aad069119602813072ae7a7c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the Tailwind class parser producing an invalid syntax tree for parenthesized and unary expressions inside arbitrary values. Classes like `w-[calc(1px+(2px))]`, `w-[calc((100%_-_2rem)/3)]`, and `w-[calc(1px*-(2px))]` now parse correctly.
+
+- [#12203](https://github.com/biomejs/biome/pull/12203) [`b1e35fa`](https://github.com/biomejs/biome/commit/b1e35faf05ab668219726e5e76ca17c8f3c2fbba) Thanks [@dyc3](https://github.com/dyc3)! - Fixed parsing of Tailwind `@theme` at-rules with more than one option. Biome now accepts any number of options, including `prefix(...)`, such as the `@theme default inline reference { ... }` rule in Tailwind's own `tailwindcss/index.css`.
+
+- [#11888](https://github.com/biomejs/biome/pull/11888) [`02e038f`](https://github.com/biomejs/biome/commit/02e038f3285570b9f1c67ecd038cecae14c8b521) Thanks [@dfedoryshchev](https://github.com/dfedoryshchev)! - Fixed [`useNamingConvention`](https://biomejs.dev/linter/rules/use-naming-convention/) reporting a declaration nested in a `namespace` that is itself inside `declare global` or inside an external module declaration. Both positions are documented as always ignored, and the rule offered a safe fix, so `biome check --write` renamed the declaration. This follows up [#11827](https://github.com/biomejs/biome/pull/11827).
+
+  ```ts
+  export {}
+  declare global {
+      namespace Outer {
+          // no longer reported
+          namespace my_NAMESPACE {}
+      }
+  }
+  ```
+
+- [#12068](https://github.com/biomejs/biome/pull/12068) [`dd96b11`](https://github.com/biomejs/biome/commit/dd96b119a5011ebf8c952aeb001a836e700db614) Thanks [@GreedyC](https://github.com/GreedyC)! - Fixed [#12004](https://github.com/biomejs/biome/issues/12004): [`noDuplicateFontNames`](https://biomejs.dev/linter/rules/no-duplicate-font-names/) allows `font-family: monospace, monospace`, which preserves the inherited font size in browsers.
+
+- [#12411](https://github.com/biomejs/biome/pull/12411) [`4de5d3d`](https://github.com/biomejs/biome/commit/4de5d3d04f9bada51da19a223956be9fdebe4df6) Thanks [@latin-1](https://github.com/latin-1)! - Fixed [#12410](https://github.com/biomejs/biome/issues/12410): the [`useSortedProperties`](https://biomejs.dev/assist/actions/use-sorted-properties/) assist now preserves the relative order of Tailwind CSS wildcard resets such as `--font-*: initial` and other custom properties.
+
+- [#12211](https://github.com/biomejs/biome/pull/12211) [`8d0f080`](https://github.com/biomejs/biome/commit/8d0f080bf3d91a4c8b54cab13231c51a633c3528) Thanks [@Athish2002](https://github.com/Athish2002)! - Fixed [#11944](https://github.com/biomejs/biome/issues/11944): [`noUselessStringConcat`](https://biomejs.dev/linter/rules/no-useless-string-concat/) safe fix now accurately stringifies numbers according to ECMAScript `Number::toString` semantics, properly handling scientific notation (such as `1e21` and `0.1e-6`), alternate radixes, and separators.
+
+- [#12392](https://github.com/biomejs/biome/pull/12392) [`60211cb`](https://github.com/biomejs/biome/commit/60211cb477042f5f6285541f04916e40466a0728) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12390](https://github.com/biomejs/biome/issues/12390): rules from the `project` and `types` domains that are enabled in an override now run for files matched by that override.
+
+- [#12399](https://github.com/biomejs/biome/pull/12399) [`cd735e9`](https://github.com/biomejs/biome/commit/cd735e9faac24738783c1eb7c469862d4cdb3235) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12373](https://github.com/biomejs/biome/issues/12373): `biome migrate eslint` no longer migrates `one-var` to [`useSingleVarDeclarator`](https://biomejs.dev/linter/rules/use-single-var-declarator/) unless `--include-inspired` is passed.
+
+- [#12141](https://github.com/biomejs/biome/pull/12141) [`4efe06d`](https://github.com/biomejs/biome/commit/4efe06de75d1b0328c96d3eed69b6a3ca7020c8f) Thanks [@dyc3](https://github.com/dyc3)! - Updated `biome migrate eslint` to recognize more upstream rules covered by existing Biome rules and explain why additional unsupported rules are skipped.
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - The HTML parser now accepts mixed-case `doctype` declarations.
+
+- [#12288](https://github.com/biomejs/biome/pull/12288) [`39d7595`](https://github.com/biomejs/biome/commit/39d7595be26634ffe27e05de3011e4dc312abdb8) Thanks [@dyc3](https://github.com/dyc3)! - Fixed false positives in [`noProto`](https://biomejs.dev/linter/rules/no-proto/) for computed identifiers, property names containing quotes, and tagged templates. Expressions such as `obj[__proto__]` and `` obj[`"__proto__"`] `` no longer trigger the rule.
+
+  Fixed missed diagnostics for `__proto__` accesses through parentheses, TypeScript wrappers, and comma expressions, such as `obj[('__proto__')]`.
+
+- [#12341](https://github.com/biomejs/biome/pull/12341) [`9a44363`](https://github.com/biomejs/biome/commit/9a44363e7dac0c0fb546558ce111d90c2ac76363) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/), [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/), and the other lint rules that check whether a variable is used in another language of the same file.
+
+- [#11432](https://github.com/biomejs/biome/pull/11432) [`4befd08`](https://github.com/biomejs/biome/commit/4befd08057836e6d3881c768bf7a49e5820a7352) Thanks [@ematipico](https://github.com/ematipico)! - Fixed JavaScript assist overrides and HTML parser, linter, and assist overrides so they are applied to matching files.
+
+- [#12339](https://github.com/biomejs/biome/pull/12339) [`8fa3b1a`](https://github.com/biomejs/biome/commit/8fa3b1aa755ad26714e60ccf85d0f1ceb2afdfd1) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the linter and assists by up to 50% on some files.
+
+- [#12322](https://github.com/biomejs/biome/pull/12322) [`b822e49`](https://github.com/biomejs/biome/commit/b822e49a338ab56f46fb88fd4819af655e4cefad) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of `biome format --write` for files without syntax errors. Biome no longer parses the formatted code of these files a second time. JSON files are not affected.
+
+- [#12362](https://github.com/biomejs/biome/pull/12362) [`ac71f2b`](https://github.com/biomejs/biome/commit/ac71f2b1fe2bb10cf370537a6da0d2af03be727a) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of the lint rules that analyze control flow, such as [`noUnreachable`](https://biomejs.dev/linter/rules/no-unreachable/) and [`useGetterReturn`](https://biomejs.dev/linter/rules/use-getter-return/).
+
+- [#12361](https://github.com/biomejs/biome/pull/12361) [`f447e08`](https://github.com/biomejs/biome/commit/f447e087be6dabc6fac94435e2024513da9b4771) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of [`noIrregularWhitespace`](https://biomejs.dev/linter/rules/no-irregular-whitespace/). The rule now spends much less time in files that contain no irregular whitespace.
+
+- [#12094](https://github.com/biomejs/biome/pull/12094) [`4e50a11`](https://github.com/biomejs/biome/commit/4e50a11dffd641ef3826078f49239221bcba584b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useConsistentBlockLang`](https://biomejs.dev/linter/rules/use-consistent-block-lang/), which enforces the languages that the top-level blocks of Vue and Svelte components use. The `blocks` option configures the allowed languages per block, and the rule doesn't check anything until it's configured.
+
+  For example, with `{ "blocks": { "script": { "lang": ["ts"] } } }`, the following is reported:
+
+  ```vue
+  <script lang="js"></script>
+  ```
+
+- [#12114](https://github.com/biomejs/biome/pull/12114) [`3743a53`](https://github.com/biomejs/biome/commit/3743a531b9e020f2ffdac3d077d0188945fe3e8b) Thanks [@dyc3](https://github.com/dyc3)! - Added the recommended nursery rule [`noArgumentsCallerOrCallee`](https://biomejs.dev/linter/rules/no-arguments-caller-or-callee/), which disallows `arguments.caller` and `arguments.callee`. For example, `arguments.callee()` now produces a diagnostic; refer to the function by name for recursion.
+
+- [#12360](https://github.com/biomejs/biome/pull/12360) [`c2cc18d`](https://github.com/biomejs/biome/commit/c2cc18d63cc8196263cee037ce01183471774ef5) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of [`noTsIgnore`](https://biomejs.dev/linter/rules/no-ts-ignore/). The rule now spends much less time in files that contain no `@ts-ignore` comment.
+
+- [#12092](https://github.com/biomejs/biome/pull/12092) [`d7cf132`](https://github.com/biomejs/biome/commit/d7cf1323775ad6f67df6ed23e5415294dfc23963) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteUselessDerivedBy`](https://biomejs.dev/linter/rules/no-svelte-useless-derived-by/), which reports `$derived.by()` calls whose function only returns a single expression, such as `$derived.by(() => count * 2)`, and suggests `$derived(count * 2)` instead.
+
+- [#12133](https://github.com/biomejs/biome/pull/12133) [`2405c76`](https://github.com/biomejs/biome/commit/2405c7620169bd0719166af09a8d89cc76fb37fb) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useNamedFunction`](https://biomejs.dev/linter/rules/use-named-function/), which requires functions written with the `function` keyword to have a name. For example, `Foo.prototype.bar = function () {};` is now reported.
+
+- [#12116](https://github.com/biomejs/biome/pull/12116) [`b52fee2`](https://github.com/biomejs/biome/commit/b52fee258430d6080949b7a3e0390ebb7a63d98a) Thanks [@dyc3](https://github.com/dyc3)! - Added the new nursery rule [`noUnsafeUnaryMinus`](https://biomejs.dev/linter/rules/no-unsafe-unary-minus/), which uses type information to report unary `-` applied to values that aren't a `number` or `bigint`.
+
+  ```ts
+  declare const value: string;
+  -value;
+  ```
+
+- [#12072](https://github.com/biomejs/biome/pull/12072) [`c35b067`](https://github.com/biomejs/biome/commit/c35b06750e42323cb348c4acd39f7e78b7749487) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteObjectInTextMustaches`](https://biomejs.dev/linter/rules/no-svelte-object-in-text-mustaches/), which disallows object, array, function, and class literals in Svelte text mustaches, where they are rendered as strings such as `[object Object]`.
+
+  ```svelte
+  <!-- Invalid: renders "[object Object]" -->
+  {{ name }}
+  ```
+
+- [#12082](https://github.com/biomejs/biome/pull/12082) [`914dca7`](https://github.com/biomejs/biome/commit/914dca7beb9befb489e1d833469bd0f565388935) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessCall`](https://biomejs.dev/linter/rules/no-useless-call/), which reports `.call()` and `.apply()` calls that can be replaced with a regular function call.
+
+  ```js
+  obj.foo.call(obj, 1, 2);
+  foo.apply(null, [1, 2]);
+  ```
+
+- [#12067](https://github.com/biomejs/biome/pull/12067) [`21fb018`](https://github.com/biomejs/biome/commit/21fb018647d7c7de35690d4c2b3a1a6b9fea7882) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteInspect`](https://biomejs.dev/linter/rules/no-svelte-inspect/), which reports uses of the Svelte `$inspect` rune, such as `$inspect(count)` or `$inspect.trace()`, left over from debugging.
+
+- [#12199](https://github.com/biomejs/biome/pull/12199) [`1004290`](https://github.com/biomejs/biome/commit/100429098a746032598b6435e92aaeaa78d74771) Thanks [@siketyan](https://github.com/siketyan)! - Fixed CSS metavariables in compound selectors, complex selectors, and property names in GritQL plugins and `biome search`. Patterns such as `` `$tag:hover { color: red; }` ``, `` `$parent .child {}` `` and `` `$property: red` `` now match the intended rules and declarations, whereas they previously failed to parse or matched the wrong nodes.
+
+- [#12093](https://github.com/biomejs/biome/pull/12093) [`3c6331f`](https://github.com/biomejs/biome/commit/3c6331fd15967e601d9f8677c95ada27759f807a) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useUnaryMinus`](https://biomejs.dev/linter/rules/use-unary-minus/), which reports multiplying or dividing by `-1` instead of using the unary minus operator.
+
+  ```js
+  const inverted = value * -1;
+  ```
+
+- [#12107](https://github.com/biomejs/biome/pull/12107) [`81773ad`](https://github.com/biomejs/biome/commit/81773ad044a8dc65fd2239e08c5111ef8c74d347) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUselessAssignment`](https://biomejs.dev/linter/rules/no-useless-assignment/), which reports assignments whose value is never read before the variable is reassigned or stops being used.
+
+  ```js
+  let id = "x1234"; // this value is never read
+  id = generateId();
+  doSomethingWith(id);
+  ```
+
+- [#12115](https://github.com/biomejs/biome/pull/12115) [`47c3084`](https://github.com/biomejs/biome/commit/47c3084f9c80869e9dec3126f06bb5ff97c38fd5) Thanks [@dyc3](https://github.com/dyc3)! - Improved type inference for template literals. Biome now infers untagged template literals as strings, so type-aware rules such as [`noUselessTypeConversion`](https://biomejs.dev/linter/rules/no-useless-type-conversion/) now report code like ``String(`hello ${name}`)``.
+
+- [#12468](https://github.com/biomejs/biome/pull/12468) [`62d69dc`](https://github.com/biomejs/biome/commit/62d69dc4f3a52412f14b77ef641e64bd39852ce7) Thanks [@dyc3](https://github.com/dyc3)! - Improved performance of the `biome search` command.
+
+- [#12272](https://github.com/biomejs/biome/pull/12272) [`84f62f2`](https://github.com/biomejs/biome/commit/84f62f2895a55b9ea5c77c85bc78978e172d3694) Thanks [@dyc3](https://github.com/dyc3)! - The [`noTailwindRawColors`](https://biomejs.dev/linter/rules/no-tailwind-raw-colors/) diagnostic now lists up to three classes to use instead. Each one sets a color from your Tailwind CSS theme that looks similar to the reported palette color. Set [`tailwind.stylesheet`](https://biomejs.dev/reference/configuration/#tailwindstylesheet) to the CSS file that holds your theme to get the list. Biome now scans your project when this rule is enabled, so that it can read that stylesheet.
+
+  For example, with `--color-danger: oklch(0.58 0.24 27)` in the theme, the diagnostic for `bg-red-600/50` lists `bg-danger/50`.
+
+- [#12402](https://github.com/biomejs/biome/pull/12402) [`cf6e36c`](https://github.com/biomejs/biome/commit/cf6e36cc3d167b3f50bb459f313d9825173c5868) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`useVueDefineMacrosOrder`](https://biomejs.dev/linter/rules/use-vue-define-macros-order/) missing misplaced bare macro calls and reporting the wrong macro for assigned calls. Its unsafe fix now orders all macro statements in one application and preserves their comments and statement boundaries.
+
+- [#12353](https://github.com/biomejs/biome/pull/12353) [`505e2b4`](https://github.com/biomejs/biome/commit/505e2b4d648539fafbee3237d08133ded43ec00e) Thanks [@Netail](https://github.com/Netail)! - Improved the quality of diagnostics emitted by the following rules:
+
+  - [`noAccessKey`](https://biomejs.dev/linter/rules/no-access-key/)
+  - [`noApproximativeNumericConstant`](https://biomejs.dev/linter/rules/no-approximative-numeric-constant/)
+  - [`noArguments`](https://biomejs.dev/linter/rules/no-arguments/)
+  - [`noAsyncPromiseExecutor`](https://biomejs.dev/linter/rules/no-async-promise-executor/)
+  - [`noAutofocus`](https://biomejs.dev/linter/rules/no-autofocus/)
+  - [`noBarrelFile`](https://biomejs.dev/linter/rules/no-barrel-file/)
+  - [`noBeforeInteractiveScriptOutsideDocument`](https://biomejs.dev/linter/rules/no-before-interactive-script-outside-document/)
+  - [`noClassAssign`](https://biomejs.dev/linter/rules/no-class-assign/)
+  - [`noCommentText`](https://biomejs.dev/linter/rules/no-comment-text/)
+  - [`noCommonJs`](https://biomejs.dev/linter/rules/no-common-js/)
+  - [`noCompareNegZero`](https://biomejs.dev/linter/rules/no-compare-neg-zero/)
+  - [`noConfusingVoidType`](https://biomejs.dev/linter/rules/no-confusing-void-type/)
+  - [`noConstantBinaryExpressions`](https://biomejs.dev/linter/rules/no-constant-binary-expressions/)
+  - [`noDangerouslySetInnerHtml`](https://biomejs.dev/linter/rules/no-dangerously-set-inner-html/)
+  - [`noDebugger`](https://biomejs.dev/linter/rules/no-debugger/)
+  - [`noDelete`](https://biomejs.dev/linter/rules/no-delete/)
+  - [`noDocumentCookie`](https://biomejs.dev/linter/rules/no-document-cookie/)
+  - [`noDuplicateAtImportRules`](https://biomejs.dev/linter/rules/no-duplicate-at-import-rules/)
+  - [`noDuplicateCase`](https://biomejs.dev/linter/rules/no-duplicate-case/)
+  - [`noDuplicateClassMembers`](https://biomejs.dev/linter/rules/no-duplicate-class-members/)
+  - [`noDuplicateElseIf`](https://biomejs.dev/linter/rules/no-duplicate-else-if/)
+  - [`noDuplicateFields`](https://biomejs.dev/linter/rules/no-duplicate-fields/)
+  - [`noDuplicateJsxProps`](https://biomejs.dev/linter/rules/no-duplicate-jsx-props/)
+  - [`noDuplicateSelectors`](https://biomejs.dev/linter/rules/no-duplicate-selectors/)
+  - [`noEmptyBlock`](https://biomejs.dev/linter/rules/no-empty-block/)
+  - [`noEmptyInterface`](https://biomejs.dev/linter/rules/no-empty-interface/)
+  - [`noEmptyPattern`](https://biomejs.dev/linter/rules/no-empty-pattern/)
+  - [`noEmptySource`](https://biomejs.dev/linter/rules/no-empty-source/)
+  - [`noEmptyTypeParameters`](https://biomejs.dev/linter/rules/no-empty-type-parameters/)
+  - [`noEqualsToNull`](https://biomejs.dev/linter/rules/no-equals-to-null/)
+  - [`noExcessiveLinesPerFile`](https://biomejs.dev/linter/rules/no-excessive-lines-per-file/)
+  - [`noExplicitAny`](https://biomejs.dev/linter/rules/no-explicit-any/)
+  - [`noExportsInTest`](https://biomejs.dev/linter/rules/no-exports-in-test/)
+  - [`noExtraNonNullAssertion`](https://biomejs.dev/linter/rules/no-extra-non-null-assertion/)
+  - [`noGlobalAssign`](https://biomejs.dev/linter/rules/no-global-assign/)
+  - [`noGlobalEval`](https://biomejs.dev/linter/rules/no-global-eval/)
+  - [`noGlobalIsFinite`](https://biomejs.dev/linter/rules/no-global-is-finite/)
+  - [`noGlobalIsNan`](https://biomejs.dev/linter/rules/no-global-is-nan/)
+  - [`noImplicitBoolean`](https://biomejs.dev/linter/rules/no-implicit-boolean/)
+  - [`noImplicitCoercions`](https://biomejs.dev/linter/rules/no-implicit-coercions/)
+  - [`noImportantInKeyframe`](https://biomejs.dev/linter/rules/no-important-in-keyframe/)
+  - [`noImportCycles`](https://biomejs.dev/linter/rules/no-import-cycles/)
+  - [`noInferrableTypes`](https://biomejs.dev/linter/rules/no-inferrable-types/)
+  - [`noInvalidBuiltinInstantiation`](https://biomejs.dev/linter/rules/no-invalid-builtin-instantiation/)
+  - [`noInvalidDirectionInLinearGradient`](https://biomejs.dev/linter/rules/no-invalid-direction-in-linear-gradient/)
+  - [`noInvalidFileInputAccept`](https://biomejs.dev/linter/rules/no-invalid-file-input-accept/)
+  - [`noIrregularWhitespace`](https://biomejs.dev/linter/rules/no-irregular-whitespace/)
+  - [`noJsxPropsBind`](https://biomejs.dev/linter/rules/no-jsx-props-bind/)
+  - [`noLabelVar`](https://biomejs.dev/linter/rules/no-label-var/)
+  - [`noLabelWithoutControl`](https://biomejs.dev/linter/rules/no-label-without-control/)
+  - [`noMissingVarFunction`](https://biomejs.dev/linter/rules/no-missing-var-function/)
+  - [`noNegationElse`](https://biomejs.dev/linter/rules/no-negation-else/)
+  - [`noNoninteractiveElementInteractions`](https://biomejs.dev/linter/rules/no-noninteractive-element-interactions/)
+  - [`noNonNullAssertion`](https://biomejs.dev/linter/rules/no-non-null-assertion/)
+  - [`noOctalEscape`](https://biomejs.dev/linter/rules/no-octal-escape/)
+  - [`noPrecisionLoss`](https://biomejs.dev/linter/rules/no-precision-loss/)
+  - [`noReactPropAssignments`](https://biomejs.dev/linter/rules/no-react-prop-assignments/)
+  - [`noRedundantAlt`](https://biomejs.dev/linter/rules/no-redundant-alt/)
+  - [`noRedundantRoles`](https://biomejs.dev/linter/rules/no-redundant-roles/)
+  - [`noRenderReturnValue`](https://biomejs.dev/linter/rules/no-render-return-value/)
+  - [`noRestrictedElements`](https://biomejs.dev/linter/rules/no-restricted-elements/)
+  - [`noRestrictedGlobals`](https://biomejs.dev/linter/rules/no-restricted-globals/)
+  - [`noRestrictedImports`](https://biomejs.dev/linter/rules/no-restricted-imports/)
+  - [`noRestrictedTypes`](https://biomejs.dev/linter/rules/no-restricted-types/)
+  - [`noSubstr`](https://biomejs.dev/linter/rules/no-substr/)
+  - [`noUndeclaredEnvVars`](https://biomejs.dev/linter/rules/no-undeclared-env-vars/)
+  - [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/)
+  - [`noUnknownFunction`](https://biomejs.dev/linter/rules/no-unknown-function/)
+  - [`noUnknownMediaFeatureName`](https://biomejs.dev/linter/rules/no-unknown-media-feature-name/)
+  - [`noUnknownProperty`](https://biomejs.dev/linter/rules/no-unknown-property/)
+  - [`noUnknownPseudoClass`](https://biomejs.dev/linter/rules/no-unknown-pseudo-class/)
+  - [`noUnknownTypeSelector`](https://biomejs.dev/linter/rules/no-unknown-type-selector/)
+  - [`noUnknownUnit`](https://biomejs.dev/linter/rules/no-unknown-unit/)
+  - [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/)
+  - [`noUnsafeDeclarationMerging`](https://biomejs.dev/linter/rules/no-unsafe-declaration-merging/)
+  - [`noUnsafeNegation`](https://biomejs.dev/linter/rules/no-unsafe-negation/)
+  - [`noUnsafeOptionalChaining`](https://biomejs.dev/linter/rules/no-unsafe-optional-chaining/)
+  - [`noUntrustedLicenses`](https://biomejs.dev/linter/rules/no-untrusted-licenses/)
+  - [`noUnusedExpressions`](https://biomejs.dev/linter/rules/no-unused-expressions/)
+  - [`noUnusedPrivateClassMembers`](https://biomejs.dev/linter/rules/no-unused-private-class-members/)
+  - [`noUnusedTemplateLiteral`](https://biomejs.dev/linter/rules/no-unused-template-literal/)
+  - [`noUnwantedPolyfillio`](https://biomejs.dev/linter/rules/no-unwanted-polyfillio/)
+  - [`noUselessConstructor`](https://biomejs.dev/linter/rules/no-useless-constructor/)
+  - [`noUselessContinue`](https://biomejs.dev/linter/rules/no-useless-continue/)
+  - [`noUselessElse`](https://biomejs.dev/linter/rules/no-useless-else/)
+  - [`noUselessLabel`](https://biomejs.dev/linter/rules/no-useless-label/)
+  - [`noUselessRename`](https://biomejs.dev/linter/rules/no-useless-rename/)
+  - [`noVoidElementsWithChildren`](https://biomejs.dev/linter/rules/no-void-elements-with-children/)
+  - [`useAdjacentOverloadSignatures`](https://biomejs.dev/linter/rules/use-adjacent-overload-signatures/)
+  - [`useAriaPropsForRole`](https://biomejs.dev/linter/rules/use-aria-props-for-role/)
+  - [`useAriaPropsSupportedByRole`](https://biomejs.dev/linter/rules/use-aria-props-supported-by-role/)
+  - [`useBlockStatements`](https://biomejs.dev/linter/rules/use-block-statements/)
+  - [`useCollapsedElseIf`](https://biomejs.dev/linter/rules/use-collapsed-else-if/)
+  - [`useCollapsedIf`](https://biomejs.dev/linter/rules/use-collapsed-if/)
+  - [`useConsistentArrayType`](https://biomejs.dev/linter/rules/use-consistent-array-type/)
+  - [`useConsistentArrowReturn`](https://biomejs.dev/linter/rules/use-consistent-arrow-return/)
+  - [`useConsistentBuiltinInstantiation`](https://biomejs.dev/linter/rules/use-consistent-builtin-instantiation/)
+  - [`useConsistentGraphqlDescriptions`](https://biomejs.dev/linter/rules/use-consistent-graphql-descriptions/)
+  - [`useConst`](https://biomejs.dev/linter/rules/use-const/)
+  - [`useErrorCause`](https://biomejs.dev/linter/rules/use-error-cause/)
+  - [`useErrorMessage`](https://biomejs.dev/linter/rules/use-error-message/)
+  - [`useExplicitLengthCheck`](https://biomejs.dev/linter/rules/use-explicit-length-check/)
+  - [`useExponentiationOperator`](https://biomejs.dev/linter/rules/use-exponentiation-operator/)
+  - [`useFilenamingConvention`](https://biomejs.dev/linter/rules/use-filenaming-convention/)
+  - [`useGenericFontNames`](https://biomejs.dev/linter/rules/use-generic-font-names/)
+  - [`useGetterReturn`](https://biomejs.dev/linter/rules/use-getter-return/)
+  - [`useGroupedAccessorPairs`](https://biomejs.dev/linter/rules/use-grouped-accessor-pairs/)
+  - [`useIsNan`](https://biomejs.dev/linter/rules/use-is-nan/)
+  - [`useLiteralEnumMembers`](https://biomejs.dev/linter/rules/use-literal-enum-members/)
+  - [`useLiteralKeys`](https://biomejs.dev/linter/rules/use-literal-keys/)
+  - [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/)
+  - [`useNumberToFixedDigitsArgument`](https://biomejs.dev/linter/rules/use-number-to-fixed-digits-argument/)
+  - [`useObjectSpread`](https://biomejs.dev/linter/rules/use-object-spread/)
+  - [`useOptionalChain`](https://biomejs.dev/linter/rules/use-optional-chain/)
+  - [`useSelfClosingElements`](https://biomejs.dev/linter/rules/use-self-closing-elements/)
+  - [`useSemanticElements`](https://biomejs.dev/linter/rules/use-semantic-elements/)
+  - [`useShorthandAssign`](https://biomejs.dev/linter/rules/use-shorthand-assign/)
+  - [`useSimpleNumberKeys`](https://biomejs.dev/linter/rules/use-simple-number-keys/)
+  - [`useSimplifiedLogicExpression`](https://biomejs.dev/linter/rules/use-simplified-logic-expression/)
+  - [`useSingleVarDeclarator`](https://biomejs.dev/linter/rules/use-single-var-declarator/)
+  - [`useSolidForComponent`](https://biomejs.dev/linter/rules/use-solid-for-component/)
+  - [`useSpreadOverApply`](https://biomejs.dev/linter/rules/use-spread-over-apply/)
+  - [`useTailwindSortedClasses`](https://biomejs.dev/linter/rules/use-tailwind-sorted-classes/)
+  - [`useTemplate`](https://biomejs.dev/linter/rules/use-template/)
+  - [`useUnifiedTypeSignatures`](https://biomejs.dev/linter/rules/use-unified-type-signatures/)
+  - [`useValidAriaProps`](https://biomejs.dev/linter/rules/use-valid-aria-props/)
+  - [`useValidAriaRole`](https://biomejs.dev/linter/rules/use-valid-aria-role/)
+  - [`useValidAriaValues`](https://biomejs.dev/linter/rules/use-valid-aria-values/)
+  - [`useValidAutocomplete`](https://biomejs.dev/linter/rules/use-valid-autocomplete/)
+  - [`useValidForDirection`](https://biomejs.dev/linter/rules/use-valid-for-direction/)
+  - [`useValidLang`](https://biomejs.dev/linter/rules/use-valid-lang/)
+  - [`useYield`](https://biomejs.dev/linter/rules/use-yield/)
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed a performance regression in type-aware JavaScript lint rules by inferring only requested types and memoizing export resolution.
+
+- [#12280](https://github.com/biomejs/biome/pull/12280) [`80a9204`](https://github.com/biomejs/biome/commit/80a920417dd827a361b95a2cfc04341add7d40a6) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12278](https://github.com/biomejs/biome/issues/12278): [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) now recognizes Svelte imports used only through `$store` subscriptions in markup or another script block.
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Added support for Svelte declaration tags using `let` and `const`. Biome can now parse, format, and lint bindings declared in these tags.
+
+- [#12394](https://github.com/biomejs/biome/pull/12394) [`eca05e8`](https://github.com/biomejs/biome/commit/eca05e8773bfbed65b18a55e58f75d0b12339fd4) Thanks [@florian-lefebvre](https://github.com/florian-lefebvre)! - Fixes a parser error for Astro shorthand attributes that use an expression instead of a bare identifier, such as `{object?.something}`:
+
+  ```astro
+  <div {object?.something}></div>
+  ```
+
+- [#12171](https://github.com/biomejs/biome/pull/12171) [`271d9b2`](https://github.com/biomejs/biome/commit/271d9b25fd651107fd808134f84979e976b8d613) Thanks [@dyc3](https://github.com/dyc3)! - Improved [`useBetterDomTraversing`](https://biomejs.dev/linter/rules/use-better-dom-traversing/) to offer its fix when the reported expression is followed by a comment, such as `element.childNodes[0] /* first */`. The fix keeps the comment.
+
+- [#11961](https://github.com/biomejs/biome/pull/11961) [`6d419d4`](https://github.com/biomejs/biome/commit/6d419d499517fbb1f94d43e2f489f31e2a0fb099) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useTailwindStaticClassStrings`](https://biomejs.dev/linter/rules/use-tailwind-static-class-strings/) to the Tailwind domain. The rule reports class names assembled from fragments, such as `className={"text-" + color}` in JSX and `class="bg-{color}"` in Svelte.
+
+- [#11801](https://github.com/biomejs/biome/pull/11801) [`81cccb0`](https://github.com/biomejs/biome/commit/81cccb0217d2590bf29fbc4bce05c9249f2cc455) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindRestyledComponents`](https://biomejs.dev/linter/rules/no-tailwind-restyled-components/), which reports Tailwind appearance overrides on JSX and HTML components, such as `<Button className="rounded-none" />`. No appearance categories are allowed by default. Layout utilities without a category, such as `w-full` and `mt-4`, are ignored.
+
+- [#12122](https://github.com/biomejs/biome/pull/12122) [`d87ecd3`](https://github.com/biomejs/biome/commit/d87ecd3357da6e75d33a3d91fc64040197da6eb7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noProcessExit`](https://biomejs.dev/linter/rules/no-process-exit/), which disallows calling `process.exit()`. For example, `process.exit(1);` is now reported.
+
+- [#12249](https://github.com/biomejs/biome/pull/12249) [`5fa646c`](https://github.com/biomejs/biome/commit/5fa646c128c661b196834bb30b03d1c3e38db747) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12247](https://github.com/biomejs/biome/issues/12247): type inference now infers array literals without `as const` as arrays, as TypeScript does. For example, `[1, "a"]` is inferred as `(string | number)[]` instead of a tuple. As a result, [`useArraySortCompare`](https://biomejs.dev/linter/rules/use-array-sort-compare/) now reports `sort()` and `toSorted()` calls on arrays without a type annotation.
+
+  ```ts
+  const numbers = [1, 2, 3, 10, 20, 30];
+  numbers.sort();
+  ```
+
+- [#12434](https://github.com/biomejs/biome/pull/12434) [`8cfb294`](https://github.com/biomejs/biome/commit/8cfb294e77071e825190f47c85f16dd3b66a44a4) Thanks [@fe-dudu](https://github.com/fe-dudu)! - Fixed [#12187](https://github.com/biomejs/biome/issues/12187): [`noIrregularWhitespace`](https://biomejs.dev/linter/rules/no-irregular-whitespace) no longer reports irregular whitespace inside CSS and SCSS strings. It avoids duplicate diagnostics in nested rules and checks embedded CSS snippets.
+
+- [#12014](https://github.com/biomejs/biome/pull/12014) [`915dc9d`](https://github.com/biomejs/biome/commit/915dc9d4ef70e8d057502dbb4467174fc80df206) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) computing the wrong specificity for nested selectors, and ignoring nested selectors inside `@container` and `@starting-style` blocks. The following code is now reported, because `html body & .d` resolves to `html body .x .y .d`, which is more specific than `.x .y .d`:
+
+  ```css
+  .x {
+    .y {
+      html body & .d {}
+    }
+  }
+  .x .y .d {}
+  ```
+
+- [#12392](https://github.com/biomejs/biome/pull/12392) [`60211cb`](https://github.com/biomejs/biome/commit/60211cb477042f5f6285541f04916e40466a0728) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#12358](https://github.com/biomejs/biome/issues/12358): rules from a domain set to `none` now remain disabled when an override configures another rule in the same group.
+
+- [#12070](https://github.com/biomejs/biome/pull/12070) [`6a8fb01`](https://github.com/biomejs/biome/commit/6a8fb01c5264b2522b9bd86b2184c06b5d67d3a7) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteAddEventListener`](https://biomejs.dev/linter/rules/no-svelte-add-event-listener/), which reports `addEventListener` calls in Svelte files and suggests the `on` function from `svelte/events` instead.
+
+  ```svelte
+  <script>
+    window.addEventListener("resize", handler);
+  </script>
+  ```
+
+- [#12089](https://github.com/biomejs/biome/pull/12089) [`dba2a37`](https://github.com/biomejs/biome/commit/dba2a3786c2932e0a2e47c853927f0eacaafff46) Thanks [@ternaus](https://github.com/ternaus)! - Fixed [#12088](https://github.com/biomejs/biome/issues/12088): false positives in [`noUnknownAttribute`](https://biomejs.dev/linter/rules/no-unknown-attribute/) for React 19 transition event handlers. `onTransitionCancel`, `onTransitionRun`, `onTransitionStart`, and their capture variants are recognized when the React dependency range allows React 19 or later.
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Improved the performance of Biome formatter up to ~7% across the board.
+
+- [#12194](https://github.com/biomejs/biome/pull/12194) [`a3944f7`](https://github.com/biomejs/biome/commit/a3944f7d6c19e5f5ba81cc8ea8d9b79fd9749d61) Thanks [@dyc3](https://github.com/dyc3)! - Added the `allowedCategories` and `allowedClasses` options to the nursery rule [`noTailwindArbitraryValue`](https://biomejs.dev/linter/rules/no-tailwind-arbitrary-value/). They allow arbitrary values in categories of utilities, such as `layout`, or in specific classes, such as `p-[13px]`.
+
+  The rule no longer reports arbitrary modifiers, so `bg-black/[0.5]` and `text-sm/[18px]` are now valid.
+
+- [#12120](https://github.com/biomejs/biome/pull/12120) [`a1197ac`](https://github.com/biomejs/biome/commit/a1197ac0c0dd75bc87625cb69b2f5f451a7050df) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noInvalidThis`](https://biomejs.dev/linter/rules/no-invalid-this/), which reports `this` where it is `undefined`: at the top level of a module, and in functions that aren't methods or constructors.
+
+  ```js
+  function foo() {
+    this.a = 0;
+  }
+  ```
+
+- [#11093](https://github.com/biomejs/biome/pull/11093) [`78c992f`](https://github.com/biomejs/biome/commit/78c992fe8678523e8bce87be35025d5fd5d9b09c) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noJsRestrictedProperties`](https://biomejs.dev/linter/rules/no-js-restricted-properties/), which ports ESLint's `no-restricted-properties` rule. Biome now flags restricted member access and object destructuring, and `biome migrate eslint` preserves the rule's options.
+
+- [#12052](https://github.com/biomejs/biome/pull/12052) [`1a6fb41`](https://github.com/biomejs/biome/commit/1a6fb418c47708524fe85293ce2a0350f72b3160) Thanks [@dyc3](https://github.com/dyc3)! - Vue rules that check props, such as [`noVueReservedProps`](https://biomejs.dev/linter/rules/no-vue-reserved-props/), now detect props declared inside `withDefaults()`, for example `withDefaults(defineProps<{ key?: string }>(), {})`.
+
+- [#12292](https://github.com/biomejs/biome/pull/12292) [`4eadd57`](https://github.com/biomejs/biome/commit/4eadd575d6890a785998279193ceeff9d3098850) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a parse error in HTML and Svelte files when an attribute named `?` came right before the end of a tag. `<div a ?>` now has the attributes `a` and `?`, as it already did in Astro and Vue files.
+
+- [#12080](https://github.com/biomejs/biome/pull/12080) [`6e2ee70`](https://github.com/biomejs/biome/commit/6e2ee706c846cf221c30acfd18557fdab920f8e9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12079](https://github.com/biomejs/biome/issues/12079): the formatter no longer puts the parameters of a Svelte `{#snippet}` block on separate lines when they fit on one line.
+
+  ```diff
+  -{#snippet children(
+  -	item,
+  -)}
+  +{#snippet children(item)}
+  ```
+
+- [#12346](https://github.com/biomejs/biome/pull/12346) [`ab77fa8`](https://github.com/biomejs/biome/commit/ab77fa8980c5a01dede09fda7e5a8c7824b4fa03) Thanks [@ematipico](https://github.com/ematipico)! - Fixed errors that the Biome language server sent to the editor with an empty message. For example, when a nested configuration file sets `"root": true`, the editor logs now show "Found a nested root configuration, but there's already a root configuration." instead of an empty line.
+
+- [#12090](https://github.com/biomejs/biome/pull/12090) [`79ed984`](https://github.com/biomejs/biome/commit/79ed984cdaa8f34f295f775821ac0050a803860b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noVueRequiredPropWithDefault`](https://biomejs.dev/linter/rules/no-vue-required-prop-with-default/), which reports Vue props that are marked as required but also have a default value.
+
+  ```vue
+  <script setup lang="ts">
+  const props = withDefaults(defineProps<{ name: string }>(), {
+    name: "World",
+  });
+  </script>
+  ```
+
+- [#11967](https://github.com/biomejs/biome/pull/11967) [`4c1612b`](https://github.com/biomejs/biome/commit/4c1612b3370095b013c0c935f20b7d93fbe0d7e3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useBigintLiterals`](https://biomejs.dev/linter/rules/use-bigint-literals/), which enforces bigint literals over `BigInt()` calls with a literal argument.
+
+  ```js
+  // Invalid
+  const bigint = BigInt(1);
+  const hex = BigInt("0xFF");
+
+  // Valid
+  const bigint = 1n;
+  const hex = 0xFFn;
+  const computed = BigInt(getSomeNumber());
+  ```
+
+- [#12014](https://github.com/biomejs/biome/pull/12014) [`915dc9d`](https://github.com/biomejs/biome/commit/915dc9d4ef70e8d057502dbb4467174fc80df206) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`noDuplicateSelectors`](https://biomejs.dev/linter/rules/no-duplicate-selectors/) ignoring nested selectors inside `@container` and `@starting-style` blocks. The following duplicate is now reported:
+
+  ```css
+  .card {
+    @container (min-width: 1px) {
+      & > p {}
+      & > p {}
+    }
+  }
+  ```
+
+- [#12340](https://github.com/biomejs/biome/pull/12340) [`edbe9d7`](https://github.com/biomejs/biome/commit/edbe9d7b9fe6ed9ed915374664103a8d3c231ccf) Thanks [@maroKanatani](https://github.com/maroKanatani)! - Fixed [#12320](https://github.com/biomejs/biome/issues/12320): [`useReactCompiler`](https://biomejs.dev/linter/rules/use-react-compiler/) now analyzes files that contain an exported type alias, interface, or enum declaration, such as `export type Props = { id: string };`. Previously, the rule silently skipped these files.
+
+## 2.5.15
+
+### Patch Changes
+
+- [#10634](https://github.com/biomejs/biome/pull/10634) [`b436ba0`](https://github.com/biomejs/biome/commit/b436ba00de298d5002a3d3bb1fae1d2a882f6d58) Thanks [@subaru-hello](https://github.com/subaru-hello)! - Added the new nursery rule [`noReactObjectTypeAsDefaultProp`](https://biomejs.dev/linter/rules/no-react-object-type-as-default-prop/), which disallows array, object, and function values as default props in React components.
+
+  For example, the following snippet triggers the rule.
+
+  ```jsx
+  function Component({ items = [] }) {
+    return items;
+  }
+  ```
+
+- [#11956](https://github.com/biomejs/biome/pull/11956) [`faa8b37`](https://github.com/biomejs/biome/commit/faa8b374da7e196c937258c5442b4f773b4ba574) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noSvelteExportLet`](https://biomejs.dev/linter/rules/no-svelte-export-let/), which disallows declaring Svelte component props with the legacy `export let` syntax. Use the `$props()` rune instead.
+
+  ```svelte
+  <script>
+    export let name;
+  </script>
+  ```
+
+- [#10816](https://github.com/biomejs/biome/pull/10816) [`1b9479e`](https://github.com/biomejs/biome/commit/1b9479e4c85dd11af68ec14cbe43a5000edce86e) Thanks [@Th3S4mur41](https://github.com/Th3S4mur41)! - Added a new nursery rule [`useLogicalProperties`](https://biomejs.dev/linter/rules/use-logical-properties) that enforces the use of logical properties in CSS, promoting better internationalization and accessibility practices. The rule supports a `direction` option with `"ltr"` as the default and `"rtl"` as the alternative.
+  This is a first rule covering parts of [#9034](https://github.com/biomejs/biome/issues/9034)
+
+  ```json
+  {
+    "linter": {
+      "rules": {
+        "nursery": {
+          "useLogicalProperties": {
+            "level": "warn",
+            "options": {
+              "direction": "rtl"
+            }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+- [#11960](https://github.com/biomejs/biome/pull/11960) [`1fdb5c2`](https://github.com/biomejs/biome/commit/1fdb5c2609fbb64bd3442099f88c40b814405931) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useSvelteKitRuneImports`](https://biomejs.dev/linter/rules/use-svelte-kit-rune-imports/), which reports imports from the deprecated `$app/stores` module and suggests `$app/state` instead.
+
+  ```js
+  import { page } from "$app/stores";
+  ```
+
+- [#11723](https://github.com/biomejs/biome/pull/11723) [`3b429d1`](https://github.com/biomejs/biome/commit/3b429d182588aa19d35190a935e4dcdc5b693e5e) Thanks [@m1handr](https://github.com/m1handr)! - Fixed [#11656](https://github.com/biomejs/biome/issues/11656): [`noAstroSetHtmlDirective`](https://biomejs.dev/linter/rules/no-astro-set-html-directive/) now correctly reports `set:html` directives inside Astro template expressions.
+
+- [#12023](https://github.com/biomejs/biome/pull/12023) [`874d5ae`](https://github.com/biomejs/biome/commit/874d5aed43b2ae15e62e28b1909545eba5918f0b) Thanks [@codspeed](https://github.com/apps/codspeed)! - Improved the performance of the HTML formatter up to 4x.
+
+- [#11761](https://github.com/biomejs/biome/pull/11761) [`a3462fe`](https://github.com/biomejs/biome/commit/a3462fee0a32a764dd30dbc01f24c072fafea75a) Thanks [@saberoueslati](https://github.com/saberoueslati)! - Fixed [#11351](https://github.com/biomejs/biome/issues/11351): [`useSimplifiedLogicExpression`](https://biomejs.dev/linter/rules/use-simplified-logic-expression/) no longer reports boolean literals on the right side of `||` and `&&` outside boolean contexts, because removing them can change the result of the expression. For example, `y = x || false` is no longer reported, while `if (x || false)` still is.
+
+- [#11732](https://github.com/biomejs/biome/pull/11732) [`ff4c4dd`](https://github.com/biomejs/biome/commit/ff4c4dd922c360fdc9386495d617e63821cc43ee) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMeaninglessVoidOperator`](https://biomejs.dev/linter/rules/no-meaningless-void-operator/), which reports unnecessary uses of `void`, such as `void log()` when `log` returns `void`. The rule allows discarded call results, thenables, `void 0`, and calls returning `never`.
+
+- [#11975](https://github.com/biomejs/biome/pull/11975) [`40dd3fb`](https://github.com/biomejs/biome/commit/40dd3fb86d22ba155d0e1d081302abbcba0aa4ee) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the indentation of multiline Astro expressions, in templates and attribute values, when running `biome check --write`. Biome now formats Astro expressions with `biome format` too, and places them at the column of the surrounding markup.
+
+  ```diff
+   <div>
+   	{items.map((item) => (
+  -	<span>{item}</span>
+  -))}
+  +		<span>{item}</span>
+  +	))}
+   </div>
+  ```
+
+- [#12016](https://github.com/biomejs/biome/pull/12016) [`09d4000`](https://github.com/biomejs/biome/commit/09d4000ae7414226a10bcd968765f42ebb9ed13c) Thanks [@codspeed](https://github.com/apps/codspeed)! - Improved the performance of indexing and analysis of big files up to 2x. The improvements are mostly visible in projects that make use of project and types lint rules.
+
+- [#11750](https://github.com/biomejs/biome/pull/11750) [`089bde0`](https://github.com/biomejs/biome/commit/089bde07e3849bd88ac24bf604ab0231672371b0) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useStrictBooleanExpressions`](https://biomejs.dev/linter/rules/use-strict-boolean-expressions/), which reports ambiguous truthiness checks such as `if (value)` when `value` has type `number | undefined`. Non-nullable strings and numbers and nullable objects are allowed; the rule has no options.
+
+- [#11494](https://github.com/biomejs/biome/pull/11494) [`ad5b362`](https://github.com/biomejs/biome/commit/ad5b362fd17e488f50934306534cc2742b0cf84e) Thanks [@jp-knj](https://github.com/jp-knj)! - Added the nursery rule [`noAstroConflictingSetDirectives`](https://biomejs.dev/linter/rules/no-astro-conflicting-set-directives/), which reports Astro elements with multiple content sources, such as `set:html`, `set:text`, and child content.
+
+  For example, `<div set:html={html}>content</div>` triggers the rule.
+
+- [#11878](https://github.com/biomejs/biome/pull/11878) [`84d1b3b`](https://github.com/biomejs/biome/commit/84d1b3b045e8acfef730b4e5010baad4b7725d8f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11748](https://github.com/biomejs/biome/issues/11748): [`useExhaustiveSwitchCases`](https://biomejs.dev/linter/rules/use-exhaustive-switch-cases/) now reports missing cases for values created with the mapping overload of `Array.from`, including arrays imported from another module.
+
+- [#11802](https://github.com/biomejs/biome/pull/11802) [`7d1f37e`](https://github.com/biomejs/biome/commit/7d1f37ec11a58e2d972329cf89b5d91758b06f6b) Thanks [@dyc3](https://github.com/dyc3)! - Tailwind classes will now be detected in Svelte, Vue, and Astro class attribute expressions that don't use a class merging function.
+
+- [#11910](https://github.com/biomejs/biome/pull/11910) [`9e50ea2`](https://github.com/biomejs/biome/commit/9e50ea2537c3d541f5b99dc3d4a6eb5120b1ba69) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#11504](https://github.com/biomejs/biome/issues/11504), a regression where Biome would silently ignore errors in the configuration file. Now errors are correctly retained and checked before executing any command.
+
+- [#11921](https://github.com/biomejs/biome/pull/11921) [`d568632`](https://github.com/biomejs/biome/commit/d56863253fbed960b102f58e8fef475c22889301) Thanks [@hirehamir](https://github.com/hirehamir)! - Fixed [#10846](https://github.com/biomejs/biome/issues/10846): when plugins fail to load, Biome now prints each failing plugin's path on its own line, instead of concatenating bare messages like `Cannot read file.Cannot read file.`.
+
+- [#11930](https://github.com/biomejs/biome/pull/11930) [`82ea5a6`](https://github.com/biomejs/biome/commit/82ea5a6175840bc2df0114c16fab0f6d6de06edd) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11927](https://github.com/biomejs/biome/issues/11927): The HTML formatter no longer duplicates comments around Svelte blocks. This affected a comment after a block such as `{#if}` or `{#each}` at the end of an element, and a comment on the same line as the last element inside a block, before `{:else}`, `{/if}`, or a similar tag.
+
+- [#11931](https://github.com/biomejs/biome/pull/11931) [`0cc46d8`](https://github.com/biomejs/biome/commit/0cc46d8d7c300452159fa65546d1b576efadd605) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the indentation of comments at the end of a Svelte block's contents. A comment before `{:else}`, `{:then}`, `{/if}`, or a similar tag is now indented with the block's contents instead of with the tag.
+
+  ```diff
+   {#if condition}
+   	<span>Text</span>
+  -<!-- comment -->
+  +	<!-- comment -->
+   {/if}
+  ```
+
+- [#12031](https://github.com/biomejs/biome/pull/12031) [`ef0edd4`](https://github.com/biomejs/biome/commit/ef0edd4a2fe3eaf29b2c52d5c9eb0c67f85e2ab5) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12027](https://github.com/biomejs/biome/issues/12027): Biome's test rules no longer mistake regular method calls named `test`, `it`, or `describe` for tests. For example, [`useValidTestTitle`](https://biomejs.dev/linter/rules/use-valid-test-title/) used to report the following regular expression check as a test with an invalid title:
+
+  ```js
+  const isComment = /^\s*#/.test(line);
+  ```
+
+- [#11959](https://github.com/biomejs/biome/pull/11959) [`8477e61`](https://github.com/biomejs/biome/commit/8477e610a8ba787234ee2d21efc05680a72beec2) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11950](https://github.com/biomejs/biome/issues/11950): [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) now reports arrow functions with expression bodies that only reference themselves, such as `let h = () => h();`.
+
+- [#11915](https://github.com/biomejs/biome/pull/11915) [`3260602`](https://github.com/biomejs/biome/commit/3260602e03dd44b79afbd36ec77a71a1e87b7ed7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#11841](https://github.com/biomejs/biome/issues/11841), where suppression comments had no effect on some parts of HTML-ish files and on snippets embedded in JavaScript files.
+
+  Now the following suppression works as expected:
+
+  ```vue
+  <!-- biome-ignore lint/correctness/noUndeclaredVariables: intentionally external -->
+  <div :title="missingValue"></div>
+  ```
+
+- [#11952](https://github.com/biomejs/biome/pull/11952) [`b51040e`](https://github.com/biomejs/biome/commit/b51040ee3ab66880c925298977229294248dc636) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11951](https://github.com/biomejs/biome/issues/11951): the GritQL formatter no longer inserts a space after a `within` pattern without an `until` clause.
+
+  ```diff
+  -$arg <: within `bar($_)` ,
+  +$arg <: within `bar($_)`,
+  ```
+
+- [#11794](https://github.com/biomejs/biome/pull/11794) [`429cf95`](https://github.com/biomejs/biome/commit/429cf950d29cfa852dfcbcdd9fdb219b2a01af9b) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noTailwindRawColors`](https://biomejs.dev/linter/rules/no-tailwind-raw-colors/) for JavaScript and HTML. It disallows Tailwind palette colors such as `bg-pink-500` and `text-white`, encouraging design system color utilities such as `bg-primary`.
+
+- [#11837](https://github.com/biomejs/biome/pull/11837) [`f5e249b`](https://github.com/biomejs/biome/commit/f5e249b27d2ddf21f92fdd3a531adfd6c411c633) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11836](https://github.com/biomejs/biome/issues/11836): `biome check --write` no longer adds invalid parentheses around Svelte `{@const}` declarations when experimental HTML support and formatting are enabled.
+
+- [#11978](https://github.com/biomejs/biome/pull/11978) [`8be0b9e`](https://github.com/biomejs/biome/commit/8be0b9ed7617ccc53fd2554fb42c855b222b5a43) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11817](https://github.com/biomejs/biome/issues/11817): Biome no longer crashes when its output is piped to a program that exits early, such as `head`. Output to the closed pipe is now discarded and Biome exits normally.
+
+- [#11868](https://github.com/biomejs/biome/pull/11868) [`3841c26`](https://github.com/biomejs/biome/commit/3841c26f45fa13998f6201921ee5ccd0b0063fb7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#8986](https://github.com/biomejs/biome/issues/8986): Biome's language server now scopes all watched-file patterns to each workspace folder, falling back to the deprecated `rootUri` when no workspace folders are provided. Clients without relative-pattern support receive compatible absolute glob patterns.
+
+- [#11928](https://github.com/biomejs/biome/pull/11928) [`0015681`](https://github.com/biomejs/biome/commit/001568183912d1a14bd22d0d20a46e7c7f6bcbb5) Thanks [@dyc3](https://github.com/dyc3)! - Restricted access to the Unix daemon socket to the user running Biome. The socket now lives in a `biome-daemon` directory inside Biome's cache directory that only this user can access, and the socket itself has mode `0600`.
+
+- [#11835](https://github.com/biomejs/biome/pull/11835) [`589ca1a`](https://github.com/biomejs/biome/commit/589ca1a0dd9f93a3ef3f3dac98d01720ae78bdcf) Thanks [@dyc3](https://github.com/dyc3)! - Updated [`useReactCompiler`](https://biomejs.dev/linter/rules/use-react-compiler/): Biome now reports React Compiler diagnostics regardless of the React version declared in `package.json`.
+
+- [#11907](https://github.com/biomejs/biome/pull/11907) [`b7d9037`](https://github.com/biomejs/biome/commit/b7d903781c7968517675de39d3f086184d83faf7) Thanks [@posido](https://github.com/posido)! - Fixed [withastro/compiler-rs#194](https://github.com/withastro/compiler-rs/issues/194): the HTML parser no longer treats a regex literal that starts with `>` as the end of a self-closing tag. Astro frontmatter such as `const escaped = s.replace(/>/g, "&gt;");` no longer swallows the closing `---` fence, and the same regex inside a template expression no longer runs past its closing `}`. A regex literal after a keyword such as `return`, as in `return />'/.test(s)`, is now recognized too.
+
+- [#12021](https://github.com/biomejs/biome/pull/12021) [`59cc595`](https://github.com/biomejs/biome/commit/59cc595c62882861ac1b1d166da155762a826abb) Thanks [@dyc3](https://github.com/dyc3)! - Type inference performance has been significantly improved. Some popular libraries like Zod, Valibot, Arktype, Effect, Kysely, and Drizzle have gained a ~2-240x speedup in our benchmarks. This improvement affects all rules that use type information.
+
+- [#12044](https://github.com/biomejs/biome/pull/12044) [`c73fb91`](https://github.com/biomejs/biome/commit/c73fb915eb80f843cf6b2ff7f68f8ad3850be1b4) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12042](https://github.com/biomejs/biome/issues/12042): the HTML formatter no longer removes the space between text and an inline element on the next line when it joins the lines.
+
+  ```diff
+  - <p>a <em>b</em> c<u>d</u></p>
+  + <p>a <em>b</em> c <u>d</u></p>
+  ```
+
+- [#11965](https://github.com/biomejs/biome/pull/11965) [`f90bf38`](https://github.com/biomejs/biome/commit/f90bf384bd4d4237e74618e48704933915fa8a78) Thanks [@ematipico](https://github.com/ematipico)! - Fixed module resolution in long-running workspaces so imports reflect package manifest and TypeScript path-mapping changes without requiring the importing file to be edited.
+
+- [#11860](https://github.com/biomejs/biome/pull/11860) [`0884e29`](https://github.com/biomejs/biome/commit/0884e294b47a3486bbaf190792aecd095443d664) Thanks [@dyc3](https://github.com/dyc3)! - Removed the `attributes` and `functions` options from the nursery rule [`noTailwindArbitraryValue`](https://biomejs.dev/linter/rules/no-tailwind-arbitrary-value/). The rule now uses the same Tailwind detection as [`useTailwindShorthandClasses`](https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes/).
+
+- [#11969](https://github.com/biomejs/biome/pull/11969) [`865cd30`](https://github.com/biomejs/biome/commit/865cd30770b8e3060b7a5fdbcc09a44d25ed15d5) Thanks [@AlbinoGeek](https://github.com/AlbinoGeek)! - Fixed [#11962](https://github.com/biomejs/biome/issues/11962): [`noUnknownTypeSelector`](https://biomejs.dev/linter/rules/no-unknown-type-selector/) no longer reports view transition names inside view transition pseudo-elements, such as `page` in `::view-transition-group(page)`.
+
+- [#11914](https://github.com/biomejs/biome/pull/11914) [`06ff47b`](https://github.com/biomejs/biome/commit/06ff47b16dee1dd3c0a7768b390074055d6d4afc) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11897](https://github.com/biomejs/biome/issues/11897): the safe fix for [`noUselessStringConcat`](https://biomejs.dev/linter/rules/no-useless-string-concat/) now escapes embedded double quotes when combining literals, preserving valid JavaScript and existing escape sequences.
+
+- [#11997](https://github.com/biomejs/biome/pull/11997) [`af7825f`](https://github.com/biomejs/biome/commit/af7825fd24783f4a41ed845b44dca5ce36ae59f8) Thanks [@github-actions](https://github.com/apps/github-actions)! - The [noRestrictedDependencies](https://biomejs.dev/linter/rules/no-restricted-dependencies/) rule has been updated with new module replacement data, it should now detect for more relevant replacements.
+
+- [#11827](https://github.com/biomejs/biome/pull/11827) [`31bb662`](https://github.com/biomejs/biome/commit/31bb6627e5c54c6840e51eb61c0aec9f0da6113e) Thanks [@dfedoryshchev](https://github.com/dfedoryshchev)! - Fixed [#11566](https://github.com/biomejs/biome/issues/11566): [`useNamingConvention`](https://biomejs.dev/linter/rules/use-naming-convention/) no longer reports a `namespace` declared inside `declare global` or inside an external module declaration. Both positions are documented as always ignored, and the rule offered a safe fix, so `biome check --write` renamed the declaration:
+
+  ```ts
+  export {}
+  declare global {
+      // no longer renamed to `Jsx`
+      namespace JSX {}
+  }
+  ```
+
+- [#11814](https://github.com/biomejs/biome/pull/11814) [`23ba25f`](https://github.com/biomejs/biome/commit/23ba25f191eb8ff91114f6b44bdb81cab5d6900e) Thanks [@siketyan](https://github.com/siketyan)! - Fixed type inference through generic type aliases that instantiate another generic type with a nested generic argument, such as `type Nested<T> = Box<Wrapper<T>>`. Type-aware rules now resolve members of such types:
+
+  ```ts
+  declare const nested: Nested<number>;
+  // noUnnecessaryConditions now reports that `??` is unnecessary.
+  const inner = nested.value.inner ?? 1;
+  ```
+
+- [#11908](https://github.com/biomejs/biome/pull/11908) [`dd5a5ce`](https://github.com/biomejs/biome/commit/dd5a5cedf0e5bfdce8af0cd4f2b250a9f82848a4) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [#11880](https://github.com/biomejs/biome/issues/11880): Biome no longer misparses a `<<` expression followed by a later `>>>` as TypeScript type arguments. For example, `const mask = 1 << bits` followed by `const m = mask >>> 0` on the next line now parses correctly.
+
+- [#11882](https://github.com/biomejs/biome/pull/11882) [`28c817d`](https://github.com/biomejs/biome/commit/28c817d16375bd451d29d1b18c2cf4419cf22ef8) Thanks [@mikehasa](https://github.com/mikehasa)! - Fixed a bug in [`noOctalEscape`](https://biomejs.dev/linter/rules/no-octal-escape/) where the safe fix could silently change a string's value. A legacy octal escape is at most two digits when the leading digit is `4`-`7`, so `"\751"` is `"\75"` + `"1"` (i.e. `"=1"`) but was rewritten to the single character `ǩ`; it is now rewritten to `"\x3d1"`.
+
+- [#11861](https://github.com/biomejs/biome/pull/11861) [`81b0adb`](https://github.com/biomejs/biome/commit/81b0adb8dc80a99bddc47f80cae61edfecdda214) Thanks [@Netail](https://github.com/Netail)! - Added the new nursery rule [`noSelfImport`](https://biomejs.dev/linter/rules/no-self-import/), which forbids a module from importing itself.
+
+  ```js
+  // foo.js
+  import foo from "./foo.js";
+  ```
+
+- [#12041](https://github.com/biomejs/biome/pull/12041) [`5e14509`](https://github.com/biomejs/biome/commit/5e1450901a405d1d62d1716789996e301ab5de22) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a stack overflow in type-aware lint rules, such as [`noMisusedPromises`](https://biomejs.dev/linter/rules/no-misused-promises/) and [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/), when generic types in files that import each other reference one another in their type parameters.
+
+  ```ts
+  // entity.ts
+  import type { Repository } from "./repository";
+  export interface Entity<R extends Repository<any> = Repository<any>> {}
+
+  // repository.ts
+  import type { Entity } from "./entity";
+  export interface Repository<E extends Entity<any> = Entity<any>> {}
+  ```
+
+- [#11838](https://github.com/biomejs/biome/pull/11838) [`9bbff0c`](https://github.com/biomejs/biome/commit/9bbff0cdf3a5268db87a0d378dd9ffaaf04a3595) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`usePromiseRejectErrors`](https://biomejs.dev/linter/rules/use-promise-reject-errors/), which requires Error objects as Promise rejection reasons.
+
+  ```js
+  Promise.reject("Request failed");
+  new Promise((resolve, reject) => reject(42));
+  ```
+
+- [#11917](https://github.com/biomejs/biome/pull/11917) [`717db8c`](https://github.com/biomejs/biome/commit/717db8c25737bacd0456c17bef9dda66f3c082c5) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMisplacedListElements`](https://biomejs.dev/linter/rules/no-misplaced-list-elements/) for HTML and JSX, which requires `<li>` elements with an HTML element parent to be children of `<ul>`, `<ol>`, or `<menu>`. For example, `<div><li>Item</li></div>` is invalid.
+
+- [#11919](https://github.com/biomejs/biome/pull/11919) [`8d0b990`](https://github.com/biomejs/biome/commit/8d0b990cb3dbb95354839e61561df8c14b86a273) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11899](https://github.com/biomejs/biome/issues/11899): disabling a domain no longer disables rules that also belong to another enabled domain. For example, with `"domains": { "react": "all", "next": "none" }`, [`useExhaustiveDependencies`](https://biomejs.dev/linter/rules/use-exhaustive-dependencies/) and [`useHookAtTopLevel`](https://biomejs.dev/linter/rules/use-hook-at-top-level/) are now enabled.
+  Rules enabled explicitly in the configuration also stay enabled when one of their domains is set to `"none"`.
+
+- [#11814](https://github.com/biomejs/biome/pull/11814) [`23ba25f`](https://github.com/biomejs/biome/commit/23ba25f191eb8ff91114f6b44bdb81cab5d6900e) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [#11810](https://github.com/biomejs/biome/issues/11810) and [#11813](https://github.com/biomejs/biome/issues/11813): type-aware rules such as [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/) and [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) no longer take several seconds when a member is accessed on a recursive generic type alias, such as react-hook-form's `FieldPathValue` or zustand's `Mutate`.
+
+- [#11983](https://github.com/biomejs/biome/pull/11983) [`cc39794`](https://github.com/biomejs/biome/commit/cc3979413d3ab043f29764ba4502f7e20b460928) Thanks [@AlbinoGeek](https://github.com/AlbinoGeek)! - Fixed [#11939](https://github.com/biomejs/biome/issues/11939): the fix of [`useRegexLiterals`](https://biomejs.dev/linter/rules/use-regex-literals/) no longer escapes a slash that is already escaped. `new RegExp("\\/")` is now fixed to `/\//` instead of the invalid `/\\//`.
+
+- [#11869](https://github.com/biomejs/biome/pull/11869) [`3a21c80`](https://github.com/biomejs/biome/commit/3a21c80bd00808685b88e03f477114d9f2a96251) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`#9105`](https://github.com/biomejs/biome/issues/9105): `vcs.useIgnoreFile` now evaluates parent directory patterns when matching child paths, preserving re-included directories such as `!/src` while ignoring their excluded siblings.
+
+- [#11875](https://github.com/biomejs/biome/pull/11875) [`2cdd220`](https://github.com/biomejs/biome/commit/2cdd220cd8fc1303d045241d50d6ed33aa3213c2) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11867](https://github.com/biomejs/biome/issues/11867): [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) incorrectly reported Vue slot props declared with `v-slot` or its `#` shorthand, including destructured props.
+
+- [#12021](https://github.com/biomejs/biome/pull/12021) [`59cc595`](https://github.com/biomejs/biome/commit/59cc595c62882861ac1b1d166da155762a826abb) Thanks [@dyc3](https://github.com/dyc3)! - Type inference accuracy has been improved significantly. More global types, like `Array`, `Map`, `Set`, etc., are now fully defined. This should decrease false positives on all typed rules, since less types will be unknown.
+
+- [#11929](https://github.com/biomejs/biome/pull/11929) [`aef690d`](https://github.com/biomejs/biome/commit/aef690d673e657c6f783127cdf572175c7165f0e) Thanks [@Th3S4mur41](https://github.com/Th3S4mur41)! - Fixed [`noUnknownProperty`](https://biomejs.dev/linter/rules/no-unknown-property/) to recognize the `frame-sizing` CSS property.
+
+- [#12022](https://github.com/biomejs/biome/pull/12022) [`6233eb2`](https://github.com/biomejs/biome/commit/6233eb2ad0a5e8e920e21123475fd137e3ab24b7) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#12020](https://github.com/biomejs/biome/issues/12020): the HTML parser now reports an error for a mismatched closing tag like the `</span>` in `<p>two</span></p>`. Previously, it accepted `</span>` as the end of `<p>` because `span` contains the letter `p`, and the formatter deleted everything after it. HTML tag names are matched case-insensitively, so `<DIV></div>` is no longer reported as mismatched.
+
+  A closing tag with no opening tag at the top level of a file, like the second `</p>` in `<p>a</p></p><p>b</p>`, is now also reported as an error, instead of the formatter deleting it and everything after it.
+
+- [#12037](https://github.com/biomejs/biome/pull/12037) [`48cdbb8`](https://github.com/biomejs/biome/commit/48cdbb86486cd21959352e945103d5fa0a3a746f) Thanks [@ff1451](https://github.com/ff1451)! - Fixed [#11898](https://github.com/biomejs/biome/issues/11898): [`noUselessReturn`](https://biomejs.dev/linter/rules/no-useless-return/) no longer offers a safe fix for a `return;` that is the body of an unbraced `if`, `else`, or label, because removing it produced invalid code. The safe fix now also keeps comments placed before or after the removed `return;`.
+
+  ```js
+  function foo() {
+    // Still reported, but the return is no longer removed
+    if (aborted) return;
+  }
+  ```
+
+- [#12030](https://github.com/biomejs/biome/pull/12030) [`4ff83dd`](https://github.com/biomejs/biome/commit/4ff83dd3ed3f265c9ae1e0c41e7a655511f1b264) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#9155](https://github.com/biomejs/biome/issues/9155): Biome no longer reports a parse error for typed slot props in Vue files, such as `v-slot="{ value }: { value: ValueType }"`. Types used in slot props annotations are now correctly detected as used by [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/).
+
+- [#11955](https://github.com/biomejs/biome/pull/11955) [`088164f`](https://github.com/biomejs/biome/commit/088164f398f5edcf4c1c763514d4916d46c37119) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11946](https://github.com/biomejs/biome/issues/11946): [`noUnreachable`](https://biomejs.dev/linter/rules/no-unreachable/) and [`useGetterReturn`](https://biomejs.dev/linter/rules/use-getter-return/) now recognize `while` and `do...while` loops with truthy literal conditions as infinite unless control flow exits the loop.
+
+- [#11958](https://github.com/biomejs/biome/pull/11958) [`6964bfc`](https://github.com/biomejs/biome/commit/6964bfc8a13c4bceed358da57d17f4ff4a728d8c) Thanks [@erenbati](https://github.com/erenbati)! - Fixed [#11924](https://github.com/biomejs/biome/issues/11924): [`noFocusedTests`](https://biomejs.dev/linter/rules/no-focused-tests/) no longer reports chained method calls such as `builder.image(url).fit("max")` as focused tests.
+
+- [#11908](https://github.com/biomejs/biome/pull/11908) [`dd5a5ce`](https://github.com/biomejs/biome/commit/dd5a5cedf0e5bfdce8af0cd4f2b250a9f82848a4) Thanks [@siketyan](https://github.com/siketyan)! - Fixed parsing of left shifts between TypeScript instantiation expressions. Biome now parses `f<T> << f<T>` as a left shift of two instantiation expressions, matching TypeScript, instead of reporting a parse error.
+
+- [#11877](https://github.com/biomejs/biome/pull/11877) [`5a53b2c`](https://github.com/biomejs/biome/commit/5a53b2c87191ea531f6c426dc5e166241b6db621) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11278](https://github.com/biomejs/biome/issues/11278): [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/) no longer incorrectly reports optional chaining on `RegExp.exec()` results, including patterns created with `new RegExp()`. Biome now infers the nullable `RegExpExecArray | null` return type, preserving necessary checks such as `new RegExp(pattern).exec(input)?.[1]`.
+
+- [#11906](https://github.com/biomejs/biome/pull/11906) [`b87822d`](https://github.com/biomejs/biome/commit/b87822d8b92d96fe226dc582b309a609a0c82974) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11900](https://github.com/biomejs/biome/issues/11900): [`useForOf`](https://biomejs.dev/linter/rules/use-for-of/) no longer reports loops that update their index inside the body, including `i += 1` and `argv[++i]`.
+
+- [#11834](https://github.com/biomejs/biome/pull/11834) [`f89dd4f`](https://github.com/biomejs/biome/commit/f89dd4f2d52e4919133429fa4550912510517a9a) Thanks [@dyc3](https://github.com/dyc3)! - Fixed incorrect type inference when generic parameters are reused across inherited types or swapped in recursive types.
+
 ## 2.5.14
 
 ### Patch Changes
 
 - [#9022](https://github.com/biomejs/biome/pull/9022) [`0d49e24`](https://github.com/biomejs/biome/commit/0d49e24f51af4568d9c64f0f18a5b2a2758b7fe3) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noReturnInFinally`](https://biomejs.dev/linter/rules/no-return-in-finally/). This rule disallows return statements in `Promise.prototype.finally()` callbacks, including inside nested blocks and conditional branches. Returns in nested functions are ignored by the rule.
-  
+
   ```js
   // Invalid: return in finally callback
   Promise.resolve(1).finally(() => { return 2 })
-  
-  // Valid: no return in finally callback
+    // Valid: no return in finally callback
   Promise.resolve(1).finally(() => { console.log(2) })
   ```
-  
+
   Returning a value from a `Promise.prototype.finally()` callback does not replace the original promise's fulfillment value, which can be confusing. Returned promises and thenables are awaited, and their rejection rejects the resulting promise.
 
 - [#11754](https://github.com/biomejs/biome/pull/11754) [`71eaa0d`](https://github.com/biomejs/biome/commit/71eaa0d66b47af90329adb83ba125089f31d9484) Thanks [@griff-rees](https://github.com/griff-rees)! - Added the nursery rule [`noSvelteAtDebugTags`](https://biomejs.dev/linter/rules/no-svelte-at-debug-tags/), which disallows Svelte's `{@debug}` tag.
-  
+
   ```svelte
   <!-- Invalid: leftover debugging tag -->
   {@debug user}
   ```
-  
+
   The `{@debug}` tag is a debugging aid and should be removed once you no longer need it, as it should not remain in production code. The rule provides a safe fix that removes the tag.
 
 - [#11725](https://github.com/biomejs/biome/pull/11725) [`5eb5f09`](https://github.com/biomejs/biome/commit/5eb5f09b867bf8b6693cbf8004c4534089cbfc43) Thanks [@m1handr](https://github.com/m1handr)! - Added the nursery rule [`useValidTestTitle`](https://biomejs.dev/linter/rules/use-valid-test-title/), which enforces valid titles for unit test cases and suites.
@@ -34,7 +5246,7 @@
 - [#11766](https://github.com/biomejs/biome/pull/11766) [`c2542c6`](https://github.com/biomejs/biome/commit/c2542c613e5c8d7fb8ca6cbb66f67322446c621a) Thanks [@dyc3](https://github.com/dyc3)! - Fixed validation of `readonly` and `accessor` modifiers: combining them in either order now reports that they cannot be used together.
 
 - [#11461](https://github.com/biomejs/biome/pull/11461) [`22e9966`](https://github.com/biomejs/biome/commit/22e9966804906969d1fa9d411aacf31ebfa63d76) Thanks [@FoundDream](https://github.com/FoundDream)! - Fixed [#11423](https://github.com/biomejs/biome/issues/11423): Multiline template interpolations now preserve the indentation of their closing brace when the source indentation is not a multiple of `tabWidth`.
-  
+
   ```diff
    const value = `
         ${
@@ -59,7 +5271,7 @@
 - [#11731](https://github.com/biomejs/biome/pull/11731) [`1534885`](https://github.com/biomejs/biome/commit/15348855723550556333cdecfc6cfa6e08a28a00) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7984](https://github.com/biomejs/biome/issues/7984): The fix from [`useSimplifiedLogicExpression`](https://biomejs.dev/linter/rules/use-simplified-logic-expression/) now preserves line breaks in multiline conditions with line comments, preventing the right-hand side condition from being commented out.
 
 - [#11735](https://github.com/biomejs/biome/pull/11735) [`9bd70c7`](https://github.com/biomejs/biome/commit/9bd70c7fd887242536d4bf135bb63e64bd96e2e7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7304](https://github.com/biomejs/biome/issues/7304): the HTML formatter now preserves authored segment breaks between CJK characters, and next to CJK punctuation, instead of replacing them with spaces.
-  
+
   ```diff
    <div lang="zh-Hant-TW">
   -  這個段落是那麼長， 在一行寫不行。
@@ -73,9 +5285,9 @@
 - [#11736](https://github.com/biomejs/biome/pull/11736) [`1dd1fc4`](https://github.com/biomejs/biome/commit/1dd1fc420534dcb6104e7000d7905e88ce512631) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#8177](https://github.com/biomejs/biome/issues/8177): code actions no longer modify the wrong part of Vue, Svelte, or Astro files when experimental full HTML support is disabled.
 
 - [#11743](https://github.com/biomejs/biome/pull/11743) [`3835945`](https://github.com/biomejs/biome/commit/3835945f0638c88162351318b7bc8b64c5f2fba7) Thanks [@santichausis](https://github.com/santichausis)! - Fixed [#10247](https://github.com/biomejs/biome/issues/10247): `biome check --write`/`biome lint --write` now correctly writes fixes for code inside an HTML attribute expression (for example a Svelte `onclick={...}` handler, or a mustache expression like `{count}`), instead of silently reporting the diagnostic as fixable and applying nothing.
-  
+
   For example, running `biome lint --write --unsafe` for [`useBlockStatements`](https://biomejs.dev/linter/rules/use-block-statements/) (an unsafe fix) on this Svelte component used to leave the file unchanged:
-  
+
   ```svelte
   <button onclick={() => { if (open) close(); }}>Close</button>
   ```
@@ -83,7 +5295,7 @@
 - [#11740](https://github.com/biomejs/biome/pull/11740) [`8ea8b4a`](https://github.com/biomejs/biome/commit/8ea8b4a4eceb7098b67bc031cc101306847df8e3) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11453](https://github.com/biomejs/biome/issues/11453): [`useConsistentTestIt`](https://biomejs.dev/linter/rules/use-consistent-test-it/) now updates imports alongside calls, preserving the original export through an alias. The rule ignores locally declared functions and withholds fixes when the preferred name would conflict with another binding or global reference.
 
 - [#11355](https://github.com/biomejs/biome/pull/11355) [`27177ca`](https://github.com/biomejs/biome/commit/27177ca7ea1e60c16c44ee0de645038610d5a921) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the HTML formatter incorrectly applying native HTML element formatting to PascalCase component names such as `<Ul>` and `<Body>` in Vue, Svelte, and Astro files.
-  
+
   ```diff
   -<Body>
   -  <div>content</div>
@@ -92,7 +5304,7 @@
   ```
 
 - [#11355](https://github.com/biomejs/biome/pull/11355) [`27177ca`](https://github.com/biomejs/biome/commit/27177ca7ea1e60c16c44ee0de645038610d5a921) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the HTML formatter incorrectly applying SVG block formatting to unknown elements whose names matched SVG element names.
-  
+
   ```diff
   -<foreignobject>
   -  <div>content</div>
@@ -103,9 +5315,9 @@
 - [#11741](https://github.com/biomejs/biome/pull/11741) [`fc69047`](https://github.com/biomejs/biome/commit/fc690476f317270d6e7e0604cabb16657cbbe8a3) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#8893](https://github.com/biomejs/biome/issues/8893): [`useImportExtensions`](https://biomejs.dev/linter/rules/use-import-extensions/) no longer suggests adding `.ts` to `.jsx` imports when a colocated `.d.ts` file provides type declarations.
 
 - [#11642](https://github.com/biomejs/biome/pull/11642) [`c87341c`](https://github.com/biomejs/biome/commit/c87341cbddfd2fd59fc024727e70583bc04122db) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [useConsistentFunctionStyle](https://biomejs.dev/linter/rules/use-consistent-function-style/), which requires a consistent style for defining functions.
-  
+
   By default, the rule reports the following declaration because it requires a function expression assigned to a variable:
-  
+
   ```js
   function greet() {
       return "Hello";
@@ -117,11 +5329,10 @@
 - [#11792](https://github.com/biomejs/biome/pull/11792) [`7a4b895`](https://github.com/biomejs/biome/commit/7a4b895345002b63add6b2a9ef130cbf33837bc5) Thanks [@dyc3](https://github.com/dyc3)! - Fixed dashed utility base names in the Tailwind parser, including `border-bs`, `font-features`, and `scrollbar-thumb`. Classes such as `min-inline-[12rem]` now preserve the complete base name and parse the arbitrary value separately.
 
 - [#11739](https://github.com/biomejs/biome/pull/11739) [`1fc17e3`](https://github.com/biomejs/biome/commit/1fc17e34eb090e203b6961a0cad52533454c8c99) Thanks [@Netail](https://github.com/Netail)! - The rule [`useIncludes`](https://biomejs.dev/linter/rules/use-includes/) now also reports `lastIndexOf()` comparisons and `some()` calls with a strict-equality callback.
-  
+
   ```js
   arr.lastIndexOf(x) !== -1
-  
-  arr.some(item => item === x)
+    arr.some(item => item === x)
   ```
 
 - [#11735](https://github.com/biomejs/biome/pull/11735) [`9bd70c7`](https://github.com/biomejs/biome/commit/9bd70c7fd887242536d4bf135bb63e64bd96e2e7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6888](https://github.com/biomejs/biome/issues/6888). GritQL plugins can now use `contains` on import-clause metavariables such as `$clause` in `import $clause from "module"` patterns.
@@ -129,14 +5340,14 @@
 - [#11790](https://github.com/biomejs/biome/pull/11790) [`17d0ff0`](https://github.com/biomejs/biome/commit/17d0ff027a87c4fe6e07b9fa6f0708bed37aeb52) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#11786](https://github.com/biomejs/biome/issues/11786): [`useAnchorContent`](https://biomejs.dev/linter/rules/use-anchor-content/) now reports anchors without accessible content in HTML, Astro, Vue, and Svelte even when they have an `aria-label`, `aria-labelledby`, or `title` attribute, matching JSX behavior.
 
 - [#11651](https://github.com/biomejs/biome/pull/11651) [`a9c4aa0`](https://github.com/biomejs/biome/commit/a9c4aa020b0b0a03a0e334dc6b107ac30ad5f774) Thanks [@saberoueslati](https://github.com/saberoueslati)! - Added the new nursery rule [`noVueUndeclaredDirectives`](https://biomejs.dev/linter/rules/no-vue-undeclared-directives/), which reports custom Vue directives that are not declared by a `<script setup>` binding, the component's `directives` option, or the rule's `globals` option. Closes [#11478](https://github.com/biomejs/biome/issues/11478).
-  
+
   ```vue
   <template>
     <!-- v-highlight is not declared anywhere -->
     <div v-highlight></div>
   </template>
   ```
-  
+
   Aliased named imports in single-file components are now tracked under their local name, so `noUndeclaredVariables` recognizes `vHighlight` in `import { highlight as vHighlight } from "./directives"`.
 
 - [#11715](https://github.com/biomejs/biome/pull/11715) [`f05a3c3`](https://github.com/biomejs/biome/commit/f05a3c3bd376a0515da44ab4cd4efde57c71c766) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7795](https://github.com/biomejs/biome/issues/7795). The [`noJsxLiterals`](https://biomejs.dev/linter/rules/no-jsx-literals/) rule now ignores surrounding whitespace when matching literals against `allowedStrings`.
@@ -162,11 +5373,11 @@
 - [#11737](https://github.com/biomejs/biome/pull/11737) [`b7e3559`](https://github.com/biomejs/biome/commit/b7e3559aa35024aa8f793fd763b5e14c06ee6c62) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11692](https://github.com/biomejs/biome/issues/11692): [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) now detects unhandled promises returned through generic method signatures, including Playwright fixtures.
 
 - [#11780](https://github.com/biomejs/biome/pull/11780) [`99c7049`](https://github.com/biomejs/biome/commit/99c704908566b40eec4516046e250620b51de44d) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7747](https://github.com/biomejs/biome/issues/7747): [`useExhaustiveSwitchCases`](https://biomejs.dev/linter/rules/use-exhaustive-switch-cases/) now reports missing cases for literal unions derived from const tuples with `(typeof values)[number]` and objects with `keyof typeof object`.
-  
+
   Other type-aware rules, including [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/) and [`noUselessTypeConversion`](https://biomejs.dev/linter/rules/no-useless-type-conversion/), also recognize supported indexed-access results.
 
 - [#11724](https://github.com/biomejs/biome/pull/11724) [`a9a5e9a`](https://github.com/biomejs/biome/commit/a9a5e9a9f8d74784bc7198911e8d00cde18f4dc2) Thanks [@dyc3](https://github.com/dyc3)! - Fixed redundant parentheses around binary and logical unary operands with leading line comments.
-  
+
   ```diff
    !(
      // leading
@@ -182,7 +5393,7 @@
 - [#11751](https://github.com/biomejs/biome/pull/11751) [`d37f24b`](https://github.com/biomejs/biome/commit/d37f24b5fa901916a1e1b488857dd3ee4c8e74ec) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7533](https://github.com/biomejs/biome/issues/7533): [`noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) no longer compares selector specificity across separate cascade layer blocks.
 
 - [#11735](https://github.com/biomejs/biome/pull/11735) [`9bd70c7`](https://github.com/biomejs/biome/commit/9bd70c7fd887242536d4bf135bb63e64bd96e2e7) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6206](https://github.com/biomejs/biome/issues/6206): [`useUniqueElementIds`](https://biomejs.dev/linter/rules/use-unique-element-ids) no longer reports static IDs on elements in SVG contexts.
-  
+
   ```jsx
   <svg>
       <defs>
@@ -201,7 +5412,7 @@
 - [#11731](https://github.com/biomejs/biome/pull/11731) [`1534885`](https://github.com/biomejs/biome/commit/15348855723550556333cdecfc6cfa6e08a28a00) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where Grit plugin code fixes weren't available as editor code actions.
 
 - [#11726](https://github.com/biomejs/biome/pull/11726) [`dea163f`](https://github.com/biomejs/biome/commit/dea163f8fe3cccbfd8518b054c30560d87212f2f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11722](https://github.com/biomejs/biome/issues/11722): the JavaScript formatter inserts a newline before the closing angle bracket when a leading comment forces type arguments onto multiple lines.
-  
+
   ```diff
    type Foo = Record<
      // comment
@@ -212,9 +5423,9 @@
   ```
 
 - [#9758](https://github.com/biomejs/biome/pull/9758) [`02ea438`](https://github.com/biomejs/biome/commit/02ea438ca753faca8a87fc6935de501096dd4188) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`noJsonUnsafeValues`](https://biomejs.dev/linter/rules/no-json-unsafe-values/), which disallows JSON values that are unsafe to use between different tools or languages.
-  
+
   **Invalid:**
-  
+
   ```json5
   [
     2e308, // Number evaluating to Infinity
@@ -227,7 +5438,7 @@
   ```
 
 - [#11790](https://github.com/biomejs/biome/pull/11790) [`17d0ff0`](https://github.com/biomejs/biome/commit/17d0ff027a87c4fe6e07b9fa6f0708bed37aeb52) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#8574](https://github.com/biomejs/biome/issues/8574): the JavaScript formatter sometimes added extra parentheses and moved comments when formatting multiline expressions after operators such as `!`. Comments now stay beside the values they describe, without an extra pair of parentheses.
-  
+
   ```diff
    !(
   -  (
@@ -254,7 +5465,7 @@
 - [#11706](https://github.com/biomejs/biome/pull/11706) [`e19512a`](https://github.com/biomejs/biome/commit/e19512a4c75e6819e679eb9246c1b819d2a2373c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11704](https://github.com/biomejs/biome/issues/11704): files re-included by negation patterns in a nested `.gitignore` are processed when `vcs.useIgnoreFile` is enabled, even when the ignore file contains `*`.
 
 - [#11718](https://github.com/biomejs/biome/pull/11718) [`76a302a`](https://github.com/biomejs/biome/commit/76a302ac9d71f3888f298985f7e508148c676465) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#8573](https://github.com/biomejs/biome/issues/8573): own-line comments before binary operators stay above the operator when `javascript.formatter.operatorLinebreak` is `"before"`.
-  
+
   ```diff
    foo
   -  || // comment
@@ -270,19 +5481,16 @@
 ### Patch Changes
 
 - [#11379](https://github.com/biomejs/biome/pull/11379) [`07a0073`](https://github.com/biomejs/biome/commit/07a0073c1e1b1de323292968b8988cc6f79ec5c7) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`useLayeredStyles`](https://biomejs.dev/linter/rules/use-layered-styles/), which enforces that style rules are defined within a cascade layer and import rules to import its styles into a cascade layer.
-  
+
   ```css
   /* Invalid */
   @import 'foo.css';
-  
-  .my-style {
+    .my-style {
     color: red;
   }
-  
-  /* Valid */
+    /* Valid */
   @import 'foo.css' layer(base);
-  
-  @layer base {
+    @layer base {
     .my-style {
       color: red;
     }
@@ -290,7 +5498,7 @@
   ```
 
 - [#11667](https://github.com/biomejs/biome/pull/11667) [`e997900`](https://github.com/biomejs/biome/commit/e997900c3eaf9d5efaf1ca12a067a962e1a04d0b) Thanks [@devtechedge](https://github.com/devtechedge)! - Added the nursery rule [`useBetterDomTraversing`](https://biomejs.dev/linter/rules/use-better-dom-traversing), which prefers `.firstChild`, `.firstElementChild`, `.closest()`, and merged `.querySelector()` calls over positional DOM traversal.
-  
+
   ```js
   element.childNodes[0];
   element.children[0];
@@ -309,7 +5517,7 @@
 - [#11631](https://github.com/biomejs/biome/pull/11631) [`00dbd3a`](https://github.com/biomejs/biome/commit/00dbd3a30489617d5bb55466006ac9977612a23b) Thanks [@ematipico](https://github.com/ematipico)! - Reduced unnecessary type inference when type-aware lint rules inspect members of namespace imports from libraries such as Zod. Fixed type inference so blanket re-exports do not expose default exports.
 
 - [#11628](https://github.com/biomejs/biome/pull/11628) [`a2f8ff7`](https://github.com/biomejs/biome/commit/a2f8ff7a1eb01f5c91e7154937e17f761863e3bc) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noXorAsExponentiation`](https://biomejs.dev/linter/rules/no-xor-as-exponentiation/), which reports the bitwise XOR operator `^` between two decimal integer literals, where the exponentiation operator `**` was likely intended.
-  
+
   ```js
   const kibibyte = 2 ^ 10; // 8, not 1024
   ```
@@ -325,7 +5533,7 @@
 - [#11661](https://github.com/biomejs/biome/pull/11661) [`5341b3f`](https://github.com/biomejs/biome/commit/5341b3fb9c7bae8ce2426d32e6e72aed9637a82f) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#7479](https://github.com/biomejs/biome/issues/7479). [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) now treats Unicode escapes in identifiers as the same binding as their decoded spelling.
 
 - [#11630](https://github.com/biomejs/biome/pull/11630) [`62e1fc5`](https://github.com/biomejs/biome/commit/62e1fc59621b6ab5c3988ae36b6591180e07d08f) Thanks [@dyc3](https://github.com/dyc3)! - Fixed the HTML formatter inserting whitespace between adjacent Svelte expressions when their combined length exceeds the line width.
-  
+
   ```diff
    <span>
   -  {head.median - base.median >= 0 ? "+" : "−"}
@@ -335,12 +5543,12 @@
   ```
 
 - [#11658](https://github.com/biomejs/biome/pull/11658) [`ed4bfa4`](https://github.com/biomejs/biome/commit/ed4bfa4a1de63241a7c3586ff12d7f990cf84303) Thanks [@fredrikblau](https://github.com/fredrikblau)! - Fixed [#11644](https://github.com/biomejs/biome/issues/11644): [`useHeadingContent`](https://biomejs.dev/linter/rules/use-heading-content/) no longer reports headings that render their text with a directive: `set:html` and `set:text` in Astro files, `v-html` and `v-text` in Vue files.
-  
+
   ```astro
   <h1 set:html={heading} />
   <h2 set:text={heading}></h2>
   ```
-  
+
   ```vue
   <template>
     <h1 v-html="heading"></h1>
@@ -353,28 +5561,26 @@
 - [#11655](https://github.com/biomejs/biome/pull/11655) [`fd8fc74`](https://github.com/biomejs/biome/commit/fd8fc741ee2b77b3b127859fabc7a29b19e1fb0b) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6974](https://github.com/biomejs/biome/issues/6974), where [`noUnusedPrivateClassMembers`](https://biomejs.dev/linter/rules/no-unused-private-class-members/) incorrectly reported TypeScript private constructor properties read through object destructuring from `this` as unused.
 
 - [#11618](https://github.com/biomejs/biome/pull/11618) [`21a10cf`](https://github.com/biomejs/biome/commit/21a10cfcac4db8044e8bff6b24d9b1e197c2b343) Thanks [@siketyan](https://github.com/siketyan)! - Fixed [#11605](https://github.com/biomejs/biome/issues/11605): Type inference now infers the type of an unannotated callback parameter from the signature of the function the callback is passed to, and honours explicit type arguments on call expressions. This improves type-aware analysis for [`noBaseToString`](https://biomejs.dev/linter/rules/no-base-to-string/), [`noFloatingPromises`](https://biomejs.dev/linter/rules/no-floating-promises/), [`noMisleadingReturnType`](https://biomejs.dev/linter/rules/no-misleading-return-type/), [`noMisusedPromises`](https://biomejs.dev/linter/rules/no-misused-promises/), [`noUnnecessaryConditions`](https://biomejs.dev/linter/rules/no-unnecessary-conditions/), [`noUnsafePlusOperands`](https://biomejs.dev/linter/rules/no-unsafe-plus-operands/), [`noUselessTypeConversion`](https://biomejs.dev/linter/rules/no-useless-type-conversion/), [`useArrayFind`](https://biomejs.dev/linter/rules/use-array-find/), [`useArraySortCompare`](https://biomejs.dev/linter/rules/use-array-sort-compare/), [`useAwaitThenable`](https://biomejs.dev/linter/rules/use-await-thenable/), [`useDisposables`](https://biomejs.dev/linter/rules/use-disposables/), [`useExhaustiveSwitchCases`](https://biomejs.dev/linter/rules/use-exhaustive-switch-cases/), [`useIncludes`](https://biomejs.dev/linter/rules/use-includes/), [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/), [`useRegexpExec`](https://biomejs.dev/linter/rules/use-regexp-exec/), and [`useStringStartsEndsWith`](https://biomejs.dev/linter/rules/use-string-starts-ends-with/). For example, `noFloatingPromises` can now detect Promises reached through such parameters:
-  
+
   ```ts
   interface Context {
     doSomething(): Promise<void>;
   }
-  
-  declare function test(callback: (ctx: Context) => Promise<void>): void;
-  
-  test(async (ctx) => {
+    declare function test(callback: (ctx: Context) => Promise<void>): void;
+    test(async (ctx) => {
   	ctx.doSomething(); // now reported as a floating promise
   });
   ```
 
 - [#11698](https://github.com/biomejs/biome/pull/11698) [`b019982`](https://github.com/biomejs/biome/commit/b019982bfbf8a9db58bd16b1e5e1a241128540d4) Thanks [@denbezrukov](https://github.com/denbezrukov)! - Fixed parsing of unquoted CSS URLs beginning with `@` or `!`, such as `url(@/assets/icon.svg)` and `url(!font.woff2)`. Preserved escaped and non-ASCII whitespace in raw URLs during formatting.
-  
+
   ```diff
   -background-image: url(image\);
   +background-image: url(image\ );
   ```
 
 - [#11622](https://github.com/biomejs/biome/pull/11622) [`c23e4c7`](https://github.com/biomejs/biome/commit/c23e4c7e7a33d3f00863d80be663678af8c2a073) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`noUnsafeIframeSandbox`](https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox/), which reports `iframe` elements whose `sandbox` attribute combines `allow-scripts` and `allow-same-origin`, since that combination lets the embedded document remove its own sandboxing.
-  
+
   ```jsx
   <iframe src="https://example.com" sandbox="allow-scripts allow-same-origin" />
   ```
@@ -402,7 +5608,7 @@
 ### Patch Changes
 
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed Astro attribute expressions rejecting TypeScript and JSX syntax that is accepted in text expressions.
-  
+
   ```astro
   <Component icon={<Icon />} count={total as number} onSelect={(e: Event) => e} />
   ```
@@ -412,7 +5618,7 @@
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed a bare `>` in the children of an Astro expression being treated as markup, such as `{x && <div>a > b</div>}`.
 
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed HTML comments inside an Astro expression failing to parse. They are now read as trivia, wherever they appear among the children.
-  
+
   ```astro
   {x && <div><!-- first -->text<!-- last --></div>}
   {cond && <a></a><!-- c --><b></b>}
@@ -423,7 +5629,7 @@
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed an apostrophe or quote in the text of a JSX element inside an Astro expression ending the expression early, such as `{items.map((i) => <li>it's {i}</li>)}`.
 
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed the children of a `<script>` or `<style>` inside an Astro expression being read as JSX. Their contents are text, so braces and comparisons no longer have to be escaped.
-  
+
   ```astro
   {cond && <style>a { color: red }</style>}
   {cond && <script>let x = {a: 1};</script>}
@@ -438,11 +5644,11 @@
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed a quote inside a regex character class breaking the rest of an Astro file, such as `const unsafe = /[/"]/;`.
 
 - [#11508](https://github.com/biomejs/biome/pull/11508) [`54f3a2e`](https://github.com/biomejs/biome/commit/54f3a2ea2765c80df11d04e47cd8da0354f5f7ca) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useFlatMathMinMax`](https://biomejs.dev/linter/rules/use-flat-math-min-max/). Because `Math.min()` and `Math.max()` accept any number of arguments, the rule reports unnecessary nested calls to the same method:
-  
+
   ```js
   Math.max(Math.max(a, b), c);
   ```
-  
+
   The fix flattens this expression to `Math.max(a, b, c)`.
 
 - [#11585](https://github.com/biomejs/biome/pull/11585) [`c5c8315`](https://github.com/biomejs/biome/commit/c5c8315cc2174b52834513d4c01edd09341e46cd) Thanks [@Netail](https://github.com/Netail)! - Fixed [#11475](https://github.com/biomejs/biome/issues/11475): `noUnresolvedImports` no longer reports Bun runtime built-in modules (`bun`, `bun:bundle`, `bun:ffi`, `bun:jsc`, `bun:sqlite`, `bun:test`).
@@ -450,7 +5656,7 @@
 - [#11368](https://github.com/biomejs/biome/pull/11368) [`52a57b3`](https://github.com/biomejs/biome/commit/52a57b374af947ffcba11f0dd97b3cb9676ce044) Thanks [@Austin1serb](https://github.com/Austin1serb)! - Fixed [#6830](https://github.com/biomejs/biome/issues/6830): Biome now reports a diagnostic for excessively deep syntax instead of overflowing the native stack while releasing the parsed tree.
 
 - [#11596](https://github.com/biomejs/biome/pull/11596) [`1fc42ed`](https://github.com/biomejs/biome/commit/1fc42ed80a00e3ca86d44de8e1f66707061eb862) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noThisOutsideOfClass`](https://biomejs.dev/linter/rules/no-this-outside-of-class/). The rule reports `this` outside class members and TypeScript functions with an explicit `this` parameter.
-  
+
   ```js
   function Person(name) {
       this.name = name;
@@ -462,7 +5668,7 @@
 - [#11518](https://github.com/biomejs/biome/pull/11518) [`0fee70c`](https://github.com/biomejs/biome/commit/0fee70c6420140d62e9e9507ff3eda735077691b) Thanks [@HarperZ9](https://github.com/HarperZ9)! - Fixed [#11500](https://github.com/biomejs/biome/issues/11500): the formatter now prints the `declare` modifier before accessibility modifiers on class properties. `private declare readonly name: string` is now formatted as `declare private readonly name: string`, matching Prettier and TypeScript's canonical modifier order.
 
 - [#11580](https://github.com/biomejs/biome/pull/11580) [`1277af2`](https://github.com/biomejs/biome/commit/1277af285ff5ab2e7a4deb07b32855c9caa7b770) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#5091](https://github.com/biomejs/biome/issues/5091): Biome no longer moves comments next to the `<` of a generic, which causes invalid TypeScript syntax:
-  
+
   ```diff
   - Generic<// a comment
   + Generic<
@@ -474,21 +5680,18 @@
 - [#11590](https://github.com/biomejs/biome/pull/11590) [`67963b4`](https://github.com/biomejs/biome/commit/67963b4085558e414bc48bddb82618b7cc6d8fdf) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6427](https://github.com/biomejs/biome/issues/6427) so Grit plugins can use `function = ...` as a node argument.
 
 - [#11600](https://github.com/biomejs/biome/pull/11600) [`a689cb5`](https://github.com/biomejs/biome/commit/a689cb5405885db94693e8ce39a22a53950cf2bf) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6644](https://github.com/biomejs/biome/issues/6644): [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) now recognizes all interface declarations in a TypeScript declaration-merging group when the interface is referenced.
-  
+
   The following snippet no longer triggers the rule.
-  
+
   ```ts
   interface Things {
       foo: string;
   }
-  
-  interface Things {
+    interface Things {
       bar: string;
   }
-  
-  export type Key = keyof Things;
-  
-  interface Things {
+    export type Key = keyof Things;
+    interface Things {
       baz: string;
   }
   ```
@@ -496,13 +5699,12 @@
 - [#11591](https://github.com/biomejs/biome/pull/11591) [`d4a0716`](https://github.com/biomejs/biome/commit/d4a07167df43309f424dc906fc5d0dc80b5e208d) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#6615](https://github.com/biomejs/biome/issues/6615). [`noDuplicateProperties`](https://biomejs.dev/linter/rules/no-duplicate-properties/) no longer reports declarations nested in block at-rules as duplicates of declarations in their parent block.
 
 - [#11492](https://github.com/biomejs/biome/pull/11492) [`f2a07aa`](https://github.com/biomejs/biome/commit/f2a07aadedd47034dccffd941935c71481b4c354) Thanks [@santichausis](https://github.com/santichausis)! - Fixed [#11454](https://github.com/biomejs/biome/issues/11454): [`noMisplacedAssertion`](https://biomejs.dev/linter/rules/no-misplaced-assertion/) now recognises `@fast-check/vitest`'s `test.prop(...)` (and `.concurrent.prop`, `.skip.prop`, etc.) as a test function, the same way it already recognises `test.each`. The JS formatter picks up the same recognition, so a curried `test.prop(...)(...)` call is now formatted with the regular breakable argument layout used for `test.each`/`test.for`, instead of the single-line-hugging layout used for plain `it`/`test` calls.
-  
+
   For example, Biome no longer reports the assertion below as misplaced:
-  
+
   ```js
   import { fc, test } from "@fast-check/vitest";
-  
-  test.prop([fc.string()])("round-trips", (s) => {
+    test.prop([fc.string()])("round-trips", (s) => {
     expect(s).toBe(s);
   });
   ```
@@ -510,9 +5712,9 @@
 - [#11589](https://github.com/biomejs/biome/pull/11589) [`65742b3`](https://github.com/biomejs/biome/commit/65742b3658ab08aed31be6afdfbb4d8d5a737c47) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#4928](https://github.com/biomejs/biome/issues/4928): [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) no longer reports a value declaration as unused when its merged namespace is referenced.
 
 - [#11559](https://github.com/biomejs/biome/pull/11559) [`472dbc2`](https://github.com/biomejs/biome/commit/472dbc2c38ed1dbed6066fe26eac7ef97c79b05d) Thanks [@levrik](https://github.com/levrik)! - Fixed a false positive in [`noVueDuplicateKeys`](https://biomejs.dev/linter/rules/no-vue-duplicate-keys/) where a `<script setup>` variable initialized from `props` was reported as a duplicate of the prop it derives from. Biome now exempts any variable whose initializer references `props`, instead of only recognizing `defineProps()` and `toRefs(props)`.
-  
+
   For example, Biome no longer reports `foo` below as a duplicate key:
-  
+
   ```vue
   <script setup>
   import { toRef } from 'vue';
@@ -540,7 +5742,7 @@
 - [#11440](https://github.com/biomejs/biome/pull/11440) [`b88f1ea`](https://github.com/biomejs/biome/commit/b88f1ea368c727ff8ebeddcaf9448f6ddc7c4878) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed the formatter crashing on an Astro or Svelte expression spanning several lines in a file with CRLF line endings, such as `<p>{a +\r\n  b}</p>`.
 
 - [#11581](https://github.com/biomejs/biome/pull/11581) [`f4e5ebb`](https://github.com/biomejs/biome/commit/f4e5ebb40e64d4488166bf0f2b7d8d96a6118016) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useModernMathApis`](https://biomejs.dev/linter/rules/use-modern-math-apis/). The rule reports legacy mathematical patterns that have direct modern `Math` equivalents.
-  
+
   ```js
   Math.sqrt(a * a + b * b);
   ```
@@ -558,7 +5760,7 @@
 - [#11539](https://github.com/biomejs/biome/pull/11539) [`0fca643`](https://github.com/biomejs/biome/commit/0fca643d22845c28e0e0b7375013155e3f80717f) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [#11512](https://github.com/biomejs/biome/issues/11512), where [`style/noDescendingSpecificity`](https://biomejs.dev/linter/rules/no-descending-specificity/) missed lower-specificity selectors after a later higher-specificity selector with the same tail selector.
 
 - [#11544](https://github.com/biomejs/biome/pull/11544) [`040f867`](https://github.com/biomejs/biome/commit/040f86770cb830cd9ddaa827fd5b78fa16e7484c) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11541](https://github.com/biomejs/biome/issues/11541): formatting a Svelte render tag followed by an HTML comment no longer duplicates the comment.
-  
+
   ```diff
    <div>
      {@render children?.()}
@@ -574,7 +5776,7 @@
 - [#11562](https://github.com/biomejs/biome/pull/11562) [`753e955`](https://github.com/biomejs/biome/commit/753e955afe7bcb360506795fed25697828a59772) Thanks [@ematipico](https://github.com/ematipico)! - Fixed an issue where the Biome Language Server would start with logging level set to debug. This would cause logs to grow exponentially in long sessions.
 
 - [#11217](https://github.com/biomejs/biome/pull/11217) [`7d3ee9c`](https://github.com/biomejs/biome/commit/7d3ee9ccd5cf5df585ab3a17517a9514608a645a) Thanks [@dyc3](https://github.com/dyc3)! - Fixed handling of `biome-ignore format` suppression comments on TypeScript declared class properties with string literal names.
-  
+
   ```ts
   class A {
   	declare /* biome-ignore format: exercise suppression checking */ 'a-b': 0;
@@ -582,7 +5784,7 @@
   ```
 
 - [#11497](https://github.com/biomejs/biome/pull/11497) [`f5d7896`](https://github.com/biomejs/biome/commit/f5d7896f7115a2d57962471f6d7abfafddb07918) Thanks [@dyc3](https://github.com/dyc3)! - Added the [`noInvalidFileInputAccept`](https://biomejs.dev/linter/rules/no-invalid-file-input-accept/) nursery rule. The rule reports invalid literal `accept` values on file inputs in JSX and HTML, and normalizes common mistakes.
-  
+
   ```jsx
   <input type="file" accept="image/jpg" />
   ```
@@ -592,7 +5794,7 @@
 - [#11554](https://github.com/biomejs/biome/pull/11554) [`2d55931`](https://github.com/biomejs/biome/commit/2d559316e00764b0843d3d483d4a093fb566de57) Thanks [@Netail](https://github.com/Netail)! - Added the new nursery rule [`useReactNamingConvention`](https://biomejs.dev/linter/rules/use-react-naming-convention/), which enforces naming conventions for React values assigned from `createContext`, `useId`, and `useRef`. A value from `createContext` must be a PascalCase component name ending with `Context`, a value from `useId` must be named `id` or end with `Id`, and a value from `useRef` must be named `ref` or end with `Ref`.
 
 - [#11491](https://github.com/biomejs/biome/pull/11491) [`1d6210b`](https://github.com/biomejs/biome/commit/1d6210b8ef6a2d2d83ea16e6fb95c124fd370690) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noUnmodifiedLoopCondition`](https://biomejs.dev/linter/rules/no-unmodified-loop-condition/), which reports variables in loop conditions that are never modified in the loop.
-  
+
   ```js
   let node = getNode();
   while (node) {
@@ -607,7 +5809,7 @@
 - [#11499](https://github.com/biomejs/biome/pull/11499) [`9743d0c`](https://github.com/biomejs/biome/commit/9743d0ceae807757300e5b0ec66266125bc664c1) Thanks [@scs0209](https://github.com/scs0209)! - Fixed [#11496](https://github.com/biomejs/biome/issues/11496): [`useValidAnchor`](https://biomejs.dev/linter/rules/use-valid-anchor/) now treats Astro JSX shorthand attributes like `<a {href}>` as a valid `href`.
 
 - [#11437](https://github.com/biomejs/biome/pull/11437) [`88f805e`](https://github.com/biomejs/biome/commit/88f805e19b67ab4c876e4fc4a8b4018bd03df20b) Thanks [@Princesseuh](https://github.com/Princesseuh)! - Fixed [#9944](https://github.com/biomejs/biome/issues/9944): adjacent elements inside an Astro expression now parse as an implicit fragment instead of raising an error.
-  
+
   ```astro
   {options.map(() =>
     <div />
@@ -622,7 +5824,7 @@
 - [#11398](https://github.com/biomejs/biome/pull/11398) [`afc4615`](https://github.com/biomejs/biome/commit/afc4615079a72e0810f06186f78e5cb177a5638e) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11389](https://github.com/biomejs/biome/issues/11389): Files passed through `--stdin-file-path` now use full HTML support for Astro, Svelte, and Vue when it is enabled.
 
 - [#11526](https://github.com/biomejs/biome/pull/11526) [`372cd68`](https://github.com/biomejs/biome/commit/372cd68ba156efdc497017598a49e21484a3ada9) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [`noVueRefAsOperand`](https://biomejs.dev/linter/rules/no-vue-ref-as-operand/) to track Vue refs through declaration aliases and `toRefs()` properties, and to recognize `useTemplateRef()` results. The rule no longer reports false positives such as plain ref transfers, plain `toRefs()` property access, `defineModel()` modifiers, or the supported `.effect` member as operands.
-  
+
   The refactor enabling these fixes also improves the performance of the rule.
 
 - [#11458](https://github.com/biomejs/biome/pull/11458) [`a7cd286`](https://github.com/biomejs/biome/commit/a7cd2868c3d98fbc75174c5bf69fdcfacbe87304) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11436](https://github.com/biomejs/biome/issues/11436): GritQL snippets such as `export { $specifiers } from $source` now match named re-exports with aliases, inline `type` modifiers, and multiple specifiers.
@@ -630,11 +5832,11 @@
 - [#11515](https://github.com/biomejs/biome/pull/11515) [`382b15d`](https://github.com/biomejs/biome/commit/382b15d5e0f9e2a75604fec1f15ad342628c99c7) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#11390](https://github.com/biomejs/biome/issues/11390), where `noFloatingPromises` performed expensive full type inference for calls to non-Promise methods declared on third-party TypeScript classes. The rule now classifies those calls using targeted type information.
 
 - [#11516](https://github.com/biomejs/biome/pull/11516) [`6f40e82`](https://github.com/biomejs/biome/commit/6f40e8224afc58737626d997c0ea779e2b37baca) Thanks [@levrik](https://github.com/levrik)! - Fixed [`noVueRefAsOperand`](https://biomejs.dev/linter/rules/no-vue-ref-as-operand/) so it no longer reports a callback parameter (e.g. from `.find()`, `.map()`) as an unwrapped ref value just because it's nested inside a `ref()`, `computed()`, or similar call.
-  
+
   ```js
   const result = computed(() => list.find((item) => item.label === "a"));
   ```
-  
+
   Previously, `item` here was incorrectly treated as a ref value because the rule attributed it to the outer `computed()` call.
 
 - [#11495](https://github.com/biomejs/biome/pull/11495) [`496268d`](https://github.com/biomejs/biome/commit/496268d1470b6a4cd52bff03d37899c4bb7f77ab) Thanks [@Netail](https://github.com/Netail)! - Fixed [`useGraphqlNamingConvention`](https://biomejs.dev/linter/rules/use-graphql-naming-convention/) so it no longer reports GraphQL enum value definitions with comments & descriptions and now displays a more accurate diagnostic range.
@@ -642,9 +5844,9 @@
 - [#11407](https://github.com/biomejs/biome/pull/11407) [`6ef52b0`](https://github.com/biomejs/biome/commit/6ef52b02fc07e23de7ad498d853aaf2c825717fd) Thanks [@1678092075](https://github.com/1678092075)! - Fixed [#11214](https://github.com/biomejs/biome/issues/11214): [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) no longer reports type parameters declared by non-default function overload signatures that have an implementation.
 
 - [#11322](https://github.com/biomejs/biome/pull/11322) [`5c353e6`](https://github.com/biomejs/biome/commit/5c353e6c85a40807e2710684da807f8757ee650c) Thanks [@jp-knj](https://github.com/jp-knj)! - Added a new nursery rule `noAstroSetHtmlDirective`, which disallows Astro's `set:html` directive because untrusted content can introduce cross-site scripting vulnerabilities.
-  
+
   For example, the following snippet triggers the rule:
-  
+
   ```astro
   <div set:html={content} />
   ```
@@ -652,7 +5854,7 @@
 - [#11462](https://github.com/biomejs/biome/pull/11462) [`18883b7`](https://github.com/biomejs/biome/commit/18883b7dafb8f9581534508fdd5b1e34632f2724) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10776](https://github.com/biomejs/biome/issues/10776): [`useVueHyphenatedAttributes`](https://biomejs.dev/linter/rules/use-vue-hyphenated-attributes/) no longer reports lowercase attribute names containing punctuation, such as `pt:header:data-test-id` and `some_attr`.
 
 - [#11476](https://github.com/biomejs/biome/pull/11476) [`3270ca4`](https://github.com/biomejs/biome/commit/3270ca4560a28eee92564b9ef64f778972cbf3ab) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10330](https://github.com/biomejs/biome/issues/10330): Vue interpolation delimiters now stay attached to whitespace-sensitive element boundaries and adjacent inline siblings, wrapping their expression when needed to fit the configured line width. Interpolations followed by text now also converge after one formatting pass.
-  
+
   ```diff
   -<v-btn v-if="store.state.user" variant="text" to="/my-rooms"
   -  >{{ $t("nav.my-rooms") }}</v-btn
@@ -663,17 +5865,17 @@
   ```
 
 - [#11191](https://github.com/biomejs/biome/pull/11191) [`3e5367f`](https://github.com/biomejs/biome/commit/3e5367f13de6c8cb80070544774c9935cac7d649) Thanks [@ematipico](https://github.com/ematipico)! - Added the nursery rule [`noUndeclaredCustomProperties`](https://biomejs.dev/linter/rules/no-undeclared-custom-properties/), which reports references to custom properties that are not defined in available CSS, static HTML-like `style` attributes, or JSX string `style` attributes.
-  
+
   For example, the following snippet triggers the rule:
-  
+
   ```css
   a { color: var(--undefined-color); }
   ```
 
 - [#11435](https://github.com/biomejs/biome/pull/11435) [`7754894`](https://github.com/biomejs/biome/commit/7754894ffaaaa2ab0b281789d5ceae8f333d61a4) Thanks [@levrik](https://github.com/levrik)! - Fixed: Variables and imports used as custom Vue directives are no longer reported as unused.
-  
+
   For example:
-  
+
   ```vue
   <script setup>
   const vHighlight = {
@@ -682,8 +5884,7 @@
     },
   };
   </script>
-  
-  <template>
+    <template>
     <p v-highlight>Hello</p>
   </template>
   ```
@@ -695,15 +5896,14 @@
 - [#11456](https://github.com/biomejs/biome/pull/11456) [`db9aa2a`](https://github.com/biomejs/biome/commit/db9aa2a3d936372cbe3ee87687ad25816c9d75ae) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#10278](https://github.com/biomejs/biome/issues/10278): Marked the fix for [`noThisInStatic`](https://biomejs.dev/linter/rules/no-this-in-static/) as unsafe by default.
 
 - [#11502](https://github.com/biomejs/biome/pull/11502) [`652aedb`](https://github.com/biomejs/biome/commit/652aedbdcba8ccb45ccecbce506c90a337f2d64c) Thanks [@levrik](https://github.com/levrik)! - `noGlobalAssign` no longer reports assignments to a Vue `<script setup>` binding from a template expression, when the binding's name happens to match a built-in global (e.g. `open`, `parent`, `top`).
-  
+
   For example, this no longer triggers a diagnostic:
-  
+
   ```vue
   <script setup>
   const open = defineModel();
   </script>
-  
-  <template>
+    <template>
     <button @click="open = !open">Toggle</button>
   </template>
   ```
@@ -1240,7 +6440,6 @@
   Previously both blocks produced a parse error and the whole file was left unformatted. Biome now prints their content unchanged while still formatting the opening tag.
 
 - [#11231](https://github.com/biomejs/biome/pull/11231) [`4afd901`](https://github.com/biomejs/biome/commit/4afd901edd5d921d63a259a049c6a774269c7b82) Thanks [@ematipico](https://github.com/ematipico)! - Improved the performance of the following lint rules:
-
   - [`noArguments`](https://biomejs.dev/linter/rules/no-arguments/).
   - [`noGlobalAssign`](https://biomejs.dev/linter/rules/no-global-assign/).
   - [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/).
@@ -5224,7 +10423,7 @@
 
 - [#8860](https://github.com/biomejs/biome/pull/8860) [`95f1eea`](https://github.com/biomejs/biome/commit/95f1eea852d0e2ab248c8d8dcf7fb89da9d583d4) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noHexColors`](https://biomejs.dev/linter/rules/no-hex-colors/), which flags the use of hexadecimal color codes in CSS and suggests using named colors or RGB/RGBA/HSL/HSLA formats instead.
 
-- [#8786](https://github.com/biomejs/biome/pull/8786) [`d876a38`](https://github.com/biomejs/biome/commit/d876a385ca4270dd3a24d826a0ae266048619bbe) Thanks [@Bertie690](https://github.com/Bertie690)! - Added the nursery rule [`useConsistentMethodSignatures`](https://biomejs.dev/linter/rules/use-consistent-method-signatures/). \
+- [#8786](https://github.com/biomejs/biome/pull/8786) [`d876a38`](https://github.com/biomejs/biome/commit/d876a385ca4270dd3a24d826a0ae266048619bbe) Thanks [@Bertie690](https://github.com/Bertie690)! - Added the nursery rule [`useConsistentMethodSignatures`](https://biomejs.dev/linter/rules/use-consistent-method-signatures/).\
   Inspired by the similarly named version from [`typescript-eslint`](https://typescript-eslint.io/rules/method-signature-style/), this rule aims to enforce a consistent style for methods used inside object types and interfaces.
 
   ### Examples
@@ -7213,7 +12412,7 @@
 
 - [#7874](https://github.com/biomejs/biome/pull/7874) [`e617d36`](https://github.com/biomejs/biome/commit/e617d363b9356bef007192a7f508e15d63f56e9b) Thanks [@Bertie690](https://github.com/Bertie690)! - Fixed [#7230](https://github.com/biomejs/biome/issues/7230): [`noUselessStringConcat`](https://biomejs.dev/linter/rules/no-useless-string-concat/) no longer emits false positives for multi-line strings with leading `+` operators.
 
-  Previously, the rule did not check for leading newlines on the `+` operator, emitting false positives if one occurred at the start of a line. \
+  Previously, the rule did not check for leading newlines on the `+` operator, emitting false positives if one occurred at the start of a line.\
   Notably, formatting with `operatorLinebreak="before"` would move the `+` operators to the start of lines automatically, resulting in spurious errors whenever a multi-line string was used.
 
   Now, the rule correctly detects and ignores multi-line concatenations with leading operators as well, working regardless of the setting of `operatorLinebreak`.
@@ -9244,7 +14443,18 @@
   > To keep the old behaviour, you can turn off the `ignoreTypes` option explicitly:
   >
   > ```json
-  > {
+```
+```
+```
+```
+```
+```
+```
+```
+```
+```
+```
+````> {
   >   "linter": {
   >     "rules": {
   >       "nursery": {
@@ -9258,6 +14468,7 @@
   >   }
   > }
   > ```
+````
 
 - [#7099](https://github.com/biomejs/biome/pull/7099) [`6cc84cb`](https://github.com/biomejs/biome/commit/6cc84cb547480f83119d2cba5542e2d2afc65b4d) Thanks [@arendjr](https://github.com/arendjr)! - Fixed [#7062](https://github.com/biomejs/biome/issues/7062): Biome now correctly considers extended configs when determining the mode for the scanner.
 

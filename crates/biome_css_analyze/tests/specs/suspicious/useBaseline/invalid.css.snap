@@ -1,0 +1,305 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalid.css
+---
+# Input
+```css
+/* should generate diagnostics */
+
+/* The flagged features are limited and not expected to become Baseline soon.
+   Avoid newly available features here: they become widely available within 30
+   months. If a data update makes a feature pass, replace it with a limited one. */
+
+/* Limited properties - flagged with default "widely" */
+a { ime-mode: bar; speak: auto }
+
+/* @supports not (negated) - NOT suppressed */
+@supports not (ime-mode: auto) { a { ime-mode: auto } }
+
+/* Outer @supports does not protect inner non-matching rule */
+@supports (ime-mode: auto) {
+    @supports (speak: auto) {
+        a { ime-mode: active; }
+    }
+    a { speak: auto; }
+}
+
+/* Property value not yet widely available */
+@supports (clip-path: fill-box) { a { clip-path: stroke-box; } }
+
+/* Function not yet widely available */
+a { background-image: paint(checkerboard); }
+a { background-image: element(#foo); }
+
+/* Function inside @supports, but @supports condition uses different feature */
+@supports (ime-mode: auto) { a { background-image: paint(checkerboard); } }
+
+/* Media conditions not widely available */
+@media (inverted-colors: inverted) { a { color: red; } }
+
+/* Multiple non-baseline media conditions in one rule */
+@media (height: 600px) and (inverted-colors: inverted) and (device-posture: folded) { a { color: red; } }
+
+/* Unknown condition mixed with non-baseline */
+@media (foo) and (inverted-colors: inverted) { a { color: red; } }
+
+/* Pseudo-class not yet widely available */
+h1:has(+ h2) { margin: 0 0 0.25rem 0; }
+
+/* @supports selector() guards only its own block, not a separate rule */
+@supports selector(:has()) { a { color: red; } }
+@supports (color: red) {
+    h1:has(+ h2) {
+        color: red;
+    }
+}
+
+/* Pseudo-element not yet widely available */
+p::grammar-error { background-color: #a29bfe; }
+
+```
+
+_Note: The parser emitted 2 diagnostics which are not shown here._
+
+# Diagnostics
+```
+invalid.css:8:5 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS property ime-mode isn't part of the chosen Baseline.
+  
+     7 │ /* Limited properties - flagged with default "widely" */
+   > 8 │ a { ime-mode: bar; speak: auto }
+       │     ^^^^^^^^
+     9 │ 
+    10 │ /* @supports not (negated) - NOT suppressed */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature ime-mode.
+  
+
+```
+
+```
+invalid.css:8:20 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS property speak isn't part of the chosen Baseline.
+  
+     7 │ /* Limited properties - flagged with default "widely" */
+   > 8 │ a { ime-mode: bar; speak: auto }
+       │                    ^^^^^
+     9 │ 
+    10 │ /* @supports not (negated) - NOT suppressed */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature speak.
+  
+
+```
+
+```
+invalid.css:11:16 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS property ime-mode isn't part of the chosen Baseline.
+  
+    10 │ /* @supports not (negated) - NOT suppressed */
+  > 11 │ @supports not (ime-mode: auto) { a { ime-mode: auto } }
+       │                ^^^^^^^^
+    12 │ 
+    13 │ /* Outer @supports does not protect inner non-matching rule */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature ime-mode.
+  
+
+```
+
+```
+invalid.css:25:23 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS function paint isn't part of the chosen Baseline.
+  
+    24 │ /* Function not yet widely available */
+  > 25 │ a { background-image: paint(checkerboard); }
+       │                       ^^^^^
+    26 │ a { background-image: element(#foo); }
+    27 │ 
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature paint.
+  
+
+```
+
+```
+invalid.css:26:23 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS function element isn't part of the chosen Baseline.
+  
+    24 │ /* Function not yet widely available */
+    25 │ a { background-image: paint(checkerboard); }
+  > 26 │ a { background-image: element(#foo); }
+       │                       ^^^^^^^
+    27 │ 
+    28 │ /* Function inside @supports, but @supports condition uses different feature */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature element.
+  
+
+```
+
+```
+invalid.css:29:52 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS function paint isn't part of the chosen Baseline.
+  
+    28 │ /* Function inside @supports, but @supports condition uses different feature */
+  > 29 │ @supports (ime-mode: auto) { a { background-image: paint(checkerboard); } }
+       │                                                    ^^^^^
+    30 │ 
+    31 │ /* Media conditions not widely available */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature paint.
+  
+
+```
+
+```
+invalid.css:32:9 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS media condition inverted-colors isn't part of the chosen Baseline.
+  
+    31 │ /* Media conditions not widely available */
+  > 32 │ @media (inverted-colors: inverted) { a { color: red; } }
+       │         ^^^^^^^^^^^^^^^
+    33 │ 
+    34 │ /* Multiple non-baseline media conditions in one rule */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature inverted-colors.
+  
+
+```
+
+```
+invalid.css:35:29 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS media condition inverted-colors isn't part of the chosen Baseline.
+  
+    34 │ /* Multiple non-baseline media conditions in one rule */
+  > 35 │ @media (height: 600px) and (inverted-colors: inverted) and (device-posture: folded) { a { color: red; } }
+       │                             ^^^^^^^^^^^^^^^
+    36 │ 
+    37 │ /* Unknown condition mixed with non-baseline */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature inverted-colors.
+  
+
+```
+
+```
+invalid.css:35:61 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS media condition device-posture isn't part of the chosen Baseline.
+  
+    34 │ /* Multiple non-baseline media conditions in one rule */
+  > 35 │ @media (height: 600px) and (inverted-colors: inverted) and (device-posture: folded) { a { color: red; } }
+       │                                                             ^^^^^^^^^^^^^^
+    36 │ 
+    37 │ /* Unknown condition mixed with non-baseline */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature device-posture.
+  
+
+```
+
+```
+invalid.css:38:19 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS media condition inverted-colors isn't part of the chosen Baseline.
+  
+    37 │ /* Unknown condition mixed with non-baseline */
+  > 38 │ @media (foo) and (inverted-colors: inverted) { a { color: red; } }
+       │                   ^^^^^^^^^^^^^^^
+    39 │ 
+    40 │ /* Pseudo-class not yet widely available */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature inverted-colors.
+  
+
+```
+
+```
+invalid.css:52:4 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS pseudo-element grammar-error isn't part of the chosen Baseline.
+  
+    51 │ /* Pseudo-element not yet widely available */
+  > 52 │ p::grammar-error { background-color: #a29bfe; }
+       │    ^^^^^^^^^^^^^
+    53 │ 
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature grammar-error.
+  
+
+```

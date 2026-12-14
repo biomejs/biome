@@ -1,22 +1,27 @@
+use crate::class_context::{
+    TailwindClassContextNode, get_root_name, is_class_configuration_key,
+    is_compound_configuration_key, is_merge_function, is_variant_function,
+};
 use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use biome_analyze::{
     AddVisitor, DiagnosticSignal, FromServices, Phase, Phases, QueryMatch, Queryable, RuleCategory,
     RuleKey, RuleMetadata, ServiceBag, ServicesDiagnostic, SignalEntry, SignalRuleKey, Visitor,
-    VisitorContext,
+    VisitorContext, options::TailwindOptions,
 };
 use biome_console::markup;
 use biome_diagnostics::{Diagnostic, MessageAndDescription, panic::catch_unwind};
 use biome_html_syntax::HtmlAttribute;
 use biome_js_syntax::{
-    AnyJsExpression, JsArrayElementList, JsAssignmentExpression, JsAssignmentOperator,
-    JsAwaitExpression, JsBinaryExpression, JsBinaryOperator, JsCallArgumentList, JsCallArguments,
-    JsCallExpression, JsConditionalExpression, JsLanguage, JsLiteralMemberName,
-    JsLogicalExpression, JsLogicalOperator, JsObjectMemberList, JsParenthesizedExpression,
-    JsPropertyObjectMember, JsSequenceExpression, JsStaticMemberExpression,
+    AnyJsExpression, AnyJsLiteralExpression, JsArrayElementList, JsAssignmentExpression,
+    JsAssignmentOperator, JsAwaitExpression, JsBinaryExpression, JsBinaryOperator,
+    JsCallArgumentList, JsCallArguments, JsCallExpression, JsConditionalExpression, JsLanguage,
+    JsLiteralMemberName, JsLogicalExpression, JsLogicalOperator, JsObjectMemberList,
+    JsParenthesizedExpression, JsPropertyObjectMember, JsSequenceExpression,
     JsStringLiteralExpression, JsSyntaxKind, JsTemplateChunkElement, JsTemplateElement,
     JsTemplateElementList, JsTemplateExpression, JsxAttribute, JsxAttributeInitializerClause,
     JsxExpressionAttributeValue, JsxString, TsAsExpression, TsNonNullAssertionExpression,
@@ -25,12 +30,14 @@ use biome_js_syntax::{
 use biome_languages::JsFileSource;
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_rowan::{
-    AstNode, AstSeparatedList, Language, NodeCache, SyntaxKindSet, SyntaxNode, TextLen, TextRange,
-    TextSize, TokenText, WalkEvent,
+    AstNode, Language, NodeCache, SyntaxKindSet, SyntaxNode, TextLen, TextRange, TextSize,
+    TokenText, WalkEvent,
 };
-use biome_tailwind_parser::{TailwindParse, parse_tailwind_with_cache};
+use biome_tailwind_parser::{TailwindParse, TailwindParserOptions, parse_tailwind_with_options};
 use biome_tailwind_syntax::{TailwindLanguage, TwRoot};
 use rustc_hash::FxHashMap;
+
+use crate::tailwind_v4::TailwindDesignSystem;
 
 #[derive(Clone, Debug)]
 pub struct SyntaxService<L> {
@@ -91,6 +98,25 @@ pub struct TailwindClassString {
     pub text: TokenText,
     /// The range of `text` in the host source file.
     pub inner_range: TextRange,
+    /// The ranges of `text`, relative to its start, that hold only part of a
+    /// class, such as `bar-` in `` `bar-${color}` ``. Parse errors are
+    /// expected there, so they aren't reported.
+    pub partial_classes: [Option<TextRange>; 2],
+}
+
+impl TailwindClassString {
+    /// Whether `range`, relative to the start of `text`, touches part of a
+    /// class.
+    fn touches_partial_class(&self, range: TextRange) -> bool {
+        touches_any(&self.partial_classes, range)
+    }
+}
+
+fn touches_any(ranges: &[Option<TextRange>; 2], range: TextRange) -> bool {
+    ranges
+        .iter()
+        .flatten()
+        .any(|other| other.intersect(range).is_some())
 }
 
 pub struct ParsedTailwindSyntax {
@@ -134,15 +160,20 @@ impl TwSyntaxService {
             .clone()
     }
 
-    pub fn parse_for_visitor(&self, class_string: &TailwindClassString) -> ParsedTailwindSyntax {
+    pub fn parse_for_visitor(
+        &self,
+        class_string: &TailwindClassString,
+        options: TailwindParserOptions,
+    ) -> ParsedTailwindSyntax {
         let mut inner = self.inner.borrow_mut();
-        parse_with_inner(&mut inner, class_string)
+        parse_with_inner(&mut inner, class_string, options)
     }
 }
 
 fn parse_with_inner(
     inner: &mut SyntaxServiceInner<TailwindLanguage>,
     class_string: &TailwindClassString,
+    options: TailwindParserOptions,
 ) -> ParsedTailwindSyntax {
     if let Some(parse) = inner.parsed.get(&class_string.key) {
         return ParsedTailwindSyntax {
@@ -155,7 +186,7 @@ fn parse_with_inner(
     let mut panic_diagnostic = None;
     // Convert parser panics into diagnostics tied to the host class string.
     let parse = match catch_unwind(AssertUnwindSafe(|| {
-        parse_tailwind_with_cache(class_string.text.text(), &mut inner.node_cache)
+        parse_tailwind_with_options(class_string.text.text(), &mut inner.node_cache, options)
     })) {
         Ok(parse) => Rc::new(parse),
         Err(error) => {
@@ -164,7 +195,11 @@ fn parse_with_inner(
                 class_string.inner_range,
                 message,
             ));
-            Rc::new(parse_tailwind_with_cache("", &mut inner.node_cache))
+            Rc::new(parse_tailwind_with_options(
+                "",
+                &mut inner.node_cache,
+                options,
+            ))
         }
     };
     inner.parsed.insert(class_string.key, parse.clone());
@@ -176,20 +211,29 @@ fn parse_with_inner(
 }
 
 pub trait TailwindClassStringHost: AstNode {
-    fn tailwind_class_string(&self, is_class_attribute: bool) -> Option<TailwindClassString>;
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        is_class_attribute: bool,
+    ) -> Option<TailwindClassString>;
 }
 
 #[derive(Clone)]
 pub struct TailwindSyntax<N> {
     node: N,
     parse: Rc<TailwindParse>,
+    /// See [TailwindClassString::partial_classes].
+    partial_classes: [Option<TextRange>; 2],
 }
 
-pub struct TailwindSyntaxMatch<L: Language>(SyntaxNode<L>);
+pub struct TailwindSyntaxMatch<L: Language> {
+    node: SyntaxNode<L>,
+    class_string: TailwindClassString,
+}
 
 impl<L: Language + 'static> QueryMatch for TailwindSyntaxMatch<L> {
     fn text_range(&self) -> TextRange {
-        self.0.text_trimmed_range()
+        self.node.text_trimmed_range()
     }
 }
 
@@ -208,6 +252,13 @@ impl<N> TailwindSyntax<N> {
 
     pub fn tailwind_has_errors(&self) -> bool {
         self.parse.has_errors()
+    }
+
+    /// Whether `range`, relative to the start of the class string, touches a
+    /// class that continues outside the string, such as `bar` in
+    /// `` `foo bar${suffix}` ``.
+    pub fn touches_partial_class(&self, range: TextRange) -> bool {
+        touches_any(&self.partial_classes, range)
     }
 }
 
@@ -262,36 +313,26 @@ where
     }
 
     fn unwrap_match(services: &ServiceBag, node: &Self::Input) -> Self::Output {
-        let node = N::unwrap_cast(node.0.clone());
-        let class_string = node
-            .tailwind_class_string(
-                services
-                    .get_service::<JsFileSource>()
-                    .is_some_and(|source| source.as_embedding_kind().is_class_attribute()),
-            )
-            // SAFETY: The visitor emits matches only for nodes that host a Tailwind class string.
-            .expect("TailwindSyntaxVisitor only emits Tailwind class strings");
+        let ast_node = N::unwrap_cast(node.node.clone());
         let parse = services
             .get_service::<TwSyntaxService>()
             // SAFETY: TailwindSyntaxServices requires this service before the rule can run.
             .expect("TwSyntaxService service is not registered")
-            .parse_for_query(&class_string);
+            .parse_for_query(&node.class_string);
 
-        Self { node, parse }
+        Self {
+            node: ast_node,
+            parse,
+            partial_classes: node.class_string.partial_classes,
+        }
     }
 }
 
-pub struct TailwindSyntaxVisitor<N: AstNode> {
-    skip_subtree: Option<SyntaxNode<N::Language>>,
-    _node: PhantomData<N>,
-}
+pub struct TailwindSyntaxVisitor<N>(PhantomData<N>);
 
-impl<N: AstNode> Default for TailwindSyntaxVisitor<N> {
+impl<N> Default for TailwindSyntaxVisitor<N> {
     fn default() -> Self {
-        Self {
-            skip_subtree: None,
-            _node: PhantomData,
-        }
+        Self(PhantomData)
     }
 }
 
@@ -306,26 +347,15 @@ where
         event: &WalkEvent<SyntaxNode<Self::Language>>,
         mut ctx: VisitorContext<Self::Language>,
     ) {
-        let node = match event {
-            WalkEvent::Enter(node) => node,
-            WalkEvent::Leave(node) => {
-                if let Some(skip_subtree) = &self.skip_subtree
-                    && skip_subtree == node
-                {
-                    self.skip_subtree = None;
-                }
-                return;
-            }
+        let WalkEvent::Enter(node) = event else {
+            return;
         };
 
-        if self.skip_subtree.is_some() {
-            return;
-        }
-
+        // A node overlaps the range only if all its ancestors do, so checking
+        // the node alone skips the same nodes as skipping whole subtrees.
         if let Some(range) = ctx.range
             && node.text_range_with_trivia().ordering(range).is_ne()
         {
-            self.skip_subtree = Some(node.clone());
             return;
         }
 
@@ -333,6 +363,7 @@ where
             return;
         };
         let Some(class_string) = ast_node.tailwind_class_string(
+            ctx.options.tailwind(),
             ctx.services
                 .get_service::<JsFileSource>()
                 .is_some_and(|source| source.as_embedding_kind().is_class_attribute()),
@@ -342,7 +373,12 @@ where
         let Some(service) = ctx.services.get_service::<TwSyntaxService>() else {
             return;
         };
-        let parsed = service.parse_for_visitor(&class_string);
+        let design = ctx.services.get_service::<Arc<TailwindDesignSystem>>();
+        let options = design.map_or_else(
+            || TailwindDesignSystem::default_ref().parser_options(),
+            |design| design.parser_options(),
+        );
+        let parsed = service.parse_for_visitor(&class_string, options);
         if let Some(diagnostic) = parsed.panic_diagnostic {
             let text_range = diagnostic.span;
             ctx.push_signal(SignalEntry {
@@ -356,7 +392,17 @@ where
         if parsed.should_emit_diagnostics {
             emit_parse_diagnostics(&mut ctx, &class_string, parsed.parse.diagnostics());
         }
-        ctx.match_query(TailwindSyntaxMatch(node.clone()));
+        ctx.match_query(TailwindSyntaxMatch {
+            node: node.clone(),
+            class_string,
+        });
+    }
+
+    fn visited_kinds(
+        &self,
+        _: Option<SyntaxKindSet<Self::Language>>,
+    ) -> Option<SyntaxKindSet<Self::Language>> {
+        Some(N::KIND_SET)
     }
 }
 
@@ -366,12 +412,17 @@ fn emit_parse_diagnostics<L: Language>(
     diagnostics: &[ParseDiagnostic],
 ) {
     for diagnostic in diagnostics {
-        let text_range = diagnostic
-            .location()
-            .span
-            .map_or(class_string.inner_range, |span| {
-                span + class_string.inner_range.start()
-            });
+        let span = diagnostic.location().span;
+        let touches_partial_class = span.map_or_else(
+            || class_string.partial_classes.iter().any(Option::is_some),
+            |span| class_string.touches_partial_class(span),
+        );
+        if touches_partial_class {
+            continue;
+        }
+        let text_range = span.map_or(class_string.inner_range, |span| {
+            span + class_string.inner_range.start()
+        });
         let mut diagnostic = diagnostic.clone();
         diagnostic.set_location_offset(class_string.inner_range.start());
         ctx.push_signal(SignalEntry {
@@ -382,62 +433,6 @@ fn emit_parse_diagnostics<L: Language>(
             category: RuleCategory::Syntax,
         });
     }
-}
-
-const DEFAULT_FUNCTIONS: [&str; 10] = [
-    "clsx", "tw", "twMerge", "twJoin", "cva", "tv", "cn", "cc", "cnb", "ctl",
-];
-
-fn is_default_function(name: &str) -> bool {
-    DEFAULT_FUNCTIONS.contains(&name)
-}
-
-fn get_callee_name(call_expression: &JsCallExpression) -> Option<TokenText> {
-    call_expression
-        .callee()
-        .ok()?
-        .as_js_identifier_expression()?
-        .name()
-        .ok()?
-        .name()
-        .ok()
-}
-
-fn is_call_expression_of_default_function(call_expression: &JsCallExpression) -> bool {
-    get_callee_name(call_expression).is_some_and(|name| is_default_function(name.text()))
-}
-
-fn is_static_member_expression_of_default_function(
-    static_member_expression: &JsStaticMemberExpression,
-) -> Option<bool> {
-    let mut current = static_member_expression.object().ok()?;
-    loop {
-        if let Some(identifier) = current.as_js_identifier_expression() {
-            let name = identifier.name().ok()?.name().ok()?;
-            return Some(is_default_function(name.text()));
-        }
-        if let Some(static_member) = current.as_js_static_member_expression() {
-            current = static_member.object().ok()?;
-            continue;
-        }
-        return Some(false);
-    }
-}
-
-fn get_jsx_attribute_name(attribute: &JsxAttribute) -> Option<TokenText> {
-    Some(
-        attribute
-            .name()
-            .ok()?
-            .as_jsx_name()?
-            .value_token()
-            .ok()?
-            .token_text_trimmed(),
-    )
-}
-
-fn is_class_attribute_name(name: &str) -> bool {
-    matches!(name, "class" | "className")
 }
 
 const CLASS_CONFIGURATION_WRAPPER_KINDS: SyntaxKindSet<JsLanguage> = JsObjectMemberList::KIND_SET
@@ -473,7 +468,12 @@ fn is_class_preserving_spread(
     }
 }
 
-fn is_class_configuration_value(member: &JsPropertyObjectMember) -> Option<bool> {
+/// Returns whether the value of `member` is in a position that holds classes in
+/// the configuration object of a variant function such as `cva` or `tv`.
+fn is_class_configuration_value(
+    member: &JsPropertyObjectMember,
+    options: &TailwindOptions,
+) -> Option<bool> {
     let mut path = Vec::new();
     let mut collection_kind = None;
     let mut child = member.syntax().clone();
@@ -519,35 +519,24 @@ fn is_class_configuration_value(member: &JsPropertyObjectMember) -> Option<bool>
             }
             JsSyntaxKind::JS_CALL_EXPRESSION => {
                 let call = JsCallExpression::cast_ref(&ancestor)?;
-                let name = get_callee_name(&call)?;
-                let config_index = match name.text() {
-                    "cva" => 1,
-                    "tv" => 0,
-                    _ => return None,
-                };
-                let config = call
-                    .arguments()
-                    .ok()?
-                    .args()
-                    .iter()
-                    .nth(config_index)?
-                    .ok()?;
-                if !config.syntax().text_range().contains_range(member.range()) {
+                if !JsCallArguments::can_cast(child.kind()) {
                     return None;
                 }
-                return Some(match path.as_slice() {
-                    [base] => name.text() == "tv" && base.text() == "base",
-                    [_, slots] if name.text() == "tv" && slots.text() == "slots" => true,
-                    [_, _, variants] if variants.text() == "variants" => true,
-                    [_, _, _, variants] => name.text() == "tv" && variants.text() == "variants",
-                    [class, compound_variants] | [_, class, compound_variants] => {
-                        (path.len() == 2 || name.text() == "tv")
-                            && is_class_attribute_name(class.text())
-                            && (compound_variants.text() == "compoundVariants"
-                                || name.text() == "tv"
-                                    && compound_variants.text() == "compoundSlots")
-                    }
-                    _ => false,
+                let name = get_root_name(call.callee().ok()?)?;
+                if !is_variant_function(options, name.text()) {
+                    return None;
+                }
+                // `path` lists keys from `member` outwards, so the first key of the
+                // configuration object comes last.
+                let mut keys = path.iter().rev();
+                let key = keys.next()?;
+                return Some(if is_class_configuration_key(key.text()) {
+                    true
+                } else if is_compound_configuration_key(key.text()) {
+                    keys.next()
+                        .is_some_and(|key| matches!(key.text(), "class" | "className"))
+                } else {
+                    false
                 });
             }
             JsSyntaxKind::JS_ARRAY_EXPRESSION | JsSyntaxKind::JS_OBJECT_EXPRESSION => {
@@ -566,9 +555,30 @@ fn is_class_configuration_value(member: &JsPropertyObjectMember) -> Option<bool>
     None
 }
 
-fn inspect_string_literal(node: &SyntaxNode<JsLanguage>, is_class_attribute: bool) -> Option<bool> {
+/// Returns whether the value of `member` is written as classes rather than as a
+/// condition.
+fn member_value_holds_classes(member: &JsPropertyObjectMember) -> bool {
+    member.value().is_ok_and(|value| {
+        matches!(
+            value.omit_parentheses(),
+            AnyJsExpression::AnyJsLiteralExpression(
+                AnyJsLiteralExpression::JsStringLiteralExpression(_)
+            ) | AnyJsExpression::JsTemplateExpression(_)
+                | AnyJsExpression::JsArrayExpression(_)
+                | AnyJsExpression::JsObjectExpression(_)
+                | AnyJsExpression::JsConditionalExpression(_)
+        )
+    })
+}
+
+fn inspect_string_literal(
+    node: &SyntaxNode<JsLanguage>,
+    options: &TailwindOptions,
+    is_class_attribute: bool,
+) -> Option<bool> {
     let mut child = node.clone();
     let mut collection_kind = None;
+    let mut is_object_key = false;
     for ancestor in node.ancestors().skip(1) {
         match ancestor.kind() {
             JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => {
@@ -609,11 +619,17 @@ fn inspect_string_literal(node: &SyntaxNode<JsLanguage>, is_class_attribute: boo
             JsSyntaxKind::JS_PROPERTY_OBJECT_MEMBER => {
                 let member = JsPropertyObjectMember::cast_ref(&ancestor)?;
                 if member.name().ok()?.syntax() != &child {
-                    return is_class_configuration_value(&member);
+                    return is_class_configuration_value(&member, options);
                 }
-                if is_class_configuration_value(&member).unwrap_or(false) {
+                // A key whose value holds classes, like `sm` in `{ sm: "px-2" }`, is a
+                // name. Otherwise the object maps classes to conditions, as in
+                // `{ "px-2": isActive }`, and the key is a class.
+                if is_class_configuration_value(&member, options).unwrap_or(false)
+                    && member_value_holds_classes(&member)
+                {
                     return None;
                 }
+                is_object_key = true;
             }
             JsSyntaxKind::JS_SEQUENCE_EXPRESSION => {
                 let sequence = JsSequenceExpression::cast_ref(&ancestor)?;
@@ -623,15 +639,18 @@ fn inspect_string_literal(node: &SyntaxNode<JsLanguage>, is_class_attribute: boo
             }
             JsSyntaxKind::JSX_ATTRIBUTE => {
                 let attribute = JsxAttribute::cast_ref(&ancestor)?;
-                return Some(is_class_attribute_name(
-                    get_jsx_attribute_name(&attribute)?.text(),
-                ));
+                return Some(attribute.is_tailwind_class_context(options));
             }
             JsSyntaxKind::JS_CALL_EXPRESSION => {
                 let call = JsCallExpression::cast_ref(&ancestor)?;
+                if !JsCallArguments::can_cast(child.kind()) {
+                    return Some(false);
+                }
+                let name = get_root_name(call.callee().ok()?)?;
+                // Keys of a variant function's configuration object are names, not classes.
                 return Some(
-                    JsCallArguments::can_cast(child.kind())
-                        && is_call_expression_of_default_function(&call),
+                    is_merge_function(options, name.text())
+                        || !is_object_key && is_variant_function(options, name.text()),
                 );
             }
             JsSyntaxKind::JS_TEMPLATE_EXPRESSION => {
@@ -641,15 +660,11 @@ fn inspect_string_literal(node: &SyntaxNode<JsLanguage>, is_class_attribute: boo
                 collection_kind = None;
                 let template = JsTemplateExpression::cast_ref(&ancestor)?;
                 if let Some(tag) = template.tag() {
-                    return match tag {
-                        AnyJsExpression::JsIdentifierExpression(tag) => {
-                            Some(is_default_function(tag.name().ok()?.name().ok()?.text()))
-                        }
-                        AnyJsExpression::JsStaticMemberExpression(tag) => {
-                            is_static_member_expression_of_default_function(&tag)
-                        }
-                        _ => None,
-                    };
+                    let name = get_root_name(tag)?;
+                    return Some(
+                        is_merge_function(options, name.text())
+                            || is_variant_function(options, name.text()),
+                    );
                 }
             }
             JsSyntaxKind::JS_EXPRESSION_TEMPLATE_ROOT => return Some(is_class_attribute),
@@ -684,12 +699,17 @@ fn tailwind_class_string(
         key: TailwindSyntaxCacheKey::new(inner_range, kind),
         text,
         inner_range,
+        partial_classes: [None, None],
     }
 }
 
 impl TailwindClassStringHost for JsStringLiteralExpression {
-    fn tailwind_class_string(&self, is_class_attribute: bool) -> Option<TailwindClassString> {
-        if !inspect_string_literal(self.syntax(), is_class_attribute).unwrap_or(false) {
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        is_class_attribute: bool,
+    ) -> Option<TailwindClassString> {
+        if !inspect_string_literal(self.syntax(), options, is_class_attribute).unwrap_or(false) {
             return None;
         }
         tailwind_class_string(
@@ -702,13 +722,24 @@ impl TailwindClassStringHost for JsStringLiteralExpression {
 }
 
 impl TailwindClassStringHost for JsLiteralMemberName {
-    fn tailwind_class_string(&self, is_class_attribute: bool) -> Option<TailwindClassString> {
-        if !inspect_string_literal(self.syntax(), is_class_attribute).unwrap_or(false) {
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        is_class_attribute: bool,
+    ) -> Option<TailwindClassString> {
+        if !inspect_string_literal(self.syntax(), options, is_class_attribute).unwrap_or(false) {
             return None;
         }
+        let value = self.value().ok()?;
+        // Only string literal keys have an opening quote to skip.
+        let quote_len = if value.kind() == JsSyntaxKind::JS_STRING_LITERAL {
+            TextSize::from(1)
+        } else {
+            TextSize::from(0)
+        };
         tailwind_class_string(
             self.name().ok()?,
-            self.value().ok()?.text_trimmed_range().start() + TextSize::from(1),
+            value.text_trimmed_range().start() + quote_len,
             ClassStringHostKind::JsLiteralMemberName,
         )
         .into()
@@ -716,14 +747,17 @@ impl TailwindClassStringHost for JsLiteralMemberName {
 }
 
 impl TailwindClassStringHost for JsxString {
-    fn tailwind_class_string(&self, _is_class_attribute: bool) -> Option<TailwindClassString> {
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        _is_class_attribute: bool,
+    ) -> Option<TailwindClassString> {
         let jsx_attribute = self
             .syntax()
             .ancestors()
             .skip(1)
             .find_map(JsxAttribute::cast)?;
-        let name = get_jsx_attribute_name(&jsx_attribute)?;
-        if !is_class_attribute_name(name.text()) {
+        if !jsx_attribute.is_tailwind_class_context(options) {
             return None;
         }
         tailwind_class_string(
@@ -736,23 +770,54 @@ impl TailwindClassStringHost for JsxString {
 }
 
 impl TailwindClassStringHost for JsTemplateChunkElement {
-    fn tailwind_class_string(&self, is_class_attribute: bool) -> Option<TailwindClassString> {
-        if !inspect_string_literal(self.syntax(), is_class_attribute).unwrap_or(false) {
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        is_class_attribute: bool,
+    ) -> Option<TailwindClassString> {
+        if !inspect_string_literal(self.syntax(), options, is_class_attribute).unwrap_or(false) {
             return None;
         }
         let token = self.template_chunk_token().ok()?;
-        Some(tailwind_class_string(
-            token.token_text(),
-            token.text_trimmed_range().start(),
-            ClassStringHostKind::JsTemplateChunkElement,
-        ))
+        let text = token.text_trimmed();
+        // A class touching an interpolation, as in `` `bar-${color}` ``, continues
+        // past this chunk.
+        let syntax = self.syntax();
+        let is_whitespace = |c: char| c.is_ascii_whitespace();
+        let leading = syntax
+            .prev_sibling()
+            .is_some_and(|sibling| JsTemplateElement::can_cast(sibling.kind()))
+            .then(|| {
+                let end = text.find(is_whitespace).unwrap_or(text.len());
+                TextRange::up_to(TextSize::of(&text[..end]))
+            })
+            .filter(|range| !range.is_empty());
+        let trailing = syntax
+            .next_sibling()
+            .is_some_and(|sibling| JsTemplateElement::can_cast(sibling.kind()))
+            .then(|| {
+                let start = text.rfind(is_whitespace).map_or(0, |index| index + 1);
+                TextRange::new(TextSize::of(&text[..start]), TextSize::of(text))
+            })
+            .filter(|range| !range.is_empty());
+        Some(TailwindClassString {
+            partial_classes: [leading, trailing],
+            ..tailwind_class_string(
+                token.token_text(),
+                token.text_trimmed_range().start(),
+                ClassStringHostKind::JsTemplateChunkElement,
+            )
+        })
     }
 }
 
 impl TailwindClassStringHost for HtmlAttribute {
-    fn tailwind_class_string(&self, _is_class_attribute: bool) -> Option<TailwindClassString> {
-        let name = self.name().ok()?.value_token().ok()?;
-        if !name.text_trimmed().eq_ignore_ascii_case("class") {
+    fn tailwind_class_string(
+        &self,
+        options: &TailwindOptions,
+        _is_class_attribute: bool,
+    ) -> Option<TailwindClassString> {
+        if !self.is_tailwind_class_context(options) {
             return None;
         }
         let html_string = self.html_string()?;
@@ -762,5 +827,32 @@ impl TailwindClassStringHost for HtmlAttribute {
             ClassStringHostKind::HtmlString,
         )
         .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use biome_js_parser::{JsParserOptions, parse};
+
+    /// Returns the source text at the `inner_range` of each object key that
+    /// holds a class string in `source`.
+    fn object_key_class_texts(source: &str) -> Vec<String> {
+        let parse = parse(source, JsFileSource::jsx(), JsParserOptions::default());
+        parse
+            .syntax()
+            .descendants()
+            .filter_map(JsLiteralMemberName::cast)
+            .filter_map(|name| name.tailwind_class_string(&TailwindOptions::default(), false))
+            .map(|class_string| source[class_string.inner_range].to_string())
+            .collect()
+    }
+
+    #[test]
+    fn object_key_inner_range() {
+        assert_eq!(
+            object_key_class_texts(r#"clsx({ flex: active, "p-2": active, 'm-2': active });"#),
+            ["flex", "p-2", "m-2"]
+        );
     }
 }

@@ -5,6 +5,7 @@ mod cst;
 mod generated;
 mod gfm;
 mod markdown;
+mod mdx;
 mod prelude;
 mod quote;
 mod shared;
@@ -17,22 +18,35 @@ pub(crate) use crate::context::MarkdownFormatContext;
 use crate::prelude::{format_bogus_node, format_suppressed_node};
 pub(crate) use crate::trivia::*;
 use crate::{context::MdFormatOptions, cst::FormatMdSyntaxToken};
+use biome_formatter::rowan::Printed;
 use biome_formatter::{
-    FormatContext, FormatLanguage, FormatResult, Formatted, TransformSourceMap, prelude::*, write,
+    FormatContext, FormatLanguage, FormatResult, Formatted, TransformSourceMap, rowan::prelude::*,
+    write,
 };
-use biome_markdown_syntax::{MarkdownLanguage, MarkdownSyntaxNode};
-use biome_rowan::AstNode;
+use biome_markdown_syntax::{
+    MarkdownLanguage, MarkdownSyntaxKind, MarkdownSyntaxNode, MdFrontmatter, MdRoot,
+};
+use biome_rowan::{AstNode, TextRange};
 
 pub(crate) type MarkdownFormatter<'buf> = Formatter<'buf, MarkdownFormatContext>;
 
 #[derive(Debug, Clone, Default)]
 pub struct MdFormatLanguage {
     options: MdFormatOptions,
+    embedded_node_ranges: Vec<TextRange>,
 }
 
 impl MdFormatLanguage {
     pub fn new(options: MdFormatOptions) -> Self {
-        Self { options }
+        Self {
+            options,
+            embedded_node_ranges: Vec::new(),
+        }
+    }
+
+    pub fn with_embedded_node_ranges(mut self, embedded_node_ranges: Vec<TextRange>) -> Self {
+        self.embedded_node_ranges = embedded_node_ranges;
+        self
     }
 }
 
@@ -47,11 +61,31 @@ impl FormatLanguage for MdFormatLanguage {
         source_map: Option<TransformSourceMap>,
         _delegate_fmt_embedded_nodes: bool,
     ) -> MarkdownFormatContext {
-        MarkdownFormatContext::new(self.options.clone(), root, source_map)
+        MarkdownFormatContext::new(self.options, root, source_map)
+            .with_embedded_node_ranges(self.embedded_node_ranges)
     }
 
     fn options(&self) -> &<Self::Context as FormatContext>::Options {
         &self.options
+    }
+
+    // For Markdown, range formatting allows:
+    // - any top-level block
+    // - the frontmatter
+    fn is_range_formatting_node(&self, node: &MarkdownSyntaxNode) -> bool {
+        MdFrontmatter::can_cast(node.kind())
+            || node.parent().is_some_and(|parent| {
+                parent.kind() == MarkdownSyntaxKind::MD_BLOCK_LIST
+                    && parent
+                        .parent()
+                        .is_some_and(|grand_parent| MdRoot::can_cast(grand_parent.kind()))
+            })
+    }
+
+    // For Markdown, range formatting formats the whole document, because a
+    // block's output depends on the options and the list context of its parent.
+    fn range_formatting_root(&self, node: MarkdownSyntaxNode) -> MarkdownSyntaxNode {
+        node.ancestors().last().unwrap_or(node)
     }
 }
 
@@ -257,9 +291,40 @@ where
 }
 
 /// Main entry point for formatting a Markdown file
+///
+/// `embedded_node_ranges` contains the content ranges of the embedded snippets
+/// whose formatting is delegated to the formatter of their language. The nodes
+/// holding these snippets are emitted as embedded tags, which the caller fills
+/// with [Formatted::format_embedded]. With no ranges, embedded content is
+/// printed as it's written.
 pub fn format_node(
     options: MdFormatOptions,
     root: &MarkdownSyntaxNode,
+    embedded_node_ranges: Vec<TextRange>,
 ) -> FormatResult<Formatted<MarkdownFormatContext>> {
-    biome_formatter::format_node(root, MdFormatLanguage::new(options), false)
+    let delegate_fmt_embedded_nodes = !embedded_node_ranges.is_empty();
+    biome_formatter::format_node(
+        root,
+        MdFormatLanguage::new(options).with_embedded_node_ranges(embedded_node_ranges),
+        delegate_fmt_embedded_nodes,
+    )
+}
+
+/// Formats a range within a file, supported by Biome
+///
+/// This runs a simple heuristic to determine the initial indentation
+/// level of the node based on the provided [MarkdownFormatContext], which
+/// must match currently the current initial of the file. Additionally,
+/// because the reformatting happens only locally the resulting code
+/// will be indented with the same level as the original selection,
+/// even if it's a mismatch from the rest of the block the selection is in
+///
+/// It returns a [Formatted] result with a range corresponding to the
+/// range of the input that was effectively overwritten by the formatter
+pub fn format_range(
+    options: MdFormatOptions,
+    root: &MarkdownSyntaxNode,
+    range: TextRange,
+) -> FormatResult<Printed> {
+    biome_formatter::format_range(root, range, MdFormatLanguage::new(options))
 }

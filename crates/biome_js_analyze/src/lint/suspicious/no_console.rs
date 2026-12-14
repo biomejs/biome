@@ -50,7 +50,11 @@ declare_lint_rule! {
         version: "1.6.0",
         name: "noConsole",
         language: "js",
-        sources: &[RuleSource::Eslint("no-console").same()],
+        sources: &[
+            RuleSource::Eslint("no-console").same(),
+            RuleSource::EslintVueJs("no-console").same(),
+            RuleSource::DenoLint("no-console").same(),
+        ],
         recommended: false,
         severity: Severity::Warning,
         fix_kind: FixKind::Unsafe,
@@ -121,6 +125,10 @@ impl Rule for NoConsole {
                 token(T!['}']),
             );
             mutation.replace_element(call_expression.clone().into(), new_body.into());
+        } else {
+            // An action without edits never resolves the diagnostic, so applying all
+            // fixes would repeat it forever.
+            return None;
         }
 
         Some(JsRuleAction::new(

@@ -1,0 +1,7 @@
+/* should not generate diagnostics */
+
+/* translate became newly available in 2022 - ok */
+.box { translate: 10px; }
+
+/* @container is widely available */
+@container (min-width: 800px) { a { color: red; } }

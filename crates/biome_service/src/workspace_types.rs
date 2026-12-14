@@ -19,6 +19,20 @@ fn escape_jsdoc_comment_text(text: &str) -> String {
     text.replace("*/", "*\\/")
 }
 
+fn format_jsdoc_comment(text: &str) -> String {
+    let text = escape_jsdoc_comment_text(text);
+    let mut comment = String::from("/**");
+    for line in text.lines() {
+        comment.push_str("\n\t *");
+        if !line.is_empty() {
+            comment.push(' ');
+            comment.push_str(line);
+        }
+    }
+    comment.push_str("\n\t */");
+    comment
+}
+
 /// Manages a queue of type definitions that need to be generated
 #[derive(Default)]
 pub struct ModuleQueue<'a> {
@@ -91,12 +105,11 @@ fn instance_type<'a>(
             let required_properties = schema
                 .get("required")
                 .and_then(|v| v.as_array())
-                .map(|arr| {
+                .map_or_default(|arr| {
                     arr.iter()
                         .filter_map(|v| v.as_str())
                         .collect::<std::collections::HashSet<_>>()
-                })
-                .unwrap_or_default();
+                });
 
             let properties_obj =
                 schema
@@ -131,8 +144,7 @@ fn instance_type<'a>(
                                 };
 
                                 if let Some(description) = description {
-                                    let description = escape_jsdoc_comment_text(&description);
-                                    let comment = format!("/**\n\t* {description} \n\t */");
+                                    let comment = format_jsdoc_comment(&description);
                                     let trivia = vec![
                                         (TriviaPieceKind::Newline, "\n"),
                                         (TriviaPieceKind::MultiLineComment, comment.as_str()),
@@ -620,12 +632,11 @@ pub fn generate_type<'a>(
             let required_properties = schema
                 .get("required")
                 .and_then(|v| v.as_array())
-                .map(|arr| {
+                .map_or_default(|arr| {
                     arr.iter()
                         .filter_map(|v| v.as_str())
                         .collect::<std::collections::HashSet<_>>()
-                })
-                .unwrap_or_default();
+                });
 
             // Create a property signature member in the interface for each
             // property of the corresponding schema object
@@ -655,8 +666,7 @@ pub fn generate_type<'a>(
                     };
 
                     if let Some(ref description) = description {
-                        let description = escape_jsdoc_comment_text(description);
-                        let comment = format!("/**\n\t* {description} \n\t */");
+                        let comment = format_jsdoc_comment(description);
                         let trivia = vec![
                             (TriviaPieceKind::Newline, "\n"),
                             (TriviaPieceKind::MultiLineComment, comment.as_str()),

@@ -6,8 +6,8 @@ use crate::syntax::property::{
 };
 use crate::syntax::scss::{
     is_at_scss_interpolated_property_name, is_at_scss_nesting_declaration,
-    is_at_scss_variable_declaration, parse_scss_interpolated_property_declaration,
-    parse_scss_variable_declaration,
+    is_at_scss_variable_declaration, parse_exclusive_scss_nested_property_declaration,
+    parse_scss_interpolated_property_declaration, parse_scss_variable_declaration,
 };
 use biome_css_syntax::CssSyntaxKind::*;
 use biome_css_syntax::{CssSyntaxKind, T};
@@ -49,6 +49,10 @@ impl ParseNodeList for DeclarationList {
     fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
         if CssSyntaxFeatures::Scss.is_supported(p) && is_at_scss_nesting_declaration(p) {
             parse_scss_interpolated_property_declaration(p)
+        } else if let Present(declaration) =
+            parse_exclusive_scss_nested_property_declaration(p, CSS_BOGUS_DECLARATION)
+        {
+            Present(declaration)
         } else if is_at_scss_interpolated_property_name(p) {
             CssSyntaxFeatures::Scss.parse_exclusive_syntax(
                 p,
@@ -201,6 +205,13 @@ pub(crate) fn parse_optional_declaration_semicolon(p: &mut CssParser) {
 #[inline]
 pub(crate) fn is_at_empty_declaration(p: &mut CssParser) -> bool {
     p.at(T![;])
+}
+
+/// Includes the SCSS feature check for statement-list lookahead and recovery.
+/// Declaration lists use [`is_at_empty_declaration`] in both CSS and SCSS.
+#[inline]
+pub(crate) fn is_at_scss_empty_declaration(p: &mut CssParser) -> bool {
+    CssSyntaxFeatures::Scss.is_supported(p) && is_at_empty_declaration(p)
 }
 
 #[inline]

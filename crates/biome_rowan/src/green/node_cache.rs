@@ -4,80 +4,88 @@ use rustc_hash::FxHasher;
 use std::fmt::{self, Debug, Formatter};
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::marker::PhantomData;
+use std::mem::ManuallyDrop;
 use std::ops::Not;
 use std::ptr::NonNull;
 
 use crate::green::Slot;
 use crate::syntax::{TriviaPiece, TriviaPieceKind};
 use crate::{
-    GreenNode, GreenNodeData, GreenToken, GreenTokenData, NodeOrToken, RawSyntaxKind,
+    GreenNode, GreenNodeRef, GreenToken, GreenTokenRef, NodeOrToken, RawSyntaxKind,
     green::{GreenElementFlags, GreenElementRef},
 };
 
 use super::element::GreenElement;
-use super::trivia::{GreenTrivia, GreenTriviaData};
+use super::trivia::{GreenTrivia, GreenTriviaRef};
 
 type HashMap<K, V> = hashbrown::HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 /// Internal representation for a green pointer and a generation index in the
-/// cache, packed into a single `usize`. This relies on the fact that "green
+/// cache, packed into a single pointer. This relies on the fact that "green
 /// elements" (tokens, nodes and trivia) have memory alignment constraints that
 /// exceed a single byte (and thus the lower bits of the pointer will always be
 /// zero), while the generation index only needs a single bit of storage.
 struct GenerationalPointer<T: IntoRawPointer> {
-    data: usize,
+    data: *mut (),
     _ty: PhantomData<T>,
 }
 
+// SAFETY: A `GenerationalPointer` owns a `T`.
+unsafe impl<T: IntoRawPointer + Send> Send for GenerationalPointer<T> {}
+// SAFETY: See `Send`.
+unsafe impl<T: IntoRawPointer + Sync> Sync for GenerationalPointer<T> {}
+
 impl<T: IntoRawPointer> GenerationalPointer<T> {
+    /// Mask of the bit of `data` that stores the [Generation]. The remaining
+    /// bits are the address of the stored value.
+    const GENERATION_MASK: usize = 1;
+
     fn new(value: T, generation: Generation) -> Self {
         let ptr = value.into_raw();
-        let mut data = ptr as usize;
-        debug_assert!(data & 1 == 0);
-        data |= generation as usize;
+        debug_assert!(ptr.addr() & Self::GENERATION_MASK == 0);
         Self {
-            data,
+            data: ptr.map_addr(|addr| addr | generation as usize),
             _ty: PhantomData,
         }
     }
 
-    fn value(&self) -> &T::Pointee {
-        // SAFETY: This clears the least significant bit from `data`. This bit
-        // should have been set to zero in the original pointer due to the
-        // alignment requirements of the underlying data (this is checked by an
-        // assertion on debug builds), so this essentially extracts the pointer
-        // value from the bit field. Said point is safe to dereference at this
-        // point since we're holding a valid reference to `self` which
-        // guarantees `Drop` has not been called and the memory associated with
-        // the pointer has not been released yet.
-        let data = self.data & !1;
-        let ptr = data as *const T::Pointee;
-        unsafe { &*ptr }
+    /// Returns the pointer that [IntoRawPointer::into_raw] returned for the
+    /// stored value.
+    fn ptr(&self) -> *mut () {
+        // The generation bit is zero in the original pointer due to the
+        // alignment requirements of the underlying data, so clearing it
+        // restores that pointer.
+        self.data.map_addr(|addr| addr & !Self::GENERATION_MASK)
+    }
+
+    fn value(&self) -> T::Borrowed<'_> {
+        // SAFETY: `self` owns the value until it is dropped, so the value
+        // stays alive for as long as `self` is borrowed.
+        unsafe { T::borrow_raw(self.ptr()) }
     }
 
     fn generation(&self) -> Generation {
-        match self.data & 1 {
+        match self.data.addr() & Self::GENERATION_MASK {
             0 => Generation::A,
             1 => Generation::B,
-            // SAFETY: The `& 1` operation above ensures only the least
-            // significant bit can be set
+            // SAFETY: The mask above ensures only the least significant bit
+            // can be set
             _ => unreachable!(),
         }
     }
 
     fn set_generation(&mut self, generation: Generation) {
-        let data = self.data & !1;
-        self.data = data | generation as usize;
+        self.data = self.ptr().map_addr(|addr| addr | generation as usize);
     }
 }
 
 impl<T: IntoRawPointer> Debug for GenerationalPointer<T>
 where
-    T::Pointee: Debug,
+    for<'a> T::Borrowed<'a>: Debug,
 {
     fn fmt(&self, fmt: &mut Formatter<'_>) -> fmt::Result {
         fmt.debug_struct("GenerationalPointer")
-            .field("value", self.value())
+            .field("value", &self.value())
             .field("generation", &self.generation())
             .finish()
     }
@@ -85,8 +93,9 @@ where
 
 impl<T: IntoRawPointer> Drop for GenerationalPointer<T> {
     fn drop(&mut self) {
-        let ptr = self.value() as *const _ as *mut _;
-        let value = unsafe { T::from_raw(ptr) };
+        // SAFETY: The pointer comes from `into_raw` in `new`, and the value
+        // it owns is only reclaimed here.
+        let value = unsafe { T::from_raw(self.ptr()) };
         drop(value);
     }
 }
@@ -94,9 +103,24 @@ impl<T: IntoRawPointer> Drop for GenerationalPointer<T> {
 /// Trait implemented for types that can be turned into a raw pointer, and
 /// reconstructed back from it. Used by [GenerationalPointer] internally.
 trait IntoRawPointer {
-    type Pointee;
-    fn into_raw(self) -> *mut Self::Pointee;
-    unsafe fn from_raw(ptr: *mut Self::Pointee) -> Self;
+    /// A handle to the value that doesn't own it.
+    type Borrowed<'a>
+    where
+        Self: 'a;
+
+    fn into_raw(self) -> *mut ();
+
+    /// # Safety
+    ///
+    /// `ptr` must come from [Self::into_raw], and each call to
+    /// [Self::into_raw] allows a single call to this function.
+    unsafe fn from_raw(ptr: *mut ()) -> Self;
+
+    /// # Safety
+    ///
+    /// `ptr` must come from [Self::into_raw] of a value that hasn't been
+    /// reclaimed with [Self::from_raw] and isn't reclaimed during `'a`.
+    unsafe fn borrow_raw<'a>(ptr: *mut ()) -> Self::Borrowed<'a>;
 }
 
 /// A token stored in the `NodeCache`.
@@ -106,14 +130,19 @@ trait IntoRawPointer {
 struct CachedToken(GenerationalPointer<GreenToken>);
 
 impl IntoRawPointer for GreenToken {
-    type Pointee = GreenTokenData;
+    type Borrowed<'a> = GreenTokenRef<'a>;
 
-    fn into_raw(self) -> *mut Self::Pointee {
+    fn into_raw(self) -> *mut () {
         Self::into_raw(self).as_ptr()
     }
 
-    unsafe fn from_raw(ptr: *mut Self::Pointee) -> Self {
+    unsafe fn from_raw(ptr: *mut ()) -> Self {
         unsafe { Self::from_raw(NonNull::new(ptr).unwrap()) }
+    }
+
+    unsafe fn borrow_raw<'a>(ptr: *mut ()) -> Self::Borrowed<'a> {
+        // SAFETY: `into_raw` never returns a null pointer.
+        unsafe { GreenTokenRef::from_ptr(NonNull::new_unchecked(ptr)) }
     }
 }
 
@@ -133,14 +162,164 @@ struct CachedNode {
 }
 
 impl IntoRawPointer for GreenNode {
-    type Pointee = GreenNodeData;
+    type Borrowed<'a> = GreenNodeRef<'a>;
 
-    fn into_raw(self) -> *mut Self::Pointee {
+    fn into_raw(self) -> *mut () {
         Self::into_raw(self).as_ptr()
     }
 
-    unsafe fn from_raw(ptr: *mut Self::Pointee) -> Self {
+    unsafe fn from_raw(ptr: *mut ()) -> Self {
         unsafe { Self::from_raw(NonNull::new(ptr).unwrap()) }
+    }
+
+    unsafe fn borrow_raw<'a>(ptr: *mut ()) -> Self::Borrowed<'a> {
+        // SAFETY: `into_raw` never returns a null pointer.
+        unsafe { GreenNodeRef::from_ptr(NonNull::new_unchecked(ptr)) }
+    }
+}
+
+/// A child of a node under construction, as stored by the [crate::TreeBuilder].
+///
+/// A child with a hash other than [NodeCache::UNCACHED_NODE_HASH] is stored in the
+/// [NodeCache] and doesn't own a reference count: the cache keeps the element alive.
+/// This avoids an atomic increment when the element is retrieved from the cache and
+/// a decrement when it's discarded because its parent is retrieved from the cache
+/// too. The reference count is only incremented by [CacheChild::into_element], when
+/// the child moves into a newly built node.
+///
+/// A child with the [NodeCache::UNCACHED_NODE_HASH] hash owns its element.
+///
+/// A borrowed child must not outlive the [NodeCache] it was retrieved from, and the
+/// cache must not evict entries ([NodeCache::retain_cache]) while borrowed children
+/// exist.
+///
+/// The element is stored as a tagged pointer to keep the type at two words, which
+/// lets functions return it in registers.
+pub(crate) struct CacheChild {
+    hash: u64,
+    /// Pointer to the [GreenNode] or the [GreenToken]. The lowest bit is
+    /// [CacheChild::TOKEN_TAG] for tokens; it's always free because both types are
+    /// at least pointer-aligned.
+    element: NonNull<()>,
+}
+
+impl CacheChild {
+    const TOKEN_TAG: usize = 1;
+
+    /// Creates a child that owns `element`. Its hash is [NodeCache::UNCACHED_NODE_HASH].
+    #[inline]
+    pub(crate) fn owned(element: GreenElement) -> Self {
+        let element = match element {
+            NodeOrToken::Node(node) => node.into_raw(),
+            NodeOrToken::Token(token) => token.into_raw().map_addr(|addr| addr | Self::TOKEN_TAG),
+        };
+
+        Self {
+            hash: NodeCache::UNCACHED_NODE_HASH,
+            element,
+        }
+    }
+
+    /// Creates a child for an element stored in the cache with `hash`.
+    ///
+    /// # Safety
+    /// `element` must be stored in the cache, see [CacheChild].
+    #[inline]
+    unsafe fn cached(hash: u64, element: GreenElementRef<'_>) -> Self {
+        if hash == NodeCache::UNCACHED_NODE_HASH {
+            // An element whose hash collides with the uncached hash: own it so that the
+            // hash keeps telling borrowed and owned children apart.
+            return Self::owned(element.to_owned());
+        }
+
+        let element = match element {
+            NodeOrToken::Node(node) => node.as_ptr(),
+            NodeOrToken::Token(token) => token.as_ptr().map_addr(|addr| addr | Self::TOKEN_TAG),
+        };
+
+        Self { hash, element }
+    }
+
+    #[inline]
+    fn is_owned(&self) -> bool {
+        self.hash == NodeCache::UNCACHED_NODE_HASH
+    }
+
+    /// Returns the untagged pointer to the element and whether it is a token.
+    #[inline]
+    fn untagged(&self) -> (NonNull<()>, bool) {
+        let is_token = self.element.addr().get() & Self::TOKEN_TAG != 0;
+        let ptr = self.element.map_addr(|addr| {
+            // SAFETY: Clearing the tag of a non-null pointer to an aligned value
+            // can't produce zero.
+            unsafe { std::num::NonZeroUsize::new_unchecked(addr.get() & !Self::TOKEN_TAG) }
+        });
+        (ptr, is_token)
+    }
+
+    #[inline]
+    pub(crate) fn as_element_ref(&self) -> GreenElementRef<'_> {
+        let (ptr, is_token) = self.untagged();
+        if is_token {
+            // SAFETY: The pointer is a pointer to a live `GreenToken` once untagged.
+            NodeOrToken::Token(unsafe { GreenTokenRef::from_ptr(ptr) })
+        } else {
+            // SAFETY: The pointer is an untagged pointer to a live `GreenNode`.
+            NodeOrToken::Node(unsafe { GreenNodeRef::from_ptr(ptr) })
+        }
+    }
+
+    /// Returns an owned handle to the element.
+    #[inline]
+    pub(crate) fn into_element(self) -> GreenElement {
+        let this = ManuallyDrop::new(self);
+        if this.is_owned() {
+            // SAFETY: The child owns the element and `this` is never dropped.
+            unsafe { this.take_owned() }
+        } else {
+            this.as_element_ref().to_owned()
+        }
+    }
+
+    /// # Safety
+    /// The child must own its element, and neither the child nor a copy of its pointer may be
+    /// used afterwards.
+    #[inline]
+    unsafe fn take_owned(&self) -> GreenElement {
+        let (ptr, is_token) = self.untagged();
+        // SAFETY: The handle created here takes over the reference count owned by the child.
+        unsafe {
+            if is_token {
+                NodeOrToken::Token(GreenToken::from_raw(ptr))
+            } else {
+                NodeOrToken::Node(GreenNode::from_raw(ptr))
+            }
+        }
+    }
+}
+
+// SAFETY: A child is an owned or a borrowed handle to an immutable green element, which is
+// `Send` and `Sync` like `GreenElement`.
+unsafe impl Send for CacheChild {}
+// SAFETY: See `Send`.
+unsafe impl Sync for CacheChild {}
+
+impl Drop for CacheChild {
+    #[inline]
+    fn drop(&mut self) {
+        if self.is_owned() {
+            // SAFETY: The child owns the element and it's never accessed again.
+            drop(unsafe { self.take_owned() });
+        }
+    }
+}
+
+impl Debug for CacheChild {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CacheChild")
+            .field("hash", &self.hash)
+            .field("element", &self.as_element_ref())
+            .finish()
     }
 }
 
@@ -200,21 +379,21 @@ fn token_hash_of(kind: RawSyntaxKind, text: &str) -> u64 {
     h.finish()
 }
 
-fn token_hash(token: &GreenTokenData) -> u64 {
+fn token_hash(token: GreenTokenRef<'_>) -> u64 {
     token_hash_of(token.kind(), token.text())
 }
 
-fn element_id(elem: GreenElementRef<'_>) -> *const () {
+fn element_id(elem: GreenElementRef<'_>) -> NonNull<()> {
     match elem {
-        NodeOrToken::Node(it) => it as *const GreenNodeData as *const (),
-        NodeOrToken::Token(it) => it as *const GreenTokenData as *const (),
+        NodeOrToken::Node(it) => it.as_ptr(),
+        NodeOrToken::Token(it) => it.as_ptr(),
     }
 }
 
 impl NodeCache {
     /// Hash used for nodes that haven't been cached because it has too many slots or
     /// one of its children wasn't cached.
-    const UNCACHED_NODE_HASH: u64 = 0;
+    pub(crate) const UNCACHED_NODE_HASH: u64 = 0;
 
     /// Tries to retrieve a node with the given `kind` and `children` from the cache.
     ///
@@ -224,20 +403,20 @@ impl NodeCache {
     pub(crate) fn node(
         &mut self,
         kind: RawSyntaxKind,
-        children: &[(u64, GreenElement)],
+        children: &[CacheChild],
     ) -> NodeCacheNodeEntryMut<'_> {
         if children.len() > 3 {
-            return NodeCacheNodeEntryMut::NoCache(Self::UNCACHED_NODE_HASH);
+            return NodeCacheNodeEntryMut::NoCache;
         }
 
         let hash = {
             let mut h = FxHasher::default();
             kind.hash(&mut h);
-            for &(hash, _) in children {
-                if hash == Self::UNCACHED_NODE_HASH {
-                    return NodeCacheNodeEntryMut::NoCache(Self::UNCACHED_NODE_HASH);
+            for child in children {
+                if child.hash == Self::UNCACHED_NODE_HASH {
+                    return NodeCacheNodeEntryMut::NoCache;
                 }
-                hash.hash(&mut h);
+                child.hash.hash(&mut h);
             }
             h.finish()
         };
@@ -254,13 +433,13 @@ impl NodeCache {
                 let lhs = no_hash.node.value().slots().filter_map(|slot| match slot {
                     // Ignore empty slots. The queried node only has the present children
                     Slot::Empty { .. } => None,
-                    Slot::Node { node, .. } => Some(element_id(NodeOrToken::Node(node))),
-                    Slot::Token { token, .. } => Some(element_id(NodeOrToken::Token(token))),
+                    Slot::Node { node, .. } => Some(node.as_ref().as_ptr()),
+                    Slot::Token { token, .. } => Some(token.as_ref().as_ptr()),
                 });
 
                 let rhs = children
                     .iter()
-                    .map(|(_, element)| element_id(element.as_deref()));
+                    .map(|child| element_id(child.as_element_ref()));
 
                 lhs.eq(rhs)
             }
@@ -283,7 +462,7 @@ impl NodeCache {
         }
     }
 
-    pub(crate) fn token(&mut self, kind: RawSyntaxKind, text: &str) -> (u64, GreenToken) {
+    pub(crate) fn token(&mut self, kind: RawSyntaxKind, text: &str) -> CacheChild {
         self.token_with_trivia(kind, text, &[], &[])
     }
 
@@ -293,7 +472,7 @@ impl NodeCache {
         text: &str,
         leading: &[TriviaPiece],
         trailing: &[TriviaPiece],
-    ) -> (u64, GreenToken) {
+    ) -> CacheChild {
         let hash = token_hash_of(kind, text);
 
         let entry = self.tokens.raw_entry_mut().from_hash(hash, |token| {
@@ -303,7 +482,7 @@ impl NodeCache {
         let token = match entry {
             RawEntryMut::Occupied(mut entry) => {
                 entry.key_mut().0.set_generation(self.generation);
-                entry.key().0.value().to_owned()
+                entry.into_key().0.value()
             }
             RawEntryMut::Vacant(entry) => {
                 let (leading, leading_flags) = self.trivia.get(self.generation, leading);
@@ -312,13 +491,14 @@ impl NodeCache {
                 let mut flags = leading_flags;
                 flags.insert(trailing_flags);
                 let token = GreenToken::with_trivia_and_flags(kind, text, leading, trailing, flags);
-                let key = CachedToken(GenerationalPointer::new(token.clone(), self.generation));
-                entry.insert_with_hasher(hash, key, (), |t| token_hash(t.0.value()));
-                token
+                let key = CachedToken(GenerationalPointer::new(token, self.generation));
+                let (key, _) = entry.insert_with_hasher(hash, key, (), |t| token_hash(t.0.value()));
+                key.0.value()
             }
         };
 
-        (hash, token)
+        // SAFETY: The token is stored in the cache.
+        unsafe { CacheChild::cached(hash, NodeOrToken::Token(token)) }
     }
 
     /// Increment the generation counter of the cache, all cache access from
@@ -362,7 +542,7 @@ pub(crate) enum NodeCacheNodeEntryMut<'a> {
     Cached(CachedNodeEntry<'a>),
 
     /// A node that should not be cached
-    NoCache(u64),
+    NoCache,
     Vacant(VacantNodeEntry<'a>),
 }
 
@@ -385,30 +565,30 @@ pub(crate) struct CachedNodeEntry<'a> {
 }
 
 impl CachedNodeEntry<'_> {
-    pub fn node(&self) -> &GreenNodeData {
-        self.raw_entry.key().node.value()
-    }
-
-    pub fn hash(&self) -> u64 {
-        self.hash
+    /// Returns the cached node as a child of the node under construction.
+    #[inline]
+    pub fn into_child(self) -> CacheChild {
+        let node = self.raw_entry.into_key().node.value();
+        // SAFETY: The node is stored in the cache.
+        unsafe { CacheChild::cached(self.hash, NodeOrToken::Node(node)) }
     }
 }
 
 impl VacantNodeEntry<'_> {
     /// Inserts the `node` into the cache so that future queries for the same kind and children resolve to the passed `node`.
     ///
-    /// Returns the hash of the node.
+    /// Returns the node as a child of the node under construction.
     ///
     /// The cache does not cache the `node` if the kind doesn't match the `kind` of the queried node because
     /// cache lookups wouldn't be successful because the hash collision prevention check compares the kinds of the
     /// cached and queried node.
-    pub fn cache(self, node: GreenNode) -> u64 {
-        if self.original_kind != node.kind() {
+    pub fn cache(self, node: GreenNode) -> CacheChild {
+        if self.original_kind != node.as_ref().kind() {
             // The kind has changed since it has been queried. For example, the node has been converted to an
             // unknown node. Never cache these nodes because cache lookups will never match.
-            NodeCache::UNCACHED_NODE_HASH
+            CacheChild::owned(NodeOrToken::Node(node))
         } else {
-            self.raw_entry.insert_with_hasher(
+            let (key, _) = self.raw_entry.insert_with_hasher(
                 self.hash,
                 CachedNode {
                     node: GenerationalPointer::new(node, self.generation),
@@ -417,7 +597,9 @@ impl VacantNodeEntry<'_> {
                 (),
                 |n| n.hash,
             );
-            self.hash
+            let node = key.node.value();
+            // SAFETY: The node is stored in the cache.
+            unsafe { CacheChild::cached(self.hash, NodeOrToken::Node(node)) }
         }
     }
 }
@@ -429,14 +611,18 @@ impl VacantNodeEntry<'_> {
 struct CachedTrivia(GenerationalPointer<GreenTrivia>);
 
 impl IntoRawPointer for GreenTrivia {
-    type Pointee = GreenTriviaData;
+    type Borrowed<'a> = GreenTriviaRef<'a>;
 
-    fn into_raw(self) -> *mut Self::Pointee {
+    fn into_raw(self) -> *mut () {
         Self::into_raw(self)
     }
 
-    unsafe fn from_raw(ptr: *mut Self::Pointee) -> Self {
+    unsafe fn from_raw(ptr: *mut ()) -> Self {
         unsafe { Self::from_raw(ptr) }
+    }
+
+    unsafe fn borrow_raw<'a>(ptr: *mut ()) -> Self::Borrowed<'a> {
+        unsafe { GreenTriviaRef::from_ptr(ptr) }
     }
 }
 
@@ -527,9 +713,11 @@ mod tests {
     use std::mem::size_of;
 
     use crate::green::GreenElementFlags;
-    use crate::green::node_cache::{CachedNode, CachedToken, CachedTrivia, NodeCache, token_hash};
+    use crate::green::node_cache::{
+        CacheChild, CachedNode, CachedToken, CachedTrivia, NodeCache, token_hash,
+    };
     use crate::green::trivia::GreenTrivia;
-    use crate::{GreenToken, GreenTokenData, RawSyntaxKind, TriviaPiece, TriviaPieceKind};
+    use crate::{GreenToken, RawSyntaxKind, TriviaPiece, TriviaPieceKind};
     use biome_text_size::TextSize;
 
     #[test]
@@ -549,10 +737,10 @@ mod tests {
             GreenTrivia::whitespace(1),
         );
 
-        assert_eq!(token_hash(&t1), token_hash(&t2));
+        assert_eq!(token_hash(t1.as_ref()), token_hash(t2.as_ref()));
 
         let t3 = GreenToken::new_raw(kind, "let");
-        assert_ne!(token_hash(&t1), token_hash(&t3));
+        assert_ne!(token_hash(t1.as_ref()), token_hash(t3.as_ref()));
 
         let t4 = GreenToken::with_trivia(
             kind,
@@ -560,7 +748,7 @@ mod tests {
             GreenTrivia::whitespace(1),
             GreenTrivia::whitespace(1),
         );
-        assert_ne!(token_hash(&t1), token_hash(&t4));
+        assert_ne!(token_hash(t1.as_ref()), token_hash(t4.as_ref()));
     }
 
     #[test]
@@ -570,10 +758,19 @@ mod tests {
         let leading = [TriviaPiece::new(TriviaPieceKind::Skipped, 1)];
         let trailing = [TriviaPiece::single_line_comment(2)];
 
-        let (_, token) = cache.token_with_trivia(kind, "?value//", &leading, &trailing);
-        let (_, cached) = cache.token_with_trivia(kind, "?value//", &leading, &trailing);
+        let token = cache
+            .token_with_trivia(kind, "?value//", &leading, &trailing)
+            .into_element()
+            .into_token()
+            .unwrap();
+        let cached = cache
+            .token_with_trivia(kind, "?value//", &leading, &trailing)
+            .into_element()
+            .into_token()
+            .unwrap();
 
-        assert!(std::ptr::eq::<GreenTokenData>(&*token, &*cached));
+        let cached = cached.as_ref();
+        assert_eq!(token.as_ref().as_ptr(), cached.as_ptr());
         assert!(cached.flags().contains(GreenElementFlags::HAS_COMMENTS));
         assert!(cached.flags().contains(GreenElementFlags::HAS_SKIPPED));
     }
@@ -583,5 +780,6 @@ mod tests {
         assert_eq!(size_of::<CachedNode>(), 16);
         assert_eq!(size_of::<CachedToken>(), 8);
         assert_eq!(size_of::<CachedTrivia>(), 8);
+        assert_eq!(size_of::<CacheChild>(), 16);
     }
 }

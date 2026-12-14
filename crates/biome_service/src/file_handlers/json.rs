@@ -20,7 +20,8 @@ use crate::workspace::{FixFileMode, SearchQuery};
 use crate::{WorkspaceError, extension_error};
 use biome_analyze::options::PreferredQuote;
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, ControlFlow, Never,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerPluginSlice,
+    AnalyzerSignal, ControlFlow, EmbeddedSignalInspector, Never,
 };
 use biome_configuration::Configuration;
 use biome_configuration::json::{
@@ -28,19 +29,22 @@ use biome_configuration::json::{
     JsonAssistEnabled, JsonFormatterConfiguration, JsonFormatterEnabled, JsonLinterConfiguration,
     JsonLinterEnabled, JsonParserConfiguration,
 };
-use biome_db::AnyParsedSource;
 use biome_deserialize::json::deserialize_from_json_ast;
+use biome_formatter::rowan::Printed;
 use biome_formatter::{
     BracketSpacing, DelimiterSpacing, Expand, FormatError, IndentStyle, IndentWidth, LineEnding,
-    LineWidth, Printed, TrailingNewline,
+    LineWidth, TrailingNewline,
 };
+use biome_fs::ManifestName;
 use biome_fs::{BiomePath, ConfigName};
-use biome_json_analyze::{ExtendedConfigurationProvider, JsonAnalyzeServices, analyze};
+use biome_json_analyze::{JsonAnalyzeServices, analyze, analyze_snippet};
 use biome_json_formatter::context::{JsonFormatOptions, TrailingCommas};
 use biome_json_formatter::format_node;
 use biome_json_parser::JsonParserOptions;
 use biome_json_syntax::{JsonLanguage, JsonRoot, JsonSyntaxNode};
 use biome_languages::JsonFileSource;
+use biome_manifest::BiomeManifest;
+use biome_parser::db::AnalyzedSource;
 use biome_rowan::{AstNode, NodeCache, SyntaxKind};
 use biome_rowan::{TextRange, TextSize, TokenAtOffset};
 use camino::Utf8Path;
@@ -125,11 +129,8 @@ impl From<JsonAssistConfiguration> for JsonAssistSettings {
 
 #[salsa::interned]
 struct JsonFormatOptionsInput {
-    #[returns(ref)]
     settings: SettingsIdentity,
-    #[returns(ref)]
     override_indices: Box<[usize]>,
-    #[returns(ref)]
     file_source: DocumentFileSource,
 }
 
@@ -146,11 +147,8 @@ fn resolved_json_format_options<'db>(
 
 #[salsa::interned]
 struct JsonAnalyzerOptionsInput {
-    #[returns(ref)]
     settings: SettingsIdentity,
-    #[returns(ref)]
     override_indices: Box<[usize]>,
-    #[returns(ref)]
     file_source: DocumentFileSource,
 }
 
@@ -203,13 +201,35 @@ impl ServiceLanguage for JsonLanguage {
                     || optional_json_file_source.is_some_and(|x| x.allow_trailing_commas()),
                     |value| value.value(),
                 ),
-                allow_metavariables: false,
             };
 
-            overrides.apply_override_json_parser_options(path, &mut options);
+            overrides.apply_override_json_parser_options(path.as_path(), &mut options);
 
             options
         }
+    }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let optional_json_file_source = file_source.to_json_file_source();
+        let mut options = JsonParserOptions {
+            allow_comments: language.allow_comments.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_comments()),
+                |value| value.value(),
+            ),
+            allow_trailing_commas: language.allow_trailing_commas.map_or_else(
+                || optional_json_file_source.is_some_and(|x| x.allow_trailing_commas()),
+                |value| value.value(),
+            ),
+        };
+
+        overrides.apply_override_json_parser_options_by_indices(override_indices, &mut options);
+
+        options
     }
 
     fn resolve_format_options(
@@ -348,6 +368,27 @@ impl ServiceLanguage for JsonLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.json.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.json.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -436,6 +477,9 @@ impl ExtensionHandler for JsonFileHandler {
                 search: Some(search_enabled),
                 assist: Some(assist_enabled),
                 linter: Some(linter_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -455,6 +499,7 @@ impl ExtensionHandler for JsonFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -509,7 +554,7 @@ fn parse(
 
 fn debug_syntax_tree(
     _biome_path: &BiomePath,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     workspace_db: WorkspaceDb,
 ) -> GetSyntaxTreeResult {
     let syntax: JsonSyntaxNode = parse.syntax(&workspace_db);
@@ -521,9 +566,8 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
@@ -538,7 +582,6 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -556,9 +599,8 @@ fn format(
 }
 
 fn format_range(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
@@ -571,9 +613,8 @@ fn format_range(
 }
 
 fn format_on_type(
-    _path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
@@ -625,6 +666,13 @@ fn format_on_type(
 }
 
 fn lint(params: LintParams) -> LintResults {
+    lint_with_inspector(&params, None)
+}
+
+pub(super) fn lint_with_inspector(
+    params: &LintParams,
+    inspector: Option<biome_analyze::EmbeddedSignalInspector<'_, '_>>,
+) -> LintResults {
     let _ = debug_span!("Linting JSON file", path =? params.path, language =? params.language)
         .entered();
     let Some(file_source) = params
@@ -665,31 +713,50 @@ fn lint(params: LintParams) -> LintResults {
         range: None,
     };
 
-    let mut process_lint = ProcessLint::new(&params);
+    let mut process_lint = ProcessLint::new(params);
     let services = JsonAnalyzeServices {
         file_source,
-        configuration_provider: params
-            .settings
-            .full_source()
-            .map(|s| s as std::sync::Arc<dyn ExtendedConfigurationProvider>),
+        configuration_provider: params.settings.configuration_provider(),
         project_layout: Some(params.project_layout.clone()),
     };
-    let (_, analyze_diagnostics) = analyze(
-        &root,
-        filter,
-        &analyzer_options,
-        services,
-        &params.plugins,
-        |signal| process_lint.process_signal(signal),
-    );
+    let (_, analyze_diagnostics) = match inspector {
+        Some(inspector) => analyze_snippet(
+            &root,
+            filter,
+            &analyzer_options,
+            services,
+            &params.plugins,
+            inspector,
+            |signal| process_lint.process_signal(signal),
+        ),
+        None => analyze(
+            &root,
+            filter,
+            &analyzer_options,
+            services,
+            &params.plugins,
+            |signal| process_lint.process_signal(signal),
+        ),
+    };
 
     let mut diagnostics = params.parsed_source.serde_diagnostics(&params.workspace_db);
     // if we're parsing the `biome.json` file, we deserialize it, so we can emit diagnostics for
     // malformed configuration
-    if params.path.ends_with(ConfigName::biome_json())
-        || params.path.ends_with(ConfigName::biome_jsonc())
-    {
+    if ConfigName::is_manifest_file(params.path.as_path()) {
         let deserialized = deserialize_from_json_ast::<Configuration>(&root, "");
+        diagnostics.extend(
+            deserialized
+                .into_diagnostics()
+                .into_iter()
+                .map(biome_diagnostics::serde::Diagnostic::new)
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    // if we're parsing the `biome-manifest.json` file, we deserialize it, so we can emit diagnostics for
+    // malformed configuration
+    if ManifestName::is_manifest_file(params.path.as_path()) {
+        let deserialized = deserialize_from_json_ast::<BiomeManifest>(&root, "");
         diagnostics.extend(
             deserialized
                 .into_diagnostics()
@@ -757,12 +824,10 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
         error!("Could not determine the file source of the file");
         return PullActionsResult { actions: vec![] };
     };
-    let action_offset = parsed_source.diagnostic_offset(&workspace_db);
+    let action_offset = parsed_source.diagnostic_offset();
     let services = JsonAnalyzeServices {
         file_source,
-        configuration_provider: settings
-            .full_source()
-            .map(|s| s as std::sync::Arc<dyn ExtendedConfigurationProvider>),
+        configuration_provider: settings.configuration_provider(),
         project_layout: Some(project_layout_for_services),
     };
     analyze(
@@ -808,8 +873,17 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
+/// Fixes JSON. When `inspector` is set, the JSON is embedded in another file,
+/// whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
 #[instrument(level = "debug", skip_all)]
-fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: JsonRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(
@@ -853,22 +927,27 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let services = JsonAnalyzeServices {
                 file_source,
-                configuration_provider: params
-                    .settings
-                    .full_source()
-                    .map(|s| s as std::sync::Arc<dyn ExtendedConfigurationProvider>),
+                configuration_provider: params.settings.configuration_provider(),
                 project_layout: Some(params.project_layout.clone()),
             };
             let mut pending_actions = Vec::new();
 
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 services,
                 &params.plugins,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -903,22 +982,27 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let services = JsonAnalyzeServices {
             file_source,
-            configuration_provider: params
-                .settings
-                .full_source()
-                .map(|s| s as std::sync::Arc<dyn ExtendedConfigurationProvider>),
+            configuration_provider: params.settings.configuration_provider(),
             project_layout: Some(params.project_layout.clone()),
         };
         let mut pending_actions = Vec::new();
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             services,
             &params.plugins,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -964,19 +1048,17 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
     if params.collect_final_diagnostics {
         let services = JsonAnalyzeServices {
             file_source,
-            configuration_provider: params
-                .settings
-                .full_source()
-                .map(|s| s as std::sync::Arc<dyn ExtendedConfigurationProvider>),
+            configuration_provider: params.settings.configuration_provider(),
             project_layout: Some(params.project_layout.clone()),
         };
 
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             services,
             &params.plugins,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -986,10 +1068,39 @@ fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceErr
     ))
 }
 
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+fn analyze_for_fix<'a, F, B>(
+    root: &JsonRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    services: JsonAnalyzeServices,
+    plugins: AnalyzerPluginSlice<'a>,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<JsonLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            services,
+            plugins,
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(root, filter, options, services, plugins, emit_signal),
+    }
+}
+
 fn search(
     path: &BiomePath,
     document: &DocumentFileSource,
-    parsed: AnyParsedSource,
+    parsed: AnalyzedSource,
     provider: &dyn SearchQuery,
     settings: &SettingsWithEditor,
     pattern_id: PatternId,

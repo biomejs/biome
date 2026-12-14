@@ -6,3 +6,6 @@
 <Link href="https://example.com">ok</Link>
 <Link href="#">ok</Link>
 <a {href}>test</a>
+
+<!-- A spread attribute can provide the attribute -->
+<a {...rest}>Docs</a>

@@ -18,22 +18,24 @@
 //! expression forms, accessors, ambiguous exports, cycles, and an exhausted
 //! work limit are indeterminate.
 
-use super::{ImportResolution, ResolutionCtx, find_value_member_type_on_demand};
+use super::{
+    ImportResolution, ResolutionCtx, find_value_member_type_on_demand, resolve_local_type_on_demand,
+};
 use crate::db::queries::{
     function_returns_promise, is_array_of_promise_type, is_promise_type, resolved_export_origin,
 };
 use crate::js_module_info::TsBindingReferenceExt;
 use crate::module_graph::{ModuleInfo, ModuleInfoKind};
-use crate::{JsExport, JsModuleInfo, JsOwnExport, ModuleDb, ResolvedPath, SymbolFromModuleInfo};
+use crate::{JsExport, JsImport, JsModuleInfo, JsOwnExport, ModuleDb, SymbolFromModuleInfo};
 use biome_js_type_info::{
     GlobalTypeId, ImportSymbol, Literal, RawTypeData, RawTypeId, ScopeId, TypeId, TypeMember,
     TypeReference, TypeReferenceQualifier, TypeResolverLevel, TypeofExpression, global_types,
     interned_types::{
-        ReturnType, TypeData as InferredTypeData, TypeSubstitution, TypeTransformResult,
+        InternedFunction as InferredFunction, ReturnType, TypeData as InferredTypeData,
+        TypeMember as InferredTypeMember, TypeSubstitution, TypeTransformResult,
     },
 };
 use biome_rowan::Text;
-use rustc_hash::FxHashSet;
 
 const MAX_PROMISE_CLASSIFICATION_STATES: usize = 1024;
 
@@ -119,13 +121,8 @@ enum ClassificationTarget {
     Reference(TypeReference),
     /// An entry in the current module's raw local type table.
     Local(TypeId),
-    /// A symbol imported from another resolved module path.
-    Import {
-        /// Path used to locate the imported module in the module graph.
-        resolved_path: ResolvedPath,
-        /// Export selected from the imported module.
-        symbol: ImportSymbol,
-    },
+    /// A symbol imported from another module.
+    Import(JsImport),
     /// An export name owned by the state's current module.
     Export(Text),
 }
@@ -196,12 +193,16 @@ fn classify_expression(
         members: Box::default(),
         projection,
     };
-    let mut seen = FxHashSet::default();
+    // The successor of a classification state is a pure function of that state,
+    // so revisiting a state means the traversal cycles forever and the answer is
+    // indeterminate. Brent's cycle detection finds such a loop by comparing the
+    // current state against a checkpoint that is refreshed at exponentially
+    // growing intervals, which avoids hashing and storing every visited state.
+    let mut checkpoint = state.clone();
+    let mut checkpoint_interval = 1usize;
+    let mut steps_since_checkpoint = 0usize;
 
     for _ in 0..MAX_PROMISE_CLASSIFICATION_STATES {
-        if !seen.insert(state.clone()) {
-            return Indeterminate;
-        }
         db.unwind_if_revision_cancelled();
 
         state = match state.target {
@@ -257,7 +258,7 @@ fn classify_expression(
                                 let mut ctx = ResolutionCtx::new(
                                     db,
                                     state.module,
-                                    &js_info,
+                                    js_info,
                                     ImportResolution::on_demand(),
                                 );
                                 let Some(awaited) = ctx.resolve_await_expression(*return_ty) else {
@@ -348,16 +349,13 @@ fn classify_expression(
                                 };
                                 break ClassificationState {
                                     module: state.module,
-                                    target: ClassificationTarget::Import {
-                                        resolved_path: import.resolved_path.clone(),
-                                        symbol: import.symbol.clone(),
-                                    },
+                                    target: ClassificationTarget::Import(import.clone()),
                                     mode,
                                     members: members.clone(),
                                     projection: state.projection,
                                 };
                             }
-                            let binding_range = binding.syntax().text_trimmed_range();
+                            let binding_range = binding.range();
                             let Some(reference) = js_info.raw_binding_types.get(&binding_range)
                             else {
                                 return Indeterminate;
@@ -381,7 +379,7 @@ fn classify_expression(
                         let mut ctx = ResolutionCtx::new(
                             db,
                             state.module,
-                            &js_info,
+                            js_info,
                             ImportResolution::on_demand(),
                         );
                         let mut ty = ctx.resolve_qualifier(&qualifier);
@@ -400,9 +398,7 @@ fn classify_expression(
                                 None => Indeterminate,
                             },
                             Projection::FunctionReturn => {
-                                if let InferredTypeData::GlobalType(id) = ty {
-                                    ty = global_types(db).get(id);
-                                }
+                                ty = ty.expand_canonical_global(db);
                                 let result = function_returns_promise(db, ty);
                                 match result {
                                     Some(true) => ReturnsPromise,
@@ -415,22 +411,24 @@ fn classify_expression(
                                 Some(false) => DoesNotReturnPromise,
                                 None => Indeterminate,
                             },
-                            Projection::ArrayFunctionReturn => {
-                                if let InferredTypeData::GlobalType(id) = ty {
-                                    ty = global_types(db).get(id);
-                                }
-                                let Some(function) = ty.callable_function(db) else {
-                                    return DoesNotReturnPromise;
-                                };
-                                let ReturnType::Type(return_ty) = function.return_type(db) else {
-                                    return DoesNotReturnPromise;
-                                };
-                                match is_array_of_promise_type(db, *return_ty) {
-                                    Some(true) => ReturnsPromise,
-                                    Some(false) => DoesNotReturnPromise,
-                                    None => Indeterminate,
-                                }
-                            }
+                            Projection::ArrayFunctionReturn => classify_callee_return(
+                                db,
+                                ty.expand_canonical_global(db),
+                                |function, return_ty| {
+                                    match is_array_of_promise_type(db, return_ty) {
+                                        // An instance of an unrelated class is not an
+                                        // array, whatever its type arguments are.
+                                        Some(false)
+                                            if depends_on_type_parameters(
+                                                db, function, return_ty,
+                                            ) && !is_non_array_class_instance(db, return_ty) =>
+                                        {
+                                            None
+                                        }
+                                        result => result,
+                                    }
+                                },
+                            ),
                             Projection::AwaitedArrayPromise => {
                                 let Some(awaited) = ctx.resolve_await_expression(ty) else {
                                     return Indeterminate;
@@ -441,35 +439,33 @@ fn classify_expression(
                                     None => Indeterminate,
                                 }
                             }
-                            Projection::AwaitedArrayFunctionReturn => {
-                                if let InferredTypeData::GlobalType(id) = ty {
-                                    ty = global_types(db).get(id);
-                                }
-                                let Some(function) = ty.callable_function(db) else {
-                                    return DoesNotReturnPromise;
-                                };
-                                let ReturnType::Type(return_ty) = function.return_type(db) else {
-                                    return DoesNotReturnPromise;
-                                };
-                                let Some(awaited) = ctx.resolve_await_expression(*return_ty) else {
-                                    return Indeterminate;
-                                };
-                                match is_array_of_promise_type(db, awaited) {
-                                    Some(true) => ReturnsPromise,
-                                    Some(false) => DoesNotReturnPromise,
-                                    None => Indeterminate,
-                                }
-                            }
+                            Projection::AwaitedArrayFunctionReturn => classify_callee_return(
+                                db,
+                                ty.expand_canonical_global(db),
+                                |function, return_ty| {
+                                    let awaited = ctx.resolve_await_expression(return_ty)?;
+                                    match is_array_of_promise_type(db, awaited) {
+                                        Some(false)
+                                            if depends_on_type_parameters(
+                                                db, function, return_ty,
+                                            ) =>
+                                        {
+                                            None
+                                        }
+                                        result => result,
+                                    }
+                                },
+                            ),
                             Projection::PromiseTarget => Indeterminate,
                         };
                     }
                 }
                 TypeReference::Import(import) => ClassificationState {
                     module: state.module,
-                    target: ClassificationTarget::Import {
-                        resolved_path: import.resolved_path.clone(),
+                    target: ClassificationTarget::Import(JsImport {
+                        specifier: import.specifier.as_ref().clone(),
                         symbol: import.symbol.clone(),
-                    },
+                    }),
                     mode: state.mode,
                     members: state.members,
                     projection: state.projection,
@@ -548,7 +544,7 @@ fn classify_expression(
                         };
                         if let Some(projection) = returned_call_projection
                             && let Some(returned_call) =
-                                returned_call_reference(&js_info, return_ty, function.is_async)
+                                returned_call_reference(js_info, return_ty, function.is_async)
                         {
                             ClassificationState {
                                 module: state.module,
@@ -561,7 +557,7 @@ fn classify_expression(
                             let mut ctx = ResolutionCtx::new(
                                 db,
                                 state.module,
-                                &js_info,
+                                js_info,
                                 ImportResolution::on_demand(),
                             );
                             let ty = ctx.resolve(return_ty);
@@ -641,6 +637,12 @@ fn classify_expression(
                                 projection: state.projection,
                             }
                         }
+                        // Removing `undefined` doesn't change whether the
+                        // declared type is a promise.
+                        TypeofExpression::DefaultedParameter(expression) => ClassificationState {
+                            target: ClassificationTarget::Reference(expression.ty.clone()),
+                            ..state
+                        },
                         TypeofExpression::This(_)
                             if matches!(state.mode, MemberLookupMode::Constructed { .. }) =>
                         {
@@ -722,6 +724,7 @@ fn classify_expression(
                         | TypeofExpression::CallArgument(_)
                         | TypeofExpression::Parameter(_)
                         | TypeofExpression::Conditional(_)
+                        | TypeofExpression::ComputedMember(_)
                         | TypeofExpression::Destructure(_)
                         | TypeofExpression::Index(_)
                         | TypeofExpression::OptionalChainIndex(_)
@@ -774,12 +777,14 @@ fn classify_expression(
                             members: state.members,
                             projection: Projection::Promise,
                         },
-                        Projection::PromiseTarget => return DoesNotReturnPromise,
+                        // An instance target is the declaration of a generic
+                        // alias, and only its normalized body can be classified.
+                        Projection::PromiseTarget => return Indeterminate,
                         Projection::ArrayPromise if state.members.is_empty() => {
                             let mut ctx = ResolutionCtx::new(
                                 db,
                                 state.module,
-                                &js_info,
+                                js_info,
                                 ImportResolution::on_demand(),
                             );
                             return match is_array_of_promise_type(
@@ -802,7 +807,7 @@ fn classify_expression(
                             let mut ctx = ResolutionCtx::new(
                                 db,
                                 state.module,
-                                &js_info,
+                                js_info,
                                 ImportResolution::on_demand(),
                             );
                             let ty = ctx.resolve_raw_type_id(type_id);
@@ -956,6 +961,8 @@ fn classify_expression(
                     | RawTypeData::Union(_)
                     | RawTypeData::TypeOperator(_)
                     | RawTypeData::IndexedAccess(_)
+                    | RawTypeData::MappedType(_)
+                    | RawTypeData::Extends(_)
                     | RawTypeData::MergedReference(_)
                     | RawTypeData::AnyKeyword
                     | RawTypeData::UnknownKeyword => return Indeterminate,
@@ -968,7 +975,7 @@ fn classify_expression(
                         let mut ctx = ResolutionCtx::new(
                             db,
                             state.module,
-                            &js_info,
+                            js_info,
                             ImportResolution::on_demand(),
                         );
                         let target = ctx.resolve_raw_type_id(type_id);
@@ -1033,17 +1040,15 @@ fn classify_expression(
                     }
                 }
             }
-            ClassificationTarget::Import {
-                resolved_path,
-                symbol,
-            } => {
-                let Some(path) = resolved_path.as_path() else {
+            ClassificationTarget::Import(import) => {
+                let resolved = import.resolve_js(db, state.module);
+                let Some(path) = resolved.path().as_path() else {
                     return DoesNotReturnPromise;
                 };
                 let Some(module) = db.module_for_path(path) else {
                     return DoesNotReturnPromise;
                 };
-                let (name, members, mode) = match symbol {
+                let (name, members, mode) = match import.symbol {
                     ImportSymbol::All => {
                         let Some((name, remaining)) = state.members.split_first() else {
                             return Indeterminate;
@@ -1107,10 +1112,7 @@ fn classify_expression(
                     },
                     JsOwnExport::Namespace(reexport) => ClassificationState {
                         module,
-                        target: ClassificationTarget::Import {
-                            resolved_path: reexport.import.resolved_path.clone(),
-                            symbol: reexport.import.symbol.clone(),
-                        },
+                        target: ClassificationTarget::Import(reexport.import.clone()),
                         mode: state.mode,
                         members: state.members,
                         projection: state.projection,
@@ -1118,9 +1120,200 @@ fn classify_expression(
                 }
             }
         };
+
+        if state == checkpoint {
+            return Indeterminate;
+        }
+
+        steps_since_checkpoint += 1;
+        if steps_since_checkpoint == checkpoint_interval {
+            checkpoint = state.clone();
+            checkpoint_interval *= 2;
+            steps_since_checkpoint = 0;
+        }
     }
 
     Indeterminate
+}
+
+/// Classifies what a call to `callee` returns.
+///
+/// `classify` receives a function and its declared return type. It answers
+/// whether the return type has the requested shape, or `None` when it can't
+/// tell.
+///
+/// An object, class, or interface with call signatures is an overloaded
+/// function, and every overload is classified. The result is indeterminate
+/// unless the overloads agree, because the answer depends on the overload that
+/// a call selects.
+///
+/// A callee that can't be called returns nothing to classify. The result is
+/// indeterminate for any other callee, such as an unresolved type, `any`, or a
+/// union.
+fn classify_callee_return<'db>(
+    db: &'db dyn ModuleDb,
+    callee: InferredTypeData<'db>,
+    mut classify: impl FnMut(InferredFunction<'db>, InferredTypeData<'db>) -> Option<bool>,
+) -> PromiseClassification {
+    let callee = resolve_local_type_on_demand(db, callee).expand_canonical_global(db);
+    let result = if callee.callable_function(db).is_some() {
+        classify_function_return(db, callee, &mut classify)
+    } else {
+        match callee {
+            InferredTypeData::Object(object) => {
+                classify_call_signatures(db, object.members(db), false, &mut classify)
+            }
+            InferredTypeData::Class(class) => classify_call_signatures(
+                db,
+                class.members(db),
+                class.extends(db).is_some(),
+                &mut classify,
+            ),
+            InferredTypeData::Interface(interface) => classify_call_signatures(
+                db,
+                interface.members(db),
+                !interface.extends(db).is_empty(),
+                &mut classify,
+            ),
+            InferredTypeData::Global
+            | InferredTypeData::BigInt
+            | InferredTypeData::Boolean
+            | InferredTypeData::Null
+            | InferredTypeData::Number
+            | InferredTypeData::String
+            | InferredTypeData::Symbol
+            | InferredTypeData::Undefined
+            | InferredTypeData::Constructor(_)
+            | InferredTypeData::Module(_)
+            | InferredTypeData::Namespace(_)
+            | InferredTypeData::Tuple(_)
+            | InferredTypeData::Literal(_)
+            | InferredTypeData::NeverKeyword
+            | InferredTypeData::ObjectKeyword
+            | InferredTypeData::VoidKeyword => Some(false),
+            InferredTypeData::Unknown
+            | InferredTypeData::Conditional
+            | InferredTypeData::Function(_)
+            | InferredTypeData::Generic(_)
+            | InferredTypeData::Local(_)
+            | InferredTypeData::GlobalType(_)
+            | InferredTypeData::GlobalLocal(_)
+            | InferredTypeData::Intersection(_)
+            | InferredTypeData::Union(_)
+            | InferredTypeData::TypeOperator(_)
+            | InferredTypeData::IndexedAccess(_)
+            | InferredTypeData::MappedType(_)
+            | InferredTypeData::Extends(_)
+            | InferredTypeData::InstanceOf(_)
+            | InferredTypeData::MergedReference(_)
+            | InferredTypeData::TypeofExpression(_)
+            | InferredTypeData::TypeofType(_)
+            | InferredTypeData::TypeofValue(_)
+            | InferredTypeData::AnyKeyword
+            | InferredTypeData::ThisKeyword
+            | InferredTypeData::UnknownKeyword => None,
+        }
+    };
+    match result {
+        Some(true) => PromiseClassification::ReturnsPromise,
+        Some(false) => PromiseClassification::DoesNotReturnPromise,
+        None => PromiseClassification::Indeterminate,
+    }
+}
+
+/// Classifies the call signatures among `members`, as described by
+/// [`classify_callee_return`].
+///
+/// A type that declares no call signature can't be called, unless
+/// `may_inherit_call_signatures` says that a base type may declare one.
+fn classify_call_signatures<'db>(
+    db: &'db dyn ModuleDb,
+    members: &[InferredTypeMember<'db>],
+    may_inherit_call_signatures: bool,
+    classify: &mut impl FnMut(InferredFunction<'db>, InferredTypeData<'db>) -> Option<bool>,
+) -> Option<bool> {
+    let mut overloads = members
+        .iter()
+        .filter(|member| member.kind.is_call_signature())
+        .map(|member| {
+            classify_function_return(
+                db,
+                resolve_local_type_on_demand(db, member.ty).expand_structural_global(db),
+                classify,
+            )
+        });
+    match overloads.next() {
+        Some(first) if overloads.all(|overload| overload == first) => first,
+        Some(_) => None,
+        None if may_inherit_call_signatures => None,
+        None => Some(false),
+    }
+}
+
+/// Applies `classify` to the declared return type of the function `ty`.
+///
+/// Returns `None` when `ty` is not a function. A type predicate or an assertion
+/// returns no value of the requested shape.
+fn classify_function_return<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+    classify: &mut impl FnMut(InferredFunction<'db>, InferredTypeData<'db>) -> Option<bool>,
+) -> Option<bool> {
+    let function = ty.callable_function(db)?;
+    match function.return_type(db) {
+        ReturnType::Type(return_ty) => classify(function, *return_ty),
+        ReturnType::Predicate(_) | ReturnType::Asserts(_) => Some(false),
+    }
+}
+
+/// Returns whether `ty` may refer to a type parameter of `function`.
+///
+/// Such a type is only known once a call infers the type parameters, so a
+/// classification that rejects it is not conclusive. A failed substitution
+/// counts as a reference.
+fn depends_on_type_parameters<'db>(
+    db: &'db dyn ModuleDb,
+    function: InferredFunction<'db>,
+    ty: InferredTypeData<'db>,
+) -> bool {
+    let ty = ty.expand_global_local(db);
+    function.type_parameters(db).iter().any(|type_parameter| {
+        let Some(generic) = type_parameter.as_generic_reference(db) else {
+            return true;
+        };
+        let generic = InferredTypeData::Generic(generic);
+        [
+            generic,
+            InferredTypeData::instance_of(db, generic, Box::default()),
+        ]
+        .into_iter()
+        .any(|generic| {
+            let substitution = TypeSubstitution {
+                generic,
+                replacement: InferredTypeData::Unknown,
+            };
+            !matches!(
+                ty.substitute_type(db, substitution),
+                TypeTransformResult::Transformed(substituted) if substituted == ty
+            )
+        })
+    })
+}
+
+/// Returns whether `ty` is an instance of a class that is not `Array` and
+/// extends no class, so no instance of it is an array.
+fn is_non_array_class_instance<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
+    let InferredTypeData::InstanceOf(instance) =
+        resolve_local_type_on_demand(db, ty).expand_structural_global(db)
+    else {
+        return false;
+    };
+    let target = resolve_local_type_on_demand(db, instance.ty(db));
+    !target.is_array_class(db)
+        && matches!(
+            target.expand_canonical_global(db),
+            InferredTypeData::Class(class) if class.extends(db).is_none()
+        )
 }
 
 /// Finds an own named member visible through the requested side of a class.

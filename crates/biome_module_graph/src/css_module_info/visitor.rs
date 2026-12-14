@@ -1,47 +1,70 @@
-use crate::css_module_info::{CssImport, CssImports, CssModuleInfo};
-use crate::module_graph::ModuleGraphFsProxy;
+use crate::ResolutionMode;
+use crate::css_module_info::{
+    CssImport, CssImports, CssModuleInfo, TailwindImport, TailwindStylesheet,
+};
 use biome_css_syntax::selector_ext::AnyCssPseudoClassFunctionSelector;
-use biome_css_syntax::{AnyCssImportUrl, AnyCssRoot, CssClassSelector};
-use biome_resolver::{ResolveOptions, ResolvedPath, resolve};
-use biome_rowan::{AstNode, Text, TextRange, TokenText, WalkEvent};
-use camino::Utf8Path;
+use biome_css_syntax::{
+    AnyCssImportUrl, AnyCssRoot, CssClassSelector, CssImportAtRule, CssLanguage, CssSyntaxKind,
+    TwCustomVariantAtRule, TwThemeAtRule, TwUtilityAtRule,
+};
+use biome_resolver::SassLoadRule;
+use biome_rowan::{AstNode, SyntaxKindSet, Text, TextRange, TokenText, WalkEvent};
 use indexmap::IndexMap;
 
-pub const SUPPORTED_EXTENSIONS: &[&str] = &["css"];
+const VISITED_KINDS: SyntaxKindSet<CssLanguage> = AnyCssImportUrl::KIND_SET
+    .union(CssImportAtRule::KIND_SET)
+    .union(TwThemeAtRule::KIND_SET)
+    .union(TwUtilityAtRule::KIND_SET)
+    .union(TwCustomVariantAtRule::KIND_SET)
+    .union(AnyCssPseudoClassFunctionSelector::KIND_SET)
+    .union(CssClassSelector::KIND_SET);
 
-pub(crate) struct CssModuleVisitor<'a> {
+pub(crate) struct CssModuleVisitor {
     root: AnyCssRoot,
-    directory: &'a Utf8Path,
-    fs_proxy: &'a ModuleGraphFsProxy<'a>,
 }
 
-impl<'a> CssModuleVisitor<'a> {
-    pub(crate) fn new(
-        root: AnyCssRoot,
-        directory: &'a Utf8Path,
-        fs_proxy: &'a ModuleGraphFsProxy,
-    ) -> Self {
-        Self {
-            root,
-            directory,
-            fs_proxy,
-        }
+impl CssModuleVisitor {
+    pub(crate) fn new(root: AnyCssRoot) -> Self {
+        Self { root }
     }
 
-    pub(crate) fn visit(self) -> CssModuleInfo {
+    pub(crate) fn visit(mut self) -> CssModuleInfo {
         let mut imports = CssImports::default();
         let mut classes: IndexMap<TextRange, TokenText> = IndexMap::default();
+        let mut tailwind = TailwindStylesheet::default();
+        let mut tailwind_imports = Vec::new();
         // Tracks nesting depth inside `:global(...)` pseudo-class selectors.
         // Class selectors inside `:global()` are globally scoped and cannot be
         // statically traced to specific `class="..."` references, so we skip them.
         let mut global_depth: u32 = 0;
 
-        let iter = self.root.syntax().preorder();
-        for event in iter {
+        let root = self.root.syntax().clone();
+        for event in root.preorder_of_kinds(VISITED_KINDS) {
             match event {
                 WalkEvent::Enter(node) => {
                     if let Some(node) = AnyCssImportUrl::cast(node.clone()) {
                         self.visit_any_css_import_url(node, &mut imports);
+                    } else if let Some(import) = CssImportAtRule::cast_ref(&node) {
+                        // Tailwind CSS inlines `@import "./theme.css"`, but not
+                        // `@import url("./theme.css")`.
+                        if let Ok(AnyCssImportUrl::CssString(url)) = import.url()
+                            && let Ok(specifier) = url.inner_string_text()
+                        {
+                            tailwind_imports.push(TailwindImport {
+                                import: CssImport {
+                                    range: url.range(),
+                                    specifier: specifier.into(),
+                                    mode: ResolutionMode::Css,
+                                },
+                                position: tailwind.end(),
+                            });
+                        }
+                    } else if let Some(theme) = TwThemeAtRule::cast_ref(&node) {
+                        tailwind.visit_theme(&theme);
+                    } else if let Some(utility) = TwUtilityAtRule::cast_ref(&node) {
+                        tailwind.visit_utility(&utility);
+                    } else if let Some(variant) = TwCustomVariantAtRule::cast_ref(&node) {
+                        tailwind.visit_custom_variant(&variant);
                     } else if let Some(pseudo_fn) =
                         AnyCssPseudoClassFunctionSelector::cast(node.clone())
                     {
@@ -64,7 +87,12 @@ impl<'a> CssModuleVisitor<'a> {
             }
         }
 
-        CssModuleInfo::new(imports, classes)
+        CssModuleInfo::new(
+            imports,
+            classes,
+            tailwind,
+            tailwind_imports.into_boxed_slice(),
+        )
     }
 
     /// Extracts the class name from a `CssClassSelector` and inserts the
@@ -83,12 +111,10 @@ impl<'a> CssModuleVisitor<'a> {
         }
     }
 
-    fn visit_any_css_import_url(&self, node: AnyCssImportUrl, imports: &mut CssImports) {
+    fn visit_any_css_import_url(&mut self, node: AnyCssImportUrl, imports: &mut CssImports) {
         let Some(specifier) = node.inner_string_text() else {
             return;
         };
-
-        let resolved_path = self.resolved_path_from_specifier(&specifier);
 
         let text: Text = specifier.into();
         imports.push(
@@ -96,21 +122,27 @@ impl<'a> CssModuleVisitor<'a> {
             CssImport {
                 range: node.range(),
                 specifier: text,
-                resolved_path,
+                mode: Self::import_mode(&node),
             },
         );
     }
 
-    fn resolved_path_from_specifier(&self, specifier: &str) -> ResolvedPath {
-        let options = ResolveOptions {
-            assume_relative: true,
-            condition_names: &[],
-            default_files: &[],
-            extensions: SUPPORTED_EXTENSIONS,
-            extension_aliases: &[],
-            ..Default::default()
+    /// Returns the rules that resolve `url`: the Sass rules for the URL of a
+    /// Sass `@use`, `@forward` or `@import`, and the CSS rules otherwise. The
+    /// parser already turns plain CSS items of a Sass `@import`, such as
+    /// `"theme.css"`, into a `ScssPlainImport`.
+    fn import_mode(url: &AnyCssImportUrl) -> ResolutionMode {
+        let AnyCssImportUrl::CssString(url) = url else {
+            return ResolutionMode::Css;
         };
-        let resolved_path = resolve(specifier, self.directory, self.fs_proxy, &options);
-        ResolvedPath::new(resolved_path)
+        match url.syntax().parent().map(|parent| parent.kind()) {
+            Some(CssSyntaxKind::SCSS_USE_AT_RULE | CssSyntaxKind::SCSS_FORWARD_AT_RULE) => {
+                ResolutionMode::Sass(SassLoadRule::Module)
+            }
+            Some(CssSyntaxKind::SCSS_IMPORT_ITEM_LIST) => {
+                ResolutionMode::Sass(SassLoadRule::Import)
+            }
+            _ => ResolutionMode::Css,
+        }
     }
 }

@@ -1,29 +1,30 @@
 use crate::bindings::EmbeddedBinding;
-use crate::data::{EmbeddedData, VueDirectiveDeclarations};
+use crate::components::collect_embedded_elements;
+use crate::data::{EmbeddedData, FrameworkSemanticModel, VueDirectiveDeclarations};
 use crate::references::{EmbeddedTypeReference, EmbeddedValueReference};
-use biome_db::ParsedSource;
+use biome_astro_semantic::{AstroSemanticModel, AstroSnippet, astro_model};
+use biome_db::Source;
 use biome_html_syntax::{
-    AnyHtmlComponentObjectName, AnyHtmlTagName, AnySvelteBindingAssignmentBinding,
-    AnySvelteBindingProperty, AnySvelteBlock, AnySvelteBlockItem, AnySvelteDestructuredName,
-    AnySvelteDirective, AnySvelteEachName, AnyVueDirective, AnyVueDirectiveArgument,
+    AnyHtmlComponentObjectName, AnyHtmlTagName, AnyVueDirective, AnyVueDirectiveArgument,
     AnyVueVForBinding, AnyVueVForBindingListElement, AnyVueVForDestructuredBinding, HtmlElement,
     HtmlRoot, HtmlSelfClosingElement, VueDirective, VueVForIdentifierBinding, VueVForValue,
 };
+use biome_js_semantic::{SemanticModelOptions, semantic_model};
 use biome_js_syntax::{
-    AnyJsArrayAssignmentPatternElement, AnyJsArrayBindingPatternElement, AnyJsArrayElement,
-    AnyJsAssignmentPattern, AnyJsBindingPattern, AnyJsCallArgument, AnyJsDeclarationClause,
+    AnyJsArrayBindingPatternElement, AnyJsBindingPattern, AnyJsDeclarationClause,
     AnyJsExportClause, AnyJsExpression, AnyJsIdentifierReference, AnyJsModuleItem,
-    AnyJsObjectAssignmentPatternMember, AnyJsObjectBindingPatternMember, AnyJsObjectMember,
-    AnyJsRoot, AnyJsStatement, AnyTsIdentifierBinding, AnyTsType, JsAssignmentExpression,
-    JsCallExpression, JsExport, JsIdentifierAssignment, JsImport, JsModuleItemList,
-    JsReferenceIdentifier, JsStaticMemberExpression, JsSvelteDeclarationRoot, JsSvelteSnippetRoot,
-    JsVariableStatement, JsxReferenceIdentifier,
+    AnyJsObjectBindingPatternMember, AnyJsObjectMember, AnyJsParameter, AnyJsRoot, AnyJsStatement,
+    AnyJsVueGenericTypeParameters, AnyTsIdentifierBinding, AnyTsType, JsCallExpression, JsExport,
+    JsIdentifierAssignment, JsImport, JsModuleItemList, JsParameterList, JsReferenceIdentifier,
+    JsStaticMemberExpression, JsSyntaxToken, JsVariableStatement, JsxReferenceIdentifier,
 };
-use biome_languages::html::HtmlVariant;
-use biome_languages::javascript::{JsEmbeddingKind, SvelteEmbeddingKind};
+use biome_languages::javascript::JsEmbeddingKind;
 use biome_languages::{DocumentFileSource, HtmlFileSource, JsFileSource, LanguageDb};
 use biome_parser::AnyParse;
-use biome_rowan::{AstNode, AstSeparatedList, TextRange, TokenText, WalkEvent};
+use biome_parser::db::SourceExt;
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize, TokenText, WalkEvent};
+use biome_svelte_semantic::{SvelteSemanticModel, SvelteSnippet, svelte_model};
+use biome_vue_semantic::{SfcSnippet, VueSemanticModel, sfc_model};
 use std::collections::VecDeque;
 
 /// A parsed embedded-language snippet, its source language, and its location
@@ -31,20 +32,23 @@ use std::collections::VecDeque;
 pub struct EmbeddedSnippet<'a> {
     parse: &'a AnyParse,
     content_range: TextRange,
+    content_offset: TextSize,
     file_source: DocumentFileSource,
 }
 
 impl<'a> EmbeddedSnippet<'a> {
-    /// Creates a snippet whose `content_range` uses host-document offsets and
-    /// whose `file_source` describes `parse`.
+    /// Creates a snippet whose ranges use host-document offsets and whose
+    /// `file_source` describes `parse`.
     pub fn new(
         parse: &'a AnyParse,
         content_range: TextRange,
+        content_offset: TextSize,
         file_source: DocumentFileSource,
     ) -> Self {
         Self {
             parse,
             content_range,
+            content_offset,
             file_source,
         }
     }
@@ -60,10 +64,30 @@ pub fn collect_embedded_data<'a>(
     host_parse: &AnyParse,
     snippets: Vec<EmbeddedSnippet<'a>>,
 ) -> EmbeddedData {
+    if let Some(framework_model) = collect_astro_model(host_source, host_parse, &snippets)
+        .map(FrameworkSemanticModel::Astro)
+        .or_else(|| {
+            collect_svelte_model(host_source, host_parse, &snippets)
+                .map(FrameworkSemanticModel::Svelte)
+        })
+    {
+        return EmbeddedData::new(
+            Some(framework_model),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            VueDirectiveDeclarations::default(),
+            collect_embedded_elements(host_source, host_parse),
+        );
+    }
+
+    let framework_model =
+        collect_vue_model(host_source, host_parse, &snippets).map(FrameworkSemanticModel::Vue);
     let collected_bindings = collect_embedded_bindings(host_source, host_parse, &snippets);
     let references = collect_embedded_references(host_source, host_parse, &snippets);
 
     EmbeddedData::new(
+        framework_model,
         collected_bindings.bindings,
         references
             .as_ref()
@@ -72,46 +96,140 @@ pub fn collect_embedded_data<'a>(
             .as_ref()
             .map_or_else(Vec::new, build_type_references),
         collected_bindings.vue_directive_declarations,
+        collect_embedded_elements(host_source, host_parse),
     )
 }
 
-#[derive(Debug, Default, Clone, Copy)]
-enum EmbeddedBlockKind {
-    Svelte(SvelteBlockKind),
-    #[default]
-    Neutral,
+fn collect_astro_model(
+    host_source: DocumentFileSource,
+    host_parse: &AnyParse,
+    snippets: &[EmbeddedSnippet<'_>],
+) -> Option<AstroSemanticModel> {
+    let DocumentFileSource::Html(html) = host_source else {
+        return None;
+    };
+    if !html.is_astro() {
+        return None;
+    }
+
+    let host: HtmlRoot = host_parse.tree();
+    let parsed: Vec<_> = snippets
+        .iter()
+        .filter_map(|snippet| {
+            let source = snippet.file_source.to_js_file_source()?;
+            let root: AnyJsRoot = snippet.parse.tree();
+            let js = semantic_model(&root, SemanticModelOptions::from(&source));
+            Some((
+                root,
+                js,
+                source,
+                snippet.content_range,
+                snippet.content_offset,
+                snippet.parse.has_errors(),
+            ))
+        })
+        .collect();
+    let snippets: Vec<_> = parsed
+        .iter()
+        .map(
+            |(root, js, source, content_range, content_offset, has_errors)| AstroSnippet {
+                root,
+                js,
+                source: *source,
+                content_range: *content_range,
+                content_offset: *content_offset,
+                has_errors: *has_errors,
+            },
+        )
+        .collect();
+
+    Some(astro_model(&host, &snippets))
 }
 
-#[derive(Debug, Clone, Copy)]
-enum SvelteBlockKind {
-    Render,
-    Snippet,
-    Const,
-    Declaration,
+fn collect_svelte_model(
+    host_source: DocumentFileSource,
+    host_parse: &AnyParse,
+    snippets: &[EmbeddedSnippet<'_>],
+) -> Option<SvelteSemanticModel> {
+    let DocumentFileSource::Html(html) = host_source else {
+        return None;
+    };
+    if !html.is_svelte() {
+        return None;
+    }
+
+    let host: HtmlRoot = host_parse.tree();
+    let parsed: Vec<_> = snippets
+        .iter()
+        .filter_map(|snippet| {
+            let source = snippet.file_source.to_js_file_source()?;
+            let root: AnyJsRoot = snippet.parse.tree();
+            let js = semantic_model(&root, SemanticModelOptions::from(&source));
+            Some((root, js, source, snippet))
+        })
+        .collect();
+    let snippets: Vec<_> = parsed
+        .iter()
+        .map(|(root, js, source, snippet)| SvelteSnippet {
+            root,
+            js,
+            source: *source,
+            content_range: snippet.content_range,
+            content_offset: snippet.content_offset,
+            has_errors: snippet.parse.has_errors(),
+        })
+        .collect();
+
+    Some(svelte_model(&host, &snippets))
 }
 
-impl From<&AnySvelteBlock> for EmbeddedBlockKind {
-    fn from(value: &AnySvelteBlock) -> Self {
-        match value {
-            AnySvelteBlock::SvelteAwaitBlock(_)
-            | AnySvelteBlock::SvelteBogusBlock(_)
-            | AnySvelteBlock::SvelteDebugBlock(_)
-            | AnySvelteBlock::SvelteEachBlock(_)
-            | AnySvelteBlock::SvelteHtmlBlock(_)
-            | AnySvelteBlock::SvelteIfBlock(_)
-            | AnySvelteBlock::SvelteKeyBlock(_) => Self::Neutral,
-            AnySvelteBlock::SvelteConstBlock(_) => Self::Svelte(SvelteBlockKind::Const),
-            AnySvelteBlock::SvelteDeclarationBlock(_) => Self::Svelte(SvelteBlockKind::Declaration),
-            AnySvelteBlock::SvelteRenderBlock(_) => Self::Svelte(SvelteBlockKind::Render),
-            AnySvelteBlock::SvelteSnippetBlock(_) => Self::Svelte(SvelteBlockKind::Snippet),
-        }
+fn collect_vue_model(
+    host_source: DocumentFileSource,
+    host_parse: &AnyParse,
+    snippets: &[EmbeddedSnippet<'_>],
+) -> Option<VueSemanticModel> {
+    if let DocumentFileSource::Html(html) = host_source
+        && html.is_vue()
+    {
+        let host: HtmlRoot = host_parse.tree();
+        let parsed: Vec<_> = snippets
+            .iter()
+            .filter_map(|snippet| {
+                let source = snippet.file_source.to_js_file_source()?;
+                let root: AnyJsRoot = snippet.parse.tree();
+                let js = semantic_model(&root, SemanticModelOptions::from(&source));
+                Some((
+                    root,
+                    js,
+                    source,
+                    snippet.content_range,
+                    snippet.content_offset,
+                ))
+            })
+            .collect();
+        let snippets: Vec<_> = parsed
+            .iter()
+            .map(
+                |(root, js, source, content_range, content_offset)| SfcSnippet {
+                    root,
+                    js,
+                    source: *source,
+                    content_range: *content_range,
+                    content_offset: *content_offset,
+                },
+            )
+            .collect();
+
+        Some(sfc_model(&host, &snippets))
+    } else {
+        None
     }
 }
 
-#[salsa::tracked(returns(ref))]
+#[salsa::tracked]
 pub fn embedded_bindings_from_source(
     db: &dyn LanguageDb,
-    file: ParsedSource,
+    file: Source,
 ) -> Vec<Vec<EmbeddedBinding>> {
     let Some(host_source) = db.source_from_index(file.document_source_index(db)) else {
         return Vec::new();
@@ -124,6 +242,7 @@ pub fn embedded_bindings_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -133,10 +252,10 @@ pub fn embedded_bindings_from_source(
 }
 
 /// Collects custom Vue directive declarations from a host document.
-#[salsa::tracked(returns(ref))]
+#[salsa::tracked]
 pub fn vue_directive_declarations_from_source(
     db: &dyn LanguageDb,
-    file: ParsedSource,
+    file: Source,
 ) -> VueDirectiveDeclarations {
     let Some(host_source) = db.source_from_index(file.document_source_index(db)) else {
         return VueDirectiveDeclarations::unknown();
@@ -149,6 +268,7 @@ pub fn vue_directive_declarations_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -168,18 +288,25 @@ fn collect_embedded_bindings(
     host_parse: &AnyParse,
     snippets: &[EmbeddedSnippet],
 ) -> CollectedEmbeddedBindings {
+    if is_mdx_document(snippets) {
+        return collect_mdx_bindings(snippets);
+    }
+
     let Some(host_file_source) = host_source.to_html_file_source() else {
         return CollectedEmbeddedBindings::default();
     };
+
+    // Svelte components are resolved by `biome_svelte_semantic`.
+    if host_file_source.is_svelte() {
+        return CollectedEmbeddedBindings::default();
+    }
 
     let html_root: HtmlRoot = host_parse.tree();
     let mut builder = EmbeddedBindingsBuilder::new();
 
     if host_file_source.is_vue() {
-        builder.visit_vue_html_root(&html_root);
+        builder.visit_vue_html_root(&html_root, snippets);
         builder.has_unknown_vue_directive_options |= has_external_script_element(&html_root);
-    } else if host_file_source.is_svelte() {
-        builder.visit_svelte_html_root(&html_root);
     }
 
     for snippet in snippets {
@@ -188,16 +315,12 @@ fn collect_embedded_bindings(
         };
 
         if js_file_source.is_embedded_source()
-            || host_file_source.is_svelte()
             || is_script_element_snippet(&html_root, snippet.content_range)
         {
-            let block_kind = block_kind_from_js_source(&js_file_source)
-                .or_else(|| block_kind_for_snippet(&html_root, snippet.content_range));
             builder.visit_js_source_snippet(
                 &snippet.parse.tree(),
                 &host_file_source,
                 &js_file_source,
-                block_kind.as_ref(),
             );
         }
     }
@@ -220,6 +343,46 @@ fn collect_embedded_bindings(
     }
 }
 
+/// Returns whether `snippets` come from an MDX document, whose JavaScript is
+/// split into ESM, expression, and tag snippets.
+fn is_mdx_document(snippets: &[EmbeddedSnippet]) -> bool {
+    snippets.iter().any(|snippet| {
+        snippet
+            .file_source
+            .to_js_file_source()
+            .is_some_and(|source| source.as_embedding_kind().is_mdx())
+    })
+}
+
+/// Collects the bindings of an MDX document: the imports and declarations of
+/// its ESM snippets, which its expressions and JSX tags can reference.
+fn collect_mdx_bindings(snippets: &[EmbeddedSnippet]) -> CollectedEmbeddedBindings {
+    let mut builder = EmbeddedBindingsBuilder::new();
+    for snippet in snippets {
+        let is_esm = snippet
+            .file_source
+            .to_js_file_source()
+            .is_some_and(|source| source.as_embedding_kind().is_mdx_esm());
+        if let AnyJsRoot::JsModule(module) = snippet.parse.tree()
+            && is_esm
+        {
+            builder.visit_module_item_list(module.items());
+        }
+    }
+    CollectedEmbeddedBindings {
+        bindings: builder
+            .js_bindings
+            .into_iter()
+            .map(|(range, text, source)| EmbeddedBinding {
+                range,
+                text,
+                source,
+            })
+            .collect(),
+        vue_directive_declarations: VueDirectiveDeclarations::default(),
+    }
+}
+
 /// Everything [`collect_embedded_bindings`] produces from one traversal.
 #[derive(Default)]
 struct CollectedEmbeddedBindings {
@@ -227,10 +390,10 @@ struct CollectedEmbeddedBindings {
     vue_directive_declarations: VueDirectiveDeclarations,
 }
 
-#[salsa::tracked(returns(ref))]
+#[salsa::tracked]
 pub fn embedded_references_from_source(
     db: &dyn LanguageDb,
-    file: ParsedSource,
+    file: Source,
 ) -> Vec<Vec<EmbeddedValueReference>> {
     let Some(builder) = collect_embedded_references_from_source(db, file) else {
         return Vec::new();
@@ -239,10 +402,10 @@ pub fn embedded_references_from_source(
     vec![build_value_references(&builder)]
 }
 
-#[salsa::tracked(returns(ref))]
+#[salsa::tracked]
 pub fn embedded_type_references_from_source(
     db: &dyn LanguageDb,
-    file: ParsedSource,
+    file: Source,
 ) -> Vec<Vec<EmbeddedTypeReference>> {
     let Some(builder) = collect_embedded_references_from_source(db, file) else {
         return Vec::new();
@@ -253,7 +416,7 @@ pub fn embedded_type_references_from_source(
 
 fn collect_embedded_references_from_source(
     db: &dyn LanguageDb,
-    file: ParsedSource,
+    file: Source,
 ) -> Option<EmbeddedReferencesBuilder> {
     let host_source = db.source_from_index(file.document_source_index(db))?;
     let snippets = file
@@ -264,6 +427,7 @@ fn collect_embedded_references_from_source(
             Some(EmbeddedSnippet::new(
                 snippet.parsed(db),
                 snippet.content_range(db),
+                snippet.content_offset(db),
                 file_source,
             ))
         })
@@ -277,22 +441,36 @@ fn collect_embedded_references(
     host_parse: &AnyParse,
     snippets: &[EmbeddedSnippet],
 ) -> Option<EmbeddedReferencesBuilder> {
-    let is_svelte = host_source
+    // Svelte components are resolved by `biome_svelte_semantic`.
+    if host_source
         .to_html_file_source()
-        .is_some_and(|s| s.is_svelte());
+        .is_some_and(|source| source.is_svelte())
+    {
+        return None;
+    }
+    // An MDX document compiles to one module, so a binding of one ESM block
+    // counts as used when another ESM block references it.
+    let is_mdx = is_mdx_document(snippets);
 
     let mut builder = EmbeddedReferencesBuilder::new();
+    let generic_names: Vec<_> = generic_parameter_names(snippets)
+        .map(|token| token.token_text_trimmed())
+        .collect();
 
     for snippet in snippets {
         let Some(js_file_source) = snippet.file_source.to_js_file_source() else {
             continue;
         };
-        // Templates always; for Svelte also the sibling `<script>` blocks.
-        // A Svelte component's `<script module>` and `<script>` compile to
-        // one module and share a top-level scope, so a binding used only in
-        // the other block must still count as used.
-        if !js_file_source.is_embedded_source() || is_svelte {
+        // In an MDX document, only the snippets of MDX constructs are part of
+        // the module: code fences are examples.
+        if is_mdx {
+            if js_file_source.as_embedding_kind().is_mdx() {
+                builder.visit_non_source_snippet(&snippet.parse.tree(), &js_file_source);
+            }
+        } else if !js_file_source.is_embedded_source() {
             builder.visit_non_source_snippet(&snippet.parse.tree(), &js_file_source);
+        } else if js_file_source.as_embedding_kind().is_vue_setup() && !generic_names.is_empty() {
+            builder.visit_vue_setup_generic_references(&snippet.parse.tree(), &generic_names);
         }
     }
 
@@ -328,34 +506,27 @@ fn build_type_references(builder: &EmbeddedReferencesBuilder) -> Vec<EmbeddedTyp
         .collect()
 }
 
-fn block_kind_from_js_source(source: &JsFileSource) -> Option<EmbeddedBlockKind> {
-    match source.as_embedding_kind() {
-        JsEmbeddingKind::Svelte {
-            embedding_kind: SvelteEmbeddingKind::SnippetSignature,
-            ..
-        } => Some(EmbeddedBlockKind::Svelte(SvelteBlockKind::Snippet)),
-        JsEmbeddingKind::Svelte {
-            embedding_kind: SvelteEmbeddingKind::LegacyConst,
-            ..
-        } => Some(EmbeddedBlockKind::Svelte(SvelteBlockKind::Const)),
-        JsEmbeddingKind::Svelte {
-            embedding_kind: SvelteEmbeddingKind::Declaration,
-            ..
-        } => Some(EmbeddedBlockKind::Svelte(SvelteBlockKind::Declaration)),
-        _ => None,
-    }
-}
-
-fn block_kind_for_snippet(root: &HtmlRoot, content_range: TextRange) -> Option<EmbeddedBlockKind> {
-    for node in root.syntax().descendants() {
-        let Some(block) = AnySvelteBlock::cast_ref(&node) else {
-            continue;
-        };
-        if block.range().contains_range(content_range) {
-            return Some(EmbeddedBlockKind::from(&block));
-        }
-    }
-    None
+/// Returns the names declared by Vue `generic` attributes. An attribute that fails to parse declares no names.
+fn generic_parameter_names<'a>(
+    snippets: &'a [EmbeddedSnippet],
+) -> impl Iterator<Item = JsSyntaxToken> + 'a {
+    snippets
+        .iter()
+        .filter(|snippet| {
+            snippet
+                .file_source
+                .to_js_file_source()
+                .is_some_and(|source| source.is_generics_list())
+        })
+        .filter_map(|snippet| {
+            let root = snippet.parse.tree::<AnyJsRoot>();
+            match root.as_js_vue_generic_root()?.items().ok()? {
+                AnyJsVueGenericTypeParameters::TsTypeParameterList(items) => Some(items),
+                _ => None,
+            }
+        })
+        .flat_map(|items| items.iter())
+        .filter_map(|type_parameter| type_parameter.ok()?.name().ok()?.ident_token().ok())
 }
 
 fn is_script_element_snippet(root: &HtmlRoot, content_range: TextRange) -> bool {
@@ -462,51 +633,40 @@ impl EmbeddedBindingsBuilder {
         self.js_bindings.push((range, text, source));
     }
 
-    fn visit_vue_html_root(&mut self, root: &HtmlRoot) {
+    fn visit_vue_html_root(&mut self, root: &HtmlRoot, snippets: &[EmbeddedSnippet]) {
         for node in root.syntax().descendants() {
             if let Some(value) = VueVForValue::cast_ref(&node) {
                 self.visit_vue_v_for_value(&value);
             }
-        }
-    }
 
-    fn visit_svelte_html_root(&mut self, root: &HtmlRoot) {
-        for node in root.syntax().descendants() {
-            let Some(block) = AnySvelteBlock::cast_ref(&node) else {
-                continue;
-            };
-            if let AnySvelteBlock::SvelteEachBlock(each_block) = block
-                && let Ok(opening_block) = each_block.opening_block()
-                && let Some(item) = opening_block.item()
-            {
-                match item {
-                    AnySvelteBlockItem::SvelteEachAsKeyedItem(as_keyed) => {
-                        if let Ok(name) = as_keyed.name() {
-                            self.register_svelte_each_name_bindings(name);
-                        }
-                        if let Some(index) = as_keyed.index()
-                            && let Ok(value) = index.value()
-                            && let Ok(token) = value.ident_token()
-                        {
-                            self.register_binding(
-                                token.text_trimmed_range(),
-                                token.token_text_trimmed(),
-                            );
-                        }
-                    }
-                    AnySvelteBlockItem::SvelteEachKeyedItem(keyed) => {
-                        if let Some(index) = keyed.index()
-                            && let Ok(value) = index.value()
-                            && let Ok(token) = value.ident_token()
-                        {
-                            self.register_binding(
-                                token.text_trimmed_range(),
-                                token.token_text_trimmed(),
-                            );
-                        }
-                    }
+            let initializer = match AnyVueDirective::cast_ref(&node) {
+                Some(AnyVueDirective::VueVSlotShorthandDirective(directive)) => {
+                    directive.initializer()
                 }
+                Some(AnyVueDirective::VueDirective(directive))
+                    if directive
+                        .name_token()
+                        .is_ok_and(|name| name.text_trimmed() == "v-slot") =>
+                {
+                    directive.initializer()
+                }
+                _ => None,
+            };
+            if let Some(initializer) = initializer
+                && let Some(snippet) = snippets
+                    .iter()
+                    .find(|snippet| initializer.range().contains_range(snippet.content_range))
+                && let Some(root) = snippet
+                    .parse
+                    .tree::<AnyJsRoot>()
+                    .as_js_vue_slot_props_root()
+            {
+                self.visit_parameter_list_bindings(&root.parameters());
             }
+        }
+
+        for token in generic_parameter_names(snippets) {
+            self.register_type_only_binding(token.text_trimmed_range(), token.token_text_trimmed());
         }
     }
 
@@ -531,6 +691,9 @@ impl EmbeddedBindingsBuilder {
             }
             AnyVueVForBinding::AnyVueVForDestructuredBinding(binding) => {
                 self.visit_vue_v_for_destructured_binding(binding);
+            }
+            AnyVueVForBinding::VueVForDefaultBinding(binding) => {
+                self.visit_vue_v_for_binding(&binding.binding().ok()?);
             }
         }
 
@@ -570,6 +733,9 @@ impl EmbeddedBindingsBuilder {
             AnyVueVForBindingListElement::AnyVueVForDestructuredBinding(binding) => {
                 self.visit_vue_v_for_destructured_binding(binding);
             }
+            AnyVueVForBindingListElement::VueVForDefaultBinding(binding) => {
+                self.visit_vue_v_for_binding(&binding.binding().ok()?);
+            }
         }
 
         Some(())
@@ -584,127 +750,28 @@ impl EmbeddedBindingsBuilder {
         Some(())
     }
 
-    fn register_svelte_each_name_bindings(&mut self, name: AnySvelteEachName) {
-        match name {
-            AnySvelteEachName::SvelteName(ident) => {
-                if let Ok(token) = ident.ident_token() {
-                    self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-                }
-            }
-            AnySvelteEachName::AnySvelteDestructuredName(destructured) => {
-                self.register_svelte_destructured_bindings(destructured);
-            }
-            AnySvelteEachName::HtmlTextExpression(_) => {}
-        }
-    }
-
-    fn register_svelte_destructured_bindings(
-        &mut self,
-        destructured: AnySvelteDestructuredName,
-    ) -> Option<()> {
-        let mut queue: VecDeque<AnySvelteDestructuredName> = VecDeque::new();
-        queue.push_back(destructured);
-
-        while let Some(current) = queue.pop_front() {
-            let list = match current {
-                AnySvelteDestructuredName::SvelteCurlyDestructuredName(n) => n.names(),
-                AnySvelteDestructuredName::SvelteSquareDestructuredName(n) => n.names(),
-            };
-            for binding in list.iter().flatten() {
-                match binding {
-                    AnySvelteBindingAssignmentBinding::SvelteName(ident) => {
-                        let token = ident.ident_token().ok()?;
-                        self.register_binding(
-                            token.text_trimmed_range(),
-                            token.token_text_trimmed(),
-                        );
-                    }
-                    AnySvelteBindingAssignmentBinding::AnySvelteDestructuredName(nested) => {
-                        queue.push_back(nested);
-                    }
-                    AnySvelteBindingAssignmentBinding::SvelteRestBinding(rest) => {
-                        let name = rest.name().ok()?;
-                        let token = name.ident_token().ok()?;
-                        self.register_binding(
-                            token.text_trimmed_range(),
-                            token.token_text_trimmed(),
-                        );
-                    }
-                    AnySvelteBindingAssignmentBinding::SvelteRenameBinding(rename) => {
-                        match rename.name().ok()? {
-                            AnySvelteBindingAssignmentBinding::SvelteName(ident) => {
-                                let token = ident.ident_token().ok()?;
-                                self.register_binding(
-                                    token.text_trimmed_range(),
-                                    token.token_text_trimmed(),
-                                );
-                            }
-                            AnySvelteBindingAssignmentBinding::AnySvelteDestructuredName(
-                                nested,
-                            ) => {
-                                queue.push_back(nested);
-                            }
-                            AnySvelteBindingAssignmentBinding::SvelteRestBinding(rest) => {
-                                let name = rest.name().ok()?;
-                                let token = name.ident_token().ok()?;
-                                self.register_binding(
-                                    token.text_trimmed_range(),
-                                    token.token_text_trimmed(),
-                                );
-                            }
-                            AnySvelteBindingAssignmentBinding::SvelteRenameBinding(_) => {}
-                        }
-                    }
-                }
-            }
-        }
-
-        Some(())
-    }
-
     fn visit_js_source_snippet(
         &mut self,
         root: &AnyJsRoot,
         host_file_source: &HtmlFileSource,
         js_file_source: &JsFileSource,
-        embed_block_kind: Option<&EmbeddedBlockKind>,
     ) {
         let previous_is_vue_source = self.is_vue_source;
         let previous_is_vue_setup = self.is_vue_setup;
         self.is_vue_source = host_file_source.is_vue();
         self.is_vue_setup = self.is_vue_source && js_file_source.as_embedding_kind().is_vue_setup();
 
-        let preorder = root.syntax().preorder();
+        let kinds = JsModuleItemList::KIND_SET.union(JsCallExpression::KIND_SET);
 
-        for event in preorder {
+        for event in root.syntax().preorder_of_kinds(kinds) {
             match event {
                 WalkEvent::Enter(node) => {
                     if let Some(module_item) = JsModuleItemList::cast_ref(&node) {
                         self.visit_module_item_list(module_item);
-                    } else if let Some(expr) = JsCallExpression::cast_ref(&node) {
-                        match host_file_source.variant() {
-                            HtmlVariant::Standard(_) | HtmlVariant::Astro => {}
-                            HtmlVariant::Vue => {
-                                self.visit_define_props_call(&expr);
-                            }
-                            HtmlVariant::Svelte => {
-                                self.visit_svelte_block_call_expressions(&expr, embed_block_kind);
-                            }
-                            // TODO: Angular support
-                            HtmlVariant::Angular => {}
-                        }
-                    } else if let Some(assign) = JsAssignmentExpression::cast_ref(&node)
-                        && host_file_source.is_svelte()
+                    } else if let Some(expr) = JsCallExpression::cast_ref(&node)
+                        && host_file_source.is_vue()
                     {
-                        self.visit_svelte_const_assignment(&assign, embed_block_kind);
-                    } else if let Some(root) = JsSvelteSnippetRoot::cast_ref(&node)
-                        && host_file_source.is_svelte()
-                    {
-                        self.visit_svelte_snippet_declaration(&root, embed_block_kind);
-                    } else if let Some(root) = JsSvelteDeclarationRoot::cast_ref(&node)
-                        && host_file_source.is_svelte()
-                    {
-                        self.visit_svelte_declaration(&root, embed_block_kind);
+                        self.visit_define_props_call(&expr);
                     }
                 }
                 WalkEvent::Leave(_) => {}
@@ -715,249 +782,19 @@ impl EmbeddedBindingsBuilder {
         self.is_vue_setup = previous_is_vue_setup;
     }
 
-    fn visit_svelte_const_assignment(
-        &mut self,
-        assign: &JsAssignmentExpression,
-        embed_block_kind: Option<&EmbeddedBlockKind>,
-    ) -> Option<()> {
-        let EmbeddedBlockKind::Svelte(SvelteBlockKind::Const) = embed_block_kind? else {
-            return None;
-        };
-        let left = assign.left().ok()?;
-        let ident = left.as_any_js_assignment()?.as_js_identifier_assignment()?;
-        let token = ident.name_token().ok()?;
-        self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-        Some(())
-    }
-
-    fn visit_svelte_snippet_declaration(
-        &mut self,
-        root: &JsSvelteSnippetRoot,
-        embed_block_kind: Option<&EmbeddedBlockKind>,
-    ) -> Option<()> {
-        let EmbeddedBlockKind::Svelte(SvelteBlockKind::Snippet) = embed_block_kind? else {
-            return None;
-        };
-
-        if let Ok(name) = root.name()
-            && let Some(name) = name.as_js_identifier_binding()
-            && let Ok(token) = name.name_token()
-        {
-            self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-        }
-
-        if let Ok(parameters) = root.parameters() {
-            for param in parameters.items().iter().flatten() {
-                if let Some(formal) = param
-                    .as_any_js_formal_parameter()
-                    .and_then(|fp| fp.as_js_formal_parameter())
-                    && let Ok(binding) = formal.binding()
-                {
-                    self.visit_any_js_binding_pattern(&binding);
-                }
+    fn visit_parameter_list_bindings(&mut self, parameters: &JsParameterList) {
+        for parameter in parameters.iter().flatten() {
+            let binding = match parameter {
+                AnyJsParameter::AnyJsFormalParameter(parameter) => parameter
+                    .as_js_formal_parameter()
+                    .and_then(|parameter| parameter.binding().ok()),
+                AnyJsParameter::JsRestParameter(parameter) => parameter.binding().ok(),
+                AnyJsParameter::TsThisParameter(_) => None,
+            };
+            if let Some(binding) = binding {
+                self.visit_any_js_binding_pattern(&binding);
             }
         }
-
-        None
-    }
-
-    fn visit_svelte_declaration(
-        &mut self,
-        root: &JsSvelteDeclarationRoot,
-        embed_block_kind: Option<&EmbeddedBlockKind>,
-    ) -> Option<()> {
-        let EmbeddedBlockKind::Svelte(SvelteBlockKind::Declaration) = embed_block_kind? else {
-            return None;
-        };
-
-        let declaration = root.declaration().ok()?;
-        let declaration = declaration.as_js_variable_declaration()?;
-        for declarator in declaration.declarators().iter().flatten() {
-            self.visit_any_js_binding_pattern(&declarator.id().ok()?)?;
-        }
-
-        Some(())
-    }
-
-    fn visit_svelte_block_call_expressions(
-        &mut self,
-        call_expression: &JsCallExpression,
-        embed_block_kind: Option<&EmbeddedBlockKind>,
-    ) -> Option<()> {
-        let embed_block_kind = embed_block_kind?;
-        match embed_block_kind {
-            EmbeddedBlockKind::Svelte(svelte) => match svelte {
-                SvelteBlockKind::Render => {
-                    let callee = call_expression.callee().ok()?;
-                    let ident = callee.as_js_identifier_expression()?;
-                    let token = ident.name().ok()?.value_token().ok()?;
-                    self.register_binding(token.text_trimmed_range(), token.token_text_trimmed())
-                }
-                SvelteBlockKind::Snippet => {
-                    let callee = call_expression.callee().ok()?;
-                    let ident = callee.as_js_identifier_expression()?;
-                    let token = ident.name().ok()?.value_token().ok()?;
-                    self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-
-                    let arguments = call_expression.arguments().ok()?;
-
-                    for argument in arguments.args().iter().flatten() {
-                        match argument {
-                            AnyJsCallArgument::AnyJsExpression(expr) => {
-                                self.visit_svelte_call_bindings(&expr);
-                            }
-                            AnyJsCallArgument::JsSpread(spread) => {
-                                let expr = spread.argument().ok()?;
-                                self.visit_svelte_call_bindings(&expr);
-                            }
-                        }
-                    }
-                }
-                SvelteBlockKind::Const | SvelteBlockKind::Declaration => {}
-            },
-            EmbeddedBlockKind::Neutral => return None,
-        }
-
-        None
-    }
-
-    fn visit_svelte_call_bindings(&mut self, expression: &AnyJsExpression) -> Option<()> {
-        match expression {
-            AnyJsExpression::JsIdentifierExpression(ident) => {
-                let token = ident.name().ok()?.value_token().ok()?;
-                self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-            }
-            AnyJsExpression::JsObjectExpression(object) => {
-                for member in object.members().iter().flatten() {
-                    match member {
-                        AnyJsObjectMember::JsShorthandPropertyObjectMember(prop) => {
-                            let token = prop.name().ok()?.value_token().ok()?;
-                            self.register_binding(
-                                token.text_trimmed_range(),
-                                token.token_text_trimmed(),
-                            );
-                        }
-                        AnyJsObjectMember::JsPropertyObjectMember(prop) => {
-                            let value = prop.value().ok()?;
-                            self.visit_svelte_call_bindings(&value);
-                        }
-                        AnyJsObjectMember::JsSpread(spread) => {
-                            let argument = spread.argument().ok()?;
-                            self.visit_svelte_call_bindings(&argument);
-                        }
-                        AnyJsObjectMember::JsBogusMember(_)
-                        | AnyJsObjectMember::JsGetterObjectMember(_)
-                        | AnyJsObjectMember::JsMetavariable(_)
-                        | AnyJsObjectMember::JsMethodObjectMember(_)
-                        | AnyJsObjectMember::JsSetterObjectMember(_) => {}
-                    }
-                }
-            }
-            AnyJsExpression::JsArrayExpression(array) => {
-                for element in array.elements().iter().flatten() {
-                    match element {
-                        AnyJsArrayElement::AnyJsExpression(expr) => {
-                            self.visit_svelte_call_bindings(&expr);
-                        }
-                        AnyJsArrayElement::JsSpread(spread) => {
-                            let argument = spread.argument().ok()?;
-                            self.visit_svelte_call_bindings(&argument);
-                        }
-                        AnyJsArrayElement::JsArrayHole(_) => {}
-                    }
-                }
-            }
-            AnyJsExpression::JsAssignmentExpression(assign) => {
-                let left = assign.left().ok()?;
-                self.visit_svelte_assignment_pattern(left);
-            }
-            _ => {}
-        }
-
-        None
-    }
-
-    fn visit_svelte_assignment_pattern(&mut self, pattern: AnyJsAssignmentPattern) -> Option<()> {
-        let mut queue: VecDeque<AnyJsAssignmentPattern> = VecDeque::new();
-        queue.push_back(pattern);
-
-        while let Some(current) = queue.pop_front() {
-            self.process_svelte_assignment_pattern_step(current, &mut queue);
-        }
-
-        Some(())
-    }
-
-    fn process_svelte_assignment_pattern_step(
-        &mut self,
-        current: AnyJsAssignmentPattern,
-        queue: &mut VecDeque<AnyJsAssignmentPattern>,
-    ) -> Option<()> {
-        match current {
-            AnyJsAssignmentPattern::AnyJsAssignment(assignment) => {
-                let ident = assignment.as_js_identifier_assignment()?;
-                let token = ident.name_token().ok()?;
-                self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-            }
-            AnyJsAssignmentPattern::JsObjectAssignmentPattern(object) => {
-                for member in object.properties().iter().flatten() {
-                    self.process_svelte_object_assignment_member(member, queue);
-                }
-            }
-            AnyJsAssignmentPattern::JsArrayAssignmentPattern(array) => {
-                for element in array.elements().iter().flatten() {
-                    self.process_svelte_array_assignment_element(element, queue);
-                }
-            }
-        }
-        Some(())
-    }
-
-    fn process_svelte_object_assignment_member(
-        &mut self,
-        member: AnyJsObjectAssignmentPatternMember,
-        queue: &mut VecDeque<AnyJsAssignmentPattern>,
-    ) -> Option<()> {
-        match member {
-            AnyJsObjectAssignmentPatternMember::JsObjectAssignmentPatternProperty(prop) => {
-                let inner = prop.pattern().ok()?;
-                queue.push_back(inner);
-            }
-            AnyJsObjectAssignmentPatternMember::JsObjectAssignmentPatternShorthandProperty(
-                prop,
-            ) => {
-                let identifier = prop.identifier().ok()?;
-                let token = identifier.name_token().ok()?;
-                self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-            }
-            AnyJsObjectAssignmentPatternMember::JsObjectAssignmentPatternRest(rest) => {
-                let target = rest.target().ok()?;
-                let ident = target.as_js_identifier_assignment()?;
-                let token = ident.name_token().ok()?;
-                self.register_binding(token.text_trimmed_range(), token.token_text_trimmed());
-            }
-            AnyJsObjectAssignmentPatternMember::JsBogusAssignment(_) => {}
-        }
-        Some(())
-    }
-
-    fn process_svelte_array_assignment_element(
-        &mut self,
-        element: AnyJsArrayAssignmentPatternElement,
-        queue: &mut VecDeque<AnyJsAssignmentPattern>,
-    ) -> Option<()> {
-        match element {
-            AnyJsArrayAssignmentPatternElement::JsArrayAssignmentPatternElement(el) => {
-                let inner = el.pattern().ok()?;
-                queue.push_back(inner);
-            }
-            AnyJsArrayAssignmentPatternElement::JsArrayAssignmentPatternRestElement(rest) => {
-                let inner = rest.pattern().ok()?;
-                queue.push_back(inner);
-            }
-            AnyJsArrayAssignmentPatternElement::JsArrayHole(_) => {}
-        }
-        Some(())
     }
 
     fn visit_module_item_list(&mut self, list: JsModuleItemList) {
@@ -1084,9 +921,8 @@ impl EmbeddedBindingsBuilder {
 
         // `export const foo = ...`, `export function foo() {}`, etc. declare a
         // binding just like their non-exported counterparts. This matters for
-        // Svelte's `<script module>` and Vue's non-`setup` `<script>`, whose
-        // top-level bindings (exported or not) are visible from sibling
-        // script blocks.
+        // Vue's non-`setup` `<script>`, whose top-level bindings (exported or
+        // not) are visible from sibling script blocks.
         if let Some(declaration_clause) = clause.as_any_js_declaration_clause() {
             self.register_exported_declaration(declaration_clause);
         }
@@ -1621,9 +1457,12 @@ impl EmbeddedReferencesBuilder {
     }
 
     fn visit_non_source_snippet(&mut self, root: &AnyJsRoot, file_source: &JsFileSource) {
-        let preorder = root.syntax().preorder();
+        let kinds = JsxReferenceIdentifier::KIND_SET
+            .union(JsReferenceIdentifier::KIND_SET)
+            .union(JsIdentifierAssignment::KIND_SET)
+            .union(JsStaticMemberExpression::KIND_SET);
 
-        for event in preorder {
+        for event in root.syntax().preorder_of_kinds(kinds) {
             match event {
                 WalkEvent::Enter(node) => {
                     if let Some(reference) = JsxReferenceIdentifier::cast_ref(&node) {
@@ -1643,8 +1482,30 @@ impl EmbeddedReferencesBuilder {
         }
     }
 
+    /// Registers the type references of a Vue `<script setup>` that refer to one of the
+    /// `generic_names` declared by its `generic` attribute.
+    fn visit_vue_setup_generic_references(
+        &mut self,
+        root: &AnyJsRoot,
+        generic_names: &[TokenText],
+    ) {
+        for node in root.syntax().descendants() {
+            if let Some(reference) = JsReferenceIdentifier::cast_ref(&node)
+                && let Ok(name_token) = reference.value_token()
+                && AnyJsIdentifierReference::from(reference).is_only_type()
+                && generic_names
+                    .iter()
+                    .any(|name| name.text() == name_token.text_trimmed())
+            {
+                self.register_type_reference(
+                    name_token.text_trimmed_range(),
+                    name_token.token_text_trimmed(),
+                );
+            }
+        }
+    }
+
     fn visit_html_root(&mut self, root: &HtmlRoot, file_source: &HtmlFileSource) {
-        let is_svelte = file_source.is_svelte();
         let is_vue = file_source.is_vue();
         for node in root.syntax().descendants() {
             if let Some(element) = HtmlElement::cast_ref(&node) {
@@ -1655,52 +1516,10 @@ impl EmbeddedReferencesBuilder {
                 self.visit_html_self_closing_element(&element);
             }
 
-            if is_svelte && let Some(directive) = AnySvelteDirective::cast_ref(&node) {
-                self.register_svelte_directive_reference(&directive);
-            }
-
             if is_vue && let Some(directive) = AnyVueDirective::cast_ref(&node) {
                 self.register_vue_directive_reference(&directive);
             }
         }
-    }
-
-    fn register_svelte_directive_reference(
-        &mut self,
-        directive: &AnySvelteDirective,
-    ) -> Option<()> {
-        let value = match directive {
-            AnySvelteDirective::SvelteUseDirective(directive) => directive.value().ok()?,
-            AnySvelteDirective::SvelteTransitionDirective(directive) => directive.value().ok()?,
-            AnySvelteDirective::SvelteInDirective(directive) => directive.value().ok()?,
-            AnySvelteDirective::SvelteOutDirective(directive) => directive.value().ok()?,
-            AnySvelteDirective::SvelteAnimateDirective(directive) => directive.value().ok()?,
-            AnySvelteDirective::SvelteBindDirective(directive) => {
-                let value = directive.value().ok()?;
-                if value.initializer().is_some() {
-                    return None;
-                }
-                value
-            }
-            AnySvelteDirective::SvelteStyleDirective(_)
-            | AnySvelteDirective::SvelteClassDirective(_) => return None,
-        };
-
-        self.register_svelte_binding_property(value.property().ok())
-    }
-
-    fn register_svelte_binding_property(
-        &mut self,
-        property: Option<AnySvelteBindingProperty>,
-    ) -> Option<()> {
-        let token = match property? {
-            AnySvelteBindingProperty::SvelteName(name) => name.ident_token().ok()?,
-            AnySvelteBindingProperty::SvelteMemberProperty(_)
-            | AnySvelteBindingProperty::SvelteLiteral(_) => return None,
-        };
-
-        self.register_reference(token.text_trimmed_range(), token.token_text_trimmed());
-        Some(())
     }
 
     fn register_vue_directive_reference(&mut self, directive: &AnyVueDirective) -> Option<()> {
@@ -1843,5 +1662,188 @@ impl EmbeddedReferencesBuilder {
             self.visit_reference_identifier(reference.clone())?;
         }
         Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bindings::{InternedBindingTokenText, get_binding_by_name};
+    use crate::components::component_at;
+    use crate::references::{InternedReference, is_reference_used};
+    use crate::testing::{
+        SVELTE_EACH_BINDING_SOURCE_INDEX, SVELTE_SOURCE_INDEX, TestDb, TestSnippet,
+        VUE_SCRIPT_SETUP_SOURCE_INDEX, VUE_SCRIPT_SOURCE_INDEX, document,
+        parse_html_source_with_js_snippet, parse_js_source, parse_vue_source, token_text,
+    };
+    use biome_languages::has_embedded_content;
+    use biome_rowan::TextSize;
+
+    #[test]
+    fn svelte_component_leaves_names_to_its_semantic_model() {
+        let db = TestDb::new();
+        let clause = "{ [key]: [value = fallback, ...rest] }, index (value)";
+        let host = format!("{{#each items as {clause}}}{{value}}{{/each}}");
+        let content_range = TextRange::at(
+            TextSize::try_from(host.find(clause).unwrap()).unwrap(),
+            TextSize::of(clause),
+        );
+        let path = camino::Utf8Path::new("src/App.svelte");
+        db.insert_document(
+            path,
+            &host,
+            SVELTE_SOURCE_INDEX,
+            vec![TestSnippet {
+                text: clause.to_string(),
+                element_range: content_range,
+                content_range,
+                content_offset: content_range.start(),
+                source_index: SVELTE_EACH_BINDING_SOURCE_INDEX,
+            }],
+        );
+        let file = document(&db, path);
+        assert!(!file.parsed(&db).has_errors());
+
+        for name in ["value", "rest", "index", "key", "fallback"] {
+            let binding = get_binding_by_name(
+                &db,
+                InternedBindingTokenText::new(&db, file, token_text(name)),
+            );
+            assert!(binding.is_none(), "{name} should not be collected");
+            let reference = InternedReference::new(&db, file, token_text(name));
+            assert!(
+                !is_reference_used(&db, reference),
+                "{name} should not be collected"
+            );
+        }
+    }
+
+    #[test]
+    fn has_embedded_content_is_false_for_a_plain_script() {
+        let db = TestDb::new();
+        let source = "import Component from \"./Component.vue\"; Component;";
+        let path = parse_js_source(&db, source, Vec::new());
+
+        assert!(!has_embedded_content(&db, document(&db, &path)));
+
+        // The lookups that a `false` answer lets callers skip find nothing.
+        assert!(
+            get_binding_by_name(
+                &db,
+                InternedBindingTokenText::new(&db, document(&db, &path), token_text("Component"))
+            )
+            .is_none()
+        );
+        assert!(!is_reference_used(
+            &db,
+            InternedReference::new(&db, document(&db, &path), token_text("Component"))
+        ));
+        let whole_file = TextRange::up_to(TextSize::of(source));
+        assert!(component_at(&db, document(&db, &path), whole_file).is_none());
+    }
+
+    #[test]
+    fn collected_vue_data_tracks_every_script_snippet() {
+        let db = TestDb::new();
+        let setup = "const setup = true;";
+        let script = "export default {};";
+        let source = format!("<script setup>{setup}</script><script>{script}</script><template />");
+        let range_of = |text: &str| {
+            TextRange::at(
+                TextSize::from(source.find(text).unwrap() as u32),
+                TextSize::of(text),
+            )
+        };
+        let setup_range = range_of(setup);
+        let script_range = range_of(script);
+        let setup_offset = TextSize::from(1_000);
+        let path = camino::Utf8Path::new("src/App.vue");
+        db.insert_document(
+            path,
+            &source,
+            0,
+            vec![
+                TestSnippet {
+                    text: setup.to_string(),
+                    element_range: setup_range,
+                    content_range: setup_range,
+                    content_offset: setup_offset,
+                    source_index: VUE_SCRIPT_SETUP_SOURCE_INDEX,
+                },
+                TestSnippet {
+                    text: script.to_string(),
+                    element_range: script_range,
+                    content_range: script_range,
+                    content_offset: script_range.start(),
+                    source_index: VUE_SCRIPT_SOURCE_INDEX,
+                },
+            ],
+        );
+        let file = document(&db, path);
+        let snippets: Vec<_> = file
+            .snippets(&db)
+            .iter()
+            .map(|snippet| {
+                EmbeddedSnippet::new(
+                    snippet.parsed(&db),
+                    snippet.content_range(&db),
+                    snippet.content_offset(&db),
+                    db.source_from_index(snippet.document_source_index(&db))
+                        .expect("a snippet source"),
+                )
+            })
+            .collect();
+        let data = collect_embedded_data(
+            DocumentFileSource::Html(HtmlFileSource::vue()),
+            file.parsed(&db),
+            snippets,
+        );
+        let model = data.vue_model().expect("a Vue model");
+        let offsets: Vec<_> = model.snippets().map(|snippet| snippet.offset()).collect();
+
+        assert_eq!(offsets, [setup_offset, script_range.start()]);
+    }
+
+    #[test]
+    fn has_embedded_content_is_true_for_an_html_like_host() {
+        let db = TestDb::new();
+        let path = parse_vue_source(&db, "<template><Component /></template>");
+
+        assert!(has_embedded_content(&db, document(&db, &path)));
+    }
+
+    #[test]
+    fn has_embedded_content_is_true_for_an_html_host_with_a_snippet() {
+        let db = TestDb::new();
+        let js = "const schema = {};";
+        let path = parse_html_source_with_js_snippet(
+            &db,
+            &format!(r#"<script type="module">{js}</script>"#),
+            js,
+        );
+
+        assert!(has_embedded_content(&db, document(&db, &path)));
+    }
+
+    #[test]
+    fn has_embedded_content_is_true_for_a_script_with_a_snippet() {
+        let db = TestDb::new();
+        let source = "const used = 1; html`${used}`;";
+        let content_start = TextSize::from(source.find("${used}").unwrap() as u32 + 2);
+        let content_range = TextRange::at(content_start, TextSize::of("used"));
+        let snippet = TestSnippet {
+            text: "used".to_string(),
+            element_range: content_range,
+            content_range,
+            content_offset: content_start,
+            source_index: 3,
+        };
+        let path = parse_js_source(&db, source, vec![snippet]);
+
+        assert!(has_embedded_content(&db, document(&db, &path)));
+        assert!(is_reference_used(
+            &db,
+            InternedReference::new(&db, document(&db, &path), token_text("used"))
+        ));
     }
 }

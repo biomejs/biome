@@ -1,17 +1,60 @@
 use crate::db::ModuleDb;
 use crate::module_graph::{ModuleInfo, ModuleInfoKind};
 use crate::traverse::{UpwardTraversalAction, UpwardTraversalVisitor};
-use crate::{CssPropertyDefinition, JsImportPath, JsImportPhase, JsModuleInfo};
+use crate::{CssPropertyDefinition, HtmlImport, JsImportPath, JsImportPhase, JsModuleInfo};
+use biome_astro_semantic::{BlockKind, astro_model_from_source};
 use biome_console::markup;
 use biome_css_semantic::db::{
-    css_property_definitions_from_snippet, css_property_definitions_from_source,
+    css_property_definitions_from_model, css_property_definitions_from_snippet,
+    css_property_definitions_from_source,
 };
+use biome_css_semantic::{
+    SemanticModelOptions, SyntheticCustomProperty, semantic_model_with_options,
+};
+use biome_css_syntax::{AnyCssRoot, decode_css_identifier};
 use biome_fs::normalize_path;
+use biome_parser::db::{SourceExt, TrackedSnippet};
 use biome_rowan::{TextRange, TextSize, TokenText};
 use camino::{Utf8Path, Utf8PathBuf};
 use indexmap::IndexMap;
 use rustc_hash::FxHashSet;
 use std::rc::Rc;
+
+#[salsa::tracked]
+fn css_property_definitions_from_embedded_snippet<'db>(
+    db: &'db dyn ModuleDb,
+    snippet: TrackedSnippet<'db>,
+) -> Vec<biome_css_semantic::db::CssPropertyDefinition> {
+    let Some(file_source) = db
+        .source_from_index(snippet.document_source_index(db))
+        .and_then(|source| source.to_css_file_source())
+    else {
+        return Vec::new();
+    };
+    if !file_source.as_embedding_kind().is_astro() {
+        return css_property_definitions_from_snippet(db, snippet).clone();
+    }
+    let mut options = SemanticModelOptions::default();
+
+    let astro_model = astro_model_from_source(db, snippet.source(db));
+    if let Some(block) = astro_model.blocks().find(|block| {
+        block.kind() == BlockKind::Style
+            && block
+                .content_range()
+                .is_some_and(|range| range.contains_range(snippet.content_range(db)))
+    }) {
+        options.synthetic_custom_properties = block
+            .define_vars()
+            .map(|variable| {
+                SyntheticCustomProperty::new(variable.semantic_name().clone())
+                    .with_host_range(variable.host_range())
+            })
+            .collect();
+    }
+    let root: AnyCssRoot = snippet.parsed(db).tree();
+    let model = semantic_model_with_options(&root, options);
+    css_property_definitions_from_model(&model)
+}
 
 /// Minimal step for efficient CSS class checking during traversal.
 /// Used in the happy path where we're just checking if classes exist.
@@ -52,92 +95,93 @@ pub struct ImportTreeNode {
     pub parent_components: Vec<Self>,
 }
 
-/// Traverses component importers to discover CSS classes visible to them.
+/// Returns the CSS classes that `importer` provides to the modules it imports.
 ///
-/// Modules are visited at most once across the entire traversal. Each eligible
-/// JavaScript importer contributes its static CSS imports. HTML importers
-/// contribute linked, static, and dynamic CSS imports together with classes
-/// from global inline styles.
-pub(crate) struct CssClassTraversal<'db> {
-    db: &'db dyn ModuleDb,
-    visited: FxHashSet<Utf8PathBuf>,
-}
-
-impl<'db> CssClassTraversal<'db> {
-    /// Creates a class traversal with `start` already visited.
-    ///
-    /// Seeding the starting module prevents an import cycle from yielding its
-    /// direct CSS imports a second time.
-    pub(crate) fn new(db: &'db dyn ModuleDb, start: &Utf8Path) -> Self {
-        Self {
-            db,
-            visited: [start.to_path_buf()].into_iter().collect(),
-        }
-    }
-}
-
-impl UpwardTraversalVisitor for CssClassTraversal<'_> {
-    type Branch = ();
-    type Item = CssClassStep;
-
-    fn db(&self) -> &dyn ModuleDb {
-        self.db
-    }
-
-    fn should_visit_importer(
-        &self,
-        imported_path: &Utf8Path,
-        importer: ModuleInfo,
-        _branch: &Self::Branch,
-    ) -> bool {
-        let importer_path = importer.path(self.db);
-        let importer = importer.kind(self.db);
-        !matches!(importer, ModuleInfoKind::Css(_))
-            && !self.visited.contains(importer_path)
-            && imports_path(&importer, imported_path)
-    }
-
-    /// Collects the importer's CSS classes and continues through its importers.
-    ///
-    /// The importer is marked globally visited before traversal continues.
-    fn visit_importer(
-        &mut self,
-        _imported_path: &Utf8Path,
-        importer: ModuleInfo,
-        _branch: &Self::Branch,
-    ) -> Vec<UpwardTraversalAction<Self::Item, Self::Branch>> {
-        let db = self.db;
-        let importer_path = importer.path(db);
-        let importer = importer.kind(db);
-        self.visited.insert(importer_path.to_path_buf());
-
-        let items = match importer {
-            ModuleInfoKind::Js(js_info) => js_info
-                .import_paths
+/// A JavaScript module provides the CSS files it imports statically. An HTML
+/// module provides its linked stylesheets, the CSS files its scripts import,
+/// and the classes of its global inline styles. The global styles step is
+/// returned even when it contains no classes. A CSS module provides nothing.
+pub(crate) fn provided_css_class_steps(
+    db: &dyn ModuleDb,
+    importer: ModuleInfo,
+) -> Vec<CssClassStep> {
+    match importer.kind(db) {
+        ModuleInfoKind::Js(js_info) => js_info
+            .import_paths
+            .iter()
+            .filter(|import| import.kind.is_static())
+            .filter_map(|import_path| {
+                let resolved = import_path.resolve_js(db, importer);
+                css_class_step(db, resolved.path().as_path()?)
+            })
+            .collect(),
+        ModuleInfoKind::Html(html_info) => {
+            let mut items = html_info
+                .imported_stylesheets
                 .iter()
-                .filter(|import| import.kind.is_static())
-                .filter_map(|import_path| css_class_step(db, import_path.as_path()?))
-                .collect(),
-            ModuleInfoKind::Html(html_info) => {
-                let mut items = html_info
-                    .imported_stylesheets
-                    .iter()
-                    .chain(html_info.import_paths.iter())
-                    .filter_map(|import_path| css_class_step(db, import_path.as_path()?))
-                    .collect::<Vec<_>>();
-                items.push(CssClassStep {
-                    css_path: importer_path.to_path_buf(),
-                    css_classes: html_info.get_global_styles(),
-                });
-                items
-            }
-            ModuleInfoKind::Css(_) => Vec::new(),
-        };
+                .filter_map(|import_path| {
+                    let resolved = import_path.resolve_css(db, importer);
+                    css_class_step(db, resolved.path().as_path()?)
+                })
+                .collect::<Vec<_>>();
+            items.extend(html_info.import_paths.iter().filter_map(|import_path| {
+                let resolved = import_path.resolve_html(db, importer);
+                css_class_step(db, resolved.path().as_path()?)
+            }));
+            items.push(CssClassStep {
+                css_path: importer.path(db).to_path_buf(),
+                css_classes: html_info.get_global_styles(),
+            });
+            items
+        }
+        ModuleInfoKind::Css(_) => Vec::new(),
+    }
+}
 
-        vec![UpwardTraversalAction {
-            items,
-            continue_with: Some(()),
-        }]
+/// Returns whether [provided_css_class_steps] returns at least one step for
+/// `module`.
+pub(crate) fn provides_css_classes(db: &dyn ModuleDb, module: ModuleInfo) -> bool {
+    match module.kind(db) {
+        ModuleInfoKind::Js(js_info) => js_info
+            .import_paths
+            .iter()
+            .filter(|import| import.kind.is_static())
+            .any(|import_path| {
+                import_path
+                    .resolve_js(db, module)
+                    .path()
+                    .as_path()
+                    .is_some_and(|path| db.css_module_info_for_path(path).is_some())
+            }),
+        ModuleInfoKind::Html(_) => true,
+        ModuleInfoKind::Css(_) => false,
+    }
+}
+
+/// Returns the resolved paths that `module` imports and to which it provides
+/// CSS classes.
+///
+/// JavaScript type-only imports are skipped because they don't load the
+/// imported module. CSS modules return no paths: a CSS `@import` doesn't
+/// expose the importing stylesheet to components.
+pub(crate) fn css_class_import_paths(db: &dyn ModuleDb, module: ModuleInfo) -> Vec<Utf8PathBuf> {
+    match module.kind(db) {
+        ModuleInfoKind::Js(info) => js_import_paths_in_source_order(info)
+            .filter_map(|import| import.resolve_js(db, module).path().as_path())
+            .map(Utf8Path::to_path_buf)
+            .collect(),
+        ModuleInfoKind::Html(info) => info
+            .imported_stylesheets
+            .iter()
+            .filter_map(|import| import.resolve_css(db, module).path().as_path())
+            .chain(
+                info.import_paths
+                    .iter()
+                    .filter_map(|import| import.resolve_html(db, module).path().as_path()),
+            )
+            .map(Utf8Path::to_path_buf)
+            .collect(),
+        ModuleInfoKind::Css(_) => Vec::new(),
     }
 }
 
@@ -248,7 +292,7 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
     fn actions_for_imports(
         &mut self,
         imported_path: &Utf8Path,
-        imports: &[&Utf8Path],
+        imports: &[Utf8PathBuf],
         next_branch: CssPropertyBranch,
     ) -> Vec<UpwardTraversalAction<CssPropertyDefinition, CssPropertyBranch>> {
         let definition = imports
@@ -257,7 +301,7 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
             .find_map(|path| self.last_property_in_module_context_from(path, next_branch.clone()));
         imports
             .iter()
-            .filter(|path| **path == imported_path)
+            .filter(|path| path.as_path() == imported_path)
             .map(|_| self.action(definition.clone(), next_branch.clone()))
             .collect()
     }
@@ -267,8 +311,9 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
         &self,
         path: &Utf8Path,
     ) -> Option<CssPropertyDefinition> {
+        let module = self.db.module_for_path(path)?;
         let branch = CssPropertyBranch::new(path.to_path_buf());
-        self.html_property_contexts(path, false)
+        self.html_property_contexts(module, false)
             .into_iter()
             .rev()
             .find_map(|context| match context.kind {
@@ -284,12 +329,19 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
         &self,
         path: &Utf8Path,
     ) -> Option<CssPropertyDefinition> {
-        let info = self.db.js_module_info_for_path(path)?;
+        let module = self.db.module_for_path(path)?;
+        let module_kind = module.kind(self.db);
+        let info = module_kind.as_js_module_info()?;
         let branch = CssPropertyBranch::new(path.to_path_buf());
-        js_import_paths_in_source_order(&info)
+        js_import_paths_in_source_order(info)
             .rev()
-            .filter_map(|import| import.as_path())
-            .find_map(|path| self.last_property_in_module_context_from(path, branch.clone()))
+            .find_map(|import| {
+                let resolved = import.resolve_js(self.db, module);
+                self.last_property_in_module_context_from(
+                    resolved.path().as_path()?,
+                    branch.clone(),
+                )
+            })
     }
 
     /// Returns the last visible definition in a CSS import context.
@@ -332,7 +384,8 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
                         return Some(definition);
                     }
                     stack.extend(info.imports.iter().filter_map(|import| {
-                        let path = import.resolved_path.as_path()?;
+                        let resolved = import.resolve_css(self.db, module);
+                        let path = resolved.path().as_path()?;
                         if branch.contains(path) {
                             return None;
                         }
@@ -344,7 +397,7 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
                 }
                 ModuleInfoKind::Html(_) => {
                     stack.extend(
-                        self.html_property_contexts(&path, true)
+                        self.html_property_contexts(module, true)
                             .into_iter()
                             .filter_map(|context| match context.kind {
                                 HtmlPropertyContextKind::Definition(definition) => {
@@ -356,8 +409,9 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
                     );
                 }
                 ModuleInfoKind::Js(info) => {
-                    stack.extend(js_import_paths_in_source_order(&info).filter_map(|import| {
-                        let path = import.as_path()?;
+                    stack.extend(js_import_paths_in_source_order(info).filter_map(|import| {
+                        let resolved = import.resolve_js(self.db, module);
+                        let path = resolved.path().as_path()?;
                         if branch.contains(path) {
                             return None;
                         }
@@ -375,12 +429,13 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
     /// Returns the last definition visible through the stylesheet's imports.
     fn last_property_in_imports(
         &self,
+        module: ModuleInfo,
         info: &crate::CssModuleInfo,
         branch: CssPropertyBranch,
     ) -> Option<CssPropertyDefinition> {
         info.imports.iter().rev().find_map(|import| {
-            let path = import.resolved_path.as_path()?;
-            self.last_property_in_module_context_from(path, branch.clone())
+            let resolved = import.resolve_css(self.db, module);
+            self.last_property_in_module_context_from(resolved.path().as_path()?, branch.clone())
         })
     }
 
@@ -400,26 +455,75 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
 
     fn html_property_contexts(
         &self,
-        path: &Utf8Path,
+        module: ModuleInfo,
         only_global: bool,
     ) -> Vec<HtmlPropertyContext> {
-        let Some(info) = self.db.html_module_info_for_path(path) else {
+        let path = module.path(self.db);
+        let module_kind = module.kind(self.db);
+        let Some(info) = module_kind.as_html_module_info() else {
             return Vec::new();
         };
+        let is_visible = |import: &&HtmlImport| !only_global || import.applicability.is_global();
         let mut contexts = info
             .imported_stylesheets
             .iter()
-            .chain(info.import_paths.iter())
-            .filter(|import| !only_global || import.applicability.is_global())
-            .filter_map(|import| {
+            .filter(is_visible)
+            .map(|import| (import, import.resolve_css(self.db, module)))
+            .chain(
+                info.import_paths
+                    .iter()
+                    .filter(is_visible)
+                    .map(|import| (import, import.resolve_html(self.db, module))),
+            )
+            .filter_map(|(import, resolved)| {
                 Some(HtmlPropertyContext {
                     position: import.range.start(),
-                    kind: HtmlPropertyContextKind::Import(import.as_path()?.to_path_buf()),
+                    kind: HtmlPropertyContextKind::Import(resolved.path().as_path()?.to_path_buf()),
                 })
             })
             .collect::<Vec<_>>();
 
         if let Some(source) = self.db.parsed_source_for_path(path) {
+            let astro_model = self
+                .db
+                .source_from_index(source.document_source_index(self.db))
+                .and_then(|source_type| {
+                    source_type
+                        .to_html_file_source()
+                        .filter(|html| html.is_astro())
+                })
+                .map(|_| astro_model_from_source(self.db, source));
+            if let Some(astro_model) = astro_model {
+                let name = decode_css_identifier(self.name);
+                let semantic_name = name.strip_prefix("--");
+                contexts.extend(astro_model.blocks().filter_map(|block| {
+                    if block.kind() != BlockKind::Style
+                        || (only_global && !block.is_globally_scoped())
+                    {
+                        return None;
+                    }
+                    let semantic_name = semantic_name?;
+                    let range = block
+                        .define_vars()
+                        .find(|variable| {
+                            decode_css_identifier(variable.semantic_name()) == semantic_name
+                        })
+                        .map(|variable| variable.host_range())
+                        .or_else(|| {
+                            // Keys that can't be listed, such as a spread, may
+                            // declare any custom property.
+                            (!block.define_vars_open_reasons().is_empty())
+                                .then(|| block.host_range())
+                        })?;
+                    Some(HtmlPropertyContext {
+                        position: range.start(),
+                        kind: HtmlPropertyContextKind::Definition(CssPropertyDefinition {
+                            module_path: normalize_path(path),
+                            range,
+                        }),
+                    })
+                }));
+            }
             for snippet in source.snippets(self.db) {
                 let Some(file_source) = self
                     .db
@@ -432,8 +536,9 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
                     continue;
                 }
                 let snippet_is_global = file_source.embedding_applicability().is_global();
+                let definitions = css_property_definitions_from_embedded_snippet(self.db, *snippet);
                 contexts.extend(
-                    css_property_definitions_from_snippet(self.db, *snippet)
+                    definitions
                         .iter()
                         .filter(|definition| {
                             definition.matches(self.name)
@@ -442,8 +547,7 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
                                     || definition.is_globally_scoped())
                         })
                         .map(|definition| {
-                            // Parsed snippet trees exclude their parser base offset.
-                            let range = definition.range() + snippet.content_offset(self.db);
+                            let range = definition.range_in_host(snippet.content_offset(self.db));
                             HtmlPropertyContext {
                                 position: range.start(),
                                 kind: HtmlPropertyContextKind::Definition(CssPropertyDefinition {
@@ -463,10 +567,10 @@ impl<'db, 'name> CssPropertyTraversal<'db, 'name> {
     fn actions_for_html_imports(
         &mut self,
         imported_path: &Utf8Path,
-        importer_path: &Utf8Path,
+        importer: ModuleInfo,
         next_branch: CssPropertyBranch,
     ) -> Vec<UpwardTraversalAction<CssPropertyDefinition, CssPropertyBranch>> {
-        let contexts = self.html_property_contexts(importer_path, true);
+        let contexts = self.html_property_contexts(importer, true);
         let global_definition = contexts
             .iter()
             .rev()
@@ -517,7 +621,7 @@ impl UpwardTraversalVisitor for CssPropertyTraversal<'_, '_> {
         branch: &Self::Branch,
     ) -> bool {
         let importer_path = importer.path(self.db);
-        !branch.contains(importer_path) && imports_path(&importer.kind(self.db), imported_path)
+        !branch.contains(importer_path) && imports_path(self.db, importer, imported_path)
     }
 
     /// Resolves the definition visible from each import of `imported_path`.
@@ -534,49 +638,62 @@ impl UpwardTraversalVisitor for CssPropertyTraversal<'_, '_> {
         let db = self.db;
         let importer_path = importer.path(db);
         let next_branch = branch.with_path(importer_path.to_path_buf());
-        let importer = importer.kind(db);
-        match importer {
+        let importer_kind = importer.kind(db);
+        match importer_kind {
             ModuleInfoKind::Css(info) => info
                 .imports
                 .iter()
-                .filter(|import| import.resolved_path.as_path() == Some(imported_path))
+                .filter(|import| {
+                    import.resolve_css(db, importer).path().as_path() == Some(imported_path)
+                })
                 .map(|_| {
                     let local_definition = self.local_property_definition(importer_path);
-                    let definition = local_definition
-                        .or_else(|| self.last_property_in_imports(&info, next_branch.clone()));
+                    let definition = local_definition.or_else(|| {
+                        self.last_property_in_imports(importer, info, next_branch.clone())
+                    });
                     self.action(definition, next_branch.clone())
                 })
                 .collect(),
             ModuleInfoKind::Js(info) => {
-                let imports = js_import_paths_in_source_order(&info)
-                    .filter_map(|import| import.as_path())
+                let imports = js_import_paths_in_source_order(info)
+                    .filter_map(|import| {
+                        import
+                            .resolve_js(db, importer)
+                            .path()
+                            .as_path()
+                            .map(Utf8Path::to_path_buf)
+                    })
                     .collect::<Vec<_>>();
                 self.actions_for_imports(imported_path, &imports, next_branch)
             }
             ModuleInfoKind::Html(_) => {
-                self.actions_for_html_imports(imported_path, importer_path, next_branch)
+                self.actions_for_html_imports(imported_path, importer, next_branch)
             }
         }
     }
 }
 
 /// Returns whether `module` imports `path` through a supported import.
-fn imports_path(module: &ModuleInfoKind, path: &Utf8Path) -> bool {
-    match module {
+fn imports_path(db: &dyn ModuleDb, module: ModuleInfo, path: &Utf8Path) -> bool {
+    match module.kind(db) {
         ModuleInfoKind::Js(info) => info
             .import_paths
             .iter()
             .filter(|import| import.kind.is_dynamic() || import.phase != JsImportPhase::Type)
-            .any(|import| import.as_path() == Some(path)),
+            .any(|import| import.resolve_js(db, module).path().as_path() == Some(path)),
         ModuleInfoKind::Css(info) => info
             .imports
             .iter()
-            .any(|import| import.resolved_path.as_path() == Some(path)),
-        ModuleInfoKind::Html(info) => info
-            .imported_stylesheets
-            .iter()
-            .chain(info.import_paths.iter())
-            .any(|import| import.as_path() == Some(path)),
+            .any(|import| import.resolve_css(db, module).path().as_path() == Some(path)),
+        ModuleInfoKind::Html(info) => {
+            info.imported_stylesheets
+                .iter()
+                .any(|import| import.resolve_css(db, module).path().as_path() == Some(path))
+                || info
+                    .import_paths
+                    .iter()
+                    .any(|import| import.resolve_html(db, module).path().as_path() == Some(path))
+        }
     }
 }
 

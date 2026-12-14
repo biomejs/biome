@@ -1,0 +1,5 @@
+a:
+    b:
+        c:
+            <<<ROME_RANGE_START>>>d:    1<<<ROME_RANGE_END>>>
+            e:    2

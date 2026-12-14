@@ -1,8 +1,10 @@
 #![deny(clippy::use_self)]
 
+mod db;
 mod errors;
 mod resolver_fs_proxy;
 mod runtime_builtins;
+mod sass;
 
 use std::{borrow::Cow, cmp::Ordering, collections::HashSet, ops::Deref, sync::Arc};
 
@@ -11,9 +13,17 @@ use biome_json_value::{JsonObject, JsonValue};
 use biome_package::{PackageJson, TsConfigJson};
 use camino::{Utf8Path, Utf8PathBuf};
 
+pub use db::{
+    PackageJsonData, ResolvedPackage, ResolverDb, ResolverDbAdapter, ResolverPathChange,
+    ResolverPathChanges, ResolverPathData, ResolverPaths, TsConfigJsonData,
+    package_json_for_directory, package_json_for_path, package_json_from_source,
+    resolver_paths_need_sync, sync_resolver_paths, tsconfig_json_for_path,
+    tsconfig_json_from_source,
+};
 pub use errors::*;
 pub use resolver_fs_proxy::*;
 pub use runtime_builtins::{is_builtin_bun_module, is_builtin_node_module};
+pub use sass::{SassLoadRule, resolve_sass};
 
 /// Resolves the given `specifier` from the given `base_dir`.
 ///
@@ -75,6 +85,106 @@ pub fn resolve_with_metadata(
     }
 
     resolve_module(specifier, base_dir, fs, options)
+}
+
+/// Resolves the root directory of an installed package.
+///
+/// Unlike [`resolve`], this ignores package entry points and `exports`. The
+/// `specifier` must be an unscoped or scoped package name without a subpath.
+///
+/// # Errors
+///
+/// Returns an error when the specifier is invalid, the package cannot be
+/// found, its symlink is broken, or its `package.json` cannot be loaded.
+pub fn resolve_package_root(
+    specifier: &str,
+    base_dir: &Utf8Path,
+    fs: &dyn ResolverFsProxy,
+) -> Result<Utf8PathBuf, ResolveError> {
+    let package_name = parse_package_name(specifier)?;
+
+    for dir in base_dir.ancestors() {
+        let node_modules_path = dir.join("node_modules");
+        let node_modules_path = match fs.path_info(&node_modules_path) {
+            Ok(PathInfo::Directory) => Cow::Borrowed(&node_modules_path),
+            Ok(PathInfo::Symlink {
+                canonicalized_target,
+            }) => Cow::Owned(canonicalized_target),
+            Ok(PathInfo::File) | Err(ResolveError::NotFound) => continue,
+            Err(error) => return Err(error),
+        };
+
+        let package_path = join_package_name(&node_modules_path, package_name);
+        let package_path = match fs.path_info(&package_path) {
+            Ok(PathInfo::Directory) => package_path,
+            Ok(PathInfo::Symlink {
+                canonicalized_target,
+            }) => canonicalized_target,
+            Ok(PathInfo::File) | Err(ResolveError::NotFound) => continue,
+            Err(error) => return Err(error),
+        };
+
+        fs.read_package_json_in_directory(&package_path)?;
+        return Ok(package_path);
+    }
+
+    Err(ResolveError::NotFound)
+}
+
+fn join_package_name(base_path: &Utf8Path, package_name: &str) -> Utf8PathBuf {
+    let mut path = base_path.to_path_buf();
+    for component in package_name.split('/') {
+        path.push(component);
+    }
+    path
+}
+
+/// Returns whether an installed package defines an exact or pattern export for `subpath`.
+///
+/// A matching export is reported even when its target is `null`, invalid, or points to a missing
+/// file.
+///
+/// # Errors
+///
+/// Returns an error when the package cannot be found or its `package.json` cannot be loaded.
+pub fn package_has_exported_subpath(
+    package: &str,
+    subpath: &str,
+    base_dir: &Utf8Path,
+    fs: &dyn ResolverFsProxy,
+) -> Result<bool, ResolveError> {
+    let package_path = resolve_package_root(package, base_dir, fs)?;
+    let package_json = fs.read_package_json_in_directory(&package_path)?;
+    let Some(JsonValue::Object(exports)) = package_json.exports.as_ref() else {
+        return Ok(false);
+    };
+    Ok(matching_target_mapping(subpath, exports).is_some())
+}
+
+/// Returns whether `specifier` is an unscoped or scoped package name without a subpath.
+pub fn is_package_name(specifier: &str) -> bool {
+    parse_package_name(specifier).is_ok()
+}
+
+/// Splits a valid package specifier into its package name and optional subpath.
+///
+/// # Errors
+///
+/// Returns an error when the package name or subpath is malformed.
+pub fn package_specifier_parts(specifier: &str) -> Result<(&str, &str), ResolveError> {
+    let (package_name, subpath) = parse_package_specifier(specifier)?;
+    parse_package_name(package_name)?;
+    if specifier.ends_with('/')
+        || (!subpath.is_empty()
+            && subpath.split('/').any(|component| {
+                component.is_empty()
+                    || matches!(component, "." | "..")
+                    || component.contains(['\\', '%'])
+            }))
+    {
+        return Err(ResolveError::InvalidPackageSpecifier);
+    }
+    Ok((package_name, subpath))
 }
 
 /// Resolves the given absolute `path` with the extension aliases specified in the options.
@@ -328,7 +438,14 @@ fn resolve_import_alias(
         .as_object()
         .ok_or(ResolveError::InvalidMappingTarget)?;
 
-    resolve_target_mapping(specifier, imports, package_path, fs, options)
+    resolve_target_mapping(
+        specifier,
+        imports,
+        MappingField::Imports,
+        package_path,
+        fs,
+        options,
+    )
 }
 
 /// Resolves the given `subpath` inside the given `package_path` using the
@@ -344,19 +461,36 @@ fn resolve_export(
 
     match exports {
         JsonValue::Object(mapping) => {
-            resolve_target_mapping(subpath, mapping, package_path, fs, options).or_else(|err| {
-                match err {
-                    ResolveError::NotFound => {
-                        // exports can match directly on conditions too:
-                        resolve_target_value(exports, None, package_path, fs, options)
-                    }
-                    err => Err(err),
+            resolve_target_mapping(
+                subpath,
+                mapping,
+                MappingField::Exports,
+                package_path,
+                fs,
+                options,
+            )
+            .or_else(|err| match err {
+                ResolveError::NotFound => {
+                    // exports can match directly on conditions too:
+                    resolve_target_value(
+                        exports,
+                        None,
+                        MappingField::Exports,
+                        package_path,
+                        fs,
+                        options,
+                    )
                 }
+                err => Err(err),
             })
         }
-        JsonValue::String(target) => {
-            resolve_target_string(target.as_str(), package_path, fs, options)
-        }
+        JsonValue::String(target) => resolve_target_string(
+            target.as_str(),
+            MappingField::Exports,
+            package_path,
+            fs,
+            options,
+        ),
         _ => Err(ResolveError::InvalidMappingTarget),
     }
 }
@@ -380,17 +514,27 @@ fn resolve_export(
 fn resolve_target_mapping(
     subpath: &str,
     mapping: &JsonObject,
+    field: MappingField,
     package_path: &Utf8Path,
     fs: &dyn ResolverFsProxy,
     options: &ResolveOptions,
 ) -> Result<Utf8PathBuf, ResolveError> {
+    let (target, glob_replacement) =
+        matching_target_mapping(subpath, mapping).ok_or(ResolveError::NotFound)?;
+    resolve_target_value(target, glob_replacement, field, package_path, fs, options)
+}
+
+fn matching_target_mapping<'a>(
+    subpath: &'a str,
+    mapping: &'a JsonObject,
+) -> Option<(&'a JsonValue, Option<&'a str>)> {
     let subpath = normalize_subpath(subpath);
 
     // Step 1: Try exact matches first (keys without '*').
     for (key, target) in mapping.iter() {
         let key = normalize_subpath(key.as_str());
         if !key.contains('*') && key == subpath {
-            return resolve_target_value(target, None, package_path, fs, options);
+            return Some((target, None));
         }
     }
 
@@ -415,11 +559,11 @@ fn resolve_target_mapping(
         {
             let glob_replacement =
                 &subpath[pattern_base.len()..subpath.len() - pattern_trailer.len()];
-            return resolve_target_value(target, Some(glob_replacement), package_path, fs, options);
+            return Some((target, Some(glob_replacement)));
         }
     }
 
-    Err(ResolveError::NotFound)
+    None
 }
 
 /// Compares two pattern keys for sorting in descending order of specificity.
@@ -599,13 +743,21 @@ fn tsconfig_cycle_key(fs: &dyn ResolverFsProxy, path: &Utf8Path) -> Utf8PathBuf 
     }
 }
 
+/// The `package.json` field a target mapping comes from.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum MappingField {
+    Imports,
+    Exports,
+}
+
 /// Resolves the given `target` string from a target mapping.
 ///
-/// When a target is found in the `imports` or `exports` mapping, it can point
-/// to either a relative path or a dependency. If it's a relative path,
-/// `package_path` is used to resolve it.
+/// A target is a path relative to `package_path`, which must start with `./`.
+/// A target in `imports` can also name a dependency, but one in `exports`
+/// can't, which also keeps a package from exporting itself in a cycle.
 fn resolve_target_string(
     target: &str,
+    field: MappingField,
     package_path: &Utf8Path,
     fs: &dyn ResolverFsProxy,
     options: &ResolveOptions,
@@ -613,6 +765,8 @@ fn resolve_target_string(
     if target.starts_with("./") {
         let options = options.without_extensions_or_manifests();
         resolve_relative_path(target, package_path, fs, &options)
+    } else if field == MappingField::Exports {
+        Err(ResolveError::InvalidMappingTarget)
     } else {
         resolve_dependency(target, package_path, fs, options)
     }
@@ -630,11 +784,12 @@ fn resolve_target_string(
 fn resolve_target_value(
     target: &JsonValue,
     glob_replacement: Option<&str>,
+    field: MappingField,
     package_path: &Utf8Path,
     fs: &dyn ResolverFsProxy,
     options: &ResolveOptions,
 ) -> Result<Utf8PathBuf, ResolveError> {
-    let resolve_string = |target| resolve_target_string(target, package_path, fs, options);
+    let resolve_string = |target| resolve_target_string(target, field, package_path, fs, options);
 
     match target {
         JsonValue::Object(targets) => {
@@ -643,6 +798,7 @@ fn resolve_target_value(
                     return resolve_target_value(
                         target,
                         glob_replacement,
+                        field,
                         package_path,
                         fs,
                         options,
@@ -658,12 +814,23 @@ fn resolve_target_value(
             }
             None => resolve_string(target.as_str()),
         },
-        JsonValue::Array(targets) => targets
-            .iter()
-            .find_map(|target| {
-                resolve_target_value(target, glob_replacement, package_path, fs, options).ok()
-            })
-            .ok_or(ResolveError::NotFound),
+        JsonValue::Array(targets) => {
+            let mut last_error = ResolveError::NotFound;
+            for target in targets.iter() {
+                match resolve_target_value(
+                    target,
+                    glob_replacement,
+                    field,
+                    package_path,
+                    fs,
+                    options,
+                ) {
+                    Ok(path) => return Ok(path),
+                    Err(error) => last_error = error,
+                }
+            }
+            Err(last_error)
+        }
         // A `null` target explicitly excludes the subpath from resolution.
         JsonValue::Null => Err(ResolveError::NotFound),
         _ => Err(ResolveError::InvalidMappingTarget),
@@ -683,7 +850,7 @@ fn resolve_dependency(
     let (package_name, subpath) = parse_package_specifier(specifier)?;
 
     for type_root in options.type_roots.explicit_roots() {
-        let package_path = base_dir.join(type_root).join(package_name);
+        let package_path = join_package_name(&base_dir.join(type_root), package_name);
         match resolve_package_path(&package_path, subpath, fs, options) {
             Ok(path) => return Ok(path),
             Err(ResolveError::NotFound) => { /* continue */ }
@@ -723,12 +890,7 @@ fn resolve_dependency(
         };
 
         if options.resolve_types_in_node_modules() {
-            let package_path = {
-                let mut path = node_module_path.to_path_buf();
-                path.push("@types");
-                path.push(package_name);
-                path
-            };
+            let package_path = join_package_name(&node_module_path.join("@types"), package_name);
 
             match resolve_package_path(&package_path, subpath, fs, options) {
                 Ok(path) => return Ok(path),
@@ -737,7 +899,8 @@ fn resolve_dependency(
             }
         }
 
-        match resolve_package_path(&node_module_path.join(package_name), subpath, fs, options) {
+        let package_path = join_package_name(&node_module_path, package_name);
+        match resolve_package_path(&package_path, subpath, fs, options) {
             Ok(path) => return Ok(path),
             Err(ResolveError::NotFound) => { /* continue */ }
             Err(error) => return Err(error),
@@ -920,6 +1083,22 @@ fn parse_package_specifier(specifier: &str) -> Result<(&str, &str), ResolveError
     Ok((package_name, package_subpath))
 }
 
+fn parse_package_name(specifier: &str) -> Result<&str, ResolveError> {
+    let (package_name, subpath) = parse_package_specifier(specifier)?;
+    if !subpath.is_empty()
+        || specifier.ends_with('/')
+        || package_name
+            .strip_prefix('@')
+            .is_some_and(|name| !name.contains('/') || name.starts_with('/'))
+        || package_name
+            .split('/')
+            .any(|component| matches!(component, "." | ".."))
+    {
+        return Err(ResolveError::InvalidPackageSpecifier);
+    }
+    Ok(package_name)
+}
+
 fn strip_query_and_fragment(specifier: &str) -> &str {
     let index = specifier
         .as_bytes()
@@ -974,6 +1153,54 @@ impl Resolution {
     /// Returns the resolved path.
     pub fn into_path(self) -> Utf8PathBuf {
         self.path
+    }
+}
+
+/// The outcome of resolving a module specifier.
+///
+/// [`Self::path`] contains either the resolved path or the resolution error.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResolvedSpecifier {
+    path: ResolvedPath,
+    kind: ResolutionKind,
+}
+
+impl ResolvedSpecifier {
+    /// Creates a resolution outcome from its path and mechanism.
+    pub fn new(path: ResolvedPath, kind: ResolutionKind) -> Self {
+        Self { path, kind }
+    }
+
+    /// Returns the resolved path or resolution error.
+    pub const fn path(&self) -> &ResolvedPath {
+        &self.path
+    }
+
+    /// Returns the mechanism that produced the resolved path.
+    pub const fn kind(&self) -> ResolutionKind {
+        self.kind
+    }
+}
+
+impl From<Resolution> for ResolvedSpecifier {
+    fn from(resolution: Resolution) -> Self {
+        let kind = resolution.kind();
+        Self::new(resolution.into_path().into(), kind)
+    }
+}
+
+impl From<ResolveError> for ResolvedSpecifier {
+    fn from(error: ResolveError) -> Self {
+        Self::new(error.into(), ResolutionKind::Other)
+    }
+}
+
+impl From<Result<Resolution, ResolveError>> for ResolvedSpecifier {
+    fn from(result: Result<Resolution, ResolveError>) -> Self {
+        match result {
+            Ok(resolution) => resolution.into(),
+            Err(error) => error.into(),
+        }
     }
 }
 

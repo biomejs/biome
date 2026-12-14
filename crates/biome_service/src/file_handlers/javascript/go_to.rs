@@ -2,8 +2,6 @@
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{ResolveBindingParams, ResolveDefinitionParams};
 use crate::workspace::{DefinitionReference, GoToDefinitionResult};
-#[cfg(feature = "module_graph")]
-use biome_fs::BiomePath;
 use biome_js_semantic::js_semantic_model;
 use biome_js_syntax::binding_ext::AnyJsIdentifierBinding;
 use biome_js_syntax::{
@@ -45,7 +43,7 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
         }
 
         if let Some(reference) = JsReferenceIdentifier::cast_ref(&ancestor)
-            && let Some(binding) = semantic_model.binding(&reference)
+            && let Some(binding) = semantic_model.and_then(|model| model.binding(&reference))
         {
             let binding_syntax = binding.syntax();
             if let Some(specifier) = is_under_import_clause(&binding_syntax) {
@@ -59,12 +57,12 @@ pub(crate) fn resolve_binding(params: ResolveBindingParams) -> Option<Definition
                 return Some(result);
             }
             return Some(DefinitionReference::Local {
-                range: binding.syntax().text_trimmed_range(),
+                range: binding.range(),
             });
         }
 
         if let Some(reference) = JsxReferenceIdentifier::cast_ref(&ancestor)
-            && let Some(binding) = semantic_model.binding(&reference)
+            && let Some(binding) = semantic_model.and_then(|model| model.binding(&reference))
         {
             let binding_syntax = binding.syntax();
             if let Some(specifier) = is_under_import_clause(&binding_syntax) {
@@ -195,7 +193,7 @@ pub(crate) fn resolve_definition(params: ResolveDefinitionParams) -> Option<GoTo
         #[cfg(not(feature = "module_graph"))]
         DefinitionReference::HtmlComponent { .. } => return None,
         DefinitionReference::LocalEmbedded { range, .. } => {
-            let offset = params.parsed_source.diagnostic_offset(&params.workspace_db);
+            let offset = params.parsed_source.diagnostic_offset();
             if let Some(offset) = offset {
                 result.store(params.path.clone(), range.add(offset))
             }
@@ -216,12 +214,12 @@ fn resolve_import_definition(
     module_db: &WorkspaceDb,
     result: &mut GoToDefinitionResult,
 ) -> Option<()> {
-    let module_info = module_db.module_info_for_path(current_path)?;
-    match module_info {
+    let source_module = module_db.module_for_path(current_path)?;
+    match source_module.kind(module_db) {
         ModuleInfoKind::Js(module_info) => {
             let import_path = module_info.import_paths.get(specifier)?;
-
-            let target_path = import_path.resolved_path.as_path()?;
+            let resolved = import_path.resolve_js(module_db, source_module);
+            let target_path = resolved.path().as_path()?;
 
             // Skip files not in the module graph
             if !module_db.contains(target_path) {
@@ -234,7 +232,7 @@ fn resolve_import_definition(
                 module_db,
                 SymbolFromModuleInfo::new(module_db, local_name, target_module),
             );
-            if !matches!(lookup, JsExportedSymbolLookup::Found(_)) {
+            if !matches!(lookup, JsExportedSymbolLookup::Found(..)) {
                 lookup = find_js_exported_symbol(
                     module_db,
                     SymbolFromModuleInfo::new(module_db, "default", target_module),
@@ -243,21 +241,23 @@ fn resolve_import_definition(
             match lookup {
                 JsExportedSymbolLookup::Missing | JsExportedSymbolLookup::Unknown => {
                     result.store(
-                        BiomePath::new(target_path),
+                        module_db.biome_path(target_path),
                         TextRange::new(TextSize::from(0), TextSize::from(0)),
                     );
                 }
-                JsExportedSymbolLookup::Found(own_export) => match own_export {
-                    JsOwnExport::Binding(range) => result.store(BiomePath::new(target_path), range),
+                JsExportedSymbolLookup::Found(own_export, _) => match own_export {
+                    JsOwnExport::Binding(range) => {
+                        result.store(module_db.biome_path(target_path), *range)
+                    }
                     JsOwnExport::Type(_) | JsOwnExport::Namespace(_) => {}
                 },
             }
         }
         ModuleInfoKind::Css(_) => {}
         ModuleInfoKind::Html(module_info) => {
-            let resolved_path = module_info.import_paths.get(specifier)?;
-
-            let target_path = resolved_path.as_path()?;
+            let html_import = module_info.import_paths.get(specifier)?;
+            let resolved = html_import.resolve_html(module_db, source_module);
+            let target_path = resolved.path().as_path()?;
 
             // Skip files not in the module graph
             if !module_db.contains(target_path) {
@@ -272,13 +272,13 @@ fn resolve_import_definition(
                 ) {
                     JsExportedSymbolLookup::Missing | JsExportedSymbolLookup::Unknown => {
                         result.store(
-                            BiomePath::new(target_path),
+                            module_db.biome_path(target_path),
                             TextRange::new(TextSize::from(0), TextSize::from(0)),
                         );
                     }
-                    JsExportedSymbolLookup::Found(own_export) => match own_export {
+                    JsExportedSymbolLookup::Found(own_export, _) => match own_export {
                         JsOwnExport::Binding(range) => {
-                            result.store(BiomePath::new(target_path), range)
+                            result.store(module_db.biome_path(target_path), *range)
                         }
                         JsOwnExport::Type(_) | JsOwnExport::Namespace(_) => {}
                     },
@@ -287,7 +287,7 @@ fn resolve_import_definition(
             // if not, it's the whole file as a component
             else {
                 result.store(
-                    BiomePath::new(target_path),
+                    module_db.biome_path(target_path),
                     TextRange::new(TextSize::from(0), TextSize::from(0)),
                 );
             }

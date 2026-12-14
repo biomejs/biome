@@ -8,6 +8,7 @@ mod generated;
 mod script_type;
 pub mod static_value;
 mod string_ext;
+mod svelte_ext;
 mod svg;
 mod syntax_node;
 pub mod tags;
@@ -17,9 +18,10 @@ mod vue_ext;
 pub use biome_rowan::{TextLen, TextRange, TextSize, TokenAtOffset, TriviaPieceKind, WalkEvent};
 pub use generated::*;
 pub use script_type::*;
+pub use svelte_ext::is_svelte_shorthand_name;
 pub use svg::*;
 pub use syntax_node::*;
-pub use tags::{HTML_TAG_NAMES, VOID_ELEMENTS};
+pub use tags::{HTML_TAG_NAMES, MATHML_TAG_NAMES, VOID_ELEMENTS};
 
 use crate::HtmlSyntaxKind::{
     ASTRO_BOGUS_FRONTMATTER, HTML_BOGUS, HTML_BOGUS_ATTRIBUTE, HTML_BOGUS_ELEMENT,
@@ -94,6 +96,10 @@ impl biome_rowan::SyntaxKind for HtmlSyntaxKind {
 
     fn is_trivia(self) -> bool {
         matches!(self, Self::NEWLINE | Self::WHITESPACE)
+    }
+
+    fn is_allowed_before_suppressions(&self) -> bool {
+        *self == Self::UNICODE_BOM
     }
 
     fn to_string(&self) -> Option<&'static str> {

@@ -12,9 +12,7 @@ use biome_fs::{BiomePath, normalize_path};
 use biome_line_index::WideEncoding;
 use biome_lsp_converters::{PositionEncoding, negotiated_encoding};
 use biome_service::WorkspaceError;
-use biome_service::configuration::{
-    LoadedConfiguration, ProjectScanComputer, load_configuration, load_editorconfig,
-};
+use biome_service::configuration::{ProjectScanComputer, load_configuration, load_editorconfig};
 use biome_service::db::DbState;
 use biome_service::diagnostics::ConfigurationOutsideProject;
 use biome_service::file_handlers::astro::AstroFileHandler;
@@ -23,10 +21,13 @@ use biome_service::file_handlers::vue::VueFileHandler;
 use biome_service::projects::ProjectKey;
 use biome_service::settings::{EditorFeature, ModuleGraphResolutionKind};
 use biome_service::workspace::{
-    FeaturesBuilder, GetFileContentParams, OpenProjectParams, OpenProjectResult,
-    PullDiagnosticsParams, RetryingWorkspace, SupportsFeatureParams,
+    ClientId, CloseProjectParams, FileContent, FileFeaturesResult, GetFileContentParams,
+    OpenFileParams, ServiceNotification,
 };
-use biome_service::workspace::{FileFeaturesResult, ServiceNotification};
+use biome_service::workspace::{
+    FeaturesBuilder, IgnoreKind, OpenProjectParams, OpenProjectResult, PullDiagnosticsParams,
+    RetryingWorkspace, SupportsFeatureParams,
+};
 use biome_service::workspace::{RageEntry, RageParams, RageResult, UpdateSettingsParams};
 use biome_service::workspace::{ScanKind, ScanProjectParams};
 use biome_service::{Workspace, WorkspaceServer};
@@ -38,16 +39,17 @@ use papaya::{HashMap, HashSet};
 use parking_lot::RwLock;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use serde_json::Value;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::atomic::{AtomicBool, AtomicI32};
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 use tokio::spawn;
+use tokio::sync::Mutex as TokioMutex;
 use tokio::sync::Notify;
 use tokio::sync::OnceCell;
 use tokio::sync::RwLock as TokioRwLock;
 use tokio::sync::watch;
-use tokio::task::spawn_blocking;
+use tokio::task::{AbortHandle, spawn_blocking};
 use tokio::time::sleep;
 use tower_lsp_server::Client;
 use tower_lsp_server::ls_types::{
@@ -129,12 +131,31 @@ pub(crate) struct Session {
     /// we refresh that project's diagnostics.
     notified_broken_configuration: HashSet<ProjectKey>,
 
+    /// Remembers which warnings we have shown for folders whose documents
+    /// couldn't be opened because their configuration failed to load, so each
+    /// warning is shown once per folder instead of every time a document is opened.
+    /// Cleared whenever the configuration is reloaded.
+    notified_broken_configuration_folders: HashSet<(Utf8PathBuf, &'static str)>,
+
     /// Tracks whether the initialized() notification has been received
     initialized: AtomicBool,
 
     /// Projects opened in this session, mapped from the project's root path to
     /// the associated project key.
     projects: HashMap<BiomePath, ProjectKey>,
+
+    /// VCS files that require exact filesystem watches, grouped by project.
+    ///
+    /// These paths cover cases where a Biome app lives inside a nested folder of a monorepo
+    /// ```text
+    /// app/
+    ///   .gitignore
+    ///   packages/frontend // Biome app with biome.json
+    /// ```
+    vcs_watch_paths: HashMap<ProjectKey, Vec<BiomePath>>,
+
+    /// Projects removed from the workspace folders but retained as context for open documents.
+    detached_projects: HashSet<ProjectKey>,
 
     /// Documents opened in this session.
     documents: HashMap<Uri, Document, FxBuildHasher>,
@@ -150,6 +171,10 @@ pub(crate) struct Session {
     /// all refreshed.
     service_rx: watch::Receiver<ServiceNotification>,
 
+    /// The task that refreshes the diagnostics of the open documents when the
+    /// workspace updates its index. It ends with the session.
+    diagnostics_refresh: OnceLock<AbortHandle>,
+
     /// Lock used to synchronize multiple atomic operations to load the configuration file
     loading_operations:
         TokioRwLock<FxHashMap<Utf8PathBuf, tokio::sync::broadcast::Sender<ConfigurationStatus>>>,
@@ -157,6 +182,9 @@ pub(crate) struct Session {
     /// Cached configuration status per base path to avoid reloading on every request.
     configuration_status_by_path:
         TokioRwLock<FxHashMap<ConfigurationCacheKey, ConfigurationStatus>>,
+
+    /// Dynamic capabilities that the client has acknowledged as registered.
+    registered_capabilities: TokioMutex<FxHashMap<&'static str, RegisteredCapability>>,
 }
 
 /// The parameters provided by the client in the "initialize" request
@@ -234,6 +262,12 @@ pub(crate) enum CapabilityStatus {
     Disable,
 }
 
+#[derive(PartialEq)]
+struct RegisteredCapability {
+    method: &'static str,
+    register_options: Option<Value>,
+}
+
 impl CapabilitySet {
     /// Insert a capability in the set
     pub(crate) fn add_capability(
@@ -243,6 +277,30 @@ impl CapabilitySet {
         status: CapabilityStatus,
     ) {
         self.registry.insert(id, (method, status));
+    }
+}
+
+impl Drop for Session {
+    /// Forgets the client of the session in the workspace, and stops the
+    /// refresh of its diagnostics. No request of the session can run anymore,
+    /// because each of them holds the session.
+    fn drop(&mut self) {
+        let mut project_keys: Vec<_> = self.projects.pin().values().copied().collect();
+        for project_key in self.detached_projects.pin().iter() {
+            if !project_keys.contains(project_key) {
+                project_keys.push(*project_key);
+            }
+        }
+        for project_key in project_keys {
+            let _ = self
+                .workspace()
+                .close_project(CloseProjectParams { project_key });
+        }
+        self.workspace
+            .forget_closed_client(ClientId::new(self.key.0));
+        if let Some(task) = self.diagnostics_refresh.get() {
+            task.abort();
+        }
     }
 }
 
@@ -264,15 +322,20 @@ impl Session {
             db_state,
             configuration_status: Default::default(),
             projects: Default::default(),
+            vcs_watch_paths: Default::default(),
+            detached_projects: Default::default(),
             documents: Default::default(),
             diagnostics: Default::default(),
             extension_settings: config,
             cancellation,
             notified_broken_configuration: Default::default(),
+            notified_broken_configuration_folders: Default::default(),
             initialized: AtomicBool::new(false),
             service_rx,
+            diagnostics_refresh: OnceLock::new(),
             loading_operations: Default::default(),
             configuration_status_by_path: Default::default(),
+            registered_capabilities: Default::default(),
             workspace_folders: Default::default(),
         }
     }
@@ -296,7 +359,7 @@ impl Session {
     /// LSP request handlers (formatting, code actions, ...) should use
     /// [Self::workspace_for_request] instead.
     pub(crate) fn workspace(&self) -> impl Workspace + '_ {
-        RetryingWorkspace::new(self.workspace.with_db_state(&self.db_state))
+        RetryingWorkspace::new(self.workspace_for_request())
     }
 
     /// Returns the workspace without automatic retries.
@@ -314,7 +377,22 @@ impl Session {
     /// edit. Answering with `ContentModified` instead makes the editor
     /// re-send the request with fresh positions, if it still needs it.
     pub(crate) fn workspace_for_request(&self) -> impl Workspace + '_ {
-        self.workspace.with_db_state(&self.db_state)
+        // Every connection is a separate client with its own view of the files
+        // it opens.
+        self.workspace
+            .with_client(&self.db_state, ClientId::new(self.key.0))
+    }
+
+    /// Closes the files that this session has open, so that their content
+    /// stops shadowing the files on disk for the other clients of the server.
+    pub(crate) fn close_files(&self) {
+        let result = self
+            .workspace
+            .with_client(&self.db_state, ClientId::new(self.key.0))
+            .close_client_files();
+        if let Err(error) = result {
+            error!("Failed to close the files of a disconnected client: {error}");
+        }
     }
 
     /// Initialize this session instance with the incoming initialization parameters from the client
@@ -341,13 +419,23 @@ impl Session {
             error!("Failed to initialize session: {err}");
         }
 
-        let session = self.clone();
-        spawn(async move {
-            let mut service_data_rx = session.service_rx.clone();
+        // The diagnostics of a document can depend on other files, such as
+        // the ones it imports. The workspace announces when its index changes:
+        // once at the end of a project scan, and after each later update, such
+        // as a change on disk or in another document. The task then publishes
+        // the diagnostics of the open documents again.
+        //
+        // The task holds the session weakly, so that the session can end with
+        // its connection. The session aborts the task when it's dropped.
+        let session = Arc::downgrade(self);
+        let mut service_data_rx = self.service_rx.clone();
+        let task = spawn(async move {
             while let Ok(()) = service_data_rx.changed().await {
-                match *session.service_rx.borrow() {
+                let Some(session) = Weak::upgrade(&session) else {
+                    break;
+                };
+                match *service_data_rx.borrow() {
                     ServiceNotification::IndexUpdated => {
-                        let session = session.clone();
                         spawn(async move {
                             session.update_all_diagnostics().await;
                         });
@@ -358,56 +446,90 @@ impl Session {
                 }
             }
         });
+        // A session is initialized once, so a second task is redundant.
+        if let Err(task) = self.diagnostics_refresh.set(task.abort_handle()) {
+            task.abort();
+        }
     }
 
-    /// Register a set of capabilities with the client
+    /// Updates the dynamic capabilities registered with the client.
     pub(crate) async fn register_capabilities(&self, capabilities: CapabilitySet) {
+        let mut registered_capabilities = self.registered_capabilities.lock().await;
         let mut registrations = Vec::new();
         let mut unregistrations = Vec::new();
 
-        let mut register_methods = String::new();
-        let mut unregister_methods = String::new();
-
         for (id, (method, status)) in capabilities.registry {
-            unregistrations.push(Unregistration {
-                id: id.to_string(),
-                method: method.to_string(),
-            });
-
-            if !unregister_methods.is_empty() {
-                unregister_methods.push_str(", ");
-            }
-
-            unregister_methods.push_str(method);
-
-            if let CapabilityStatus::Enable(register_options) = status {
-                registrations.push(Registration {
-                    id: id.to_string(),
-                    method: method.to_string(),
-                    register_options,
-                });
-
-                if !register_methods.is_empty() {
-                    register_methods.push_str(", ");
+            match status {
+                CapabilityStatus::Enable(register_options) => {
+                    let capability = RegisteredCapability {
+                        method,
+                        register_options,
+                    };
+                    if registered_capabilities.get(id) == Some(&capability) {
+                        continue;
+                    }
+                    if let Some(registered) = registered_capabilities.get(id) {
+                        unregistrations.push((id, registered.method));
+                    }
+                    registrations.push((id, capability));
                 }
-
-                register_methods.push_str(method);
+                CapabilityStatus::Disable => {
+                    if let Some(registered) = registered_capabilities.get(id) {
+                        unregistrations.push((id, registered.method));
+                    }
+                }
             }
         }
 
-        if let Err(e) = self.client.unregister_capability(unregistrations).await {
-            error!(
-                "Error unregistering {unregister_methods:?} capabilities: {}",
-                e
+        if !unregistrations.is_empty() {
+            let request = unregistrations
+                .iter()
+                .map(|(id, method)| Unregistration {
+                    id: (*id).to_string(),
+                    method: (*method).to_string(),
+                })
+                .collect();
+
+            if let Err(error) = self.client.unregister_capability(request).await {
+                error!(
+                    capability_count = unregistrations.len(),
+                    "Error unregistering capabilities: {error}"
+                );
+                return;
+            }
+
+            info!(
+                capability_count = unregistrations.len(),
+                "Unregister capabilities"
             );
-        } else {
-            info!("Unregister capabilities {unregister_methods:?}");
+            for (id, _) in &unregistrations {
+                registered_capabilities.remove(id);
+            }
         }
 
-        if let Err(e) = self.client.register_capability(registrations).await {
-            error!("Error registering {register_methods:?} capabilities: {}", e);
-        } else {
-            info!("Register capabilities {register_methods:?}");
+        if !registrations.is_empty() {
+            let request = registrations
+                .iter()
+                .map(|(id, capability)| Registration {
+                    id: (*id).to_string(),
+                    method: capability.method.to_string(),
+                    register_options: capability.register_options.clone(),
+                })
+                .collect();
+
+            if let Err(error) = self.client.register_capability(request).await {
+                error!(
+                    capability_count = registrations.len(),
+                    "Error registering capabilities: {error}"
+                );
+                return;
+            }
+
+            info!(
+                capability_count = registrations.len(),
+                "Register capabilities"
+            );
+            registered_capabilities.extend(registrations);
         }
     }
 
@@ -421,6 +543,31 @@ impl Session {
             .map(|(_project_path, project_key)| *project_key)
     }
 
+    /// Removes a project from path-based selection without closing its service state.
+    pub(crate) fn unregister_project(&self, project_key: ProjectKey) {
+        self.projects
+            .pin()
+            .retain(|_, registered_key| *registered_key != project_key);
+        self.vcs_watch_paths.pin().remove(&project_key);
+        if !self.has_documents_for_project(project_key) {
+            self.clear_project_configuration_status(project_key);
+        }
+    }
+
+    fn clear_project_configuration_status(&self, project_key: ProjectKey) {
+        self.configuration_status.pin().remove(&project_key);
+        self.notified_broken_configuration
+            .pin()
+            .remove(&project_key);
+    }
+
+    pub(crate) fn is_project_registered(&self, project_key: ProjectKey) -> bool {
+        self.projects
+            .pin()
+            .values()
+            .any(|registered_key| *registered_key == project_key)
+    }
+
     /// Registers an open project with its root path and scans the folder.
     #[tracing::instrument(level = "debug", skip(self))]
     pub(crate) async fn insert_and_scan_project(
@@ -430,6 +577,7 @@ impl Session {
         scan_kind: ScanKind,
         force: bool,
     ) {
+        self.detached_projects.pin().remove(&project_key);
         self.projects.pin().insert(path.clone(), project_key);
 
         // Spawn the scan in the background, to avoid timing out the LSP request.
@@ -453,9 +601,121 @@ impl Session {
         self.documents.pin().insert(url, document);
     }
 
-    /// Remove the [`Document`] matching the provided [`Uri`]
-    pub(crate) fn remove_document(&self, url: &Uri) -> Option<ProjectKey> {
-        self.documents.pin().remove(url).map(|doc| doc.project_key)
+    /// Removes and returns the [`Document`] matching the provided [`Uri`].
+    pub(crate) fn remove_document(&self, url: &Uri) -> Option<Document> {
+        self.documents.pin().remove(url).cloned()
+    }
+
+    /// Returns whether an open document still uses `project_key` as processing context.
+    pub(crate) fn has_documents_for_project(&self, project_key: ProjectKey) -> bool {
+        self.documents
+            .pin()
+            .values()
+            .any(|document| document.project_key == project_key)
+    }
+
+    /// Rebinds virtual documents from a removed project to another open project.
+    pub(crate) fn rebind_virtual_documents(
+        &self,
+        previous_project_key: ProjectKey,
+        project_key: ProjectKey,
+    ) -> Result<(), WorkspaceError> {
+        let documents = self.documents.pin();
+        let documents_to_rebind: Vec<_> = documents
+            .iter()
+            .filter(|(uri, document)| {
+                document.project_key == previous_project_key && Self::filesystem_path(uri).is_none()
+            })
+            .map(|(uri, document)| (uri.clone(), document.clone()))
+            .collect();
+        drop(documents);
+
+        for (uri, mut document) in documents_to_rebind {
+            let content = self.workspace().get_file_content(GetFileContentParams {
+                project_key: previous_project_key,
+                path: document.path.clone(),
+            })?;
+            self.workspace().open_file(OpenFileParams {
+                project_key,
+                path: document.path.clone(),
+                content: FileContent::FromClient {
+                    content,
+                    version: document.version,
+                },
+                document_file_source: Some(document.file_source),
+                persist_node_cache: true,
+                inline_config: self.inline_config(),
+                editor_features: Some(self.extension_settings.read().editor_features()),
+            })?;
+            document.project_key = project_key;
+            self.documents.pin().insert(uri, document);
+        }
+
+        Ok(())
+    }
+
+    /// Retains a removed project until its open documents can use another project or close.
+    pub(crate) fn detach_project(&self, project_key: ProjectKey) {
+        self.detached_projects.pin().insert(project_key);
+    }
+
+    /// Returns the projects retained only as context for open documents.
+    pub(crate) fn detached_project_keys(&self) -> Vec<ProjectKey> {
+        self.detached_projects.pin().iter().copied().collect()
+    }
+
+    /// Returns VCS files that require exact filesystem watches.
+    pub(crate) fn vcs_watch_paths(&self) -> Vec<Utf8PathBuf> {
+        self.vcs_watch_paths
+            .pin()
+            .values()
+            .flatten()
+            .map(BiomePath::to_path_buf)
+            .collect()
+    }
+
+    pub(crate) fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {
+        let path = self.workspace().fs().biome_path(path);
+        self.vcs_watch_paths
+            .pin()
+            .values()
+            .flatten()
+            .any(|registered_path| registered_path == &path)
+    }
+
+    /// Stops retaining a removed project after it has been closed.
+    pub(crate) fn forget_detached_project(&self, project_key: ProjectKey) {
+        self.detached_projects.pin().remove(&project_key);
+        self.clear_project_configuration_status(project_key);
+    }
+
+    /// Closes a removed project after its last document closes.
+    pub(crate) fn close_detached_project_if_unused(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<(), WorkspaceError> {
+        let detached_projects = self.detached_projects.pin();
+        if !detached_projects.contains(&project_key) {
+            return Ok(());
+        }
+        if self.is_project_registered(project_key) {
+            detached_projects.remove(&project_key);
+            return Ok(());
+        }
+        if self
+            .documents
+            .pin()
+            .values()
+            .any(|document| document.project_key == project_key)
+        {
+            return Ok(());
+        }
+
+        self.workspace()
+            .close_project(CloseProjectParams { project_key })?;
+        detached_projects.remove(&project_key);
+        self.clear_project_configuration_status(project_key);
+        Ok(())
     }
 
     fn diagnostics_entry(&self, url: Uri, version: i32) -> Arc<DiagnosticsEntry> {
@@ -546,18 +806,35 @@ impl Session {
         }
     }
 
-    pub(crate) fn file_path(&self, url: &Uri) -> Result<BiomePath> {
-        let path_to_file = match url.to_file_path() {
-            None => {
-                // If we can't create a path, it's probably because the file doesn't exist.
-                // It can be a newly created file that it's not on disk
-                Utf8PathBuf::from(url.path().to_string())
-            }
-            Some(path) => Utf8PathBuf::from_path_buf(path.as_ref().to_path_buf())
-                .expect("To to have a UTF-8 path"),
-        };
+    /// Converts a document URI to a UTF-8 filesystem path when the URI identifies a file.
+    ///
+    /// URI schemes such as VS Code's `untitled` scheme return `None` and remain virtual documents.
+    pub(crate) fn filesystem_path(url: &Uri) -> Option<Utf8PathBuf> {
+        let url = url::Url::parse(url.as_str()).ok()?;
+        let path = url.to_file_path().ok()?;
+        Utf8PathBuf::from_path_buf(path).ok()
+    }
 
-        Ok(BiomePath::new(path_to_file))
+    /// Returns the workspace path for a document URI.
+    pub(crate) fn document_path(&self, url: &Uri) -> BiomePath {
+        match Self::filesystem_path(url) {
+            Some(path) => self.workspace().fs().biome_path(&path),
+            None => BiomePath::new_virtual(url.as_str()),
+        }
+    }
+
+    /// Returns the extension encoded in a non-filesystem document URI.
+    pub(crate) fn virtual_document_extension(url: &Uri) -> Option<&str> {
+        debug_assert!(Self::filesystem_path(url).is_none());
+        Utf8Path::new(url.path().as_str()).extension()
+    }
+
+    /// Returns the open document URI associated with a workspace key.
+    pub(crate) fn document_uri(&self, path: &BiomePath) -> Option<Uri> {
+        self.documents
+            .pin()
+            .iter()
+            .find_map(|(uri, document)| (document.path == *path).then(|| uri.clone()))
     }
 
     /// Computes diagnostics for the file matching the provided url and publishes
@@ -598,7 +875,7 @@ impl Session {
         doc: Document,
         entry: Option<&DiagnosticsEntry>,
     ) -> Result<(), LspError> {
-        let biome_path = self.file_path(&url)?;
+        let document_path = doc.path.clone();
 
         let configuration_status = self.configuration_status(doc.project_key);
         if !self.notified_broken_configuration(doc.project_key) {
@@ -622,10 +899,11 @@ impl Session {
         } = self.workspace().file_features(SupportsFeatureParams {
             project_key: doc.project_key,
             features: FeaturesBuilder::new().with_linter().with_assist().build(),
-            path: biome_path.clone(),
+            path: document_path.clone(),
             inline_config: self.inline_config(),
             skip_ignore_check: false,
             not_requested_features: FeaturesBuilder::new().with_search().build(),
+            ignore_kind: IgnoreKind::Ancestors,
         })?;
 
         if !file_features.supports_lint() && !file_features.supports_assist() {
@@ -649,7 +927,7 @@ impl Session {
             }
             let result = self.workspace().pull_diagnostics(PullDiagnosticsParams {
                 project_key: doc.project_key,
-                path: biome_path.clone(),
+                path: document_path.clone(),
                 categories: categories.build(),
                 only: Vec::new(),
                 skip: Vec::new(),
@@ -664,7 +942,7 @@ impl Session {
             let offset = if file_features.supports_full_html_support() {
                 None
             } else {
-                let get_start: Option<fn(&str) -> Option<u32>> = match biome_path.extension() {
+                let get_start: Option<fn(&str) -> Option<u32>> = match doc.extension() {
                     Some("vue") => Some(VueFileHandler::start),
                     Some("astro") => Some(AstroFileHandler::start),
                     Some("svelte") => Some(SvelteFileHandler::start),
@@ -675,7 +953,7 @@ impl Session {
                         .workspace()
                         .get_file_content(GetFileContentParams {
                             project_key: doc.project_key,
-                            path: biome_path.clone(),
+                            path: document_path.clone(),
                         })
                         .ok()?;
                     f(content.as_str())
@@ -903,15 +1181,27 @@ impl Session {
         initialize_params.root_uri.clone()
     }
 
+    /// Returns a filesystem path that can provide project context for a virtual document.
+    ///
+    /// Workspace folders and the deprecated root URI take precedence over projects opened for
+    /// standalone files. When several standalone projects are open, the lexical first path is
+    /// used to keep selection deterministic.
+    pub(crate) fn primary_project_path(&self) -> Option<Utf8PathBuf> {
+        self.get_workspace_folders()
+            .unwrap_or_default()
+            .into_iter()
+            .find_map(|folder| Self::filesystem_path(&folder.uri))
+            .or_else(|| self.base_path())
+            .or_else(|| self.projects.pin().keys().min().map(BiomePath::to_path_buf))
+    }
+
     /// Returns the base path of the workspace on the filesystem if it has one
     pub(crate) fn base_path(&self) -> Option<Utf8PathBuf> {
         let initialize_params = self.initialize_params.get()?;
 
         let root_uri = initialize_params.root_uri.as_ref()?;
-        match root_uri.to_file_path() {
-            Some(base_path) => Some(
-                Utf8PathBuf::from_path_buf(base_path.to_path_buf()).expect("To have a UTF-8 path"),
-            ),
+        match Self::filesystem_path(root_uri) {
+            Some(base_path) => Some(base_path),
             None => {
                 error!(
                     "The Workspace root URI {root_uri:?} could not be parsed as a filesystem path"
@@ -1027,6 +1317,9 @@ impl Session {
     /// the root URI and update the workspace settings accordingly
     #[tracing::instrument(level = "debug", skip(self))]
     pub(crate) async fn load_workspace_settings(self: &Arc<Self>, reload: bool) {
+        // Warn again about configurations that still fail to load after this reload.
+        self.notified_broken_configuration_folders.pin().clear();
+
         if let Some(config_path) = self.resolve_configuration_path(None) {
             info!("Detected configuration path in the workspace settings.");
             let config_file_path = config_path.to_path_buf();
@@ -1062,13 +1355,31 @@ impl Session {
                 }
             }
         } else {
-            let base_path = match self.base_path() {
-                None => ConfigurationPathHint::default(),
-                Some(path) => ConfigurationPathHint::FromLsp(path),
-            };
+            let base_path = self.base_path();
+            if base_path.is_none() && self.root_uri().is_some() {
+                return;
+            }
+            let base_path = base_path.map_or_else(
+                ConfigurationPathHint::default,
+                ConfigurationPathHint::FromLsp,
+            );
             let config_file_path = base_path.to_path_buf();
             let status = self.load_biome_configuration_file(base_path, reload).await;
             self.record_configuration_status(config_file_path.as_deref(), status);
+        }
+    }
+
+    fn scan_project_params(
+        project_key: ProjectKey,
+        scan_kind: ScanKind,
+        force: bool,
+    ) -> ScanProjectParams {
+        ScanProjectParams {
+            project_key,
+            watch: scan_kind.needs_watching(),
+            force,
+            scan_kind,
+            verbose: false,
         }
     }
 
@@ -1110,13 +1421,11 @@ impl Session {
         let session = self.clone();
 
         spawn_blocking(move || {
-            let result = session.workspace().scan_project(ScanProjectParams {
+            let result = session.workspace().scan_project(Self::scan_project_params(
                 project_key,
-                watch: scan_kind.is_project() || scan_kind.is_type_aware(),
-                force,
                 scan_kind,
-                verbose: false,
-            });
+                force,
+            ));
 
             match result {
                 Ok(result) => {
@@ -1242,8 +1551,7 @@ impl Session {
             };
         if !loaded_configuration.loaded_location.is_in_project() {
             let config_path = loaded_configuration
-                .file_path
-                .as_ref()
+                .file_path()
                 .map_or_else(|| "<unknown>".to_string(), |p| p.to_string());
             let working_directory = match &base_path {
                 ConfigurationPathHint::FromLsp(path)
@@ -1283,11 +1591,10 @@ impl Session {
         info!("Configuration loaded successfully from disk.");
         info!("Update workspace settings.");
 
-        let LoadedConfiguration {
-            configuration: fs_configuration,
-            directory_path: configuration_path,
-            ..
-        } = loaded_configuration;
+        let fs_configuration = loaded_configuration.resolved_configuration();
+        let configuration_path = loaded_configuration
+            .directory_path()
+            .map(Utf8Path::to_path_buf);
 
         if configuration_path.is_none() && self.requires_configuration() {
             return ConfigurationStatus::Missing;
@@ -1323,7 +1630,7 @@ impl Session {
 
         let inline_configuration = self.inline_config();
         if let Some(inline_configuration) = inline_configuration {
-            configuration.merge_with(inline_configuration);
+            configuration.merge_with(*inline_configuration);
         }
 
         // If the configuration from the LSP or the workspace, the directory path is used as
@@ -1384,28 +1691,35 @@ impl Session {
             }
         };
 
-        let scan_kind = ProjectScanComputer::new(&configuration).compute();
-        // We give priority to the scan kind requested by the user.
-        let scan_kind = if scan_kind.is_project() || scan_kind.is_type_aware() {
-            scan_kind
-        } else if !self.scan_kind_from_editor_features().is_none() {
-            self.scan_kind_from_editor_features()
-        } else if scan_kind.is_none() {
-            ScanKind::KnownFiles
-        } else {
-            scan_kind
-        };
+        let scan_kind = self.scan_kind_for_configuration(&configuration);
 
         let result = self.workspace().update_settings(UpdateSettingsParams {
             project_key,
-            workspace_directory: configuration_path
-                .as_ref()
-                .map(Utf8PathBuf::as_path)
-                .map(BiomePath::from),
+            workspace_directory: configuration_path.as_ref().map(|path| fs.biome_path(path)),
             configuration,
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
         });
+        if let Ok(update_result) = &result {
+            for diagnostic in &update_result.diagnostics {
+                let message = PrintDescription(diagnostic).to_string();
+                self.client.log_message(MessageType::ERROR, message).await;
+            }
+        }
+        if result.is_ok() {
+            let project_vcs_watch_paths = self
+                .workspace
+                .with_client(&self.db_state, ClientId::new(self.key.0))
+                .project_vcs_watch_paths(project_key);
+            let paths = self.vcs_watch_paths.pin();
+            if project_vcs_watch_paths.is_empty() {
+                paths.remove(&project_key);
+            } else {
+                paths.insert(project_key, project_vcs_watch_paths);
+            }
+        } else {
+            self.vcs_watch_paths.pin().remove(&project_key);
+        }
 
         self.insert_and_scan_project(project_key, project_path.into(), scan_kind, force)
             .await;
@@ -1541,6 +1855,33 @@ impl Session {
         self.notified_broken_configuration.pin().insert(project_key);
     }
 
+    /// Warns the user that the documents in `folder` aren't processed because its
+    /// configuration failed to load with `status`. Each warning is shown once per folder.
+    pub(crate) async fn notify_broken_configuration_for_folder(
+        &self,
+        folder: &Utf8Path,
+        status: ConfigurationStatus,
+    ) {
+        let message = match status {
+            ConfigurationStatus::Error => {
+                "The configuration file has errors. Biome won't process files until the configuration is fixed."
+            }
+            ConfigurationStatus::EditorConfigError => {
+                "The .editorconfig file has errors. Biome won't process files until the file is fixed or its usage is disabled."
+            }
+            _ => return,
+        };
+        if self
+            .notified_broken_configuration_folders
+            .pin()
+            .insert((folder.to_path_buf(), message))
+        {
+            self.client
+                .show_message(MessageType::WARNING, message)
+                .await;
+        }
+    }
+
     pub(crate) fn requires_configuration(&self) -> bool {
         self.extension_settings.read().requires_configuration()
     }
@@ -1551,7 +1892,15 @@ impl Session {
             .scan_kind_from_editor_features()
     }
 
-    pub(crate) fn inline_config(&self) -> Option<Configuration> {
+    fn scan_kind_for_configuration(&self, configuration: &Configuration) -> ScanKind {
+        // The editor features need a minimum scan kind, and the configuration
+        // can ask for a kind that indexes more.
+        ProjectScanComputer::new(configuration)
+            .compute()
+            .max(self.scan_kind_from_editor_features())
+    }
+
+    pub(crate) fn inline_config(&self) -> Option<Box<Configuration>> {
         self.extension_settings.read().inline_config()
     }
 
@@ -1592,12 +1941,15 @@ mod tests {
     use biome_service::WorkspaceServer;
     use biome_service::workspace::NoopQueryProvider;
     use crossbeam::channel::bounded;
+    use futures::SinkExt;
     use std::sync::Mutex;
     use tokio::sync::Notify;
+    use tower::{Service, ServiceExt};
+    use tower_lsp_server::ClientSocket;
     use tower_lsp_server::LanguageServer;
     use tower_lsp_server::LspService;
-    use tower_lsp_server::jsonrpc::Result as JsonRpcResult;
-    use tower_lsp_server::ls_types::{InitializeParams, InitializeResult};
+    use tower_lsp_server::jsonrpc::{Request, Response, Result as JsonRpcResult};
+    use tower_lsp_server::ls_types::{InitializeParams, InitializeResult, LogMessageParams};
 
     struct DummyServer;
 
@@ -1611,17 +1963,19 @@ mod tests {
         }
     }
 
-    fn create_test_session() -> Arc<Session> {
+    fn create_test_session_with_transport_and_fs(
+        fs: Arc<dyn biome_resolver::FsWithResolverProxy>,
+    ) -> (Arc<Session>, LspService<DummyServer>, ClientSocket) {
         let (watcher_tx, _) = bounded(0);
         let (service_tx, service_rx) = watch::channel(ServiceNotification::IndexUpdated);
         let workspace = Arc::new(WorkspaceServer::new(
-            Arc::new(MemoryFileSystem::default()),
+            fs.clone(),
             watcher_tx,
             service_tx,
             Arc::new(NoopQueryProvider {}),
             None,
         ));
-        let db_state = Arc::new(DbState::lsp());
+        let db_state = Arc::new(DbState::lsp(fs));
 
         let cancellation = Arc::new(Notify::new());
         let session_slot: Arc<Mutex<Option<Arc<Session>>>> = Arc::new(Mutex::new(None));
@@ -1631,7 +1985,7 @@ mod tests {
         let cancellation = cancellation.clone();
         let service_rx = service_rx.clone();
 
-        let (_service, _socket) = LspService::build(move |client| {
+        let (service, socket) = LspService::build(move |client| {
             let session = Arc::new(Session::new(
                 SessionKey(0),
                 client,
@@ -1645,11 +1999,154 @@ mod tests {
         })
         .finish();
 
-        session_slot
+        let session = session_slot
             .lock()
             .unwrap()
             .take()
-            .expect("session should be initialized")
+            .expect("session should be initialized");
+        (session, service, socket)
+    }
+
+    fn create_test_session_with_transport() -> (Arc<Session>, LspService<DummyServer>, ClientSocket)
+    {
+        create_test_session_with_transport_and_fs(Arc::new(MemoryFileSystem::default()))
+    }
+
+    fn create_test_session() -> Arc<Session> {
+        create_test_session_with_transport().0
+    }
+
+    #[test]
+    fn default_editor_features_request_a_watched_referenced_files_scan() {
+        let session = create_test_session();
+        let scan_kind = session.scan_kind_for_configuration(&Configuration::default());
+        let params = Session::scan_project_params(ProjectKey::new(), scan_kind, false);
+
+        assert_eq!(params.scan_kind, ScanKind::ReferencedFiles);
+        assert!(params.watch);
+    }
+
+    #[test]
+    fn go_to_definition_requests_a_watched_project_scan() {
+        let session = create_test_session();
+        session.extension_settings.write().settings.go_to_definition = Some(true);
+        let scan_kind = session.scan_kind_for_configuration(&Configuration::default());
+        let params = Session::scan_project_params(ProjectKey::new(), scan_kind, false);
+
+        assert_eq!(params.scan_kind, ScanKind::Project);
+        assert!(params.watch);
+    }
+
+    #[tokio::test]
+    async fn root_update_settings_diagnostics_are_logged() {
+        let fs = Arc::new(MemoryFileSystem::default());
+        fs.insert(
+            Utf8PathBuf::from("/workspace/biome.json"),
+            r#"{ "tailwind": { "stylesheet": "../shared/app.css" } }"#,
+        );
+        let (session, _service, client) = create_test_session_with_transport_and_fs(fs);
+        let (mut stream, _sink) = client.split();
+
+        let status = session
+            .load_biome_configuration_file(
+                ConfigurationPathHint::FromLsp(Utf8PathBuf::from("/workspace")),
+                true,
+            )
+            .await;
+        assert!(status.is_loaded());
+
+        let request = tokio::time::timeout(Duration::from_secs(1), async {
+            loop {
+                let request = stream.next().await.expect("client socket should stay open");
+                if request.method() == "window/logMessage" {
+                    break request;
+                }
+            }
+        })
+        .await
+        .expect("expected a log message");
+        let params: LogMessageParams = serde_json::from_value(
+            request
+                .params()
+                .expect("log message should have parameters")
+                .clone(),
+        )
+        .expect("log message parameters should be valid");
+
+        assert_eq!(params.typ, MessageType::ERROR);
+        assert!(
+            params.message.contains("tailwind.stylesheet"),
+            "{}",
+            params.message
+        );
+        assert!(
+            params.message.contains("outside the project folder"),
+            "{}",
+            params.message
+        );
+    }
+
+    #[tokio::test]
+    async fn capability_updates_are_serialized_and_skip_unchanged_registrations() {
+        let (session, mut service, client) = create_test_session_with_transport();
+        service
+            .ready()
+            .await
+            .unwrap()
+            .call(
+                Request::build("initialize")
+                    .id("init")
+                    .params(serde_json::json!({ "capabilities": {} }))
+                    .finish(),
+            )
+            .await
+            .unwrap();
+
+        let (mut stream, mut sink) = client.split();
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let recorded_requests = requests.clone();
+        let handler = tokio::spawn(async move {
+            while let Some(request) = stream.next().await {
+                recorded_requests
+                    .lock()
+                    .unwrap()
+                    .push(request.method().to_string());
+                let id = request.id().expect("request should have an id").clone();
+                sink.send(Response::from_ok(id, serde_json::to_value(()).unwrap()))
+                    .await
+                    .unwrap();
+            }
+        });
+
+        let capabilities = |register_options| {
+            let mut capabilities = CapabilitySet::default();
+            capabilities.add_capability(
+                "biome_formatting",
+                "textDocument/formatting",
+                CapabilityStatus::Enable(register_options),
+            );
+            capabilities
+        };
+
+        tokio::join!(
+            session.register_capabilities(capabilities(None)),
+            session.register_capabilities(capabilities(None))
+        );
+        session
+            .register_capabilities(capabilities(Some(serde_json::json!({
+                "documentSelector": null
+            }))))
+            .await;
+        handler.abort();
+
+        assert_eq!(
+            *requests.lock().unwrap(),
+            [
+                "client/registerCapability",
+                "client/unregisterCapability",
+                "client/registerCapability"
+            ]
+        );
     }
 
     #[tokio::test]

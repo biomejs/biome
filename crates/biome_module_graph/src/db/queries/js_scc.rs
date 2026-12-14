@@ -1,4 +1,4 @@
-use crate::{JsImportPath, ModuleDb, ModuleGraphGeneration, ModuleInfoKind};
+use crate::{ModuleDb, ModuleGraphGeneration, ModuleInfoKind};
 use biome_fs::is_node_modules_path;
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashMap;
@@ -18,24 +18,41 @@ pub struct JsModuleSccs {
 }
 
 impl JsModuleSccs {
+    /// Returns the component of `path`, or `None` when `path` is the only
+    /// module in its component.
+    pub fn cyclic_component(&self, path: &Utf8Path) -> Option<JsModuleScc<'_>> {
+        let &id = self.component_by_path.get(path)?;
+
+        (self.component_sizes[id as usize] > 1).then_some(JsModuleScc { sccs: self, id })
+    }
+
     /// Returns whether `from` and `to` belong to the same component containing
     /// more than one module.
     pub fn contains_cycle_between(&self, from: &Utf8Path, to: &Utf8Path) -> bool {
-        // are they in the same component?
-        let (Some(&from_component), Some(&to_component)) = (
-            self.component_by_path.get(from),
-            self.component_by_path.get(to),
-        ) else {
-            // if not, then there can't possibly be a cycle between the 2 paths.
-            return false;
-        };
+        self.cyclic_component(from)
+            .is_some_and(|component| component.contains(to))
+    }
+}
 
-        from_component == to_component && self.component_sizes[from_component as usize] > 1
+/// A component of [`JsModuleSccs`] that has more than one module.
+///
+/// Every import cycle through one of its modules stays inside the component.
+/// A search for such a cycle can skip the modules outside it.
+#[derive(Clone, Copy, Debug)]
+pub struct JsModuleScc<'a> {
+    sccs: &'a JsModuleSccs,
+    id: u32,
+}
+
+impl JsModuleScc<'_> {
+    /// Returns whether `path` belongs to this component.
+    pub fn contains(&self, path: &Utf8Path) -> bool {
+        self.sccs.component_by_path.get(path) == Some(&self.id)
     }
 }
 
 /// Returns the strongly connected components of the JavaScript import graph.
-#[salsa::tracked(no_eq, returns(ref))]
+#[salsa::tracked(no_eq)]
 pub fn js_module_sccs(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> JsModuleSccs {
     let _ = generation.value(db);
 
@@ -58,8 +75,8 @@ pub fn js_module_sccs(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> J
             return;
         };
 
-        for JsImportPath { resolved_path, .. } in module_info.all_import_paths() {
-            if let Some(target) = resolved_path.as_path()
+        for import in module_info.all_import_paths() {
+            if let Some(target) = import.resolve_js(db, module).path().as_path()
                 && target != path
                 && let Some(&to_id) = id_by_path.get(target)
             {
@@ -81,6 +98,10 @@ pub fn js_module_sccs(db: &dyn ModuleDb, generation: ModuleGraphGeneration) -> J
 }
 
 /// Computes strongly connected components with Kosaraju's algorithm
+///
+/// Returns the component ID of each node and the size of each component.
+/// IDs follow a topological order of the components: when an edge leads from
+/// a node in component `a` to a node in another component `b`, `a < b`.
 ///
 /// See: <https://en.wikipedia.org/wiki/Kosaraju%27s_algorithm>
 pub(super) fn compute_sccs(edges: &[Vec<u32>]) -> (Vec<u32>, Vec<u32>) {
@@ -202,6 +223,18 @@ mod tests {
     }
 
     #[test]
+    fn numbers_components_in_topological_order() {
+        let edges = [vec![4], vec![2], vec![3], vec![1, 4], vec![], vec![0, 1]];
+        let (components, _) = compute_sccs(&edges);
+
+        for (from, targets) in edges.iter().enumerate() {
+            for &to in targets {
+                assert!(components[from] <= components[to as usize]);
+            }
+        }
+    }
+
+    #[test]
     fn importing_into_cycle_does_not_join_cycle() {
         let (components, sizes) = compute_sccs(&[vec![1], vec![0], vec![0]]);
 
@@ -231,6 +264,38 @@ mod tests {
                 .all(|&component| component == components[0])
         );
         assert_eq!(sizes[components[0] as usize], 4);
+    }
+
+    #[test]
+    fn cyclic_component_contains_only_its_members() {
+        let sccs = module_sccs(
+            &["/a.js", "/b.js", "/exit.js", "/entry.js", "/c.js", "/d.js"],
+            &[vec![1, 2], vec![0], vec![4], vec![0], vec![5], vec![4]],
+        );
+
+        let component = sccs
+            .cyclic_component(Utf8Path::new("/a.js"))
+            .expect("`/a.js` and `/b.js` import each other");
+
+        assert!(component.contains(Utf8Path::new("/a.js")));
+        assert!(component.contains(Utf8Path::new("/b.js")));
+        assert!(!component.contains(Utf8Path::new("/exit.js")));
+        assert!(!component.contains(Utf8Path::new("/entry.js")));
+        assert!(!component.contains(Utf8Path::new("/c.js")));
+        assert!(!component.contains(Utf8Path::new("/unknown.js")));
+    }
+
+    #[test]
+    fn cyclic_component_requires_another_member() {
+        let sccs = module_sccs(&["/a.js", "/b.js", "/self.js"], &[vec![1], vec![], vec![2]]);
+
+        assert!(sccs.cyclic_component(Utf8Path::new("/a.js")).is_none());
+        assert!(sccs.cyclic_component(Utf8Path::new("/b.js")).is_none());
+        assert!(sccs.cyclic_component(Utf8Path::new("/self.js")).is_none());
+        assert!(
+            sccs.cyclic_component(Utf8Path::new("/unknown.js"))
+                .is_none()
+        );
     }
 
     #[test]

@@ -130,9 +130,6 @@ fn parse_ts_enum_id(p: &mut JsParser, enum_token_range: TextRange) {
                 p.error(err);
             }
         }
-        // test_err ts enum_decl_no_id
-        // enum {A,B,C}
-        // enum 1 {A,B,C}
         Absent => {
             if p.nth_at(1, L_CURLY) {
                 let range = p.cur_range();
@@ -166,13 +163,6 @@ pub(crate) fn is_nth_at_ts_enum_declaration(p: &mut JsParser, n: usize) -> bool 
     }
 }
 
-// test ts typescript_enum
-// enum A {}
-// enum B { a, b, c }
-// const enum C { A = 1, B = A * 2, ["A"] = 3, }
-//
-// test_err ts typescript_enum_incomplete
-// enum A {
 pub(crate) fn parse_ts_enum_declaration(p: &mut JsParser) -> ParsedSyntax {
     if !is_at_ts_enum_declaration(p) {
         return Absent;
@@ -185,15 +175,9 @@ pub(crate) fn parse_ts_enum_declaration(p: &mut JsParser) -> ParsedSyntax {
     p.expect(T![enum]);
     parse_ts_enum_id(p, enum_token_range);
 
-    // test_err ts enum_no_l_curly
-    // enum;
-    // enum A;
     p.expect(T!['{']);
     TsEnumMembersList.parse_list(p);
 
-    // test_err ts enum_no_r_curly
-    // enum {;
-    // enum A {;
     p.expect(T!['}']);
 
     Present(m.complete(p, TS_ENUM_DECLARATION))
@@ -224,12 +208,6 @@ pub(crate) fn parse_ts_type_alias_declaration(p: &mut JsParser) -> ParsedSyntax 
     Present(m.complete(p, TS_TYPE_ALIAS_DECLARATION))
 }
 
-// test ts ts_declare_const_initializer
-// declare module test { const X; }
-//
-// test_err ts ts_declare_using
-// declare using x: null
-// declare await using x: null
 pub(crate) fn parse_ts_declare_statement(p: &mut JsParser) -> ParsedSyntax {
     if !is_at_ts_declare_statement(p) {
         return Absent;
@@ -240,9 +218,6 @@ pub(crate) fn parse_ts_declare_statement(p: &mut JsParser) -> ParsedSyntax {
     p.expect(T![declare]);
 
     p.with_state(EnterAmbientContext, |p| {
-        // test_err ts ts_declare_const_initializer
-        // declare @decorator class D {}
-        // declare @decorator abstract class D {}
         parse_declaration_clause(p, stmt_start_pos).or_add_diagnostic(p, expected_declare_statement)
     });
 
@@ -278,46 +253,6 @@ pub(crate) fn is_nth_at_ts_interface_declaration(p: &mut JsParser, n: usize) -> 
     is_nth_at_identifier_binding(p, n + 1) || p.nth_at(n + 1, T!['{'])
 }
 
-// test ts ts_interface
-// interface A {}
-// interface B { prop: string, method(): string, [index: number]: string, new(): B }
-
-// test ts ts_index_signature_interface_member
-// interface A {
-//     [a: number]: string;
-// }
-// interface B {
-//     [index: string]: { prop }
-// }
-// interface C {
-//     readonly [a: number]: string;
-// }
-
-// test_err ts ts_index_signature_interface_member_cannot_be_static
-// interface A {
-//     static [index: string]: string
-// }
-// interface B {
-//     public [index: string]: string
-// }
-// interface C {
-//     private [index: string]: string
-// }
-
-// test_err ts ts_index_signature_interface_member_cannot_have_visibility_modifiers
-// interface A {
-//     public  [a: number]: string;
-// }
-// interface B {
-//     private  [a: number]: string;
-// }
-// interface C {
-//     protected  [a: number]: string;
-// }
-
-// test_err ts interface_cannot_be_reserved_world
-// interface undefined {}
-// interface any {}
 pub(crate) fn parse_ts_interface_declaration(p: &mut JsParser) -> ParsedSyntax {
     if !is_at_ts_interface_declaration(p) {
         return Absent;
@@ -342,12 +277,6 @@ pub(crate) fn parse_ts_interface_declaration(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, TS_INTERFACE_DECLARATION))
 }
 
-// test_err ts ts_interface_heritage_clause_error
-// interface A {}
-// interface B implements A {}
-// interface C extends A extends B {}
-// interface D extends {}
-// interface E extends A, {}
 /// Eats an interface's `extends` or an `extends` (not allowed but for better recovery) clauses
 /// Attaches the clauses to the currently active node
 fn eat_interface_heritage_clause(p: &mut JsParser) {
@@ -379,10 +308,6 @@ fn eat_interface_heritage_clause(p: &mut JsParser) {
     }
 }
 
-// test ts ts_interface_extends_clause
-// interface A<Prop> { prop: Prop }
-// interface B extends A<string> {}
-// interface C extends A<number>, B {}
 fn parse_ts_extends_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![extends]) {
         return Absent;
@@ -428,26 +353,6 @@ pub(crate) fn parse_any_ts_namespace_declaration_statement(p: &mut JsParser) -> 
     parse_any_ts_namespace_declaration_clause(p, p.cur_range().start())
 }
 
-// test ts ts_namespace_declaration
-// declare namespace a {}
-// declare namespace a.b.c.d {}
-// declare namespace a.b { function test(): string }
-// namespace X { }
-//
-// test ts ts_module_declaration
-// declare module a {}
-// declare module a.b.c.d {}
-// declare module a.b { function test(): string }
-// module X {}
-//
-// test ts ts_external_module_declaration
-// declare module "a";
-// declare module "b"
-// declare module "import" {}
-//
-// test_err ts ts_module_err
-// declare module a; // missing body
-// declare module "a" declare module "b"; // missing semi
 fn parse_ts_namespace_or_module_declaration_clause(
     p: &mut JsParser,
     stmt_start_pos: TextSize,
@@ -486,11 +391,6 @@ fn parse_ts_namespace_or_module_declaration_clause(
     Present(m.complete(p, TS_MODULE_DECLARATION))
 }
 
-// test ts built_in_module_name
-// // https://github.com/rome/tools/issues/2959
-// module number {}
-// module string {}
-// declare module never {}
 fn parse_ts_module_name(p: &mut JsParser) -> ParsedSyntax {
     let mut left = parse_ts_identifier_binding(p, super::TsIdentifierContext::Module);
 
@@ -518,24 +418,6 @@ fn parse_ts_module_block(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, TS_MODULE_BLOCK))
 }
 
-// test ts ts_global_declaration
-// declare module "./test" {
-//  global {
-//      let VERSION: string;
-//  }
-// }
-// declare module "foo" {
-//  global
-//  { }
-// }
-// declare global {}
-// declare global
-// { }
-//
-// test ts ts_global_variable
-// let global;
-// global // not a global declaration
-// console.log("a");
 fn parse_ts_global_declaration(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![global]) {
         return Absent;
@@ -546,14 +428,6 @@ fn parse_ts_global_declaration(p: &mut JsParser) -> ParsedSyntax {
     parse_ts_module_block(p).or_add_diagnostic(p, |_, _| expected_token(T!['{']));
     Present(m.complete(p, TS_GLOBAL_DECLARATION))
 }
-
-// test ts ts_import_equals_declaration
-// import x = require("./test");
-// namespace a.b {}
-// import y = a;
-// import z = a.b;
-// import type A = require("./a");
-// export import n = a;
 
 /// Parses everything after the `import` of an import equals declaration
 pub(crate) fn parse_ts_import_equals_declaration_rest(

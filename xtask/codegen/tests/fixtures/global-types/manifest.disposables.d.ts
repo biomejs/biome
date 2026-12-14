@@ -19,7 +19,7 @@ interface SymbolConstructor {
 }
 
 interface SymbolConstructor {
-    readonly [Symbol.iterator]: unique symbol;
+    readonly iterator: unique symbol;
     readonly dispose: unique symbol;
     readonly asyncDispose: unique symbol;
 }
@@ -30,12 +30,17 @@ interface Disposable {
     [Symbol.dispose](): void;
 }
 
+interface PromiseLike<T> {}
+
 interface AsyncDisposable {
     [Symbol.asyncDispose](): PromiseLike<void>;
 }
 
+interface ArrayIterator<T> {}
+
 interface Array<T> {
     length: number;
+    entries(): ArrayIterator<[number, T]>;
     filter(predicate: (value: T, index: number, array: T[]) => unknown, thisArg?: any): T[];
     forEach(callbackfn: (value: T, index: number, array: T[]) => void, thisArg?: any): void;
     map<U>(callbackfn: (value: T, index: number, array: T[]) => U, thisArg?: any): U[];
@@ -83,5 +88,12 @@ interface Date {
 interface Map<K, V> {}
 
 interface Set<T> {}
+
+interface Math {
+    readonly PI: number;
+    floor(x: number): number;
+}
+
+declare var Math: Math;
 
 interface WeakMap<K, V> {}

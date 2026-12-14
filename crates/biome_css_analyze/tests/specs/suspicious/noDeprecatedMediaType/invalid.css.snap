@@ -8,6 +8,8 @@ expression: invalid.css
 @media tv {}
 @media handheld and (min-width: 480px) {}
 @media speech {}
+@media TV {}
+@media HandHeld {}
 
 ```
 
@@ -44,7 +46,7 @@ invalid.css:3:8 lint/suspicious/noDeprecatedMediaType ━━━━━━━━�
   > 3 │ @media handheld and (min-width: 480px) {}
       │        ^^^^^^^^
     4 │ @media speech {}
-    5 │ 
+    5 │ @media TV {}
   
   i Deprecated media types are recognized but match nothing; prefer using media features or recommended media types.
   
@@ -66,7 +68,53 @@ invalid.css:4:8 lint/suspicious/noDeprecatedMediaType ━━━━━━━━�
     3 │ @media handheld and (min-width: 480px) {}
   > 4 │ @media speech {}
       │        ^^^^^^
-    5 │ 
+    5 │ @media TV {}
+    6 │ @media HandHeld {}
+  
+  i Deprecated media types are recognized but match nothing; prefer using media features or recommended media types.
+  
+  i Recommended media types include:
+  
+  - all
+  - print
+  - screen
+  
+
+```
+
+```
+invalid.css:5:8 lint/suspicious/noDeprecatedMediaType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected deprecated media type: TV
+  
+    3 │ @media handheld and (min-width: 480px) {}
+    4 │ @media speech {}
+  > 5 │ @media TV {}
+      │        ^^
+    6 │ @media HandHeld {}
+    7 │ 
+  
+  i Deprecated media types are recognized but match nothing; prefer using media features or recommended media types.
+  
+  i Recommended media types include:
+  
+  - all
+  - print
+  - screen
+  
+
+```
+
+```
+invalid.css:6:8 lint/suspicious/noDeprecatedMediaType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected deprecated media type: HandHeld
+  
+    4 │ @media speech {}
+    5 │ @media TV {}
+  > 6 │ @media HandHeld {}
+      │        ^^^^^^^^
+    7 │ 
   
   i Deprecated media types are recognized but match nothing; prefer using media features or recommended media types.
   
