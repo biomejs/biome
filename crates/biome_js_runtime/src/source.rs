@@ -5,6 +5,7 @@ use biome_languages::JsFileSource;
 use biome_resolver::FsWithResolverProxy;
 use boa_engine::{JsNativeError, JsResult};
 use camino::Utf8Path;
+use std::ops::Range;
 use std::slice;
 use std::sync::Arc;
 
@@ -72,15 +73,22 @@ fn strip_types(source: &str, source_type: JsFileSource) -> Result<String, Vec<Er
                 errors.push(Error::from(diagnostic));
             }
 
-            // Each transformation rewrites the whole source, blanking out the range it erases.
-            // Since the length is preserved, the transformations are merged bytewise.
             for transformation in signal.transformations() {
-                let stripped = transformation.mutation.commit().to_string();
-                for ((byte, original), stripped) in
-                    output.iter_mut().zip(source.bytes()).zip(stripped.bytes())
-                {
-                    if stripped != original {
-                        *byte = stripped;
+                // Apply only changed bytes so overlapping edits to a token's
+                // text and trivia cannot undo each other.
+                for (range, replacement) in transformation.mutation.token_replacements() {
+                    // SAFETY: Each range comes from a token in the parsed source,
+                    // so it is in bounds and aligned to UTF-8 character boundaries.
+                    // The output buffer has the same byte length as the source.
+                    let bytes = &mut output[Range::<usize>::from(range)];
+                    for ((byte, original), stripped) in bytes
+                        .iter_mut()
+                        .zip(source[range].bytes())
+                        .zip(replacement.bytes())
+                    {
+                        if stripped != original {
+                            *byte = stripped;
+                        }
                     }
                 }
             }

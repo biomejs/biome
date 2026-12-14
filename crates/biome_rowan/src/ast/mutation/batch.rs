@@ -399,6 +399,20 @@ where
         });
     }
 
+    /// Yields the original range and replacement text of each pending token
+    /// replacement, including trivia. Skips removals and node replacements.
+    /// The order is unspecified and overlapping changes are not resolved.
+    pub fn token_replacements(&self) -> impl Iterator<Item = (TextRange, &str)> {
+        self.changes.iter().filter_map(|change| {
+            let replacement = change.new_node.as_ref()?.as_token()?;
+            let SyntaxSlot::Token(original) = change.parent.as_ref()?.slot(change.new_node_slot)?
+            else {
+                return None;
+            };
+            Some((original.text_range(), replacement.text()))
+        })
+    }
+
     /// Returns the range of the document modified by this mutation along with
     /// a list of individual text edits to be performed on the source code, or
     /// [None] if the mutation is empty
