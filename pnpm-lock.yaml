@@ -195,8 +195,8 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
       '@types/node':
-        specifier: 24.19.4
-        version: 24.19.4
+        specifier: 24.19.5
+        version: 24.19.5
       commonmark:
         specifier: 0.31.2
         version: 0.31.2
@@ -205,10 +205,10 @@ importers:
         version: 1.11.3
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
+        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))
       vitest-evals:
         specifier: 0.18.1
-        version: 0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)))(zod@4.6.7)
+        version: 0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)))(zod@4.6.7)
 
   crates/biome_formatter_test/src/prettier:
     dependencies:
@@ -325,10 +325,10 @@ importers:
         version: 5.9.3
       vite:
         specifier: 7.3.8
-        version: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)
+        version: 7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
+        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))
 
   packages/@biomejs/runtime:
     dependencies:
@@ -934,9 +934,6 @@ packages:
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
 
-  '@types/node@24.19.4':
-    resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
-
   '@types/node@24.19.5':
     resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
@@ -1312,11 +1309,6 @@ packages:
     peerDependencies:
       prettier: ^3.0.0
       svelte: ^5.0.0
-
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
-    engines: {node: '>=14'}
-    hasBin: true
 
   prettier@3.10.2:
     resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
@@ -2041,10 +2033,6 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/node@24.19.4':
-    dependencies:
-      undici-types: 7.24.6
-
   '@types/node@24.19.5':
     dependencies:
       undici-types: 7.24.6
@@ -2130,15 +2118,6 @@ snapshots:
   '@vitest-evals/report-ui@0.18.1':
     dependencies:
       '@vitest-evals/core': 0.18.1
-
-  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.2
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-    optionalDependencies:
-      vite: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)
 
   '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))':
     dependencies:
@@ -2357,8 +2336,6 @@ snapshots:
       prettier: 3.10.2
       svelte: 5.46.4
 
-  prettier@3.10.1: {}
-
   prettier@3.10.2: {}
 
   react-devtools-core@7.0.1:
@@ -2562,20 +2539,6 @@ snapshots:
       spdx-correct: 3.2.0
       spdx-expression-parse: 3.0.1
 
-  vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0):
-    dependencies:
-      esbuild: 0.28.2
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
-      postcss: 8.5.6
-      rollup: 4.46.2
-      tinyglobby: 0.2.15
-    optionalDependencies:
-      '@types/node': 24.19.4
-      fsevents: 2.3.3
-      tsx: 4.23.15
-      yaml: 2.9.0
-
   vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0):
     dependencies:
       esbuild: 0.28.2
@@ -2590,36 +2553,14 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.0
 
-  vitest-evals@0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)))(zod@4.6.7):
+  vitest-evals@0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)))(zod@4.6.7):
     dependencies:
       '@vitest-evals/core': 0.18.1
       '@vitest-evals/report-ui': 0.18.1
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))
     optionalDependencies:
       zod: 4.6.7
-
-  vitest@5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)):
-    dependencies:
-      '@types/chai': 5.2.2
-      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      vite: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 24.19.4
-      happy-dom: 21.0.4
-    transitivePeerDependencies:
-      - msw
 
   vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)):
     dependencies:
