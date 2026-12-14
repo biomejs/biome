@@ -1,0 +1,41 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.jsx
+---
+# Input
+```jsx
+import "./styles.css";
+
+export const Component = () => (
+	<div className="text-primary other-class missing-class">Hello</div>
+);
+
+```
+
+# Diagnostics
+```
+invalid.jsx:4:43 lint/nursery/noUndeclaredClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The CSS class missing-class is not defined in any imported stylesheet.
+  
+    3 │ export const Component = () => (
+  > 4 │ 	<div className="text-primary other-class missing-class">Hello</div>
+      │ 	                                         ^^^^^^^^^^^^^
+    5 │ );
+    6 │ 
+  
+  i Referencing undefined classes often indicates a typo or a missing stylesheet, and will result in elements not being styled as intended.
+  
+  i Checked import tree:
+    
+    invalid.jsx (this file) -> which imports styles.css, other.css
+  
+  
+  i Either import a CSS file that defines this class or remove this class name.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/9156 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

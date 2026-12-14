@@ -388,19 +388,8 @@ pub fn build_import_tree_for_js(db: &dyn ModuleDb, module: ModuleInfo) -> Option
         parent_components: Vec::new(),
     };
 
-    let js_info = module.kind(db);
-    let js_info = js_info.as_js_module_info()?;
-    root.css_imports = js_info
-        .import_paths
-        .iter()
-        .filter(|import| import.kind.is_static())
-        .filter_map(|import_path| {
-            let resolved = import_path.resolve_js(db, module);
-            let path = resolved.path().as_path()?;
-            db.css_module_info_for_path(path)?;
-            Some(path.to_path_buf())
-        })
-        .collect();
+    module.kind(db).as_js_module_info()?;
+    root.css_imports = provided_stylesheet_paths(db, module);
 
     let mut visited = FxHashSet::default();
     visited.insert(module.path(db).to_path_buf());
@@ -412,29 +401,11 @@ pub fn build_import_tree_for_js(db: &dyn ModuleDb, module: ModuleInfo) -> Option
 /// Builds a tree structure for an HTML file's import relationships (diagnostic display).
 #[salsa::tracked]
 pub fn build_import_tree_for_html(db: &dyn ModuleDb, module: ModuleInfo) -> Option<ImportTreeNode> {
-    let html_info = module.kind(db);
-    let html_info = html_info.as_html_module_info()?;
-
-    let css_imports: Vec<_> = html_info
-        .imported_stylesheets
-        .iter()
-        .filter_map(|stylesheet_path| {
-            let resolved = stylesheet_path.resolve_css(db, module);
-            let path = resolved.path().as_path()?;
-            db.css_module_info_for_path(path)?;
-            Some(path.to_path_buf())
-        })
-        .chain(html_info.import_paths.iter().filter_map(|import_path| {
-            let resolved = import_path.resolve_html(db, module);
-            let path = resolved.path().as_path()?;
-            db.css_module_info_for_path(path)?;
-            Some(path.to_path_buf())
-        }))
-        .collect();
+    module.kind(db).as_html_module_info()?;
 
     let mut root = ImportTreeNode {
         file_path: module.path(db).to_path_buf(),
-        css_imports,
+        css_imports: provided_stylesheet_paths(db, module),
         parent_components: Vec::new(),
     };
 
@@ -687,6 +658,18 @@ fn search_css_class_transitive<'db>(
     result
 }
 
+/// Returns the stylesheets whose classes `module` provides, as
+/// [provided_css_class_steps] visits them: the CSS files it imports or links,
+/// followed by the stylesheets they transitively `@import`.
+fn provided_stylesheet_paths(db: &dyn ModuleDb, module: ModuleInfo) -> Vec<Utf8PathBuf> {
+    provided_css_class_steps(db, module)
+        .into_iter()
+        .map(|step| step.css_path)
+        // An HTML module's global styles step points to the module itself.
+        .filter(|path| db.css_module_info_for_path(path).is_some())
+        .collect()
+}
+
 fn build_parent_nodes(
     db: &dyn ModuleDb,
     current_path: &Utf8Path,
@@ -702,37 +685,10 @@ fn build_parent_nodes(
         if visited.contains(file_path) {
             continue;
         }
-        let module_info = owner.kind(db);
-        let css_imports: Vec<Utf8PathBuf> = match &module_info {
-            ModuleInfoKind::Js(js_info) => js_info
-                .import_paths
-                .iter()
-                .filter(|import| import.kind.is_static())
-                .filter_map(|import_path| {
-                    let resolved = import_path.resolve_js(db, owner);
-                    let path = resolved.path().as_path()?;
-                    db.css_module_info_for_path(path)?;
-                    Some(path.to_path_buf())
-                })
-                .collect(),
-            ModuleInfoKind::Html(html_info) => html_info
-                .imported_stylesheets
-                .iter()
-                .filter_map(|stylesheet_path| {
-                    let resolved = stylesheet_path.resolve_css(db, owner);
-                    let path = resolved.path().as_path()?;
-                    db.css_module_info_for_path(path)?;
-                    Some(path.to_path_buf())
-                })
-                .chain(html_info.import_paths.iter().filter_map(|import_path| {
-                    let resolved = import_path.resolve_html(db, owner);
-                    let path = resolved.path().as_path()?;
-                    db.css_module_info_for_path(path)?;
-                    Some(path.to_path_buf())
-                }))
-                .collect(),
-            ModuleInfoKind::Css(_) => continue,
-        };
+        if matches!(owner.kind(db), ModuleInfoKind::Css(_)) {
+            continue;
+        }
+        let css_imports = provided_stylesheet_paths(db, owner);
 
         let mut branch_visited = visited.clone();
         branch_visited.insert(file_path.to_path_buf());
