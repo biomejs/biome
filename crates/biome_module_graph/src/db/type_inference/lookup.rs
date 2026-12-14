@@ -1116,6 +1116,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Base"),
+            false,
         ));
         let parent = substitutions_for_instance(&db, target, &[InferredTypeData::Number], &[]);
         let unchanged =
@@ -1184,6 +1185,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Pair"),
+            false,
         ));
         let parent = substitutions_for_instance(
             &db,
@@ -1224,6 +1226,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Recursive"),
+            false,
         ));
         let argument = InferredTypeData::IndexedAccess(InternedIndexedAccessType::new(
             &db,

@@ -371,6 +371,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::new_static("Shape"),
+            false,
         ));
         let structural = TypeData::Intersection(InternedIntersection::new(
             &db,

@@ -534,6 +534,7 @@ impl<'db> MergedType<'db> {
                 Box::default(),
                 members.into_boxed_slice(),
                 Text::new_static("(merged)"),
+                false,
             )),
             Self::Namespace(members) => TypeData::Namespace(InternedNamespace::new(
                 db,
