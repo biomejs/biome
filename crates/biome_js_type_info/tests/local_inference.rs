@@ -804,3 +804,70 @@ fn infer_type_of_mapped_type_with_parenthesized_keys() {
         "infer_type_of_mapped_type_with_parenthesized_keys",
     );
 }
+
+#[test]
+fn infer_type_of_getter_signature() {
+    const INTERFACE_CODE: &str = r#"interface Client {
+    get user(): UserDelegate;
+}"#;
+
+    let root = parse_ts(INTERFACE_CODE);
+    let declaration = get_interface_declaration(&root);
+    let mut collector = TestTypeCollector::default();
+    let TypeData::Interface(interface) =
+        TypeData::from_ts_interface_declaration(&mut collector, ScopeId::GLOBAL, &declaration)
+            .unwrap()
+    else {
+        panic!("expected interface type");
+    };
+
+    let member = interface
+        .members
+        .iter()
+        .find(|member| member.has_name("user"))
+        .expect("user getter member");
+    assert!(member.is_getter());
+    assert!(!member.is_optional());
+    assert!(
+        matches!(
+            collector.get_by_reference(&member.ty),
+            Some(TypeData::Function(_))
+        ),
+        "expected getter member type to be a function, got {:?}",
+        collector.get_by_reference(&member.ty)
+    );
+
+    const TYPE_LITERAL_CODE: &str = r#"type Client = {
+    get user(): UserDelegate;
+};"#;
+
+    let root = parse_ts(TYPE_LITERAL_CODE);
+    let declaration = root
+        .syntax()
+        .descendants()
+        .find_map(TsTypeAliasDeclaration::cast)
+        .unwrap();
+    let mut collector = TestTypeCollector::default();
+    let TypeData::Object(object) =
+        TypeData::from_ts_type_alias_declaration(&mut collector, ScopeId::GLOBAL, &declaration)
+            .unwrap()
+    else {
+        panic!("expected object type");
+    };
+
+    let member = object
+        .members
+        .iter()
+        .find(|member| member.has_name("user"))
+        .expect("user getter member");
+    assert!(member.is_getter());
+    assert!(!member.is_optional());
+    assert!(
+        matches!(
+            collector.get_by_reference(&member.ty),
+            Some(TypeData::Function(_))
+        ),
+        "expected getter member type to be a function, got {:?}",
+        collector.get_by_reference(&member.ty)
+    );
+}
