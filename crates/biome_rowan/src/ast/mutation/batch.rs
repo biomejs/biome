@@ -833,6 +833,25 @@ pub mod test {
     }
 
     #[test]
+    fn token_replacements_include_trivia_and_skip_node_changes() {
+        let (before, _) = tree_list(&["a", "b", "c"]);
+        let replacement = tree_with_trivia(" x", &[TriviaPiece::whitespace(1)], &[]);
+        let mut batch = before.clone().begin();
+        batch.remove_node(find(&before, "a"));
+        batch.replace_token_discard_trivia(
+            find(&before, "b").syntax().first_token().unwrap(),
+            replacement.syntax().first_token().unwrap(),
+        );
+        batch.replace_node(find(&before, "c"), clone_detach(&before, "a"));
+        let mut edits = batch.token_replacements();
+        assert_eq!(
+            edits.next(),
+            Some((crate::TextRange::new(1.into(), 2.into()), " x"))
+        );
+        assert_eq!(edits.next(), None);
+    }
+
+    #[test]
     pub fn ok_batch_mutation_no_changes() {
         let (before, before_debug) = tree_one("a");
 

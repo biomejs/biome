@@ -124,16 +124,65 @@ mod tests {
     }
 
     #[test]
+    fn strip_types_preserves_byte_offsets_and_line_breaks() {
+        let source = concat!(
+            "import { type 型, f } from 'm';\r\n",
+            "export interface 型 {\r\n\t名前: string;\r\n}\r\n",
+            "abstract class Café { abstract a(): 型; b: 型 = f<型>(); }\n",
+            "function 選ぶ<T>(this: 型, 値?: T): T {\n",
+            "  const 字: /* 型 */ T = 値! as T;\n",
+            "  return 字 satisfies T;\n",
+            "}\n",
+            "選ぶ<string>('é');\n",
+        );
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(
+            stripped,
+            concat!(
+                "import {           f } from 'm';\r\n",
+                "                      \r\n                \r\n \r\n",
+                "         class Café {                    b      = f     (); }\n",
+                "function 選ぶ   (           値    )    {\n",
+                "  const 字              = 値      ;\n",
+                "  return 字            ;\n",
+                "}\n",
+                "選ぶ        ('é');\n",
+            )
+        );
+        assert_eq!(stripped.len(), source.len());
+    }
+
+    #[test]
+    fn strip_types_erases_adjacent_assertions_and_comments() {
+        let source = "const a = <T>\n  /* left */ x! /* c */ as A /* d */ as B;";
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(
+            stripped,
+            "const a =    \n             x                           ;"
+        );
+    }
+
+    #[test]
+    fn strip_types_erases_chained_assertions() {
+        let source = "const a = <A> /* 型 */ <B>x! as C as D;";
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(stripped, "const a =                  x           ;");
+    }
+
+    #[test]
     fn strip_types_reports_syntax_generating_runtime_code() {
-        let errors = strip_types("enum Foo { Lorem }", JsFileSource::ts())
-            .expect_err("`enum` can't be erased");
+        let errors = strip_types("enum Foo { Lorem }\nnamespace Bar {}", JsFileSource::ts())
+            .expect_err("enum and namespace can't be erased");
 
         assert_eq!(
             errors
                 .iter()
                 .map(|error| PrintDescription(error).to_string())
                 .collect::<Vec<_>>(),
-            ["enum declarations cannot be stripped because they generate runtime code."]
+            [
+                "enum declarations cannot be stripped because they generate runtime code.",
+                "namespace and module declarations cannot be stripped because they generate runtime code."
+            ]
         );
     }
 }
