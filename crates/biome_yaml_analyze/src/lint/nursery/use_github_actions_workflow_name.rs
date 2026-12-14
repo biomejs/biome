@@ -1,4 +1,4 @@
-use crate::github_actions::{Workflow, is_github_workflow};
+use crate::github_actions::{Workflow, WorkflowName, is_github_workflow};
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleDomain, context::RuleContext, declare_lint_rule,
 };
@@ -15,11 +15,6 @@ declare_lint_rule! {
     /// notifications. When a workflow has no `name`, GitHub shows the path of the file instead,
     /// for example `.github/workflows/ci.yml`. A short, descriptive name makes the workflow easier
     /// to find and to tell apart from the other workflows of the repository.
-    ///
-    /// The rule only checks files in a `.github/workflows` directory that end in `.yml` or
-    /// `.yaml`. It checks the top-level `name` of the workflow. It doesn't check the names of jobs
-    /// and steps. A workflow is also reported when `name` has no value, or when its value is
-    /// empty or only whitespace.
     ///
     /// ## Examples
     ///
@@ -68,10 +63,10 @@ impl Rule for UseGithubActionsWorkflowName {
         }
 
         let root = ctx.query();
-        let name = Workflow::from_root(root)?.name;
-        match name.range {
-            None => Some(root.range()),
-            Some(range) => name.text.trim().is_empty().then_some(range),
+        match Workflow::from_root(root)?.name {
+            WorkflowName::Missing => Some(root.range()),
+            WorkflowName::NotString(range) => Some(range),
+            WorkflowName::Named { text, range } => text.trim().is_empty().then_some(range),
         }
     }
 
@@ -81,14 +76,14 @@ impl Rule for UseGithubActionsWorkflowName {
                 rule_category!(),
                 state,
                 markup! {
-                    "This workflow doesn't have a "<Emphasis>"name"</Emphasis>"."
+                    "This GitHub Actions workflow doesn't have a valid "<Emphasis>"name"</Emphasis>"."
                 },
             )
             .note(markup! {
                 "Without a name, GitHub shows the path of the workflow file in the Actions tab and in pull request checks, which makes workflows harder to tell apart."
             })
             .note(markup! {
-                "Set a non-empty, descriptive top-level "<Emphasis>"name"</Emphasis>" key that describes what the workflow does."
+                "Set a non-empty, descriptive top-level "<Emphasis>"name"</Emphasis>" that describes what the workflow does."
             }),
         )
     }

@@ -39,14 +39,16 @@ impl Workflow {
     }
 }
 
-/// The top-level `name` of a workflow.
-///
-/// Unlike `Option<String>`, this tells an empty `name` apart from a missing one: `range` is
-/// `None` when the key is absent, and holds the range of its value otherwise.
 #[derive(Debug, Default)]
-pub struct WorkflowName {
-    pub text: String,
-    pub range: Option<TextRange>,
+pub enum WorkflowName {
+    #[default]
+    Missing,
+    /// The value is `null`, a number, or a boolean, so it can't be used as a name.
+    NotString(TextRange),
+    Named {
+        text: String,
+        range: TextRange,
+    },
 }
 
 impl Deserializable for WorkflowName {
@@ -55,17 +57,79 @@ impl Deserializable for WorkflowName {
         value: &V,
         name: &str,
     ) -> Option<Self> {
-        let range = value.range();
-        let text = match Scalar::deserialize(ctx, value, name)? {
-            Scalar::Null => String::new(),
-            Scalar::Bool(value) => value.to_string(),
-            Scalar::Number(value) => value.to_string(),
-            Scalar::String(value) => value,
-        };
-        Some(Self {
-            text,
-            range: Some(range),
+        value.deserialize(ctx, WorkflowNameVisitor, name)
+    }
+}
+
+struct WorkflowNameVisitor;
+
+impl<S> DeserializationVisitor<S> for WorkflowNameVisitor {
+    type Output = WorkflowName;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::NULL
+        .union(DeserializableTypes::BOOL)
+        .union(DeserializableTypes::NUMBER)
+        .union(DeserializableTypes::STR);
+
+    fn visit_null(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::NotString(range))
+    }
+
+    fn visit_bool(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _value: bool,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::NotString(range))
+    }
+
+    fn visit_number(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _value: TextNumber,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::NotString(range))
+    }
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::Named {
+            text: value.text().to_string(),
+            range,
         })
+    }
+
+    fn visit_array(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::NotString(range))
+    }
+
+    fn visit_map(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        _members: &mut MapMembers<'_, S>,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(WorkflowName::NotString(range))
     }
 }
 
@@ -501,8 +565,11 @@ jobs:
 "#,
         );
 
-        assert_eq!(workflow.name.text, "CI");
-        assert!(workflow.name.range.is_some());
+        let WorkflowName::Named { text, range } = workflow.name else {
+            panic!("The name should be a string");
+        };
+        assert_eq!(text, "CI");
+        assert_eq!(range, TextRange::new(7.into(), 9.into()));
         assert_eq!(
             workflow.run_name.as_deref(),
             Some("Run by ${{ github.actor }}")
@@ -607,6 +674,22 @@ jobs:
                 "pull_request".to_string()
             ]))
         );
+    }
+
+    #[test]
+    fn keeps_the_range_of_a_name_that_is_not_a_string() {
+        for (source, expected) in [
+            ("name:\n", "name:"),
+            ("name: null\n", "null"),
+            ("name: 123\n", "123"),
+            ("name: true\n", "true"),
+        ] {
+            let WorkflowName::NotString(range) = parse(source).name else {
+                panic!("{source}");
+            };
+            assert_eq!(expected, &source[range], "{source}");
+        }
+        assert!(matches!(parse("on: push\n").name, WorkflowName::Missing));
     }
 
     #[test]
