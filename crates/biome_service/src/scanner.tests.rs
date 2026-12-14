@@ -1329,13 +1329,32 @@ fn untargeted_project_clears_nested_rules_without_walking() {
 fn discovery_rejects_parent_escapes_from_a_relative_vcs_root() {
     let memory = MemoryFileSystem::default();
     memory.insert(".gitignore".into(), "*.unused\n");
+    memory.insert("../app/.gitignore".into(), "kept.js\n");
+    memory.insert("../app/kept.js".into(), "statement();\n");
     memory.insert("../app/src/.gitignore".into(), "kept.js\n");
     memory.insert("../app/src/kept.js".into(), "statement();\n");
     let fs = Arc::new(CountingFs::new(memory));
     let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "../app");
     update_git_settings(&workspace, project_key, Utf8Path::new(""), None);
+    assert!(
+        !workspace
+            .is_path_ignored(PathIsIgnoredParams {
+                project_key,
+                path: BiomePath::new("../app/kept.js"),
+                is_dir: false,
+                features: FeatureName::default(),
+                ignore_kind: IgnoreKind::Ancestors,
+            })
+            .unwrap()
+    );
+    assert_eq!(
+        workspace.get_vcs_watch_paths(project_key),
+        [BiomePath::new(".gitignore"), BiomePath::new(".ignore")]
+    );
     scan(&workspace, project_key, ScanKind::Project, false, false);
+    assert_eq!(fs.open_count(Utf8Path::new("../app/.gitignore")), 0);
     assert_eq!(fs.open_count(Utf8Path::new("../app/src/.gitignore")), 0);
+    assert!(workspace.is_indexed(Utf8Path::new("../app/kept.js")));
     assert!(workspace.is_indexed(Utf8Path::new("../app/src/kept.js")));
 }
 
@@ -1356,8 +1375,9 @@ fn overlapping_targeted_scopes_preserve_unignored_matchers_in_owned_db() {
 
     let (watcher_tx, _watcher_rx) = unbounded();
     let (notification_tx, _notification_rx) = watch::channel(ServiceNotification::IndexUpdated);
+    let counted = Arc::new(CountingFs::new(fs.clone()));
     let mut workspace = LocalWorkspace::new(
-        fs.clone(),
+        counted.clone(),
         watcher_tx,
         notification_tx,
         Arc::new(NoopQueryProvider {}),
@@ -1424,6 +1444,73 @@ fn overlapping_targeted_scopes_preserve_unignored_matchers_in_owned_db() {
     assert!(
         is_ignored("/repo/plans/ignored.js"),
         "a narrower scope must see the matchers that a wider scope loaded"
+    );
+    assert_eq!(
+        counted.open_count(Utf8Path::new("/repo/plans/.gitignore")),
+        1
+    );
+}
+
+#[test]
+fn explicit_vcs_root_reloads_rules_not_read_by_a_wider_scope() {
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert("/repo/app/.gitignore".into(), "*.unused\n");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/repo");
+    update_git_settings(&workspace, project_key, Utf8Path::new("/repo"), Some("app"));
+
+    fs.insert("/repo/app/.gitignore".into(), "ignored.js\n");
+    Scanner::load_project_ignore_files(
+        &workspace,
+        project_key,
+        &["/repo".into(), "/repo/app".into()],
+        &ScanKind::Project,
+        false,
+    )
+    .unwrap();
+    assert!(
+        workspace
+            .is_path_ignored(PathIsIgnoredParams {
+                project_key,
+                path: BiomePath::new("/repo/app/ignored.js"),
+                is_dir: false,
+                features: FeatureName::default(),
+                ignore_kind: IgnoreKind::Ancestors,
+            })
+            .unwrap()
+    );
+}
+
+#[test]
+fn failed_wider_scope_still_loads_the_narrower_scope() {
+    let fs = MemoryFileSystem::default();
+    fs.insert("/repo/.gitignore".into(), "*.unused\n");
+    fs.insert("/repo/app/.gitignore".into(), "ignored.js\n");
+    fs.insert("/repo/broken/.gitignore".into(), "[z-a]\n");
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/repo");
+    update_git_settings(&workspace, project_key, Utf8Path::new("/repo"), None);
+
+    let diagnostics = Scanner::load_project_ignore_files(
+        &workspace,
+        project_key,
+        &["/repo/app".into(), "/repo".into()],
+        &ScanKind::Project,
+        true,
+    )
+    .unwrap();
+    assert!(
+        diagnostics.iter().any(|diagnostic| diagnostic.category()
+            == Some(biome_diagnostics::category!("configuration")))
+    );
+    assert!(
+        workspace
+            .is_path_ignored(PathIsIgnoredParams {
+                project_key,
+                path: BiomePath::new("/repo/app/ignored.js"),
+                is_dir: false,
+                features: FeatureName::default(),
+                ignore_kind: IgnoreKind::Ancestors,
+            })
+            .unwrap()
     );
 }
 

@@ -14,10 +14,10 @@ use biome_fs::{
     BiomePath, FileSystem, PathInterner, PathKind, PathRelation, TraversalContext,
     is_node_modules_path, normalize_path,
 };
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
 use papaya::{HashSet, HashSetRef, LocalGuard};
 use parking_lot::{Mutex, RwLock};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -106,28 +106,31 @@ impl Scanner {
         scopes.sort_unstable();
         scopes.dedup();
 
-        // The owned database doesn't expose writes until the phase finishes.
-        // A narrower scope still needs the rules just loaded by a wider one.
         let mut applicable = Cow::Borrowed(matches);
         let mut diagnostics = Vec::new();
-        let mut scopes = scopes.into_iter().peekable();
-        while let Some(scope) = scopes.next() {
+        let mut covered = FxHashSet::default();
+        let mut pending = scopes.iter();
+        while let Some(scope) = pending.next() {
+            if covered.remove(scope) {
+                continue;
+            }
             let result = (|| {
-                let root_matcher = if scope == *root {
+                let root_matcher = if scope == root {
                     let patterns = read_root_git_ignore_patterns(fs, root.as_path());
                     let patterns = patterns.iter().map(String::as_str).collect::<Vec<_>>();
                     Some(VcsIgnoredPatterns::git_ignore(root, &patterns)?)
                 } else {
                     None
                 };
-                let nested = if !settings.accepts_directory(&scope, root, scan_kind, false)
-                    || applicable.is_ignored(&scope, true, IgnoreKind::Ancestors)
+                let (nested, visited) = if !settings
+                    .accepts_directory(scope, root, scan_kind, false)
+                    || applicable.is_ignored(scope, true, IgnoreKind::Ancestors)
                 {
-                    Vec::new()
+                    (Vec::new(), None)
                 } else {
                     let ancestors = match &root_matcher {
                         Some(matcher) => vec![matcher.clone()],
-                        None => applicable.ancestor_matchers_for(&scope),
+                        None => applicable.ancestor_matchers_for(scope),
                     };
                     let context = IgnoreDiscovery {
                         fs,
@@ -142,27 +145,45 @@ impl Scanner {
                         diagnostics: Mutex::default(),
                         error: OnceLock::new(),
                     };
-                    context.discover(&scope, &mut diagnostics)?
+                    context.discover(scope, &mut diagnostics)?
                 };
-                // Lexical order groups all descendants immediately after their parent.
-                let update = scopes
-                    .peek()
-                    .filter(|next| next.starts_with(scope.as_path()))
-                    .map(|_| {
-                        let mut updated = applicable.as_ref().clone();
-                        if let Some(matcher) = &root_matcher {
-                            updated.replace_root_git_match(matcher.clone());
-                        }
-                        updated.replace_git_matches(&scope, &nested);
-                        updated
-                    });
+
+                // An explicit root reloads its own rules. A symlink skipped below a
+                // wider input may also be a valid traversal input in its own right.
+                let mut newly_covered = SmallVec::<[_; 4]>::new();
+                let mut needs_update = false;
+                for next in pending.as_slice() {
+                    if !matches!(scope.relation_to(next), PathRelation::Descendant(_)) {
+                        break;
+                    }
+                    if next != root
+                        && visited.as_ref().is_some_and(|paths| {
+                            paths.as_intern_set().pin().contains(next.as_path())
+                        })
+                    {
+                        newly_covered.push(next);
+                    } else {
+                        needs_update = true;
+                    }
+                }
+                // Only uncovered descendants need a local copy of changes that the
+                // owned database won't expose until the phase finishes.
+                let update = needs_update.then(|| {
+                    let mut updated = applicable.as_ref().clone();
+                    if let Some(matcher) = &root_matcher {
+                        updated.replace_root_git_match(matcher.clone());
+                    }
+                    updated.replace_git_matches(scope, &nested);
+                    updated
+                });
                 workspace.store_git_ignores(
                     project_key,
                     root.clone(),
                     root_matcher,
-                    scope.into(),
+                    scope.to_path_buf(),
                     nested,
                 )?;
+                covered.extend(newly_covered);
                 if let Some(updated) = update {
                     applicable = Cow::Owned(updated);
                 }
@@ -198,11 +219,15 @@ impl IgnoreDiscovery<'_> {
         self,
         scope: &BiomePath,
         diagnostics: &mut Vec<Diagnostic>,
-    ) -> Result<Vec<GitIgnoreMatcher>, WorkspaceError> {
+    ) -> Result<(Vec<GitIgnoreMatcher>, Option<PathInterner>), WorkspaceError> {
         self.fs.traversal(Box::new(|traversal| {
             traversal.evaluate(&self, scope.to_path_buf());
         }));
-        diagnostics.extend(self.diagnostics.into_inner());
+        // A directory is interned before it is opened. A failed listing
+        // means we cannot assume that every interned directory was covered.
+        let errors = self.diagnostics.into_inner();
+        let visited = errors.is_empty().then_some(self.interner);
+        diagnostics.extend(errors);
         if let Some(error) = self.error.into_inner() {
             return Err(error);
         }
@@ -211,7 +236,7 @@ impl IgnoreDiscovery<'_> {
         nested.sort_by(|left, right| {
             ignore_directory_order(left.root().as_path(), right.root().as_path())
         });
-        Ok(nested)
+        Ok((nested, visited))
     }
 
     fn is_ignored(&self, path: &BiomePath) -> bool {
@@ -367,6 +392,12 @@ pub(crate) fn vcs_ignore_ancestor_directories(
     let Ok(relative_path) = project_path.strip_prefix(vcs_root) else {
         return directories;
     };
+    if relative_path
+        .components()
+        .any(|component| component == Utf8Component::ParentDir)
+    {
+        return directories;
+    }
 
     let mut directory = vcs_root.to_path_buf();
     for component in relative_path.components() {
