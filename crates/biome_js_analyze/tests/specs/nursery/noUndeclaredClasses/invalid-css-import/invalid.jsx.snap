@@ -4,6 +4,7 @@ expression: invalid.jsx
 ---
 # Input
 ```jsx
+// should generate diagnostics
 import "./styles.css";
 
 export const Component = () => (
@@ -14,15 +15,15 @@ export const Component = () => (
 
 # Diagnostics
 ```
-invalid.jsx:4:43 lint/nursery/noUndeclaredClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:5:43 lint/nursery/noUndeclaredClasses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The CSS class missing-class is not defined in any imported stylesheet.
   
-    3 │ export const Component = () => (
-  > 4 │ 	<div className="text-primary other-class missing-class">Hello</div>
+    4 │ export const Component = () => (
+  > 5 │ 	<div className="text-primary other-class missing-class">Hello</div>
       │ 	                                         ^^^^^^^^^^^^^
-    5 │ );
-    6 │ 
+    6 │ );
+    7 │ 
   
   i Referencing undefined classes often indicates a typo or a missing stylesheet, and will result in elements not being styled as intended.
   

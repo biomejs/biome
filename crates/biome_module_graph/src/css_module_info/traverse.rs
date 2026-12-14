@@ -89,7 +89,7 @@ pub struct CssTraversalStep {
 pub struct ImportTreeNode {
     /// The path of this file (JS/JSX/HTML component)
     pub file_path: Utf8PathBuf,
-    /// CSS files directly imported by this file
+    /// CSS files imported by this file, including stylesheets they transitively `@import`
     pub css_imports: Vec<Utf8PathBuf>,
     /// Parent components that import this file (recursive tree structure)
     pub parent_components: Vec<Self>,

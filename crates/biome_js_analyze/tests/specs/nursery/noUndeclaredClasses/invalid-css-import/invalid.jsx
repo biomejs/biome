@@ -1,3 +1,4 @@
+// should generate diagnostics
 import "./styles.css";
 
 export const Component = () => (
