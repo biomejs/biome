@@ -130,9 +130,8 @@ pub(crate) fn provided_css_class_steps(
     items
 }
 
-/// Returns the stylesheets whose classes `importer` provides, as visited by
-/// [provided_css_class_steps], with each stylesheet's `@import`s nested under
-/// it.
+/// Returns the stylesheets that [provided_css_class_steps] visits for
+/// `importer`, with each stylesheet's `@import`s nested under it.
 pub(crate) fn provided_stylesheet_tree(
     db: &dyn ModuleDb,
     importer: ModuleInfo,
