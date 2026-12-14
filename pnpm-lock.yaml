@@ -219,17 +219,17 @@ importers:
   packages/@biomejs/backend-jsonrpc:
     devDependencies:
       '@types/node':
-        specifier: 24.19.4
-        version: 24.19.4
+        specifier: 24.19.5
+        version: 24.19.5
       typescript:
         specifier: 5.9.3
         version: 5.9.3
       vite:
         specifier: 7.3.8
-        version: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)
+        version: 7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0))
+        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))
     optionalDependencies:
       '@biomejs/cli-darwin-arm64':
         specifier: 2.6.11
@@ -361,27 +361,27 @@ importers:
         specifier: workspace:*
         version: link:../@biomejs/wasm-nodejs
       '@opentui/core':
-        specifier: ^0.9.9
-        version: 0.9.9(typescript@5.9.3)(web-tree-sitter@0.25.10)
+        specifier: ^0.9.17
+        version: 0.9.17(typescript@5.9.3)(web-tree-sitter@0.25.10)
       '@opentui/react':
-        specifier: ^0.9.9
-        version: 0.9.9(react-devtools-core@7.0.1)(react@19.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10)(ws@8.21.3)
+        specifier: ^0.9.17
+        version: 0.9.17(react-devtools-core@7.0.1)(react@19.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10)(ws@8.21.3)
       prettier:
-        specifier: ^3.10.1
-        version: 3.10.1
+        specifier: ^3.10.2
+        version: 3.10.2
       prettier-plugin-astro:
         specifier: ^0.14.1
         version: 0.14.1
       prettier-plugin-svelte:
         specifier: ^4.2.0
-        version: 4.2.0(prettier@3.10.1)(svelte@5.46.4)
+        version: 4.2.0(prettier@3.10.2)(svelte@5.46.4)
       react:
         specifier: ^19.3.1
         version: 19.3.1
     devDependencies:
       '@types/node':
-        specifier: 22.20.7
-        version: 22.20.7
+        specifier: 22.20.8
+        version: 22.20.8
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -396,8 +396,8 @@ importers:
         version: 4.3.3
     devDependencies:
       '@types/node':
-        specifier: 24.19.4
-        version: 24.19.4
+        specifier: 24.19.5
+        version: 24.19.5
       read-package-up:
         specifier: 12.0.0
         version: 12.0.0
@@ -689,56 +689,56 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
-  '@opentui/core-darwin-arm64@0.9.9':
-    resolution: {integrity: sha512-KmDAKo9GnvJ8HNw8C9YSUdeA8jO1xjp7YxObPhhfdxfpWCwHOrM2W91pmgW14p52vOdvhCBMZvgX/1mHFAXYbQ==}
+  '@opentui/core-darwin-arm64@0.9.17':
+    resolution: {integrity: sha512-Cl5yrgIVTvRcFSllLhtAcDgwWcvNBs3+5ukkBXWnZGhx2vYK/umXEZJ0GSIJQzK35+yuJ4B9gchbQNZipKTnDg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@opentui/core-darwin-x64@0.9.9':
-    resolution: {integrity: sha512-3fz8z5kZwawz/PvewzDVDkyVYMrLqIDA/Eat1jwVkzFrqCVqh903P7Qr6Wpf/Ahg5La/qqqZMxRRYjc40qEW+A==}
+  '@opentui/core-darwin-x64@0.9.17':
+    resolution: {integrity: sha512-+pBJuwLtTOniRIJjghxUCxDA+3lLuKplIiKwxjfz/FpQog1BNATBAmjgr5hoskIqwDRZWh+ze0Ha22dGIRS/Lg==}
     cpu: [x64]
     os: [darwin]
 
-  '@opentui/core-linux-arm64-musl@0.9.9':
-    resolution: {integrity: sha512-FdbKKXfXk6Y5z46wojVNnHyPuEns8Dn7/ONhYTgBi0Z/dBVc/aRWRYzXHIn7x3ZBLpA0fNU01wTAW3SxgOmBmQ==}
+  '@opentui/core-linux-arm64-musl@0.9.17':
+    resolution: {integrity: sha512-lnqChGslvSlP+wmAJ3NAOaUQn94qxR6VhUqWCIoTaCxoy7+Qr9TXY2htXLU58NoZ7QZ1cPiaSO63HC7MLxMbkw==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@opentui/core-linux-arm64@0.9.9':
-    resolution: {integrity: sha512-nHLjJH04gqsE2WW6P0yNuzlxddeBYTwDpyDfscico9YBtOj21stfpEf7G5PIGhfeMCSmsY3D1B52ebrISq0YgA==}
+  '@opentui/core-linux-arm64@0.9.17':
+    resolution: {integrity: sha512-0ZIheQr5H4D9gVwswgLih0eYLnzNbLV44ZEAyifxjND2HIoG582jTYb/VkTEtWCjoAGhm6eVTHCtqybhQ7IRUA==}
     cpu: [arm64]
     os: [linux]
 
-  '@opentui/core-linux-x64-musl@0.9.9':
-    resolution: {integrity: sha512-LvFHYVK/oWTsjaMj7UknAWMmRlhfpo85vW+RALHd2Y/t0PnRCHlEr2uRWPAlrymqIxU4tqei6BIodQLozc0HLg==}
+  '@opentui/core-linux-x64-musl@0.9.17':
+    resolution: {integrity: sha512-aKMZJmiIkimOYXA0nw0l+T4scN8D0BDiuLgJ9ASUAc8ppLFQrCt6WKtwLxoB5ascgQbMCD7ugjxXxkWFUWE4AQ==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@opentui/core-linux-x64@0.9.9':
-    resolution: {integrity: sha512-7W0ffV5ci202+6IkY3oh5Y67QWj/CjVJY0LkSaGu56/rLtRWL6RIl0/V9S5NSu2EcwqAyTp8C+EIhBdOoDwhCA==}
+  '@opentui/core-linux-x64@0.9.17':
+    resolution: {integrity: sha512-2jzIAeVdRPQdbflHalt1fTA/p69CWgwwpWNGEeg/LGnDtfIyzIH12hGaPZzHaQZWjW61LfCdM7VjFpVeuTCnKg==}
     cpu: [x64]
     os: [linux]
 
-  '@opentui/core-win32-arm64@0.9.9':
-    resolution: {integrity: sha512-EiLfLFuNV4z1iXzx0fCDKGuweME4qkQOZgtLQmKak7IXicng02w3hbgkeWZrtPvuuZWB3WkqnNa0j6OD7UbpJQ==}
+  '@opentui/core-win32-arm64@0.9.17':
+    resolution: {integrity: sha512-yi0J8tuZ4caeoFQ13MfNrhr5CpQSrHC6QLeZfxhIHcQ4WYUryQWCS5Sf4HHbYvtxUvTRwkIv9xaBMp82xuj7jw==}
     cpu: [arm64]
     os: [win32]
 
-  '@opentui/core-win32-x64@0.9.9':
-    resolution: {integrity: sha512-WhLVmvPr5V+K0LN7ss0Ss0LxgYHyM0SKAaOtWP9oJSt4LnyFnRd3Hy6OQh67dANlCmr/sSkRN8OqQ0thmWuFyA==}
+  '@opentui/core-win32-x64@0.9.17':
+    resolution: {integrity: sha512-r9CluV+Z3zBMhHAtd3brR/pvzwU+aF7GoXlQMcklmFYDs3hukcTRe3sbThYtXfeI99yv2EzzihkH3IX2ZjFdjQ==}
     cpu: [x64]
     os: [win32]
 
-  '@opentui/core@0.9.9':
-    resolution: {integrity: sha512-Dq4pFkTvM6QkQw8lcplnRF1JFbW5vSSYmymUA/nIVKOoqSUV/cxV3ns3KkOGwzR/JpeGxGrzc4wXEuY5RYrTzQ==}
+  '@opentui/core@0.9.17':
+    resolution: {integrity: sha512-utniPS7Qs+ObLycIvEltkGzCulV7JOcHOAVEEcRPdxt2qVVqZe5JlIi58lfKPf1hPF3NIPrmpQ1VUKv2o0wCoA==}
     engines: {bun: '>=1.3.14', node: '>=26.4.0'}
     peerDependencies:
       web-tree-sitter: 0.25.10
 
-  '@opentui/react@0.9.9':
-    resolution: {integrity: sha512-ZDCNCsccvwifob7zoaDcJCk30XgUB867NxBtozK3KknyRzD7lzOW+eh8qrHRFh3wyGxcEaoL1WKAtFKr0R5LFw==}
+  '@opentui/react@0.9.17':
+    resolution: {integrity: sha512-PZDSSuxGcfvao732UUj5LdReuixUbazjt3hIs21/SttCE0oR0xr4INZrp/vaTc5j5m4vz+RC3KvAutovg7/8TQ==}
     peerDependencies:
       react: '>=19.2.0'
       react-devtools-core: ^7.0.1
@@ -931,11 +931,14 @@ packages:
   '@types/estree@1.0.8':
     resolution: {integrity: sha512-dWHzHa2WqEXI/O1E9OjrocMTKJl2mSrEolh1Iomrv6U+JuNwaHXsXx9bLu5gG7BUWFIN0skIQJQ/L1rIex4X6w==}
 
-  '@types/node@22.20.7':
-    resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
+  '@types/node@22.20.8':
+    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==}
@@ -1880,51 +1883,51 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.0
 
-  '@opentui/core-darwin-arm64@0.9.9':
+  '@opentui/core-darwin-arm64@0.9.17':
     optional: true
 
-  '@opentui/core-darwin-x64@0.9.9':
+  '@opentui/core-darwin-x64@0.9.17':
     optional: true
 
-  '@opentui/core-linux-arm64-musl@0.9.9':
+  '@opentui/core-linux-arm64-musl@0.9.17':
     optional: true
 
-  '@opentui/core-linux-arm64@0.9.9':
+  '@opentui/core-linux-arm64@0.9.17':
     optional: true
 
-  '@opentui/core-linux-x64-musl@0.9.9':
+  '@opentui/core-linux-x64-musl@0.9.17':
     optional: true
 
-  '@opentui/core-linux-x64@0.9.9':
+  '@opentui/core-linux-x64@0.9.17':
     optional: true
 
-  '@opentui/core-win32-arm64@0.9.9':
+  '@opentui/core-win32-arm64@0.9.17':
     optional: true
 
-  '@opentui/core-win32-x64@0.9.9':
+  '@opentui/core-win32-x64@0.9.17':
     optional: true
 
-  '@opentui/core@0.9.9(typescript@5.9.3)(web-tree-sitter@0.25.10)':
+  '@opentui/core@0.9.17(typescript@5.9.3)(web-tree-sitter@0.25.10)':
     dependencies:
       bun-ffi-structs: 0.3.1(typescript@5.9.3)
       diff: 9.0.0
       string-width: 7.2.0
       web-tree-sitter: 0.25.10
     optionalDependencies:
-      '@opentui/core-darwin-arm64': 0.9.9
-      '@opentui/core-darwin-x64': 0.9.9
-      '@opentui/core-linux-arm64': 0.9.9
-      '@opentui/core-linux-arm64-musl': 0.9.9
-      '@opentui/core-linux-x64': 0.9.9
-      '@opentui/core-linux-x64-musl': 0.9.9
-      '@opentui/core-win32-arm64': 0.9.9
-      '@opentui/core-win32-x64': 0.9.9
+      '@opentui/core-darwin-arm64': 0.9.17
+      '@opentui/core-darwin-x64': 0.9.17
+      '@opentui/core-linux-arm64': 0.9.17
+      '@opentui/core-linux-arm64-musl': 0.9.17
+      '@opentui/core-linux-x64': 0.9.17
+      '@opentui/core-linux-x64-musl': 0.9.17
+      '@opentui/core-win32-arm64': 0.9.17
+      '@opentui/core-win32-x64': 0.9.17
     transitivePeerDependencies:
       - typescript
 
-  '@opentui/react@0.9.9(react-devtools-core@7.0.1)(react@19.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10)(ws@8.21.3)':
+  '@opentui/react@0.9.17(react-devtools-core@7.0.1)(react@19.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10)(ws@8.21.3)':
     dependencies:
-      '@opentui/core': 0.9.9(typescript@5.9.3)(web-tree-sitter@0.25.10)
+      '@opentui/core': 0.9.17(typescript@5.9.3)(web-tree-sitter@0.25.10)
       react: 19.3.1
       react-devtools-core: 7.0.1
       react-reconciler: 0.33.0(react@19.3.1)
@@ -2034,11 +2037,15 @@ snapshots:
 
   '@types/estree@1.0.8': {}
 
-  '@types/node@22.20.7':
+  '@types/node@22.20.8':
     dependencies:
       undici-types: 6.21.0
 
   '@types/node@24.19.4':
+    dependencies:
+      undici-types: 7.24.6
+
+  '@types/node@24.19.5':
     dependencies:
       undici-types: 7.24.6
 
@@ -2052,7 +2059,7 @@ snapshots:
 
   '@types/ws@8.18.1':
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 24.19.5
 
   '@typescript-eslint/types@8.57.2': {}
 
@@ -2133,6 +2140,15 @@ snapshots:
     optionalDependencies:
       vite: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)
 
+  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))':
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      '@vitest/spy': 5.1.2
+      estree-walker: 3.0.3
+      magic-string: 1.4.5
+    optionalDependencies:
+      vite: 7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)
+
   '@vitest/spy@5.1.2': {}
 
   acorn@8.16.0: {}
@@ -2145,7 +2161,7 @@ snapshots:
 
   buffer-image-size@0.6.4:
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 24.19.5
 
   bun-ffi-structs@0.3.1(typescript@5.9.3):
     dependencies:
@@ -2248,7 +2264,7 @@ snapshots:
 
   happy-dom@21.0.4:
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 24.19.5
       '@types/whatwg-mimetype': 3.0.2
       '@types/ws': 8.18.1
       buffer-image-size: 0.6.4
@@ -2333,12 +2349,12 @@ snapshots:
   prettier-plugin-astro@0.14.1:
     dependencies:
       '@astrojs/compiler': 2.13.1
-      prettier: 3.10.1
+      prettier: 3.10.2
       sass-formatter: 0.7.9
 
-  prettier-plugin-svelte@4.2.0(prettier@3.10.1)(svelte@5.46.4):
+  prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.46.4):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
       svelte: 5.46.4
 
   prettier@3.10.1: {}
@@ -2560,6 +2576,20 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.0
 
+  vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0):
+    dependencies:
+      esbuild: 0.28.2
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
+      postcss: 8.5.6
+      rollup: 4.46.2
+      tinyglobby: 0.2.15
+    optionalDependencies:
+      '@types/node': 24.19.5
+      fsevents: 2.3.3
+      tsx: 4.23.15
+      yaml: 2.9.0
+
   vitest-evals@0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15)(yaml@2.9.0)))(zod@4.6.7):
     dependencies:
       '@vitest-evals/core': 0.18.1
@@ -2587,6 +2617,28 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.4
+      happy-dom: 21.0.4
+    transitivePeerDependencies:
+      - msw
+
+  vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)):
+    dependencies:
+      '@types/chai': 5.2.2
+      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0))
+      chai: 6.3.0
+      es-module-lexer: 2.3.2
+      expect-type: 1.4.0
+      magic-string: 1.4.5
+      obug: 3.0.0
+      picomatch: 4.0.7
+      std-env: 4.3.0
+      tinybench: 6.2.5
+      tinyexec: 1.3.1
+      tinyglobby: 0.2.17
+      vite: 7.3.8(@types/node@24.19.5)(tsx@4.23.15)(yaml@2.9.0)
+      why-is-node-running: 3.2.1
+    optionalDependencies:
+      '@types/node': 24.19.5
       happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw
