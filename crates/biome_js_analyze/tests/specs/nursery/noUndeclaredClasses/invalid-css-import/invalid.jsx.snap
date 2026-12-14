@@ -29,7 +29,7 @@ invalid.jsx:5:43 lint/nursery/noUndeclaredClasses ━━━━━━━━━━
   
   i Checked import tree:
     
-    invalid.jsx (this file) -> which imports styles.css, other.css
+    invalid.jsx (this file) -> which imports styles.css (which imports other.css)
   
   
   i Either import a CSS file that defines this class or remove this class name.

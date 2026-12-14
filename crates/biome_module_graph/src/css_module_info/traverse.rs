@@ -89,10 +89,20 @@ pub struct CssTraversalStep {
 pub struct ImportTreeNode {
     /// The path of this file (JS/JSX/HTML component)
     pub file_path: Utf8PathBuf,
-    /// CSS files imported by this file, including stylesheets they transitively `@import`
-    pub css_imports: Vec<Utf8PathBuf>,
+    /// CSS files imported by this file, each with the stylesheets it `@import`s
+    pub css_imports: Vec<CssImportNode>,
     /// Parent components that import this file (recursive tree structure)
     pub parent_components: Vec<Self>,
+}
+
+/// A stylesheet in an [ImportTreeNode] and the stylesheets it `@import`s.
+///
+/// A stylesheet reached more than once from the same component is listed only
+/// where it is first reached.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CssImportNode {
+    pub path: Utf8PathBuf,
+    pub imports: Vec<Self>,
 }
 
 /// Returns the CSS classes that `importer` provides to the modules it imports.
@@ -108,41 +118,86 @@ pub(crate) fn provided_css_class_steps(
 ) -> Vec<CssClassStep> {
     let mut visited = FxHashSet::default();
     let mut items = Vec::new();
+    for path in provided_stylesheet_entry_paths(db, importer) {
+        collect_css_class_steps(db, &path, &mut visited, &mut items);
+    }
+    if let ModuleInfoKind::Html(html_info) = importer.kind(db) {
+        items.push(CssClassStep {
+            css_path: importer.path(db).to_path_buf(),
+            css_classes: html_info.get_global_styles(),
+        });
+    }
+    items
+}
+
+/// Returns the stylesheets whose classes `importer` provides, as visited by
+/// [provided_css_class_steps], with each stylesheet's `@import`s nested under
+/// it.
+pub(crate) fn provided_stylesheet_tree(
+    db: &dyn ModuleDb,
+    importer: ModuleInfo,
+) -> Vec<CssImportNode> {
+    let mut visited = FxHashSet::default();
+    provided_stylesheet_entry_paths(db, importer)
+        .into_iter()
+        .filter_map(|path| collect_css_import_node(db, path, &mut visited))
+        .collect()
+}
+
+/// Returns the resolved paths through which `importer` starts providing
+/// stylesheets: the static imports of a JavaScript module, or the linked
+/// stylesheets and imports of an HTML module. Paths that don't resolve to a
+/// CSS module are included and skipped by the callers.
+fn provided_stylesheet_entry_paths(db: &dyn ModuleDb, importer: ModuleInfo) -> Vec<Utf8PathBuf> {
     match importer.kind(db) {
-        ModuleInfoKind::Js(js_info) => {
-            for import_path in js_info
-                .import_paths
-                .iter()
-                .filter(|import| import.kind.is_static())
-            {
-                let resolved = import_path.resolve_js(db, importer);
-                if let Some(path) = resolved.path().as_path() {
-                    collect_css_class_steps(db, path, &mut visited, &mut items);
-                }
-            }
-            items
-        }
-        ModuleInfoKind::Html(html_info) => {
-            for import_path in &html_info.imported_stylesheets {
-                let resolved = import_path.resolve_css(db, importer);
-                if let Some(path) = resolved.path().as_path() {
-                    collect_css_class_steps(db, path, &mut visited, &mut items);
-                }
-            }
-            for import_path in html_info.import_paths.iter() {
-                let resolved = import_path.resolve_html(db, importer);
-                if let Some(path) = resolved.path().as_path() {
-                    collect_css_class_steps(db, path, &mut visited, &mut items);
-                }
-            }
-            items.push(CssClassStep {
-                css_path: importer.path(db).to_path_buf(),
-                css_classes: html_info.get_global_styles(),
-            });
-            items
-        }
+        ModuleInfoKind::Js(js_info) => js_info
+            .import_paths
+            .iter()
+            .filter(|import| import.kind.is_static())
+            .filter_map(|import| import.resolve_js(db, importer).path().as_path())
+            .map(Utf8Path::to_path_buf)
+            .collect(),
+        ModuleInfoKind::Html(html_info) => html_info
+            .imported_stylesheets
+            .iter()
+            .filter_map(|import| import.resolve_css(db, importer).path().as_path())
+            .chain(
+                html_info
+                    .import_paths
+                    .iter()
+                    .filter_map(|import| import.resolve_html(db, importer).path().as_path()),
+            )
+            .map(Utf8Path::to_path_buf)
+            .collect(),
         ModuleInfoKind::Css(_) => Vec::new(),
     }
+}
+
+/// Builds the [CssImportNode] for the stylesheet at `path`, or returns `None`
+/// when `path` was already visited or isn't a CSS module.
+fn collect_css_import_node(
+    db: &dyn ModuleDb,
+    path: Utf8PathBuf,
+    visited: &mut FxHashSet<Utf8PathBuf>,
+) -> Option<CssImportNode> {
+    if visited.contains(&path) {
+        return None;
+    }
+    let css_module = db.module_for_path(&path)?;
+    let ModuleInfoKind::Css(css_info) = css_module.kind(db) else {
+        return None;
+    };
+    visited.insert(path.clone());
+    let imports = css_info
+        .imports
+        .iter()
+        .filter_map(|import| {
+            let resolved = import.resolve_css(db, css_module);
+            let imported_path = resolved.path().as_path()?.to_path_buf();
+            collect_css_import_node(db, imported_path, visited)
+        })
+        .collect();
+    Some(CssImportNode { path, imports })
 }
 
 /// Returns whether [provided_css_class_steps] returns at least one step for
@@ -788,6 +843,36 @@ impl<'a> biome_console::fmt::Display for RelativePath<'a> {
     }
 }
 
+/// Comma-separated stylesheets, each followed by the stylesheets it
+/// `@import`s in parentheses.
+struct CssImportList<'a> {
+    imports: &'a [CssImportNode],
+    working_directory: Option<&'a Utf8Path>,
+}
+
+impl<'a> biome_console::fmt::Display for CssImportList<'a> {
+    fn fmt(&self, fmt: &mut biome_console::fmt::Formatter) -> std::io::Result<()> {
+        for (i, import) in self.imports.iter().enumerate() {
+            if i > 0 {
+                fmt.write_str(", ")?;
+            }
+            let css_display = RelativePath {
+                path: &import.path,
+                working_directory: self.working_directory,
+            };
+            fmt.write_markup(markup! {{css_display}})?;
+            if !import.imports.is_empty() {
+                let nested = CssImportList {
+                    imports: &import.imports,
+                    working_directory: self.working_directory,
+                };
+                fmt.write_markup(markup! {" (which imports "{nested}")"})?;
+            }
+        }
+        Ok(())
+    }
+}
+
 struct RootTreeNode<'a> {
     node: &'a ImportTreeNode,
     working_directory: Option<&'a Utf8Path>,
@@ -802,17 +887,11 @@ impl<'a> biome_console::fmt::Display for RootTreeNode<'a> {
         fmt.write_markup(markup! {{display_path}" (this file)"})?;
 
         if !self.node.css_imports.is_empty() {
-            fmt.write_str(" -> which imports ")?;
-            for (i, css_path) in self.node.css_imports.iter().enumerate() {
-                if i > 0 {
-                    fmt.write_str(", ")?;
-                }
-                let css_display = RelativePath {
-                    path: css_path,
-                    working_directory: self.working_directory,
-                };
-                fmt.write_markup(markup! {{css_display}})?;
-            }
+            let imports = CssImportList {
+                imports: &self.node.css_imports,
+                working_directory: self.working_directory,
+            };
+            fmt.write_markup(markup! {" -> which imports "{imports}})?;
         }
 
         fmt.write_str("\n")?;
@@ -883,17 +962,11 @@ impl<'a> biome_console::fmt::Display for TreeItem<'a> {
         fmt.write_markup(markup! {{self.prefix}{branch}"• "{display_path}})?;
 
         if !self.node.css_imports.is_empty() {
-            fmt.write_str(" -> which imports ")?;
-            for (i, css_path) in self.node.css_imports.iter().enumerate() {
-                if i > 0 {
-                    fmt.write_str(", ")?;
-                }
-                let css_display = RelativePath {
-                    path: css_path,
-                    working_directory: self.working_directory,
-                };
-                fmt.write_markup(markup! {{css_display}})?;
-            }
+            let imports = CssImportList {
+                imports: &self.node.css_imports,
+                working_directory: self.working_directory,
+            };
+            fmt.write_markup(markup! {" -> which imports "{imports}})?;
         }
 
         fmt.write_str("\n")?;

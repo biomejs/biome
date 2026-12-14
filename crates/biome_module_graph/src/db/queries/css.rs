@@ -3,7 +3,8 @@ use super::{SymbolFromModuleInfo, module_importers};
 use crate::css_module_info::TailwindPosition;
 use crate::css_module_info::traverse::{
     CssClassStep, CssPropertyBranch, CssPropertyTraversal, collect_css_class_steps,
-    css_class_import_paths, provided_css_class_steps, provides_css_classes,
+    css_class_import_paths, provided_css_class_steps, provided_stylesheet_tree,
+    provides_css_classes,
 };
 use crate::traverse::UpwardTraversalVisitor;
 use crate::{
@@ -389,7 +390,7 @@ pub fn build_import_tree_for_js(db: &dyn ModuleDb, module: ModuleInfo) -> Option
     };
 
     module.kind(db).as_js_module_info()?;
-    root.css_imports = provided_stylesheet_paths(db, module);
+    root.css_imports = provided_stylesheet_tree(db, module);
 
     let mut visited = FxHashSet::default();
     visited.insert(module.path(db).to_path_buf());
@@ -405,7 +406,7 @@ pub fn build_import_tree_for_html(db: &dyn ModuleDb, module: ModuleInfo) -> Opti
 
     let mut root = ImportTreeNode {
         file_path: module.path(db).to_path_buf(),
-        css_imports: provided_stylesheet_paths(db, module),
+        css_imports: provided_stylesheet_tree(db, module),
         parent_components: Vec::new(),
     };
 
@@ -658,18 +659,6 @@ fn search_css_class_transitive<'db>(
     result
 }
 
-/// Returns the stylesheets whose classes `module` provides, as
-/// [provided_css_class_steps] visits them: the CSS files it imports or links,
-/// followed by the stylesheets they transitively `@import`.
-fn provided_stylesheet_paths(db: &dyn ModuleDb, module: ModuleInfo) -> Vec<Utf8PathBuf> {
-    provided_css_class_steps(db, module)
-        .into_iter()
-        .map(|step| step.css_path)
-        // An HTML module's global styles step points to the module itself.
-        .filter(|path| db.css_module_info_for_path(path).is_some())
-        .collect()
-}
-
 fn build_parent_nodes(
     db: &dyn ModuleDb,
     current_path: &Utf8Path,
@@ -688,7 +677,7 @@ fn build_parent_nodes(
         if matches!(owner.kind(db), ModuleInfoKind::Css(_)) {
             continue;
         }
-        let css_imports = provided_stylesheet_paths(db, owner);
+        let css_imports = provided_stylesheet_tree(db, owner);
 
         let mut branch_visited = visited.clone();
         branch_visited.insert(file_path.to_path_buf());
