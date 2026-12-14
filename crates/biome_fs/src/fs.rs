@@ -9,6 +9,7 @@ pub use memory::{ErrorEntry, MemoryFileSystem};
 pub use os::{OsFileSystem, TemporaryFs};
 use papaya::{HashSetRef, LocalGuard};
 use serde::{Deserialize, Serialize};
+use smallvec::SmallVec;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::RandomState;
 use std::panic::RefUnwindSafe;
@@ -104,18 +105,6 @@ impl PathKind {
     }
 }
 
-/// Kind of direct directory entry without following symbolic links.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DirEntryKind {
-    File,
-    Directory,
-    Symlink,
-    Other,
-}
-
-/// Receives a borrowed directory entry or an error encountered while reading one.
-pub type DirEntryVisitor<'a> = dyn FnMut(io::Result<(&Utf8Path, DirEntryKind)>) + 'a;
-
 pub trait FileSystem: Send + Sync + RefUnwindSafe {
     /// Creates a logical Biome path from filesystem input.
     ///
@@ -203,25 +192,6 @@ pub trait FileSystem: Send + Sync + RefUnwindSafe {
     /// Errors if the path doesn't exist, isn't accessible, or if the path is
     /// not a file, directory, or symlink.
     fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic>;
-
-    /// Streams the direct entries of `path` without following symbolic links on children.
-    ///
-    /// Symbolic links on `path` itself are followed, matching directory traversal of a
-    /// symlinked root.
-    ///
-    /// Direct listing is a filesystem-wide capability. Implementations that support it
-    /// return `Some` for every path; the default returns `None` so callers can fall back
-    /// to [`Self::traversal`].
-    ///
-    /// Returns `Some(Err(err))` when `path` cannot be opened as a directory. Errors reading
-    /// individual entries go to `visit` without aborting the rest of the listing.
-    fn read_dir_entries(
-        &self,
-        _path: &Utf8Path,
-        _visit: &mut DirEntryVisitor<'_>,
-    ) -> Option<io::Result<()>> {
-        None
-    }
 
     /// This method accepts a directory path (`search_dir`) and a slice of file
     /// names (`search_files`),
@@ -502,6 +472,9 @@ pub trait TraversalScope<'scope> {
     /// paths lead to the same physical file, for example through symbolic links, only one of them
     /// is stored. A path spelled exactly like the physical file is stored as soon as it is found.
     /// Any other path is stored when the traversal ends, once all the paths to the file are known.
+    ///
+    /// [TraversalContext::files_before_directories] opts into a logical walk instead, where
+    /// selected files can affect which child directories are visited.
     fn evaluate(&self, context: &'scope dyn TraversalContext, path: Utf8PathBuf);
 
     /// Walks `path` like [TraversalScope::evaluate], but hands every selected file to
@@ -565,10 +538,46 @@ pub trait TraversalContext: Sync {
     /// Returns the paths that should be handled
     fn evaluated_paths(&self) -> HashSetRef<'_, BiomePath, RandomState, LocalGuard<'_>>;
 
+    /// Restricts directory walks by [TraversalScope::evaluate] to these regular file names.
+    ///
+    /// A nonempty list stores files synchronously in the given order before checking any
+    /// child directory. Each logical directory has its own files, even below an aliased
+    /// input. Symbolic links below the input are skipped. The default empty list keeps
+    /// ordinary traversal and physical file deduplication.
+    fn files_before_directories(&self) -> &[&str] {
+        &[]
+    }
+
     /// Returns whether directories are stored and returned by
     /// `Self::evaluated_paths()`.
     fn should_store_dirs(&self) -> bool {
         false
+    }
+}
+
+/// Buffers matching file-name positions while listing a directory.
+#[derive(Default)]
+struct DirectoryFiles(SmallVec<[usize; 2]>);
+
+impl DirectoryFiles {
+    fn record(&mut self, names: &[&str], path: &Utf8Path) {
+        if let Some(name) = path.file_name()
+            && let Some(index) = names.iter().position(|candidate| *candidate == name)
+        {
+            self.0.push(index);
+        }
+    }
+
+    fn store(mut self, ctx: &dyn TraversalContext, directory: &Utf8Path, names: &[&str]) {
+        self.0.sort_unstable();
+        for index in self.0 {
+            let path = BiomePath::new(directory.join(names[index]));
+            if ctx.can_handle_with_kind(&path, PathKind::File { is_symlink: false }, true)
+                && ctx.interner().intern_path(path.to_path_buf())
+            {
+                ctx.store_path(path);
+            }
+        }
     }
 }
 
@@ -623,14 +632,6 @@ where
 
     fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
         T::symlink_path_kind(self, path)
-    }
-
-    fn read_dir_entries(
-        &self,
-        path: &Utf8Path,
-        visit: &mut DirEntryVisitor<'_>,
-    ) -> Option<io::Result<()>> {
-        T::read_dir_entries(self, path, visit)
     }
 
     fn get_changed_files(&self, base: &str) -> io::Result<Vec<String>> {
@@ -787,6 +788,166 @@ impl Advices for FsErrorKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use papaya::HashSet;
+    use parking_lot::Mutex;
+
+    struct DirectoryContext {
+        interner: PathInterner,
+        visited: HashSet<BiomePath>,
+        stored: Mutex<Vec<BiomePath>>,
+    }
+
+    impl DirectoryContext {
+        fn new() -> Self {
+            Self {
+                interner: PathInterner::new().0,
+                visited: HashSet::new(),
+                stored: Mutex::default(),
+            }
+        }
+    }
+
+    impl TraversalContext for DirectoryContext {
+        fn interner(&self) -> &PathInterner {
+            &self.interner
+        }
+
+        fn files_before_directories(&self) -> &[&str] {
+            &["rules", "overrides"]
+        }
+
+        fn push_diagnostic(&self, error: Error) {
+            panic!("unexpected diagnostic: {error:?}");
+        }
+
+        fn can_handle_with_kind(
+            &self,
+            path: &BiomePath,
+            kind: PathKind,
+            ancestors_checked: bool,
+        ) -> bool {
+            if kind.is_file() {
+                // Check before interning can hide a repeated directory listing.
+                assert!(!self.visited.pin().contains(path), "listed twice: {path}");
+            } else if ancestors_checked {
+                let parent = path.parent().unwrap();
+                assert!(
+                    self.visited
+                        .pin()
+                        .contains(&BiomePath::new(parent.join("rules")))
+                );
+                return path.file_name() != Some("generated");
+            }
+            true
+        }
+
+        fn handle_path(&self, path: BiomePath) {
+            panic!("unexpected file handler for {path}");
+        }
+
+        fn store_path(&self, path: BiomePath) {
+            self.visited.pin().insert(path.clone());
+            self.stored.lock().push(path);
+        }
+
+        fn evaluated_paths(&self) -> HashSetRef<'_, BiomePath, RandomState, LocalGuard<'_>> {
+            self.visited.pin()
+        }
+    }
+
+    #[test]
+    fn ordered_memory_traversal_rejects_parent_escapes() {
+        for input in ["", ".", ".."] {
+            let fs = MemoryFileSystem::default();
+            let base = Utf8Path::new(input);
+            for name in ["rules", "src/rules", "../rules", "../outside/rules"] {
+                fs.insert(base.join(name), "");
+            }
+
+            let context = DirectoryContext::new();
+            fs.traversal(Box::new(|scope| {
+                scope.evaluate(&context, base.to_path_buf())
+            }));
+            assert_eq!(
+                context.stored.into_inner(),
+                ["rules", "src/rules"].map(|name| BiomePath::new(base.join(name))),
+                "traversal input: {input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn selected_files_precede_descent_at_the_logical_input() {
+        let mut temporary = TemporaryFs::new("selected_files_precede_descent");
+        temporary.create_file("project/generated/rules", "");
+        temporary.create_file("project/generated/deep/rules", "");
+        temporary.create_file("project/src/rules", "");
+        temporary.create_file("project/unrelated", "");
+        temporary.create_file("project/overrides", "");
+        temporary.create_file("project/rules", "");
+        let disk = temporary.create_os();
+        let mut memory = temporary.create_mem();
+        memory.insert_error(
+            "project/src/overrides".into(),
+            ErrorEntry::DereferencedSymlink("missing".into()),
+        );
+        let check = |fs: &dyn FileSystem, input: &str| {
+            let context = DirectoryContext::new();
+            fs.traversal(Box::new(|scope| scope.evaluate(&context, input.into())));
+            let root = fs.biome_path(Utf8Path::new(input));
+            assert_eq!(
+                context.stored.into_inner(),
+                ["rules", "overrides", "src/rules"].map(|name| BiomePath::new(root.join(name)))
+            );
+        };
+        check(&memory, "project");
+        check(&disk, "project");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let root = &temporary.working_directory;
+            for (target, link) in [
+                ("project", "first"),
+                ("first", "second"),
+                ("second", "third"),
+                ("third", "alias"),
+            ] {
+                symlink(root.join(target), root.join(link)).unwrap();
+            }
+            symlink(root.join("project/generated"), root.join("project/linked")).unwrap();
+            symlink(
+                root.join("project/rules"),
+                root.join("project/src/overrides"),
+            )
+            .unwrap();
+            check(&disk, "alias");
+
+            let context = DirectoryContext::new();
+            let aliases: Vec<_> = (0..10).map(|i| root.join(format!("alias{i}"))).collect();
+            for alias in &aliases {
+                symlink(root.join("project"), alias).unwrap();
+            }
+            disk.traversal(Box::new(|scope| {
+                for alias in &aliases {
+                    scope.evaluate(&context, alias.clone());
+                }
+            }));
+            for alias in aliases {
+                assert!(
+                    context
+                        .visited
+                        .pin()
+                        .contains(&BiomePath::new(alias.join("src/rules")))
+                );
+            }
+        }
+        #[cfg(windows)]
+        if temporary.working_directory.join("PROJECT").exists() {
+            check(&disk, "PROJECT");
+        }
+        std::fs::remove_dir_all(temporary.working_directory).unwrap();
+    }
 
     #[test]
     fn fs_error_kind_categories() {

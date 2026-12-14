@@ -30,9 +30,10 @@ use crate::module_graph::resolve_html_module;
 use crate::module_graph::resolve_js_module;
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
-use crate::projects::{
-    GetFileFeaturesParams, NestedPath, ProjectDb, ProjectKey, is_force_ignored_for_settings,
-    is_ignored_by_files_config_for_settings,
+use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
+use crate::scanner::ignore::{
+    IgnoreSettings, ProjectGitIgnores, read_project_git_ignores, resolve_git_info_exclude_path,
+    vcs_ignore_ancestor_directories,
 };
 use crate::scanner::{
     IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
@@ -40,8 +41,8 @@ use crate::scanner::{
 };
 use crate::settings::{
     EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
-    SettingsEditorState, SettingsHandle, SettingsIdentity, SettingsQuery, SettingsSelectionKey,
-    SettingsWithEditor, VcsIgnoredPatterns, settings_without_overrides,
+    SettingsEditorState, SettingsHandle, SettingsQuery, SettingsSelectionKey, SettingsWithEditor,
+    VcsIgnoredPatterns, settings_without_overrides,
 };
 use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
@@ -73,16 +74,12 @@ use biome_deserialize::json::deserialize_from_json_str;
 use biome_deserialize::{Deserialized, Merge};
 use biome_diagnostics::print_diagnostic_to_string;
 use biome_diagnostics::{
-    Diagnostic, DiagnosticExt, Error, IoError, Severity, category,
-    serde::Diagnostic as SerdeDiagnostic,
+    Diagnostic, DiagnosticExt, Error, Severity, serde::Diagnostic as SerdeDiagnostic,
 };
 #[cfg(feature = "html_embeds")]
 use biome_embeds::{EmbeddedData, EmbeddedSnippet, collect_embedded_data};
 use biome_formatter::rowan::Printed;
-use biome_fs::{
-    BiomePath, ConfigName, DirEntryKind, PathInterner, PathKind, PathRelation, TraversalContext,
-    is_node_modules_path, normalize_path, resolve_symbolic_link_target,
-};
+use biome_fs::{BiomePath, ConfigName, PathKind, normalize_path, resolve_symbolic_link_target};
 #[cfg(all(feature = "module_graph", feature = "lang_html"))]
 use biome_html_syntax::HtmlRoot;
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
@@ -115,22 +112,19 @@ use biome_resolver::FsWithResolverProxy;
 use biome_rowan::NodeCache;
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::Sender;
-use papaya::{Compute, HashMap, HashSet, HashSetRef, LocalGuard, Operation};
+use papaya::{Compute, HashMap, Operation};
 use parking_lot::Mutex;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt::Debug;
-use std::hash::RandomState;
-use std::io;
 use std::ops::Deref;
 use std::panic::RefUnwindSafe;
 #[cfg(feature = "module_graph")]
 use std::rc::Rc;
 use std::sync::Arc;
 #[cfg(test)]
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{instrument, warn};
@@ -437,134 +431,6 @@ impl Deref for WorkspaceServerWithDb<'_> {
     }
 }
 
-fn resolve_git_path(base: &Utf8Path, path: &str) -> Utf8PathBuf {
-    let path = Utf8Path::new(path);
-    let resolved_path = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        base.join(path)
-    };
-
-    normalize_path(&resolved_path)
-}
-
-fn resolve_git_info_exclude_path(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Option<Utf8PathBuf> {
-    let git_dir = resolve_git_dir(fs, directory)?;
-    let git_common_dir = resolve_git_common_dir(fs, &git_dir);
-
-    // Git treats `$GIT_DIR/info/exclude` as repository-local ignore rules. In a
-    // linked worktree, Git resolves this path through `commondir`, so the
-    // exclude file is shared from the common Git directory.
-    Some(git_common_dir.join("info/exclude"))
-}
-
-fn read_git_info_exclude_patterns(
-    fs: &dyn FsWithResolverProxy,
-    path: &Utf8Path,
-) -> Option<Vec<String>> {
-    fs.read_file_from_path(path)
-        .map(|content| content.lines().map(String::from).collect())
-        .ok()
-}
-
-fn read_ignore_file_patterns(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Option<Vec<String>> {
-    let mut patterns = Vec::new();
-    let mut found = false;
-    for file_name in VcsClientKind::Git.ignore_files() {
-        if let Ok(content) = fs.read_file_from_path(&directory.join(file_name)) {
-            found = true;
-            patterns.extend(content.lines().map(String::from));
-        }
-    }
-    found.then_some(patterns)
-}
-
-fn vcs_ignore_ancestor_directories(
-    vcs_root: &Utf8Path,
-    project_path: &Utf8Path,
-) -> Vec<Utf8PathBuf> {
-    let mut directories = vec![vcs_root.to_path_buf()];
-    let Ok(relative_path) = project_path.strip_prefix(vcs_root) else {
-        return directories;
-    };
-
-    let mut directory = vcs_root.to_path_buf();
-    for component in relative_path.components() {
-        directory.push(component.as_str());
-        directories.push(directory.clone());
-    }
-    directories
-}
-
-fn read_root_git_ignore_patterns(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Vec<String> {
-    let mut patterns = resolve_git_info_exclude_path(fs, directory)
-        .as_deref()
-        .and_then(|path| read_git_info_exclude_patterns(fs, path))
-        .unwrap_or_default();
-    patterns.extend(read_ignore_file_patterns(fs, directory).unwrap_or_default());
-    patterns
-}
-
-/// The ignore rules of a project, read from its VCS root and from the directories between the VCS
-/// root and the project folder.
-struct ProjectGitIgnores {
-    /// The matchers of every ignore file that was read.
-    matches: VcsIgnoredPatterns,
-    /// Whether the ignore files of the VCS root contain no pattern.
-    root_is_empty: bool,
-}
-
-/// Reads the ignore files of `vcs_root` and of the directories between `vcs_root` and
-/// `project_path`.
-///
-/// The walk stops at the first directory that the patterns read so far ignore, because Git doesn't
-/// read the ignore files of ignored directories.
-fn read_project_git_ignores(
-    fs: &dyn FsWithResolverProxy,
-    vcs_root: &BiomePath,
-    project_path: Option<&Utf8Path>,
-) -> Result<ProjectGitIgnores, WorkspaceError> {
-    let root_patterns = read_root_git_ignore_patterns(fs, vcs_root.as_path());
-    let root_pattern_refs = root_patterns.iter().map(String::as_str).collect::<Vec<_>>();
-    let mut matches = VcsIgnoredPatterns::Git {
-        root: VcsIgnoredPatterns::git_ignore(vcs_root, root_pattern_refs.as_slice())?,
-        nested: vec![],
-    };
-
-    if let Some(project_path) = project_path {
-        for ignore_directory in vcs_ignore_ancestor_directories(vcs_root.as_path(), project_path)
-            .into_iter()
-            .skip(1)
-        {
-            let ignore_directory = fs.biome_path(&ignore_directory);
-            if matches.is_ignored(&ignore_directory, true, IgnoreKind::Ancestors) {
-                break;
-            }
-            if let Some(patterns) = read_ignore_file_patterns(fs, ignore_directory.as_path()) {
-                let pattern_refs = patterns.iter().map(String::as_str).collect::<Vec<_>>();
-                matches.insert_git_match(VcsIgnoredPatterns::git_ignore(
-                    &ignore_directory,
-                    pattern_refs.as_slice(),
-                )?);
-            }
-        }
-    }
-
-    Ok(ProjectGitIgnores {
-        matches,
-        root_is_empty: root_patterns.is_empty(),
-    })
-}
-
 /// Replaces the Git ignore matchers of `settings` with the ignore files of the project.
 ///
 /// Returns whether the ignore files of the VCS root contain no pattern.
@@ -579,401 +445,6 @@ fn load_project_git_ignore_patterns(
         settings.vcs_settings.ignore_matches = Some(ignores.matches);
     }
     Ok(ignores.root_is_empty)
-}
-
-struct IgnoreDiscovery<'a> {
-    fs: &'a dyn FsWithResolverProxy,
-    project_path: &'a Utf8Path,
-    root_settings: &'a Settings,
-    nested_settings: &'a BTreeMap<NestedPath, SettingsIdentity>,
-    root: &'a BiomePath,
-    scan_kind: &'a ScanKind,
-    ignore_files: &'a [&'a str],
-}
-
-#[derive(Default)]
-struct IgnoreDirectoryEntries {
-    subdirs: Vec<BiomePath>,
-    ignore_slots: [Option<Utf8PathBuf>; 2],
-}
-
-#[derive(Default)]
-struct IgnoreDiscoveryState {
-    matchers: Mutex<Vec<(usize, GitIgnoreMatcher)>>,
-    diagnostics: Mutex<Vec<SerdeDiagnostic>>,
-    first_error: Mutex<Option<WorkspaceError>>,
-    failed: AtomicBool,
-}
-
-impl IgnoreDiscovery<'_> {
-    fn is_force_ignored(&self, path: &Utf8Path, ancestors_checked: bool) -> bool {
-        is_force_ignored_for_settings(
-            self.project_path,
-            self.root_settings,
-            self.nested_settings,
-            path,
-            ancestors_checked,
-        )
-    }
-
-    fn targets_directory(&self, path: &Utf8Path, ignore_kind: IgnoreKind) -> bool {
-        self.scan_kind.targets_folder(path)
-            && !is_ignored_by_files_config_for_settings(
-                self.project_path,
-                self.root_settings,
-                self.nested_settings,
-                path,
-                true,
-                ignore_kind,
-            )
-    }
-
-    fn accepts_directory(&self, path: &Utf8Path, ancestors_checked: bool) -> bool {
-        let (is_dependency, ignore_kind) = if ancestors_checked {
-            (path.file_name() == Some("node_modules"), IgnoreKind::Path)
-        } else {
-            (is_node_modules_path(path), IgnoreKind::Ancestors)
-        };
-        !is_dependency
-            && !self.is_force_ignored(path, ancestors_checked)
-            && self.targets_directory(path, ignore_kind)
-    }
-
-    fn nested_ignore_slot(&self, name: &str, parent: &Utf8Path) -> Option<usize> {
-        let slot = self.ignore_files.iter().position(|file| *file == name)?;
-        (parent != self.root.as_path() && parent.starts_with(self.root.as_path())).then_some(slot)
-    }
-
-    fn read_matcher(
-        &self,
-        path: &Utf8Path,
-        directory: &BiomePath,
-    ) -> Result<GitIgnoreMatcher, WorkspaceError> {
-        let content = self.fs.read_file_from_path(path)?;
-        VcsIgnoredPatterns::git_ignore(directory, &content.lines().collect::<Vec<_>>())
-    }
-
-    fn read_dir(
-        &self,
-        directory: &BiomePath,
-        diagnostics: &Mutex<Vec<SerdeDiagnostic>>,
-    ) -> Option<io::Result<IgnoreDirectoryEntries>> {
-        let mut entries = IgnoreDirectoryEntries::default();
-        let result = self
-            .fs
-            .read_dir_entries(directory.as_path(), &mut |entry| match entry {
-                Ok((path, DirEntryKind::File)) => {
-                    if let Some(slot) = path
-                        .file_name()
-                        .and_then(|name| self.nested_ignore_slot(name, directory.as_path()))
-                        .and_then(|slot| entries.ignore_slots.get_mut(slot))
-                        && !self.is_force_ignored(path, true)
-                    {
-                        *slot = Some(path.to_path_buf());
-                    }
-                }
-                Ok((path, DirEntryKind::Directory)) if self.accepts_directory(path, true) => {
-                    entries.subdirs.push(BiomePath::new(path));
-                }
-                Ok(_) => {}
-                Err(error) => Self::report_directory_error(diagnostics, directory, error),
-            })?;
-        Some(result.map(|()| entries))
-    }
-
-    fn report_directory_error(
-        diagnostics: &Mutex<Vec<SerdeDiagnostic>>,
-        directory: &BiomePath,
-        error: io::Error,
-    ) {
-        diagnostics.lock().push(SerdeDiagnostic::new(
-            IoError::from(error)
-                .with_category(category!("fs/io"))
-                .with_file_path(directory.to_string()),
-        ));
-    }
-
-    fn walk<'scope>(
-        &'scope self,
-        scope: &rayon::Scope<'scope>,
-        state: &'scope IgnoreDiscoveryState,
-        directory: &BiomePath,
-        entries: IgnoreDirectoryEntries,
-        mut active: Arc<[GitIgnoreMatcher]>,
-    ) {
-        let mut direct_matchers = Vec::new();
-        for (slot, path) in entries.ignore_slots.into_iter().enumerate() {
-            if state.failed.load(Ordering::Relaxed) {
-                return;
-            }
-            if let Some(path) = path {
-                match self.read_matcher(&path, directory) {
-                    Ok(matcher) => direct_matchers.push((slot, matcher)),
-                    Err(error) => {
-                        state.failed.store(true, Ordering::Relaxed);
-                        state.first_error.lock().get_or_insert(error);
-                        return;
-                    }
-                }
-            }
-        }
-
-        if !direct_matchers.is_empty() {
-            active = active
-                .iter()
-                .chain(direct_matchers.iter().map(|(_, matcher)| matcher))
-                .cloned()
-                .collect();
-            state.matchers.lock().extend(direct_matchers);
-        }
-
-        for child in entries.subdirs {
-            if state.failed.load(Ordering::Relaxed) {
-                return;
-            }
-            if active
-                .iter()
-                .rev()
-                .find_map(|matcher| matcher.matched(&child, true))
-                == Some(true)
-            {
-                continue;
-            }
-            let active = Arc::clone(&active);
-            scope.spawn(move |scope| {
-                if state.failed.load(Ordering::Relaxed) {
-                    return;
-                }
-                match self.read_dir(&child, &state.diagnostics) {
-                    Some(Ok(entries)) => self.walk(scope, state, &child, entries, active),
-                    Some(Err(error)) => {
-                        Self::report_directory_error(&state.diagnostics, &child, error)
-                    }
-                    None => {}
-                }
-            });
-        }
-    }
-
-    fn start_directory<'a>(
-        &'a self,
-        scope: &'a BiomePath,
-        matches: &VcsIgnoredPatterns,
-    ) -> Option<(&'a BiomePath, bool)> {
-        if !self.accepts_directory(scope.as_path(), false) {
-            return None;
-        }
-
-        match self.root.relation_to(scope) {
-            PathRelation::Same => Some((scope, false)),
-            PathRelation::Descendant(_) => {
-                (!matches.is_ignored(scope, true, IgnoreKind::Ancestors)).then_some((scope, false))
-            }
-            PathRelation::Outside
-                if matches!(scope.relation_to(self.root), PathRelation::Descendant(_)) =>
-            {
-                // A scope can jump to a VCS root below it only if traversal would reach that root.
-                self.root
-                    .ancestors()
-                    .take_while(|directory| *directory != scope.as_path())
-                    .all(|directory| {
-                        self.accepts_directory(directory, true)
-                            && !self.fs.path_is_symlink(directory)
-                    })
-                    .then_some((self.root, true))
-            }
-            PathRelation::Outside => None,
-        }
-    }
-
-    fn load_scope(
-        &self,
-        scope: &BiomePath,
-        matches: &mut VcsIgnoredPatterns,
-        diagnostics: &mut Vec<SerdeDiagnostic>,
-    ) -> Result<Vec<GitIgnoreMatcher>, WorkspaceError> {
-        let Some((start_dir, below_scope)) = self.start_directory(scope, matches) else {
-            return Ok(Vec::new());
-        };
-        let state = IgnoreDiscoveryState::default();
-        let Some(entries) = self.read_dir(start_dir, &state.diagnostics) else {
-            return self.load_scope_from_traversal(scope, matches, diagnostics);
-        };
-        match entries {
-            Ok(entries) => {
-                let active = Arc::from(matches.ancestor_matchers_for(start_dir));
-                rayon::scope(|scope| self.walk(scope, &state, start_dir, entries, active));
-            }
-            Err(error)
-                if below_scope
-                    && matches!(
-                        error.kind(),
-                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                    ) => {}
-            Err(error) => Self::report_directory_error(&state.diagnostics, start_dir, error),
-        }
-
-        diagnostics.extend(state.diagnostics.into_inner());
-        if let Some(error) = state.first_error.into_inner() {
-            return Err(error);
-        }
-
-        let mut matchers = state.matchers.into_inner();
-        matchers.sort_unstable_by(|(left_slot, left), (right_slot, right)| {
-            ignore_directory_order(left.root().as_path(), right.root().as_path())
-                .then_with(|| left_slot.cmp(right_slot))
-        });
-        let matchers: Vec<_> = matchers.into_iter().map(|(_, matcher)| matcher).collect();
-        matches.replace_git_matches(scope, &matchers);
-        Ok(matchers)
-    }
-
-    fn load_scope_from_traversal(
-        &self,
-        scope: &BiomePath,
-        matches: &mut VcsIgnoredPatterns,
-        diagnostics: &mut Vec<SerdeDiagnostic>,
-    ) -> Result<Vec<GitIgnoreMatcher>, WorkspaceError> {
-        let context = FallbackIgnoreDiscovery {
-            discovery: self,
-            interner: PathInterner::new().0,
-            files: HashSet::new(),
-            diagnostics: Mutex::default(),
-        };
-        self.fs.traversal(Box::new(|traversal| {
-            traversal.evaluate(&context, scope.to_path_buf());
-        }));
-        diagnostics.extend(context.diagnostics.into_inner());
-        let files = context.files.pin();
-        let mut files: Vec<_> = files
-            .iter()
-            .filter_map(|path| {
-                let parent = path.parent()?;
-                let slot = self.nested_ignore_slot(path.file_name()?, parent)?;
-                Some((path, parent, slot))
-            })
-            .collect();
-        files.sort_unstable_by(|(_, left, left_slot), (_, right, right_slot)| {
-            ignore_directory_order(left, right).then_with(|| left_slot.cmp(right_slot))
-        });
-
-        let mut matchers = Vec::new();
-        for (path, parent, _) in files {
-            let directory = BiomePath::new(parent);
-            if !matches.is_ignored(&directory, true, IgnoreKind::Ancestors) {
-                let matcher = self.read_matcher(path.as_path(), &directory)?;
-                matches.insert_git_match(matcher.clone());
-                matchers.push(matcher);
-            }
-        }
-        Ok(matchers)
-    }
-}
-
-fn ignore_directory_order(left: &Utf8Path, right: &Utf8Path) -> std::cmp::Ordering {
-    left.components()
-        .count()
-        .cmp(&right.components().count())
-        .then_with(|| left.cmp(right))
-}
-
-struct FallbackIgnoreDiscovery<'a> {
-    discovery: &'a IgnoreDiscovery<'a>,
-    interner: PathInterner,
-    files: HashSet<BiomePath>,
-    diagnostics: Mutex<Vec<SerdeDiagnostic>>,
-}
-
-impl TraversalContext for FallbackIgnoreDiscovery<'_> {
-    fn interner(&self) -> &PathInterner {
-        &self.interner
-    }
-
-    fn push_diagnostic(&self, error: Error) {
-        self.diagnostics.lock().push(SerdeDiagnostic::new(error));
-    }
-
-    fn can_handle(&self, path: &BiomePath) -> bool {
-        match self.discovery.fs.symlink_path_kind(path.as_path()) {
-            Ok(kind) => self.can_handle_with_kind(path, kind, false),
-            Err(error) => {
-                self.push_diagnostic(error.into());
-                false
-            }
-        }
-    }
-
-    fn can_handle_with_kind(
-        &self,
-        path: &BiomePath,
-        kind: PathKind,
-        ancestors_checked: bool,
-    ) -> bool {
-        let discovery = self.discovery;
-        // A traversal without direct directory reads hasn't loaded the parent matchers yet.
-        match kind {
-            PathKind::Directory { is_symlink: false } => {
-                (path.starts_with(discovery.root.as_path()) || discovery.root.starts_with(path))
-                    && discovery.accepts_directory(path.as_path(), ancestors_checked)
-            }
-            PathKind::File { is_symlink: false } => path.parent().is_some_and(|parent| {
-                path.file_name()
-                    .and_then(|name| discovery.nested_ignore_slot(name, parent))
-                    .is_some()
-                    && !discovery.is_force_ignored(path.as_path(), ancestors_checked)
-                    && (ancestors_checked
-                        || (!path.is_dependency()
-                            && discovery.targets_directory(parent, IgnoreKind::Ancestors)))
-            }),
-            _ => false,
-        }
-    }
-
-    fn handle_path(&self, path: BiomePath) {
-        self.store_path(path);
-    }
-
-    fn store_path(&self, path: BiomePath) {
-        self.files.pin().insert(path);
-    }
-
-    fn evaluated_paths(&self) -> HashSetRef<'_, BiomePath, RandomState, LocalGuard<'_>> {
-        self.files.pin()
-    }
-}
-
-fn resolve_git_dir(fs: &dyn FsWithResolverProxy, directory: &Utf8Path) -> Option<Utf8PathBuf> {
-    let dot_git = directory.join(".git");
-
-    // Linked worktrees and submodules use a `.git` file whose `gitdir:` entry
-    // points at the real Git directory. Regular repositories use `.git` as the
-    // Git directory itself.
-    match fs.read_file_from_path(dot_git.as_ref()) {
-        Ok(content) => content.lines().find_map(|line| {
-            let gitdir = line.strip_prefix("gitdir:")?.trim();
-            Some(resolve_git_path(directory, gitdir))
-        }),
-        Err(_) => fs.path_is_dir(&dot_git).then_some(dot_git),
-    }
-}
-
-fn resolve_git_common_dir(fs: &dyn FsWithResolverProxy, git_dir: &Utf8Path) -> Utf8PathBuf {
-    // A linked worktree's gitdir is worktree-specific, while repository-wide
-    // files such as `info/exclude` live under the common Git directory.
-    // `commondir` stores that path, relative to `git_dir` when not absolute.
-    let Ok(content) = fs.read_file_from_path(git_dir.join("commondir").as_ref()) else {
-        return git_dir.to_path_buf();
-    };
-
-    content
-        .lines()
-        .next()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map_or_else(
-            || git_dir.to_path_buf(),
-            |commondir| resolve_git_path(git_dir, commondir),
-        )
 }
 
 /// The `Workspace` object is long-lived, so we want it to be able to cross
@@ -3599,23 +3070,6 @@ impl WorkspaceServerWithDb<'_> {
         self.db_state.insert_root_settings(project_key, settings)
     }
 
-    fn store_git_ignores(
-        &self,
-        project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
-    ) -> Result<(), WorkspaceError> {
-        self.db_state.store_git_ignores(
-            project_key,
-            expected_vcs_root,
-            root_git_ignore,
-            scope,
-            nested_git_ignores,
-        )
-    }
-
     // #endregion
 }
 
@@ -5861,82 +5315,36 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
         Ok(returned_diagnostics)
     }
 
-    fn load_project_ignore_files(
+    fn get_ignore_settings(
         &self,
         project_key: ProjectKey,
-        scopes: &[Utf8PathBuf],
-        scan_kind: &ScanKind,
-        continue_on_error: bool,
-    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
-        let (project_path, settings, nested_settings) = {
-            let db = self.db_state.fork();
-            let project = db
-                .get_project(&project_key)
-                .ok_or_else(WorkspaceError::no_project)?;
-            (
-                project.path(&*db).clone(),
-                project.root_settings(&*db).clone_arc(),
-                project.nested_settings(&*db).clone(),
-            )
-        };
-        let vcs_settings = &settings.vcs_settings;
-        if !vcs_settings.is_enabled() || !vcs_settings.should_use_ignore_file() {
-            return Ok(Vec::new());
-        }
-        let (Some(mut applicable_matches), Some(client)) = (
-            vcs_settings.ignore_matches.clone(),
-            vcs_settings.client_kind,
-        ) else {
-            return Ok(Vec::new());
-        };
-        let root = applicable_matches.root_path().clone();
-        let discovery = IgnoreDiscovery {
-            fs: self.fs.as_ref(),
-            project_path: &project_path,
-            root_settings: &settings,
-            nested_settings: &nested_settings,
-            root: &root,
-            scan_kind,
-            ignore_files: client.ignore_files(),
-        };
+    ) -> Result<IgnoreSettings, WorkspaceError> {
+        let db = self.db_state.fork();
+        let project = db
+            .get_project(&project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        Ok(IgnoreSettings {
+            project_path: project.path(&*db).clone(),
+            root: project.root_settings(&*db).clone_arc(),
+            nested: project.nested_settings(&*db).clone(),
+        })
+    }
 
-        let mut scopes: Vec<_> = scopes.iter().map(|path| self.fs.biome_path(path)).collect();
-        scopes.sort_unstable_by(|left, right| {
-            ignore_directory_order(left.as_path(), right.as_path())
-        });
-        scopes.dedup();
-
-        let mut diagnostics = Vec::new();
-        for scope in scopes {
-            let mut scope_matches = applicable_matches.clone();
-            let result = (|| {
-                let root_matcher = if scope == root && client == VcsClientKind::Git {
-                    let patterns = read_root_git_ignore_patterns(self.fs.as_ref(), root.as_path());
-                    let patterns = patterns.iter().map(String::as_str).collect::<Vec<_>>();
-                    let matcher = VcsIgnoredPatterns::git_ignore(&root, &patterns)?;
-                    scope_matches.replace_root_git_match(matcher.clone());
-                    Some(matcher)
-                } else {
-                    None
-                };
-                scope_matches.replace_git_matches(&scope, &[]);
-                let nested = discovery.load_scope(&scope, &mut scope_matches, &mut diagnostics)?;
-                self.store_git_ignores(
-                    project_key,
-                    root.clone(),
-                    root_matcher,
-                    scope.to_path_buf(),
-                    nested,
-                )
-            })();
-
-            match result {
-                Ok(()) => applicable_matches = scope_matches,
-                Err(error) if continue_on_error => diagnostics.push(SerdeDiagnostic::new(error)),
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(diagnostics)
+    fn store_git_ignores(
+        &self,
+        project_key: ProjectKey,
+        expected_vcs_root: BiomePath,
+        root_git_ignore: Option<GitIgnoreMatcher>,
+        scope: Utf8PathBuf,
+        nested_git_ignores: Vec<GitIgnoreMatcher>,
+    ) -> Result<(), WorkspaceError> {
+        self.db_state.store_git_ignores(
+            project_key,
+            expected_vcs_root,
+            root_git_ignore,
+            scope,
+            nested_git_ignores,
+        )
     }
 
     fn notify(&self, notification: ServiceNotification) {
@@ -6102,18 +5510,27 @@ impl WorkspaceScannerBridge for LocalWorkspace {
             .update_project_config_files(project_key, files)
     }
 
-    fn load_project_ignore_files(
+    fn get_ignore_settings(
         &self,
         project_key: ProjectKey,
-        scopes: &[Utf8PathBuf],
-        scan_kind: &ScanKind,
-        continue_on_error: bool,
-    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
-        self.as_workspace().load_project_ignore_files(
+    ) -> Result<IgnoreSettings, WorkspaceError> {
+        self.as_workspace().get_ignore_settings(project_key)
+    }
+
+    fn store_git_ignores(
+        &self,
+        project_key: ProjectKey,
+        expected_vcs_root: BiomePath,
+        root_git_ignore: Option<GitIgnoreMatcher>,
+        scope: Utf8PathBuf,
+        nested_git_ignores: Vec<GitIgnoreMatcher>,
+    ) -> Result<(), WorkspaceError> {
+        self.as_workspace().store_git_ignores(
             project_key,
-            scopes,
-            scan_kind,
-            continue_on_error,
+            expected_vcs_root,
+            root_git_ignore,
+            scope,
+            nested_git_ignores,
         )
     }
 

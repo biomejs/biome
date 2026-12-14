@@ -1,12 +1,14 @@
 use std::panic::RefUnwindSafe;
 
 use crate::module_graph::ModuleDependencies;
+use crate::settings::GitIgnoreMatcher;
 use biome_diagnostics::Error;
 use biome_fs::FileSystem;
 use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::{WorkspaceError, projects::ProjectKey, workspace::ServiceNotification};
 
+use super::ignore::IgnoreSettings;
 use super::*;
 
 /// Trait used to give access to workspace functionality required by the
@@ -93,18 +95,21 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
         files: &[BiomePath],
     ) -> Result<Vec<Diagnostic>, WorkspaceError>;
 
-    /// Discovers and loads VCS ignore files for `scopes` top-down.
-    ///
-    /// When `continue_on_error` is `true`, a failing scope keeps its previous matchers,
-    /// records its error in the returned diagnostics, and allows remaining scopes to proceed.
-    /// When `false`, the first scope error is returned directly without publishing that scope.
-    fn load_project_ignore_files(
+    /// Takes an owned snapshot so discovery can run without a database read guard.
+    fn get_ignore_settings(
         &self,
         project_key: ProjectKey,
-        scopes: &[Utf8PathBuf],
-        scan_kind: &ScanKind,
-        continue_on_error: bool,
-    ) -> Result<Vec<Diagnostic>, WorkspaceError>;
+    ) -> Result<IgnoreSettings, WorkspaceError>;
+
+    /// Publishes a complete scope only if the project still uses the expected VCS root.
+    fn store_git_ignores(
+        &self,
+        project_key: ProjectKey,
+        expected_vcs_root: BiomePath,
+        root_git_ignore: Option<GitIgnoreMatcher>,
+        scope: Utf8PathBuf,
+        nested_git_ignores: Vec<GitIgnoreMatcher>,
+    ) -> Result<(), WorkspaceError>;
 
     /// Sends the given `notification` to any service notification listeners.
     fn notify(&self, notification: ServiceNotification);

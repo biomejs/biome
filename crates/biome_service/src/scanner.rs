@@ -46,6 +46,7 @@
 //!
 //! A possible desynchronization is negligible.
 
+pub(crate) mod ignore;
 mod watcher;
 mod workspace_bridges;
 
@@ -523,7 +524,8 @@ impl Scanner {
         let scopes: Vec<Utf8PathBuf> = std::iter::once(project_path)
             .chain(additional_ignore_roots)
             .collect();
-        let raw_diagnostics = workspace.load_project_ignore_files(
+        let raw_diagnostics = Self::load_project_ignore_files(
+            workspace,
             project_key,
             &scopes,
             &scan_options.scan_kind,
@@ -550,7 +552,8 @@ impl Scanner {
         let scan_kind = self
             .get_scan_kind_for_project(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
-        let diagnostics = workspace.load_project_ignore_files(
+        let diagnostics = Self::load_project_ignore_files(
+            workspace,
             project_key,
             &[path.to_path_buf()],
             &scan_kind,
@@ -1082,9 +1085,6 @@ impl Scanner {
 
         evaluated_paths.sort_unstable_by(BiomePath::cmp_processing_priority);
 
-        // We want to process files that closest to the project root first. For
-        // example, we must process first the `.gitignore` at the root of the
-        // project.
         for path in evaluated_paths {
             if path.is_ignore() {
                 // Ignore files that `is_required_during_scan()` accepted are

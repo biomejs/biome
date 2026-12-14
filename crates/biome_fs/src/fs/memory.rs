@@ -2,6 +2,7 @@ use biome_diagnostics::{Error, Severity};
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::{Mutex, RawMutex, RwLock, lock_api::ArcMutexGuard};
 use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 use std::collections::hash_map::Entry;
 use std::io;
 use std::panic::{AssertUnwindSafe, RefUnwindSafe};
@@ -11,9 +12,9 @@ use std::sync::Arc;
 
 use crate::fs::{OpenOptions, context_id};
 use crate::utils::normalize_path_buf;
-use crate::{BiomePath, FileSystem, TraversalContext, TraversalScope};
+use crate::{BiomePath, FileSystem, PathRelation, TraversalContext, TraversalScope};
 
-use super::{BoxedTraversal, File, FileSystemDiagnostic, FsErrorKind, PathKind};
+use super::{BoxedTraversal, DirectoryFiles, File, FileSystemDiagnostic, FsErrorKind, PathKind};
 
 type OnGetChangedFiles = Option<
     Arc<
@@ -364,6 +365,15 @@ impl<'scope> MemoryTraversalScope<'scope> {
         // those that are prefixed with the provided `base` path. Keys are normalized on insertion,
         // so the base must be normalized too.
         let base = normalize_path_buf(base);
+        if !handle_files {
+            let names = ctx.files_before_directories();
+            if !names.is_empty() && !self.fs.path_exists(&base) {
+                if !ctx.interner().as_intern_set().pin().contains(&base) {
+                    self.walk_directories(ctx, &base, names);
+                }
+                return;
+            }
+        }
         {
             let files = &self.fs.files.0.read();
             let is_under_base = |path: &Utf8Path| path.strip_prefix(&base).is_ok();
@@ -430,6 +440,61 @@ impl<'scope> MemoryTraversalScope<'scope> {
                     source: None,
                 }));
             }
+        }
+    }
+
+    fn walk_directories(&self, ctx: &dyn TraversalContext, base: &Utf8Path, names: &[&str]) {
+        // Snapshot the flat map once. A callback can open files, so the map must
+        // be unlocked before delivering any of them.
+        let mut directories = BTreeMap::new();
+        {
+            let files = self.fs.files.0.read();
+            // Simulated symlinks and unknown file types aren't regular files.
+            for path in files.keys() {
+                let Some(parent) = path.parent() else {
+                    continue;
+                };
+                if PathRelation::from_paths(base, parent) == PathRelation::Outside {
+                    continue;
+                }
+                for dir in parent.ancestors() {
+                    if directories.contains_key(dir) {
+                        break;
+                    }
+                    directories.insert(dir.to_path_buf(), DirectoryFiles::default());
+                    if dir == base {
+                        break;
+                    }
+                }
+                if let Some(entries) = directories.get_mut(parent) {
+                    entries.record(names, path);
+                }
+            }
+        }
+
+        // Component order keeps each subtree contiguous, with its parent first.
+        let mut pruned: Option<Utf8PathBuf> = None;
+        for (dir, files) in directories {
+            if pruned
+                .as_ref()
+                .is_some_and(|parent| dir.starts_with(parent))
+            {
+                continue;
+            }
+            let path = BiomePath::new(dir);
+            if !ctx.can_handle_with_kind(
+                &path,
+                PathKind::Directory { is_symlink: false },
+                path.as_path() != base,
+            ) || !ctx.interner().intern_path(path.to_path_buf())
+            {
+                pruned = Some(path.into());
+                continue;
+            }
+            if ctx.should_store_dirs() {
+                ctx.store_path(path.clone());
+            }
+            files.store(ctx, path.as_path(), names);
         }
     }
 }
