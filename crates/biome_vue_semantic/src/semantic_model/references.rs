@@ -10,11 +10,12 @@
 //! indirections Vue defines: `props.title` is a use of the prop `title`, and
 //! `emit('change')` is a use of the event `change`.
 
-use super::builder::{ModelBuilder, NewSymbol, synthetic_name};
+use super::builder::{ModelBuilder, NewSymbol};
 use super::component::{ScriptInput, static_string_text};
 use super::layout::Layout;
 use super::model::*;
-use super::snippets::SfcSnippet;
+use super::nodes::JsNodeId;
+use super::snippets::{SfcSnippet, root_string_text};
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsIdentifierReference, AnyJsLiteralExpression,
@@ -24,7 +25,7 @@ use biome_js_syntax::{
     JsSyntaxKind, JsSyntaxNode, JsThisExpression, JsUnaryExpression, JsUnaryOperator,
     inner_string_text, static_value::StaticValue,
 };
-use biome_rowan::{AstNode, AstSeparatedList, TextLen, TextRange, TextSize, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, Text, TextLen, TextRange, TextSize, TokenText};
 use biome_string_case::Case;
 
 /// Names Vue provides in every template.
@@ -130,7 +131,7 @@ pub(crate) fn add_builtins_scope(builder: &mut ModelBuilder) -> ScopeId {
     let scope = builder.add_scope(ScopeKind::Builtins, None);
     for name in BUILTINS {
         builder.add_symbol(NewSymbol {
-            name: synthetic_name(name),
+            name: Text::new_static(name),
             range: TextRange::default(),
             declaration: TextRange::default(),
             snippet: None,
@@ -139,6 +140,7 @@ pub(crate) fn add_builtins_scope(builder: &mut ModelBuilder) -> ScopeId {
             kind: SymbolKind::Builtin,
             component: None,
             node: None,
+            name_node: None,
         });
     }
     scope
@@ -157,7 +159,7 @@ pub(crate) fn collect_template_symbols(
         let scope = builder.data.elements[v_for.element.index()].scope;
         for (name, range) in &v_for.bindings {
             builder.add_symbol(NewSymbol {
-                name: name.clone(),
+                name: name.clone().into(),
                 range: *range,
                 declaration: *range,
                 snippet: None,
@@ -166,6 +168,7 @@ pub(crate) fn collect_template_symbols(
                 kind: SymbolKind::VForAlias,
                 component: None,
                 node: None,
+                name_node: None,
             });
         }
     }
@@ -190,7 +193,7 @@ pub(crate) fn collect_template_symbols(
             let range = token.text_trimmed_range() + snippet.content_offset;
             let node = builder.add_js_node(Some(*id), binding.syntax());
             builder.add_symbol(NewSymbol {
-                name: token.token_text_trimmed(),
+                name: token.token_text_trimmed().into(),
                 range,
                 declaration: range,
                 snippet: Some(*id),
@@ -199,13 +202,14 @@ pub(crate) fn collect_template_symbols(
                 kind: SymbolKind::SlotParam,
                 component: None,
                 node: Some(node),
+                name_node: Some(node),
             });
         }
     }
 
     for (_, name, range) in &layout.template_refs {
         builder.add_symbol(NewSymbol {
-            name: name.clone(),
+            name: name.clone().into(),
             range: *range,
             declaration: *range,
             snippet: None,
@@ -214,6 +218,7 @@ pub(crate) fn collect_template_symbols(
             kind: SymbolKind::TemplateRef,
             component: scopes.component,
             node: None,
+            name_node: None,
         });
     }
 }
@@ -472,6 +477,11 @@ impl Walker<'_> {
         range + self.offset
     }
 
+    /// Returns the id of `node`, a node of the tree the pass walks.
+    fn node_id(&mut self, node: &JsSyntaxNode) -> JsNodeId {
+        self.builder.add_js_node(self.snippet, node)
+    }
+
     /// Resolves `name` among the declarations of `component` in `namespace`.
     fn resolve_in_component(
         &self,
@@ -518,13 +528,12 @@ impl Walker<'_> {
         };
         let resolution =
             self.resolve_in_component(component, Namespace::Binding, name.text(), kinds);
-        let range = member_range(&usage.top, usage.path.len() - skip - 1).map_or_else(
-            || self.host(usage.top.text_trimmed_range()),
-            |range| self.host(range),
-        );
+        let node = member_node(&usage.top, usage.path.len() - skip - 1)
+            .unwrap_or_else(|| usage.top.clone());
+        let node_id = self.node_id(&node);
         self.builder.add_reference(ReferenceData {
-            range,
-            name: name.clone(),
+            range: self.host(node.text_trimmed_range()),
+            name: name.clone().into(),
             snippet: self.snippet,
             site: RefSite::Identifier,
             namespace: Namespace::Binding,
@@ -533,8 +542,10 @@ impl Walker<'_> {
             path: usage.path[skip + 1..].into(),
             path_open: usage.path_open,
             access: usage.access,
+            type_only: false,
             call_args: usage.call_args,
             resolution,
+            node: Some(node_id),
         });
     }
 
@@ -587,6 +598,7 @@ impl Walker<'_> {
         {
             resolution = Resolution::Symbol(symbol);
         }
+        let node = self.node_id(literal.syntax());
         self.builder.add_reference(ReferenceData {
             range: self.host(literal.syntax().text_trimmed_range()),
             name,
@@ -598,24 +610,28 @@ impl Walker<'_> {
             path: Box::default(),
             path_open: false,
             access: Access::Call,
+            type_only: false,
             call_args: Some(arguments.len().saturating_sub(1) as u8),
             resolution,
+            node: Some(node),
         });
     }
 
-    /// Records the template ref a `$refs` member names, as in `$refs.input`.
+    /// Records the template ref that `node` names: the member of `$refs` in
+    /// `$refs.input`, or the argument of `useTemplateRef('input')`.
     fn add_template_ref_reference(
         &mut self,
         component: Option<ComponentId>,
         name: TokenText,
-        range: TextRange,
+        node: &JsSyntaxNode,
         scope: Option<ScopeId>,
     ) {
         let resolution =
             self.resolve_in_component(component, Namespace::TemplateRef, name.text(), &[]);
+        let node_id = self.node_id(node);
         self.builder.add_reference(ReferenceData {
-            range,
-            name,
+            range: self.host(node.text_trimmed_range()),
+            name: name.into(),
             snippet: self.snippet,
             site: RefSite::TemplateRefKey,
             namespace: Namespace::TemplateRef,
@@ -624,8 +640,10 @@ impl Walker<'_> {
             path: Box::default(),
             path_open: false,
             access: Access::Read,
+            type_only: false,
             call_args: None,
             resolution,
+            node: Some(node_id),
         });
     }
 
@@ -729,11 +747,9 @@ impl Walker<'_> {
             ),
             "$refs" => match usage.path.get(skip) {
                 Some(key) => {
-                    let range = member_range(&usage.top, usage.path.len() - skip - 1).map_or_else(
-                        || self.host(usage.top.text_trimmed_range()),
-                        |range| self.host(range),
-                    );
-                    self.add_template_ref_reference(component, key.clone(), range, scope);
+                    let node = member_node(&usage.top, usage.path.len() - skip - 1)
+                        .unwrap_or_else(|| usage.top.clone());
+                    self.add_template_ref_reference(component, key.clone(), &node, scope);
                 }
                 None => {
                     if usage.path_open || usage.access != Access::Read {
@@ -746,9 +762,9 @@ impl Walker<'_> {
     }
 }
 
-/// Returns the range of the member name `depth` levels below the top of a
+/// Returns the node of the member name `depth` levels below the top of a
 /// member chain: depth 0 is the last name of `a.b.c`.
-fn member_range(top: &JsSyntaxNode, depth: usize) -> Option<TextRange> {
+fn member_node(top: &JsSyntaxNode, depth: usize) -> Option<JsSyntaxNode> {
     let mut node = top.clone();
     for _ in 0..depth {
         node = match node.kind() {
@@ -779,22 +795,19 @@ fn member_range(top: &JsSyntaxNode, depth: usize) -> Option<TextRange> {
             JsStaticMemberExpression::cast(node)?
                 .member()
                 .ok()?
-                .syntax()
-                .text_trimmed_range(),
+                .into_syntax(),
         ),
         JsSyntaxKind::JS_STATIC_MEMBER_ASSIGNMENT => Some(
             JsStaticMemberAssignment::cast(node)?
                 .member()
                 .ok()?
-                .syntax()
-                .text_trimmed_range(),
+                .into_syntax(),
         ),
         JsSyntaxKind::JS_COMPUTED_MEMBER_EXPRESSION => Some(
             JsComputedMemberExpression::cast(node)?
                 .member()
                 .ok()?
-                .syntax()
-                .text_trimmed_range(),
+                .into_syntax(),
         ),
         _ => None,
     }
@@ -827,6 +840,7 @@ pub(crate) fn collect_template_references(
     for (snippet, id) in snippets.iter().zip(ids) {
         let host = builder.data.snippets[id.index()].host;
         let mut is_model_value = false;
+        let mut has_event_parameter = false;
         // The scope whose slot parameters the snippet cannot see.
         let mut slot_owner = None;
         let scope = match host {
@@ -836,8 +850,12 @@ pub(crate) fn collect_template_references(
             }
             SnippetHost::DirectiveValue(attr) => {
                 let attr = &builder.data.attrs[attr.index()];
-                let kind = match attr.name {
-                    AttrName::Directive { kind, .. } => Some(kind),
+                let kind = match &attr.name {
+                    AttrName::Directive { kind, arg, .. } => {
+                        has_event_parameter =
+                            *kind == DirectiveKind::On && !matches!(arg, DirectiveArg::None);
+                        Some(*kind)
+                    }
                     AttrName::Plain(_) => None,
                 };
                 is_model_value = kind == Some(DirectiveKind::Model);
@@ -906,26 +924,27 @@ pub(crate) fn collect_template_references(
                 usage.access = Access::Write;
             }
 
-            let found = lookup(&walker.builder.data, scope, name.text(), slot_owner);
+            let found = (name.text() != "$event" || has_event_parameter)
+                .then(|| lookup(&walker.builder.data, scope, name.text(), slot_owner))
+                .flatten();
+            let type_only = AnyJsIdentifierReference::cast_ref(&node)
+                .is_some_and(|reference| reference.is_only_type());
             let resolution = match found {
                 Some(symbol) => Resolution::Symbol(symbol),
                 None if is_template_global(name.text()) => Resolution::Global,
                 // A type, as in `$event.target as HTMLInputElement`, can be
                 // declared by the TypeScript libraries, which the model does
                 // not read.
-                None if AnyJsIdentifierReference::cast_ref(&node)
-                    .is_some_and(|reference| reference.is_only_type()) =>
-                {
-                    Resolution::Unknowable
-                }
+                None if type_only => Resolution::Unknowable,
                 None if walker.builder.is_open(scopes.component, Namespace::Binding) => {
                     Resolution::Unknowable
                 }
                 None => Resolution::Unresolved,
             };
+            let node_id = walker.node_id(&node);
             walker.builder.add_reference(ReferenceData {
                 range: walker.host(token.text_trimmed_range()),
-                name: name.clone(),
+                name: name.clone().into(),
                 snippet: Some(*id),
                 site: RefSite::Identifier,
                 namespace: Namespace::Binding,
@@ -934,8 +953,10 @@ pub(crate) fn collect_template_references(
                 path: usage.path.clone().into_boxed_slice(),
                 path_open: usage.path_open,
                 access: usage.access,
+                type_only,
                 call_args: usage.call_args,
                 resolution,
+                node: Some(node_id),
             });
 
             let Some(symbol) = found else {
@@ -1047,7 +1068,7 @@ pub(crate) fn collect_script_references(
             .symbols
             .iter()
             .position(|symbol| symbol.range == range && symbol.namespace == Namespace::Binding)
-            .map(SymbolId::new);
+            .map(|index| walker.builder.data.symbols.id(index));
         for reference in input.js.as_binding(&binding).all_references() {
             let node = reference.syntax();
             let usage = usage_of(&chain_start(&node));
@@ -1061,9 +1082,10 @@ pub(crate) fn collect_script_references(
                     let Some(token) = node.first_token() else {
                         continue;
                     };
+                    let node_id = walker.node_id(&node);
                     walker.builder.add_reference(ReferenceData {
                         range: walker.host(token.text_trimmed_range()),
-                        name: token.token_text_trimmed(),
+                        name: token.token_text_trimmed().into(),
                         snippet: input.snippet,
                         site: RefSite::Identifier,
                         namespace: Namespace::Binding,
@@ -1072,8 +1094,10 @@ pub(crate) fn collect_script_references(
                         path: usage.path.clone().into_boxed_slice(),
                         path_open: usage.path_open,
                         access: usage.access,
+                        type_only: false,
                         call_args: usage.call_args,
                         resolution: Resolution::Symbol(target),
+                        node: Some(node_id),
                     });
                 }
                 _ => {
@@ -1130,7 +1154,7 @@ pub(crate) fn collect_script_references(
         );
         walker.builder.add_reference(ReferenceData {
             range: option_name.range,
-            name: option_name.name,
+            name: option_name.name.into(),
             snippet: input.snippet,
             site: RefSite::OptionName,
             namespace: Namespace::Binding,
@@ -1139,8 +1163,10 @@ pub(crate) fn collect_script_references(
             path: option_name.path,
             path_open: false,
             access: option_name.access,
+            type_only: false,
             call_args: None,
             resolution,
+            node: Some(option_name.node),
         });
     }
 }
@@ -1199,8 +1225,7 @@ fn collect_use_template_ref(
         }
     };
     let name = inner_string_text(&token);
-    let range = walker.host(argument.syntax().text_trimmed_range());
-    walker.add_template_ref_reference(component, name, range, None);
+    walker.add_template_ref_reference(component, name, argument.syntax(), None);
 }
 
 /// Returns `true` when a `this` expression refers to the component instance.
@@ -1246,7 +1271,12 @@ fn asset_names(name: &str) -> [String; 3] {
 
 /// Resolves the names the template refers to outside of expressions: tags,
 /// custom directives, slots and `is` values.
-pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &TemplateScopes) {
+pub(crate) fn collect_markup_references(
+    builder: &mut ModelBuilder,
+    snippets: &[SfcSnippet],
+    ids: &[SnippetId],
+    scopes: &TemplateScopes,
+) {
     let Some(template) = builder
         .data
         .blocks
@@ -1258,7 +1288,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
     };
     let component = scopes.component;
     for index in 0..builder.data.elements.len() {
-        let element = ElementId::new(index);
+        let element = builder.data.elements.id(index);
         let data = &builder.data.elements[index];
         if data.parent.is_none() || !template.contains_range(data.range) {
             continue;
@@ -1286,14 +1316,20 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                 path: Box::default(),
                 path_open: false,
                 access: Access::Read,
+                type_only: false,
                 call_args: None,
                 resolution,
+                node: None,
             });
             builder.data.elements[index].tag_ref = Some(id);
         }
 
         if tag.text() == "slot" {
-            let handle = SemanticModelView { builder };
+            let handle = SemanticModelView {
+                builder,
+                snippets,
+                ids,
+            };
             match handle.effective(element, "name") {
                 Effective::Dynamic => {
                     if let Some(component) = component {
@@ -1303,7 +1339,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                 effective => {
                     let (name, range) = match effective {
                         Effective::Static(name, range) => (name, range),
-                        _ => (synthetic_name("default"), tag_range),
+                        _ => (Text::new_static("default"), tag_range),
                     };
                     let resolution =
                         resolve_named(builder, component, Namespace::Slot, name.text());
@@ -1318,15 +1354,17 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         path: Box::default(),
                         path_open: false,
                         access: Access::Read,
+                        type_only: false,
                         call_args: None,
                         resolution,
+                        node: None,
                     });
                 }
             }
         }
 
         for attr_index in attrs {
-            let attr = AttrId(attr_index);
+            let attr = builder.data.attrs.id(attr_index as usize);
             let data = &builder.data.attrs[attr.index()];
             match &data.name {
                 AttrName::Directive {
@@ -1353,8 +1391,10 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         path: Box::default(),
                         path_open: false,
                         access: Access::Read,
+                        type_only: false,
                         call_args: None,
                         resolution,
+                        node: None,
                     });
                     if let AttrName::Directive { name_ref, .. } =
                         &mut builder.data.attrs[attr.index()].name
@@ -1375,7 +1415,7 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                         );
                         builder.add_reference(ReferenceData {
                             range,
-                            name: value,
+                            name: value.into(),
                             snippet: None,
                             site: RefSite::IsValue(attr),
                             namespace: Namespace::Component,
@@ -1384,8 +1424,10 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
                             path: Box::default(),
                             path_open: false,
                             access: Access::Read,
+                            type_only: false,
                             call_args: None,
                             resolution,
+                            node: None,
                         });
                     }
                 }
@@ -1425,12 +1467,15 @@ pub(crate) fn collect_markup_references(builder: &mut ModelBuilder, scopes: &Tem
 /// The value of an attribute while the model is still being built.
 enum Effective {
     Absent,
-    Static(TokenText, TextRange),
+    Static(Text, TextRange),
     Dynamic,
 }
 
 struct SemanticModelView<'a> {
     builder: &'a ModelBuilder,
+    /// The trees of the snippets, in the order of `ids`.
+    snippets: &'a [SfcSnippet<'a>],
+    ids: &'a [SnippetId],
 }
 
 impl SemanticModelView<'_> {
@@ -1441,7 +1486,7 @@ impl SemanticModelView<'_> {
                 AttrName::Plain(plain) if plain.text() == name => {
                     return match (&attr.value, attr.value_range) {
                         (AttrValueData::Static(text), Some(range)) => {
-                            Effective::Static(text.clone(), range)
+                            Effective::Static(text.clone().into(), range)
                         }
                         _ => Effective::Absent,
                     };
@@ -1453,10 +1498,14 @@ impl SemanticModelView<'_> {
                 } if arg.text() == name => {
                     if let (AttrValueData::Expr(snippet), Some(range)) =
                         (&attr.value, attr.value_range)
-                        && let RootShape::String(text) =
-                            &self.builder.data.snippets[snippet.index()].root
+                        && matches!(
+                            self.builder.data.snippets[snippet.index()].root,
+                            RootShape::String(_)
+                        )
+                        && let Some(index) = self.ids.iter().position(|id| id == snippet)
+                        && let Some(text) = root_string_text(&self.snippets[index])
                     {
-                        return Effective::Static(synthetic_name(text), range);
+                        return Effective::Static(text, range);
                     }
                     return Effective::Dynamic;
                 }

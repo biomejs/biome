@@ -1,20 +1,21 @@
-use biome_diagnostics::Severity;
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
     options::PreferredQuote,
 };
 use biome_console::markup;
+use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsBindingPattern, AnyJsExpression, AnyJsLiteralExpression,
     AnyJsMemberExpression, AnyJsObjectBindingPatternMember, AnyTsType, JsAssignmentExpression,
-    JsFormalParameter, JsLanguage, JsObjectBindingPattern, JsObjectBindingPatternProperty,
-    JsObjectBindingPatternShorthandProperty, JsSyntaxKind, JsSyntaxNode, JsVariableDeclarator, T,
-    TsArrayType, TsBigintLiteralType, TsBigintType, TsBooleanLiteralType, TsBooleanType,
-    TsConstructorType, TsFunctionType, TsNullLiteralType, TsNumberLiteralType, TsNumberType,
-    TsObjectType, TsStringLiteralType, TsStringType, TsSymbolType, TsTemplateLiteralType,
-    TsTupleType, TsTypeAnnotation, TsUndefinedType, inner_string_text,
+    JsCallExpression, JsFormalParameter, JsLanguage, JsObjectBindingPattern,
+    JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsSyntaxKind,
+    JsSyntaxNode, JsVariableDeclarator, T, TsArrayType, TsBigintLiteralType, TsBigintType,
+    TsBooleanLiteralType, TsBooleanType, TsConstructorType, TsFunctionType, TsNullLiteralType,
+    TsNumberLiteralType, TsNumberType, TsObjectType, TsStringLiteralType, TsStringType,
+    TsSymbolType, TsTemplateLiteralType, TsTupleType, TsTypeAnnotation, TsUndefinedType,
+    inner_string_text,
 };
 use biome_rowan::{
     AstNode, AstSeparatedList, BatchMutationExt, SyntaxKindSet, TextRange, declare_node_union,
@@ -198,7 +199,15 @@ impl Rule for UseDomNodeTextContent {
 impl AnyUseDomNodeTextContentQuery {
     fn run(&self) -> Option<TextRange> {
         match self {
-            Self::AnyJsMemberExpression(node) => inner_text_member_expression_range(node),
+            Self::AnyJsMemberExpression(node) => {
+                let range = inner_text_member_expression_range(node)?;
+                let expression = AnyJsExpression::cast_ref(node.syntax())?.outer_expression()?;
+                let is_callee = expression.parent::<JsCallExpression>().is_some_and(|call| {
+                    call.callee()
+                        .is_ok_and(|callee| callee.syntax() == expression.syntax())
+                });
+                (!is_callee).then_some(range)
+            }
             Self::JsAssignmentExpression(node) => inner_text_assignment_range(node),
             Self::JsObjectBindingPatternProperty(node) => inner_text_binding_property_range(node),
             Self::JsObjectBindingPatternShorthandProperty(node) => {

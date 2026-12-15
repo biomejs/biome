@@ -21,6 +21,9 @@ Profile-*.json
 .pnpm-debug.log
 .vercel
 .claude
+# Results of the skill evals, and each contributor's own agent and judge scripts
+/.agents/evals/results
+/.agents/evals/local
 
 # https://github.com/nnethercote/dhat-rs output file
 dhat-heap.json

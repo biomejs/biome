@@ -467,6 +467,63 @@ const items = [1, 2, 3];
 }
 
 #[test]
+fn formats_await_bindings() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        "biome.json".into(),
+        br#"{ "html": { "experimentalFullSupportEnabled": true, "formatter": { "enabled": true } } }"#,
+    );
+    let path = Utf8Path::new("file.svelte");
+    fs.insert(
+        path.into(),
+        br#"<script lang="ts">
+type Data = { data: number; items: number[] };
+const promise: Promise<Data> = Promise.resolve({ data: 1, items: [2] });
+</script>
+
+{#await promise then {data,items:[first]}:Data}
+    <span>{data}{first}</span>
+{:catch {message}}
+    <span>{message}{data}</span>
+{/await}
+{#await promise}
+    <span>loading</span>
+{:then   value}
+    <span>{value.data}</span>
+{/await}
+"#,
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", "--write", path.as_str()].as_slice()),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    let (fs, lint_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=correctness/noUndeclaredVariables",
+                path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(lint_result.is_err(), "run_cli returned {lint_result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "formats_await_bindings",
+        fs,
+        console,
+        result.followed_by(lint_result),
+    ));
+}
+
+#[test]
 fn formats_declaration_tags() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();

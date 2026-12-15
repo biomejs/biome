@@ -48,3 +48,7 @@ selectedcontent .icon {
 ::View-Transition-Group(page) {
 	z-index: 1;
 }
+
+DIV,
+MROW {
+}

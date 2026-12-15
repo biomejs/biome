@@ -1,0 +1,23 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/range/inside_list.md
+---
+
+# Input
+
+```md
+*   first __item__
+*   second __item__
+*   third __item__
+
+```
+
+
+# Formatted
+
+```md
+-   first **item**
+-   second **item**
+-   third **item**
+
+```

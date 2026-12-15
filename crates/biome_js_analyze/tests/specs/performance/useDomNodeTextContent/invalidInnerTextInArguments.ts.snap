@@ -1,0 +1,70 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidInnerTextInArguments.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+export function updateText(node: HTMLElement) {
+    console.log((node.innerText));
+    node.innerText = "Biome";
+}
+
+```
+
+# Diagnostics
+```
+invalidInnerTextInArguments.ts:3:23 lint/performance/useDomNodeTextContent  FIXABLE  ━━━━━━━━━━━━━━━
+
+  ! innerText is not recommended for reading DOM node text.
+  
+    1 │ /* should generate diagnostics */
+    2 │ export function updateText(node: HTMLElement) {
+  > 3 │     console.log((node.innerText));
+      │                       ^^^^^^^^^
+    4 │     node.innerText = "Biome";
+    5 │ }
+  
+  i innerText depends on rendered layout and CSS, so it can be slower and produce different results from the DOM tree's text content.
+  
+  i Use textContent when you want the node's text without rendered-text behavior.
+  
+  i Unsafe fix: Use textContent instead.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   export function updateText(node: HTMLElement) {
+    3   │ - ····console.log((node.innerText));
+      3 │ + ····console.log((node.textContent));
+    4 4 │       node.innerText = "Biome";
+    5 5 │   }
+  
+
+```
+
+```
+invalidInnerTextInArguments.ts:4:10 lint/performance/useDomNodeTextContent  FIXABLE  ━━━━━━━━━━━━━━━
+
+  ! innerText is not recommended for reading DOM node text.
+  
+    2 │ export function updateText(node: HTMLElement) {
+    3 │     console.log((node.innerText));
+  > 4 │     node.innerText = "Biome";
+      │          ^^^^^^^^^
+    5 │ }
+    6 │ 
+  
+  i innerText depends on rendered layout and CSS, so it can be slower and produce different results from the DOM tree's text content.
+  
+  i Use textContent when you want the node's text without rendered-text behavior.
+  
+  i Unsafe fix: Use textContent instead.
+  
+    2 2 │   export function updateText(node: HTMLElement) {
+    3 3 │       console.log((node.innerText));
+    4   │ - ····node.innerText·=·"Biome";
+      4 │ + ····node.textContent·=·"Biome";
+    5 5 │   }
+    6 6 │   
+  
+
+```

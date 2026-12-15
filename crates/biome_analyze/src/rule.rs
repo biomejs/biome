@@ -15,11 +15,77 @@ use biome_diagnostics::{
 };
 use biome_diagnostics::{Applicability, Severity};
 use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Language, TextRange, TextSize};
+use enumflags2::{BitFlags, bitflags};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Debug;
 use std::ops::Add;
 use std::str::FromStr;
+
+/// Selects the syntax trees a rule runs on when a host document embeds
+/// snippets.
+///
+/// Each snippet is a separate syntax tree, and each tree gets its own rule
+/// registry, built with a [`RuleExecutionContext`]. Without a scope, a rule
+/// that reports on the host document as a whole would report once per snippet.
+#[bitflags]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuleExecutionScope {
+    /// Runs on one syntax tree per host document. Use it for rules that report
+    /// on the document as a whole, such as a check of its file name.
+    HostDocument = 1 << 0,
+    /// Runs on every syntax tree: a standalone file, and each snippet of a host
+    /// document. A rule has this scope unless it overrides
+    /// [`Rule::execution_scope`].
+    Snippet = 1 << 1,
+}
+
+/// The scopes whose rules a registry registers for one syntax tree.
+///
+/// The caller passes the context with
+/// [`RuleRegistryBuilder::with_execution_context`](crate::RuleRegistryBuilder::with_execution_context).
+/// Across the trees it builds for one host document, the caller must include
+/// `HostDocument` in exactly one context, so that document-level rules report
+/// once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RuleExecutionContext {
+    /// The scopes whose rules are registered. A rule is registered when its
+    /// scope is in the set.
+    scopes: BitFlags<RuleExecutionScope>,
+}
+
+impl RuleExecutionContext {
+    /// Creates a context that registers the rules of every scope, for a syntax
+    /// tree that isn't a snippet of a host document.
+    pub fn new() -> Self {
+        Self::from_scopes(BitFlags::all())
+    }
+
+    /// Creates a context that registers only the rules of `scopes`.
+    pub fn from_scopes(scopes: impl Into<BitFlags<RuleExecutionScope>>) -> Self {
+        Self {
+            scopes: scopes.into(),
+        }
+    }
+
+    /// Creates a context that registers only `HostDocument` rules, for a syntax
+    /// tree built only to run them, such as an empty tree when the host document
+    /// has no snippet that can run them.
+    pub fn new_host_document() -> Self {
+        Self::from_scopes(RuleExecutionScope::HostDocument)
+    }
+
+    pub(crate) fn includes(self, scope: RuleExecutionScope) -> bool {
+        self.scopes.contains(scope)
+    }
+}
+
+impl Default for RuleExecutionContext {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -680,6 +746,8 @@ impl RuleSourceKind {
 pub enum RuleDomain {
     /// Astro framework rules
     Astro,
+    /// Rules for authoring Biome JS plugins
+    BiomePlugin,
     /// Convex backend rules
     Convex,
     /// Drizzle ORM rules
@@ -712,6 +780,8 @@ pub enum RuleDomain {
     Playwright,
     /// Rules that require type inference
     Types,
+    /// GitHub actions rules
+    Github,
 }
 
 impl Display for RuleDomain {
@@ -719,6 +789,7 @@ impl Display for RuleDomain {
         // use lower case naming, it needs to match the name of the configuration
         match self {
             Self::Astro => fmt.write_str("astro"),
+            Self::BiomePlugin => fmt.write_str("biomePlugin"),
             Self::Convex => fmt.write_str("convex"),
             Self::Drizzle => fmt.write_str("drizzle"),
             Self::React => fmt.write_str("react"),
@@ -735,6 +806,7 @@ impl Display for RuleDomain {
             Self::Turborepo => fmt.write_str("turborepo"),
             Self::Playwright => fmt.write_str("playwright"),
             Self::Types => fmt.write_str("types"),
+            Self::Github => fmt.write_str("github"),
         }
     }
 }
@@ -759,6 +831,7 @@ impl RuleDomain {
     pub const fn manifest_dependencies(self) -> &'static [&'static (&'static str, &'static str)] {
         match self {
             Self::Astro => &[&("astro", ">=1.0.0")],
+            Self::BiomePlugin => &[],
             Self::Convex => &[&("convex", ">=1.0.0")],
             Self::React => &[&("react", ">=16.0.0")],
             Self::ReactNative => &[&("react-native", ">=0.60.0")],
@@ -789,6 +862,7 @@ impl RuleDomain {
             Self::Playwright => &[&("@playwright/test", ">=1.0.0")],
             Self::Types => &[],
             Self::Drizzle => &[&("drizzle-orm", ">=0.9.0")],
+            Self::Github => &[],
         }
     }
 
@@ -796,6 +870,7 @@ impl RuleDomain {
     pub const fn globals(self) -> &'static [&'static str] {
         match self {
             Self::Astro => &[],
+            Self::BiomePlugin => &[],
             Self::Convex => &[],
             Self::React => &[],
             Self::ReactNative => &[],
@@ -835,12 +910,14 @@ impl RuleDomain {
             Self::Playwright => &["test", "expect"],
             Self::Types => &[],
             Self::Drizzle => &[],
+            Self::Github => &[],
         }
     }
 
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Astro => "astro",
+            Self::BiomePlugin => "biomePlugin",
             Self::Convex => "convex",
             Self::React => "react",
             Self::ReactNative => "reactNative",
@@ -857,6 +934,7 @@ impl RuleDomain {
             Self::Playwright => "playwright",
             Self::Types => "types",
             Self::Drizzle => "drizzle",
+            Self::Github => "github",
         }
     }
 
@@ -864,6 +942,9 @@ impl RuleDomain {
         match self {
             Self::Astro => {
                 "Use this domain inside Astro projects. This domain enables rules that are specific to Astro projects."
+            }
+            Self::BiomePlugin => {
+                "Use this domain when writing Biome JS plugins. This domain enables rules that help plugins use the plugin API efficiently. Biome doesn't enable this domain automatically, so enable it in your configuration."
             }
             Self::React => {
                 "Use this domain inside React projects. It enables a set of rules that can help catching bugs and enforce correct practices. This domain enables rules that might conflict with the Solid domain."
@@ -909,6 +990,7 @@ impl RuleDomain {
                 "This domain contains rules that perform project-level analysis. This includes our module graph for dependency resolution. When enabling rules that belong to this domain, Biome will scan the entire project, *and it will enable the inference engine to resolve and flat types*. The scanning phase will have a performance impact on the linting process. See the documentation on our [scanner](/internals/architecture/#scanner) to learn more about the scanner."
             }
             Self::Drizzle => "Use this domain with projects using Drizzle.",
+            Self::Github => "Use this domain with GitHub actions.",
         }
     }
 }
@@ -919,6 +1001,7 @@ impl FromStr for RuleDomain {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "astro" => Ok(Self::Astro),
+            "biomePlugin" => Ok(Self::BiomePlugin),
             "convex" => Ok(Self::Convex),
             "react" => Ok(Self::React),
             "reactNative" => Ok(Self::ReactNative),
@@ -935,6 +1018,7 @@ impl FromStr for RuleDomain {
             "playwright" => Ok(Self::Playwright),
             "types" => Ok(Self::Types),
             "drizzle" => Ok(Self::Drizzle),
+            "github" => Ok(Self::Github),
             _ => Err("Invalid rule domain"),
         }
     }
@@ -1388,6 +1472,13 @@ pub trait Rule: RuleMeta + Sized {
 
     fn phase() -> Phases {
         <<<Self as Rule>::Query as Queryable>::Services as Phase>::phase()
+    }
+
+    /// Returns the [`RuleExecutionScope`] of the rule: the syntax trees it runs
+    /// on when a host document embeds snippets. The default, `Snippet`, runs
+    /// it on every tree.
+    fn execution_scope() -> RuleExecutionScope {
+        RuleExecutionScope::Snippet
     }
 
     /// This function is called once for each node matching `Query` in the tree

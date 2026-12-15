@@ -93,66 +93,6 @@ pub(super) fn parse_class_expression(
     Present(parse_class(p, ClassKind::Expression, decorator_list))
 }
 
-// test js class_declaration
-// class foo {}
-// class foo extends bar {}
-// class foo extends foo.bar {}
-
-// test_err js class_decl_err
-// class {}
-// class extends bar {}
-// class foo { set {} }
-// class extends {}
-
-// test ts ts_abstract_classes
-// abstract class A {}
-// abstract class ConcreteMembers {
-//     name: string;
-//     constructor(name: string) { this.name = name; }
-//     display(): void { console.log(this.name); }
-//     public get my_name() { return this.name; }
-//     public set my_name(name) { this.name = name; }
-//     #private_method() { }
-// }
-// abstract class AbstractMembers {
-//     abstract name: string;
-//     abstract display();
-//     abstract get my_name();
-//     abstract set my_name(val);
-//     abstract set my_age(age,);
-// }
-
-// test_err ts typescript_abstract_classes_incomplete
-// abstract class {};
-
-// test_err ts typescript_abstract_classes_invalid_abstract_constructor
-// abstract class A { abstract constructor();};
-
-// test ts ts_decorate_computed_member
-// class Test {
-// @test
-// ['a']: string;
-// }
-
-// test ts ts_decorated_class_members
-// class Test {
-//   @test prop: string;
-//   @test method() {}
-//   @test get getter() {}
-//   @test set setter(a) {}
-// }
-
-// test_err ts ts_invalid_decorated_class_members
-// abstract class Test {
-//   @test constructor() {}
-//   @test declare prop;
-//   @test method();
-//   @test [index: string]: string;
-//   @test abstract method2();
-//   @test abstract get getter();
-//   @test abstract set setter(val);
-// }
-
 /// Parses a class declaration if it is valid and otherwise returns [Invalid].
 ///
 /// A class can be invalid if
@@ -169,8 +109,6 @@ pub(super) fn parse_class_declaration(
     let mut class = parse_class(p, ClassKind::Declaration, decorator_list);
 
     if !class.kind(p).is_bogus() && context.is_single_statement() {
-        // test_err js class_in_single_statement_context
-        // if (true) class A {}
         p.error(
             p.err_builder(
                 "Classes can only be declared at top level or inside a block",
@@ -184,11 +122,6 @@ pub(super) fn parse_class_declaration(
     Present(class)
 }
 
-// test js export_default_class_clause
-// export default class {}
-
-// test ts typescript_export_default_abstract_class_case
-// export default abstract class {}
 pub(super) fn parse_class_export_default_declaration(
     p: &mut JsParser,
     decorator_list: ParsedSyntax,
@@ -223,11 +156,6 @@ impl From<ClassKind> for JsSyntaxKind {
     }
 }
 
-// test js class_named_abstract_is_valid_in_js
-// class abstract {}
-
-// test ts ts_class_named_abstract_is_valid_in_ts
-// class abstract {}
 #[inline]
 fn parse_class(p: &mut JsParser, kind: ClassKind, decorator_list: ParsedSyntax) -> CompletedMarker {
     let decorator_list = decorator_list.or_else(|| empty_decorator_list(p));
@@ -240,9 +168,6 @@ fn parse_class(p: &mut JsParser, kind: ClassKind, decorator_list: ParsedSyntax) 
 
     let p = &mut *p.with_scoped_state(EnableStrictMode(StrictMode::Class(p.cur_range())));
 
-    // test_err ts class_decl_no_id
-    // class {}
-    // class implements B {}
     let id = match p.cur() {
         T![implements] if TypeScript.is_supported(p) => Absent,
         T![extends] => Absent,
@@ -254,10 +179,6 @@ fn parse_class(p: &mut JsParser, kind: ClassKind, decorator_list: ParsedSyntax) 
         Present(id) => {
             let text = p.text(id.range(p));
             if TypeScript.is_supported(p) && is_reserved_type_name(text) {
-                // test_err ts ts_class_name_reserved_as_type
-                // class undefined {}
-                // class string {}
-                // class any {}
                 let err = p
                     .err_builder(format!(
                             "`{text}` cannot be used as a class name because it is already reserved as a type"
@@ -278,11 +199,6 @@ fn parse_class(p: &mut JsParser, kind: ClassKind, decorator_list: ParsedSyntax) 
         }
     }
 
-    // test ts ts_class_type_parameters
-    // class BuildError<A, B, C> {}
-
-    // test_err ts ts_class_type_parameters_errors
-    // class BuildError<> {}
     TypeScript
         .parse_exclusive_syntax(
             p,
@@ -312,19 +228,6 @@ fn parse_class(p: &mut JsParser, kind: ClassKind, decorator_list: ParsedSyntax) 
     m.complete(p, kind.into())
 }
 
-// test_err js class_extends_err
-// class A extends bar extends foo {}
-// class B extends bar, foo {}
-// class C implements B {}
-//
-// test_err ts ts_class_heritage_clause_errors
-// class A {}
-// interface Int {}
-// class B implements Int extends A {}
-// class C implements Int implements Int {}
-// class D implements {}
-// class E extends {}
-// class F extends E, {}
 /// Eats a class's 'implements' and 'extends' clauses, attaching them to the current active node.
 /// Implements error recovery in case a class has multiple extends/implements clauses or if they appear
 /// out of order
@@ -396,11 +299,6 @@ fn eat_class_heritage_clause(p: &mut JsParser) {
     }
 }
 
-// test ts ts_extends_generic_type
-// type IHasVisualizationModel = string;
-// class D extends C<IHasVisualizationModel> {
-//     x = "string";
-// }
 fn parse_extends_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![extends]) {
         return Absent;
@@ -479,12 +377,6 @@ impl ParseNodeList for ClassMembersList {
     }
 
     fn recover(&mut self, p: &mut JsParser, parsed_element: ParsedSyntax) -> RecoveryResult {
-        // test_err js invalid_method_recover
-        // class {
-        //   [1 + 1] = () => {
-        //     let a=;
-        //   };
-        // };
         parsed_element.or_recover_with_token_set(
             p,
             &ParseRecoveryTokenSet::new(
@@ -512,25 +404,12 @@ impl ParseNodeList for ClassMembersList {
     }
 }
 
-// test js class_declare
-// class B { declare() {} }
-// class B { declare = foo }
-
-// test js static_method
-// class foo {
-//  static foo(bar) {}
-//  static *foo() {}
-//  static async foo() {}
-//  static async *foo() {}
-// }
 fn parse_class_member(p: &mut JsParser, inside_abstract_class: bool) -> ParsedSyntax {
     if is_at_metavariable(p) {
         return parse_metavariable(p);
     }
 
     let member_marker = p.start();
-    // test js class_empty_element
-    // class foo { ;;;;;;;;;; get foo() {};;;;}
     if p.eat(T![;]) {
         return Present(member_marker.complete(p, JS_EMPTY_CLASS_MEMBER));
     }
@@ -550,24 +429,16 @@ fn parse_class_member(p: &mut JsParser, inside_abstract_class: bool) -> ParsedSy
     match member {
         Present(mut member) => {
             let mut valid = true;
-            if !inside_abstract_class {
-                // test_err ts ts_concrete_class_with_abstract_members
-                // class A {
-                //    abstract my_age: number;
-                //    abstract name(): string;
-                //    abstract get age(): number;
-                //    abstract set age(v);
-                // }
-                if let Some(abstract_token_range) =
+            if !inside_abstract_class
+                && let Some(abstract_token_range) =
                     modifiers.get_first_range(ModifierKind::Abstract)
-                {
-                    let err = p.err_builder(
-                        "Only abstract classes can have abstract members",
-                        abstract_token_range,
-                    );
-                    p.error(err);
-                    valid = false;
-                }
+            {
+                let err = p.err_builder(
+                    "Only abstract classes can have abstract members",
+                    abstract_token_range,
+                );
+                p.error(err);
+                valid = false;
             }
 
             let modifiers_valid = modifiers.validate_and_complete(p, member.kind(p));
@@ -586,36 +457,11 @@ fn parse_class_member(p: &mut JsParser, inside_abstract_class: bool) -> ParsedSy
                     .contains(ModifierFlags::ALL_MODIFIERS_EXCEPT_DECORATOR)
             );
 
-            // test_err ts ts_broken_class_member_modifiers
-            // class C {
-            // 	@decorator
-            // 	}
-            // class CC {
-            // 	@
-            // 	}
-            // class @
-            // class C@
             modifiers.abandon(p);
             Absent
         }
     }
 }
-
-// test ts ts_index_signature_class_member
-// class A {
-//     [a: number]: string;
-// }
-// class B {
-//     [index: string]: { prop }
-// }
-
-// test ts ts_index_signature_class_member_can_be_static
-// class A {
-//     static [a: number]: string;
-// }
-// class B {
-//     static readonly [a: number]: string;
-// }
 
 fn parse_index_signature_class_member(p: &mut JsParser, member_marker: Marker) -> ParsedSyntax {
     TypeScript.parse_exclusive_syntax(
@@ -691,51 +537,6 @@ fn parse_class_member_impl(
         return parse_index_signature_class_member(p, member_marker);
     }
 
-    // test js getter_class_member
-    // class Getters {
-    //   get foo() {}
-    //   get static() {}
-    //   static get bar() {}
-    //   get "baz"() {}
-    //   get ["a" + "b"]() {}
-    //   get 5() {}
-    //   get #private() {}
-    // }
-    // class NotGetters {
-    //   get() {}
-    //   async get() {}
-    //   static get() {}
-    // }
-    //
-    // test_err js method_getter_err
-    // class foo {
-    //  get {}
-    // }
-    //
-
-    // test js setter_class_member
-    // class Setters {
-    //   set foo(a) {}
-    //   set bax(a,) {}
-    //   set static(a) {}
-    //   static set bar(a) {}
-    //   static set baz(a,) {}
-    //   set "baz"(a) {}
-    //   set ["a" + "b"](a) {}
-    //   set 5(a) {}
-    //   set 6(a,) {}
-    //   set #private(a) {}
-    // }
-    // class NotSetters {
-    //   set(a) {}
-    //   async set(a) {}
-    //   static set(a) {}
-    // }
-    //
-    // test_err js setter_class_member
-    // class Setters {
-    //   set foo() {}
-    // }
     if matches!(p.cur(), T![get] | T![set]) && is_at_class_member_name(p, 1) {
         let is_getter = p.at(T![get]);
         if is_getter {
@@ -748,17 +549,6 @@ fn parse_class_member_impl(
         parse_class_member_name(p, modifiers)
             .or_add_diagnostic(p, js_parse_error::expected_class_member_name);
 
-        // test_err ts ts_getter_setter_type_parameters
-        // class Test {
-        //  get a<A>(): A {}
-        //  set a<A>(value: A) {}
-        // }
-
-        // test_err ts ts_getter_setter_type_parameters_errors
-        // class Test {
-        //  get a<>(): A {}
-        //  set a<>(value: A) {}
-        // }
         if let Present(type_parameters) = parse_ts_type_parameters(p, TypeContext::default()) {
             p.error(ts_accessor_type_parameters_error(p, &type_parameters))
         }
@@ -775,19 +565,6 @@ fn parse_class_member_impl(
             p.with_state(EnterParameters(SignatureFlags::empty()), |p| {
                 let decorator_list = parse_parameter_decorators(p);
 
-                // test ts ts_decorator_on_class_setter { "parse_class_parameter_decorators": true }
-                // class A {
-                //     set val(@dec x) {}
-                //     set val(@dec.fn() x) {}
-                //     set val(@dec() x) {}
-                // }
-
-                // test_err ts ts_decorator_on_class_setter
-                // class A {
-                //     set val(@dec x) {}
-                //     set val(@dec.fn() x) {}
-                //     set val(@dec() x) {}
-                // }
                 parse_formal_parameter(
                     p,
                     decorator_list,
@@ -804,10 +581,6 @@ fn parse_class_member_impl(
 
             p.expect(T![')']);
 
-            // test_err ts ts_setter_return_type_annotation
-            // class Test {
-            //     set a(value: string): void {}
-            // }
             if let Present(return_type_annotation) =
                 parse_ts_return_type_annotation(p, TypeContext::default())
             {
@@ -829,20 +602,6 @@ fn parse_class_member_impl(
         .or_add_diagnostic(p, js_parse_error::expected_class_member_name);
 
     if is_at_method_class_member(p, 0) {
-        // test js class_static_constructor_method
-        // class B { static constructor() {} }
-
-        // test js constructor_class_member
-        // class Foo {
-        //   constructor(a) {
-        //     this.a = a;
-        //   }
-        // }
-        // class Bar {
-        //   "constructor"(b) {
-        //     this.b = b;
-        //   }
-        // }
         return if is_constructor {
             Present(parse_constructor_class_member_body(
                 p,
@@ -850,37 +609,6 @@ fn parse_class_member_impl(
                 modifiers,
             ))
         } else {
-            // test js method_class_member
-            // class Test {
-            //   method() {}
-            //   async asyncMethod() {}
-            //   async* asyncGeneratorMethod() {}
-            //   * generatorMethod() {}
-            //   "foo"() {}
-            //   ["foo" + "bar"]() {}
-            //   5() {}
-            //   #private() {}
-            // }
-            // class ContextualKeywords {
-            //    // Methods called static
-            //   static() {}
-            //   async static() {}
-            //   * static() {}
-            //   async* static() {}
-            //   declare() {}
-            //   get() {} // Method called get
-            //   set() {} // Method called set
-            // }
-            // class Static {
-            //   static method() {}
-            //   static async asyncMethod() {}
-            //   static async* asyncGeneratorMethod() {}
-            //   static * generatorMethod() {}
-            //   static static() {}
-            //   static async static() {}
-            //   static async* static() {}
-            //   static * static() {}
-            // }
             Present(parse_method_class_member_rest(
                 p,
                 member_marker,
@@ -892,27 +620,6 @@ fn parse_class_member_impl(
 
     match member_name {
         Some(_) => {
-            // test js property_class_member
-            // class foo {
-            //   property
-            //   declare;
-            //   initializedProperty = "a"
-            //   "a";
-            //   5
-            //   ["a" + "b"]
-            //   static staticProperty
-            //   static staticInitializedProperty = 1
-            //   #private
-            //   #privateInitialized = "a"
-            //   static #staticPrivate
-            //   static #staticPrivateInitializedProperty = 1
-            // }
-            //
-            // test_err js class_declare_member
-            // class B { declare foo }
-
-            // test ts ts_property_class_member_can_be_named_set_or_get
-            // class B { set: String; get: Number }
             let mut property = parse_property_class_member_body(p, member_marker, modifiers);
 
             if !property.kind(p).is_bogus() && is_constructor {
@@ -928,8 +635,6 @@ fn parse_class_member_impl(
             Present(property)
         }
         None => {
-            // test_err js block_stmt_in_class
-            // class S{{}}
             debug_assert_eq!(
                 p.source().position(),
                 start_token_pos,
@@ -946,14 +651,6 @@ fn is_at_static_initialization_block_class_member(p: &mut JsParser) -> bool {
     p.at(T![static]) && p.nth_at(1, T!['{'])
 }
 
-// test js static_initialization_block_member
-// class A {
-//   static a;
-//   static {
-//     this.a = "test";
-//   }
-// }
-//
 fn parse_static_initialization_block_class_member(
     p: &mut JsParser,
     member_marker: Marker,
@@ -962,10 +659,6 @@ fn parse_static_initialization_block_class_member(
     if modifiers.is_empty() {
         modifiers.abandon(p);
     } else {
-        // test_err ts ts_class_initializer_with_modifiers
-        // class A {
-        //   public static { }
-        // }
         p.error(p.err_builder(
             "Static class blocks cannot have any modifier.",
             modifiers.list_marker.range(p),
@@ -999,22 +692,6 @@ fn parse_property_class_member_body(
 ) -> CompletedMarker {
     let annotation = parse_ts_property_annotation(p, modifiers).ok();
 
-    // test js class_await_property_initializer
-    // // SCRIPT
-    // async function* test() {
-    //   class A {
-    //     prop = await;
-    //   }
-    // }
-
-    // test_err js class_yield_property_initializer
-    // // SCRIPT
-    // async function* test() {
-    //   class A {
-    //     prop = yield;
-    //   }
-    // }
-
     let initializer_syntax = p.with_state(EnterClassPropertyInitializer, |p| {
         parse_initializer_clause(p, ExpressionContext::default())
     });
@@ -1034,37 +711,17 @@ fn parse_property_class_member_body(
 
     if let Present(initializer) = &initializer_syntax {
         if modifiers.has(ModifierKind::Abstract) {
-            // test_err ts ts_abstract_property_cannot_have_initiliazers
-            // abstract class A {
-            //     abstract name: string = "";
-            // }
             p.error(p.err_builder(
                 "Property cannot have an initializer because it is marked abstract.",
                 initializer.range(p),
             ));
         } else if modifiers.has(ModifierKind::Declare) || p.state().in_ambient_context() {
-            // test ts ts_readonly_property_initializer_ambient_context
-            // declare class A { readonly prop = "test"; }
-            // class B { declare readonly prop = "test"; }
-            // declare class A { private readonly prop = "test"; }
-            // class B { declare private readonly prop = "test"; }
-            // declare class A { static readonly prop = "test"; }
-            // class B { declare static readonly prop = "test"; }
-
             if !modifiers.has(ModifierKind::Readonly) {
-                // test_err ts ts_property_initializer_ambient_context
-                // declare class A { prop = "test"; }
-                // class B { declare prop = "test"; }
-
                 p.error(p.err_builder(
                     "In ambient contexts, properties with initializers need to be readonly.",
                     initializer.range(p),
                 ));
             } else if let Some(annotation) = annotation {
-                // test_err ts ts_annotated_property_initializer_ambient_context
-                // declare class T { readonly b: string = "test"; }
-                // class T { declare readonly b: string = "test"; }
-
                 p.error(p.err_builder(
                     "In ambient contexts, properties cannot have both a type annotation and an initializer.",
                     initializer.range(p),
@@ -1090,19 +747,6 @@ fn expect_member_semi(p: &mut JsParser, member_marker: &Marker, name: &str) {
     }
 }
 
-// test_err js js_class_property_with_ts_annotation
-// class A {
-//  a: string;
-//  b?: string;
-//  c!: string
-// }
-//
-// test ts ts_class_property_annotation
-// class A {
-//   a: string;
-//   b?: string = "test";
-//   c!: string;
-// }
 fn parse_ts_property_annotation(
     p: &mut JsParser,
     modifiers: &ClassMemberModifiers,
@@ -1114,10 +758,6 @@ fn parse_ts_property_annotation(
     let m = p.start();
     let mut valid = true;
 
-    // test ts ts_abstract_property_can_be_optional
-    // abstract class A {
-    //      abstract name?: string;
-    // }
     let optional_range = match optional_member_token(p) {
         Ok(optional_range) => optional_range,
         Err(optional_range) => {
@@ -1135,21 +775,13 @@ fn parse_ts_property_annotation(
 
             p.error(error);
             valid = false;
-        }
-        // test_err ts ts_abstract_property_cannot_be_definite
-        // abstract class A {
-        //      abstract name!: string;
-        // }
-        else if modifiers.has(ModifierKind::Abstract) {
+        } else if modifiers.has(ModifierKind::Abstract) {
             p.error(p.err_builder(
                 "A definite assignment operator '!' cannot appear on an 'abstract' property.",
                 range,
             ));
             valid = false;
         } else if modifiers.has(ModifierKind::Declare) || p.state().in_ambient_context() {
-            // test_err ts ts_definite_assignment_in_ambient_context
-            // declare class A { prop!: string }
-            // class B { declare prop!: string }
             p.error(p.err_builder(
                 "Definite assignment operators '!' aren't allowed in ambient contexts.",
                 range,
@@ -1204,8 +836,6 @@ fn optional_member_token(p: &mut JsParser) -> Result<Option<TextRange>, TextRang
         let range = p.cur_range();
         p.bump(T![?]);
 
-        // test_err js optional_member
-        // class B { foo?; }
         if TypeScript.is_supported(p) {
             Ok(Some(range))
         } else {
@@ -1219,8 +849,6 @@ fn optional_member_token(p: &mut JsParser) -> Result<Option<TextRange>, TextRang
     }
 }
 
-// test_err js class_property_initializer
-// class B { lorem = ; }
 pub(crate) fn parse_initializer_clause(
     p: &mut JsParser,
     context: ExpressionContext,
@@ -1249,14 +877,6 @@ fn parse_method_class_member(
     parse_method_class_member_rest(p, m, modifiers, flags)
 }
 
-// test_err js class_member_method_parameters
-// class B { foo(a {} }
-
-// test ts ts_method_class_member
-// class Test {
-//   test<A, B extends A, R>(a: A, b: B): R {}
-// }
-
 /// Parses the body (everything after the identifier name) of a method class member
 /// that includes: parameters and its types, return type and method body
 fn parse_method_class_member_rest(
@@ -1265,8 +885,6 @@ fn parse_method_class_member_rest(
     modifiers: &ClassMemberModifiers,
     flags: SignatureFlags,
 ) -> CompletedMarker {
-    // test ts ts_optional_method_class_member
-    // class A { test?() {} }
     let optional = optional_member_token(p);
 
     TypeScript
@@ -1301,8 +919,6 @@ fn parse_method_class_member_rest(
 
     let is_async = flags.contains(SignatureFlags::ASYNC);
 
-    // test_err ts typescript_abstract_classes_invalid_abstract_async_member
-    // abstract class B { abstract async a(); }
     if modifiers.has(ModifierKind::Abstract) && is_async {
         let err = ts_parse_error::abstract_member_cannot_be_async(
             p,
@@ -1311,20 +927,11 @@ fn parse_method_class_member_rest(
         p.error(err);
         member.change_to_bogus(p);
     } else if flags.contains(SignatureFlags::GENERATOR) && member_kind.is_signature() {
-        // test_err ts ts_method_signature_generator
-        // declare class A { * method(); }
-        // abstract class B { abstract * method(); }
-        // class C {
-        //      * overload();
-        //      * overload() {}
-        // }
         p.error(p.err_builder(
             "A method signature cannot be declared as a generator.",
             member.range(p),
         ));
     } else if p.state().in_ambient_context() && is_async {
-        // test_err ts ts_ambient_async_method
-        // declare class A { async method(); }
         p.error(p.err_builder(
             "'async' modifier cannot be used in an ambient context.",
             member.range(p),
@@ -1437,102 +1044,30 @@ fn expect_method_body(
 ) -> MemberKind {
     let body = parse_function_body(p, method_kind.signature_flags());
 
-    // test ts typescript_members_can_have_no_body_in_ambient_context
-    // declare class Test {
-    //     constructor();
-    //     name();
-    //     get test(): string;
-    //     set test(v);
-    // }
-    // declare namespace n {
-    //      class Test {
-    //          constructor()
-    //          name()
-    //          get test(): string
-    //          set test(v)
-    //      }
-    // }
-
-    // test_err ts typescript_members_with_body_in_ambient_context_should_err
-    // declare class Test {
-    //     constructor() {}
-    //     name() {}
-    //     get test(): string { return ""; }
-    //     set test(v) {}
-    // }
-    // declare namespace n {
-    //      class Test {
-    //          constructor() {}
-    //          name() {}
-    //          get test(): string { return ""; }
-    //          set test(v) {}
-    //      }
-    // }
     if p.state().in_ambient_context() {
         match body {
             Present(body) => p.error(unexpected_body_inside_ambient_context(p, body.range(p))),
-            Absent => {
-                // test_err ts ts_ambient_context_semi
-                // declare class A { method() method2() method3() }
-                expect_member_semi(p, member_marker, "method declaration")
-            }
+            Absent => expect_member_semi(p, member_marker, "method declaration"),
         }
         MemberKind::Signature
-    }
-    // test_err ts typescript_abstract_class_member_should_not_have_body
-    // abstract class AbstractMembers {
-    //     abstract constructor() { }
-    //     abstract display(): void { }
-    //     abstract get my_name() { }
-    //     abstract set my_name(name) { }
-    //     abstract #private_name() { }
-    // }
-    else if modifiers.has(ModifierKind::Abstract) && !method_kind.is_constructor() {
+    } else if modifiers.has(ModifierKind::Abstract) && !method_kind.is_constructor() {
         match body {
             Present(body) => p.error(unexpected_abstract_member_with_body(p, body.range(p))),
-            Absent => {
-                // test_err ts ts_abstract_member_ansi
-                // abstract class A { abstract constructor() abstract method() abstract get getter() abstract set setter(value) abstract prop }
-                expect_member_semi(p, member_marker, "method declaration")
-            }
+            Absent => expect_member_semi(p, member_marker, "method declaration"),
         }
         MemberKind::Signature
-    }
-    // test ts ts_method_and_constructor_overload
-    // class Test {
-    //      constructor();
-    //      constructor(a: String) // ASI
-    //      constructor(a?: String) {}
-    //      async method(): Promise<String>;
-    //      method(a: String): Promise<String> // ASI
-    //      async method(a?: String): Promise<String> { return "test" }
-    // }
-    else if method_kind.is_body_optional()
+    } else if method_kind.is_body_optional()
         && TypeScript.is_supported(p)
         && body.is_absent()
         && optional_semi(p)
     {
         MemberKind::Signature
     } else {
-        // test_err ts ts_method_members_with_missing_body
-        // class Test {
-        //      constructor() method() get test()
-        //      set test(value)
-        // }
         body.or_add_diagnostic(p, js_parse_error::expected_class_method_body);
         MemberKind::Declaration
     }
 }
 
-// test_err js getter_class_no_body
-// class Getters {
-//   get foo()
-// }
-
-// test_err js setter_class_no_body
-// class Setters {
-//   set foo(a)
-// }
 fn expect_accessor_body(
     p: &mut JsParser,
     member_marker: &Marker,
@@ -1552,9 +1087,6 @@ fn parse_constructor_class_member_body(
         p.error(err);
     }
 
-    // test_err ts ts_constructor_type_parameters
-    // class A { constructor<A>(b) {} }
-    // class A { constructor<>(b) {} }
     if let Present(type_parameters) = parse_ts_type_parameters(p, TypeContext::default()) {
         p.error(ts_constructor_type_parameters_error(p, &type_parameters));
     }
@@ -1581,11 +1113,6 @@ fn parse_constructor_class_member_body(
 fn parse_constructor_parameter_list(p: &mut JsParser) -> ParsedSyntax {
     let m = p.start();
 
-    // test js super_expression_in_constructor_parameter_list
-    // class A extends B { constructor(c = super()) {} }
-    //
-    // test_err js super_expression_in_constructor_parameter_list
-    // class A extends B { constructor(super()) {} }
     let flags = SignatureFlags::CONSTRUCTOR;
 
     parse_parameters_list(
@@ -1597,56 +1124,13 @@ fn parse_constructor_parameter_list(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_CONSTRUCTOR_PARAMETERS))
 }
 
-// test_err js js_constructor_parameter_reserved_names
-// // SCRIPT
-// class A { constructor(readonly, private, protected, public) {} }
 fn parse_constructor_parameter(p: &mut JsParser, context: ExpressionContext) -> ParsedSyntax {
-    // test_err js class_constructor_parameter
-    // class B { constructor(protected b) {} }
-
-    // test ts ts_decorator_constructor { "parse_class_parameter_decorators": true }
-    // class C {
-    //     constructor(@foo readonly x: number) {}
-    // }
-    // class CC {
-    //     constructor(@foo @dec(arg) readonly x: number) {}
-    // }
-    // class CC {
-    //     constructor(@foo @dec.method(arg) readonly x: number) {}
-    // }
-    // class CCC {
-    //     constructor(@foo @dec.method(arg) private readonly x: number) {}
-    // }
-
-    // test_err ts ts_decorator_constructor
-    // class C {
-    //     constructor(@foo readonly x: number) {}
-    // }
-    // class CC {
-    //     constructor(@foo @dec(arg) readonly x: number) {}
-    // }
-    // class CC {
-    //     constructor(@foo @dec.method(arg) readonly x: number) {}
-    // }
-    // class CCC {
-    //     constructor(@foo @dec.method(arg) private readonly x: number) {}
-    // }
     let decorator_list = parse_parameter_decorators(p);
 
     if is_nth_at_modifier(p, 0, true) {
-        // test ts ts_property_parameter
-        // class A { constructor(private x, protected y, public z) {} }
-        // class B { constructor(readonly w, private readonly x, protected readonly y, public readonly z) {} }
-        // class C { constructor(private x: string, readonly y?, z = "default", ...rest) {} }
-        //
-        // test_err ts ts_property_parameter_pattern
-        // class A { constructor(private { x, y }, protected [a, b]) {} }
         let property_parameter = decorator_list
             .or_else(|| empty_decorator_list(p))
             .precede(p);
-
-        // test_err js class_constructor_parameter_readonly
-        // class B { constructor(readonly b) {} }
 
         let modifiers = parse_class_member_modifiers(p, true);
 
@@ -1676,8 +1160,6 @@ fn parse_constructor_parameter(p: &mut JsParser, context: ExpressionContext) -> 
             TypeContext::default(),
         )
         .map(|mut parameter| {
-            // test_err ts ts_constructor_this_parameter
-            // class C { constructor(this) {} }
             if parameter.kind(p) == TS_THIS_PARAMETER {
                 p.error(p.err_builder(
                     "A constructor cannot have a 'this' parameter.",
@@ -1752,27 +1234,10 @@ pub(crate) fn is_nth_at_modifier(p: &mut JsParser, n: usize, constructor_paramet
     followed_by_any_member || followed_by_class_member || followed_by_parameter
 }
 
-// test js static_generator_constructor_method
-// class A {
-// 	static async * constructor() {}
-// 	static * constructor() {}
-// }
 fn is_at_constructor(p: &JsParser, modifiers: &ClassMemberModifiers) -> bool {
     !modifiers.has(ModifierKind::Static)
         && (p.at(T![constructor]) || matches!(p.cur_text(), "\"constructor\"" | "'constructor'"))
 }
-
-// test js class_member_modifiers
-// class A { public() {} }
-// class A { static protected() {} }
-// class A { static }
-
-// test js class_member_modifiers_no_asi
-// class A {
-//   static
-//   foo() {}
-// }
-//
 
 /// Parses all possible modifiers regardless of what the current member is. It's up to the caller
 /// to create diagnostics for not allowed modifiers.
@@ -1798,11 +1263,6 @@ fn parse_class_member_modifiers(
     ClassMemberModifiers::new(modifiers, list, flags)
 }
 
-// test_err js class_declare_method
-// class B { declare fn() {} }
-//
-// test_err js class_member_modifier
-// class A { abstract foo; }
 fn parse_modifier(p: &mut JsParser, constructor_parameter: bool) -> Option<ClassMemberModifier> {
     // decorator modifiers can't be valid member names.
     let is_at_decorator_modifier = p.cur() == T![@] || p.nth_at(1, T![@]);
@@ -1831,50 +1291,6 @@ fn parse_modifier(p: &mut JsParser, constructor_parameter: bool) -> Option<Class
 
     match modifier_kind {
         ModifierKind::Decorator => {
-            // test ts decorator_class_member
-            // class Foo {
-            // // properties
-            // @dec foo = 2;
-            // @dec @(await dec) @dec() foo = 2;
-            // @dec public foo = 1;
-            // @dec @(await dec) @dec() public foo = 1;
-            // @dec static foo = 2;
-            // @dec @(await dec) @dec() static foo = 2;
-            // @dec accessor foo = 2;
-            // @dec @(await dec) @dec() accessor foo = 2;
-            // @dec readonly foo = 2;
-            // @dec @(await dec) @dec() readonly foo = 2;
-            // @dec override foo = 2;
-            // @dec @(await dec) @dec() override foo = 2;
-            // // methods
-            // @dec foo() {}
-            // @dec @(await dec) @dec() foo() {}
-            // @dec public foo() {}
-            // @dec @(await dec) @dec() public foo() {}
-            // @dec static foo() {}
-            // @dec @(await dec) @dec() static foo() {}
-            // @dec override foo() {}
-            // @dec @(await dec) @dec() override foo() {}
-            // // getters
-            // @dec get foo() {}
-            // @dec @(await dec) @dec() get foo() {}
-            // @dec public get foo() {}
-            // @dec @(await dec) @dec() public get foo() {}
-            // @dec static get foo() {}
-            // @dec @(await dec) @dec() static get foo() {}
-            // @dec override get foo() {}
-            // @dec @(await dec) @dec() override get foo() {}
-            // // setters
-            // @dec set foo(val) {}
-            // @dec @(await dec) @dec() set foo(val) {}
-            // @dec public set foo(val) {}
-            // @dec @(await dec) @dec() public set foo(val) {}
-            // @dec static set foo(val) {}
-            // @dec @(await dec) @dec() static set foo(val) {}
-            // @dec override set foo(val) {}
-            // @dec @(await dec) @dec() override set foo(val) {}
-            // }
-
             // SAFETY: Success is guaranteed since the parser is at the @ token.
             // The function takes care of handling any potential syntax errors.
             let decorator = parse_decorator(p).unwrap();
@@ -2182,84 +1598,6 @@ impl ClassMemberModifiers {
         valid
     }
 
-    // test js js_class_property_member_modifiers
-    // class Test {
-    //     static a = 1;
-    //     accessor b = 1;
-    //     static accessor c = 1;
-    // }
-    // class Foo {
-    //     accessor
-    //     foo
-    // }
-
-    // test ts ts_class_property_member_modifiers
-    // class Base {
-    //   base1;
-    // }
-    // abstract class Test extends Base {
-    //     declare a: string;
-    //     private declare c: string;
-    //     declare private d: string;
-    //     declare private readonly e: string;
-    //     private readonly declare f: string;
-    //     declare private static readonly g: string;
-    //     private static readonly declare h: string;
-    //     protected readonly abstract i: string;
-    //     protected abstract readonly j: string;
-    //     protected override readonly base1: string;
-    //     private static accessor k: string;
-    //     protected abstract accessor l: string;
-    // }
-
-    // test_err ts ts_class_modifier_precedence
-    // class Base { base1; base2; base3; base4;}
-    // abstract class Test extends Base {
-    //     // Accessibility
-    //     readonly private a: string;
-    //     override protected base1;
-    //     static private b: string;
-    //     abstract protected d: string;
-    //     // Static
-    //     readonly static c: string;
-    //     accessor static d: string;
-    //     override static base2: string;
-    //     // Accessor
-    //     readonly accessor e: string;
-    //     accessor override f: string;
-    //     // abstract
-    //     override abstract base3: string;
-    //     // override
-    //     readonly override base4: string;
-    // }
-
-    // test_err ts ts_class_invalid_modifier_combinations
-    // class Base { base1; base2; }
-    // abstract class Test extends Base {
-    //     override override base1;
-    //     declare declare a;
-    //     private protected public c;
-    //     private private d;
-    //     protected protected e;
-    //     public public f;
-    //     abstract abstract g;
-    //     static static h;
-    //     readonly readonly i;
-    //     override declare base2;
-    //     private abstract j;
-    //     abstract #j;
-    //     abstract static k;
-    //     abstract async l();
-    //     declare async m();
-    //     declare #l;
-    //     declare accessor p;
-    //     accessor accessor r;
-    // }
-
-    // test_err js class_invalid_modifiers
-    // class A { public foo() {} }
-    // class B { static static foo() {} }
-    // class C { accessor foo() {} }
     fn check_class_member_modifier(
         &self,
         p: &JsParser,
@@ -2267,10 +1605,6 @@ impl ClassMemberModifiers {
         preceding_modifiers: ModifierFlags,
         member_kind: JsSyntaxKind,
     ) -> Option<ParseDiagnostic> {
-        // test_err js index_signature_class_member_in_js
-        // class A {
-        //     [a: number]: string;
-        // }
         if TypeScript.is_unsupported(p) && modifier.kind.is_ts_modifier() {
             return Some(p.err_builder(
                 format!(
@@ -2280,17 +1614,6 @@ impl ClassMemberModifiers {
                 modifier.as_text_range(),
             ));
         }
-
-        // test_err ts ts_index_signature_class_member_cannot_have_visibility_modifiers
-        // class A {
-        //     public  [a: number]: string;
-        // }
-        // class B {
-        //     private  [a: number]: string;
-        // }
-        // class C {
-        //     protected  [a: number]: string;
-        // }
 
         if modifier.kind == ModifierKind::Decorator
             && !matches!(
@@ -2303,46 +1626,10 @@ impl ClassMemberModifiers {
                     | TS_INITIALIZED_PROPERTY_SIGNATURE_CLASS_MEMBER
             )
         {
-            // test ts decorator_class_member_in_ts
-            // abstract class Qux {
-            //   @dec declare static foo: string;
-            // }
-            // class Bar {
-            //    @dec readonly foo = '123';
-            // }
-
-            // test_err ts decorator_class_member
-            // class Foo {
-            //    @dec constructor() {}
-            //    @dec [index: string]: { props: string }
-            // }
-            // class Quiz {
-            //    @dec public constructor() {}
-            // }
-            // class Bar extends Foo {
-            //    @dec
-            //    constructor();
-            //    constructor(a: String)
-            //    constructor(a?: String) {}
-            // }
-            // declare class Baz {
-            //   @dec method();
-            //   @dec get foo();
-            //   @dec set foo(a);
-            // }
             return Some(decorators_not_allowed(p, modifier.as_text_range()));
         } else if member_kind == TS_INDEX_SIGNATURE_CLASS_MEMBER
             && !matches!(modifier.kind, ModifierKind::Static | ModifierKind::Readonly)
         {
-            // test_err ts ts_index_signature_class_member_cannot_be_abstract
-            // abstract class A {
-            //     abstract [a: number]: string;
-            // }
-
-            // test_err ts ts_index_signature_class_member_cannot_be_accessor
-            // abstract class A {
-            //     accessor [a: number]: string;
-            // }
             return Some(p.err_builder(
                 format!(
                     "'{}' modifier cannot appear on an index signature.",
@@ -2361,15 +1648,7 @@ impl ClassMemberModifiers {
                 p,
                 modifier.as_text_range(),
             ));
-        } else if
-        // test ts class_constructor_parameter_modifiers
-        // class Base { name!: string; other!: string }
-        // class Sub extends Base {
-        //  constructor(private priv: string, protected prot: string, public pub: string, override name: string, readonly read: string, protected override readonly other: string) {
-        //      super();
-        //  }
-        // }
-        member_kind == TS_PROPERTY_PARAMETER
+        } else if member_kind == TS_PROPERTY_PARAMETER
             && !matches!(
                 modifier.kind,
                 ModifierKind::Private
@@ -2388,21 +1667,6 @@ impl ClassMemberModifiers {
         match modifier.kind {
             ModifierKind::Decorator => {
                 if preceding_modifiers.intersects(ModifierFlags::ALL_MODIFIERS_EXCEPT_DECORATOR) {
-                    // test_err ts decorator_precede_class_member
-                    // class Bar {
-                    //   public @dec get foo() {}
-                    //   static @dec foo: string;
-                    //   readonly @dec test() {}
-                    //   private @dec test() {}
-                    //   protected @dec test() {}
-                    // }
-                    // class Qux extends Bar {
-                    //   public @dec get foo() {}
-                    //   static @dec foo: string;
-                    //   readonly @dec test() {}
-                    //   private @dec test() {}
-                    //   accessor @dec test() {}
-                    // }
                     return Some(decorator_must_precede_modifier(p, modifier.as_text_range()));
                 }
             }
@@ -2428,13 +1692,6 @@ impl ClassMemberModifiers {
                         | JS_BOGUS_MEMBER
                         | TS_PROPERTY_PARAMETER
                 ) {
-                    // test_err ts ts_readonly_modifier_non_class_or_indexer
-                    // class Test {
-                    //   readonly constructor() {}
-                    //   readonly method() {}
-                    //   readonly get test() { return "a"; }
-                    //   readonly set test(value: string) {}
-                    // }
                     return Some(p.err_builder(
                         "Readonly can only appear on a property declaration or index signature.",
                         modifier.as_text_range(),
@@ -2442,15 +1699,6 @@ impl ClassMemberModifiers {
                 }
             }
             ModifierKind::Declare => {
-                // test_err ts ts_class_declare_modifier_error
-                // class Test {
-                //     declare method(): string;
-                //     declare constructor(declare readonly prop) {}
-                //     declare get test() { return "a" }
-                //     declare set test(value: string) {}
-                //     declare [name: string]: string;
-                //     declare accessor foo: string;
-                // }
                 if preceding_modifiers.contains(ModifierFlags::DECLARE) {
                     return Some(modifier_already_seen(
                         p,
@@ -2480,8 +1728,6 @@ impl ClassMemberModifiers {
                         modifier.as_text_range(),
                     ));
                 } else if self.flags.contains(ModifierFlags::PRIVATE_NAME) {
-                    // test_err ts ts_declare_property_private_name
-                    // class A { declare #name(); };
                     return Some(p.err_builder(
                         "'declare' modifier cannot be used with a private identifier'.",
                         modifier.as_text_range(),
@@ -2512,17 +1758,12 @@ impl ClassMemberModifiers {
                         p.err_builder("'abstract' modifier can only appear on a class, method or property declaration.",modifier.as_text_range(), )
                     );
                 } else if self.flags.contains(ModifierFlags::STATIC) {
-                    // test_err ts typescript_abstract_classes_invalid_static_abstract_member
-                    // abstract class A { abstract static fn1(); }
-                    // abstract class B { static abstract fn1(); }
                     return Some(modifier_cannot_be_used_with_modifier(
                         p,
                         modifier.as_text_range(),
                         self.get_first_range_unchecked(ModifierKind::Static),
                     ));
                 } else if preceding_modifiers.contains(ModifierFlags::ACCESSOR) {
-                    // test_err ts typescript_abstract_classes_abstract_accessor_precedence
-                    // abstract class A { accessor abstract foo: number; }
                     return Some(modifier_must_precede_modifier(
                         p,
                         modifier.as_text_range(),
@@ -2535,8 +1776,6 @@ impl ClassMemberModifiers {
                         self.get_first_range_unchecked(ModifierKind::Override),
                     ));
                 } else if self.flags.contains(ModifierFlags::PRIVATE_NAME) {
-                    // test_err ts typescript_abstract_classes_invalid_abstract_private_member
-                    // abstract class A { abstract #name(); };
                     return Some(p.err_builder(
                         "'abstract' modifier cannot be used with a private identifier'.",
                         modifier.as_text_range(),
@@ -2597,8 +1836,6 @@ impl ClassMemberModifiers {
                         self.get_first_range_unchecked(ModifierKind::Abstract),
                     ));
                 } else if self.flags.contains(ModifierFlags::PRIVATE_NAME) {
-                    // test_err ts typescript_classes_invalid_accessibility_modifier_private_member
-                    // class A { private #name; protected #other; public #baz; };
                     return Some(p.err_builder(
                         "An accessibility modifier cannot be used with a private identifier.",
                         modifier.as_text_range(),
@@ -2612,20 +1849,12 @@ impl ClassMemberModifiers {
                         modifier.as_text_range(),
                         self.get_first_range_unchecked(ModifierKind::Static),
                     ));
-                // test_err js class_member_static_accessor_precedence
-                // class A {
-                //     accessor static foo = 1;
-                // }
                 } else if preceding_modifiers.contains(ModifierFlags::ACCESSOR) {
                     return Some(modifier_must_precede_modifier(
                         p,
                         modifier.as_text_range(),
                         self.get_first_range_unchecked(ModifierKind::Accessor),
                     ));
-                // test_err ts ts_index_signature_class_member_static_readonly_precedence
-                // class A {
-                //     readonly static [a: number]: string;
-                // }
                 } else if preceding_modifiers.contains(ModifierFlags::READONLY) {
                     return Some(modifier_must_precede_modifier(
                         p,
@@ -2647,12 +1876,7 @@ impl ClassMemberModifiers {
                         modifier.as_text_range(),
                         self.get_first_range_unchecked(ModifierKind::Accessor),
                     ));
-                }
-                // test_err ts ts_class_member_accessor_readonly_precedence
-                // class A {
-                //     readonly accessor foo: number = 1;
-                // }
-                else if preceding_modifiers.contains(ModifierFlags::READONLY) {
+                } else if preceding_modifiers.contains(ModifierFlags::READONLY) {
                     return Some(modifier_cannot_be_used_with_modifier(
                         p,
                         modifier.as_text_range(),
@@ -2695,67 +1919,6 @@ impl ClassMemberModifiers {
     }
 }
 
-// test ts decorator
-// // class expressions
-// let a = @decorator class {};
-// let b = @decorator @functionDecorator(1,2,3) class {};
-// let c = @first @second class Foo {}
-// // class declarations
-// @decorator class Foo {};
-// @decorator @functionDecorator(1,2,3) class Bar {};
-// @first @second class Baz {}
-// // abstract class declarations
-// @decorator abstract class Foo {};
-// @decorator @functionDecorator(1,2,3) abstract class Bar {};
-// @first @second abstract class Baz {}
-// // exported class declarations
-// export @decorator class Foo {};
-// export @decorator @functionDecorator(1,2,3) class Bar {};
-// export @first @second class Baz {}
-// @decorator
-// export class Foo { }
-// @first.field @second @(() => decorator)()
-// export class Bar {}
-// @before
-// export @after class Foo { }
-// @before.field @before @(() => decorator)()
-// export @after.field @after @(() => decorator)() class Bar {}
-
-// test ts decorator_class_not_top_level
-// if (a) {
-//   @dec class MyClass {}
-// }
-// function foo() {
-//   @dec class MyClass {}
-// }
-
-// test ts ts_decorator_call_expression_with_arrow
-// export class Foo {
-//  @Decorator((val) => val)
-//  badField!: number
-// }
-
-// test_err ts decorator
-// @'dsads' class MyClass {}
-// @1 class MyClass {}
-// @++1 class MyClass {}
-// @[] in 1 class MyClass {}
-// @[] class MyClass {}
-// @() => {} class MyClass {}
-// @1 == 2 ? true : false class MyClass {}
-// @await fn class MyClass {}
-// @function(){} class MyClass {}
-// @obj instanceof Object class MyClass {}
-// @1 === 2 class MyClass {}
-// @new Object() class MyClass {}
-// @{} class MyClass {}
-// @a++ class MyClass {}
-// @a,b class MyClass {}
-// @`${d}foo` class MyClass {}
-// @obj as MyType class MyClass {}
-// @<MyType>obj class MyClass {}
-// @obj satisfies MyType class MyClass {}
-// @obj! class MyClass {}
 pub(crate) fn parse_decorators(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![@]) {
         return Absent;

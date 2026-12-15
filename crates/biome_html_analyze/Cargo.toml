@@ -12,6 +12,9 @@ categories.workspace = true
 include              = ["!**/*_tests.*", "build.rs", "src/**/*"]
 publish              = false
 
+[features]
+schema = ["schemars"]
+
 [[bench]]
 harness = false
 name    = "html_analyzer"
@@ -62,17 +65,11 @@ insta             = { workspace = true, features = ["glob"] }
 salsa             = { workspace = true }
 tests_macros      = { path = "../tests_macros" }
 
-[build-dependencies]
-filetime = { workspace = true }
-
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]
 tikv-jemallocator = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 mimalloc = { workspace = true }
-
-[features]
-schema = ["schemars"]
 
 [lints]
 workspace = true

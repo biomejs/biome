@@ -18,19 +18,36 @@ pub struct JsModuleSccs {
 }
 
 impl JsModuleSccs {
+    /// Returns the component of `path`, or `None` when `path` is the only
+    /// module in its component.
+    pub fn cyclic_component(&self, path: &Utf8Path) -> Option<JsModuleScc<'_>> {
+        let &id = self.component_by_path.get(path)?;
+
+        (self.component_sizes[id as usize] > 1).then_some(JsModuleScc { sccs: self, id })
+    }
+
     /// Returns whether `from` and `to` belong to the same component containing
     /// more than one module.
     pub fn contains_cycle_between(&self, from: &Utf8Path, to: &Utf8Path) -> bool {
-        // are they in the same component?
-        let (Some(&from_component), Some(&to_component)) = (
-            self.component_by_path.get(from),
-            self.component_by_path.get(to),
-        ) else {
-            // if not, then there can't possibly be a cycle between the 2 paths.
-            return false;
-        };
+        self.cyclic_component(from)
+            .is_some_and(|component| component.contains(to))
+    }
+}
 
-        from_component == to_component && self.component_sizes[from_component as usize] > 1
+/// A component of [`JsModuleSccs`] that has more than one module.
+///
+/// Every import cycle through one of its modules stays inside the component.
+/// A search for such a cycle can skip the modules outside it.
+#[derive(Clone, Copy, Debug)]
+pub struct JsModuleScc<'a> {
+    sccs: &'a JsModuleSccs,
+    id: u32,
+}
+
+impl JsModuleScc<'_> {
+    /// Returns whether `path` belongs to this component.
+    pub fn contains(&self, path: &Utf8Path) -> bool {
+        self.sccs.component_by_path.get(path) == Some(&self.id)
     }
 }
 
@@ -247,6 +264,38 @@ mod tests {
                 .all(|&component| component == components[0])
         );
         assert_eq!(sizes[components[0] as usize], 4);
+    }
+
+    #[test]
+    fn cyclic_component_contains_only_its_members() {
+        let sccs = module_sccs(
+            &["/a.js", "/b.js", "/exit.js", "/entry.js", "/c.js", "/d.js"],
+            &[vec![1, 2], vec![0], vec![4], vec![0], vec![5], vec![4]],
+        );
+
+        let component = sccs
+            .cyclic_component(Utf8Path::new("/a.js"))
+            .expect("`/a.js` and `/b.js` import each other");
+
+        assert!(component.contains(Utf8Path::new("/a.js")));
+        assert!(component.contains(Utf8Path::new("/b.js")));
+        assert!(!component.contains(Utf8Path::new("/exit.js")));
+        assert!(!component.contains(Utf8Path::new("/entry.js")));
+        assert!(!component.contains(Utf8Path::new("/c.js")));
+        assert!(!component.contains(Utf8Path::new("/unknown.js")));
+    }
+
+    #[test]
+    fn cyclic_component_requires_another_member() {
+        let sccs = module_sccs(&["/a.js", "/b.js", "/self.js"], &[vec![1], vec![], vec![2]]);
+
+        assert!(sccs.cyclic_component(Utf8Path::new("/a.js")).is_none());
+        assert!(sccs.cyclic_component(Utf8Path::new("/b.js")).is_none());
+        assert!(sccs.cyclic_component(Utf8Path::new("/self.js")).is_none());
+        assert!(
+            sccs.cyclic_component(Utf8Path::new("/unknown.js"))
+                .is_none()
+        );
     }
 
     #[test]

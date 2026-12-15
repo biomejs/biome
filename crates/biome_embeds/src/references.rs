@@ -69,49 +69,6 @@ pub fn is_reference_used(db: &dyn LanguageDb, reference: InternedReference<'_>) 
             })
 }
 
-/// Svelte stores are a special case. The `$` prefix is used to "dereference" the store and get its value.
-///
-/// See also: https://svelte.dev/docs/svelte/stores
-#[salsa::tracked(returns(copy))]
-pub fn is_svelte_store_reference_used(
-    db: &dyn LanguageDb,
-    reference: InternedReference<'_>,
-) -> bool {
-    let parsed_source = reference.source(db);
-
-    embedded_references_from_source(db, parsed_source)
-        .iter()
-        .any(|refs| {
-            refs.iter().any(|value_reference| {
-                svelte_store_reference_name(value_reference.text.text()).is_some_and(
-                    |reference_store_name| reference_store_name == reference.name(db).text(),
-                )
-            })
-        })
-}
-
-pub(crate) fn svelte_store_reference_name(reference_name: &str) -> Option<&str> {
-    // These are special Svelte runes that are not valid store names, so we should ignore them.
-    const SVELTE_RUNES: [&str; 7] = [
-        "$bindable",
-        "$derived",
-        "$effect",
-        "$host",
-        "$inspect",
-        "$props",
-        "$state",
-    ];
-
-    if SVELTE_RUNES.contains(&reference_name) {
-        return None;
-    }
-    let store_name = reference_name.strip_prefix('$')?;
-    if store_name.is_empty() || store_name.starts_with('$') {
-        return None;
-    }
-    Some(store_name)
-}
-
 /// Vue custom directives are a special case. The template spells them in
 /// kebab-case (e.g. `v-highlight`), while the JS binding they refer to is
 /// spelled in camelCase (e.g. `vHighlight`).

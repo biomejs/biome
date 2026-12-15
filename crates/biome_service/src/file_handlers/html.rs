@@ -2,15 +2,15 @@ mod go_to;
 #[cfg(feature = "html_embeds")]
 mod parse_embedded_nodes;
 
-#[cfg(feature = "html_embeds")]
-use super::LintSnippetAnalyzer;
 use super::{
     AnalyzerCapabilities, AnalyzerVisitorBuilder, AnalyzerVisitorResult, Capabilities,
     CodeActionsParams, DebugCapabilities, DocumentFileSource, EditorCapabilities, EnabledForPath,
     ExtensionHandler, FixAllParams, FixedFileResult, FormatterCapabilities, LintParams,
     LintResults, ParseResult, ParsedOrigin, ParserCapabilities, ProcessFixAll, ProcessLint,
-    SearchCapabilities, UpdateSnippetsNodes,
+    SearchCapabilities, UpdateSnippetsNodes, UpdatedSnippets,
 };
+#[cfg(feature = "html_embeds")]
+use super::{LintSnippetAnalyzer, SnippetFixAllParams, SnippetFixer, fix_snippets_in_host};
 #[cfg(not(feature = "html_embeds"))]
 use super::{ParseEmbedResult, ParseEmbeddedParams};
 use crate::configuration::to_analyzer_rules_by_indices;
@@ -38,8 +38,8 @@ use crate::{
 use biome_analyze::SnippetAnalyzer;
 use biome_analyze::SuppressionComment;
 use biome_analyze::{
-    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerSuppression,
-    ControlFlow, EmbeddedSignalInspector, Never, Suppression,
+    ActionFilter, AnalysisFilter, AnalyzerConfiguration, AnalyzerOptions, AnalyzerSignal,
+    AnalyzerSuppression, ControlFlow, EmbeddedSignalInspector, Never, Suppression,
 };
 use biome_configuration::html::{
     HtmlAssistConfiguration, HtmlAssistEnabled, HtmlFormatterConfiguration, HtmlFormatterEnabled,
@@ -50,14 +50,14 @@ use biome_configuration::html::{
 use biome_css_parser::{CssParserOptions, parse_css};
 #[cfg(feature = "html_embeds")]
 use biome_css_syntax::CssLanguage;
-#[cfg(feature = "html_embeds")]
-use biome_formatter::rowan::FormatElement;
 use biome_formatter::rowan::Printed;
 #[cfg(feature = "html_embeds")]
 use biome_formatter::rowan::prelude::{
     Document, Interned, RowanSource, SimpleFormatContext, format_args, format_with, group, indent,
-    line_suffix_boundary, soft_line_break, token,
+    line_suffix_boundary, soft_line_break, text, token,
 };
+#[cfg(feature = "html_embeds")]
+use biome_formatter::rowan::{FormatElement, LineMode};
 use biome_formatter::{
     AttributePosition, BracketSameLine, IndentStyle, IndentWidth, LineEnding, LineWidth,
     TrailingNewline,
@@ -68,20 +68,21 @@ use biome_fs::BiomePath;
 #[cfg(feature = "html_embeds")]
 use biome_html_analyze::analyze_with_snippets;
 use biome_html_analyze::{HtmlAnalyzerServices, HtmlSuppression, analyze, analyze_snippet};
-use biome_html_factory::make::ident;
+use biome_html_factory::make::{html_string_literal, html_string_literal_single_quotes, ident};
 use biome_html_formatter::context::SelfCloseVoidElements;
 use biome_html_formatter::{
     HtmlFormatOptions,
     context::{IndentScriptAndStyle, WhitespaceSensitivity},
-    format_node,
+    format_node, format_node_with_verbatim_ranges,
 };
 use biome_html_parser::{HtmlParserOptions, parse_html_with_cache};
 use biome_html_syntax::element_ext::{AnyEmbeddedContent, AnyHtmlTagElement};
-use biome_html_syntax::{HtmlAttribute, HtmlLanguage, HtmlRoot, HtmlSyntaxNode};
-#[cfg(feature = "html_embeds")]
 use biome_html_syntax::{
-    HtmlElementList, HtmlSingleTextExpression, HtmlSyntaxKind, HtmlTextExpression,
+    HtmlAttribute, HtmlAttributeInitializerClause, HtmlLanguage, HtmlRoot, HtmlSyntaxNode,
+    HtmlSyntaxToken, VueVForValue,
 };
+#[cfg(feature = "html_embeds")]
+use biome_html_syntax::{HtmlSingleTextExpression, HtmlSyntaxKind, HtmlTextExpression};
 #[cfg(feature = "html_embeds")]
 use biome_js_analyze::JsSuppression;
 #[cfg(feature = "html_embeds")]
@@ -97,13 +98,14 @@ use biome_js_syntax::{
 use biome_json_syntax::JsonLanguage;
 use biome_languages::HtmlFileSource;
 #[cfg(feature = "html_embeds")]
+use biome_languages::html::HtmlVariant;
+#[cfg(feature = "html_embeds")]
 use biome_parser::AnyParse;
 use biome_parser::db::AnalyzedSource;
-use biome_rowan::{AstNode, BatchMutation, NodeCache, SendNode, TextRange, TextSize};
+use biome_rowan::{AstNode, BatchMutation, NodeCache, TextRange, TextSize};
 #[cfg(feature = "html_embeds")]
 use biome_rowan::{AstNodeList, TokenAtOffset};
 use camino::Utf8Path;
-#[cfg(feature = "html_embeds")]
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::fmt::Debug;
@@ -153,7 +155,12 @@ impl HtmlSuppressionService {
                 .descendants()
                 .filter_map(HtmlSingleTextExpression::cast)
             {
-                if expression.parent::<HtmlElementList>().is_none() {
+                if !expression.syntax().parent().is_some_and(|parent| {
+                    matches!(
+                        parent.kind(),
+                        HtmlSyntaxKind::HTML_ELEMENT_LIST | HtmlSyntaxKind::HTML_ROOT_ITEM_LIST
+                    )
+                }) {
                     continue;
                 }
                 let Some(token) = expression
@@ -216,7 +223,12 @@ impl HtmlSuppressionService {
         }
         let body = HtmlTextExpression::cast(token.parent()?)?;
         let expression = body.parent::<HtmlSingleTextExpression>()?;
-        expression.parent::<HtmlElementList>()?;
+        expression.syntax().parent().filter(|parent| {
+            matches!(
+                parent.kind(),
+                HtmlSyntaxKind::HTML_ELEMENT_LIST | HtmlSyntaxKind::HTML_ROOT_ITEM_LIST
+            )
+        })?;
         expression.l_curly_token().ok()?;
         expression.r_curly_token().ok()?;
         if eof.text() != token.text() {
@@ -486,6 +498,27 @@ impl ServiceLanguage for HtmlLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.html.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.html.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -560,7 +593,27 @@ impl ServiceLanguage for HtmlLanguage {
             options = options.with_vue().with_double_text_expression();
         }
 
-        overrides.apply_override_html_parser_options(path, &mut options);
+        overrides.apply_override_html_parser_options(path.as_path(), &mut options);
+
+        options
+    }
+
+    fn resolve_parse_options_by_indices(
+        overrides: &OverrideSettings,
+        language: &Self::ParserSettings,
+        override_indices: &[usize],
+        file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+        let html_file_source = file_source.to_html_file_source().unwrap_or_default();
+        let mut options = HtmlParserOptions::from(&html_file_source);
+        if language.interpolation.unwrap_or_default().into() && html_file_source.is_html() {
+            options = options.with_double_text_expression();
+        }
+        if language.vue.unwrap_or_default().into() && html_file_source.is_html() {
+            options = options.with_vue().with_double_text_expression();
+        }
+
+        overrides.apply_override_html_parser_options_by_indices(override_indices, &mut options);
 
         options
     }
@@ -603,7 +656,6 @@ fn resolved_html_analyzer_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -663,6 +715,9 @@ impl ExtensionHandler for HtmlFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -682,6 +737,10 @@ impl ExtensionHandler for HtmlFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: Some(update_snippets),
+                #[cfg(feature = "html_embeds")]
+                fix_all_snippets: Some(fix_all_snippets),
+                #[cfg(not(feature = "html_embeds"))]
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -770,13 +829,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -787,13 +845,12 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree, Vec::new())?;
@@ -806,25 +863,38 @@ fn format(
 
 #[cfg(feature = "html_embeds")]
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     embedded_nodes: Vec<super::ParsedSnippetOrigin>,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
     // The HTML formatter writes a placeholder for each snippet, and the closure
     // below replaces it with the formatted code. A snippet that can't be
     // formatted keeps the HTML formatter's output.
-    let snippets: FxHashMap<TextRange, super::ParsedSnippetOrigin> = embedded_nodes
-        .into_iter()
-        .map(|snippet| (snippet.content_range(), snippet))
-        .collect();
-    let mut formatted = format_node(options, &tree, snippets.keys().copied().collect())?;
+    let preserve_failed_snippets = document_file_source
+        .to_html_file_source()
+        .is_some_and(|source| source.is_astro());
+    let mut snippets = FxHashMap::default();
+    let mut verbatim_snippet_ranges = Vec::new();
+    for snippet in embedded_nodes {
+        let range = snippet.content_range();
+        if preserve_failed_snippets && snippet.parsed_origin().parse(&workspace_db).has_errors() {
+            verbatim_snippet_ranges.push(range);
+        } else {
+            snippets.insert(range, snippet);
+        }
+    }
+    let mut formatted = format_node_with_verbatim_ranges(
+        options,
+        &tree,
+        snippets.keys().copied().collect(),
+        verbatim_snippet_ranges,
+    )?;
     formatted.format_embedded(move |range| {
         let snippet = snippets.get(&range)?;
         let snippet_file_source = snippet.file_source(&workspace_db)?;
@@ -837,10 +907,16 @@ fn format_embedded(
         let document = match snippet_file_source {
             DocumentFileSource::Js(_) => {
                 let root = parse.tree::<AnyJsRoot>();
+                let is_comment_only = matches!(
+                    &root,
+                    AnyJsRoot::JsExpressionTemplateRoot(template) if template.expression().is_none()
+                );
                 match &root {
                     // The JavaScript formatter adds a space after a comment that is
-                    // the only content of an expression, such as `{/* note */}`.
-                    AnyJsRoot::JsExpressionTemplateRoot(root) if root.expression().is_none() => {
+                    // the only content of an expression, such as `{/* note */}`. A
+                    // line comment, as in Astro's `{// note⏎}`, still needs the line
+                    // break that ends it.
+                    _ if is_comment_only && !ends_with_line_comment(root.syntax()) => {
                         return None;
                     }
                     // A script in an attribute value holds the statements of a Vue
@@ -853,7 +929,6 @@ fn format_embedded(
                     _ => {}
                 }
                 let mut js_options = javascript::resolve_format_options(
-                    biome_path,
                     &snippet_file_source,
                     settings,
                     &workspace_db,
@@ -906,6 +981,18 @@ fn format_embedded(
                     Some(AttributeSnippet::Value) => {
                         format_attribute_value(&root, formatted.into_document())?
                     }
+                    // A line comment that the formatter prints last would comment
+                    // out the delimiter that the host writes after the snippet,
+                    // such as the `}` of a Svelte or Astro expression. A hard line
+                    // ends it first; unlike a line suffix boundary, it doesn't
+                    // make the groups before it break. The formatter already ends
+                    // a comment that is the only content of an expression with
+                    // one.
+                    _ if ends_with_line_comment(root.syntax()) && !is_comment_only => {
+                        let mut elements = formatted.into_document().into_elements();
+                        elements.push(FormatElement::Line(LineMode::Hard));
+                        Document::from(elements)
+                    }
                     _ => formatted.into_document(),
                 }
             }
@@ -917,20 +1004,26 @@ fn format_embedded(
                     .ok()?
                     .into_document()
             }
-            // The CSS formatter prints each declaration of a `style` attribute
-            // on its own line.
-            DocumentFileSource::Css(_) if attribute_snippet.is_some() => return None,
             DocumentFileSource::Css(_) => {
-                let css_options = css::resolve_format_options(
-                    biome_path,
-                    &snippet_file_source,
-                    settings,
-                    &workspace_db,
-                );
+                let mut css_options =
+                    css::resolve_format_options(&snippet_file_source, settings, &workspace_db);
+                if attribute_snippet.is_some() {
+                    css_options = css_options
+                        .with_quote_style(QuoteStyle::Single)
+                        .with_trailing_newline(TrailingNewline::from(false));
+                }
                 let node = parse.embedded_syntax::<CssLanguage>();
-                biome_css_formatter::format_node_with_offset(css_options, &node)
-                    .ok()?
-                    .into_document()
+                let formatted =
+                    biome_css_formatter::format_node_with_offset(css_options, &node).ok()?;
+                if attribute_snippet.is_some() {
+                    let printed = formatted.print().ok()?;
+                    if printed.as_code().contains(['\n', '\r']) {
+                        return None;
+                    }
+                    format_css_attribute_value(printed.as_code())?
+                } else {
+                    formatted.into_document()
+                }
             }
             _ => return None,
         };
@@ -945,6 +1038,22 @@ fn format_embedded(
         Ok(printed) => Ok(printed),
         Err(error) => Err(WorkspaceError::FormatError(error.into())),
     }
+}
+
+/// Returns whether a `//` comment follows the last token of the snippet
+/// `root`, which the formatter then prints last.
+#[cfg(feature = "html_embeds")]
+fn ends_with_line_comment(root: &biome_js_syntax::JsSyntaxNode) -> bool {
+    let Some(eof) = root.last_token() else {
+        return false;
+    };
+    let is_line_comment = |piece: biome_rowan::SyntaxTriviaPiece<JsLanguage>| {
+        piece.kind().is_single_line_comment() && piece.text().starts_with("//")
+    };
+    eof.leading_trivia().pieces().any(is_line_comment)
+        || eof
+            .prev_token()
+            .is_some_and(|token| token.trailing_trivia().pieces().any(is_line_comment))
 }
 
 /// An embedded snippet written inside the quotes of an attribute value. The
@@ -1065,9 +1174,27 @@ fn format_attribute_value(root: &AnyJsRoot, document: Document) -> Option<Docume
     Some(formatted.ok()?.into_document())
 }
 
+#[cfg(feature = "html_embeds")]
+fn format_css_attribute_value(code: &str) -> Option<Document> {
+    let code = if code.contains('"') {
+        Cow::Owned(code.replace('"', "&quot;"))
+    } else {
+        Cow::Borrowed(code)
+    };
+    biome_formatter::format!(
+        SimpleFormatContext::<RowanSource>::from_options(SimpleFormatOptions::default()),
+        [
+            token("\""),
+            text(code.as_ref(), None::<TextSize>),
+            token("\"")
+        ]
+    )
+    .ok()
+    .map(|formatted| formatted.into_document())
+}
+
 #[cfg(not(feature = "html_embeds"))]
 fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
@@ -1075,13 +1202,7 @@ fn format_embedded(
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
     let _ = embedded_nodes;
-    format(
-        biome_path,
-        document_file_source,
-        parse,
-        settings,
-        workspace_db,
-    )
+    format(document_file_source, parse, settings, workspace_db)
 }
 
 #[tracing::instrument(level = "debug", skip(params))]
@@ -1129,17 +1250,40 @@ pub(super) fn lint_with_inspector(
     let mut snippets = {
         let mut snippets: Vec<Box<dyn SnippetAnalyzer<Never, Output = LintResults> + '_>> =
             Vec::new();
-        for snippet in params
+        let parsed_snippets: Vec<_> = params
             .parsed_source
             .snippets(&params.workspace_db)
             .for_analysis(
                 &params.parsed_source,
                 params.language,
-                params.settings.as_ref(),
-                params.path,
+                params.analyze_embeds,
                 &params.workspace_db,
             )
-        {
+            .collect();
+        let host_document_js_snippet =
+            super::js_host_document_snippet_index(&parsed_snippets, &params.workspace_db);
+        if host_document_js_snippet.is_none() {
+            let host_source = match params
+                .language
+                .to_html_file_source()
+                .unwrap_or_default()
+                .variant()
+            {
+                HtmlVariant::Astro => biome_languages::JsFileSource::astro(),
+                HtmlVariant::Vue => biome_languages::JsFileSource::vue(),
+                HtmlVariant::Svelte => biome_languages::JsFileSource::svelte(),
+                HtmlVariant::Standard(_) | HtmlVariant::Angular => {
+                    biome_languages::JsFileSource::js_module()
+                }
+            };
+            snippets.push(Box::new(LintSnippetAnalyzer::new(
+                params.for_js_host_document(host_source),
+                TextSize::default(),
+                &biome_js_analyze::METADATA,
+                javascript::lint_with_inspector,
+            )));
+        }
+        for (index, snippet) in parsed_snippets.into_iter().enumerate() {
             let Some(language) = snippet.file_source(&params.workspace_db) else {
                 continue;
             };
@@ -1147,7 +1291,9 @@ pub(super) fn lint_with_inspector(
             let snippet_params = params.for_snippet(&snippet, language);
             let analyzer = if language.to_js_file_source().is_some() {
                 LintSnippetAnalyzer::new(
-                    snippet_params,
+                    snippet_params.with_rule_execution(super::js_rule_execution_context(
+                        host_document_js_snippet == Some(index),
+                    )),
                     offset,
                     &biome_js_analyze::METADATA,
                     javascript::lint_with_inspector,
@@ -1367,9 +1513,19 @@ pub(crate) fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+/// Fixes HTML. When `inspector` is set, the HTML is embedded in another file,
+/// whose ignore comments can also apply to the findings.
+///
+/// With `inspector`, the fixes of at most one rule are applied. The caller
+/// writes them back into the file, reads the file again, and calls this
+/// function until it applies no fix.
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    mut inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+    let mut tree_is_edited = false;
 
     let analyzer_options = resolve_analyzer_options(
         params.biome_path,
@@ -1409,6 +1565,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
 
     if matches!(params.fix_file_mode, FixFileMode::ApplySuppressions) {
         loop {
+            // A fix moves the code, so the ignore comments of the containing
+            // file no longer line up with it.
+            if inspector.is_some() && process_fix_all.has_fixes() {
+                return Ok(Some(
+                    process_fix_all.finish(tree.syntax().as_send().unwrap()),
+                ));
+            }
             let mut pending_actions = Vec::new();
             let html_services = HtmlAnalyzerServices {
                 module_db: {
@@ -1425,7 +1588,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 document: params.parsed_source.document(),
                 ..HtmlAnalyzerServices::default()
             }
-            .with_language_db(params.workspace_db.rc_language_db());
+            .with_language_db(params.workspace_db.rc_language_db())
+            .with_tree_edited(tree_is_edited);
             #[cfg(feature = "html_embeds")]
             let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1435,13 +1599,14 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                 &params.parsed_source,
                 &params.workspace_db,
             );
-            let (_, _) = analyze(
+            let (_, _) = analyze_for_fix(
                 &tree,
                 filter,
                 &analyzer_options,
                 source_type,
                 html_services,
-                Some(Box::new(suppression)),
+                suppression,
+                inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
                 |signal| {
                     if params.collect_final_diagnostics {
                         process_fix_all.collect_signal(signal, &mut pending_actions)
@@ -1464,6 +1629,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
                     process_fix_all.finish(tree.syntax().as_send().unwrap()),
                 ));
             }
+            tree_is_edited = true;
         }
     }
 
@@ -1476,6 +1642,13 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     };
 
     loop {
+        // A fix moves the code, so the ignore comments of the containing file
+        // no longer line up with it.
+        if inspector.is_some() && process_fix_all.has_fixes() {
+            return Ok(Some(
+                process_fix_all.finish(tree.syntax().as_send().unwrap()),
+            ));
+        }
         let mut pending_actions = Vec::new();
         let html_services = HtmlAnalyzerServices {
             module_db: {
@@ -1492,7 +1665,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
 
@@ -1502,13 +1676,14 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             &params.parsed_source,
             &params.workspace_db,
         );
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             fixable_filter,
             &analyzer_options,
             source_type,
             html_services,
-            Some(Box::new(suppression)),
+            suppression,
+            inspector.as_mut().map(EmbeddedSignalInspector::reborrow),
             |signal| process_fix_all.collect_signal_fixes_only(signal, &mut pending_actions),
         );
 
@@ -1523,6 +1698,7 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
         if result.is_none() {
             break;
         }
+        tree_is_edited = true;
     }
 
     // Phase 2: all rules for final diagnostics
@@ -1542,7 +1718,8 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             document: params.parsed_source.document(),
             ..HtmlAnalyzerServices::default()
         }
-        .with_language_db(params.workspace_db.rc_language_db());
+        .with_language_db(params.workspace_db.rc_language_db())
+        .with_tree_edited(tree_is_edited);
         #[cfg(feature = "html_embeds")]
         let html_services = html_services.with_embedded_data(params.embedded_data.clone());
         let suppression = HtmlSuppressionService::new(
@@ -1551,13 +1728,14 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
             &params.parsed_source,
             &params.workspace_db,
         );
-        let (_, _) = analyze(
+        let (_, _) = analyze_for_fix(
             &tree,
             filter,
             &analyzer_options,
             source_type,
             html_services,
-            Some(Box::new(suppression)),
+            suppression,
+            inspector,
             |signal| process_fix_all.collect_diagnostic_only(signal),
         );
     }
@@ -1567,58 +1745,306 @@ pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, W
     ))
 }
 
+/// Analyzes `root` to fix it. When `inspector` is set, `root` is embedded in
+/// another file, whose ignore comments can also apply to the findings.
+#[expect(clippy::too_many_arguments)]
+fn analyze_for_fix<'a, F, B>(
+    root: &HtmlRoot,
+    filter: AnalysisFilter,
+    options: &'a AnalyzerOptions,
+    source_type: HtmlFileSource,
+    html_services: HtmlAnalyzerServices,
+    suppression: HtmlSuppressionService,
+    inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+    emit_signal: F,
+) -> (Option<B>, Vec<biome_diagnostics::Error>)
+where
+    F: FnMut(&dyn AnalyzerSignal<HtmlLanguage>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    match inspector {
+        Some(inspector) => analyze_snippet(
+            root,
+            filter,
+            options,
+            source_type,
+            html_services,
+            Some(Box::new(suppression)),
+            inspector,
+            emit_signal,
+        ),
+        None => analyze(
+            root,
+            filter,
+            options,
+            source_type,
+            html_services,
+            Some(Box::new(suppression)),
+            emit_signal,
+        ),
+    }
+}
+
+/// Fixes the snippets of an HTML document. The ignore comments of the
+/// document apply to the findings of the snippets.
+#[cfg(feature = "html_embeds")]
+pub(crate) fn fix_all_snippets(
+    params: FixAllParams,
+    snippets: Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    fix_snippets_in_host(
+        snippets,
+        |language| {
+            if language.to_js_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_js_analyze::METADATA,
+                    javascript::fix_all,
+                ))
+            } else if language.to_css_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_css_analyze::METADATA,
+                    css::fix_all,
+                ))
+            } else if language.to_json_file_source().is_some() {
+                Some(SnippetFixer::new(
+                    &biome_json_analyze::METADATA,
+                    json::fix_all,
+                ))
+            } else {
+                None
+            }
+        },
+        |fixers| {
+            let tree: HtmlRoot = params.parsed_source.tree(&params.workspace_db);
+            let analyzer_options = resolve_analyzer_options(
+                params.biome_path,
+                params.working_directory,
+                &params.document_file_source,
+                params.suppression_reason.as_deref(),
+                params.settings,
+                &params.workspace_db,
+            );
+            let source_type = params
+                .document_file_source
+                .to_html_file_source()
+                .unwrap_or_default();
+            let suppression = HtmlSuppressionService::new(
+                &tree,
+                source_type,
+                &params.parsed_source,
+                &params.workspace_db,
+            );
+            // No rule of the document is enabled: the analyzer reads the
+            // ignore comments of the document and runs the fixers.
+            let filter = AnalysisFilter {
+                categories: params.rule_categories,
+                enabled_rules: Some(&[]),
+                disabled_rules: &[],
+                range: None,
+            };
+            let (_, _) = analyze_with_snippets(
+                &tree,
+                filter,
+                &analyzer_options,
+                source_type,
+                HtmlAnalyzerServices::default(),
+                Some(Box::new(suppression)),
+                fixers,
+                |_| ControlFlow::<Never>::Continue(()),
+            );
+        },
+    )
+}
+
+/// Writes the fixed code of snippets back into the HTML document.
+///
+/// A snippet is written back into the token that holds its code: the content
+/// of an element, a text expression, or a quoted attribute value. Other
+/// snippets, such as the names of a Svelte `{@debug}` tag or a Vue `v-bind()`
+/// inside a `<style>`, keep their code.
 #[instrument(level = "debug", skip_all)]
 pub(crate) fn update_snippets(
     root: super::ParsedOrigin,
     workspace_db: WorkspaceDb,
-    mut new_snippets: Vec<UpdateSnippetsNodes>,
-) -> Result<SendNode, WorkspaceError> {
+    new_snippets: Vec<UpdateSnippetsNodes>,
+) -> Result<UpdatedSnippets, WorkspaceError> {
     let tree: HtmlRoot = root.tree(&workspace_db);
     let mut mutation = BatchMutation::new(tree.syntax().clone());
-    let iterator = tree
-        .syntax()
-        .descendants()
-        .filter_map(AnyEmbeddedContent::cast);
+    let mut written = vec![false; new_snippets.len()];
+    let mut snippet_at: FxHashMap<_, _> = new_snippets
+        .iter()
+        .enumerate()
+        .map(|(index, snippet)| (snippet.range, index))
+        .collect();
 
-    for element in iterator {
-        let Some(snippet_index) = new_snippets
-            .iter()
-            .position(|snippet| snippet.range == element.range())
-        else {
+    for node in tree.syntax().descendants() {
+        // Nodes that share a range, such as a list and its only item, are
+        // all tried until one of them holds the code.
+        let Some(&index) = snippet_at.get(&node.text_trimmed_range()) else {
             continue;
         };
-        let snippet = new_snippets.swap_remove(snippet_index);
-
-        if let Some(value_token) = element.value_token() {
-            let new_token_text = if snippet.needs_reindent {
-                // The formatted code doesn't carry the host's nesting
-                // indentation. Re-apply it to every line so the embed
-                // lines up with its surroundings.
-                let old_text = value_token.text_trimmed();
-                let leading_trivia = read_leading_trivia(old_text);
-                let trailing_trivia = read_trailing_trivia(old_text);
-                let indent_prefix = content_indent_prefix(&leading_trivia);
-                let mut reconstructed = String::new();
-                reconstructed.push_str(&leading_trivia);
-                push_reindented_code(
-                    &mut reconstructed,
-                    snippet.new_code.trim(),
-                    indent_prefix,
-                    &snippet.verbatim_ranges,
-                );
-                reconstructed.push_str(&trailing_trivia);
-                reconstructed
-            } else {
-                snippet.new_code
-            };
-
-            mutation.replace_token(value_token, ident(&new_token_text));
+        if let Some((token, new_token)) = snippet_replacement(&node, &new_snippets[index]) {
+            mutation.replace_token(token, new_token);
+            written[index] = true;
+            snippet_at.remove(&node.text_trimmed_range());
         }
     }
 
     let root = mutation.commit();
 
-    Ok(root.as_send().unwrap())
+    Ok(UpdatedSnippets {
+        root: root.as_send().unwrap(),
+        written,
+    })
+}
+
+/// Returns the token of `node` that holds the code of `snippet`, and the token
+/// that replaces it, or `None` when `node` holds no code that can be replaced.
+fn snippet_replacement(
+    node: &HtmlSyntaxNode,
+    snippet: &UpdateSnippetsNodes,
+) -> Option<(HtmlSyntaxToken, HtmlSyntaxToken)> {
+    if let Some(element) = AnyEmbeddedContent::cast_ref(node) {
+        let value_token = element.value_token()?;
+        // The expressions of a `v-for` sit between the quotes of the
+        // directive value, so code that contains the quote would end the
+        // value early. The code isn't formatted, because formatting it on
+        // its own can turn its quotes into the quote of the value.
+        if let Some(quote) = node
+            .ancestors()
+            .find_map(VueVForValue::cast)
+            .and_then(|value| value.l_quote().ok())
+        {
+            if snippet.fixed_code.contains(quote.text_trimmed())
+                || forms_character_reference(value_token.text_trimmed(), &snippet.fixed_code)
+            {
+                return None;
+            }
+            return Some((value_token, ident(&snippet.fixed_code)));
+        }
+        let new_token_text = if snippet.needs_reindent {
+            // The formatted code doesn't carry the host's nesting
+            // indentation. Re-apply it to every line so the embed
+            // lines up with its surroundings.
+            let old_text = value_token.text_trimmed();
+            let leading_trivia = read_leading_trivia(old_text);
+            let trailing_trivia = read_trailing_trivia(old_text);
+            let indent_prefix = content_indent_prefix(&leading_trivia);
+            let mut reconstructed = String::new();
+            reconstructed.push_str(&leading_trivia);
+            push_reindented_code(
+                &mut reconstructed,
+                snippet.new_code.trim(),
+                indent_prefix,
+                &snippet.verbatim_ranges,
+            );
+            reconstructed.push_str(&trailing_trivia);
+            reconstructed
+        } else {
+            snippet.new_code.clone()
+        };
+        return Some((value_token, ident(&new_token_text)));
+    }
+
+    let value = if let Some(initializer) = HtmlAttributeInitializerClause::cast_ref(node) {
+        initializer.value().ok()?
+    } else {
+        HtmlAttribute::cast_ref(node)?.initializer()?.value().ok()?
+    };
+    let value_token = value.as_html_string()?.value_token().ok()?;
+    let new_token = quoted_attribute_value(&value_token, &snippet.fixed_code)?;
+    Some((value_token, new_token))
+}
+
+/// Returns a string token that holds `code` between the quotes of
+/// `value_token`, or `None` when the value can't hold `code` unchanged:
+///
+/// - the value is unquoted, or `code` contains its quote, which would end the
+///   value early;
+/// - `code` forms a character reference, see [forms_character_reference];
+/// - `code` loses the last `;` of the value, see [contains_semicolon]. Vue
+///   runs a handler that contains a `;` as statements and wraps any other
+///   handler in parentheses, so `if (ok) {}`, fixed from `if (ok);`, wouldn't
+///   compile.
+///
+/// The code isn't formatted: the formatter formats attribute values together
+/// with the rest of the document.
+fn quoted_attribute_value(value_token: &HtmlSyntaxToken, code: &str) -> Option<HtmlSyntaxToken> {
+    let text = value_token.text_trimmed();
+    let quote = text.chars().next()?;
+    if !matches!(quote, '"' | '\'') || code.contains(quote) {
+        return None;
+    }
+    let source = text.strip_prefix(quote)?.strip_suffix(quote)?;
+    if (contains_semicolon(source) && !contains_semicolon(code))
+        || forms_character_reference(source, code)
+    {
+        return None;
+    }
+    Some(if quote == '"' {
+        html_string_literal(code)
+    } else {
+        html_string_literal_single_quotes(code)
+    })
+}
+
+/// Returns whether `text`, the code of an attribute value, contains a `;`
+/// that isn't the end of a character reference such as `&amp;`. HTML decodes
+/// the reference, so its `;` isn't part of the code.
+fn contains_semicolon(text: &str) -> bool {
+    text.match_indices(';').any(|(index, _)| {
+        let before = &text[..index];
+        let name_start = before.trim_end_matches(|char: char| char.is_ascii_alphanumeric());
+        name_start.len() == before.len()
+            || !(name_start.ends_with('&') || name_start.ends_with("&#"))
+    })
+}
+
+/// Returns whether `code` contains a character reference that `source`, the
+/// code an attribute value holds, doesn't, such as the `&quot;` that merging
+/// `"&quo" + "t;"` forms.
+///
+/// HTML decodes character references in attribute values, and so does Vue
+/// before it parses a directive, so the value would no longer read as `code`.
+/// Any `&` followed by a name or a `#` counts as a reference, whether or not
+/// the name is one that HTML defines.
+fn forms_character_reference(source: &str, code: &str) -> bool {
+    let mut source_references = character_references(source);
+    character_references(code).into_iter().any(|reference| {
+        match source_references
+            .iter()
+            .position(|candidate| *candidate == reference)
+        {
+            Some(index) => {
+                source_references.swap_remove(index);
+                false
+            }
+            None => true,
+        }
+    })
+}
+
+/// Returns the text of each character reference in `text`: an `&`, an
+/// optional `#`, a run of ASCII letters and digits, and the `;` after it if
+/// there is one.
+fn character_references(text: &str) -> Vec<&str> {
+    text.match_indices('&')
+        .filter_map(|(start, _)| {
+            let rest = &text[start + 1..];
+            let name = rest.strip_prefix('#').unwrap_or(rest);
+            let name_len = name
+                .find(|char: char| !char.is_ascii_alphanumeric())
+                .unwrap_or(name.len());
+            if name_len == 0 {
+                return None;
+            }
+            let mut end = start + 1 + (rest.len() - name.len()) + name_len;
+            if text[end..].starts_with(';') {
+                end += 1;
+            }
+            Some(&text[start..end])
+        })
+        .collect()
 }
 
 /// Extracts all leading whitespace (spaces, tabs, newlines, carriage returns) from a string.

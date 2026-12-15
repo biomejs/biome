@@ -50,12 +50,14 @@ use crate::workspace::{
     GoToDefinitionResult, PatternId, PullActionsResult, PullDiagnosticsAndActionsResult,
     RenameResult, SearchQuery,
 };
+#[cfg(feature = "lang_js")]
+use biome_analyze::RuleExecutionScope;
 use biome_analyze::options::JsxRuntime;
 use biome_analyze::{
     ActionFilter, AnalyzerAction, AnalyzerDiagnostic, AnalyzerOptions, AnalyzerPluginVec,
     AnalyzerSignal, ControlFlow, EmbeddedSignalInspector, FixKind, GroupCategory, Never,
     PLUGIN_GROUP, Queryable, RegistryVisitor, Rule, RuleCategories, RuleCategory, RuleError,
-    RuleFilter, RuleGroup, SnippetAnalyzer,
+    RuleExecutionContext, RuleFilter, RuleGroup, SnippetAnalyzer,
 };
 use biome_configuration::Rules;
 use biome_configuration::analyzer::assist::Actions;
@@ -86,7 +88,8 @@ use biome_json_analyze::METADATA as json_metadata;
 use biome_json_syntax::JsonLanguage;
 #[cfg(feature = "lang_js")]
 use biome_languages::javascript::{
-    JsEmbeddingKind, JsFileSource, Language, LanguageVariant, SvelteFileKind,
+    JsEmbeddingKind, JsFileSource, Language, LanguageVariant, MdxEmbeddingKind,
+    SvelteEmbeddingKind, SvelteFileKind,
 };
 use biome_languages::{DocumentFileSource, LanguageDb};
 #[cfg(feature = "module_graph")]
@@ -147,6 +150,8 @@ pub struct FixAllParams<'a> {
     pub(crate) plugins: AnalyzerPluginVec,
     pub(crate) working_directory: Option<&'a Utf8Path>,
     pub(crate) collect_final_diagnostics: bool,
+    /// Counts the errors and the skipped fixes of the code without fixing it.
+    pub(crate) withhold_fixes: bool,
 }
 
 /// A small wrapper for the parsed file.
@@ -174,6 +179,56 @@ pub(crate) enum ParsedSnippetOrigin {
         content: EmbedContent,
         file_source: DocumentFileSource,
     },
+}
+
+#[cfg(feature = "lang_js")]
+fn is_js_program(source: JsFileSource) -> bool {
+    match source.as_embedding_kind() {
+        JsEmbeddingKind::Astro { frontmatter, .. } => *frontmatter,
+        JsEmbeddingKind::Vue { is_source, .. } => *is_source,
+        JsEmbeddingKind::Svelte { embedding_kind, .. } => {
+            matches!(embedding_kind, SvelteEmbeddingKind::Source)
+        }
+        JsEmbeddingKind::Mdx { kind } => matches!(kind, MdxEmbeddingKind::Esm),
+        JsEmbeddingKind::None => true,
+    }
+}
+
+#[cfg(feature = "lang_js")]
+pub(crate) fn js_host_document_snippet_index(
+    snippets: &[ParsedSnippetOrigin],
+    db: &WorkspaceDb,
+) -> Option<usize> {
+    let mut first_js = None;
+    for (index, snippet) in snippets.iter().enumerate() {
+        let Some(source) = snippet
+            .file_source(db)
+            .and_then(|source| source.to_js_file_source())
+        else {
+            continue;
+        };
+        first_js.get_or_insert(index);
+        if is_js_program(source) {
+            return Some(index);
+        }
+    }
+    first_js
+}
+
+/// Returns the context for the registry of an embedded JavaScript snippet: it
+/// registers `Snippet` rules, plus `HostDocument` rules when `host_document`
+/// is `true`. Pass `true` only for the snippet that
+/// [`js_host_document_snippet_index`] selects, so that the file's
+/// document-level rules report once.
+#[cfg(feature = "lang_js")]
+pub(crate) fn js_rule_execution_context(host_document: bool) -> RuleExecutionContext {
+    if host_document {
+        RuleExecutionContext::from_scopes(
+            RuleExecutionScope::Snippet | RuleExecutionScope::HostDocument,
+        )
+    } else {
+        RuleExecutionContext::from_scopes(RuleExecutionScope::Snippet)
+    }
 }
 
 impl ParsedSnippetOrigin {
@@ -384,49 +439,86 @@ impl<'a> SnippetsIterator<'a> {
         Self::Workspace(snippets.into_iter())
     }
 
-    /// Excludes host-owned template comments from guest analysis, and every
-    /// snippet of a Markdown file whose `markdown.analyzeEmbeds` is disabled. The unfiltered iterator remains available for formatting and
-    /// host suppression extraction.
+    /// Excludes host-owned template comments, such as Astro template comments
+    /// and comment-only MDX expressions, and MDX JavaScript that spans lines
+    /// inside a block quote from guest analysis. When `analyze_embeds` is
+    /// `false`, it also excludes every snippet except the JavaScript of MDX
+    /// constructs. The unfiltered iterator remains available for formatting
+    /// and host suppression extraction.
+    ///
+    /// The JavaScript of MDX constructs is analyzed regardless of
+    /// `analyze_embeds`, because MDX compiles it into the document's module.
+    /// Its mistakes break the document, unlike the examples in code blocks.
     pub(crate) fn for_analysis(
         self,
         host: &'a ParsedOrigin,
         source: DocumentFileSource,
-        settings: &Settings,
-        path: &Utf8Path,
+        analyze_embeds: bool,
         db: &'a WorkspaceDb,
     ) -> impl Iterator<Item = ParsedSnippetOrigin> + 'a {
-        let _ = (settings, path);
-        #[cfg(feature = "md_embeds")]
-        let skips_markdown_snippets = source.to_markdown_file_source().is_some()
-            && !md::analyze_embeds_enabled(settings, path);
         self.filter(move |snippet| {
-            let _ = (host, source, snippet, db);
-            #[cfg(feature = "md_embeds")]
-            if skips_markdown_snippets {
+            let _ = (host, source);
+            if !analyze_embeds && !is_mdx_snippet(snippet, db) {
                 return false;
             }
             #[cfg(feature = "html_embeds")]
             if html::is_astro_template_comment(host, source, snippet, db) {
                 return false;
             }
+            #[cfg(feature = "lang_mdx")]
+            if md::is_mdx_comment_snippet(snippet, db)
+                || md::is_quoted_multiline_mdx_snippet(host, snippet, db)
+            {
+                return false;
+            }
             true
         })
     }
 
+    /// Excludes every snippet except the JavaScript of MDX constructs when
+    /// `format_embeds` is `false`, so the formatter keeps those snippets as
+    /// written.
+    ///
+    /// The JavaScript of MDX constructs is formatted regardless of
+    /// `format_embeds`, because MDX compiles it into the document's module.
+    pub(crate) fn for_formatting(
+        self,
+        format_embeds: bool,
+        db: &'a WorkspaceDb,
+    ) -> impl Iterator<Item = ParsedSnippetOrigin> + 'a {
+        self.filter(move |snippet| format_embeds || is_mdx_snippet(snippet, db))
+    }
+
     /// Excludes the snippets whose syntax errors don't stop formatting the
     /// containing file: the formatter of a Markdown file keeps such snippets as
-    /// written.
+    /// written. The JavaScript of an MDX construct is part of the document's
+    /// syntax, so its syntax errors stop formatting like the document's own.
     pub(crate) fn blocking_formatting(
         self,
         source: DocumentFileSource,
+        db: &'a WorkspaceDb,
     ) -> impl Iterator<Item = ParsedSnippetOrigin> + 'a {
-        let _ = source;
+        let _ = (source, db);
         #[cfg(feature = "lang_md")]
         let blocks = source.to_markdown_file_source().is_none();
         #[cfg(not(feature = "lang_md"))]
         let blocks = true;
-        self.filter(move |_| blocks)
+        self.filter(move |snippet| blocks || is_mdx_snippet(snippet, db))
     }
+}
+
+/// Returns whether `snippet` holds the JavaScript of an MDX construct.
+#[cfg(feature = "lang_mdx")]
+pub(crate) fn is_mdx_snippet(snippet: &ParsedSnippetOrigin, db: &WorkspaceDb) -> bool {
+    snippet
+        .file_source(db)
+        .and_then(|source| source.to_js_file_source())
+        .is_some_and(|source| source.as_embedding_kind().is_mdx())
+}
+
+#[cfg(not(feature = "lang_mdx"))]
+pub(crate) fn is_mdx_snippet(_snippet: &ParsedSnippetOrigin, _db: &WorkspaceDb) -> bool {
+    false
 }
 
 impl Iterator for SnippetsIterator<'_> {
@@ -476,6 +568,9 @@ pub(crate) struct ParseEmbeddedParams<'a, 'settings> {
     pub(crate) file_source: &'a DocumentFileSource,
     pub(crate) settings: &'a SettingsWithEditor<'settings>,
     pub(crate) node_cache: &'a mut NodeCache,
+    /// Whether the formatter, lint rules, or assist actions process the
+    /// snippets of the file. When `false`, a handler can skip parsing them.
+    pub(crate) process_embeds: bool,
 }
 
 pub(crate) type Parse =
@@ -493,7 +588,6 @@ pub struct ParserCapabilities {
 type DebugSyntaxTree = fn(&BiomePath, AnalyzedSource, WorkspaceDb) -> GetSyntaxTreeResult;
 type DebugControlFlow = fn(AnalyzedSource, TextSize, WorkspaceDb) -> String;
 type DebugFormatterIR = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -529,6 +623,11 @@ pub(crate) struct LintParams<'a> {
     pub(crate) only: &'a [AnalyzerSelector],
     pub(crate) skip: &'a [AnalyzerSelector],
     pub(crate) categories: RuleCategories,
+    /// The execution scopes of the rules that run on `parsed_source`. A
+    /// standalone file runs every scope. When a host document lints its
+    /// embedded sources, each source gets the scopes that apply to it, so
+    /// document-level rules run once per document.
+    pub(crate) rule_execution: RuleExecutionContext,
     pub(crate) workspace_db: WorkspaceDb,
     #[cfg(feature = "html_embeds")]
     pub(crate) embedded_data: Option<Arc<EmbeddedData>>,
@@ -544,6 +643,9 @@ pub(crate) struct LintParams<'a> {
     pub(crate) diagnostic_level: Severity,
     /// When true, promote assist diagnostics (`assist/*`) to error severity.
     pub(crate) enforce_assist: bool,
+    /// Whether the analysis runs on the snippets of `parsed_source`. The
+    /// JavaScript of MDX constructs is analyzed either way.
+    pub(crate) analyze_embeds: bool,
 }
 
 impl<'a> LintParams<'a> {
@@ -561,6 +663,7 @@ impl<'a> LintParams<'a> {
             only: self.only,
             skip: self.skip,
             categories: self.categories,
+            rule_execution: self.rule_execution,
             workspace_db: self.workspace_db.clone(),
             #[cfg(feature = "html_embeds")]
             embedded_data: self.embedded_data.clone(),
@@ -575,7 +678,52 @@ impl<'a> LintParams<'a> {
             max_diagnostics: self.max_diagnostics,
             diagnostic_level: self.diagnostic_level,
             enforce_assist: self.enforce_assist,
+            analyze_embeds: self.analyze_embeds,
         }
+    }
+
+    #[cfg(feature = "lang_js")]
+    pub(crate) fn for_js_host_document(&self, source: JsFileSource) -> Self {
+        let parse = parse("", source, JsParserOptions::default());
+        let parsed_source = ParsedOrigin::interned(
+            AnyParse::from(
+                parse
+                    .syntax()
+                    .as_send()
+                    .expect("the empty JavaScript module is sendable"),
+            ),
+            None,
+        );
+        Self {
+            parsed_source,
+            settings: self.settings,
+            language: DocumentFileSource::Js(source),
+            path: self.path,
+            only: self.only,
+            skip: self.skip,
+            categories: self.categories,
+            rule_execution: RuleExecutionContext::new_host_document(),
+            workspace_db: self.workspace_db.clone(),
+            #[cfg(feature = "html_embeds")]
+            embedded_data: self.embedded_data.clone(),
+            #[cfg(feature = "module_graph")]
+            module_db: self.module_db.clone(),
+            project_layout: self.project_layout.clone(),
+            suppression_reason: self.suppression_reason.clone(),
+            enabled_selectors: self.enabled_selectors,
+            plugins: self.plugins.clone(),
+            pull_code_actions: self.pull_code_actions,
+            working_directory: self.working_directory,
+            max_diagnostics: self.max_diagnostics,
+            diagnostic_level: self.diagnostic_level,
+            enforce_assist: self.enforce_assist,
+            analyze_embeds: self.analyze_embeds,
+        }
+    }
+
+    pub(crate) fn with_rule_execution(mut self, rule_execution: RuleExecutionContext) -> Self {
+        self.rule_execution = rule_execution;
+        self
     }
 }
 
@@ -663,6 +811,139 @@ impl SnippetAnalyzer<Never> for LintSnippetAnalyzer<'_> {
     }
 
     fn into_output(self: Box<Self>) -> Self::Output {
+        self.result
+    }
+}
+
+/// A snippet that [FixAllSnippets] fixes, and where its code is in the file that
+/// contains it.
+pub(crate) struct SnippetFixAllParams<'a> {
+    pub(crate) params: FixAllParams<'a>,
+    /// Fixes the snippet on its own, without the ignore comments of the file.
+    pub(crate) fix_all: FixAll,
+    pub(crate) content_offset: TextSize,
+    pub(crate) content_len: TextSize,
+}
+
+/// A fixer of the snippets of one language that applies the ignore comments
+/// of the containing file to its findings.
+pub(crate) struct SnippetFixer {
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAll,
+}
+
+impl SnippetFixer {
+    /// `metadata` is the registry of the rules that `fix_all` runs.
+    pub(crate) fn new(metadata: &'static biome_analyze::MetadataRegistry, fix_all: FixAll) -> Self {
+        Self { metadata, fix_all }
+    }
+}
+
+/// The analyzers that [fix_snippets_in_host] hands to the analyzer of the
+/// containing file.
+pub(crate) type SnippetFixAnalyzers<'a> = [Box<
+    dyn SnippetAnalyzer<Never, Output = Result<Option<FixedFileResult>, WorkspaceError>> + 'a,
+>];
+
+/// Fixes `snippets`, the snippets of a file, and returns the result of each
+/// one in the order given.
+///
+/// `fixer_of` returns the fixer of a language. A snippet whose language has
+/// none is fixed on its own, without the ignore comments of the file.
+/// `analyze` runs the analyzer of the file with the analyzers it receives,
+/// which is what applies the ignore comments of the file to them. It isn't
+/// called when no snippet has a fixer.
+pub(crate) fn fix_snippets_in_host<'a>(
+    snippets: Vec<SnippetFixAllParams<'a>>,
+    fixer_of: impl Fn(&DocumentFileSource) -> Option<SnippetFixer>,
+    analyze: impl FnOnce(&mut SnippetFixAnalyzers<'a>),
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>> {
+    // Each snippet has a slot, in the order given. A slot stays empty until
+    // its fixer has run.
+    let mut results = Vec::with_capacity(snippets.len());
+    let mut fixers: Vec<Box<dyn SnippetAnalyzer<Never, Output = _> + 'a>> = Vec::new();
+    for snippet in snippets {
+        match fixer_of(&snippet.params.document_file_source) {
+            Some(fixer) => {
+                results.push(None);
+                fixers.push(Box::new(FixAllSnippetAnalyzer::new(
+                    snippet,
+                    fixer.metadata,
+                    fixer.fix_all,
+                )));
+            }
+            None => results.push(Some((snippet.fix_all)(snippet.params, None))),
+        }
+    }
+
+    if !fixers.is_empty() {
+        analyze(&mut fixers);
+    }
+
+    let mut fixed = fixers.into_iter().map(|fixer| fixer.into_output());
+    results
+        .into_iter()
+        .map(|result| result.or_else(|| fixed.next()).unwrap_or(Ok(None)))
+        .collect()
+}
+
+/// Runs a guest-language fixer and retains its result for the containing file.
+pub(crate) struct FixAllSnippetAnalyzer<'a> {
+    /// `None` once the snippet has been fixed.
+    params: Option<FixAllParams<'a>>,
+    offset: TextSize,
+    len: TextSize,
+    metadata: &'static biome_analyze::MetadataRegistry,
+    fix_all: FixAll,
+    result: Result<Option<FixedFileResult>, WorkspaceError>,
+}
+
+impl<'a> FixAllSnippetAnalyzer<'a> {
+    pub(crate) fn new(
+        snippet: SnippetFixAllParams<'a>,
+        metadata: &'static biome_analyze::MetadataRegistry,
+        fix_all: FixAll,
+    ) -> Self {
+        Self {
+            params: Some(snippet.params),
+            offset: snippet.content_offset,
+            len: snippet.content_len,
+            metadata,
+            fix_all,
+            result: Ok(None),
+        }
+    }
+}
+
+impl SnippetAnalyzer<Never> for FixAllSnippetAnalyzer<'_> {
+    type Output = Result<Option<FixedFileResult>, WorkspaceError>;
+
+    fn diagnostics_offset(&self) -> TextSize {
+        self.offset
+    }
+
+    fn metadata(&self) -> &'static biome_analyze::MetadataRegistry {
+        self.metadata
+    }
+
+    fn run(&mut self, inspector: EmbeddedSignalInspector<'_, '_>) -> ControlFlow<Never> {
+        if let Some(params) = self.params.take() {
+            // A fixer that gets an inspector applies the fixes of one rule at
+            // a time, which is only needed when a comment of the file can
+            // ignore a finding of the snippet.
+            let inspector = inspector
+                .covers(TextRange::up_to(self.len))
+                .then_some(inspector);
+            self.result = (self.fix_all)(params, inspector);
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn into_output(mut self: Box<Self>) -> Self::Output {
+        // The analysis of the file can stop before it runs its snippets.
+        if let Some(params) = self.params.take() {
+            return (self.fix_all)(params, None);
+        }
         self.result
     }
 }
@@ -831,6 +1112,7 @@ impl<'a> ProcessLint<'a> {
 /// Use this type to process fix all actions
 pub(crate) struct ProcessFixAll<'a> {
     fix_file_mode: &'a FixFileMode,
+    withhold_fixes: bool,
     errors: usize,
     rules: Option<Cow<'a, Rules>>,
     skipped_suggested_fixes: u32,
@@ -842,12 +1124,18 @@ impl<'a> ProcessFixAll<'a> {
     pub(crate) fn new(params: &'a FixAllParams, syntax_len: u32) -> Self {
         Self {
             fix_file_mode: &params.fix_file_mode,
+            withhold_fixes: params.withhold_fixes,
             errors: 0,
             rules: params.settings.linter_rules(),
             skipped_suggested_fixes: 0,
             actions: Vec::new(),
             growth_guard: GrowthGuard::new(syntax_len),
         }
+    }
+
+    /// Returns whether a fix has been applied.
+    pub(crate) fn has_fixes(&self) -> bool {
+        !self.actions.is_empty()
     }
 
     /// Collects all applicable actions from the signal instead of
@@ -873,7 +1161,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         // Take only the first suppression action per signal
                         // (inline), not the top-level one as well.
                         break;
@@ -883,7 +1173,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -892,7 +1182,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         self.errors = self.errors.saturating_sub(1);
                         pending.push(action);
                     }
@@ -918,7 +1209,9 @@ impl<'a> ProcessFixAll<'a> {
             match self.fix_file_mode {
                 FixFileMode::ApplySuppressions => {
                     if action.is_suppression() {
-                        pending.push(action);
+                        if !self.withhold_fixes {
+                            pending.push(action);
+                        }
                         break;
                     }
                 }
@@ -926,7 +1219,7 @@ impl<'a> ProcessFixAll<'a> {
                     if action.applicability == Applicability::MaybeIncorrect {
                         self.skipped_suggested_fixes += 1;
                     }
-                    if action.applicability == Applicability::Always {
+                    if action.applicability == Applicability::Always && !self.withhold_fixes {
                         pending.push(action);
                     }
                 }
@@ -934,7 +1227,8 @@ impl<'a> ProcessFixAll<'a> {
                     if matches!(
                         action.applicability,
                         Applicability::Always | Applicability::MaybeIncorrect
-                    ) {
+                    ) && !self.withhold_fixes
+                    {
                         pending.push(action);
                     }
                 }
@@ -1163,6 +1457,10 @@ pub(crate) struct CodeActionsParams<'a> {
 pub(crate) struct UpdateSnippetsNodes {
     pub(crate) range: TextRange,
     pub(crate) new_code: String,
+    /// The fixed code before formatting. A host that formats this kind of
+    /// snippet together with the rest of the document, such as an HTML
+    /// attribute value, writes this back instead of `new_code`.
+    pub(crate) fixed_code: String,
     /// When `true`, `new_code` needs to be re-indented to match the
     /// host's nesting level. When `false`, `new_code` already has the
     /// right shape and can be spliced back as-is.
@@ -1176,7 +1474,12 @@ pub(crate) struct UpdateSnippetsNodes {
 
 type Lint = fn(LintParams) -> LintResults;
 type CodeActions = fn(CodeActionsParams) -> PullActionsResult;
-type FixAll = fn(FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError>;
+/// Applies the fixes of a file. When the file is a snippet embedded in another
+/// file, the inspector applies the ignore comments of that file to the findings.
+type FixAll = for<'guest, 'registry> fn(
+    FixAllParams<'_>,
+    Option<EmbeddedSignalInspector<'guest, 'registry>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError>;
 type Rename = fn(
     &BiomePath,
     AnalyzedSource,
@@ -1184,8 +1487,27 @@ type Rename = fn(
     String,
     WorkspaceDb,
 ) -> Result<RenameResult, WorkspaceError>;
-type UpdateSnippets =
-    fn(ParsedOrigin, WorkspaceDb, Vec<UpdateSnippetsNodes>) -> Result<SendNode, WorkspaceError>;
+/// The host tree after [UpdateSnippets] wrote the snippets back into it.
+pub(crate) struct UpdatedSnippets {
+    pub(crate) root: SendNode,
+    /// Whether each snippet, in the order given, was written back. A host
+    /// leaves out a snippet that it can't write back without changing the
+    /// meaning of the document, and the caller doesn't count its fixes.
+    pub(crate) written: Vec<bool>,
+}
+
+type UpdateSnippets = fn(
+    ParsedOrigin,
+    WorkspaceDb,
+    Vec<UpdateSnippetsNodes>,
+) -> Result<UpdatedSnippets, WorkspaceError>;
+/// Fixes the snippets of a file, given the parameters of the file and of each
+/// snippet. The ignore comments of the file apply to the findings of the
+/// snippets. Returns the result of each snippet, in the order given.
+type FixAllSnippets = fn(
+    FixAllParams,
+    Vec<SnippetFixAllParams>,
+) -> Vec<Result<Option<FixedFileResult>, WorkspaceError>>;
 type PullDiagnosticsAndActions = fn(DiagnosticsAndActionsParams) -> PullDiagnosticsAndActionsResult;
 
 #[derive(Default)]
@@ -1200,19 +1522,20 @@ pub struct AnalyzerCapabilities {
     pub(crate) rename: Option<Rename>,
     /// It updates the snippets contained in the original root
     pub(crate) update_snippets: Option<UpdateSnippets>,
+    /// Fixes the snippets of a file. Without it, each snippet is fixed on its
+    /// own and the ignore comments of the file don't apply.
+    pub(crate) fix_all_snippets: Option<FixAllSnippets>,
     /// Pulls diagnostics with relative code actions
     pub(crate) pull_diagnostics_and_actions: Option<PullDiagnosticsAndActions>,
 }
 
 type Format = fn(
-    &BiomePath,
     &DocumentFileSource,
     ParsedOrigin,
     &SettingsWithEditor,
     WorkspaceDb,
 ) -> Result<Printed, WorkspaceError>;
 type FormatRange = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -1220,7 +1543,6 @@ type FormatRange = fn(
     WorkspaceDb,
 ) -> Result<Printed, WorkspaceError>;
 type FormatOnType = fn(
-    &BiomePath,
     &DocumentFileSource,
     AnalyzedSource,
     &SettingsWithEditor,
@@ -1239,7 +1561,6 @@ pub(crate) fn format_on_type_noop(offset: TextSize) -> Printed {
 }
 
 type FormatEmbedded = fn(
-    &BiomePath,
     &DocumentFileSource,
     ParsedOrigin,
     &SettingsWithEditor,
@@ -1283,6 +1604,56 @@ pub(crate) struct EnabledForPath {
     pub(crate) linter: Option<Enabled>,
     pub(crate) assist: Option<Enabled>,
     pub(crate) search: Option<Enabled>,
+    /// Whether the formatter formats the snippets of a file, such as the
+    /// fenced code blocks of a Markdown file. `None` formats them.
+    pub(crate) embedded_formatter: Option<Enabled>,
+    /// Whether lint rules analyze the snippets of a file. `None` analyzes them.
+    pub(crate) embedded_linter: Option<Enabled>,
+    /// Whether assist actions analyze the snippets of a file. `None` analyzes
+    /// them.
+    pub(crate) embedded_assist: Option<Enabled>,
+}
+
+impl EnabledForPath {
+    /// Whether the formatter formats the snippets of the file at `path`.
+    pub(crate) fn formats_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_formatter
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether lint rules analyze the snippets of the file at `path`.
+    pub(crate) fn lints_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_linter
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether assist actions analyze the snippets of the file at `path`.
+    pub(crate) fn assists_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.embedded_assist
+            .is_none_or(|enabled| enabled(path, settings))
+    }
+
+    /// Whether an analysis of `categories` runs on the snippets of the file at
+    /// `path`. Analyzing a snippet runs every requested category, so the
+    /// snippets are analyzed when any requested category processes them.
+    pub(crate) fn analyzes_embeds(
+        &self,
+        categories: RuleCategories,
+        path: &Utf8Path,
+        settings: &SettingsWithEditor,
+    ) -> bool {
+        (categories.is_lint() && self.lints_embeds(path, settings))
+            || (categories.is_assist() && self.assists_embeds(path, settings))
+    }
+
+    /// Whether the formatter, lint rules, or assist actions process the
+    /// snippets of the file at `path`. Snippets that none of them process
+    /// don't need to be parsed.
+    pub(crate) fn processes_embeds(&self, path: &Utf8Path, settings: &SettingsWithEditor) -> bool {
+        self.formats_embeds(path, settings)
+            || self.lints_embeds(path, settings)
+            || self.assists_embeds(path, settings)
+    }
 }
 
 #[derive(Default)]
@@ -1413,7 +1784,7 @@ impl Features {
                     file_kind: SvelteFileKind::Component,
                     ..
                 } => self.js.capabilities(),
-                JsEmbeddingKind::None => self.js.capabilities(),
+                JsEmbeddingKind::Mdx { .. } | JsEmbeddingKind::None => self.js.capabilities(),
             },
             DocumentFileSource::Json(_) => self.json.capabilities(),
             #[cfg(feature = "lang_css")]
@@ -2555,7 +2926,14 @@ pub(crate) struct AnalyzerVisitorBuilder<'a, 'settings> {
     skip: Option<&'a [AnalyzerSelector]>,
     path: Option<&'a Utf8Path>,
     enabled_selectors: Option<&'a [AnalyzerSelector]>,
-    project_layout: Arc<ProjectLayout>,
+    /// The layout used to find the `package.json` and `tsconfig.json` of
+    /// `path`. `None` finds neither, like an empty layout.
+    ///
+    /// The default isn't an empty [ProjectLayout] because this builder runs
+    /// for every analyzed file, and creating a layout is not cheap: its
+    /// concurrent map asks for the number of available CPUs, which on Linux
+    /// reads several cgroup files.
+    project_layout: Option<Arc<ProjectLayout>>,
     analyzer_options: AnalyzerOptions,
 }
 
@@ -2572,7 +2950,7 @@ impl<'a, 'settings> AnalyzerVisitorBuilder<'a, 'settings> {
             skip: None,
             path: None,
             enabled_selectors: None,
-            project_layout: Default::default(),
+            project_layout: None,
             analyzer_options,
         }
     }
@@ -2603,7 +2981,7 @@ impl<'a, 'settings> AnalyzerVisitorBuilder<'a, 'settings> {
 
     #[must_use]
     pub(crate) fn with_project_layout(mut self, project_layout: Arc<ProjectLayout>) -> Self {
-        self.project_layout = project_layout;
+        self.project_layout = Some(project_layout);
         self
     }
 
@@ -2667,7 +3045,8 @@ impl<'a, 'settings> AnalyzerVisitorBuilder<'a, 'settings> {
         if use_configured_rules
             && let Some((_, manifest)) = self
                 .path
-                .and_then(|path| self.project_layout.find_node_manifest_for_path(path))
+                .zip(self.project_layout.as_deref())
+                .and_then(|(path, project_layout)| project_layout.find_node_manifest_for_path(path))
         {
             let manifest = ManifestDependencies(manifest);
             let manifest_result = if let Some(query_db) = &query_db {
@@ -2699,11 +3078,11 @@ impl<'a, 'settings> AnalyzerVisitorBuilder<'a, 'settings> {
         analyzer_options.push_globals(globals);
 
         if let Some(path) = self.path
+            && let Some(project_layout) = self.project_layout.as_deref()
             && analyzer_options.jsx_runtime() == Some(JsxRuntime::ReactClassic)
         {
             if analyzer_options.jsx_factory().is_none() {
-                let factory = self
-                    .project_layout
+                let factory = project_layout
                     .query_tsconfig_for_path(path, |tsconfig| {
                         tsconfig.jsx_factory_identifier().map(|s| s.to_string())
                     })
@@ -2711,8 +3090,7 @@ impl<'a, 'settings> AnalyzerVisitorBuilder<'a, 'settings> {
                 analyzer_options.set_jsx_factory(factory.map(Into::into));
             }
             if analyzer_options.jsx_fragment_factory().is_none() {
-                let fragment_factory = self
-                    .project_layout
+                let fragment_factory = project_layout
                     .query_tsconfig_for_path(path, |tsconfig| {
                         tsconfig
                             .jsx_fragment_factory_identifier()

@@ -12,6 +12,11 @@ client authors. Before editing a comment, trace where it is consumed by checking
 nearby derives, attributes, macros, generators, generated artifacts, and help
 snapshots.
 
+A comment is better when its reader reaches the fact sooner, not when it says
+more. Every sentence carries something that this reader needs and cannot get
+from what is already in front of them. A contributor has the code and its tests.
+A user has only the rendered page.
+
 ## Identify the Audience
 
 | Source context | Reader and destination |
@@ -22,64 +27,136 @@ snapshots.
 | Daemon-facing `Workspace` methods and their serialized request and response types | Authors of daemon clients and users of generated backend bindings |
 | Rustdoc inside `declare_lint_rule!` or the assist macro `declare_source_rule!` | Biome users reading rule or assist documentation on the website |
 
-A file can mix audiences. For example,
-[`workspace.rs`](../../../crates/biome_service/src/workspace.rs) contains
-contributor-facing module docs and user-facing daemon contracts, while
-[`FormatterConfiguration`](../../../crates/biome_configuration/src/formatter.rs)
-has user-facing field docs and contributor-facing methods.
+A file can mix audiences, and neither `///` nor `pub` proves who the reader is.
+Follow the text to its destination:
+
+```rust
+#[derive(JsonSchema)]
+pub struct ExampleConfiguration {
+    // Reader: a Biome user, through the JSON Schema.
+    /// Enables the feature. Defaults to `true`.
+    pub enabled: Option<bool>,
+}
+
+impl ExampleConfiguration {
+    // Reader: a contributor, in the Rust source.
+    /// Returns whether the feature runs when `enabled` is unset.
+    pub fn is_enabled(&self) -> bool { ... }
+}
+```
 
 A comment can also feed multiple destinations. Write for the least specialized
 reader, use only formatting supported by every destination, and inspect the
-rendered output. Neither `///` nor `pub` proves who the reader is; follow the
-text to its destination.
+rendered output.
 
-### Contributor reader
+When the reader is a user or a client author, read
+[references/end-user.md](./references/end-user.md) before writing. It replaces
+the contributor sections below. Direct Prose and Editing Existing Code apply to
+every reader.
 
-Write for a contributor who knows Rust but has no access to this conversation,
-the pull request, the issue, or the diff. Describe the code at HEAD. Never
-narrate change history or address a reviewer.
+## Contributor Comments
 
-### End-user reader
+Write for a contributor who knows Rust and reads the comment in one of two
+places:
 
-Write for an intelligent adult who may be using Biome or the documented feature
-for the first time. Do not require knowledge of Rust, Biome internals, advanced
-knowledge of the target language's idioms or terminology, or unstated ecosystem
-concepts.
+- At a call site, in an editor hover. This reader needs what the item is for,
+  and whatever the signature leaves open.
+- In the body, with the code and its tests open. This reader needs what the
+  code cannot say, such as why a branch exists.
 
-Use an ELI18 register: beginner-friendly, technically complete, and never
-childish. Prefer the most familiar accurate term. In JavaScript documentation,
-for example, prefer `variable` to `binding` when both are correct. If the
-distinction matters, define it on first use: "a binding (a name introduced by
-code, such as a variable, parameter, or import)." Do not assume client authors
-know Biome's Rust implementation.
+The code and its tests are the authority on individual cases. A comment may
+leave cases out, and it must never be wrong. Private and public items follow the
+same standard.
 
-Follow the [Biome philosophy](https://biomejs.dev/internals/philosophy/):
+The contributor has no access to this conversation, the pull request, the
+issue, or the diff. Describe the code at HEAD, as present-tense rationale:
 
-- reduce jargon, including target-language idioms, and define necessary terms;
-- set clear expectations by stating relevant defaults, prerequisites, effects,
-  limitations, fallback behavior, and error recovery;
-- be specific, inclusive, and neutral; avoid vague phrases, idioms, and
-  assumptions about the reader;
-- keep CLI text understandable without color or other visual styling.
-
-Use public names, such as `files.includes`, `--write`, or `openFile`, with the
-spelling shown in the destination. Do not leak a Rust identifier merely because
-it is convenient for the implementation.
-
-## Comment Kinds and Value
+```rust
+// BAD: We now intern types instead of cloning them.
+// GOOD: Interning avoids cloning these types on every lookup.
+```
 
 | Kind | Job |
 | --- | --- |
-| `//!` module docs | Explain why a module exists, its core concepts, how its pieces relate, and durable design rationale. |
-| `///` item docs | Describe the item's contract for its actual audience. Contributor contracts cover behavior, inputs and outputs, invariants, panics, and errors; end-user contracts describe public behavior. |
-| `//` inline comments | Explain constraints, workarounds, non-obvious coupling, or why the obvious implementation is wrong. These normally target contributors. |
+| `//!` module docs | Explain why a module exists, its core concepts, how its pieces relate, and durable design rationale. Without a durable concept, write one line. |
+| `///` item docs | Tell a reader at a call site what the item is for. For a type, describe the abstraction it represents; put non-obvious field or variant behavior on those items. |
+| `//` inline comments | Explain constraints, workarounds, non-obvious coupling, or why the obvious implementation is wrong. |
 
-Ask what the intended reader can recover from the surface they see. Contributors
-can inspect names, types, and control flow; improve the code or delete comments
-that only restate them. End users may see only a help entry, editor hover,
-generated API, or rule page, so retain the self-contained behavior summary even
-when the Rust name appears descriptive. Keep item contracts in `///`; put
-implementation rationale beside the code as `//`, not in user-facing docs.
+### Where each fact belongs
+
+A `///` attracts facts that belong somewhere else. Put each fact where a
+contributor looks for it and where it stays correct when the code changes:
+
+| Fact | Where it belongs |
+| --- | --- |
+| What a caller needs in order to use the item | The item's `///`. |
+| The inputs that the item accepts or rejects, case by case | The branches that implement them and the tests that record them. Delete the list from the `///`. |
+| Why one branch exists, or how it differs from another tool's behavior | A `//` beside that branch, in a sentence or two. |
+| A case that neither the code nor a test makes clear | A `//` beside the branch that handles it. Move the fact there; never drop it. |
+
+```rust
+// BAD: the doc lists the cases that the `match` below it implements.
+/// Returns the quote style that `literal` uses.
+///
+/// - A string that starts with `"` uses double quotes.
+/// - A string that starts with `'` uses single quotes.
+/// - A template literal with substitutions returns `None`.
+/// - A JSX string returns `None`, although Prettier requotes it.
+fn quote_style(...)
+
+// GOOD: the doc states the rule. The surprising case sits beside its branch.
+/// Returns the quote style that `literal` uses, or `None` when the literal
+/// cannot be requoted.
+fn quote_style(...) {
+    match literal {
+        // Prettier requotes JSX strings. Biome keeps them as written.
+        AnyLiteral::JsxString(_) => None,
+        ...
+    }
+}
+```
+
+### Writing the comment
+
+- Start with a plain-language description of what the item returns or
+  accomplishes.
+- Avoid internal jargon. Explain a necessary technical term in the same
+  paragraph when only this item uses it. Link to the term when several items
+  share it.
+- A signature shows that an item can return `None` or a fallback, and not when.
+  If the summary does not already say when, add one condition: "Returns `None`
+  unless the path is inside the project." One condition covers every rejected
+  path.
+- Describe an implementation detail only when callers need it to understand the
+  behavior.
+- Add an example when the signature cannot show a relationship such as overload
+  selection, argument mapping, or fallback behavior. Say what the example
+  demonstrates and its expected result. Keep it minimal.
+
+### Other projects
+
+Document the contract, not upstream coordinates. Explain the local invariant or
+observable behavior before naming another project, so that the comment stays
+useful without opening external source code. Mention another project when Biome
+intentionally matches or diverges from its observable behavior, depends on its
+public API, or preserves provenance.
+
+State the intent to match another project once, on the item or module that owns
+it. Each divergence sits beside the branch that implements it, and a local test
+records the exact behavior.
+
+Apply the rename test: if upstream could rename or move a symbol without
+changing its behavior, the comment stays correct. Name the public APIs,
+standards, and protocols that Biome is coupled to, and describe the behavior of
+anything private. When provenance helps, place a commit-pinned permalink after
+the explanation.
+
+```rust
+// BAD: Keep this broken because Prettier's `someInternalHelper` returns true.
+
+// GOOD: Keep this group broken because flattening it would move the trailing
+//       comment. Matching Prettier here is intentional.
+```
 
 ## Direct Prose
 
@@ -100,9 +177,13 @@ sentence or connect it explicitly with `because`, `when`, or `so`. Rewrite prose
 labels such as "Note:" and "Reason:" as ordinary sentences; keep labels with
 established semantics, such as `SAFETY:`.
 
-State the relevant fact before adding a cross-reference. Links provide further
-detail or navigation. Replace phrases such as "as `foo` describes", "as `foo`
+State the fact that this reader needs in one clause before adding a
+cross-reference. Links provide further detail or navigation, and the linked item
+keeps its own contract. Replace phrases such as "as `foo` describes", "as `foo`
 decides", or "as `foo` finds" with the behavior they stand for.
+
+Replace a vague phrase such as "some cases", "various reasons", "handles edge
+cases", or "etc." with the specific fact, or remove the sentence.
 
 ```rust
 // BAD:
@@ -118,203 +199,31 @@ decides", or "as `foo` finds" with the behavior they stand for.
 /// Reads the value directly from syntax without resolving aliases.
 ```
 
-## Writing End-User Documentation
-
-Start with a short, plain-language sentence that says what the item does. Add
-only relevant details: when to use it, prerequisites, accepted values and units,
-default or omission behavior, interactions, side effects, persistence, results,
-limitations, failures, and recovery. Use an example when prose leaves the result
-ambiguous.
-
-Use familiar, concrete words; explain necessary terms in the same paragraph.
-Avoid vague pronouns, unexplained acronyms, idioms, and dismissive words such as
-"obviously", "simply", or "just". Proofread grammar and terminology.
-
-Use the reader's interface in examples: configuration snippets, shell commands,
-or the public binding or wire format, not Rust for a non-Rust surface. Introduce
-what each example demonstrates and its expected result.
-
-| Surface | Include |
-| --- | --- |
-| Configuration | The setting's effect, public key, default or omission behavior, accepted range or units, and relevant interactions. |
-| CLI help | The action and scope, prerequisites, implications or conflicts, output, and exit behavior. Keep the first sentence useful on its own. |
-| Shared configuration and CLI rustdoc | A first paragraph complete in both contexts, using only links or formatting verified in every renderer. |
-| Workspace and daemon APIs | The public client contract: required prior state, state changes and persistence, interpretation of fields such as versions and positions, result meaning, and recoverable failures. Use public API concepts rather than Rust concepts such as borrowing, `Option`, or implementation structs. |
-| Lint rules and assist actions | End-user website content. Also load [lint-rule-development](../lint-rule-development/SKILL.md) for required structure, examples, and option documentation; its content requirements take precedence. |
-
-## Writing Contributor Documentation
-
-Write documentation for a human reader, not as a translation of the
-implementation.
-
-- Start with a plain-language description of what the function returns or
-  accomplishes.
-- Avoid internal jargon. If a technical term is necessary, explain what it means
-  in the same paragraph.
-- Describe business-logic caveats that can surprise callers. Examples include
-  fallback behavior, work limits, ambiguous results, overload ordering, and
-  conditions that return `None`, `Unknown`, or an indeterminate result.
-- Do not describe implementation details unless callers need them to understand
-  the behavior.
-
-For a type, describe the abstraction it represents instead of listing its fields
-or variants in one sentence. Put non-obvious field or variant behavior on those
-items.
-
-Add an example when the signature cannot clearly show a relationship such as
-overload selection, argument mapping, import traversal, fallback behavior, or
-an otherwise ambiguous result. Introduce what the example demonstrates and its
-expected result. Keep it minimal and self-contained.
-
-Module docs should describe a durable concept or design reason, not list items
-that will become stale. If there is no durable concept to explain, use a brief
-one-line description.
-
-### External References
-
-Document the contract, not upstream coordinates. Explain the local invariant,
-constraint, or observable behavior before naming another project. The comment
-must remain useful without opening external source code.
-
-Mention another project when its identity affects maintenance: Biome
-intentionally matches or diverges from its observable behavior, depends on its
-public API, or preserves important provenance. Prefer that contract over private
-function names, module paths, file paths, or line numbers.
-
-Apply the rename test: if upstream could rename or move a symbol without
-changing its behavior, the comment should remain correct. Replace a brittle
-symbol with the behavior it represented. When provenance materially helps,
-place a commit-pinned permalink after the self-contained explanation. Record
-exact compatibility behavior in a local test.
-
-```rust
-// BAD: Keep this broken because Prettier's `someInternalHelper` returns true.
-
-// GOOD: Keep this group broken because flattening it would move the trailing
-//       comment. Matching Prettier for this case is an intentional compatibility
-//       requirement.
-```
-
-Public API, standard, and protocol names are appropriate when Biome is directly
-coupled to them.
-
-## Banned Patterns
-
-**Narrating the next line.** Delete these on sight:
-
-```rust
-// Increment the generation counter
-generation += 1;
-```
-
-**Change-history narration.** Rewrite as present-tense rationale:
-
-```rust
-// BAD: We now intern types instead of cloning them.
-// GOOD: Interning avoids cloning these types on every lookup.
-```
-
-**Reviewer-addressed justification.** Move the argument to the pull request:
-
-```rust
-// BAD: This correctly handles the overload case from the bug report.
-// GOOD: Overloads are matched by arity before parameter types, so a
-//       partial-arity call cannot select the wrong candidate.
-```
-
-**Restated contributor rustdoc.** A doc comment that only rewords the item name
-adds nothing for a contributor:
-
-```rust
-// BAD:
-/// Handles type inference.
-fn infer_types(...)
-
-// GOOD:
-/// Infers the type of `expr` in `module`, returning `TypeData::Unknown`
-/// when the expression references an unresolved import.
-fn infer_types(...)
-```
-
-A self-contained summary can still be necessary in CLI help or an editor hover.
-
-**Implementation language in end-user documentation.** Describe public behavior,
-not its Rust representation:
-
-```rust
-// BAD:
-/// Stores an `Option<IndentStyle>` consumed by the formatter.
-
-// GOOD:
-/// Uses tabs or spaces for indentation. Defaults to tabs.
-```
-
-Replace phrases such as "returns `Some`", "sets this enum variant", or "the
-struct contains" with the result the user observes.
-
-**Vague hedging.** Name the cases and reasons or remove the sentence. Avoid
-"some cases", "various reasons", "handles edge cases", and "etc."
-
-**Ad-hoc section banners** (`// ----- helpers -----`, `// ==== TYPES ====`).
-Use the region comment pattern below instead.
-
-## Region Comments
-
-Long files group related items with paired region markers:
-
-```rust
-// #region FILE-LEVEL METHODS
-...
-// #endregion
-```
-
-This is an established convention across the codebase (`biome_service`,
-`biome_module_graph`, `biome_rowan`, the parsers). The `Workspace` trait in
-[`crates/biome_service/src/workspace.rs`](../../../crates/biome_service/src/workspace.rs)
-uses it to group its methods. Editors fold on these markers; they exist for
-navigation, not documentation.
-
-- Pair every `// #region` with `// #endregion`.
-- Name what the group contains. Use a plain label, or anchor the name to a
-  function when the region holds one entry point and its private support code.
-- Use regions only when folding helps in a long file, `impl`, or `trait` block.
-- Never use a region name instead of rustdoc on its items.
-
 ## Editing Existing Code
 
 - Edit the source comment, not a generated schema, binding, or help snapshot.
-- Preserve accurate details. If behavior changes, correct the specific prose
-  instead of replacing it with generic text.
-- Match nearby density and terminology only for the same audience and
-  destination.
+- Preserve accurate details by keeping each one where it belongs. If behavior
+  changes, correct the specific prose instead of replacing it with generic text.
+- When code changes, correct the comments that the change makes wrong, and
+  delete the comments of removed code. A new case adds a sentence to the `///`
+  only when it changes the rule that the `///` states.
+- Match nearby terminology only for the same audience and destination. A long
+  comment nearby is not a precedent for another one.
 - Keep the change focused; do not rewrite unrelated comments to impose a voice.
+- Before adding a section banner or a `// #region` marker, read
+  [references/region-comments.md](./references/region-comments.md).
 
 ## Self-Check Before Finishing
 
-Read only the comments in the diff, without the implementation:
+Read the comments in the diff:
 
-1. Identify the reader and every destination.
+1. Identify the reader and every destination of each comment.
 2. Make each comment understandable without the conversation, change history,
    reviewer, issue, or diff. Keep issue links only as supplemental context for
    constraints or tracked workarounds.
-3. Delete contributor comments recoverable from the code.
-4. Ensure end-user comments stand alone without Rust, Biome-internal, or
-   advanced target-language knowledge and state the details needed to predict
-   behavior.
-5. Check public names, examples, terminology, inclusivity, and grammar.
-6. Ensure each sentence leads with its main claim. Keep relative clauses as
-   brief qualifiers, express reasons and consequences in sentences rather than
-   explanatory colons, and make links supplemental.
-7. In contributor comments, apply the rename test to external symbols and
-   source locations. Ensure the behavior is self-contained, and verify retained
-   public API or standard names and pinned provenance links.
-8. Inspect generated or rendered output when applicable.
-
-Delete redundant contributor comments, but retain descriptions required by a
-user-facing surface.
-
-## References
-
-- [Biome philosophy](https://biomejs.dev/internals/philosophy/) — principles for user communication.
-- [Diátaxis](https://diataxis.fr/) — explanation, reference, and rationale.
-- [lint-rule-development](../lint-rule-development/SKILL.md) — lint and assist documentation requirements.
+3. Read each contributor comment again beside its code. For every sentence,
+   decide where its fact belongs. Delete a sentence that the code or a test
+   already states. Move a sentence that belongs beside a branch, on another
+   item, or in the module docs.
+4. For a user-facing comment, run the check at the end of
+   [references/end-user.md](./references/end-user.md).

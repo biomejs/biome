@@ -3451,15 +3451,17 @@ fn at_blank_line_after_prefix(p: &mut MarkdownParser) -> bool {
     })
 }
 
+/// Consumes one blank line after any container prefixes.
+///
+/// Each `MD_TEXTUAL_LITERAL` made only of spaces and tabs becomes whitespace
+/// trivia, and the following `NEWLINE` becomes an `MdNewline` node. At EOF only
+/// the whitespace is consumed. Any other token stops consumption without an
+/// error, so callers must classify the line as blank first; otherwise a caller
+/// loop can stop advancing.
 fn consume_blank_line(p: &mut MarkdownParser) {
     // Consume blank-line whitespace as whitespace trivia (structural, no skipped trivia).
-    while p.at(MD_TEXTUAL_LITERAL) {
-        let text = p.cur_text();
-        if text == " " || text == "\t" {
-            p.consume_as_whitespace_trivia();
-        } else {
-            break;
-        }
+    while p.at(MD_TEXTUAL_LITERAL) && is_whitespace_only(p.cur_text()) {
+        p.consume_as_whitespace_trivia();
     }
 
     if p.at(NEWLINE) {
@@ -3532,6 +3534,7 @@ fn has_list_item_after_blank_lines_at_indent<F>(
 where
     F: Fn(&mut MarkdownParser) -> bool,
 {
+    let quote_depth = p.state().block_quote_depth;
     p.lookahead(|p| {
         // Skip all blank lines, tracking the indent of the last line visited.
         // The loop consumes whitespace on each line to check if it's blank
@@ -3539,6 +3542,7 @@ where
         // whitespace was already consumed, so we must track the indent here
         // rather than counting it separately afterwards.
         let mut indent;
+        let mut crossed_line = false;
         loop {
             indent = 0;
             while p.at(MD_TEXTUAL_LITERAL) {
@@ -3555,9 +3559,17 @@ where
             }
             if p.at(NEWLINE) {
                 p.bump(NEWLINE);
+                crossed_line = true;
                 continue;
             }
             break;
+        }
+
+        // Inside a block quote, the next line either starts with the quote's
+        // `>` prefix, which is not a list marker, or lacks it and so closes the
+        // quote. Either way no item of this list starts there.
+        if quote_depth > 0 && crossed_line {
+            return false;
         }
 
         // Check indent matches the list's marker indent range

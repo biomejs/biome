@@ -1,5 +1,6 @@
 ---
 source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
 info: svelte/issue_10839.svelte
 ---
 
@@ -58,7 +59,7 @@ info: svelte/issue_10839.svelte
 		null,
 		(width: number) => {
 			if (!vertical) {
-				trackSize = width
+				trackSize = width;
 			}
 		}
 	}
@@ -66,7 +67,7 @@ info: svelte/issue_10839.svelte
 		null,
 		(height: number) => {
 			if (vertical) {
-				trackSize = height
+				trackSize = height;
 			}
 		}
 	}

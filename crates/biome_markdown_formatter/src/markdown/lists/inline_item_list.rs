@@ -793,9 +793,32 @@ impl FormatMdInlineItemList {
             match item {
                 FencedCodeContentItem::NewlineRun {
                     newlines,
+                    blank_line_items,
                     is_leading,
                 } => {
                     let newline_count = newlines.len();
+
+                    for item in &blank_line_items {
+                        match item {
+                            AnyMdInline::MdIndentToken(indent) => {
+                                f.context()
+                                    .comments()
+                                    .mark_suppression_checked(indent.syntax());
+                                let char_token = indent.md_indent_char_token()?;
+                                write!(f, [format_removed(&char_token)])?;
+                            }
+                            AnyMdInline::MdTextual(text) => {
+                                write!(
+                                    f,
+                                    [text.format().with_options(FormatMdTextualOptions {
+                                        print_mode: TextPrintMode::Remove,
+                                        ..FormatMdTextualOptions::default()
+                                    })]
+                                )?;
+                            }
+                            _ => {}
+                        }
+                    }
 
                     for newline in &newlines {
                         write!(
@@ -1079,26 +1102,47 @@ impl FormatMdInlineItemList {
     }
 
     fn format_fill_segment(items: &[ProseItem], f: &mut MarkdownFormatter) -> FormatResult<()> {
-        let no_separator = format_with(|_| Ok(()));
         let mut fill = f.fill();
         let mut has_separator = false;
-        let mut previous_group = None;
+        let mut previous_group: Option<&WordGroup> = None;
+        let mut entry: Option<FillEntry> = None;
 
         for item in items {
             match item {
                 ProseItem::Space | ProseItem::SoftBreak => has_separator = true,
                 ProseItem::WordGroup(group) => {
-                    if group.starts_with_block_marker()
-                        || (has_separator
-                            && previous_group.is_some_and(|previous: &WordGroup| {
-                                previous.should_preserve_soft_break_before(group)
-                            }))
-                    {
-                        fill.entry(&space(), group);
-                    } else if has_separator {
-                        fill.entry(&soft_line_break_or_space(), group);
-                    } else {
-                        fill.entry(&no_separator, group);
+                    // A line that holds only inline MDX expressions and tags
+                    // is an MDX flow line, which is a block. A group made only
+                    // of these constructs therefore joins the entry before
+                    // it. At the start of the segment, where no entry comes
+                    // before it, it takes the groups after it until the entry
+                    // holds text.
+                    match &mut entry {
+                        Some(current)
+                            if group.is_mdx_construct_only() || current.is_mdx_construct_only() =>
+                        {
+                            current.groups.push((has_separator, group));
+                        }
+                        _ => {
+                            if let Some(previous) = entry.take() {
+                                previous.write(&mut fill);
+                            }
+                            let separator = if group.starts_with_block_marker()
+                                || (has_separator
+                                    && previous_group.is_some_and(|previous| {
+                                        previous.should_preserve_soft_break_before(group)
+                                    })) {
+                                FillSeparator::Space
+                            } else if has_separator {
+                                FillSeparator::SoftLineBreakOrSpace
+                            } else {
+                                FillSeparator::None
+                            };
+                            entry = Some(FillEntry {
+                                separator,
+                                groups: vec![(false, group)],
+                            });
+                        }
                     }
                     has_separator = false;
                     previous_group = Some(group);
@@ -1106,8 +1150,53 @@ impl FormatMdInlineItemList {
                 ProseItem::HardBreak(_) | ProseItem::OutdentedLineStart => {}
             }
         }
+        if let Some(entry) = entry {
+            entry.write(&mut fill);
+        }
 
         fill.finish()
+    }
+}
+
+/// The separator that precedes an entry of a prose fill.
+#[derive(Clone, Copy)]
+enum FillSeparator {
+    None,
+    Space,
+    SoftLineBreakOrSpace,
+}
+
+/// The word groups that form one entry of a prose fill, which the fill never
+/// breaks. Each group records whether whitespace precedes it.
+struct FillEntry<'a> {
+    separator: FillSeparator,
+    groups: Vec<(bool, &'a WordGroup)>,
+}
+
+impl FillEntry<'_> {
+    fn is_mdx_construct_only(&self) -> bool {
+        self.groups
+            .iter()
+            .all(|(_, group)| group.is_mdx_construct_only())
+    }
+
+    fn write(&self, fill: &mut FillBuilder<'_, '_, MarkdownFormatContext>) {
+        let content = format_with(|f| {
+            for (has_space, group) in &self.groups {
+                if *has_space {
+                    write!(f, [space()])?;
+                }
+                write!(f, [group])?;
+            }
+            Ok(())
+        });
+        match self.separator {
+            FillSeparator::None => fill.entry(&format_with(|_| Ok(())), &content),
+            FillSeparator::Space => fill.entry(&space(), &content),
+            FillSeparator::SoftLineBreakOrSpace => {
+                fill.entry(&soft_line_break_or_space(), &content)
+            }
+        };
     }
 }
 
@@ -1122,8 +1211,13 @@ enum FencedCodeContentItem {
     /// A leading run is the newline sequence immediately after the opening
     /// fence. Non-leading runs represent literal line breaks inside the code
     /// content and must preserve their exact blank-line count.
+    ///
+    /// Lines between the newlines that hold only list continuation indentation
+    /// and whitespace are blank lines of the run. `blank_line_items` holds
+    /// their nodes, which are removed from the printed code content.
     NewlineRun {
         newlines: Vec<MdTextual>,
+        blank_line_items: Vec<AnyMdInline>,
         is_leading: bool,
     },
     /// A non-newline textual node from the fenced code content.
@@ -1161,24 +1255,25 @@ impl FencedCodeContentIterator {
             let is_leading = self.is_leading;
             self.is_leading = false;
             let mut newlines = vec![text];
+            let mut blank_line_items = Vec::new();
 
             loop {
-                let next_is_newline = match self.items.peek() {
-                    Some(AnyMdInline::MdTextual(next)) => next.is_newline().ok()?,
-                    _ => false,
+                let whitespace_len = self.whitespace_prefix_len();
+                let Some(AnyMdInline::MdTextual(next)) = self.items.clone().nth(whitespace_len)
+                else {
+                    break;
                 };
-
-                if !next_is_newline {
+                if !next.is_newline().ok()? {
                     break;
                 }
-
-                if let Some(AnyMdInline::MdTextual(next)) = self.items.next() {
-                    newlines.push(next);
-                }
+                blank_line_items.extend(self.items.by_ref().take(whitespace_len));
+                self.items.next();
+                newlines.push(next);
             }
 
             Some(FencedCodeContentItem::NewlineRun {
                 newlines,
+                blank_line_items,
                 is_leading,
             })
         } else {
@@ -1194,6 +1289,22 @@ impl FencedCodeContentIterator {
                 next_is_newline_or_end,
             })
         }
+    }
+
+    /// Returns the number of nodes at the start of the remaining content that
+    /// hold only list continuation indentation or whitespace, without a line
+    /// break.
+    fn whitespace_prefix_len(&self) -> usize {
+        self.items
+            .clone()
+            .take_while(|item| match item {
+                AnyMdInline::MdIndentToken(_) => true,
+                AnyMdInline::MdTextual(text) => {
+                    text.is_empty().unwrap_or(false) && !text.is_newline().unwrap_or(true)
+                }
+                _ => false,
+            })
+            .count()
     }
 }
 

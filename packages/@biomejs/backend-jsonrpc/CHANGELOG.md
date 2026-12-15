@@ -1,5 +1,17 @@
 # @biomejs/backend-jsonrpc
 
+## 2.0.81
+
+No changes in this release.
+
+## 2.0.80
+
+No changes in this release.
+
+## 2.0.79
+
+No changes in this release.
+
 ## 2.0.78
 
 No changes in this release.

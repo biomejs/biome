@@ -18,7 +18,7 @@ name    = "yaml_analyze"
 biome_analyze            = { workspace = true }
 biome_analyze_macros     = { workspace = true }
 biome_console            = { workspace = true }
-biome_deserialize        = { workspace = true }
+biome_deserialize        = { workspace = true, features = ["yaml"] }
 biome_deserialize_macros = { workspace = true }
 biome_diagnostics        = { workspace = true }
 biome_languages          = { workspace = true, features = ["lang_yaml"] }
@@ -40,9 +40,6 @@ biome_yaml_parser = { path = "../biome_yaml_parser" }
 criterion         = { workspace = true }
 insta             = { workspace = true }
 tests_macros      = { path = "../tests_macros" }
-
-[build-dependencies]
-filetime = { workspace = true }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]
 tikv-jemallocator = { workspace = true }

@@ -25,8 +25,9 @@ impl VueDirective {
     #[inline]
     pub fn is_builtin(&self) -> bool {
         self.name_token().is_ok_and(|t| {
-            let name = t.text_trimmed().to_ascii_lowercase_cow();
-            VUE_BUILTIN_DIRECTIVES.binary_search(&name.as_ref()).is_ok()
+            VUE_BUILTIN_DIRECTIVES
+                .binary_search_by(|item| item.cmp_ignore_ascii_case(t.text_trimmed()))
+                .is_ok()
         })
     }
 

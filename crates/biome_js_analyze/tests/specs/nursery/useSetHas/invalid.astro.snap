@@ -1,0 +1,49 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.astro
+---
+# Input
+```astro
+---
+// should generate diagnostics
+function has(values) {
+	const items = [1, 2, 3];
+	return values.some((value) => items.includes(value));
+}
+---
+<p>{has([1])}</p>
+
+```
+
+# Diagnostics
+```
+invalid.astro:4:8 lint/nursery/useSetHas  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This array is used to check whether it contains a value.
+  
+    2 │ // should generate diagnostics
+    3 │ function has(values) {
+  > 4 │ 	const items = [1, 2, 3];
+      │ 	      ^^^^^
+    5 │ 	return values.some((value) => items.includes(value));
+    6 │ }
+  
+  i The includes() method compares the value with every item of the array, while the has() method of a Set finds the value directly, which is faster.
+  
+  i Store the values in a Set and use its has() method instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Convert items to a Set.
+  
+    1 1 │   // should generate diagnostics
+    2 2 │   function has(values) {
+    3   │ - → const·items·=·[1,·2,·3];
+    4   │ - → return·values.some((value)·=>·items.includes(value));
+      3 │ + → const·items·=·new·Set([1,·2,·3]);
+      4 │ + → return·values.some((value)·=>·items.has(value));
+    5 5 │   }
+    6 6 │   
+  
+
+```

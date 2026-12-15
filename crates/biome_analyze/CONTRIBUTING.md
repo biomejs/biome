@@ -608,10 +608,16 @@ Some rules may allow customization [using per-rule options in `biome.json`](http
 
 Rule options must be placed inside the crate `biome_rule_options`. If you run the command `just gen-analyzer`, the codegen
 should have created a new file inside the crate that has the name of your rule. For example, if the rule name is `useThisConvention`
-you should see a file `use_this_convention.rs` inside `biome_rule_options/lib`. Inside this file you'll see a struct called `UseThisConventionOptions`.
+you should see a file `use_this_convention.rs` inside `biome_rule_options/src`.
 
-Use this struct to add the options.
+This file declares `UseThisConventionOptions` as an alias of `EmptyRuleOptions`, the options type shared by
+the rules without options:
 
+```rust
+pub type UseThisConventionOptions = crate::EmptyRuleOptions;
+```
+
+To add options, replace the alias with a struct of the same name, as shown in [Representing the rule options in Rust](#representing-the-rule-options-in-rust).
 ##### Options for our example rule
 
 Let's assume that the rule we want to implement supports the following options:
@@ -1344,7 +1350,8 @@ The documentation needs to adhere to the following rules:
 - The **first** paragraph of the documentation is used as a brief description of the rule,
   and it **must** be written in one single line. Breaking the paragraph into multiple lines
   will break the table contents of the rules overview page.
-- The next paragraphs can be used to further document the rule with as many details as you see fit.
+- The next paragraphs state what the rule covers and skips, and what its fix changes.
+  Prefer plain lists, and leave out how the rule is implemented.
 - The documentation must have a `## Examples` header, followed by two headers: `### Invalid` and `### Valid`.
   `### Invalid` must go first because we need to show when the rule is triggered.
 - Rule options if any, must be documented in the `## Options` section, after the `## Examples` header.

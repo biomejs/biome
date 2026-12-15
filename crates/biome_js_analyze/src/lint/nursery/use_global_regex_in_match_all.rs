@@ -2,15 +2,15 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::SemanticModel;
-use biome_js_syntax::binding_ext::AnyJsBindingDeclaration;
 use biome_js_syntax::{
-    AnyJsBindingPattern, AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, JsCallArguments,
-    JsCallExpression, JsIdentifierExpression, JsRegexLiteralExpression, global_identifier,
+    AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, JsCallArguments,
+    JsCallExpression, JsRegexLiteralExpression, global_identifier,
 };
 use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::use_global_regex_in_match_all::UseGlobalRegexInMatchAllOptions;
 
 use crate::services::semantic::Semantic;
+use crate::utils::regexp::const_value;
 
 declare_lint_rule! {
     /// Require regular expressions passed to `matchAll()` to have the `g` flag.
@@ -195,24 +195,6 @@ fn is_global_regexp(callee: &AnyJsExpression, model: &SemanticModel) -> bool {
         .is_some_and(|(reference, name)| {
             name.text() == "RegExp" && model.binding(&reference).is_none()
         })
-}
-
-/// Returns the value assigned to the variable that `identifier` reads,
-/// if that variable is declared with `const`.
-fn const_value(identifier: &JsIdentifierExpression, model: &SemanticModel) -> Option<AnyJsExpression> {
-    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) =
-        model.binding(&identifier.name().ok()?)?.tree().declaration()?
-    else {
-        return None;
-    };
-    // A variable from a destructuring pattern, such as `source` in `const { source } = /a/`,
-    // holds part of the value, not the value itself.
-    if !declarator.declaration()?.is_const()
-        || !matches!(declarator.id(), Ok(AnyJsBindingPattern::AnyJsBinding(_)))
-    {
-        return None;
-    }
-    declarator.initializer()?.expression().ok()
 }
 
 /// The maximum number of `const` variables followed to find a regular expression,
