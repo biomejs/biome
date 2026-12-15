@@ -1,0 +1,50 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: css/function/calc_line_break.css
+---
+
+# Input
+
+```css
+a {
+	padding-bottom: calc(var(--footer-with-support-link-height) + var(--header-height-new));
+	margin: calc(var(--very-long-variable-name-aaaaaaaaaa) + var(--very-long-variable-name-bbbbbbbbbb) - var(--c));
+	width: calc(100% - (var(--sidebar-width-for-large-screens) + var(--gutter-width-for-large-screens)));
+	inline-size: clamp(var(--min-inline-size), 100% - var(--sidebar-width-for-large-screens) - var(--gutter), var(--max));
+	height: calc(1px + 2px);
+}
+
+```
+
+
+# Formatted
+
+```css
+a {
+	padding-bottom: calc(
+		var(--footer-with-support-link-height) +
+			var(--header-height-new)
+	);
+	margin: calc(
+		var(--very-long-variable-name-aaaaaaaaaa) +
+			var(--very-long-variable-name-bbbbbbbbbb) -
+			var(--c)
+	);
+	width: calc(
+		100% -
+			(
+				var(--sidebar-width-for-large-screens) +
+					var(--gutter-width-for-large-screens)
+			)
+	);
+	inline-size: clamp(
+		var(--min-inline-size),
+		100% -
+			var(--sidebar-width-for-large-screens) -
+			var(--gutter),
+		var(--max)
+	);
+	height: calc(1px + 2px);
+}
+
+```
