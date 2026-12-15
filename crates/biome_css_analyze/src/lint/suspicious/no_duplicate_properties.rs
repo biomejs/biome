@@ -11,7 +11,10 @@ use biome_rowan::{AstNode, AstNodeList, Text, TextRange};
 use biome_rule_options::no_duplicate_properties::NoDuplicatePropertiesOptions;
 use rustc_hash::FxHashMap;
 
-use crate::utils::{AnyPropertyStatement, is_tailwind_utility_fallback, nested_property_name};
+use crate::utils::{
+    AnyPropertyStatement, calls_tailwind_value_fn, is_tailwind_utility_fallback,
+    nested_property_name,
+};
 
 declare_lint_rule! {
     /// Disallow duplicate properties within declaration blocks.
@@ -133,7 +136,8 @@ impl Rule for NoDuplicateProperties {
 /// Sass emits them, so `border: { radius: 1px; }` sets `border-radius`. A group sets its own
 /// name only when it has a value, as in `font: bold { family: serif; }`.
 ///
-/// `in_utility` skips Tailwind fallback declarations, see [is_tailwind_utility_fallback].
+/// `in_utility` skips Tailwind fallback declarations, and ignores the name of a group whose value
+/// is such a fallback while still checking its nested properties, see [is_tailwind_utility_fallback].
 fn find_duplicate(
     list: &CssDeclarationOrRuleList,
     prefix: Option<&str>,
@@ -175,7 +179,10 @@ fn find_duplicate(
         let (sets_own_name, nested) = match &statement {
             AnyPropertyStatement::CssDeclarationWithSemicolon(_) => (true, None),
             AnyPropertyStatement::ScssNestingDeclaration(group) => (
-                group.value().is_ok_and(|value| !value.items().is_empty()),
+                group.value().is_ok_and(|value| {
+                    !value.items().is_empty()
+                        && !(in_utility && calls_tailwind_value_fn(value.syntax()))
+                }),
                 group
                     .block()
                     .ok()

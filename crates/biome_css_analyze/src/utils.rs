@@ -236,9 +236,12 @@ impl AnyPropertyStatement {
 /// In a `@utility`, Tailwind leaves out a declaration whose `--value()` or `--modifier()` doesn't
 /// resolve, so repeating a property with these calls is how a utility lists fallbacks.
 pub fn is_tailwind_utility_fallback(declaration: &CssDeclarationWithSemicolon) -> bool {
-    declaration
-        .syntax()
-        .descendants()
+    calls_tailwind_value_fn(declaration.syntax())
+}
+
+/// Whether `node` contains a call to Tailwind's `--value()` or `--modifier()`.
+pub fn calls_tailwind_value_fn(node: &CssSyntaxNode) -> bool {
+    node.descendants()
         .filter_map(CssFunction::cast)
         .filter_map(|function| {
             function
