@@ -1,12 +1,16 @@
 use std::borrow::Cow;
 
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsStatement, JsIfStatement, JsStatementList, JsSyntaxKind};
+use biome_js_semantic::SemanticModel;
+use biome_js_syntax::{
+    AnyJsIdentifierReference, AnyJsStatement, JsBlockStatement, JsIfStatement, JsStatementList,
+    JsSyntaxKind, unescape_js_identifier,
+};
 use biome_rowan::{
     AstNode, AstNodeList, BatchMutationExt, SyntaxNodeOptionExt, chain_trivia_pieces,
     trim_leading_trivia_pieces,
@@ -14,6 +18,7 @@ use biome_rowan::{
 use biome_rule_options::no_useless_else::NoUselessElseOptions;
 
 use crate::JsRuleAction;
+use crate::services::semantic::Semantic;
 use crate::utils::early_exit::breaks_early;
 
 declare_lint_rule! {
@@ -101,7 +106,7 @@ declare_lint_rule! {
 }
 
 impl Rule for NoUselessElse {
-    type Query = Ast<JsIfStatement>;
+    type Query = Semantic<JsIfStatement>;
     type State = JsIfStatement;
     type Signals = Box<[Self::State]>;
     type Options = NoUselessElseOptions;
@@ -168,6 +173,11 @@ impl Rule for NoUselessElse {
             // We collect the statements because `chain` is not able to produce an `ExactSizeIterator`.
             let new_stmts: Vec<_> =
                 if let AnyJsStatement::JsBlockStatement(else_block_stmts) = else_alternative {
+                    // Removing the braces moves the declarations of the `else` block
+                    // into the scope of the `if` statement.
+                    if !can_move_block_declarations(ctx.model(), &else_block_stmts, if_stmt) {
+                        return None;
+                    }
                     prev_stmts
                         .chain(else_block_stmts.statements().iter())
                         .chain(next_stmts)
@@ -190,4 +200,91 @@ impl Rule for NoUselessElse {
         }
         None
     }
+}
+
+/// Returns whether the `let`, `const`, `class`, and function declarations of `block` can move
+/// into the scope that contains `if_stmt` without changing what any name refers to.
+///
+/// Moving a declaration is unsafe when that scope already declares the name, which makes the
+/// moved declaration a redeclaration error, or when code in that scope refers to an outer
+/// variable or a global with the same name, which the moved declaration would shadow.
+/// Like ESLint's `no-else-return`, the fix is withheld on these name collisions.
+fn can_move_block_declarations(
+    model: &SemanticModel,
+    block: &JsBlockStatement,
+    if_stmt: &JsIfStatement,
+) -> bool {
+    let block_scope = model.scope(block.syntax());
+    // In sloppy mode, a function declared in a block is also hoisted out of the block, with
+    // semantics that depend on where the block is. Moving it out of the block changes them.
+    let has_hoisted_function = block.statements().iter().any(|statement| {
+        let AnyJsStatement::JsFunctionDeclaration(function) = statement else {
+            return false;
+        };
+        function
+            .id()
+            .ok()
+            .and_then(|id| model.as_binding_by_range(id.range()))
+            .is_none_or(|binding| binding.scope() != block_scope)
+    });
+    if has_hoisted_function {
+        return false;
+    }
+    let target_scope = model.scope(if_stmt.syntax());
+    let target_range = target_scope.range();
+    // Parameters belong to the scope of the function and the `catch` binding to the scope of
+    // the `catch` clause, but redeclaring them in the function body or in the `catch` block is
+    // still an error. Count the parent scope as part of the target scope in these cases.
+    let redeclaration_depth = usize::from(
+        target_scope.syntax_kind() == JsSyntaxKind::JS_FUNCTION_BODY
+            || target_scope
+                .parent()
+                .is_some_and(|parent| parent.syntax_kind() == JsSyntaxKind::JS_CATCH_CLAUSE),
+    );
+    let mut undeclared_names = Vec::new();
+    for binding in block_scope.bindings() {
+        let Ok(name_token) = binding.tree_near(block.syntax()).name_token() else {
+            return false;
+        };
+        let name = unescape_js_identifier(name_token.text_trimmed()).into_owned();
+        let Some((depth, outer_binding)) = target_scope
+            .ancestors()
+            .enumerate()
+            .find_map(|(depth, scope)| Some((depth, scope.get_binding(&name)?)))
+        else {
+            undeclared_names.push(name);
+            continue;
+        };
+        if depth <= redeclaration_depth
+            // A `var` declared in a nested block of the target scope is hoisted through it,
+            // so it collides with a `let` or `const` moved into the target scope.
+            || target_range.contains_range(outer_binding.range())
+            || outer_binding
+                .all_references()
+                .any(|reference| target_range.contains(reference.range_start()))
+        {
+            return false;
+        }
+    }
+    if undeclared_names.is_empty() {
+        return true;
+    }
+    // No scope declares these names, so references to them are globals or unresolved.
+    !model.all_unresolved_references().any(|reference| {
+        target_range.contains_range(reference.range())
+            && has_any_name(&reference.tree(), &undeclared_names)
+    }) && !model.all_global_references().any(|reference| {
+        let node = reference.syntax();
+        target_range.contains_range(node.text_trimmed_range())
+            && AnyJsIdentifierReference::cast(node)
+                .is_some_and(|reference| has_any_name(&reference, &undeclared_names))
+    })
+}
+
+/// Returns whether `reference` refers to one of `names`, which must be unescaped.
+fn has_any_name(reference: &AnyJsIdentifierReference, names: &[String]) -> bool {
+    reference.value_token().is_ok_and(|token| {
+        let name = unescape_js_identifier(token.text_trimmed());
+        names.iter().any(|candidate| *candidate == name)
+    })
 }
