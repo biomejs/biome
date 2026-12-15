@@ -164,6 +164,31 @@ pub(in crate::db) fn resolve_callable_function<'db>(
     )
 }
 
+/// Fast entry point for [`resolve_callable_function`] that avoids interning a
+/// Salsa query input for functions and types that cannot resolve to callables.
+#[inline]
+pub(in crate::db) fn resolve_callable_function_for_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<InferredFunction<'db>> {
+    match ty {
+        InferredTypeData::Function(function) => Some(function),
+        InferredTypeData::Local(_)
+        | InferredTypeData::GlobalType(_)
+        | InferredTypeData::GlobalLocal(_)
+        | InferredTypeData::Union(_)
+        | InferredTypeData::InstanceOf(_)
+        | InferredTypeData::Interface(_)
+        | InferredTypeData::Object(_)
+        | InferredTypeData::Literal(_)
+        | InferredTypeData::TypeofType(_)
+        | InferredTypeData::TypeofValue(_) => {
+            resolve_callable_function(db, CallableFunctionInput::new(db, ty))
+        }
+        _ => None,
+    }
+}
+
 // #endregion
 
 // #region CYCLE RESULTS

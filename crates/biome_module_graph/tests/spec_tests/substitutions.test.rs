@@ -1362,6 +1362,7 @@ fn test_overload_selection_recognizes_all_promise_like_return_unions() {
         "paramUnionFromPromise",
         "paramUnionFromPromiseLike",
         "paramUnionFromEither",
+        "paramUnionFromCyclic",
     ] {
         let ty = binding_ty(name);
         assert!(
@@ -1371,11 +1372,7 @@ fn test_overload_selection_recognizes_all_promise_like_return_unions() {
         );
     }
 
-    for name in [
-        "argSyncToPromiseLike",
-        "paramUnionFromSync",
-        "paramUnionFromCyclic",
-    ] {
+    for name in ["argSyncToPromiseLike", "paramUnionFromSync"] {
         let ty = binding_ty(name);
         assert!(
             is_inferred_string_literal(&db, ty, "sync"),
@@ -1552,15 +1549,23 @@ fn test_local_promise_like_without_then_is_not_classified_as_promise_like() {
             interface PromiseLike<T> {
                 value: T;
             }
+            interface LocalThenable<T> extends PromiseLike<T> {
+                tag: string;
+            }
 
             declare function selectLocal(cb: () => PromiseLike<number>): "local";
             declare function selectLocal(cb: () => Promise<number>): "promise";
 
+            declare function selectBuiltinPromise(cb: () => Promise<number>): "promise";
+            declare function selectBuiltinPromise(cb: () => LocalThenable<number>): "localThenable";
+
             declare function returnsPromiseNumber(): Promise<number>;
             declare function returnsLocalPromiseLike(): PromiseLike<number>;
+            declare function returnsLocalThenable(): LocalThenable<number>;
 
             export const selectedPromise = selectLocal(() => returnsPromiseNumber());
             export const selectedLocal = selectLocal(() => returnsLocalPromiseLike());
+            export const selectedLocalThenable = selectBuiltinPromise(() => returnsLocalThenable());
         "#,
     );
 
@@ -1584,6 +1589,11 @@ fn test_local_promise_like_without_then_is_not_classified_as_promise_like() {
         is_inferred_string_literal(&db, binding_ty("selectedLocal"), "local"),
         "selectedLocal must select \"local\", got {}",
         format_inferred_type(&db, binding_ty("selectedLocal"))
+    );
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("selectedLocalThenable"), "localThenable"),
+        "selectedLocalThenable must select \"localThenable\", got {}",
+        format_inferred_type(&db, binding_ty("selectedLocalThenable"))
     );
 }
 
@@ -1646,4 +1656,77 @@ fn test_infer_payload_from_union_of_promise_like_callback_returns() {
         "fromSyncOrPromise must infer boolean | number, got {}",
         format_inferred_type(&db, sync_or_promise)
     );
+}
+
+#[test]
+fn test_overload_selection_accepts_promise_subclasses_any_and_never_callbacks() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface Task<T> extends Promise<T> {
+                cancel(): void;
+            }
+            interface Thenable<T> extends PromiseLike<T> {
+                tag: string;
+            }
+            declare class CustomPromise<T> extends Promise<T> {
+                extra: boolean;
+            }
+
+            declare function selectPromise(cb: () => Promise<number>): "promise";
+            declare function selectPromise(cb: () => PromiseLike<number>): "promiseLike";
+            declare function selectPromise(cb: () => string): "string";
+
+            declare function selectPayload(cb: () => Promise<number>): "number";
+            declare function selectPayload(cb: () => Promise<boolean>): "boolean";
+
+            declare function selectAnyOrNever(cb: () => Promise<number>): "promise";
+            declare function selectAnyOrNever(cb: () => string): "string";
+
+            declare function returnsTaskNumber(): Task<number>;
+            declare function returnsTaskBoolean(): Task<boolean>;
+            declare function returnsCustomPromiseNumber(): CustomPromise<number>;
+            declare function returnsThenableNumber(): Thenable<number>;
+            declare function returnsAny(): any;
+            declare function returnsNever(): never;
+            declare function returnsString(): string;
+
+            export const taskToPromise = selectPromise(() => returnsTaskNumber());
+            export const customPromiseToPromise = selectPromise(() => returnsCustomPromiseNumber());
+            export const thenableToPromiseLike = selectPromise(() => returnsThenableNumber());
+            export const taskPayloadMismatch = selectPayload(() => returnsTaskBoolean());
+            export const anyCallback = selectAnyOrNever(() => returnsAny());
+            export const neverCallback = selectAnyOrNever(() => returnsNever());
+            export const stringCallback = selectAnyOrNever(() => returnsString());
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for (name, expected) in [
+        ("taskToPromise", "promise"),
+        ("customPromiseToPromise", "promise"),
+        ("thenableToPromiseLike", "promiseLike"),
+        ("taskPayloadMismatch", "boolean"),
+        ("anyCallback", "promise"),
+        ("neverCallback", "promise"),
+        ("stringCallback", "string"),
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, expected),
+            "{name} must select \"{expected}\", got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
 }

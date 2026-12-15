@@ -8,10 +8,10 @@ use super::{
     resolver::ResolutionCtx,
 };
 use crate::db::queries::{
-    CallArgumentTypeInput, CallableFunctionInput, MemberTypeInput, ResolvedCallArgument,
+    CallArgumentTypeInput, MemberTypeInput, ResolvedCallArgument,
     collect_callback_return_replacements, infer_call_argument_type,
     infer_call_expression_return_type_from_args, infer_constructor_argument_type,
-    member_type_needs_normalization, normalize_member_type, resolve_callable_function,
+    member_type_needs_normalization, normalize_member_type, resolve_callable_function_for_type,
 };
 use biome_js_semantic::ScopeId;
 use biome_js_type_info::{
@@ -974,8 +974,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         has_initializer: bool,
     ) -> Option<InferredTypeData<'db>> {
         let function = self.resolve_inferred_type(function);
-        let function =
-            resolve_callable_function(self.db, CallableFunctionInput::new(self.db, function))?;
+        let function = resolve_callable_function_for_type(self.db, function)?;
         let parameter = function
             .parameters(self.db)
             .iter()
@@ -1431,10 +1430,9 @@ impl<'db> ResolutionCtx<'db, '_> {
                 }
             }
 
-            let Some(parameter_function) = resolve_callable_function(
-                self.db,
-                CallableFunctionInput::new(self.db, parameter_ty),
-            ) else {
+            let Some(parameter_function) =
+                resolve_callable_function_for_type(self.db, parameter_ty)
+            else {
                 continue;
             };
             let InferredReturnType::Type(parameter_return_ty) =
@@ -1442,9 +1440,7 @@ impl<'db> ResolutionCtx<'db, '_> {
             else {
                 continue;
             };
-            let Some(argument_function) =
-                resolve_callable_function(self.db, CallableFunctionInput::new(self.db, arg))
-            else {
+            let Some(argument_function) = resolve_callable_function_for_type(self.db, arg) else {
                 continue;
             };
             let InferredReturnType::Type(argument_return_ty) =
