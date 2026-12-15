@@ -274,6 +274,7 @@ define_categories! {
     "lint/nursery/noErasingOperation": "https://biomejs.dev/linter/rules/no-erasing-operation",
     "lint/nursery/noExcessiveNestedBlocks": "https://biomejs.dev/linter/rules/no-excessive-nested-blocks",
     "lint/nursery/noExcessiveNestedCallbacks": "https://biomejs.dev/linter/rules/no-excessive-nested-callbacks",
+    "lint/nursery/noExcessiveNestedCalls": "https://biomejs.dev/linter/rules/no-excessive-nested-calls",
     "lint/nursery/noExcessiveSelectorClasses": "https://biomejs.dev/linter/rules/no-excessive-selector-classes",
     "lint/nursery/noExcessiveSelectorComplexity": "https://biomejs.dev/linter/rules/no-excessive-selector-complexity",
     "lint/nursery/noExcessiveStatementsPerFunction": "https://biomejs.dev/linter/rules/no-excessive-statements-per-function",
