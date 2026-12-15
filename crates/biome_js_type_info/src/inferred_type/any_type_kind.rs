@@ -52,6 +52,25 @@ impl<'db> InferredType<'db> {
         )
     }
 
+    /// Returns whether this type is the explicit `any` or `unknown` keyword,
+    /// or a union with one of them as a member.
+    ///
+    /// TypeScript reduces such a union to `any` or `unknown`, so
+    /// `unknown | number` behaves as `unknown`.
+    pub fn contains_any_or_unknown_keyword(self) -> bool {
+        let data = self.data.expand_canonical_global(self.db);
+        let variants = match data {
+            TypeData::Union(union) => union.types(self.db),
+            _ => std::slice::from_ref(&data),
+        };
+        variants.iter().any(|variant| {
+            matches!(
+                variant.expand_canonical_global(self.db),
+                TypeData::AnyKeyword | TypeData::UnknownKeyword
+            )
+        })
+    }
+
     /// Returns whether this type is an array of the explicit `unknown`
     /// keyword, such as `unknown[]` or `readonly unknown[]`.
     pub fn is_unknown_array(self) -> bool {

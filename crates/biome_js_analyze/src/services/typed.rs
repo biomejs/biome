@@ -6,8 +6,8 @@ use biome_analyze::{
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsRoot, JsCallArgumentList,
-    JsClassDeclaration, JsClassExpression, JsLanguage, JsObjectExpression, JsReferenceIdentifier,
-    JsSyntaxNode,
+    JsClassDeclaration, JsClassExportDefaultDeclaration, JsClassExpression, JsLanguage,
+    JsObjectExpression, JsReferenceIdentifier, JsSyntaxNode,
 };
 use biome_js_type_info::InferredType;
 use biome_module_graph::{
@@ -222,6 +222,15 @@ impl TypedService {
                 let binding_range = class
                     .id()
                     .ok()?
+                    .as_js_identifier_binding()?
+                    .name_token()
+                    .ok()?
+                    .text_trimmed_range();
+                return Some(TypeInferenceSource::Binding(binding_range));
+            }
+            if let Some(class) = JsClassExportDefaultDeclaration::cast(ancestor.clone()) {
+                let binding_range = class
+                    .id()?
                     .as_js_identifier_binding()?
                     .name_token()
                     .ok()?
