@@ -8,12 +8,13 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_css_syntax::{
-    AnyCssExpression, AnyCssFunction, CssFunction, ScssInterpolation, ScssModuleMemberAccess,
-    ScssVariable,
+    AnyCssExpression, AnyCssFunction, CssFunction, CssLanguage, ScssInterpolation,
+    ScssModuleMemberAccess, ScssVariable,
 };
 use biome_diagnostics::Severity;
 use biome_rowan::AstNode;
 use biome_rowan::AstSeparatedList;
+use biome_rowan::SyntaxKindSet;
 use biome_rule_options::no_invalid_direction_in_linear_gradient::NoInvalidDirectionInLinearGradientOptions;
 use biome_string_case::StrLikeExtension;
 use regex::Regex;
@@ -163,17 +164,20 @@ impl Rule for NoInvalidDirectionInLinearGradient {
     }
 }
 
+const DYNAMIC_KINDS: SyntaxKindSet<CssLanguage> = AnyCssFunction::KIND_SET
+    .union(ScssVariable::KIND_SET)
+    .union(ScssInterpolation::KIND_SET)
+    .union(ScssModuleMemberAccess::KIND_SET);
+
 /// Whether the expression contains a CSS or Sass function call, a Sass variable, an interpolation
 /// or a module member, such as `var(--dir)`, `$side`, `#{$dir}` or `math.$pi`. The rule doesn't
 /// evaluate these, so it can't check the direction.
 fn has_dynamic_value(expression: &AnyCssExpression) -> bool {
-    expression.syntax().descendants().skip(1).any(|node| {
-        let kind = node.kind();
-        AnyCssFunction::can_cast(kind)
-            || ScssVariable::can_cast(kind)
-            || ScssInterpolation::can_cast(kind)
-            || ScssModuleMemberAccess::can_cast(kind)
-    })
+    expression
+        .syntax()
+        .descendants()
+        .skip(1)
+        .any(|node| DYNAMIC_KINDS.matches(node.kind()))
 }
 
 fn is_standdard_direction(direction: &str, has_prefix: bool) -> bool {
