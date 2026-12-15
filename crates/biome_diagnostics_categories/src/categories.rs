@@ -256,6 +256,7 @@ define_categories! {
     "lint/nursery/noConvexTopOfHourCrons": "https://biomejs.dev/linter/rules/no-convex-top-of-hour-crons",
     "lint/nursery/noConvexWrongRuntimeImports": "https://biomejs.dev/linter/rules/no-convex-wrong-runtime-imports",
     "lint/nursery/noDanglingUnderscore": "https://biomejs.dev/linter/rules/no-dangling-underscore",
+    "lint/nursery/noDeclarationsBeforeEarlyExit": "https://biomejs.dev/linter/rules/no-declarations-before-early-exit",
     "lint/nursery/noDisabledAttribute": "https://biomejs.dev/linter/rules/no-disabled-attribute",
     "lint/nursery/noDoubleComparison": "https://biomejs.dev/linter/rules/no-double-comparison",
     "lint/nursery/noDrizzleDbObjectInsideTransaction": "https://biomejs.dev/linter/rules/no-drizzle-db-object-inside-transaction",
