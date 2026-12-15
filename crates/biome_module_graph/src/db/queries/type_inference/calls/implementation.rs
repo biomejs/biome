@@ -1631,8 +1631,8 @@ fn primitive_wrapper_type<'db>(
 ///
 /// The result is `Some(false)` when a base is of another kind, or when an
 /// object base may hold members that inference could not list. The result is
-/// `None` when the traversal exceeds its work limit, because the unvisited
-/// part may hold either.
+/// `None` when a base cannot be resolved, or when the traversal exceeds its
+/// work limit, because the unknown part may hold either.
 fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Option<bool> {
     let mut seen_types = FxHashSet::default();
     let mut pending = Vec::from([ty]);
@@ -1660,6 +1660,8 @@ fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> 
                     return Some(false);
                 }
             }
+            // A base that could not be resolved may hold members or not.
+            InferredTypeData::Unknown | InferredTypeData::Local(_) => return None,
             _ => return Some(false),
         }
     }
