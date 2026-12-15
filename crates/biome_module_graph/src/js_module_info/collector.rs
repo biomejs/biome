@@ -59,6 +59,8 @@ pub(super) struct JsModuleInfoCollector {
 
     /// Map of parsed declarations, for caching purposes.
     parsed_expressions: FxHashMap<TextRange, TypeId>,
+    declaration_owners: Vec<(TypeId, TextRange)>,
+    pub(super) export_sites: FxHashMap<Text, biome_js_syntax::JsSyntaxNodePtr>,
 
     /// Static and dynamic import paths in source order.
     import_paths: ImportPathMap<JsImportPath>,
@@ -124,7 +126,10 @@ pub(super) enum JsCollectedExport {
 }
 
 impl JsModuleInfoCollector {
-    pub(super) fn new(semantic_model: Arc<SemanticModel>) -> Self {
+    pub(super) fn new(
+        semantic_model: Arc<SemanticModel>,
+        inference_mode: TypeInferenceMode,
+    ) -> Self {
         let mut bindings = Vec::new();
 
         for binding in semantic_model.all_bindings() {
@@ -150,13 +155,15 @@ impl JsModuleInfoCollector {
             function_parameters: FxHashMap::default(),
             variable_declarations: FxHashMap::default(),
             parsed_expressions: FxHashMap::default(),
+            declaration_owners: Vec::new(),
+            export_sites: FxHashMap::default(),
             import_paths: ImportPathMap::default(),
             exports: Vec::new(),
             blanket_reexports: Vec::new(),
             types: TypeStore::default(),
             static_imports: IndexMap::new(),
             diagnostics: Vec::new(),
-            inference_mode: TypeInferenceMode::Disabled,
+            inference_mode,
             referenced_classes: Vec::new(),
             directives: Box::default(),
         }
@@ -174,7 +181,14 @@ impl JsModuleInfoCollector {
             let range = expr.range();
             let scope_id = self.semantic_model.scope(node).id();
             let ty = TypeData::from_any_js_expression(self, scope_id, &expr);
-            let id = self.register_type(Cow::Owned(ty));
+            let id = if matches!(
+                expr,
+                AnyJsExpression::JsObjectExpression(_) | AnyJsExpression::JsClassExpression(_)
+            ) {
+                self.register_owner(ty, range)
+            } else {
+                self.register_type(Cow::Owned(ty))
+            };
             self.parsed_expressions.insert(range, id);
         } else if let Some(param) = JsFormalParameter::cast_ref(node) {
             let scope_id = self.semantic_model.scope(node).id();
@@ -194,6 +208,58 @@ impl JsModuleInfoCollector {
                 .insert(decl.syntax().clone(), type_bindings);
         } else if let Some(import) = biome_js_syntax::JsImport::cast_ref(node) {
             self.push_static_import(import);
+        }
+    }
+
+    fn register_owner(&mut self, ty: TypeData, range: TextRange) -> TypeId {
+        let before = self.types.len();
+        let mut id = self.register_type(Cow::Owned(ty));
+        if self.inference_mode == TypeInferenceMode::Disabled
+            || matches!(self.types.get_by_id(id), TypeData::Unknown)
+        {
+            return id;
+        }
+        // Object bodies can also be interned by synthetic or anonymous types.
+        // Keep their canonical slot ownerless even on first insertion.
+        if id.index() < before || matches!(self.types.get_by_id(id), TypeData::Object(_)) {
+            // Bound occurrence storage independently of the type budget.
+            // On exhaustion, an ownerless body can still supply structural
+            // information. Never return a different declaration's handle.
+            if self.declaration_owners.len() >= MAX_NUM_TYPES {
+                return if matches!(self.types.get_by_id(id), TypeData::Object(_)) {
+                    id
+                } else {
+                    self.register_type(Cow::Owned(TypeData::unknown()))
+                };
+            }
+            id = self.types.insert_declaration_reference(id);
+        }
+        self.declaration_owners.push((id, range));
+        id
+    }
+
+    fn declared_type(&mut self, data: TypeData, range: TextRange) -> TypeReference {
+        // A direct object alias gives the anonymous body a binding. Generic
+        // aliases also have a distinct outer instance carrying the parameters.
+        let reference = match &data {
+            TypeData::Reference(reference) => Some(reference),
+            TypeData::InstanceOf(instance) => Some(&instance.ty),
+            _ => None,
+        };
+        if let Some(TypeReference::Resolved(RawTypeId::Local(body))) = reference
+            && let Ok(index) = self
+                .declaration_owners
+                .binary_search_by_key(&body.index(), |(id, _)| id.index())
+        {
+            self.declaration_owners[index].1 = range;
+            if matches!(data, TypeData::InstanceOf(_)) {
+                return TypeReference::Resolved(RawTypeId::Local(self.register_owner(data, range)));
+            }
+        }
+        if matches!(data, TypeData::Class(_) | TypeData::Interface(_)) {
+            TypeReference::Resolved(RawTypeId::Local(self.register_owner(data, range)))
+        } else {
+            self.reference_to_owned_data(data)
         }
     }
 
@@ -505,14 +571,14 @@ impl JsModuleInfoCollector {
                     }
                 } else {
                     let data = TypeData::from_any_js_declaration(self, scope_id, &decl);
-                    self.reference_to_owned_data(data)
+                    self.declared_type(data, binding.range)
                 };
 
                 return ty;
             } else if let Some(declaration) = AnyJsExportDefaultDeclaration::cast_ref(&ancestor) {
                 let data =
                     TypeData::from_any_js_export_default_declaration(self, scope_id, &declaration);
-                return self.reference_to_owned_data(data);
+                return self.declared_type(data, binding.range);
             } else if let Some(typed_bindings) = JsForVariableDeclaration::cast_ref(&ancestor)
                 .and_then(|decl| {
                     // The iterable follows the declaration in source order, so its
@@ -890,6 +956,32 @@ impl RawTypeCollector for JsModuleInfoCollector {
         Some(self.semantic_model.scope(node).id())
     }
 
+    fn object_type(&mut self, data: TypeData, range: TextRange) -> TypeData {
+        if self.inference_mode == TypeInferenceMode::Disabled {
+            return data;
+        }
+        TypeData::reference(RawTypeId::Local(self.register_owner(data, range)))
+    }
+
+    fn object_declaration(&self, reference: &TypeReference) -> Option<(&TypeData, TextRange)> {
+        let TypeReference::Resolved(RawTypeId::Local(id)) = reference else {
+            return None;
+        };
+        let TypeData::Reference(TypeReference::Resolved(RawTypeId::Local(body))) =
+            self.types.get_by_id(*id)
+        else {
+            return None;
+        };
+        let data @ TypeData::Object(_) = self.types.get_by_id(*body) else {
+            return None;
+        };
+        let index = self
+            .declaration_owners
+            .binary_search_by_key(&id.index(), |(owner, _)| owner.index())
+            .ok()?;
+        Some((data, self.declaration_owners[index].1))
+    }
+
     fn find_type(&self, type_data: &TypeData) -> Option<TypeId> {
         self.types.find(type_data)
     }
@@ -913,6 +1005,14 @@ impl RawTypeCollector for JsModuleInfoCollector {
         expr: &AnyJsExpression,
     ) -> Cow<'_, TypeData> {
         match self.parsed_expressions.get(&expr.range()) {
+            Some(id)
+                if matches!(
+                    expr,
+                    AnyJsExpression::JsObjectExpression(_) | AnyJsExpression::JsClassExpression(_)
+                ) && matches!(self.get_by_id(*id), TypeData::Reference(_)) =>
+            {
+                Cow::Owned(TypeData::reference(RawTypeId::Local(*id)))
+            }
             Some(id) => Cow::Borrowed(self.get_by_id(*id)),
             None => Cow::Owned(TypeData::unknown()),
         }
@@ -944,7 +1044,7 @@ fn register_type_with_limit(
     }
     let unknown_id = types.find(&unknown);
     let reserved_slots = usize::from(unknown_id.is_none());
-    if types.len() < limit.saturating_sub(reserved_slots) {
+    if types.structural_len() < limit.saturating_sub(reserved_slots) {
         return types.insert_cow(type_data);
     }
 
@@ -957,6 +1057,50 @@ fn register_type_with_limit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disabled_inference_skips_source_metadata() {
+        use crate::js_module_info::JsModuleVisitor;
+        use biome_js_parser::{JsParserOptions, parse};
+        use biome_js_semantic::{SemanticModelOptions, semantic_model};
+        use biome_languages::JsFileSource;
+        let parsed = parse(
+            "const obj = { m: 1 }; export { obj as value };",
+            JsFileSource::ts(),
+            JsParserOptions::default(),
+        );
+        let root = parsed.tree();
+        let model = Arc::new(semantic_model(&root, SemanticModelOptions::default()));
+        let info =
+            JsModuleVisitor::new(root, "/index.ts".into(), model, TypeInferenceMode::Disabled)
+                .collect_info();
+        assert!(info.declaration_owners.is_empty());
+        assert!(info.export_sites.is_empty());
+        assert!(info.exports.contains_key("value"));
+    }
+
+    #[test]
+    fn occurrences_do_not_deplete_the_structural_type_budget() {
+        let mut types = TypeStore::default();
+        let mut diagnostics = Vec::new();
+        let object = register_type_with_limit(
+            &mut types,
+            &mut diagnostics,
+            Cow::Owned(TypeData::object_with_members(Box::default())),
+            3,
+        );
+        for _ in 0..4 {
+            types.insert_declaration_reference(object);
+        }
+        let number = register_type_with_limit(
+            &mut types,
+            &mut diagnostics,
+            Cow::Owned(TypeData::Number),
+            3,
+        );
+        assert_eq!(types.get_by_id(number), &TypeData::Number);
+        assert!(diagnostics.is_empty());
+    }
 
     #[test]
     fn type_limit_uses_unknown_without_growing_past_limit() {
@@ -1035,10 +1179,8 @@ impl JsModuleInfo {
     pub(super) fn new(
         mut collector: JsModuleInfoCollector,
         semantic_model: std::sync::Arc<biome_js_semantic::SemanticModel>,
-        inference_mode: TypeInferenceMode,
         flow_roots: FlowRootScanner,
     ) -> Self {
-        collector.inference_mode = inference_mode;
         let finalised = collector.finalise(&semantic_model);
         let mut named_type_ids = finalised
             .raw_binding_types
@@ -1082,6 +1224,9 @@ impl JsModuleInfo {
             raw_expressions: finalised.raw_expressions,
             raw_binding_types: finalised.raw_binding_types,
             named_type_ids: named_type_ids.into_boxed_slice(),
+            declaration_owners: collector.declaration_owners.into_boxed_slice(),
+            export_sites: collector.export_sites,
+            member_sites: Default::default(),
             namespace_members,
             diagnostics: collector.diagnostics.into_iter().map(Into::into).collect(),
             infer_types: collector.inference_mode != TypeInferenceMode::Disabled,

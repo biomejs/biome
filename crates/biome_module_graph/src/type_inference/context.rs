@@ -10,10 +10,12 @@ use biome_js_type_info::interned_types::{
 use biome_rowan::TextRange;
 
 use crate::db::queries::{
-    BindingTypeInput, ExpressionTypeInput, find_member_type, find_value_member_type,
+    BindingTypeInput, BindingTypeWithImportBudgetInput, ExpressionTypeInput, MemberSelection,
+    PropertyInput, SemanticLookup, TypeSubstitutionInput, find_member_type, find_value_member_type,
     infer_binding_type, infer_export_type, infer_expression_function_returns_promise,
     infer_expression_is_array_of_promises, infer_expression_is_promise, infer_expression_type,
-    resolve_callable_type,
+    infer_semantic_expression_type, infer_semantic_import_type, resolve_callable_type,
+    select_property, semantic_return_type,
 };
 use crate::{
     CallArgumentTypeInput, ModuleInfo, NormalizeTypeInput, SymbolFromModuleInfo,
@@ -23,6 +25,47 @@ use crate::{
 use super::{TypeInferenceClassification, TypeInferenceRequestContext};
 
 impl<'db> TypeInferenceRequestContext<'db> {
+    pub(crate) fn semantic_expression_type(
+        &self,
+        module: ModuleInfo,
+        range: TextRange,
+    ) -> Option<SemanticLookup<'db>> {
+        let db = self.db();
+        infer_semantic_expression_type(db, ExpressionTypeInput::new(db, module, range))
+    }
+
+    pub(crate) fn semantic_binding_type(
+        &self,
+        module: ModuleInfo,
+        range: TextRange,
+    ) -> Option<SemanticLookup<'db>> {
+        let db = self.db();
+        let input = BindingTypeInput::new(db, module, range);
+        infer_semantic_import_type(
+            db,
+            BindingTypeWithImportBudgetInput::new(db, input, crate::MAX_ON_DEMAND_IMPORT_DEPTH),
+        )
+    }
+
+    pub(crate) fn selected_property(
+        &self,
+        module: ModuleInfo,
+        receiver: InferredTypeData<'db>,
+        captured: Option<TypeSubstitutionInput<'db>>,
+        name: &str,
+    ) -> Option<&'db (InferredTypeData<'db>, MemberSelection<'db>)> {
+        let db = self.db();
+        select_property(db, PropertyInput::new(db, module, receiver, captured, name)).as_ref()
+    }
+
+    pub(crate) fn semantic_return_type(
+        &self,
+        ty: InferredTypeData<'db>,
+        captured: Option<TypeSubstitutionInput<'db>>,
+    ) -> Option<SemanticLookup<'db>> {
+        semantic_return_type(self.db(), ty, captured)
+    }
+
     /// Resolves the collected type of an expression.
     ///
     /// Returns `None` when the module cannot provide inference or the expression

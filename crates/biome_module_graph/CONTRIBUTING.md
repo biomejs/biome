@@ -328,6 +328,32 @@ requires `A`. If each step creates a new context, no context notices the loop.
 
 ## Vocabulary
 
+### References, symbols, and declarations
+
+| Concept | Question it answers |
+| --- | --- |
+| Reference | Where is this entity being used? |
+| Symbol | Which entity is this? |
+| Declaration | Where and how was it declared? |
+| Type | What shape and behavior does it have? |
+| Value | What does it evaluate to at runtime? |
+
+For example, two variables declared as `number` have distinct symbols. Each
+use of the same variable resolves to the same symbol. A single symbol can
+have several declarations, as with an overloaded function.
+
+With `Typed<AnyJsSymbolLocation>`, a rule can pass `ctx.query()` directly to
+[`ctx.symbol_at_location`](../biome_js_analyze/src/services/typed.rs).
+The query matches both an access and its property name. Choose a narrower
+query such as `Typed<AnyJsMemberExpression>` to visit each access once.
+
+An import has its own symbol. Follow `immediate_target()` to inspect each
+explicit re-export or `target()` to reach the original binding. Iterate
+`symbol.declarations()` and call `declaration.syntax()` to inspect each site
+in its owning module.
+
+### Inference terms
+
 | Term | Meaning |
 | --- | --- |
 | Raw table | Unresolved type descriptions and references collected for one module |

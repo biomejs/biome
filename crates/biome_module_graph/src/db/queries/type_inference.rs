@@ -25,6 +25,8 @@
 //! Call and constructor inference is best effort. Unsupported or unresolved
 //! shapes produce `Unknown` or `None` instead of a TypeScript diagnostic.
 
+pub(crate) use crate::db::type_inference::MemberSelection;
+
 mod calls;
 mod exports;
 mod interned;
@@ -40,22 +42,25 @@ pub use calls::{
     infer_call_argument_type, infer_call_expression_type, infer_constructor_argument_type,
 };
 pub use exports::infer_export_type;
-pub(crate) use exports::{namespace_export_names, resolved_export_origin};
+pub(crate) use exports::{exported_site, namespace_export_names, resolved_export_origin};
 pub use interned::{
     BindingTypeInput, CallArgumentTypeInput, CallExpressionTypeInput, ExpressionTypeInput,
     LocalTypeInput, NormalizeTypeInput,
 };
 pub(crate) use interned::{
     BindingTypeWithImportBudgetInput, CallableFunctionInput, FlowSubjectRootInput,
-    FlowSubjectTypeInput, LocalTypeWithImportBudgetInput, MemberTypeInput, TypeSubstitutionInput,
+    FlowSubjectTypeInput, LocalTypeWithImportBudgetInput, MemberTypeInput, PropertyInput,
+    TypeSubstitutionInput,
+};
+pub(crate) use lookups::{
+    SemanticLookup, infer_binding_type_with_import_budget, infer_flow_binding_baseline,
+    infer_flow_expression_type, infer_flow_subject_states, infer_flow_subject_type,
+    infer_local_type_with_import_budget, infer_semantic_expression_type,
+    infer_semantic_import_type, infer_semantic_local_type, select_property, semantic_return_type,
 };
 pub use lookups::{
     find_member_type, find_value_member_type, infer_binding_type, infer_expression_type,
     infer_local_type, resolve_callable_type,
-};
-pub(crate) use lookups::{
-    infer_binding_type_with_import_budget, infer_flow_binding_baseline, infer_flow_expression_type,
-    infer_flow_subject_states, infer_flow_subject_type, infer_local_type_with_import_budget,
 };
 pub use module_types::{infer_module_types, infer_module_types_bottom_up};
 pub(crate) use module_types::{

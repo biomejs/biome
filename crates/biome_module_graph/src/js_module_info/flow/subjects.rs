@@ -162,8 +162,8 @@ pub(super) fn literal_key(key: &AnyJsExpression) -> Option<PropertyKey> {
 ///   `if (this.x !== null) this.x` (TS2565). An arrow function called where it
 ///   is defined runs in its constructor's flow, so no arrow function whose
 ///   `this` comes from a constructor narrows it either.
-/// - In a `static` member or static block, where `this` is the class itself,
-///   which Biome types as an instance of the class.
+/// - In a `static` member or static block. The flow table does not track
+///   paths on the class constructor.
 /// - In a member with a `this` parameter, whose type Biome ignores.
 /// - In a member of a class or object literal without such a name, such as an
 ///   object literal passed to a call. Biome types that `this` from an

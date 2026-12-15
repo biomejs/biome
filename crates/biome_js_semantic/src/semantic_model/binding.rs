@@ -506,6 +506,7 @@ pub type AllBindingWriteReferencesIter =
     std::iter::Successors<Reference, fn(&Reference) -> Option<Reference>>;
 
 /// Provides access to all semantic data of a specific binding.
+#[derive(Clone)]
 pub struct Binding {
     pub(crate) data: Arc<SemanticModelData>,
     pub(crate) id: BindingId,
@@ -531,6 +532,28 @@ impl Display for Binding {
 }
 
 impl Binding {
+    /// Returns the signatures and implementation of a function overload set
+    /// in declaration order. Single functions have no overload set.
+    pub fn overloads(&self) -> &[BindingId] {
+        if self.declaration_kind() != JsDeclarationKind::Function {
+            return &[];
+        }
+        let Ok(token) = self.tree().name_token() else {
+            return &[];
+        };
+        let name = crate::identifier_name(token.token_text_trimmed());
+        for scope in self.scope().ancestors() {
+            if let Some(set) = self.data.scopes[scope.id().index()]
+                .overloads_by_name
+                .get(name.text())
+                && set.contains(&self.id)
+            {
+                return set;
+            }
+        }
+        &[]
+    }
+
     /// Returns the scope of this binding
     pub fn scope(&self) -> Scope {
         let binding = self.data.binding(self.id);

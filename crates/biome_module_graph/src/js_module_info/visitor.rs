@@ -45,7 +45,8 @@ impl JsModuleVisitor {
     }
 
     pub fn collect_info(mut self) -> JsModuleInfo {
-        let mut collector = JsModuleInfoCollector::new(self.semantic_model.clone());
+        let mut collector =
+            JsModuleInfoCollector::new(self.semantic_model.clone(), self.inference_mode);
         collector.directives = self.collect_directives();
         let mut flow_roots = FlowRootScanner::default();
         // Declaration files contain no code that runs, so no root can need flow.
@@ -88,12 +89,7 @@ impl JsModuleVisitor {
             }
         }
 
-        JsModuleInfo::new(
-            collector,
-            self.semantic_model,
-            self.inference_mode,
-            flow_roots,
-        )
+        JsModuleInfo::new(collector, self.semantic_model, flow_roots)
     }
 
     fn collect_directives(&self) -> Box<[TokenText]> {
@@ -388,6 +384,12 @@ impl JsModuleVisitor {
                 .and_then(|export_as| export_as.exported_name().ok())
                 .and_then(|name| name.inner_string_text().ok())
                 .map_or_else(|| imported_name.clone(), unescape_js_string);
+            if self.inference_mode != TypeInferenceMode::Disabled {
+                collector.export_sites.insert(
+                    export_name.clone(),
+                    biome_js_syntax::JsSyntaxNodePtr::new(specifier.syntax()),
+                );
+            }
             collector.register_export(JsCollectedExport::Reexport {
                 export_name,
                 reexport: JsReexport {
@@ -419,6 +421,12 @@ impl JsModuleVisitor {
                     .and_then(|name| name.value_token().ok())
                     .map(|name_token| name_token.token_text_trimmed());
                 if let Some(local_name) = local_name {
+                    if self.inference_mode != TypeInferenceMode::Disabled {
+                        collector.export_sites.insert(
+                            export_name.clone(),
+                            biome_js_syntax::JsSyntaxNodePtr::new(specifier.syntax()),
+                        );
+                    }
                     collector.register_export_with_name(export_name, local_name);
                 }
             }

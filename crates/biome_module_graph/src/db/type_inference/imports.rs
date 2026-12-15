@@ -35,10 +35,6 @@ pub(super) const MAX_NAMESPACE_IMPORT_MEMBER_STEPS: usize = 64;
 #[derive(Clone, Debug, Eq, PartialEq, salsa::SalsaValue)]
 pub(crate) enum ExportOriginResult {
     /// The completed search found no declaration.
-    ///
-    /// Unresolved paths, unavailable modules, non-JavaScript modules, and
-    /// modules with type inference disabled are skipped, so `Missing` does not
-    /// prove that the export is absent from source code.
     Missing,
     /// The module and local export name of the declaration.
     ///
@@ -49,7 +45,7 @@ pub(crate) enum ExportOriginResult {
     ///
     /// Reaching the same declaration through multiple paths is not ambiguous.
     Ambiguous,
-    /// The work limit was reached before the search completed.
+    /// The work limit was reached or a module could not be inspected.
     Indeterminate,
 }
 
@@ -85,7 +81,7 @@ struct ResolvedExport<'db> {
 }
 
 struct ExportOrigin {
-    identity: ExportIdentity,
+    own_export: Option<JsOwnExport>,
     module: ModuleInfo,
     name: Text,
 }
@@ -103,6 +99,7 @@ enum ExportResolutionStep<'db> {
 }
 
 enum ExportOriginStep {
+    Indeterminate,
     Continue,
     Found(ExportOrigin),
 }
@@ -115,7 +112,7 @@ enum ExportOriginStep {
 /// Distinct declarations reached through blanket re-exports are ambiguous;
 /// repeated paths to the same declaration are accepted. Cycles are skipped.
 /// The search returns [`ExportOriginResult::Indeterminate`] after 1024 distinct
-/// module-and-name steps beyond the root.
+/// module-and-name steps beyond the root or when a re-export cannot be read.
 ///
 /// For example, searching for `Public` below returns the declaration named
 /// `Internal` from `source.ts`:
@@ -131,6 +128,7 @@ pub(in crate::db) fn find_export_origin(
     db: &dyn ModuleDb,
     root_module: ModuleInfo,
     root_name: Text,
+    stop_at_specifier: bool,
 ) -> ExportOriginResult {
     let mut stack = Vec::new();
     let mut seen = FxHashSet::default();
@@ -138,7 +136,8 @@ pub(in crate::db) fn find_export_origin(
     let mut remaining_steps = MAX_EXPORT_RESOLUTION_STEPS;
 
     seen.insert((ModuleKey::new(root_module.as_id()), root_name.clone()));
-    match find_export_origin_in_module(db, root_module, &root_name, &mut stack) {
+    match find_export_origin_in_module(db, root_module, &root_name, &mut stack, stop_at_specifier) {
+        ExportOriginStep::Indeterminate => return ExportOriginResult::Indeterminate,
         ExportOriginStep::Continue => {}
         ExportOriginStep::Found(candidate) => resolved = Some(candidate),
     }
@@ -152,11 +151,14 @@ pub(in crate::db) fn find_export_origin(
         }
         remaining_steps -= 1;
 
-        match find_export_origin_in_module(db, module, &name, &mut stack) {
+        match find_export_origin_in_module(db, module, &name, &mut stack, stop_at_specifier) {
+            ExportOriginStep::Indeterminate => return ExportOriginResult::Indeterminate,
             ExportOriginStep::Continue => {}
             ExportOriginStep::Found(candidate) => {
                 if let Some(previous) = &resolved {
-                    if previous.identity != candidate.identity {
+                    if previous.module != candidate.module
+                        || previous.own_export != candidate.own_export
+                    {
                         return ExportOriginResult::Ambiguous;
                     }
                 } else {
@@ -264,22 +266,26 @@ fn find_export_origin_in_module(
     module: ModuleInfo,
     name: &Text,
     stack: &mut Vec<(ModuleInfo, Text)>,
+    stop_at_specifier: bool,
 ) -> ExportOriginStep {
-    let module_key = ModuleKey::new(module.as_id());
     let ModuleInfoKind::Js(js_info) = module.kind(db) else {
-        return ExportOriginStep::Continue;
+        return ExportOriginStep::Indeterminate;
     };
     if !js_info.infer_types {
-        return ExportOriginStep::Continue;
+        return ExportOriginStep::Indeterminate;
     }
 
+    if stop_at_specifier && js_info.export_sites.contains_key(name.text()) {
+        return ExportOriginStep::Found(ExportOrigin {
+            own_export: None,
+            module,
+            name: name.clone(),
+        });
+    }
     match js_info.exports.get(name.text()) {
         Some(JsExport::Own(own_export) | JsExport::OwnType(own_export)) => {
             ExportOriginStep::Found(ExportOrigin {
-                identity: ExportIdentity {
-                    module: module_key,
-                    own_export: own_export.clone(),
-                },
+                own_export: Some(own_export.clone()),
                 module,
                 name: name.clone(),
             })
@@ -292,6 +298,8 @@ fn find_export_origin_in_module(
                     ImportSymbol::Named(name) => name.clone(),
                 };
                 stack.push((module, name));
+            } else {
+                return ExportOriginStep::Indeterminate;
             }
             ExportOriginStep::Continue
         }
@@ -300,6 +308,8 @@ fn find_export_origin_in_module(
             for reexport in js_info.blanket_reexports.iter().rev() {
                 if let Some(module) = module_for_import(db, module, &reexport.import) {
                     stack.push((module, name.clone()));
+                } else {
+                    return ExportOriginStep::Indeterminate;
                 }
             }
             ExportOriginStep::Continue
@@ -1081,7 +1091,12 @@ fn inferred_type_from_binding_on_demand<'db>(
         }
         super::ImportResolution::OnDemand { remaining } => {
             let input = BindingTypeWithImportBudgetInput::new(db, input, remaining);
-            infer_binding_type_with_import_budget(db, input).unwrap_or(InferredTypeData::Unknown)
+            let ty = if resolution_ctx.retain_declarations {
+                crate::db::queries::infer_semantic_import_type(db, input).map(|(ty, _)| ty)
+            } else {
+                infer_binding_type_with_import_budget(db, input)
+            };
+            ty.unwrap_or(InferredTypeData::Unknown)
         }
         super::ImportResolution::FromTables { .. } | super::ImportResolution::CycleFallback(_) => {
             infer_binding_type(db, input).unwrap_or(InferredTypeData::Unknown)

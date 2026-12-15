@@ -647,13 +647,10 @@ impl TypeData {
                 }
                 _ => Self::unknown(),
             },
-            AnyJsExpression::JsSuperExpression(_) => Self::from(TypeofExpression::Super(
-                TypeofThisOrSuperExpression::from_any_js_expression(scope_id, expr),
-            )),
+            AnyJsExpression::JsSuperExpression(_) | AnyJsExpression::JsThisExpression(_) => {
+                Self::from_this_or_super(collector, scope_id, expr)
+            }
             AnyJsExpression::JsTemplateExpression(expr) => Self::from_js_template_expression(expr),
-            AnyJsExpression::JsThisExpression(_) => Self::from(TypeofExpression::This(
-                TypeofThisOrSuperExpression::from_any_js_expression(scope_id, expr),
-            )),
             AnyJsExpression::TsAsExpression(expr) => {
                 let Ok(annotation) = expr.ty() else {
                     return Self::unknown();
@@ -844,12 +841,13 @@ impl TypeData {
                         member
                     })
                     .collect();
-                Self::Object(Box::new(Object {
+                let data = Self::Object(Box::new(Object {
                     prototype: None,
                     members,
                     has_unknown_members,
                     kind: ObjectKind::Shape,
-                }))
+                }));
+                collector.object_type(data, ty.range())
             }
             AnyTsType::TsParenthesizedType(ty) => ty
                 .ty()
@@ -2421,27 +2419,28 @@ impl TypeMember {
                     )
                 })
             }
-            AnyJsClassMember::JsGetterClassMember(member) => {
-                member.name().ok().and_then(|name| name.name()).map(|name| {
-                    let name = text_from_class_member_name(name.clone());
-                    let function = Function {
-                        is_async: false,
-                        type_parameters: [].into(),
-                        name: Some(name.clone()),
-                        parameters: [].into(),
-                        return_type: ReturnType::Type(getter_return_type(
-                            collector,
-                            scope_id,
-                            member.return_type(),
-                            member.body().ok(),
-                        )),
-                    };
-                    Self {
-                        kind: TypeMemberKind::Getter(name),
-                        ty: collector.reference_to_owned_data(function.into()),
-                    }
-                })
-            }
+            AnyJsClassMember::JsGetterClassMember(member) => Self::from_class_getter(
+                collector,
+                scope_id,
+                member.name().ok()?,
+                member.return_type(),
+                member.body().ok(),
+                member
+                    .modifiers()
+                    .into_iter()
+                    .any(|modifier| modifier.as_js_static_modifier().is_some()),
+            ),
+            AnyJsClassMember::TsGetterSignatureClassMember(member) => Self::from_class_getter(
+                collector,
+                scope_id,
+                member.name().ok()?,
+                member.return_type(),
+                None,
+                member
+                    .modifiers()
+                    .into_iter()
+                    .any(|modifier| modifier.as_js_static_modifier().is_some()),
+            ),
             AnyJsClassMember::TsInitializedPropertySignatureClassMember(member) => {
                 member.name().ok().and_then(|name| {
                     let ty = collector.reference_to_resolved_expression(
@@ -2497,6 +2496,36 @@ impl TypeMember {
                 None
             }
         }
+    }
+
+    fn from_class_getter(
+        collector: &mut dyn RawTypeCollector,
+        scope_id: ScopeId,
+        name: AnyJsClassMemberName,
+        annotation: Option<TsTypeAnnotation>,
+        body: Option<JsFunctionBody>,
+        is_static: bool,
+    ) -> Option<Self> {
+        let name = text_from_class_member_name(name.name()?);
+        let ty = getter_return_type(collector, scope_id, annotation, body);
+        if is_static {
+            // Static members expose their read type directly.
+            return Some(Self {
+                kind: TypeMemberKind::NamedStatic(name),
+                ty,
+            });
+        }
+        let function = Function {
+            is_async: false,
+            type_parameters: [].into(),
+            name: Some(name.clone()),
+            parameters: [].into(),
+            return_type: ReturnType::Type(ty),
+        };
+        Some(Self {
+            kind: TypeMemberKind::Getter(name),
+            ty: collector.reference_to_owned_data(function.into()),
+        })
     }
 
     pub fn from_any_js_object_member(
@@ -2705,10 +2734,9 @@ impl TypeMember {
                         None,
                     )),
                 };
-                let ty = collector.register_and_resolve(function.into()).into();
                 Some(Self {
                     kind: TypeMemberKind::Getter(name.into()),
-                    ty: RawTypeId::Local(collector.optional(ty)).into(),
+                    ty: collector.register_and_resolve(function.into()).into(),
                 })
             }
             AnyTsTypeMember::TsIndexSignatureTypeMember(member) => {
@@ -3284,9 +3312,12 @@ fn is_direct_class_or_object_member(node: &JsSyntaxNode) -> bool {
         .unwrap_or_default()
 }
 
-impl TypeofThisOrSuperExpression {
-    /// Detect a nearest parent that can be used as type of `this`.
-    fn from_any_js_expression(scope_id: ScopeId, expr: &AnyJsExpression) -> Self {
+impl TypeData {
+    fn from_this_or_super(
+        collector: &dyn RawTypeCollector,
+        scope_id: ScopeId,
+        expr: &AnyJsExpression,
+    ) -> Self {
         // The rules are as follows:
         //
         // 1. If we reached a class node, that class is `this`.
@@ -3304,6 +3335,7 @@ impl TypeofThisOrSuperExpression {
                 || JsSetterObjectMember::can_cast(node.kind())
         };
         let mut may_bind_to_object = false;
+        let mut class_side = false;
         let parent = expr
             .syntax()
             .ancestors()
@@ -3317,6 +3349,28 @@ impl TypeofThisOrSuperExpression {
                 }
 
                 may_bind_to_object = may_bind_to_object || binds_this_to_object(&node);
+                if let Some(member) = AnyJsClassMember::cast_ref(&node) {
+                    class_side = match member {
+                        AnyJsClassMember::JsMethodClassMember(method) => method
+                            .modifiers()
+                            .into_iter()
+                            .any(|modifier| modifier.as_js_static_modifier().is_some()),
+                        AnyJsClassMember::JsPropertyClassMember(field) => field
+                            .modifiers()
+                            .into_iter()
+                            .any(|modifier| modifier.as_js_static_modifier().is_some()),
+                        AnyJsClassMember::JsGetterClassMember(getter) => getter
+                            .modifiers()
+                            .into_iter()
+                            .any(|modifier| modifier.as_js_static_modifier().is_some()),
+                        AnyJsClassMember::JsSetterClassMember(setter) => setter
+                            .modifiers()
+                            .into_iter()
+                            .any(|modifier| modifier.as_js_static_modifier().is_some()),
+                        AnyJsClassMember::JsStaticInitializationBlockClassMember(_) => true,
+                        _ => false,
+                    };
+                }
 
                 let binding = if let Some(class) = JsClassDeclaration::cast_ref(&node) {
                     class.id().ok()
@@ -3362,12 +3416,31 @@ impl TypeofThisOrSuperExpression {
 
                 let binding = binding.as_js_identifier_binding()?;
                 let name = text_from_token(binding.name_token())?;
+                // A local variable inside a method can shadow the receiver's name.
+                let scope_id = collector
+                    .scope_for_node(binding.syntax())
+                    .unwrap_or(scope_id);
                 Some(Ok(TypeReferenceQualifier::from_path(scope_id, name).into()))
             })
             .unwrap_or(Err(()))
             .unwrap_or_default();
 
-        Self { parent }
+        let is_super = matches!(expr, AnyJsExpression::JsSuperExpression(_));
+        if class_side {
+            // Static `this` refers to the constructor. The instance-oriented
+            // super lookup cannot select a static base member.
+            return if is_super {
+                Self::unknown()
+            } else {
+                Self::Reference(parent)
+            };
+        }
+        let receiver = TypeofThisOrSuperExpression { parent };
+        Self::from(if is_super {
+            TypeofExpression::Super(receiver)
+        } else {
+            TypeofExpression::This(receiver)
+        })
     }
 }
 
@@ -3742,6 +3815,11 @@ fn type_data_from_const_assertion_expression(
     let inner_type = collector
         .resolve_expression(scope_id, &expression)
         .into_owned();
+    if let TypeData::Reference(reference) = &inner_type
+        && collector.object_declaration(reference).is_some()
+    {
+        return TypeData::Reference(apply_deep_const_reference(collector, reference, 0));
+    }
     apply_deep_const(collector, inner_type)
 }
 
@@ -3852,6 +3930,12 @@ fn apply_deep_const_reference(
         return TypeReference::unknown();
     }
 
+    if let Some((body, range)) = collector.object_declaration(type_reference) {
+        let body = body.clone();
+        let transformed = apply_deep_const_inner(collector, body, depth);
+        let data = collector.object_type(transformed, range);
+        return collector.reference_to_owned_data(data);
+    }
     let Some(inner_type) = collector.get_by_reference(type_reference).cloned() else {
         return type_reference.clone();
     };

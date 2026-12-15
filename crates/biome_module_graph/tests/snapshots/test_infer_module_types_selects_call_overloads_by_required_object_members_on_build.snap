@@ -53,7 +53,10 @@ Binding MaybeResult "MaybeResult" =>
     prototype: No prototype
     members: ["isPending": bool: true]
   }
-  | DefinedResult
+  | Object {
+    prototype: No prototype
+    members: ["isPending": bool: false]
+  }
 
 Binding query "query" => sync Function "query" {
   accepts: {

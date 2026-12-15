@@ -19,7 +19,7 @@ use biome_rowan::Text;
 /// type. Separating these steps prevents export discovery from joining a type
 /// inference cycle. Returns `Missing` when no reachable declaration owns the
 /// name, `Ambiguous` when different `export *` paths provide it, and
-/// `Indeterminate` when traversal reaches its work limit.
+/// `Indeterminate` for unavailable modules or exhausted walks.
 ///
 /// In the following example, resolving `result` from `facade.ts` returns the
 /// `source.ts` module and the local name `value`.
@@ -40,7 +40,7 @@ pub(crate) fn resolved_export_origin<'db>(
         TypeInferenceQueryKind::Exports,
         TypeInferenceProfileOrigin::document(*symbol.module(db)),
         "resolved_export_origin",
-        || find_export_origin(db, *symbol.module(db), Text::from(symbol.name(db))),
+        || find_export_origin(db, *symbol.module(db), Text::from(symbol.name(db)), false),
     )
 }
 
@@ -96,8 +96,41 @@ pub(crate) fn namespace_export_names(db: &dyn ModuleDb, module: ModuleInfo) -> O
     )
 }
 
-// #endregion
+/// Resolves through transparent star exports, stopping at the first explicit
+/// specifier on each path. Different specifiers have distinct identities even
+/// if they ultimately forward the same binding.
+#[salsa::tracked]
+fn immediate_export_origin<'db>(
+    db: &'db dyn ModuleDb,
+    symbol: SymbolFromModuleInfo<'db>,
+) -> ExportOriginResult {
+    execute_query(
+        TypeInferenceQueryKind::Exports,
+        TypeInferenceProfileOrigin::document(*symbol.module(db)),
+        "immediate_export_origin",
+        || find_export_origin(db, *symbol.module(db), Text::from(symbol.name(db)), true),
+    )
+}
 
+pub(crate) fn exported_site(
+    db: &dyn ModuleDb,
+    module: ModuleInfo,
+    name: &str,
+    immediate: bool,
+) -> Option<(ModuleInfo, Text)> {
+    let symbol = SymbolFromModuleInfo::new(db, name, module);
+    let result = if immediate {
+        immediate_export_origin(db, symbol)
+    } else {
+        resolved_export_origin(db, symbol)
+    };
+    let ExportOriginResult::Found { module, name } = result else {
+        return None;
+    };
+    Some((*module, name.clone()))
+}
+
+// #endregion
 // #region CYCLE RESULTS
 
 fn infer_export_type_cycle_result<'db>(

@@ -785,9 +785,8 @@ fn constructors_keep_paths_on_this_unnarrowed() {
 
 // TypeScript 7.0.2 (`tsc --strict`) narrows `staticMethod` and `staticBlock` to
 // `string`, and reports TS2339 at `instanceField`, because `this` in a static
-// method or static block is the class. Biome types `this` there as an instance
-// of the class, so it cannot read the type of `this.s`, and it reads `this.x`
-// from the instance. It narrows no path on `this` there.
+// method or static block is the class. Biome reads the declared type of
+// `this.s` without narrowing and cannot find `this.x` on the constructor.
 #[test]
 fn static_members_keep_paths_on_this_unnarrowed() {
     use InferredTypeData::{Null, String, Unknown};
@@ -805,9 +804,9 @@ fn static_members_keep_paths_on_this_unnarrowed() {
     assert_reads(
         SOURCE,
         &[
-            ("staticMethod", "this.s", &[Unknown]),
-            ("instanceField", "this.x", &[String, Null]),
-            ("staticBlock", "this.s", &[Unknown]),
+            ("staticMethod", "this.s", &[String, Null]),
+            ("instanceField", "this.x", &[Unknown]),
+            ("staticBlock", "this.s", &[String, Null]),
         ],
     );
 }

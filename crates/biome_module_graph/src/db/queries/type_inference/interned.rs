@@ -167,4 +167,18 @@ pub struct NormalizeTypeInput<'db> {
     pub ty: InferredTypeData<'db>,
 }
 
+/// A property projection independent of the expression that produced the receiver.
+#[salsa::interned]
+#[derive(Debug)]
+pub(crate) struct PropertyInput<'db> {
+    #[returns(copy)]
+    pub module: ModuleInfo,
+    #[returns(copy)]
+    pub receiver: InferredTypeData<'db>,
+    #[returns(copy)]
+    pub captured: Option<TypeSubstitutionInput<'db>>,
+    #[returns(ref)]
+    pub name: String,
+}
+
 // #endregion

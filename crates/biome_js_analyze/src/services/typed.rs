@@ -5,9 +5,9 @@ use biome_analyze::{
 };
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsRoot, JsCallArgumentList,
-    JsClassDeclaration, JsClassExpression, JsLanguage, JsObjectExpression, JsReferenceIdentifier,
-    JsSyntaxNode,
+    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsMemberExpression, AnyJsRoot,
+    JsCallArgumentList, JsClassDeclaration, JsClassExpression, JsIdentifierExpression, JsLanguage,
+    JsName, JsObjectExpression, JsReferenceIdentifier, JsSyntaxNode, TsReferenceType,
 };
 use biome_js_type_info::InferredType;
 use biome_module_graph::{
@@ -17,12 +17,13 @@ use biome_module_graph::{
         ExpectedCallArgumentTypeRequest, ExpectedConstructorArgumentTypeRequest,
         FunctionReturnTypeRequest, MemberReturnTypeRequest, NormalizedBindingTypeRequest,
         NormalizedExpressionTypeRequest, PromiseClassificationRequest,
-        PromiseReturningFunctionClassificationRequest, ThenableClassificationRequest,
-        TypeInferenceArgument, TypeInferenceCaller, TypeInferenceClassification,
-        TypeInferenceRequest, TypeInferenceSource, execute_type_inference_request,
+        PromiseReturningFunctionClassificationRequest, SemanticType, SemanticTypeRequest, Symbol,
+        SymbolRequest, ThenableClassificationRequest, TypeInferenceArgument, TypeInferenceCaller,
+        TypeInferenceClassification, TypeInferenceRequest, TypeInferenceSource,
+        execute_type_inference_request,
     },
 };
-use biome_rowan::{AstNode, AstSeparatedList, TextRange};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, declare_node_union};
 use std::rc::Rc;
 
 #[derive(Clone)]
@@ -37,6 +38,13 @@ impl TypedModule {
     }
 }
 
+declare_node_union! {
+    /// References and property accesses accepted by [TypedService::symbol_at_location].
+    /// A [JsName] identifies the property in a static member access.
+    pub AnyJsSymbolLocation = JsReferenceIdentifier | JsIdentifierExpression | TsReferenceType
+        | AnyJsMemberExpression | JsName
+}
+
 /// Service for use with type inference rules.
 ///
 /// This service retrieves inferred types for arbitrary expressions or function
@@ -49,6 +57,70 @@ pub struct TypedService {
 }
 
 impl TypedService {
+    /// Looks up a reference, identifier expression or statically named access in the analyzed file.
+    /// Imports retain their local alias. Use [Symbol::immediate_target] for
+    /// individual export specifiers or [Symbol::target] for the final binding.
+    /// Overloads share one symbol with multiple [Symbol::declarations].
+    ///
+    /// Unsupported or ambiguous accesses return `None`. To inspect partial
+    /// results, call [SemanticType::property] on the receiver instead.
+    pub fn symbol_at_location(&self, node: &AnyJsSymbolLocation) -> Option<Symbol<'_>> {
+        let reference = match node {
+            AnyJsSymbolLocation::JsReferenceIdentifier(reference) => reference.clone(),
+            AnyJsSymbolLocation::JsIdentifierExpression(expression) => expression.name().ok()?,
+            AnyJsSymbolLocation::TsReferenceType(ty) => {
+                ty.name().ok()?.as_js_reference_identifier()?.clone()
+            }
+            AnyJsSymbolLocation::AnyJsMemberExpression(access) => {
+                return self.member_symbol(access);
+            }
+            AnyJsSymbolLocation::JsName(name) => {
+                return self.member_symbol(&name.parent::<AnyJsMemberExpression>()?);
+            }
+        };
+        let binding = self.model()?.binding(&reference)?;
+        let module = self.module.as_ref()?;
+        self.execute_request(
+            module,
+            SymbolRequest::new_binding(module.module, node.range(), binding.range()),
+        )
+    }
+
+    fn member_symbol(&self, access: &AnyJsMemberExpression) -> Option<Symbol<'_>> {
+        let name = access.member_name()?;
+        let decoded;
+        let key = match (access, &name) {
+            (
+                AnyJsMemberExpression::JsComputedMemberExpression(_),
+                biome_js_syntax::static_value::StaticValue::String(token),
+            ) => {
+                decoded =
+                    biome_js_syntax::unescape_js_string(biome_js_syntax::inner_string_text(token));
+                decoded.text()
+            }
+            _ => name.text(),
+        };
+        self.type_at_location(&access.object().ok()?)?
+            .property(key)?
+            .symbol()
+            .cloned()
+    }
+
+    /// Preserves declaration identities while navigating return types and
+    /// properties. Use [Self::type_of_expression] for structural checks alone.
+    ///
+    /// Given `declare function get(): Box<string>`, a rule can start at a
+    /// reference to `get`, call [SemanticType::return_type], then look up
+    /// `property("value")`. The resulting property exposes both the substituted
+    /// type and the declaration from `Box<T>`, even without a call or access.
+    pub fn type_at_location(&self, expression: &AnyJsExpression) -> Option<SemanticType<'_>> {
+        let module = self.module.as_ref()?;
+        self.execute_request(
+            module,
+            SemanticTypeRequest::new(module.module, expression.range()),
+        )
+    }
+
     fn execute_request<'db, R>(&'db self, typed_module: &'db TypedModule, request: R) -> R::Output
     where
         R: TypeInferenceRequest<'db>,
@@ -401,3 +473,6 @@ where
         N::unwrap_cast(node.clone())
     }
 }
+
+#[cfg(test)]
+mod symbols;
