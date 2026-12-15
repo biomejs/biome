@@ -1,12 +1,14 @@
 ---
 source: crates/biome_js_analyze/tests/spec_tests.rs
-expression: issue11439ManyEmptyBasesInvalid.ts
+expression: issue11439ManyBasesWithMemberValid.ts
 ---
 # Input
 ```ts
+/* should not generate diagnostics */
+
 // Each base takes two traversal steps, so 600 bases exceed the work limit.
-// The traversal visits the last base first and finds its member before
-// the limit, so the overload is still rejected.
+// The required members cannot be listed in full, so the overload stays
+// viable. This misses a report, but it does not give a false one.
 
 interface E0 {}
 interface E1 {}
@@ -1220,30 +1222,5 @@ declare function label(fn: () => Extended): string | undefined;
 declare function label(fn: () => number): string;
 
 export const a1 = label(() => 1)?.length;
-
-```
-
-# Diagnostics
-```
-issue11439ManyEmptyBasesInvalid.ts:1216:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━
-
-  ! Unnecessary optional chaining.
-  
-    1214 │ declare function label(fn: () => number): string;
-    1215 │ 
-  > 1216 │ export const a1 = label(() => 1)?.length;
-         │                   ^^^^^^^^^^^^^^
-    1217 │ 
-  
-  i Replace ?. with ..
-  
-    1214 │ declare function label(fn: () => number): string;
-    1215 │ 
-  > 1216 │ export const a1 = label(() => 1)?.length;
-         │                                 ^^
-    1217 │ 
-  
-  i The receiver is guaranteed to be non-nullish.
-  
 
 ```

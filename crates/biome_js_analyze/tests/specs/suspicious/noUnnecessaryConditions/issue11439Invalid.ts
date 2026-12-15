@@ -47,3 +47,13 @@ declare function tag(fn: () => FromAlias): string | undefined;
 declare function tag(fn: () => number): string;
 
 export const a7 = tag(() => 1)?.length;
+
+interface Sized {
+    size: number;
+}
+
+declare function measure(fn: () => Sized): string | undefined;
+declare function measure(fn: () => string): string;
+declare const text: () => string;
+
+export const a8 = measure(text)?.length;

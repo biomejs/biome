@@ -54,6 +54,16 @@ declare function tag(fn: () => number): string;
 
 export const a7 = tag(() => 1)?.length;
 
+interface Sized {
+    size: number;
+}
+
+declare function measure(fn: () => Sized): string | undefined;
+declare function measure(fn: () => string): string;
+declare const text: () => string;
+
+export const a8 = measure(text)?.length;
+
 ```
 
 # Diagnostics
@@ -223,6 +233,7 @@ issue11439Invalid.ts:49:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 49 │ export const a7 = tag(() => 1)?.length;
        │                   ^^^^^^^^^^^^
     50 │ 
+    51 │ interface Sized {
   
   i Replace ?. with ..
   
@@ -231,6 +242,31 @@ issue11439Invalid.ts:49:19 lint/suspicious/noUnnecessaryConditions ━━━━�
   > 49 │ export const a7 = tag(() => 1)?.length;
        │                               ^^
     50 │ 
+    51 │ interface Sized {
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue11439Invalid.ts:59:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    57 │ declare const text: () => string;
+    58 │ 
+  > 59 │ export const a8 = measure(text)?.length;
+       │                   ^^^^^^^^^^^^^
+    60 │ 
+  
+  i Replace ?. with ..
+  
+    57 │ declare const text: () => string;
+    58 │ 
+  > 59 │ export const a8 = measure(text)?.length;
+       │                                ^^
+    60 │ 
   
   i The receiver is guaranteed to be non-nullish.
   

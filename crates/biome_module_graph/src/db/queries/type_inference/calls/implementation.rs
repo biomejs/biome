@@ -12,8 +12,10 @@ use crate::db::type_inference::{
 };
 use crate::module_graph::ModuleInfoKind;
 use crate::{ModuleDb, module_for_key};
+use biome_js_semantic::ScopeId;
 use biome_js_type_info::{
-    RawTypeData, TypeReference, TypeResolverLevel, global_types,
+    Path, RawTypeData, TypeReference, TypeReferenceQualifier, TypeResolverLevel,
+    global_type_id_for_qualifier, global_types,
     interned_types::{
         CallArgumentType as InferredCallArgumentType,
         FunctionParameter as InferredFunctionParameter, InternedConstructor as InferredConstructor,
@@ -1331,6 +1333,20 @@ impl<'db> ArgumentTypeCompatibility<'db> {
             ) if is_empty_interface(db, self.parameter_ty) != Some(false) => {
                 ArgumentMatchAction::Match
             }
+            // An interface with members accepts a primitive when the built-in
+            // type that wraps the primitive, such as `String`, has each required
+            // member. A wrapper that cannot be found keeps the overload viable.
+            (
+                InferredTypeData::Interface(_),
+                arg_ty @ (InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol),
+            ) => match primitive_wrapper_type(db, arg_ty) {
+                Some(wrapper_ty) => self.primitive_wrapper_action(db, wrapper_ty),
+                None => ArgumentMatchAction::Match,
+            },
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
@@ -1414,6 +1430,44 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 None if argument_lists_every_member => return ArgumentMatchAction::Mismatch,
                 None => {}
             }
+        }
+        ArgumentMatchAction::All(requirements)
+    }
+
+    /// Turns the relation between an interface and a primitive into one
+    /// requirement per member the interface requires.
+    ///
+    /// `wrapper_ty` is the built-in type that provides the members of the
+    /// primitive, such as `String`. The built-in declarations list every member
+    /// of these types, so a required member that `wrapper_ty` does not have
+    /// rejects the relation. Here `string` has `length`, so the first overload
+    /// is kept:
+    ///
+    /// ```ts
+    /// interface Lengthwise { length: number }
+    /// declare function choose(fn: () => Lengthwise): string | undefined;
+    /// declare function choose(fn: () => string): string;
+    /// ```
+    fn primitive_wrapper_action(
+        self,
+        db: &'db dyn ModuleDb,
+        wrapper_ty: InferredTypeData<'db>,
+    ) -> ArgumentMatchAction<'db> {
+        let Some(required_names) = required_structural_member_names(db, self.parameter_ty) else {
+            return ArgumentMatchAction::Match;
+        };
+        let mut requirements = Vec::with_capacity(required_names.len());
+        for name in required_names {
+            let Some(parameter_member) =
+                find_member_type_on_demand(db, self.parameter_ty, name.text())
+            else {
+                continue;
+            };
+            let Some(argument_member) = find_member_type_on_demand(db, wrapper_ty, name.text())
+            else {
+                return ArgumentMatchAction::Mismatch;
+            };
+            requirements.push(self.with_types(parameter_member, argument_member));
         }
         ArgumentMatchAction::All(requirements)
     }
@@ -1545,6 +1599,30 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 
         false
     }
+}
+
+/// Returns the built-in type that provides the members of the primitive `ty`,
+/// such as `String` for `string`.
+///
+/// The result is `None` when `ty` is not a primitive with members, or when the
+/// built-in type cannot be found.
+fn primitive_wrapper_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<InferredTypeData<'db>> {
+    let name = match ty {
+        InferredTypeData::BigInt => "BigInt",
+        InferredTypeData::Boolean => "Boolean",
+        InferredTypeData::Number => "Number",
+        InferredTypeData::String => "String",
+        InferredTypeData::Symbol => "Symbol",
+        _ => return None,
+    };
+    let id = global_type_id_for_qualifier(&TypeReferenceQualifier::from_path(
+        ScopeId::GLOBAL,
+        Path::from(Text::new_static(name)),
+    ))?;
+    Some(global_types(db).get(id))
 }
 
 /// Returns whether `ty` is an interface without members whose `extends`

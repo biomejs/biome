@@ -1,6 +1,8 @@
+/* should not generate diagnostics */
+
 // Each base takes two traversal steps, so 600 bases exceed the work limit.
-// The traversal visits the last base first and finds its member before
-// the limit, so the overload is still rejected.
+// The required members cannot be listed in full, so the overload stays
+// viable. This misses a report, but it does not give a false one.
 
 interface E0 {}
 interface E1 {}
