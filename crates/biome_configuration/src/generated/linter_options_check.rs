@@ -1029,6 +1029,12 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     result.push(("suspicious", "noMisleadingInstantiator", TypeId::of::<biome_rule_options::no_misleading_instantiator::NoMisleadingInstantiatorOptions>()));
     result.push((
         "nursery",
+        "noMisleadingLineBreaks",
+        TypeId::of::<biome_rule_options::no_misleading_line_breaks::NoMisleadingLineBreaksOptions>(
+        ),
+    ));
+    result.push((
+        "nursery",
         "noMisleadingReturnType",
         TypeId::of::<biome_rule_options::no_misleading_return_type::NoMisleadingReturnTypeOptions>(
         ),
