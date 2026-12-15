@@ -187,6 +187,13 @@ fn next_useless_escape(str: &str, quote: u8) -> Option<usize> {
                         return Some(i);
                     }
                 }
+                // An HTML parser ends a `<script>` element at `</script>`, even inside
+                // a string, so `<\/script>` keeps it open.
+                b'/' => {
+                    if !(i > 0 && str.as_bytes()[i - 1] == b'<') {
+                        return Some(i);
+                    }
+                }
                 // Preserve escaping of Unicode characters U+2028 and U+2029
                 0xE2 => {
                     if !(matches!(it.next(), Some((_, 0x80)))
@@ -220,5 +227,15 @@ mod tests {
         assert_eq!(next_useless_escape("\\\u{2028}", b'"'), None);
         assert_eq!(next_useless_escape("\\\u{2029}", b'"'), None);
         assert_eq!(next_useless_escape("\\\u{2030}", b'"'), Some(0));
+    }
+
+    #[test]
+    fn test_next_useless_escape_script_end_tag() {
+        assert_eq!(next_useless_escape(r#""<\/script>""#, b'"'), None);
+        assert_eq!(next_useless_escape(r#"`<\/script>`"#, b'`'), None);
+
+        assert_eq!(next_useless_escape(r#""\/""#, b'"'), Some(1));
+        assert_eq!(next_useless_escape(r#""a\/b""#, b'"'), Some(2));
+        assert_eq!(next_useless_escape(r#""<\/script>\a""#, b'"'), Some(11));
     }
 }

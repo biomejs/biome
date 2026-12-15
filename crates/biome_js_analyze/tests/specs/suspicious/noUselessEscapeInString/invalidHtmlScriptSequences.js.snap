@@ -1,0 +1,78 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidHtmlScriptSequences.js
+---
+# Input
+```js
+/* should generate diagnostics */
+var s = {
+    slash: "a\/b",
+    escapeBeforeClosingTag: "\</script>",
+    uselessEscapeAfterClosingTag: "<\/script>\a",
+};
+
+```
+
+# Diagnostics
+```
+invalidHtmlScriptSequences.js:3:15 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━━━━━━━━━━━━
+
+  ! The character doesn't need to be escaped.
+  
+    1 │ /* should generate diagnostics */
+    2 │ var s = {
+  > 3 │     slash: "a\/b",
+      │               ^
+    4 │     escapeBeforeClosingTag: "\</script>",
+    5 │     uselessEscapeAfterClosingTag: "<\/script>\a",
+  
+  i Only quotes that enclose the string and special characters need to be escaped.
+  
+  i Safe fix: Unescape the character.
+  
+    3 │ ····slash:·"a\/b",
+      │              -    
+
+```
+
+```
+invalidHtmlScriptSequences.js:4:31 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━━━━━━━━━━━━
+
+  ! The character doesn't need to be escaped.
+  
+    2 │ var s = {
+    3 │     slash: "a\/b",
+  > 4 │     escapeBeforeClosingTag: "\</script>",
+      │                               ^
+    5 │     uselessEscapeAfterClosingTag: "<\/script>\a",
+    6 │ };
+  
+  i Only quotes that enclose the string and special characters need to be escaped.
+  
+  i Safe fix: Unescape the character.
+  
+    4 │ ····escapeBeforeClosingTag:·"\</script>",
+      │                              -           
+
+```
+
+```
+invalidHtmlScriptSequences.js:5:47 lint/suspicious/noUselessEscapeInString  FIXABLE  ━━━━━━━━━━━━━━━
+
+  ! The character doesn't need to be escaped.
+  
+    3 │     slash: "a\/b",
+    4 │     escapeBeforeClosingTag: "\</script>",
+  > 5 │     uselessEscapeAfterClosingTag: "<\/script>\a",
+      │                                               ^
+    6 │ };
+    7 │ 
+  
+  i Only quotes that enclose the string and special characters need to be escaped.
+  
+  i Safe fix: Unescape the character.
+  
+    5 │ ····uselessEscapeAfterClosingTag:·"<\/script>\a",
+      │                                              -   
+
+```
