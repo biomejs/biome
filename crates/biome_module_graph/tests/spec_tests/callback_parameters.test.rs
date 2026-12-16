@@ -584,3 +584,111 @@ fn test_callback_parameters_share_callable_signature() {
         );
     }
 }
+
+#[test]
+fn test_direct_function_skips_tracked_resolver_and_nullable_callback_reuses_selectively() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/handler.ts".into(),
+        "export interface Handler<T> { (value: T): void; }",
+    );
+    fs.insert("/src/unrelated.ts".into(), "export const unused = 1;");
+    fs.insert(
+        "/src/direct.ts".into(),
+        r#"
+            declare function onDirect(cb: (value: number) => void): void;
+            onDirect((directValue) => {});
+        "#,
+    );
+    fs.insert(
+        "/src/nullable.ts".into(),
+        r#"
+            import type { Handler } from "./handler.ts";
+            declare function onNullable(handler?: Handler<number> | null): void;
+            onNullable((first) => {});
+            onNullable((second) => {});
+        "#,
+    );
+    let mut db = build_js_test_module_db(
+        &fs,
+        &[
+            "/src/direct.ts",
+            "/src/nullable.ts",
+            "/src/handler.ts",
+            "/src/unrelated.ts",
+        ],
+        true,
+    );
+    let direct_module = db
+        .module_for_path(Utf8Path::new("/src/direct.ts"))
+        .expect("direct module must exist");
+    let nullable_module = db
+        .module_for_path(Utf8Path::new("/src/nullable.ts"))
+        .expect("nullable module must exist");
+
+    db.clear_salsa_events();
+    assert_eq!(
+        normalized_binding_ty(&db, direct_module, "directValue"),
+        InferredTypeData::Number
+    );
+    let direct_events = db.take_salsa_events();
+    assert_eq!(
+        function_query_will_execute_count_by_name(&db, "resolve_callable_function", &direct_events),
+        0,
+        "direct function parameter must bypass tracked resolve_callable_function"
+    );
+
+    db.clear_salsa_events();
+    assert_eq!(
+        normalized_binding_ty(&db, nullable_module, "first"),
+        InferredTypeData::Number
+    );
+    assert_eq!(
+        normalized_binding_ty(&db, nullable_module, "second"),
+        InferredTypeData::Number
+    );
+    let nullable_events = db.take_salsa_events();
+    assert_eq!(
+        function_query_will_execute_count_by_name(
+            &db,
+            "resolve_callable_function",
+            &nullable_events
+        ),
+        1,
+        "nullable cross-module callbacks must share resolved callable signature"
+    );
+
+    for (path, source, expected, executions) in [
+        (
+            "/src/unrelated.ts",
+            "export const unused = 2;",
+            InferredTypeData::Number,
+            0,
+        ),
+        (
+            "/src/handler.ts",
+            "export interface Handler<T> { (value: string): void; }",
+            InferredTypeData::String,
+            1,
+        ),
+    ] {
+        fs.insert(path.into(), source);
+        let changed = db
+            .module_for_path(Utf8Path::new(path))
+            .expect("module must exist");
+        let kind = resolve_js_module_kind_for_test(&fs, path, true);
+        salsa::Setter::to(changed.set_kind(&mut db), kind);
+
+        db.clear_salsa_events();
+        assert_eq!(
+            normalized_binding_ty(&db, nullable_module, "first"),
+            expected
+        );
+        let events = db.take_salsa_events();
+        assert_eq!(
+            function_query_will_execute_count_by_name(&db, "resolve_callable_function", &events),
+            executions,
+            "edit to {path}"
+        );
+    }
+}

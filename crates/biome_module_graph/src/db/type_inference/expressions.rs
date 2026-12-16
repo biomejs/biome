@@ -1449,11 +1449,13 @@ impl<'db> ResolutionCtx<'db, '_> {
                 continue;
             };
 
-            let substitutions = collect_callback_return_replacements(
+            let Some(substitutions) = collect_callback_return_replacements(
                 self.db,
                 *parameter_return_ty,
                 *argument_return_ty,
-            )?;
+            ) else {
+                continue;
+            };
             for substitution in substitutions {
                 for (index, declared_parameter) in declared_parameters.iter().enumerate() {
                     if substitution.generic == *declared_parameter

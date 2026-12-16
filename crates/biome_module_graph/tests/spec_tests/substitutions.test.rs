@@ -1730,3 +1730,127 @@ fn test_overload_selection_accepts_promise_subclasses_any_and_never_callbacks() 
         );
     }
 }
+
+#[test]
+fn test_structural_thenable_and_large_union_overload_selection() {
+    let wide_union = (0..64)
+        .map(|i| format!("\"k{i}\""))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let source = format!(
+        r#"
+            interface StructuralThenable {{
+                then: PromiseLike<number>["then"];
+            }}
+            interface NotAThenable {{
+                then: number;
+            }}
+
+            declare function selectPromiseLike(cb: () => PromiseLike<number>): "promiseLike";
+            declare function selectPromiseLike(cb: () => unknown): "fallback";
+
+            declare function selectFullPromise(cb: () => Promise<number>): "promise";
+            declare function selectFullPromise(cb: () => unknown): "fallback";
+
+            declare function selectWideUnion(cb: () => PromiseLike<number> | {wide_union}): "wide";
+            declare function selectWideUnion(cb: () => unknown): "fallback";
+
+            declare function returnsStructuralThenable(): StructuralThenable;
+            declare function returnsNotAThenable(): NotAThenable;
+            declare function returnsPromiseLikeNumber(): PromiseLike<number>;
+
+            export const structuralMatchesPromiseLike = selectPromiseLike(() => returnsStructuralThenable());
+            export const invalidThenRejected = selectPromiseLike(() => returnsNotAThenable());
+            export const structuralRejectedByFullPromise = selectFullPromise(() => returnsStructuralThenable());
+            export const wideUnionKeepsFirstOverload = selectWideUnion(() => returnsPromiseLikeNumber());
+        "#
+    );
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for (name, expected) in [
+        ("structuralMatchesPromiseLike", "promiseLike"),
+        ("invalidThenRejected", "fallback"),
+        ("structuralRejectedByFullPromise", "fallback"),
+        ("wideUnionKeepsFirstOverload", "wide"),
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, expected),
+            "{name} must select \"{expected}\", got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_mixed_generic_return_and_constructor_inference_budget_exhaustion() {
+    let wide_params = (0..64)
+        .map(|i| format!("P{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let wide_args = (0..64).map(|_| "number").collect::<Vec<_>>().join(", ");
+    let source = format!(
+        r#"
+            interface Wide<{wide_params}> {{
+                tag: P0;
+            }}
+
+            declare function wrap<T = never>(cb: () => PromiseLike<T> | string): T;
+            declare function returnsPromiseLikeOrString(): PromiseLike<number> | string;
+
+            declare class SingleBox<T> {{
+                value: T;
+                constructor(cb: () => T | PromiseLike<T>);
+            }}
+
+            declare class PairContainer<A, B> {{
+                first: A;
+                second: B;
+                constructor(first: A, cb: () => PromiseLike<B> | string);
+            }}
+
+            declare function returnsPromiseNumber(): Promise<number>;
+            declare function returnsWidePromiseOrString(): PromiseLike<Wide<{wide_args}>> | string;
+
+            export const mixedGeneric = wrap(() => returnsPromiseLikeOrString());
+            export const singleBoxValue = new SingleBox(() => returnsPromiseNumber()).value;
+            export const pairFirst = new PairContainer(1, () => returnsWidePromiseOrString()).first;
+        "#
+    );
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["mixedGeneric", "singleBoxValue", "pairFirst"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_number(&db, ty),
+            "{name} must infer number, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}

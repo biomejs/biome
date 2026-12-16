@@ -1463,15 +1463,18 @@ fn expand_return_alias_instance<'db>(
     }
 }
 
+enum ReturnAlternativesResult<'db> {
+    Resolved(ReturnAlternatives<'db>),
+    Empty,
+    BudgetExhausted,
+}
+
 /// Flattens a function return type into its Promise-like and non-Promise
 /// alternatives within a bounded step budget.
-///
-/// Returns `None` when traversal exceeds the step budget or reaches only cycles
-/// without any concrete alternative.
 fn collect_return_alternatives<'db>(
     db: &'db dyn ModuleDb,
     ty: InferredTypeData<'db>,
-) -> Option<ReturnAlternatives<'db>> {
+) -> ReturnAlternativesResult<'db> {
     let mut promise_like = Vec::new();
     let mut other = Vec::new();
     let mut pending = Vec::from([ty]);
@@ -1480,7 +1483,7 @@ fn collect_return_alternatives<'db>(
 
     while let Some(current) = pending.pop() {
         if steps >= MAX_CALLABLE_UNWRAP_STEPS {
-            return None;
+            return ReturnAlternativesResult::BudgetExhausted;
         }
         steps += 1;
 
@@ -1492,7 +1495,7 @@ fn collect_return_alternatives<'db>(
                 }
                 let members = union.types(db);
                 if members.is_empty() {
-                    return None;
+                    return ReturnAlternativesResult::Empty;
                 }
                 pending.extend(members.iter().rev().copied());
             }
@@ -1516,10 +1519,10 @@ fn collect_return_alternatives<'db>(
     }
 
     if promise_like.is_empty() && other.is_empty() {
-        return None;
+        return ReturnAlternativesResult::Empty;
     }
 
-    Some(ReturnAlternatives {
+    ReturnAlternativesResult::Resolved(ReturnAlternatives {
         promise_like,
         other,
     })
@@ -1739,6 +1742,33 @@ fn non_promise_matches_return_alternatives<'db>(
         })
 }
 
+fn non_promise_matches_promise_like_alternative<'db>(
+    db: &'db dyn ModuleDb,
+    param_promise: PromiseLikeAlternative<'db>,
+    arg_other: InferredTypeData<'db>,
+) -> bool {
+    if param_promise.kind != PromiseLikeKind::PromiseLike || param_promise.is_derived {
+        return false;
+    }
+    let Some(arg_then) = find_member_type_on_demand(db, arg_other, "then") else {
+        return false;
+    };
+    let param_expanded = match param_promise.original {
+        InferredTypeData::InstanceOf(instance) => {
+            resolve_local_type_on_demand(db, instance.ty(db)).expand_canonical_global(db)
+        }
+        ty => ty.expand_canonical_global(db),
+    };
+    if let Some(param_then) = find_member_type_on_demand(db, param_promise.original, "then")
+        .or_else(|| find_member_type_on_demand(db, param_expanded, "then"))
+    {
+        ArgumentTypeCompatibility::new(param_then, arg_then).may_match(db)
+    } else {
+        matches!(arg_then, InferredTypeData::AnyKeyword)
+            || resolve_callable_function_for_type(db, arg_then).is_some()
+    }
+}
+
 /// Checks whether `argument_function`'s return alternatives are compatible with
 /// a mixed sync/Promise-like parameter return union such as
 /// `string | PromiseLike<number>` or `T | PromiseLike<T>`.
@@ -1750,7 +1780,9 @@ fn mixed_return_union_accepts_argument<'db>(
     let ReturnType::Type(argument_return_ty) = argument_function.return_type(db) else {
         return true;
     };
-    let Some(argument_alternatives) = collect_return_alternatives(db, *argument_return_ty) else {
+    let ReturnAlternativesResult::Resolved(argument_alternatives) =
+        collect_return_alternatives(db, *argument_return_ty)
+    else {
         return true;
     };
 
@@ -1779,7 +1811,9 @@ fn all_promise_like_param_accepts_argument<'db>(
     ) {
         return true;
     }
-    let Some(argument_alternatives) = collect_return_alternatives(db, *argument_return_ty) else {
+    let ReturnAlternativesResult::Resolved(argument_alternatives) =
+        collect_return_alternatives(db, *argument_return_ty)
+    else {
         return true;
     };
     if argument_alternatives
@@ -1789,11 +1823,15 @@ fn all_promise_like_param_accepts_argument<'db>(
     {
         return true;
     }
-    if argument_alternatives
-        .other
-        .iter()
-        .any(|ty| !matches!(ty, InferredTypeData::NeverKeyword))
-    {
+    if argument_alternatives.other.iter().any(|&ty| {
+        !matches!(ty, InferredTypeData::NeverKeyword)
+            && !parameter_alternatives
+                .promise_like
+                .iter()
+                .any(|&param_promise| {
+                    non_promise_matches_promise_like_alternative(db, param_promise, ty)
+                })
+    }) {
         return false;
     }
     argument_alternatives
@@ -1833,7 +1871,7 @@ fn single_promise_like_param_accepts_argument<'db>(
         resolved_arg,
         InferredTypeData::Union(_) | InferredTypeData::InstanceOf(_)
     ) {
-        return false;
+        return non_promise_matches_promise_like_alternative(db, param_promise, resolved_arg);
     }
 
     let parameter_alternatives = ReturnAlternatives {
@@ -1904,8 +1942,10 @@ fn callback_return_types_compatible<'db>(
         }
     }
 
-    let Some(parameter_alternatives) = collect_return_alternatives(db, resolved_param) else {
-        return !returns_promise_like(db, argument_function);
+    let parameter_alternatives = match collect_return_alternatives(db, resolved_param) {
+        ReturnAlternativesResult::Resolved(alternatives) => alternatives,
+        ReturnAlternativesResult::BudgetExhausted => return true,
+        ReturnAlternativesResult::Empty => return !returns_promise_like(db, argument_function),
     };
 
     if parameter_alternatives.other.iter().any(|ty| {
@@ -3032,7 +3072,9 @@ pub(in crate::db) fn collect_callback_return_replacements<'db>(
         return parameter_return_ty.collect_generic_replacements(db, argument_return_ty);
     }
 
-    if let Some(argument_alternatives) = collect_return_alternatives(db, argument_return_ty) {
+    if let ReturnAlternativesResult::Resolved(argument_alternatives) =
+        collect_return_alternatives(db, argument_return_ty)
+    {
         let mut collected = Vec::new();
         let mut matched_all = true;
 
@@ -3063,9 +3105,17 @@ pub(in crate::db) fn collect_callback_return_replacements<'db>(
                         generic,
                         replacement: arg_promise.original,
                     });
-                } else {
-                    matched_all = false;
+                    matched = true;
+                } else if parameter_members.iter().any(|&parameter| {
+                    !parameter.is_generic_reference(db)
+                        && ArgumentTypeCompatibility::new(parameter, arg_promise.original)
+                            .may_match(db)
+                }) {
+                    matched = true;
                 }
+            }
+            if !matched {
+                matched_all = false;
             }
         }
 
@@ -3092,9 +3142,16 @@ pub(in crate::db) fn collect_callback_return_replacements<'db>(
                         generic,
                         replacement: arg_other,
                     });
-                } else {
-                    matched_all = false;
+                    matched = true;
+                } else if parameter_members.iter().any(|&parameter| {
+                    !parameter.is_generic_reference(db)
+                        && ArgumentTypeCompatibility::new(parameter, arg_other).may_match(db)
+                }) {
+                    matched = true;
                 }
+            }
+            if !matched {
+                matched_all = false;
             }
         }
 
