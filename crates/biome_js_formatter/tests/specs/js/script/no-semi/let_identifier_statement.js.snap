@@ -1,0 +1,102 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/script/no-semi/let_identifier_statement.js
+---
+
+# Input
+
+```js
+let;
+foo;
+(let);
+bar;
+if (a) let;
+baz;
+let;
+[a] = b;
+let;
+;
+qux;
+let;
+(quux);
+let;
+{}
+let;
+yield;
+let;
+`template`;
+let;
+(a, b);
+let;
+({});
+let;
+await;
+let;
+async () => {};
+let;
+if (a) b;
+{ let; }
+if (a) let;
+else b;
+label: let;
+c;
+let;
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```js
+let;
+foo
+let;
+bar
+if (a) let
+baz
+let
+;[a] = b
+let;
+qux
+let;
+quux
+let;
+{
+}
+let;
+yield
+let
+;`template`
+let
+;(a, b)
+let
+;({})
+let
+;(await)
+let
+;async () => {}
+let
+if (a) b
+{
+	let
+}
+if (a) let
+else b
+label: let
+c
+let
+
+```

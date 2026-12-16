@@ -25,11 +25,17 @@ impl<'l> JsTokenSource<'l> {
         }
     }
 
-    /// Creates a new token source for the given string
     /// Creates a new token source for the given string, lexing the given source
-    /// ranges as Grit metavariables.
-    pub fn from_str(source: &'l str, metavariables: &'l [TextRange]) -> Self {
-        let lexer = JsLexer::from_str(source).with_metavariables(metavariables);
+    /// ranges as Grit metavariables. `html_like_comments` enables the `<!--` and `-->`
+    /// comments of scripts.
+    pub fn from_str(
+        source: &'l str,
+        metavariables: &'l [TextRange],
+        html_like_comments: bool,
+    ) -> Self {
+        let lexer = JsLexer::from_str(source)
+            .with_metavariables(metavariables)
+            .with_html_like_comments(html_like_comments);
         let buffered = BufferedLexer::new(lexer);
         let mut source = JsTokenSource::new(buffered);
 

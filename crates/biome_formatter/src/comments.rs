@@ -876,6 +876,14 @@ pub trait CommentStyle: Default {
     /// Returns the (kind)[CommentKind] of the comment
     fn get_comment_kind(comment: &SyntaxTriviaPieceComments<Self::Language>) -> CommentKind;
 
+    /// Returns `true` if `comment` is only valid at the start of a line.
+    ///
+    /// The comments builder positions such a comment as if a line break preceded it, so that it
+    /// gets the placement it has once the formatter has moved it to its own line.
+    fn is_line_start_comment(_comment: &SyntaxTriviaPieceComments<Self::Language>) -> bool {
+        false
+    }
+
     /// Determines the placement of `comment`.
     ///
     /// The default implementation returns [CommentPlacement::Default].

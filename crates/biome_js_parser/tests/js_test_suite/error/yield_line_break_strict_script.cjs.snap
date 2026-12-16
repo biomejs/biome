@@ -1,0 +1,230 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```cjs
+class A { m() { yield
+a } }
+function f() { "use strict"; yield
+a }
+
+```
+
+
+## AST
+
+```
+JsScript {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    statements: JsStatementList [
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@0..6 "class" [] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@6..8 "A" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@8..10 "{" [] [Whitespace(" ")],
+            members: JsClassMemberList [
+                JsMethodClassMember {
+                    modifiers: JsMethodModifierList [],
+                    async_token: missing (optional),
+                    star_token: missing (optional),
+                    name: JsLiteralMemberName {
+                        value: IDENT@10..11 "m" [] [],
+                    },
+                    question_mark_token: missing (optional),
+                    type_parameters: missing (optional),
+                    parameters: JsParameters {
+                        l_paren_token: L_PAREN@11..12 "(" [] [],
+                        items: JsParameterList [],
+                        r_paren_token: R_PAREN@12..14 ")" [] [Whitespace(" ")],
+                    },
+                    return_type_annotation: missing (optional),
+                    body: JsFunctionBody {
+                        l_curly_token: L_CURLY@14..16 "{" [] [Whitespace(" ")],
+                        directives: JsDirectiveList [],
+                        statements: JsStatementList [
+                            JsExpressionStatement {
+                                expression: JsBogusExpression {
+                                    items: [
+                                        YIELD_KW@16..21 "yield" [] [],
+                                    ],
+                                },
+                                semicolon_token: missing (optional),
+                            },
+                            JsExpressionStatement {
+                                expression: JsIdentifierExpression {
+                                    name: JsReferenceIdentifier {
+                                        value_token: IDENT@21..24 "a" [Newline("\n")] [Whitespace(" ")],
+                                    },
+                                },
+                                semicolon_token: missing (optional),
+                            },
+                        ],
+                        r_curly_token: R_CURLY@24..26 "}" [] [Whitespace(" ")],
+                    },
+                },
+            ],
+            r_curly_token: R_CURLY@26..27 "}" [] [],
+        },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@27..37 "function" [Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@37..38 "f" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@38..39 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@39..41 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@41..43 "{" [] [Whitespace(" ")],
+                directives: JsDirectiveList [
+                    JsDirective {
+                        value_token: JS_STRING_LITERAL@43..55 "\"use strict\"" [] [],
+                        semicolon_token: SEMICOLON@55..57 ";" [] [Whitespace(" ")],
+                    },
+                ],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                YIELD_KW@57..62 "yield" [] [],
+                            ],
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                    JsExpressionStatement {
+                        expression: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@62..65 "a" [Newline("\n")] [Whitespace(" ")],
+                            },
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                ],
+                r_curly_token: R_CURLY@65..66 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@66..67 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SCRIPT@0..67
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_STATEMENT_LIST@0..66
+    0: JS_CLASS_DECLARATION@0..27
+      0: JS_DECORATOR_LIST@0..0
+      1: (empty)
+      2: CLASS_KW@0..6 "class" [] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@6..8
+        0: IDENT@6..8 "A" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@8..10 "{" [] [Whitespace(" ")]
+      8: JS_CLASS_MEMBER_LIST@10..26
+        0: JS_METHOD_CLASS_MEMBER@10..26
+          0: JS_METHOD_MODIFIER_LIST@10..10
+          1: (empty)
+          2: (empty)
+          3: JS_LITERAL_MEMBER_NAME@10..11
+            0: IDENT@10..11 "m" [] []
+          4: (empty)
+          5: (empty)
+          6: JS_PARAMETERS@11..14
+            0: L_PAREN@11..12 "(" [] []
+            1: JS_PARAMETER_LIST@12..12
+            2: R_PAREN@12..14 ")" [] [Whitespace(" ")]
+          7: (empty)
+          8: JS_FUNCTION_BODY@14..26
+            0: L_CURLY@14..16 "{" [] [Whitespace(" ")]
+            1: JS_DIRECTIVE_LIST@16..16
+            2: JS_STATEMENT_LIST@16..24
+              0: JS_EXPRESSION_STATEMENT@16..21
+                0: JS_BOGUS_EXPRESSION@16..21
+                  0: YIELD_KW@16..21 "yield" [] []
+                1: (empty)
+              1: JS_EXPRESSION_STATEMENT@21..24
+                0: JS_IDENTIFIER_EXPRESSION@21..24
+                  0: JS_REFERENCE_IDENTIFIER@21..24
+                    0: IDENT@21..24 "a" [Newline("\n")] [Whitespace(" ")]
+                1: (empty)
+            3: R_CURLY@24..26 "}" [] [Whitespace(" ")]
+      9: R_CURLY@26..27 "}" [] []
+    1: JS_FUNCTION_DECLARATION@27..66
+      0: (empty)
+      1: FUNCTION_KW@27..37 "function" [Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@37..38
+        0: IDENT@37..38 "f" [] []
+      4: (empty)
+      5: JS_PARAMETERS@38..41
+        0: L_PAREN@38..39 "(" [] []
+        1: JS_PARAMETER_LIST@39..39
+        2: R_PAREN@39..41 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@41..66
+        0: L_CURLY@41..43 "{" [] [Whitespace(" ")]
+        1: JS_DIRECTIVE_LIST@43..57
+          0: JS_DIRECTIVE@43..57
+            0: JS_STRING_LITERAL@43..55 "\"use strict\"" [] []
+            1: SEMICOLON@55..57 ";" [] [Whitespace(" ")]
+        2: JS_STATEMENT_LIST@57..65
+          0: JS_EXPRESSION_STATEMENT@57..62
+            0: JS_BOGUS_EXPRESSION@57..62
+              0: YIELD_KW@57..62 "yield" [] []
+            1: (empty)
+          1: JS_EXPRESSION_STATEMENT@62..65
+            0: JS_IDENTIFIER_EXPRESSION@62..65
+              0: JS_REFERENCE_IDENTIFIER@62..65
+                0: IDENT@62..65 "a" [Newline("\n")] [Whitespace(" ")]
+            1: (empty)
+        3: R_CURLY@65..66 "}" [] []
+  4: EOF@66..67 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+yield_line_break_strict_script.cjs:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `yield` is only allowed within generator functions.
+  
+  > 1 │ class A { m() { yield
+      │                 ^^^^^
+    2 │ a } }
+    3 │ function f() { "use strict"; yield
+  
+yield_line_break_strict_script.cjs:3:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `yield` is only allowed within generator functions.
+  
+    1 │ class A { m() { yield
+    2 │ a } }
+  > 3 │ function f() { "use strict"; yield
+      │                              ^^^^^
+    4 │ a }
+    5 │ 
+  
+```

@@ -1,0 +1,121 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+a: { break \u0061; }
+\u0062: for (;;) { continue b; }
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsLabeledStatement {
+            label: JsLabel {
+                value_token: IDENT@0..1 "a" [] [],
+            },
+            colon_token: COLON@1..3 ":" [] [Whitespace(" ")],
+            body: JsBlockStatement {
+                l_curly_token: L_CURLY@3..5 "{" [] [Whitespace(" ")],
+                statements: JsStatementList [
+                    JsBreakStatement {
+                        break_token: BREAK_KW@5..11 "break" [] [Whitespace(" ")],
+                        label: JsLabel {
+                            value_token: IDENT@11..17 "\\u0061" [] [],
+                        },
+                        semicolon_token: SEMICOLON@17..19 ";" [] [Whitespace(" ")],
+                    },
+                ],
+                r_curly_token: R_CURLY@19..20 "}" [] [],
+            },
+        },
+        JsLabeledStatement {
+            label: JsLabel {
+                value_token: IDENT@20..27 "\\u0062" [Newline("\n")] [],
+            },
+            colon_token: COLON@27..29 ":" [] [Whitespace(" ")],
+            body: JsForStatement {
+                for_token: FOR_KW@29..33 "for" [] [Whitespace(" ")],
+                l_paren_token: L_PAREN@33..34 "(" [] [],
+                initializer: missing (optional),
+                first_semi_token: SEMICOLON@34..35 ";" [] [],
+                test: missing (optional),
+                second_semi_token: SEMICOLON@35..36 ";" [] [],
+                update: missing (optional),
+                r_paren_token: R_PAREN@36..38 ")" [] [Whitespace(" ")],
+                body: JsBlockStatement {
+                    l_curly_token: L_CURLY@38..40 "{" [] [Whitespace(" ")],
+                    statements: JsStatementList [
+                        JsContinueStatement {
+                            continue_token: CONTINUE_KW@40..49 "continue" [] [Whitespace(" ")],
+                            label: JsLabel {
+                                value_token: IDENT@49..50 "b" [] [],
+                            },
+                            semicolon_token: SEMICOLON@50..52 ";" [] [Whitespace(" ")],
+                        },
+                    ],
+                    r_curly_token: R_CURLY@52..53 "}" [] [],
+                },
+            },
+        },
+    ],
+    eof_token: EOF@53..54 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..54
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..53
+    0: JS_LABELED_STATEMENT@0..20
+      0: JS_LABEL@0..1
+        0: IDENT@0..1 "a" [] []
+      1: COLON@1..3 ":" [] [Whitespace(" ")]
+      2: JS_BLOCK_STATEMENT@3..20
+        0: L_CURLY@3..5 "{" [] [Whitespace(" ")]
+        1: JS_STATEMENT_LIST@5..19
+          0: JS_BREAK_STATEMENT@5..19
+            0: BREAK_KW@5..11 "break" [] [Whitespace(" ")]
+            1: JS_LABEL@11..17
+              0: IDENT@11..17 "\\u0061" [] []
+            2: SEMICOLON@17..19 ";" [] [Whitespace(" ")]
+        2: R_CURLY@19..20 "}" [] []
+    1: JS_LABELED_STATEMENT@20..53
+      0: JS_LABEL@20..27
+        0: IDENT@20..27 "\\u0062" [Newline("\n")] []
+      1: COLON@27..29 ":" [] [Whitespace(" ")]
+      2: JS_FOR_STATEMENT@29..53
+        0: FOR_KW@29..33 "for" [] [Whitespace(" ")]
+        1: L_PAREN@33..34 "(" [] []
+        2: (empty)
+        3: SEMICOLON@34..35 ";" [] []
+        4: (empty)
+        5: SEMICOLON@35..36 ";" [] []
+        6: (empty)
+        7: R_PAREN@36..38 ")" [] [Whitespace(" ")]
+        8: JS_BLOCK_STATEMENT@38..53
+          0: L_CURLY@38..40 "{" [] [Whitespace(" ")]
+          1: JS_STATEMENT_LIST@40..52
+            0: JS_CONTINUE_STATEMENT@40..52
+              0: CONTINUE_KW@40..49 "continue" [] [Whitespace(" ")]
+              1: JS_LABEL@49..50
+                0: IDENT@49..50 "b" [] []
+              2: SEMICOLON@50..52 ";" [] [Whitespace(" ")]
+          2: R_CURLY@52..53 "}" [] []
+  4: EOF@53..54 "" [Newline("\n")] []
+
+```

@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::utils::FormatStatementSemicolon;
+use crate::utils::{FormatSemicolon, FormatStatementSemicolon};
 use crate::verbatim::{SuppressedNodeParentheses, SuppressedParentheses, format_suppressed_node};
 
 use biome_formatter::{CstFormatContext, FormatContext, write};
@@ -7,9 +7,10 @@ use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsAssignmentPattern, AnyJsExpression, AnyJsLiteralExpression,
-    JsExpressionStatement, JsExpressionStatementFields, JsScript, JsSyntaxKind, JsUnaryOperator,
+    JsExpressionStatement, JsExpressionStatementFields, JsScript, JsSyntaxKind, JsSyntaxNode,
+    JsUnaryOperator, T,
 };
-use biome_rowan::{AstNode, AstNodeList, SyntaxNodeOptionExt};
+use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxNodeOptionExt};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsExpressionStatement;
@@ -55,6 +56,8 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
                 Some(semicolon_token) => write!(f, [format_removed(semicolon_token)])?,
                 None => {}
             }
+        } else if is_let_before_declaration_start(node, f) {
+            write!(f, [FormatSemicolon::new(semicolon_token.as_ref())])?;
         } else {
             write!(f, [FormatStatementSemicolon::new(semicolon_token.as_ref())])?;
         }
@@ -110,13 +113,20 @@ fn can_insert_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
         && !is_vue_event_handler_statement(node, f)
 }
 
+/// Returns `true` if the formatter prints a `;` before the statement that protects it from ASI.
+fn prints_asi_guard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    can_insert_semicolon(node, f)
+        && if f.comments().is_suppressed(node.syntax()) {
+            starts_with_asi_hazard(node, f)
+        } else {
+            needs_semicolon(node, f)
+        }
+}
+
 /// Returns `true` if the source text of a statement in a statement list starts with a character
 /// that continues the previous statement without a `;` in between.
 fn starts_with_asi_hazard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
-    if !matches!(
-        node.syntax().parent().kind(),
-        Some(JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST)
-    ) {
+    if !is_in_statement_list(node) {
         return false;
     }
     let first_char = match f.context().source_map() {
@@ -146,6 +156,50 @@ fn suppressed_expression_starts_with_asi_hazard(
 
 fn is_asi_hazard(first_char: Option<char>) -> bool {
     first_char.is_some_and(|char| matches!(char, '[' | '(' | '`' | '+' | '-' | '/' | '<' | ':'))
+}
+
+/// Returns `true` if `node` is the identifier `let`, which a script can use as a name, and the
+/// next statement in its list starts with a binding name or `{` and no `;` of its own. Without a
+/// `;` in between, `let;\nfoo` would become the declaration `let\nfoo`.
+fn is_let_before_declaration_start(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    let is_let = matches!(
+        node.expression(),
+        Ok(AnyJsExpression::JsIdentifierExpression(identifier))
+            if identifier
+                .name()
+                .and_then(|name| name.value_token())
+                .is_ok_and(|token| token.text_trimmed() == "let")
+    );
+
+    is_let
+        && is_in_statement_list(node)
+        && next_statement(node).is_some_and(|next| {
+            let starts_declaration = next.first_token().is_some_and(|token| {
+                let kind = token.kind();
+                kind == JsSyntaxKind::IDENT
+                    || kind.is_contextual_keyword()
+                    || kind.is_future_reserved_keyword()
+                    || kind == T!['{']
+            });
+            starts_declaration
+                && !JsExpressionStatement::cast(next).is_some_and(|next| prints_asi_guard(&next, f))
+        })
+}
+
+/// Returns the statement after `node` in its list, skipping empty statements, which the formatter
+/// can remove.
+fn next_statement(node: &JsExpressionStatement) -> Option<JsSyntaxNode> {
+    node.syntax()
+        .siblings(Direction::Next)
+        .skip(1)
+        .find(|sibling| sibling.kind() != JsSyntaxKind::JS_EMPTY_STATEMENT)
+}
+
+fn is_in_statement_list(node: &JsExpressionStatement) -> bool {
+    matches!(
+        node.syntax().parent().kind(),
+        Some(JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST)
+    )
 }
 
 /// Returns `true` if the statement is the only content of a Vue event handler,
@@ -208,10 +262,7 @@ fn is_vue_function_reference(expression: &AnyJsExpression) -> bool {
 fn needs_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
     use AnyJsExpression::*;
 
-    if !matches!(
-        node.syntax().parent().kind(),
-        Some(JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST)
-    ) {
+    if !is_in_statement_list(node) {
         return false;
     }
 

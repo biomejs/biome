@@ -111,7 +111,7 @@ pub fn parse_suppression_comment_with_line_prefix(
         base.split_at(1)
     } else if base.starts_with("<!--") {
         base.split_at(4)
-    } else if base.starts_with("{/*") {
+    } else if base.starts_with("-->") || base.starts_with("{/*") {
         base.split_at(3)
     } else {
         base.split_at(2)
@@ -127,6 +127,8 @@ pub fn parse_suppression_comment_with_line_prefix(
             true
         }
         "#" => false,
+        // The HTML-like line comment of JavaScript scripts.
+        "-->" => false,
         "<!--" => {
             comment = comment.strip_suffix("-->").unwrap_or(comment);
             true
@@ -771,6 +773,31 @@ mod tests_biome_ignore_inline {
                 kind: SuppressionKind::Classic,
                 range: TextRange::new(TextSize::from(3), TextSize::from(15)),
                 reason_range: TextRange::new(TextSize::from(24), TextSize::from(35))
+            })],
+        );
+    }
+
+    #[test]
+    fn parse_html_like_comment_suppressions() {
+        assert_eq!(
+            parse_suppression_comment("--> biome-ignore format: explanation").collect::<Vec<_>>(),
+            vec![Ok(Suppression {
+                categories: vec![(category!("format"), None, None)],
+                reason: "explanation",
+                kind: SuppressionKind::Classic,
+                range: TextRange::new(TextSize::from(4), TextSize::from(16)),
+                reason_range: TextRange::new(TextSize::from(25), TextSize::from(36))
+            })],
+        );
+
+        assert_eq!(
+            parse_suppression_comment("<!-- biome-ignore format: explanation").collect::<Vec<_>>(),
+            vec![Ok(Suppression {
+                categories: vec![(category!("format"), None, None)],
+                reason: "explanation",
+                kind: SuppressionKind::Classic,
+                range: TextRange::new(TextSize::from(5), TextSize::from(17)),
+                reason_range: TextRange::new(TextSize::from(26), TextSize::from(37))
             })],
         );
     }

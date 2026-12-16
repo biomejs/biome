@@ -88,6 +88,11 @@ impl FormatRule<SourceComment<JsLanguage>> for FormatJsLeadingComment {
                 })]
             )
         } else {
+            // `-->` starts a comment only at the start of a line. After other code on the same
+            // line, it reads as `--` followed by `>`.
+            if comment.piece().text().starts_with("-->") {
+                write!(f, [hard_line_break()])?;
+            }
             write!(f, [comment.piece().as_piece()])
         }
     }
@@ -135,6 +140,10 @@ impl CommentStyle for JsCommentStyle<'_> {
         } else {
             CommentKind::Line
         }
+    }
+
+    fn is_line_start_comment(comment: &SyntaxTriviaPieceComments<JsLanguage>) -> bool {
+        comment.text().starts_with("-->")
     }
 
     fn suppression_target(
@@ -1632,6 +1641,10 @@ fn handle_call_expression_comment(
 /// Returns `true` if no line break separates `preceding` from `comment`, and the
 /// last comment before the next line break, up to the `(` of `arguments`, is a
 /// line comment.
+///
+/// A line break followed by a comment that must start a line doesn't end the line when
+/// comments precede it, because the formatter moves such a comment to its own line:
+/// `a /* b */ --> c` prints as `a /* b */` followed by `--> c` on the next line.
 fn is_on_line_ending_with_line_comment(
     comment: &DecoratedComment<JsLanguage>,
     preceding: &JsSyntaxNode,
@@ -1654,14 +1667,24 @@ fn is_on_line_ending_with_line_comment(
     }
 
     let comment_range = comment.piece().text_range();
+    let mut has_comment = false;
     let mut is_after_comment = false;
     let mut last_comment_is_line = false;
 
-    for piece in pieces {
+    for (index, piece) in pieces.iter().enumerate() {
         if piece.is_newline() {
+            let is_before_line_start_comment = pieces[index + 1..]
+                .iter()
+                .find(|next| !next.is_whitespace())
+                .and_then(|next| next.as_comments())
+                .is_some_and(|next| JsCommentStyle::is_line_start_comment(&next));
+            if has_comment && is_before_line_start_comment {
+                continue;
+            }
             break;
         }
         if let Some(piece_comment) = piece.as_comments() {
+            has_comment = true;
             is_after_comment |= piece_comment.text_range() == comment_range;
             last_comment_is_line = JsCommentStyle::get_comment_kind(&piece_comment).is_line();
         }
@@ -2839,17 +2862,19 @@ fn handle_variable_declarator_comment(
             ) {
                 // When a line comment ends the line before `=`, a comment after `=` leads a
                 // complex class property value, so that it prints on its own line before the value.
+                let has_line_comment_before_eq = enclosing
+                    .first_token()
+                    .and_then(|eq| eq.prev_token())
+                    .is_some_and(|token| {
+                        token
+                            .trailing_trivia()
+                            .pieces()
+                            .filter_map(|piece| piece.as_comments())
+                            .any(|comment| JsCommentStyle::get_comment_kind(&comment).is_line())
+                    });
                 let not_complex = !is_complex_value(following)
                     || (parent_kind == Some(JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
-                        && !enclosing
-                            .first_token()
-                            .and_then(|eq| eq.prev_token())
-                            .is_some_and(|token| {
-                                token
-                                    .trailing_trivia()
-                                    .pieces()
-                                    .any(|piece| piece.text().starts_with("//"))
-                            }));
+                        && !has_line_comment_before_eq);
 
                 // Keep trailing comments with the id for variable declarators. Necessary because the value is wrapped
                 // inside of an initializer clause.
