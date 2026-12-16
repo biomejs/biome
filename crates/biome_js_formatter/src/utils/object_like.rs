@@ -1,5 +1,6 @@
 use crate::JsFormatContext;
 use crate::prelude::*;
+use crate::utils::format_empty_container_comments;
 use biome_formatter::{Expand, write};
 use biome_formatter::{Format, FormatResult};
 use biome_js_syntax::{
@@ -58,10 +59,7 @@ impl Format<JsFormatContext> for JsObjectLike {
         write!(f, [self.l_curly_token().format(),])?;
 
         if self.members_are_empty() {
-            write!(
-                f,
-                [format_dangling_comments(self.syntax()).with_block_indent(),]
-            )?;
+            write!(f, [format_empty_container_comments(self.syntax(), f)])?;
         } else {
             let should_insert_space_around_brackets = f.options().bracket_spacing().value();
             let should_expand = (f.options().expand() == Expand::Auto
