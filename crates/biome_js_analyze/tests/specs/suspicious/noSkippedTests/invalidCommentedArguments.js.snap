@@ -1,0 +1,64 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidCommentedArguments.js
+---
+# Input
+```js
+/* should generate diagnostics */
+it.skip("name", /* reason */ () => {});
+describe.skip?.("name", () => {});
+
+```
+
+# Diagnostics
+```
+invalidCommentedArguments.js:2:4 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ it.skip("name", /* reason */ () => {});
+      │    ^^^^
+    3 │ describe.skip?.("name", () => {});
+    4 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    1 1 │   /* should generate diagnostics */
+    2   │ - it.skip("name",·/*·reason·*/·()·=>·{});
+      2 │ + it("name",·/*·reason·*/·()·=>·{});
+    3 3 │   describe.skip?.("name", () => {});
+    4 4 │   
+  
+
+```
+
+```
+invalidCommentedArguments.js:3:10 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    1 │ /* should generate diagnostics */
+    2 │ it.skip("name", /* reason */ () => {});
+  > 3 │ describe.skip?.("name", () => {});
+      │          ^^^^
+    4 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   it.skip("name", /* reason */ () => {});
+    3   │ - describe.skip?.("name",·()·=>·{});
+      3 │ + describe?.("name",·()·=>·{});
+    4 4 │   
+  
+
+```

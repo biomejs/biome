@@ -112,6 +112,7 @@ use crate::utils::member_chain::groups::{
     MemberChainGroup, MemberChainGroupsBuilder, TailChainGroups,
 };
 pub use crate::utils::member_chain::simple_argument::SimpleArgument;
+use crate::utils::test_call::is_test_call;
 use biome_formatter::{Buffer, write};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, JsCallExpression,
@@ -303,7 +304,20 @@ impl MemberChain {
             .skip(1)
             .any(|group| group.needs_empty_line_before());
 
-        Ok(has_empty_line_inside_tail)
+        Ok(has_empty_line_inside_tail || self.has_empty_line_after_call())
+    }
+
+    /// Returns `true` if an empty line separates a call on a member or call, as in
+    /// `a.b()` or `a()()`, from the next group. The chain then breaks to keep the empty line.
+    fn has_empty_line_after_call(&self) -> bool {
+        let mut previous = self.head.members().last();
+        for group in self.tail.iter() {
+            if group.needs_empty_line_before() && previous.is_some_and(is_call_on_member_or_call) {
+                return true;
+            }
+            previous = group.members().last();
+        }
+        false
     }
 
     /// We retrieve all the call expressions inside the group and we check if
@@ -364,10 +378,10 @@ impl Format<JsFormatContext> for MemberChain {
             joiner.finish()
         });
 
-        if self.tail.len() <= 1 && !has_comments {
+        if self.tail.len() <= 1 && !has_comments && !self.has_empty_line_after_call() {
             return if is_long_curried_call(Some(&self.root)) {
                 write!(f, [format_one_line])
-            } else if self.root.is_test_call_expression()? && self.head.members().len() >= 2 {
+            } else if is_test_call(&self.root)? && self.head.members().len() >= 2 {
                 write!(f, [self.head, soft_line_indent_or_space(&self.tail)])
             } else {
                 write!(f, [group(&format_one_line)])
@@ -375,13 +389,15 @@ impl Format<JsFormatContext> for MemberChain {
         }
 
         let format_tail = format_with(|f| {
-            for group in self.tail.iter() {
-                if group.needs_empty_line_before() {
+            let mut previous = self.head.members().last();
+            for (index, group) in self.tail.iter().enumerate() {
+                if group.needs_empty_line_before() && keeps_empty_line_after(previous, index == 0) {
                     write!(f, [empty_line()])?;
                 } else {
                     write!(f, [hard_line_break()])?;
                 }
                 write!(f, [group])?;
+                previous = group.members().last();
             }
             Ok(())
         });
@@ -491,7 +507,8 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
     let mut has_seen_call_expression = false;
     let mut groups_builder = MemberChainGroupsBuilder::default();
 
-    for member in members {
+    let mut members = members.into_iter().peekable();
+    while let Some(member) = members.next() {
         let has_trailing_comments = comments.has_trailing_comments(member.syntax());
 
         match member {
@@ -534,14 +551,41 @@ fn compute_remaining_groups(members: Vec<ChainMember>, comments: &JsComments) ->
 
         // Close the group immediately if the node had any trailing comments to
         // ensure those are printed in a trailing position for the token they
-        // were originally commenting
-        if has_trailing_comments {
+        // were originally commenting. A `!` can't start a line, so it stays in the group.
+        if has_trailing_comments
+            && !matches!(
+                members.peek(),
+                Some(ChainMember::TsNonNullAssertionExpression { .. })
+            )
+        {
             groups_builder.close_group();
             has_seen_call_expression = false;
         }
     }
 
     groups_builder.finish()
+}
+
+/// Returns `true` if an empty line after `previous` is kept: after a call on a member or call,
+/// or after a head that doesn't end in a call.
+fn keeps_empty_line_after(previous: Option<&ChainMember>, is_head: bool) -> bool {
+    match previous {
+        Some(member) if member.is_call_expression() => is_call_on_member_or_call(member),
+        Some(_) => is_head,
+        None => false,
+    }
+}
+
+fn is_call_on_member_or_call(member: &ChainMember) -> bool {
+    let ChainMember::CallExpression { expression, .. } = member else {
+        return false;
+    };
+    matches!(
+        expression.callee(),
+        Ok(AnyJsExpression::JsStaticMemberExpression(_)
+            | AnyJsExpression::JsComputedMemberExpression(_)
+            | AnyJsExpression::JsCallExpression(_))
+    )
 }
 
 fn is_computed_array_member_access(member: &ChainMember) -> bool {

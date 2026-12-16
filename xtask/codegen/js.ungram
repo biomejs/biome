@@ -2257,6 +2257,7 @@ TsImportTypeAssertion =
 TsImportTypeAssertionBlock =
 	'{'
 	type_assertion: TsImportTypeAssertion
+	','?
 	'}'
 
 // a: typeof import("mod", { with: { "resolution-mode": "import" } })

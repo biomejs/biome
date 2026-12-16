@@ -25,7 +25,7 @@ use biome_js_syntax::{
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
     TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
-    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeConstraintClause, TsUnionType,
+    TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
 };
 use biome_rowan::{
     AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen, TextRange,
@@ -764,24 +764,94 @@ fn handle_yield_argument_comment(
 fn handle_call_expression_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    // Make comments between the callee and the arguments leading comments of the first argument.
+    // Comments between the callee and `(` stay before `(` when the call has no
+    // arguments or when they share the callee's line with a line comment, which the
+    // call follows with a line break.
     // ```javascript
-    // a /* comment */ (call)
+    // a /* first */ // second
+    // (b);
+    // a /* comment */();
+    // ```
+    // Other comments become leading comments of the first argument.
+    // ```javascript
+    // a /* comment */ (b)
     // ```
     if let Some(arguments) = comment.following_node().and_then(JsCallArguments::cast_ref) {
         return match (arguments.args().first(), comment.preceding_node()) {
-            (Some(Ok(first)), _) => CommentPlacement::leading(first.into_syntax(), comment),
-            // Keeps `a /* comment */()` stable instead of moving the comment into the arguments.
-            (None, Some(callee))
-                if !comment.kind().is_line() && !comment.text_position().is_own_line() =>
+            (Some(Ok(_)), Some(preceding))
+                if is_on_line_ending_with_line_comment(&comment, preceding, &arguments) =>
             {
-                CommentPlacement::trailing(callee.clone(), comment)
+                CommentPlacement::trailing(preceding.clone(), comment)
             }
+            (Some(Ok(first)), _) => CommentPlacement::leading(first.into_syntax(), comment),
+            (None, Some(preceding)) => CommentPlacement::trailing(preceding.clone(), comment),
             _ => CommentPlacement::dangling(arguments.into_syntax(), comment),
         };
     }
 
+    // An own-line comment before the type arguments stays on its own line after the callee.
+    // As a leading comment of the type arguments, it would print right after the callee
+    // and become an end-of-line comment when formatted again.
+    // ```typescript
+    // a
+    // // comment
+    // <T>()
+    // ```
+    if comment.text_position().is_own_line()
+        && matches!(
+            comment.enclosing_node().kind(),
+            JsSyntaxKind::JS_CALL_EXPRESSION | JsSyntaxKind::JS_NEW_EXPRESSION
+        )
+        && comment
+            .following_node()
+            .is_some_and(|following| TsTypeArguments::can_cast(following.kind()))
+        && let Some(callee) = comment.preceding_node()
+    {
+        return CommentPlacement::trailing(callee.clone(), comment);
+    }
+
     CommentPlacement::Default(comment)
+}
+
+/// Returns `true` if no line break separates `preceding` from `comment`, and the
+/// last comment before the next line break, up to the `(` of `arguments`, is a
+/// line comment.
+fn is_on_line_ending_with_line_comment(
+    comment: &DecoratedComment<JsLanguage>,
+    preceding: &JsSyntaxNode,
+    arguments: &JsCallArguments,
+) -> bool {
+    let (Some(first_token), Ok(l_paren)) = (preceding.last_token(), arguments.l_paren_token())
+    else {
+        return false;
+    };
+
+    let mut pieces = first_token.trailing_trivia().pieces().collect::<Vec<_>>();
+    let mut token = first_token.next_token();
+    while let Some(current) = token {
+        pieces.extend(current.leading_trivia().pieces());
+        if current == l_paren {
+            break;
+        }
+        pieces.extend(current.trailing_trivia().pieces());
+        token = current.next_token();
+    }
+
+    let comment_range = comment.piece().text_range();
+    let mut is_after_comment = false;
+    let mut last_comment_is_line = false;
+
+    for piece in pieces {
+        if piece.is_newline() {
+            break;
+        }
+        if let Some(piece_comment) = piece.as_comments() {
+            is_after_comment |= piece_comment.text_range() == comment_range;
+            last_comment_is_line = JsCommentStyle::get_comment_kind(&piece_comment).is_line();
+        }
+    }
+
+    is_after_comment && last_comment_is_line
 }
 
 fn handle_continue_break_comment(

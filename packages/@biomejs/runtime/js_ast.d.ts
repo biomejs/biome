@@ -3103,9 +3103,13 @@ export interface TsImportTypeAssertionBlock extends JsAstNode {
 	withLCurlyToken(value: JsAstToken): TsImportTypeAssertionBlock;
 	readonly typeAssertion: TsImportTypeAssertion | undefined;
 	withTypeAssertion(value: TsImportTypeAssertion): TsImportTypeAssertionBlock;
+	readonly commaToken: string | undefined;
+	withCommaToken(value: JsAstToken | undefined): TsImportTypeAssertionBlock;
 	readonly rCurlyToken: string | undefined;
 	withRCurlyToken(value: JsAstToken): TsImportTypeAssertionBlock;
-	token(field: "lCurlyToken" | "rCurlyToken"): JsAstToken | undefined;
+	token(
+		field: "lCurlyToken" | "commaToken" | "rCurlyToken",
+	): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
 export interface TsImportTypeQualifier extends JsAstNode {
