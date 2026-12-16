@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-use crate::utils::FormatStatementBody;
+use crate::utils::{FormatStatementBody, FormatStatementCondition};
 use biome_formatter::{format_args, write};
 use biome_js_syntax::JsWhileStatement;
 use biome_js_syntax::JsWhileStatementFields;
@@ -18,18 +18,13 @@ impl FormatNodeRule<JsWhileStatement> for FormatJsWhileStatement {
             body,
         } = node.as_fields();
 
-        let should_insert_space = f.options().delimiter_spacing().value();
-
         write!(
             f,
             [group(&format_args![
                 while_token.format(),
                 space(),
                 l_paren_token.format(),
-                group(&soft_block_indent_with_maybe_space(
-                    &test.format(),
-                    should_insert_space
-                )),
+                FormatStatementCondition::new(&test?),
                 r_paren_token.format(),
                 FormatStatementBody::new(&body?)
             ])]

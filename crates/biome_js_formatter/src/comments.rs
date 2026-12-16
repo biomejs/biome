@@ -1,4 +1,3 @@
-use crate::js::statements::empty_statement::is_empty_statement_body;
 use crate::prelude::*;
 use crate::utils::jsx::{WrapState, get_wrap_state};
 use crate::utils::{
@@ -20,14 +19,16 @@ use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsName, AnyJsRoot, AnyJsStatement, AnyTsType,
     JsArrayHole, JsArrowFunctionExpression, JsAssignmentExpression, JsBlockStatement,
-    JsCallArguments, JsCatchClause, JsEmptyStatement, JsFinallyClause, JsForStatement,
-    JsFormalParameter, JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion,
+    JsCallArguments, JsCatchClause, JsDoWhileStatement, JsElseClause, JsEmptyStatement,
+    JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
+    JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
     JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
-    JsSequenceExpression, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsTemplateExpression,
-    JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement, JsxFragment,
-    JsxTagExpression, JsxText, TsAsExpression, TsConstructSignatureTypeMember, TsEnumDeclaration,
-    TsExtendsClause, TsFunctionType, TsImplementsClause, TsInterfaceDeclaration, TsMappedType,
-    TsModuleBlock, TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
+    JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument,
+    JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
+    TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
+    TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
+    TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
     TsTypeAliasDeclaration, TsTypeAnnotation, TsTypeArguments, TsTypeConstraintClause, TsUnionType,
 };
 use biome_languages::JsFileSource;
@@ -130,7 +131,8 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
+                .or_else(handle_statement_body_comment)
+                .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
                 .or_else(handle_type_parameter_clause_comment)
                 .or_else(handle_type_cast_expression_comment)
@@ -171,7 +173,8 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
+                .or_else(handle_statement_body_comment)
+                .or_else(handle_empty_switch_comment)
                 .or_else(handle_property_signature_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_type_alias_comment)
@@ -204,7 +207,8 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
                 .or_else(handle_comment_before_semicolon)
                 .or_else(handle_empty_import_attributes_comment)
-                .or_else(handle_empty_body_comment)
+                .or_else(handle_statement_body_comment)
+                .or_else(handle_empty_switch_comment)
                 .or_else(handle_mapped_type_comment)
                 .or_else(handle_type_cast_expression_comment)
                 .or_else(handle_statement_list_comment)
@@ -650,44 +654,6 @@ fn handle_empty_import_attributes_comment(
     }) {
         Some(statement) => CommentPlacement::trailing(statement, comment),
         None => CommentPlacement::Default(comment),
-    }
-}
-
-/// Makes a comment between the `)`, `else`, `do`, or `:` of a statement and its empty body a
-/// leading comment of the body, which prints it before the `;`: `for (;;) /* comment */ ;`.
-fn handle_empty_body_comment(
-    comment: DecoratedComment<JsLanguage>,
-) -> CommentPlacement<JsLanguage> {
-    let Some(body) = comment
-        .following_node()
-        .filter(|following| JsEmptyStatement::can_cast(following.kind()))
-    else {
-        return CommentPlacement::Default(comment);
-    };
-
-    let is_body = match comment.enclosing_node().kind() {
-        // An own-line or end-of-line comment after a label leads the labeled statement.
-        JsSyntaxKind::JS_LABELED_STATEMENT => comment.text_position().is_same_line(),
-        _ => is_empty_statement_body(body),
-    };
-
-    let follows_head = body
-        .first_token()
-        .and_then(|semicolon| semicolon.prev_token())
-        .is_some_and(|token| {
-            matches!(
-                token.kind(),
-                JsSyntaxKind::R_PAREN
-                    | JsSyntaxKind::ELSE_KW
-                    | JsSyntaxKind::DO_KW
-                    | JsSyntaxKind::COLON
-            ) && comment.piece().text_range().start() >= token.text_trimmed_range().end()
-        });
-
-    if is_body && follows_head {
-        CommentPlacement::leading(body.clone(), comment)
-    } else {
-        CommentPlacement::Default(comment)
     }
 }
 
@@ -1922,210 +1888,118 @@ fn handle_last_binary_operand_comment(
     CommentPlacement::Default(comment)
 }
 
+/// Places the comments before an `if` statement's `)` and before its `else`. A comment before
+/// `else` trails a consequent that isn't a block when it is a single-line comment on the
+/// consequent's line. Otherwise, it is a dangling comment of the `if` statement, which prints it
+/// between the consequent and `else`:
+///
+/// ```javascript
+/// if (a) b; // trails `b;`
+/// else c;
+/// if (a) {} /* dangling */ else {}
+/// ```
 fn handle_if_statement_comment(
     comment: DecoratedComment<JsLanguage>,
 ) -> CommentPlacement<JsLanguage> {
-    fn handle_else_clause(
-        comment: DecoratedComment<JsLanguage>,
-        consequent: JsSyntaxNode,
-        if_statement: JsSyntaxNode,
-    ) -> CommentPlacement<JsLanguage> {
-        // Make all comments trailing comments of the `consequent` if the `consequent` is a `JsBlockStatement`
-        // ```javascript
-        // if (test) {
-        //
-        // } /* comment */ else if (b) {
-        //     test
-        // }
-        // /* comment */ else if(c) {
-        //
-        // } /*comment */ else {
-        //
-        // }
-        // ```
-        if consequent.kind() == JsSyntaxKind::JS_BLOCK_STATEMENT {
-            return CommentPlacement::trailing(consequent, comment);
-        }
+    let (Some(if_statement), Some(preceding), Some(following)) = (
+        JsIfStatement::cast_ref(comment.enclosing_node()),
+        comment.preceding_node(),
+        comment.following_node(),
+    ) else {
+        return CommentPlacement::Default(comment);
+    };
 
-        // Handle end of line comments that aren't stretching over multiple lines.
-        // Make them dangling comments of the consequent expression
-        //
-        // ```javascript
-        // if (cond1) expr1; // comment A
-        // else if (cond2) expr2; // comment A
-        // else expr3;
-        //
-        // if (cond1) expr1; /* comment */ else  expr2;
-        //
-        // if (cond1) expr1; /* b */
-        // else if (cond2) expr2; /* b */
-        // else expr3; /* b*/
-        // ```
-        if !comment.kind().is_block()
-            && !comment.text_position().is_own_line()
-            && comment.preceding_node().is_some()
-        {
-            return CommentPlacement::trailing(consequent, comment);
-        }
-
-        // ```javascript
-        // if (cond1) expr1;
-        //
-        // /* comment */ else  expr2;
-        //
-        // if (cond) expr; /*
-        // a multiline comment */
-        // else b;
-        //
-        // if (6) // comment
-        // true
-        // else // comment
-        // {true}
-        // ```
-        CommentPlacement::dangling(if_statement, comment)
+    if comment
+        .following_token()
+        .is_some_and(|token| token.kind() == JsSyntaxKind::R_PAREN)
+    {
+        return CommentPlacement::trailing(preceding.clone(), comment);
     }
 
-    match (comment.enclosing_node().kind(), comment.following_node()) {
-        (JsSyntaxKind::JS_IF_STATEMENT, Some(following)) => {
-            let if_statement = JsIfStatement::unwrap_cast(comment.enclosing_node().clone());
+    if following.kind() != JsSyntaxKind::JS_ELSE_CLAUSE {
+        return CommentPlacement::Default(comment);
+    }
 
-            if let Some(preceding) = comment.preceding_node() {
-                // Test if this is a comment right before the condition's `)`
-                if comment
-                    .following_token()
-                    .is_some_and(|token| token.kind() == JsSyntaxKind::R_PAREN)
-                {
-                    return CommentPlacement::trailing(preceding.clone(), comment);
-                }
+    let trails_consequent = !JsBlockStatement::can_cast(preceding.kind())
+        && !comment.kind().is_block()
+        && !comment.text_position().is_own_line();
+    if trails_consequent {
+        CommentPlacement::trailing(preceding.clone(), comment)
+    } else {
+        CommentPlacement::dangling(if_statement.into_syntax(), comment)
+    }
+}
 
-                // Handle comments before `else`
-                if following.kind() == JsSyntaxKind::JS_ELSE_CLAUSE {
-                    let consequent = preceding.clone();
-                    let if_statement = comment.enclosing_node().clone();
-                    return handle_else_clause(comment, consequent, if_statement);
-                }
-            }
-
-            // Move comments coming before the `{` inside of the block
-            //
-            // ```javascript
-            // if (cond) /* test */ {
-            // }
-            // ```
-            if let Some(block_statement) = JsBlockStatement::cast_ref(following) {
-                return place_block_statement_comment(block_statement, comment);
-            }
-
-            // Don't attach comments to empty statements
-            // ```javascript
-            // if (cond) /* test */ ;
-            // ```
-            if let Some(preceding) = comment.preceding_node()
-                && JsEmptyStatement::can_cast(following.kind())
-            {
-                return CommentPlacement::trailing(preceding.clone(), comment);
-            }
-
-            // Move comments coming before an if chain inside the body of the first non chain if.
-            //
-            // ```javascript
-            // if (cond1)  /* test */ if (other) { a }
-            // ```
-            if let Some(nested_if) = JsIfStatement::cast_ref(following)
-                && if_statement
-                    .consequent()
-                    .is_ok_and(|consequent| consequent.syntax() == following)
-                && let Ok(nested_consequent) = nested_if.consequent()
-            {
-                return place_leading_statement_comment(nested_consequent, comment);
-            }
-
-            // Make all comments after the condition's `)` leading comments
-            // ```javascript
-            // if (5) // comment
-            // true
-            //
-            // ```
-            if let Ok(consequent) = if_statement.consequent()
-                && consequent.syntax() == following
-            {
-                return CommentPlacement::leading(following.clone(), comment);
-            }
-        }
-        (JsSyntaxKind::JS_ELSE_CLAUSE, _) => {
-            if let Some(if_statement) = comment
-                .enclosing_node()
-                .parent()
-                .and_then(JsIfStatement::cast)
-                && let Ok(consequent) = if_statement.consequent()
-            {
-                return handle_else_clause(
-                    comment,
-                    consequent.into_syntax(),
-                    if_statement.into_syntax(),
-                );
-            }
-        }
-        _ => {
-            // fall through
-        }
+/// Makes a comment before the `)` of a `while` or `with` statement a trailing comment of the
+/// condition or object.
+fn handle_while_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
+    if let (Some(preceding), Some(_)) = (comment.preceding_node(), comment.following_node())
+        && matches!(
+            comment.enclosing_node().kind(),
+            JsSyntaxKind::JS_WHILE_STATEMENT | JsSyntaxKind::JS_WITH_STATEMENT
+        )
+        && comment
+            .following_token()
+            .is_some_and(|token| token.kind() == JsSyntaxKind::R_PAREN)
+    {
+        return CommentPlacement::trailing(preceding.clone(), comment);
     }
 
     CommentPlacement::Default(comment)
 }
 
-fn handle_while_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
-    let (while_statement, following) = match (
-        JsWhileStatement::cast_ref(comment.enclosing_node()),
-        comment.following_node(),
-    ) {
-        (Some(while_statement), Some(following)) => (while_statement, following),
-        _ => return CommentPlacement::Default(comment),
+/// Makes a comment between the head of a control-flow statement and its body a leading comment of
+/// the body, which prints it after the head: `if (a) /* comment */ {}`. The head ends with `)`,
+/// `else`, or `do`. In a `for` statement without clauses, the comments before the `)` lead the
+/// body as well. After a label, only a comment on the line of an empty body leads it:
+/// `label: /* comment */ ;`.
+fn handle_statement_body_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(following) = comment.following_node() else {
+        return CommentPlacement::Default(comment);
+    };
+    let enclosing = comment.enclosing_node();
+    let (head_end, body) = if let Some(node) = JsIfStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.consequent())
+    } else if let Some(node) = JsElseClause::cast_ref(enclosing) {
+        (node.else_token(), node.alternate())
+    } else if let Some(node) = JsWhileStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsWithStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsDoWhileStatement::cast_ref(enclosing) {
+        (node.do_token(), node.body())
+    } else if let Some(node) = JsForStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsForInStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsForOfStatement::cast_ref(enclosing) {
+        (node.r_paren_token(), node.body())
+    } else if let Some(node) = JsLabeledStatement::cast_ref(enclosing)
+        && JsEmptyStatement::can_cast(following.kind())
+        && comment.text_position().is_same_line()
+    {
+        (node.colon_token(), node.body())
+    } else {
+        return CommentPlacement::Default(comment);
     };
 
-    if let Some(preceding) = comment.preceding_node() {
-        // Test if this is a comment right before the condition's `)`
-        if comment
-            .following_token()
-            .is_some_and(|token| token.kind() == JsSyntaxKind::R_PAREN)
-        {
-            return CommentPlacement::trailing(preceding.clone(), comment);
-        }
+    let (Ok(head_end), Ok(body)) = (head_end, body) else {
+        return CommentPlacement::Default(comment);
+    };
+    if body.syntax() != following {
+        return CommentPlacement::Default(comment);
     }
 
-    // Move comments coming before the `{` inside of the block
-    //
-    // ```javascript
-    // while (cond) /* test */ {
-    // }
-    // ```
-    if let Some(block) = JsBlockStatement::cast_ref(following) {
-        return place_block_statement_comment(block, comment);
+    let is_after_head = comment.piece().text_range().start() >= head_end.text_trimmed_range().end();
+    let is_in_empty_for_head =
+        JsForStatement::can_cast(enclosing.kind()) && comment.preceding_node().is_none();
+    if is_after_head || is_in_empty_for_head {
+        CommentPlacement::leading(body.into_syntax(), comment)
+    } else {
+        CommentPlacement::Default(comment)
     }
-
-    // Don't attach comments to empty statements
-    // ```javascript
-    // if (cond) /* test */ ;
-    // ```
-    if let Some(preceding) = comment.preceding_node()
-        && JsEmptyStatement::can_cast(following.kind())
-    {
-        return CommentPlacement::trailing(preceding.clone(), comment);
-    }
-
-    // Make all comments after the condition's `)` leading comments
-    // ```javascript
-    // while (5) // comment
-    // true
-    //
-    // ```
-    if let Ok(body) = while_statement.body()
-        && body.syntax() == following
-    {
-        return CommentPlacement::leading(body.into_syntax(), comment);
-    }
-
-    CommentPlacement::Default(comment)
 }
 
 fn handle_try_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
@@ -2190,56 +2064,78 @@ fn handle_try_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement
     CommentPlacement::Default(comment)
 }
 
+/// Makes a comment between the `{` and `}` of a `switch` statement without cases a dangling comment
+/// of the statement, which prints it inside the braces.
+fn handle_empty_switch_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    match JsSwitchStatement::cast_ref(comment.enclosing_node()) {
+        Some(switch)
+            if switch.cases().is_empty()
+                && comment.following_node().is_none()
+                && switch.l_curly_token().is_ok_and(|l_curly| {
+                    comment.piece().text_range().start() >= l_curly.text_trimmed_range().end()
+                }) =>
+        {
+            CommentPlacement::dangling(switch.into_syntax(), comment)
+        }
+        _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Places the comments in the head of a `for`, `for...in`, or `for...of` statement. A comment
+/// between the two sides of `in` or `of` trails the left side if it comes before the keyword, and
+/// leads the right side otherwise. A comment before the `)` trails the clause before it, except
+/// that an own-line comment, or a line comment before a body that isn't empty, leads the body of
+/// a `for...in` or `for...of`:
+///
+/// ```javascript
+/// for (a /* trails a */ of /* leads b */ b);
+/// for (;; a /* trails a */);
+/// for (a of b // leads the body
+/// ) {}
+/// ```
 fn handle_for_comment(comment: DecoratedComment<JsLanguage>) -> CommentPlacement<JsLanguage> {
     let enclosing = comment.enclosing_node();
-
     let is_for_in_or_of = matches!(
         enclosing.kind(),
         JsSyntaxKind::JS_FOR_OF_STATEMENT | JsSyntaxKind::JS_FOR_IN_STATEMENT
     );
+    if !is_for_in_or_of && enclosing.kind() != JsSyntaxKind::JS_FOR_STATEMENT {
+        return CommentPlacement::Default(comment);
+    }
+    let (Some(preceding), Some(following)) = (comment.preceding_node(), comment.following_node())
+    else {
+        return CommentPlacement::Default(comment);
+    };
 
-    if !is_for_in_or_of && !matches!(enclosing.kind(), JsSyntaxKind::JS_FOR_STATEMENT) {
+    if is_for_in_or_of
+        && let Some(keyword) = preceding
+            .last_token()
+            .and_then(|token| token.next_token())
+            .filter(|token| matches!(token.kind(), JsSyntaxKind::IN_KW | JsSyntaxKind::OF_KW))
+            .filter(|token| token.parent().as_ref() == Some(enclosing))
+    {
+        return if comment.piece().text_range().start() >= keyword.text_trimmed_range().end() {
+            CommentPlacement::leading(following.clone(), comment)
+        } else {
+            CommentPlacement::trailing(preceding.clone(), comment)
+        };
+    }
+
+    if enclosing.last_child().as_ref() != Some(following) {
         return CommentPlacement::Default(comment);
     }
 
-    if comment.text_position().is_own_line() && is_for_in_or_of {
-        CommentPlacement::leading(enclosing.clone(), comment)
-    }
-    // Don't attach comments to empty statement
-    // ```javascript
-    // for /* comment */ (;;);
-    // for (;;a++) /* comment */;
-    // ```
-    else if comment
-        .following_node()
-        .is_some_and(|following| JsEmptyStatement::can_cast(following.kind()))
-    {
-        if let Some(preceding) = comment.preceding_node() {
-            CommentPlacement::trailing(preceding.clone(), comment)
-        } else {
-            CommentPlacement::dangling(comment.enclosing_node().clone(), comment)
-        }
-    }
-    // Keep comments that come after the last clause but before `)` inside the parentheses, as
-    // trailing comments of that clause. Attaching them to the body moves them after `)`, and an
-    // own-line comment there doesn't format the same way twice.
-    // ```javascript
-    // for (a; b; /* comment */) {}
-    // for (a; b;
-    //   // comment
-    // ) {}
-    // ```
-    else if let Some(for_statement) = JsForStatement::cast_ref(enclosing)
-        && let Some(preceding) = comment.preceding_node()
-        && let (Some(following), Ok(body)) = (comment.following_node(), for_statement.body())
-        && following == body.syntax()
-        && for_statement.r_paren_token().is_ok_and(|r_paren| {
-            comment.piece().text_range().end() <= r_paren.text_trimmed_range().start()
-        })
-    {
-        CommentPlacement::trailing(preceding.clone(), comment)
+    // Trailing the right side of `in` or `of` prints these comments after the `)`, from where
+    // they move into the body when formatted again.
+    let leads_body = is_for_in_or_of
+        && (comment.text_position().is_own_line()
+            || (comment.kind().is_line() && !JsEmptyStatement::can_cast(following.kind())));
+    if leads_body {
+        CommentPlacement::leading(following.clone(), comment)
     } else {
-        CommentPlacement::Default(comment)
+        CommentPlacement::trailing(preceding.clone(), comment)
     }
 }
 
@@ -2938,16 +2834,6 @@ fn handle_array_expression(comment: DecoratedComment<JsLanguage>) -> CommentPlac
         CommentPlacement::leading(preceding.into_syntax(), comment)
     } else {
         CommentPlacement::Default(comment)
-    }
-}
-
-fn place_leading_statement_comment(
-    statement: AnyJsStatement,
-    comment: DecoratedComment<JsLanguage>,
-) -> CommentPlacement<JsLanguage> {
-    match statement {
-        AnyJsStatement::JsBlockStatement(block) => place_block_statement_comment(block, comment),
-        statement => CommentPlacement::leading(statement.into_syntax(), comment),
     }
 }
 

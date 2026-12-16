@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-use crate::utils::{FormatStatementBody, FormatStatementSemicolon};
+use crate::utils::{FormatStatementBody, FormatStatementCondition, FormatStatementSemicolon};
 use biome_formatter::{format_args, write};
 use biome_js_syntax::JsDoWhileStatementFields;
 use biome_js_syntax::{AnyJsStatement, JsDoWhileStatement};
@@ -38,18 +38,13 @@ impl FormatNodeRule<JsDoWhileStatement> for FormatJsDoWhileStatement {
             write!(f, [hard_line_break()])?;
         }
 
-        let should_insert_space = f.options().delimiter_spacing().value();
-
         write!(
             f,
             [
                 while_token.format(),
                 space(),
                 l_paren_token.format(),
-                group(&soft_block_indent_with_maybe_space(
-                    &test.format(),
-                    should_insert_space
-                )),
+                FormatStatementCondition::new(&test?),
                 r_paren_token.format(),
                 FormatStatementSemicolon::new(semicolon_token.as_ref())
             ]

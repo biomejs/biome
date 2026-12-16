@@ -1,7 +1,8 @@
+use crate::comments::FormatJsLeadingComment;
 use crate::prelude::*;
-use biome_formatter::{CstFormatContext, format_args, write};
+use biome_formatter::{CstFormatContext, FormatRefWithRule, format_args, write};
 
-use crate::utils::FormatStatementBody;
+use crate::utils::{FormatStatementBody, FormatStatementCondition};
 use biome_js_syntax::JsIfStatement;
 use biome_js_syntax::JsIfStatementFields;
 
@@ -25,54 +26,51 @@ impl FormatNodeRule<JsIfStatement> for FormatJsIfStatement {
         let r_paren_token = r_paren_token?;
         let consequent = consequent?;
 
-        let should_insert_space = f.options().delimiter_spacing().value();
-
         write!(
             f,
             [group(&format_args![
                 if_token.format(),
                 space(),
                 l_paren_token.format(),
-                group(&soft_block_indent_with_maybe_space(
-                    &test.format(),
-                    should_insert_space
-                )),
+                FormatStatementCondition::new(&test?),
                 r_paren_token.format(),
                 FormatStatementBody::new(&consequent),
             ]),]
         )?;
 
         if let Some(else_clause) = else_clause {
-            let comments = f.context().comments();
+            let comments = f.context().comments().clone();
             let dangling_comments = comments.dangling_comments(node.syntax());
-            let dangling_line_comment = dangling_comments
-                .last()
-                .is_some_and(|comment| comment.kind().is_line());
-            let has_dangling_comments = !dangling_comments.is_empty();
-
             let trailing_line_comment = comments
                 .trailing_comments(consequent.syntax())
                 .iter()
                 .any(|comment| comment.kind().is_line());
+            let else_follows_consequent =
+                matches!(consequent, JsBlockStatement(_)) && !trailing_line_comment;
 
-            let else_on_same_line = matches!(consequent, JsBlockStatement(_))
-                && !trailing_line_comment
-                && !dangling_line_comment;
-
-            if else_on_same_line {
-                write!(f, [space()])?;
-            } else {
+            if !else_follows_consequent {
                 write!(f, [hard_line_break()])?;
             }
 
-            if has_dangling_comments {
-                write!(f, [format_dangling_comments(node.syntax())])?;
+            for (index, comment) in dangling_comments.iter().enumerate() {
+                match comment.lines_before() {
+                    0 if index == 0 && else_follows_consequent => write!(f, [space()])?,
+                    0 if index == 0 => {}
+                    0 | 1 => write!(f, [hard_line_break()])?,
+                    _ => write!(f, [empty_line()])?,
+                }
+                write!(f, [FormatRefWithRule::new(comment, FormatJsLeadingComment)])?;
+                comment.mark_formatted();
+            }
 
-                if trailing_line_comment || dangling_line_comment {
-                    write!(f, [hard_line_break()])?
+            if let Some(last) = dangling_comments.last() {
+                if last.kind().is_line() || last.lines_after() > 0 {
+                    write!(f, [hard_line_break()])?;
                 } else {
                     write!(f, [space()])?;
                 }
+            } else if else_follows_consequent {
+                write!(f, [space()])?;
             }
 
             write!(f, [else_clause.format()])?;

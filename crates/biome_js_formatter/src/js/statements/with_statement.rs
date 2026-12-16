@@ -1,7 +1,7 @@
 use crate::prelude::*;
 use biome_formatter::{format_args, write};
 
-use crate::utils::FormatStatementBody;
+use crate::utils::{FormatStatementBody, FormatStatementCondition};
 use biome_js_syntax::JsWithStatement;
 use biome_js_syntax::JsWithStatementFields;
 
@@ -24,7 +24,7 @@ impl FormatNodeRule<JsWithStatement> for FormatJsWithStatement {
                 with_token.format(),
                 space(),
                 l_paren_token.format(),
-                object.format(),
+                FormatStatementCondition::new(&object?),
                 r_paren_token.format(),
                 FormatStatementBody::new(&body?)
             ])]

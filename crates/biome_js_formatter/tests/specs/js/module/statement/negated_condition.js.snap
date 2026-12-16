@@ -1,0 +1,72 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/statement/negated_condition.js
+---
+
+# Input
+
+```js
+// A negated logical expression hugs the parentheses of the condition
+if (!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+while (!!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa && bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+do {} while (!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ?? bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb));
+if (!(
+	// comment
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+
+// Other conditions break inside the parentheses
+if (!!!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+if (!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+if (/* comment */ !(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)) {}
+
+```
+
+
+# Formatted
+
+```js
+// A negated logical expression hugs the parentheses of the condition
+if (!(
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ||
+	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+)) {
+}
+while (!!(
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa &&
+	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+)) {}
+do {} while (!(
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ??
+	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+));
+if (!(
+	// comment
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ||
+	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+)) {
+}
+
+// Other conditions break inside the parentheses
+if (
+	!!!(
+		aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ||
+		bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+	)
+) {
+}
+if (
+	!(
+		aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +
+		bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+	)
+) {
+}
+if (
+	/* comment */ !(
+		aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ||
+		bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+	)
+) {
+}
+
+```
