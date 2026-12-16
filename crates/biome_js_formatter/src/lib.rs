@@ -586,7 +586,12 @@ impl FormatLanguage for JsFormatLanguage {
             || AnyJsDeclaration::can_cast(kind)
             || matches!(
                 kind,
-                JsSyntaxKind::JS_DIRECTIVE | JsSyntaxKind::JS_EXPORT | JsSyntaxKind::JS_IMPORT
+                JsSyntaxKind::JS_DIRECTIVE
+                    | JsSyntaxKind::JS_EXPORT
+                    | JsSyntaxKind::JS_IMPORT
+                    // A range inside a function body formats the body
+                    // without the function's signature.
+                    | JsSyntaxKind::JS_FUNCTION_BODY
             )
     }
 
@@ -830,6 +835,25 @@ function() {
         let result = result.expect("range formatting failed");
         assert_eq!(result.as_code(), "");
         assert_eq!(result.range(), Some(TextRange::new(range_start, range_end)));
+    }
+
+    #[test]
+    fn test_range_formatting_whitespace_between_statements() {
+        let input = "a ( );\n   \nb ( );\n";
+
+        let range_start = TextSize::try_from(input.find("   ").unwrap()).unwrap();
+        let range_end = range_start + TextSize::from(3);
+
+        let tree = parse_script(input, JsParserOptions::default());
+        let result = format_range(
+            JsFormatOptions::new(JsFileSource::js_script()),
+            &tree.syntax(),
+            TextRange::new(range_start, range_end),
+        );
+
+        let result = result.expect("range formatting failed");
+        assert_eq!(result.as_code(), "");
+        assert_eq!(result.range(), Some(TextRange::empty(range_start)));
     }
 
     #[test]

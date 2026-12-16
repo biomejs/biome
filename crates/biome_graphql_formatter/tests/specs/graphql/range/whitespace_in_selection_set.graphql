@@ -1,0 +1,7 @@
+query A {
+	a(x:   1)
+<<<ROME_RANGE_START>>>
+<<<ROME_RANGE_END>>>	b
+}
+
+query   B { b }

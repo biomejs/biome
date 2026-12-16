@@ -1,0 +1,19 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/range/range_whitespace_zero_width_no_break_space.js
+---
+
+# Input
+
+```js
+a ( );﻿﻿b ( );
+
+```
+
+
+# Formatted
+
+```js
+a ( );﻿﻿b ( );
+
+```

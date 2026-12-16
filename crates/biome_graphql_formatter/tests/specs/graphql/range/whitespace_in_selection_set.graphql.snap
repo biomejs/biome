@@ -1,0 +1,31 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: graphql/range/whitespace_in_selection_set.graphql
+---
+
+# Input
+
+```graphql
+query A {
+	a(x:   1)
+
+	b
+}
+
+query   B { b }
+
+```
+
+
+# Formatted
+
+```graphql
+query A {
+	a(x: 1)
+
+	b
+}
+
+query   B { b }
+
+```
