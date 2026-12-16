@@ -14,17 +14,6 @@ impl FormatNodeRule<CssBinaryExpression> for FormatCssBinaryExpression {
 
         write!(f, [left.format(), space(), operator.format()])?;
 
-        // `a + b + c` parses as `a + (b + c)`. Only the outermost expression
-        // indents, so every continuation line gets the same single indent,
-        // like Prettier:
-        //
-        // ```css
-        // calc(
-        //     var(--a) +
-        //       var(--b) +
-        //       var(--c)
-        // )
-        // ```
         if node
             .syntax()
             .parent()
