@@ -204,7 +204,9 @@ use crate::cst::FormatJsSyntaxNode;
 use crate::js::expressions::unary_expression::FormatJsUnaryExpression;
 use crate::syntax_rewriter::transform;
 use crate::trivia::*;
-use crate::verbatim::{format_bogus_node, format_or_verbatim, format_suppressed_node};
+use crate::verbatim::{
+    SuppressedParentheses, format_bogus_node, format_or_verbatim, format_suppressed_node,
+};
 
 /// Used to get an object that knows how to format this object.
 pub(crate) trait AsFormat<Context> {
@@ -362,7 +364,7 @@ where
 {
     fn fmt(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
         if self.is_suppressed(node, f) || self.is_global_suppressed(node, f) {
-            return write!(f, [format_suppressed_node(node.syntax())]);
+            return self.fmt_suppressed(node, f);
         }
 
         self.fmt_leading_comments(node, f)?;
@@ -371,13 +373,29 @@ where
         self.fmt_trailing_comments(node, f)
     }
 
-    /// Formats the node without comments. Ignores any suppression comments.
-    fn fmt_node(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
+    /// Formats a node with a suppression comment as it is in the source, with the parentheses
+    /// that the node needs.
+    fn fmt_suppressed(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
+        write!(
+            f,
+            [
+                format_suppressed_node(node.syntax())
+                    .with_parentheses(SuppressedParentheses::Source)
+            ]
+        )
+    }
+
+    /// Returns `true` if the node is printed in its own parentheses.
+    fn prints_parentheses(&self, node: &N, f: &JsFormatter) -> bool {
         // The unary rule wraps commented arguments, including their leading comments.
         // That wrapper also satisfies the argument's precedence requirements.
-        let needs_parentheses = (self.needs_parentheses(node)
-            || self.needs_source_parentheses(node, f))
-            && !FormatJsUnaryExpression::can_omit_argument_parentheses(node.syntax(), f);
+        (self.needs_parentheses(node) || self.needs_source_parentheses(node, f))
+            && !FormatJsUnaryExpression::can_omit_argument_parentheses(node.syntax(), f)
+    }
+
+    /// Formats the node without comments. Ignores any suppression comments.
+    fn fmt_node(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
+        let needs_parentheses = self.prints_parentheses(node, f);
 
         let should_insert_space = needs_parentheses && f.options().delimiter_spacing().value();
 
@@ -584,7 +602,7 @@ impl FormatLanguage for JsFormatLanguage {
     ) -> Self::Context {
         let comments = Comments::from_node(
             root,
-            &JsCommentStyle::new(self.options.source_type()),
+            &JsCommentStyle::new(self.options.source_type()).with_source_map(source_map.as_ref()),
             source_map.as_ref(),
         );
         let mut ctx = JsFormatContext::new(self.options, comments).with_source_map(source_map);

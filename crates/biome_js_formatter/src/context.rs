@@ -145,7 +145,7 @@ impl FormatContext for JsFormatContext {
 
 impl CstFormatContext for JsFormatContext {
     type Language = JsLanguage;
-    type Style = JsCommentStyle;
+    type Style = JsCommentStyle<'static>;
     type CommentRule = FormatJsLeadingComment;
 
     fn comments(&self) -> &JsComments {

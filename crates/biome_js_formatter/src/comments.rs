@@ -4,12 +4,16 @@ use crate::utils::{
     AnyJsConditional, is_wrapped_jsx_chain_branch, single_member, single_member_type_inner,
     single_member_wrapper_top,
 };
+use crate::verbatim::{
+    OpeningComments, SuppressedNodeParentheses, SuppressedParentheses, can_have_parentheses,
+};
 use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
+    TransformSourceMap,
     comments::{
-        CommentKind, CommentPlacement, CommentStyle, CommentTextPosition, Comments,
-        DecoratedComment, SourceComment,
+        CommentKind, CommentPlacement, CommentStyle, CommentSuppressionTarget, CommentTextPosition,
+        Comments, DecoratedComment, SourceComment,
     },
     write,
 };
@@ -23,9 +27,9 @@ use biome_js_syntax::{
     JsFinallyClause, JsForInStatement, JsForOfStatement, JsForStatement, JsFormalParameter,
     JsFunctionBody, JsIdentifierExpression, JsIfStatement, JsImportAssertion, JsLabeledStatement,
     JsLanguage, JsLogicalExpression, JsLogicalOperator, JsNamedImportSpecifiers, JsParameters,
-    JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
-    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement, JsYieldArgument,
-    JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
+    JsPropertyObjectMember, JsSequenceExpression, JsSwitchStatement, JsSyntaxKind, JsSyntaxNode,
+    JsSyntaxToken, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsWithStatement,
+    JsYieldArgument, JsxElement, JsxFragment, JsxTagExpression, JsxText, TsAsExpression,
     TsConstructSignatureTypeMember, TsEnumDeclaration, TsExtendsClause, TsFunctionType,
     TsImplementsClause, TsInterfaceDeclaration, TsMappedType, TsModuleBlock,
     TsPropertySignatureTypeMember, TsReturnTypeAnnotation, TsSatisfiesExpression,
@@ -88,14 +92,24 @@ impl FormatRule<SourceComment<JsLanguage>> for FormatJsLeadingComment {
     }
 }
 
-#[derive(Eq, PartialEq, Copy, Clone, Debug, Default)]
-pub struct JsCommentStyle {
+#[derive(Copy, Clone, Debug, Default)]
+pub struct JsCommentStyle<'a> {
     source_type: JsFileSource,
+    source_map: Option<&'a TransformSourceMap>,
 }
 
-impl JsCommentStyle {
+impl<'a> JsCommentStyle<'a> {
     pub fn new(source_type: JsFileSource) -> Self {
-        Self { source_type }
+        Self {
+            source_type,
+            source_map: None,
+        }
+    }
+
+    /// Places comments with the parentheses that the syntax rewriter removed in `source_map`.
+    pub fn with_source_map(mut self, source_map: Option<&'a TransformSourceMap>) -> Self {
+        self.source_map = source_map;
+        self
     }
 
     pub(crate) fn is_suppression(text: &str) -> bool {
@@ -107,7 +121,7 @@ impl JsCommentStyle {
     }
 }
 
-impl CommentStyle for JsCommentStyle {
+impl CommentStyle for JsCommentStyle<'_> {
     type Language = JsLanguage;
 
     fn get_comment_kind(comment: &SyntaxTriviaPieceComments<JsLanguage>) -> CommentKind {
@@ -122,10 +136,27 @@ impl CommentStyle for JsCommentStyle {
         }
     }
 
+    fn suppression_target(
+        &self,
+        comment: &DecoratedComment<Self::Language>,
+    ) -> CommentSuppressionTarget<Self::Language> {
+        parenthesized_suppression(comment, self.source_map)
+            .map(|suppression| suppression.target)
+            .or_else(|| property_value_suppression_target(comment))
+            .map_or(CommentSuppressionTarget::CommentPlacement, |target| {
+                CommentSuppressionTarget::Node(target)
+            })
+    }
+
     fn place_comment(
         &self,
         comment: DecoratedComment<Self::Language>,
     ) -> CommentPlacement<Self::Language> {
+        let comment = match handle_parenthesized_suppression_comment(comment, self.source_map) {
+            CommentPlacement::Default(comment) => comment,
+            placement => return placement,
+        };
+
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(|comment| handle_parenthesized_trailing_comment(comment, self.source_type))
@@ -235,6 +266,193 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments),
         }
     }
+}
+
+/// A suppression comment after a `(` that the syntax rewriter removed, with the node in the
+/// parentheses that it suppresses.
+struct ParenthesizedSuppression {
+    target: JsSyntaxNode,
+    /// The node that the comments after the `(` lead.
+    placement: JsSyntaxNode,
+}
+
+/// Returns the node in the parentheses that a suppression comment after their `(` suppresses.
+/// Returns `None` unless `comment` is after such a `(`, a suppression comment is among the
+/// comments there, and the node is the comment's following node or starts the following statement.
+fn parenthesized_suppression(
+    comment: &DecoratedComment<JsLanguage>,
+    source_map: Option<&TransformSourceMap>,
+) -> Option<ParenthesizedSuppression> {
+    let node = comment.parenthesized_node_after()?;
+    // Union members have their own rules for which member a suppression comment applies to.
+    if node.parent().kind() == Some(JsSyntaxKind::TS_UNION_TYPE_VARIANT_LIST) {
+        return None;
+    }
+    if !has_suppression_in_parentheses(comment) {
+        return None;
+    }
+
+    // The parentheses belong to the outermost expression, assignment or type with the same range,
+    // like the tag expression of a JSX element.
+    let target = node
+        .ancestors()
+        .skip(1)
+        .take_while(|ancestor| {
+            ancestor.text_trimmed_range() == node.text_trimmed_range()
+                && can_have_parentheses(ancestor.kind())
+        })
+        .last()
+        .unwrap_or_else(|| node.clone());
+
+    // A suppression comment before a union suppresses its first member, which the union only
+    // knows about when the comment stays in its parentheses.
+    if TsUnionType::cast_ref(&target).is_some_and(|union| !union.types().is_empty()) {
+        return None;
+    }
+
+    // A binary expression formats the left operands that it flattens without checking whether
+    // they're suppressed.
+    let is_flattened_operand = AnyJsBinaryLikeExpression::can_cast(target.kind())
+        && target
+            .parent()
+            .and_then(AnyJsBinaryLikeExpression::cast)
+            .is_some_and(|parent| {
+                parent.left().is_ok_and(|left| left.syntax() == &target)
+                    && parent.can_flatten().unwrap_or(false)
+            });
+    if is_flattened_operand {
+        return None;
+    }
+
+    let following = comment.following_node()?;
+    if following == &target {
+        return Some(ParenthesizedSuppression {
+            placement: target.clone(),
+            target,
+        });
+    }
+
+    let starts_statement = AnyJsStatement::can_cast(following.kind())
+        && following.text_trimmed_range().start() == target.text_trimmed_range().start()
+        && starts_at_l_paren(comment, following);
+    if !starts_statement {
+        return None;
+    }
+
+    // The comments print before the statement, unless they print in the node's parentheses.
+    let placement = match SuppressedNodeParentheses::new(
+        &target,
+        SuppressedParentheses::Source,
+        true,
+        source_map,
+    )
+    .opening_comments()
+    {
+        OpeningComments::Before => following.clone(),
+        OpeningComments::Inside | OpeningComments::Block => target.clone(),
+    };
+    Some(ParenthesizedSuppression { target, placement })
+}
+
+/// Returns `true` if the source range of `node`, including parentheses, starts at the removed `(`
+/// before `comment`.
+fn starts_at_l_paren(comment: &DecoratedComment<JsLanguage>, node: &JsSyntaxNode) -> bool {
+    comment
+        .outermost_node_at_l_paren()
+        .is_some_and(|outermost| node.ancestors().any(|ancestor| &ancestor == outermost))
+}
+
+/// Returns `true` if `comment` is after a `(` that the syntax rewriter removed and a suppression
+/// comment is among the comments between that `(` and the next token.
+fn has_suppression_in_parentheses(comment: &DecoratedComment<JsLanguage>) -> bool {
+    let Some(l_paren_offset) = comment.removed_l_paren_offset() else {
+        return false;
+    };
+    comment.following_token().is_some_and(|token| {
+        token
+            .leading_trivia()
+            .pieces()
+            .filter_map(|piece| piece.as_comments())
+            .filter(|piece| piece.text_range().start() >= l_paren_offset)
+            .any(|piece| JsCommentStyle::is_suppression(piece.text()))
+    })
+}
+
+/// Returns the value of an object property when the suppression comment ends the line after the
+/// `:`, as in `key: // biome-ignore format: reason`.
+fn property_value_suppression_target(
+    comment: &DecoratedComment<JsLanguage>,
+) -> Option<JsSyntaxNode> {
+    if !comment.text_position().is_end_of_line() {
+        return None;
+    }
+    let member = JsPropertyObjectMember::cast_ref(comment.enclosing_node())?;
+    let value = member.value().ok()?;
+    let colon = member.colon_token().ok()?;
+    (comment.preceding_node().is_some()
+        && comment.following_node() == Some(value.syntax())
+        && comment.piece().text_range().start() >= colon.text_trimmed_range().end())
+    .then(|| value.into_syntax())
+}
+
+/// Places the comments in the parentheses, removed by the syntax rewriter, of a node that a
+/// suppression comment in them suppresses. The comments after the `(` lead the node, or the
+/// statement that it starts so that they print before the `(`:
+///
+/// ```javascript
+/// (
+///   // biome-ignore format: reason
+///   a   +   b
+/// ).c();
+/// ```
+///
+/// The comments before the `)` trail the node, which prints them before the `)`.
+fn handle_parenthesized_suppression_comment(
+    comment: DecoratedComment<JsLanguage>,
+    source_map: Option<&TransformSourceMap>,
+) -> CommentPlacement<JsLanguage> {
+    if let Some(suppression) = parenthesized_suppression(&comment, source_map) {
+        return CommentPlacement::leading(suppression.placement, comment);
+    }
+
+    // A suppressed expression or statement whose source, with its parentheses, contains this
+    // comment prints it as part of its source.
+    if let (Some(following), Some(source_map)) = (comment.following_node(), source_map)
+        && (AnyJsExpression::can_cast(following.kind())
+            || AnyJsStatement::can_cast(following.kind()))
+        && comment.text_position().is_end_of_line()
+        && has_suppression_in_parentheses(&comment)
+        && source_map.trimmed_source_range(following).start()
+            <= source_map
+                .source_range(comment.piece().text_range())
+                .start()
+    {
+        return CommentPlacement::leading(following.clone(), comment);
+    }
+
+    // The parentheses around the expression of `yield (a)` and `(a)` without a `;` end with the
+    // node that contains the expression.
+    let preceding = comment
+        .preceding_node()
+        .and_then(|preceding| match preceding.kind() {
+            JsSyntaxKind::JS_YIELD_ARGUMENT | JsSyntaxKind::JS_EXPRESSION_STATEMENT => {
+                preceding.last_child()
+            }
+            _ => Some(preceding.clone()),
+        });
+    if let (Some(preceding), Some(source_map)) = (preceding, source_map)
+        && comment.is_before_removed_r_paren()
+        && has_suppression_comment(&preceding)
+    {
+        let comment_start = source_map
+            .source_range(comment.piece().text_range())
+            .start();
+        if comment_start < source_map.trimmed_source_range(&preceding).end() {
+            return CommentPlacement::trailing(preceding, comment);
+        }
+    }
+
+    CommentPlacement::Default(comment)
 }
 
 /// An Astro `<!-- -->` between the last child and the closing tag leads the
@@ -377,10 +595,17 @@ fn handle_comment_before_semicolon(
             else {
                 return CommentPlacement::Default(comment);
             };
-            // A suppressed or bogus statement prints the comment as part of its source text.
-            if ancestors_ending_with(enclosing, semicolon)
-                .any(|node| node.kind().is_bogus() || has_suppression_comment(&node))
-            {
+            // A bogus statement prints the comment as part of its source text. So does a suppressed
+            // statement, unless its comments before the `;` print after the `;`.
+            if ancestors_ending_with(enclosing, semicolon).any(|node| {
+                node.kind().is_bogus()
+                    || (has_suppression_comment(&node)
+                        && statement_with_comments_after_semicolon(
+                            semicolon,
+                            comment.preceding_node(),
+                        )
+                        .is_none())
+            }) {
                 return CommentPlacement::Default(comment);
             }
             (

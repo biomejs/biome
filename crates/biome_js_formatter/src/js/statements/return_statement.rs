@@ -1,6 +1,7 @@
 use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::{FormatOptionalSemicolon, FormatStatementSemicolon};
+use crate::verbatim::FormatInParentParentheses;
 
 use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
@@ -115,13 +116,13 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
         let argument = self.argument;
         let is_suppressed = f.comments().is_suppressed(argument.syntax());
 
+        // A JSX tag prints its comments in its own parentheses, unless it's suppressed.
         if has_argument_leading_comments(argument, f.context().comments())
-            && !matches!(argument, AnyJsExpression::JsxTagExpression(_))
-            && !is_suppressed
+            && (!matches!(argument, AnyJsExpression::JsxTagExpression(_)) || is_suppressed)
         {
             match argument {
                 // These parentheses replace the assignment's own.
-                AnyJsExpression::JsAssignmentExpression(assignment) => write!(
+                AnyJsExpression::JsAssignmentExpression(assignment) if !is_suppressed => write!(
                     f,
                     [
                         token("("),
@@ -131,7 +132,13 @@ impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
                 ),
                 _ => write!(
                     f,
-                    [token("("), block_indent(&argument.format()), token(")")]
+                    [
+                        token("("),
+                        block_indent(
+                            &FormatInParentParentheses::new(argument).replacing_own_parentheses()
+                        ),
+                        token(")")
+                    ]
                 ),
             }
         } else if let AnyJsExpression::JsSequenceExpression(sequence) = argument

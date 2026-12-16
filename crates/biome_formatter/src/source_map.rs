@@ -94,11 +94,36 @@ impl TransformSourceMap {
         self.trimmed_source_range_from_transformed_range(node.text_trimmed_range())
     }
 
-    fn resolve_trimmed_range(&self, mut source_range: TextRange) -> TextRange {
+    /// Maps the trimmed range of the transformed node to the source document like
+    /// [Self::trimmed_source_range], but without the parentheses around the node itself. The range
+    /// keeps the parentheses around a descendant at the start or end of the node.
+    ///
+    /// Only use this for nodes that can have parentheses, because the parentheses of a descendant
+    /// with the same range count as the node's own.
+    pub fn trimmed_source_range_without_parentheses<L: Language>(
+        &self,
+        node: &SyntaxNode<L>,
+    ) -> TextRange {
+        let mut mapped_range = self.source_range(node.text_trimmed_range());
+
+        loop {
+            let resolved = self.resolve_trimmed_range(mapped_range, false);
+
+            if resolved == mapped_range {
+                break resolved;
+            } else {
+                mapped_range = resolved;
+            }
+        }
+    }
+
+    /// Extends `source_range` by the parentheses around a node at its start or end. Parentheses
+    /// around a node with exactly `source_range` are included only if `include_own` is `true`.
+    fn resolve_trimmed_range(&self, mut source_range: TextRange, include_own: bool) -> TextRange {
         let start_mapping = self.mapped_node_ranges.get(&source_range.start());
         if let Some(mapping) = start_mapping {
             // If the queried node fully encloses the original range of the node, then extend the range
-            if source_range.contains_range(mapping.original_range) {
+            if mapping.is_enclosed_by(source_range, include_own) {
                 source_range = TextRange::new(mapping.extended_range.start(), source_range.end());
             }
         }
@@ -106,7 +131,7 @@ impl TransformSourceMap {
         let end_mapping = self.mapped_node_ranges.get(&source_range.end());
         if let Some(mapping) = end_mapping {
             // If the queried node fully encloses the original range of the node, then extend the range
-            if source_range.contains_range(mapping.original_range) {
+            if mapping.is_enclosed_by(source_range, include_own) {
                 source_range = TextRange::new(source_range.start(), mapping.extended_range.end());
             }
         }
@@ -123,7 +148,7 @@ impl TransformSourceMap {
         let mut mapped_range = source_range;
 
         loop {
-            let resolved = self.resolve_trimmed_range(mapped_range);
+            let resolved = self.resolve_trimmed_range(mapped_range, true);
 
             if resolved == mapped_range {
                 break resolved;
@@ -376,6 +401,15 @@ struct TrimmedNodeRangeMapping {
     extended_range: TextRange,
 }
 
+impl TrimmedNodeRangeMapping {
+    /// Returns `true` if `source_range` contains the node's original range. A range equal to the
+    /// original range counts only if `include_equal` is `true`.
+    fn is_enclosed_by(&self, source_range: TextRange, include_equal: bool) -> bool {
+        source_range.contains_range(self.original_range)
+            && (include_equal || source_range != self.original_range)
+    }
+}
+
 #[derive(Copy, Clone, Debug)]
 enum RangePosition {
     Start,
@@ -398,18 +432,21 @@ enum RangePosition {
 /// DeletedRange {
 ///     source_range: 0..1,
 ///     total_length_preceding_deleted_ranges: 0,
+///     l_paren: Some(0..1),
 ///     r_paren: None,
 /// },
 /// DeletedRange {
 ///     source_range: 6..7,
 ///     total_length_preceding_deleted_ranges: 1,
+///     l_paren: None,
 ///     r_paren: Some(6..7),
 /// }
 /// ```
 ///
 /// The first range indicates that the range `0..1` for the `(` token has been removed. The second range
 /// indicates that the range `6..7` for the `)` token has been removed and it stores that, up to this point,
-/// but not including, 1 more byte has been removed. It also records `6..7` as the deleted `)`.
+/// but not including, 1 more byte has been removed. The ranges record `0..1` as the deleted `(`
+/// and `6..7` as the deleted `)`.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 struct DeletedRange {
     /// The range in the source document of the bytes that have been omitted from the transformed document.
@@ -417,6 +454,9 @@ struct DeletedRange {
 
     /// The accumulated count of all removed bytes up to (but not including) the start of this range.
     total_length_preceding_deleted_ranges: TextSize,
+
+    /// The range of the last deleted `(` in `source_range`, if any.
+    l_paren: Option<TextRange>,
 
     /// The range of the first deleted `)` in `source_range`, if any.
     r_paren: Option<TextRange>,
@@ -426,7 +466,7 @@ impl DeletedRange {
     fn new(
         source_range: TextRange,
         total_length_preceding_deleted_ranges: TextSize,
-        r_paren: Option<TextRange>,
+        kind: DeletedKind,
     ) -> Self {
         debug_assert!(
             source_range.start() >= total_length_preceding_deleted_ranges,
@@ -438,7 +478,8 @@ impl DeletedRange {
         Self {
             source_range,
             total_length_preceding_deleted_ranges,
-            r_paren,
+            l_paren: (kind == DeletedKind::LParen).then_some(source_range),
+            r_paren: (kind == DeletedKind::RParen).then_some(source_range),
         }
     }
 
@@ -446,6 +487,7 @@ impl DeletedRange {
         DeletedRangeEntry {
             source: self.source_start(),
             transformed: self.transformed_start(),
+            l_paren: self.l_paren,
             r_paren: self.r_paren,
         }
     }
@@ -477,8 +519,8 @@ pub struct TransformSourceMapBuilder {
     /// The original source text of the tree before it was transformed.
     source_text: SourceText,
 
-    /// The deleted ranges in the order they were added, each with `true` if it's a `)`.
-    deleted_ranges: Vec<(TextRange, bool)>,
+    /// The deleted ranges in the order they were added.
+    deleted_ranges: Vec<(TextRange, DeletedKind)>,
 
     /// The keys are a position in the source map where a trimmed node starts or ends.
     /// The values are the metadata about a trimmed node range
@@ -500,12 +542,19 @@ impl TransformSourceMapBuilder {
 
     /// Adds a new mapping for a deleted character range.
     pub fn add_deleted_range(&mut self, source_range: TextRange) {
-        self.deleted_ranges.push((source_range, false));
+        self.deleted_ranges.push((source_range, DeletedKind::Other));
+    }
+
+    /// Adds a new mapping for a deleted `(`. [DeletedRangeEntry::l_paren] reports its range.
+    pub fn add_deleted_l_paren(&mut self, source_range: TextRange) {
+        self.deleted_ranges
+            .push((source_range, DeletedKind::LParen));
     }
 
     /// Adds a new mapping for a deleted `)`. [DeletedRangeEntry::r_paren] reports its range.
     pub fn add_deleted_r_paren(&mut self, source_range: TextRange) {
-        self.deleted_ranges.push((source_range, true));
+        self.deleted_ranges
+            .push((source_range, DeletedKind::RParen));
     }
 
     /// Adds a mapping to widen a nodes trimmed range.
@@ -545,27 +594,23 @@ impl TransformSourceMapBuilder {
                 });
 
             // SAFETY: Safe because of the not empty check above
-            let (first_range, is_r_paren) = self.deleted_ranges[0];
+            let (first_range, first_kind) = self.deleted_ranges[0];
 
-            let mut last_mapping = DeletedRange::new(
-                first_range,
-                TextSize::default(),
-                is_r_paren.then_some(first_range),
-            );
+            let mut last_mapping = DeletedRange::new(first_range, TextSize::default(), first_kind);
 
             let mut transformed_offset = last_mapping.len();
 
-            for (range, is_r_paren) in self.deleted_ranges.drain(1..) {
-                let r_paren = is_r_paren.then_some(range);
-
+            for (range, kind) in self.deleted_ranges.drain(1..) {
                 // Merge adjacent ranges to ensure there's only ever a single mapping starting at the same transformed offset.
                 if last_mapping.source_range.end() == range.start() {
+                    let mapping = DeletedRange::new(range, transformed_offset, kind);
                     last_mapping.source_range = last_mapping.source_range.cover(range);
-                    last_mapping.r_paren = last_mapping.r_paren.or(r_paren);
+                    last_mapping.l_paren = mapping.l_paren.or(last_mapping.l_paren);
+                    last_mapping.r_paren = last_mapping.r_paren.or(mapping.r_paren);
                 } else {
                     merged_mappings.push(last_mapping);
 
-                    last_mapping = DeletedRange::new(range, transformed_offset, r_paren);
+                    last_mapping = DeletedRange::new(range, transformed_offset, kind);
                 }
                 transformed_offset += range.len();
             }
@@ -589,8 +634,19 @@ pub struct DeletedRangeEntry {
     /// The position in the transformed document where the removed range would have been (but is not, because it was removed)
     pub transformed: TextSize,
 
+    /// The source range of the last deleted `(` in the removed range, if any.
+    pub l_paren: Option<TextRange>,
+
     /// The source range of the first deleted `)` in the removed range, if any.
     pub r_paren: Option<TextRange>,
+}
+
+/// What a deleted range removed from the source document.
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+enum DeletedKind {
+    LParen,
+    RParen,
+    Other,
 }
 
 /// Iterator over all removed ranges in a document.
@@ -650,13 +706,13 @@ mod tests {
         // Add mappings for all removed parentheses.
 
         // `(`
-        builder.add_deleted_range(TextRange::new(TextSize::from(0), TextSize::from(1)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(0), TextSize::from(1)));
 
         // `(((`
-        builder.add_deleted_range(TextRange::new(TextSize::from(5), TextSize::from(6)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(5), TextSize::from(6)));
         // Ranges can be added out of order
-        builder.add_deleted_range(TextRange::new(TextSize::from(7), TextSize::from(8)));
-        builder.add_deleted_range(TextRange::new(TextSize::from(6), TextSize::from(7)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(7), TextSize::from(8)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(6), TextSize::from(7)));
 
         // `))`
         builder.add_deleted_range(TextRange::new(TextSize::from(13), TextSize::from(14)));
@@ -796,13 +852,13 @@ mod tests {
         // Add mappings for all removed parentheses.
 
         // `(`
-        builder.add_deleted_range(TextRange::new(TextSize::from(0), TextSize::from(1)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(0), TextSize::from(1)));
 
         // `(((`
-        builder.add_deleted_range(TextRange::new(TextSize::from(5), TextSize::from(6)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(5), TextSize::from(6)));
         // Ranges can be added out of order
-        builder.add_deleted_range(TextRange::new(TextSize::from(7), TextSize::from(8)));
-        builder.add_deleted_range(TextRange::new(TextSize::from(6), TextSize::from(7)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(7), TextSize::from(8)));
+        builder.add_deleted_l_paren(TextRange::new(TextSize::from(6), TextSize::from(7)));
 
         // `))`
         builder.add_deleted_r_paren(TextRange::new(TextSize::from(13), TextSize::from(14)));
@@ -822,21 +878,25 @@ mod tests {
                 DeletedRangeEntry {
                     source: TextSize::from(0),
                     transformed: TextSize::from(0),
+                    l_paren: Some(TextRange::new(TextSize::from(0), TextSize::from(1))),
                     r_paren: None
                 },
                 DeletedRangeEntry {
                     source: TextSize::from(5),
                     transformed: TextSize::from(4),
+                    l_paren: Some(TextRange::new(TextSize::from(7), TextSize::from(8))),
                     r_paren: None
                 },
                 DeletedRangeEntry {
                     source: TextSize::from(13),
                     transformed: TextSize::from(9),
+                    l_paren: None,
                     r_paren: Some(TextRange::new(TextSize::from(13), TextSize::from(14)))
                 },
                 DeletedRangeEntry {
                     source: TextSize::from(19),
                     transformed: TextSize::from(13),
+                    l_paren: None,
                     r_paren: Some(TextRange::new(TextSize::from(19), TextSize::from(20)))
                 },
             ]
@@ -847,6 +907,7 @@ mod tests {
             Some(DeletedRangeEntry {
                 source: TextSize::from(19),
                 transformed: TextSize::from(13),
+                l_paren: None,
                 r_paren: Some(TextRange::new(TextSize::from(19), TextSize::from(20)))
             })
         );

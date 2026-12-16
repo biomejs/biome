@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::verbatim::FormatInParentParentheses;
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
@@ -11,12 +12,18 @@ pub(crate) struct FormatJsUnaryExpression;
 
 impl FormatJsUnaryExpression {
     pub(crate) fn can_omit_argument_parentheses(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
-        AnyJsBinaryLikeExpression::can_cast(argument.kind())
-            && argument
-                .parent()
-                .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
+        AnyJsBinaryLikeExpression::can_cast(argument.kind()) && Self::wraps_argument(argument, f)
+    }
+
+    /// Returns `true` if the unary expression prints `argument` in parentheses with its comments.
+    /// A suppressed argument without leading comments prints its comments in its own parentheses.
+    fn wraps_argument(argument: &JsSyntaxNode, f: &JsFormatter) -> bool {
+        argument
+            .parent()
+            .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
             && f.comments().has_comments(argument)
-            && !f.comments().is_suppressed(argument)
+            && !(f.comments().is_suppressed(argument)
+                && !f.comments().has_leading_comments(argument))
     }
 }
 
@@ -64,15 +71,16 @@ impl FormatNodeRule<JsUnaryExpression> for FormatJsUnaryExpression {
             }
         });
 
-        if f.comments().has_comments(argument.syntax())
-            && !f.comments().is_suppressed(argument.syntax())
-        {
+        if Self::wraps_argument(argument.syntax(), f) {
             write!(
                 f,
                 [group(&format_args![
                     maybe_not_space,
                     token("("),
-                    soft_block_indent_with_maybe_space(&argument.format(), add_delimiter_space),
+                    soft_block_indent_with_maybe_space(
+                        &FormatInParentParentheses::new(&argument),
+                        add_delimiter_space
+                    ),
                     token(")")
                 ])]
             )

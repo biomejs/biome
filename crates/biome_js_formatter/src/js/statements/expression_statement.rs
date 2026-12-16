@@ -1,7 +1,8 @@
 use crate::prelude::*;
 use crate::utils::FormatStatementSemicolon;
+use crate::verbatim::{SuppressedNodeParentheses, SuppressedParentheses, format_suppressed_node};
 
-use biome_formatter::{CstFormatContext, write};
+use biome_formatter::{CstFormatContext, FormatContext, write};
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
@@ -16,20 +17,8 @@ pub(crate) struct FormatJsExpressionStatement;
 impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
     fn fmt_node(&self, node: &JsExpressionStatement, f: &mut JsFormatter) -> FormatResult<()> {
         let needs_parentheses = self.needs_parentheses(node);
-        let is_after_bogus = f
-            .elements()
-            .start_tag(TagKind::Verbatim)
-            .is_some_and(|signal| match signal {
-                Tag::StartVerbatim(kind) => kind.is_bogus(),
-                _ => unreachable!(),
-            });
 
-        if f.options().semicolons().is_as_needed()
-            // Don't perform semicolon insertion if the previous statement is an bogus statement.
-            && !is_after_bogus
-            && !is_vue_event_handler_statement(node, f)
-            && (needs_parentheses || needs_semicolon(node))
-        {
+        if can_insert_semicolon(node, f) && (needs_parentheses || needs_semicolon(node, f)) {
             write!(f, [token(";")])?;
         }
 
@@ -77,6 +66,18 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
         Ok(())
     }
 
+    fn fmt_suppressed(
+        &self,
+        node: &JsExpressionStatement,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        write!(
+            f,
+            [format_suppressed_node(node.syntax())
+                .with_leading_semicolon(needs_verbatim_asi_guard(node, f))]
+        )
+    }
+
     fn fmt_dangling_comments(
         &self,
         _: &JsExpressionStatement,
@@ -85,6 +86,66 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
         // Formatted inside of `fmt_fields`
         Ok(())
     }
+}
+
+/// Returns `true` if the statement, printed as it is in the source, needs a leading `;` that
+/// protects it from ASI.
+pub(crate) fn needs_verbatim_asi_guard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    can_insert_semicolon(node, f) && starts_with_asi_hazard(node, f)
+}
+
+/// Returns `true` if the statement may start with a `;` that protects it from ASI.
+fn can_insert_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    // Don't perform semicolon insertion if the previous statement is an bogus statement.
+    let is_after_bogus =
+        f.elements()
+            .start_tag(TagKind::Verbatim)
+            .is_some_and(|signal| match signal {
+                Tag::StartVerbatim(kind) => kind.is_bogus(),
+                _ => unreachable!(),
+            });
+
+    f.options().semicolons().is_as_needed()
+        && !is_after_bogus
+        && !is_vue_event_handler_statement(node, f)
+}
+
+/// Returns `true` if the source text of a statement in a statement list starts with a character
+/// that continues the previous statement without a `;` in between.
+fn starts_with_asi_hazard(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
+    if !matches!(
+        node.syntax().parent().kind(),
+        Some(JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST)
+    ) {
+        return false;
+    }
+    let first_char = match f.context().source_map() {
+        Some(source_map) => source_map
+            .source()
+            .text_slice(source_map.trimmed_source_range(node.syntax()))
+            .char_at(0.into()),
+        None => node.syntax().text_trimmed().char_at(0.into()),
+    };
+    is_asi_hazard(first_char)
+}
+
+/// Returns `true` if the suppressed expression `node` prints a first character that continues the
+/// previous statement without a `;` in between.
+fn suppressed_expression_starts_with_asi_hazard(
+    node: &AnyJsExpressionLeftSide,
+    f: &JsFormatter,
+) -> bool {
+    let parentheses = SuppressedNodeParentheses::new(
+        node.syntax(),
+        SuppressedParentheses::Source,
+        true,
+        f.context().source_map(),
+    );
+    is_asi_hazard(parentheses.first_char(node.syntax(), f))
+}
+
+fn is_asi_hazard(first_char: Option<char>) -> bool {
+    first_char.is_some_and(|char| matches!(char, '[' | '(' | '`' | '+' | '-' | '/' | '<' | ':'))
 }
 
 /// Returns `true` if the statement is the only content of a Vue event handler,
@@ -144,7 +205,7 @@ fn is_vue_function_reference(expression: &AnyJsExpression) -> bool {
 /// * binary operators: `<`, `+`, `-`,  ...
 /// * `[` or `(`
 /// * ticks: `\``
-fn needs_semicolon(node: &JsExpressionStatement) -> bool {
+fn needs_semicolon(node: &JsExpressionStatement, f: &JsFormatter) -> bool {
     use AnyJsExpression::*;
 
     if !matches!(
@@ -161,6 +222,10 @@ fn needs_semicolon(node: &JsExpressionStatement) -> bool {
     let mut expression: Option<AnyJsExpressionLeftSide> = Some(expression.into());
 
     while let Some(current) = expression.take() {
+        if f.comments().is_suppressed(current.syntax()) {
+            return suppressed_expression_starts_with_asi_hazard(&current, f);
+        }
+
         let needs_semi = match &current {
             AnyJsExpressionLeftSide::AnyJsExpression(expression) => match expression {
                 JsArrayExpression(_)

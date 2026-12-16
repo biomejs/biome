@@ -2,7 +2,7 @@ use crate::js::expressions::sequence_expression::{is_left_operand, is_left_opera
 use crate::prelude::*;
 use crate::utils::AnyJsAssignmentLike;
 
-use biome_formatter::{FormatContext, FormatRuleWithOptions, write};
+use biome_formatter::{FormatContext, FormatRuleWithOptions, TransformSourceMap, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{JsAssignmentExpression, JsSequenceExpression};
 
@@ -35,28 +35,34 @@ impl FormatNodeRule<JsAssignmentExpression> for FormatJsAssignmentExpression {
     /// An assignment in a `for` head sequence only omits its parens when the sequence isn't
     /// nested in another one, so `for ((a = 1, b), c;;)` keeps them.
     fn needs_source_parentheses(&self, item: &JsAssignmentExpression, f: &JsFormatter) -> bool {
-        if self.needs_parentheses_override.is_some() {
-            return false;
-        }
-        let (Some(source_map), Some(mut sequence)) = (
-            f.context().source_map(),
-            item.parent::<JsSequenceExpression>(),
-        ) else {
-            return false;
-        };
-        let start = sequence.syntax().text_trimmed_range().start();
-        while let Some(parent) = sequence.parent::<JsSequenceExpression>() {
-            // `needs_parentheses` handles a sequence on the right, as in `a, (b = 1, c)`.
-            if !is_left_operand(&sequence, &parent) {
-                return false;
-            }
-            if is_left_operand_parenthesized(&parent, start, source_map) {
-                return true;
-            }
-            sequence = parent;
-        }
-        false
+        self.needs_parentheses_override.is_none()
+            && f.context()
+                .source_map()
+                .is_some_and(|source_map| assignment_needs_source_parentheses(item, source_map))
     }
+}
+
+/// Returns `true` if `assignment` starts a sequence that is the left operand of another sequence
+/// and had parentheses in the source, as in `for ((a = 1, b), c;;)`.
+pub(crate) fn assignment_needs_source_parentheses(
+    assignment: &JsAssignmentExpression,
+    source_map: &TransformSourceMap,
+) -> bool {
+    let Some(mut sequence) = assignment.parent::<JsSequenceExpression>() else {
+        return false;
+    };
+    let start = sequence.syntax().text_trimmed_range().start();
+    while let Some(parent) = sequence.parent::<JsSequenceExpression>() {
+        // `needs_parentheses` handles a sequence on the right, as in `a, (b = 1, c)`.
+        if !is_left_operand(&sequence, &parent) {
+            return false;
+        }
+        if is_left_operand_parenthesized(&parent, start, source_map) {
+            return true;
+        }
+        sequence = parent;
+    }
+    false
 }
 
 #[cfg(test)]

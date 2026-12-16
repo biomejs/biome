@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::verbatim::FormatInParentParentheses;
 use biome_formatter::{
     CstFormatContext, FormatContext, FormatOptions, FormatOwnedWithRule, FormatRefWithRule,
     FormatRuleWithOptions, write,
@@ -838,9 +839,8 @@ impl Format<JsFormatContext> for FormatJsxChainExpression<'_> {
                         .with_options(ConditionalJsxChain::Chain)]
                 )
             }
-            expression => {
-                write!(f, [expression.format()])
-            }
+            expression if no_wrap => write!(f, [expression.format()]),
+            expression => write!(f, [FormatInParentParentheses::new(expression)]),
         });
 
         if no_wrap {

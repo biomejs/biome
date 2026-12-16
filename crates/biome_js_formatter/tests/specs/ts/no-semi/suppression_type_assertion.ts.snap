@@ -1,0 +1,41 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/no-semi/suppression_type_assertion.ts
+---
+
+# Input
+
+```ts
+// A type assertion keeps the comments in the parentheses of its expression.
+let y = <T>(
+	// biome-ignore format: test
+	a  ,  b);
+let z = <T>(/* biome-ignore format: test */ a  ,  b /* trailing */);
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+// A type assertion keeps the comments in the parentheses of its expression.
+let y = <T>(
+	// biome-ignore format: test
+	a  ,  b
+)
+let z = <T>(/* biome-ignore format: test */ a  ,  b /* trailing */)
+
+```
