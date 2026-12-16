@@ -90,7 +90,10 @@ declare_lint_rule! {
         name: "noForEach",
         language: "js",
         sources: &[
-            RuleSource::EslintUnicorn("no-array-for-each").same(),
+            RuleSource::EslintUnicorn("no-for-each").inspired(),
+            // eslint-plugin-unicorn renamed `no-array-for-each` to `no-for-each`.
+            // The old name stays so that `biome migrate eslint` still maps older configurations.
+            RuleSource::EslintUnicorn("no-array-for-each").inspired(),
             RuleSource::Clippy("needless_for_each").same(),
         ],
         recommended: false,

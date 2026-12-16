@@ -56,7 +56,8 @@ const RULE_RENAMING: &[(&str, RuleName)] = &[
     ("noMultiStr", RuleName::NoMultilineString),
     ("useFind", RuleName::UseArrayFind),
     ("useSpread", RuleName::UseSpreadOverApply),
-    ("useSortedClasses", RuleName::UseTailwindSortedClasses)
+    ("useSortedClasses", RuleName::UseTailwindSortedClasses),
+    ("noArrayForEach", RuleName::NoForEach)
 ];
 
 /// Assist actions that have been renamed.
