@@ -23,6 +23,8 @@ pub(super) struct CommentsBuilderVisitor<'a, Style: CommentStyle> {
     following_node_index: Option<usize>,
     parents: Vec<SyntaxNode<Style::Language>>,
     last_token: Option<SyntaxToken<Style::Language>>,
+    /// The outermost node in removed parentheses whose `)` precedes the next comment.
+    parenthesized_before: Option<SyntaxNode<Style::Language>>,
     root: Option<SyntaxNode<Style::Language>>,
     /// Whether the formatted root has a parent, which is the case when only a
     /// part of a document is formatted (range and on-type formatting).
@@ -49,6 +51,7 @@ where
             following_node_index: Default::default(),
             parents: Default::default(),
             last_token: Default::default(),
+            parenthesized_before: None,
             root: Default::default(),
             is_sub_tree: false,
             is_list_root: false,
@@ -222,6 +225,7 @@ where
             if let Some(last_token) = self.last_token.take() {
                 self.visit_trailing_comments(last_token, Some(&token))
             } else {
+                self.parenthesized_before = None;
                 (
                     self.pending_comments.len(),
                     0,
@@ -258,7 +262,8 @@ where
                     text_position: position,
                     kind,
                     suppression_kind: None,
-                    is_before_removed_r_paren: false,
+                    removed_r_paren_offset: None,
+                    parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
 
@@ -472,6 +477,14 @@ where
     ) -> (usize, u32, CommentTextPosition, Option<usize>) {
         let mut comments_start = 0;
 
+        self.parenthesized_before = self
+            .parentheses
+            .r_paren_source_range(token.text_trimmed_range().end())
+            .map(|range| {
+                self.parentheses
+                    .outer_most_parenthesized_node(&token, range)
+            });
+
         // The index of the last trailing comment in `pending_comments`.
         let mut trailing_end: Option<usize> = None;
 
@@ -503,7 +516,8 @@ where
                     text_position: position,
                     kind: Style::get_comment_kind(&comment),
                     suppression_kind: None,
-                    is_before_removed_r_paren: false,
+                    removed_r_paren_offset: None,
+                    parenthesized_node_before: self.parenthesized_before.clone(),
                     comment,
                 });
 
@@ -514,6 +528,10 @@ where
                 .parentheses
                 .r_paren_source_range(piece.text_range().end())
             {
+                self.parenthesized_before = Some(
+                    self.parentheses
+                        .outer_most_parenthesized_node(&token, parens_source_range),
+                );
                 self.flush_before_r_paren_comments(
                     parens_source_range,
                     &token,
@@ -545,6 +563,10 @@ where
         trailing_end: Option<usize>,
     ) {
         let enclosing = self.enclosing_node().clone();
+        let r_paren_offset = self.parentheses.last_r_paren_offset(
+            last_token.text_trimmed_range().end(),
+            last_token.text_range().end(),
+        );
 
         let comments = &mut self.pending_comments[start..];
         let trailing_end = trailing_end.unwrap_or(comments.len());
@@ -571,7 +593,7 @@ where
 
             comment.preceding = Some(preceding.clone());
             comment.enclosing = enclosing.clone();
-            comment.is_before_removed_r_paren = true;
+            comment.removed_r_paren_offset = r_paren_offset;
             comment.lines_after = comments
                 .peek()
                 .map_or(lines_before, |(_, next)| next.lines_before);
@@ -750,6 +772,24 @@ impl<'a> SourceParentheses<'a> {
                     tail: deleted,
                 }
             }
+        }
+    }
+
+    /// Returns where the last removed `)` after `start`, and at or before `end`, was in the
+    /// transformed tree. Only considers the ranges from the cursor of
+    /// [Self::r_paren_source_range] on.
+    fn last_r_paren_offset(&self, start: TextSize, end: TextSize) -> Option<TextSize> {
+        match self {
+            SourceParentheses::Empty => None,
+            SourceParentheses::SourceMap { next, tail, .. } => next
+                .iter()
+                .copied()
+                .chain(tail.clone())
+                .skip_while(|range| range.transformed <= start)
+                .take_while(|range| range.transformed <= end)
+                .filter(|range| range.r_paren.is_some())
+                .last()
+                .map(|range| range.transformed),
         }
     }
 
@@ -1456,6 +1496,12 @@ b;"#;
             argument_trailing.enclosing_node().kind(),
             JsSyntaxKind::JS_UNARY_EXPRESSION
         );
+        // The `)` follows the comment and the line break after it.
+        assert_eq!(
+            argument_trailing.removed_r_paren_offset(),
+            Some(argument_trailing.piece().text_range().end() + TextSize::from(1))
+        );
+        assert_eq!(argument_trailing.parenthesized_node_before(), None);
 
         let identifier_leading = &decorated_comments[1];
         assert_eq!(
@@ -1475,6 +1521,13 @@ b;"#;
         assert_eq!(
             identifier_leading.enclosing_node().kind(),
             JsSyntaxKind::JS_MODULE
+        );
+        assert!(!identifier_leading.is_before_removed_r_paren());
+        assert_eq!(
+            identifier_leading
+                .parenthesized_node_before()
+                .map(SyntaxNode::kind),
+            Some(JsSyntaxKind::JS_IDENTIFIER_EXPRESSION)
         );
 
         let unary = transformed

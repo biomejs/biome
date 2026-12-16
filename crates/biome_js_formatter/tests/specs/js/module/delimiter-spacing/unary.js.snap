@@ -131,10 +131,10 @@ void a;
 ! ( a || b );
 
 // Trailing comment on expression
-! a /* comment */;
+! a; /* comment */
 
 // Multiple comments around expression
-! ( /* before */ a ) /* after */;
+! ( /* before */ a ); /* after */
 
 // =====================
 // Contrast: other unary operators (no space added)

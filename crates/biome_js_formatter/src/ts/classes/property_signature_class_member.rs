@@ -28,4 +28,13 @@ impl FormatNodeRule<TsPropertySignatureClassMember> for FormatTsPropertySignatur
             ]
         )
     }
+
+    fn fmt_trailing_comments(
+        &self,
+        _: &TsPropertySignatureClassMember,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted by `FormatClassPropertySemicolon`
+        Ok(())
+    }
 }

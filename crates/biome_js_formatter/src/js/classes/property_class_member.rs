@@ -1,12 +1,13 @@
 use crate::context::Semicolons;
 use crate::prelude::*;
 use crate::utils::{AnyJsAssignmentLike, FormatSemicolon};
-use biome_formatter::write;
+use biome_formatter::trivia::format_trailing_comments_from_slice;
+use biome_formatter::{CstFormatContext, write};
 use biome_js_syntax::{
     AnyJsClassMember, AnyJsClassMemberName, JsInitializerClause, JsPropertyClassMember,
     JsSyntaxToken, TsInitializedPropertySignatureClassMember, TsPropertySignatureClassMember,
 };
-use biome_rowan::{SyntaxResult, declare_node_union};
+use biome_rowan::{Direction, SyntaxResult, declare_node_union};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsPropertyClassMember;
@@ -24,6 +25,15 @@ impl FormatNodeRule<JsPropertyClassMember> for FormatJsPropertyClassMember {
                 }
             ]
         )
+    }
+
+    fn fmt_trailing_comments(
+        &self,
+        _: &JsPropertyClassMember,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted by `FormatClassPropertySemicolon`
+        Ok(())
     }
 }
 
@@ -59,6 +69,7 @@ impl AnyJsPropertyClassMember {
     }
 }
 
+/// Formats the `;` of a class property and the property's trailing comments.
 pub(crate) struct FormatClassPropertySemicolon<'a> {
     property: &'a AnyJsPropertyClassMember,
     semicolon: Option<&'a JsSyntaxToken>,
@@ -78,16 +89,46 @@ impl<'a> FormatClassPropertySemicolon<'a> {
 
 impl Format<JsFormatContext> for FormatClassPropertySemicolon<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        match f.options().semicolons() {
-            Semicolons::Always => FormatSemicolon::new(self.semicolon).fmt(f),
-            Semicolons::AsNeeded => match (self.semicolon, needs_semicolon(self.property)?) {
-                (None, false) => Ok(()),
-                (Some(semicolon), true) => semicolon.format().fmt(f),
+        let comments = f.context().comments().clone();
+        let trailing_comments = comments.trailing_comments(self.property.syntax());
 
-                (Some(semicolon), false) => format_removed(semicolon).fmt(f),
-                (None, true) => FormatSemicolon::new(self.semicolon).fmt(f),
-            },
+        if f.options().semicolons() == Semicolons::Always {
+            return write!(
+                f,
+                [
+                    FormatSemicolon::new(self.semicolon),
+                    format_trailing_comments_from_slice(trailing_comments)
+                ]
+            );
         }
+
+        if !needs_semicolon(self.property)? {
+            if let Some(semicolon) = self.semicolon {
+                write!(f, [format_removed(semicolon)])?;
+            }
+            return write!(f, [format_trailing_comments_from_slice(trailing_comments)]);
+        }
+
+        // Like Prettier, the comments before the `;` that separates the property from the next
+        // member stay before it: `x /* comment */; [y]() {}`.
+        let before_semicolon = match self.semicolon {
+            Some(semicolon) => trailing_comments
+                .iter()
+                .take_while(|comment| {
+                    comment.piece().text_range().end() <= semicolon.text_trimmed_range().start()
+                })
+                .count(),
+            None => trailing_comments.len(),
+        };
+        let (before, after) = trailing_comments.split_at(before_semicolon);
+        write!(
+            f,
+            [
+                format_trailing_comments_from_slice(before),
+                FormatSemicolon::new(self.semicolon),
+                format_trailing_comments_from_slice(after)
+            ]
+        )
     }
 }
 
@@ -102,10 +143,13 @@ fn needs_semicolon(property: &AnyJsPropertyClassMember) -> SyntaxResult<bool> {
         }
     }
 
+    // Empty members print no `;`, so the next member that isn't empty decides.
     let Some(next_member) = property
         .syntax()
-        .next_sibling()
-        .and_then(AnyJsClassMember::cast)
+        .siblings(Direction::Next)
+        .skip(1)
+        .filter_map(AnyJsClassMember::cast)
+        .find(|member| !matches!(member, AnyJsClassMember::JsEmptyClassMember(_)))
     else {
         return Ok(false);
     };

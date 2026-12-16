@@ -51,13 +51,14 @@ impl Format<JsFormatContext> for TsTypeMemberItem<'_> {
         let comments = f.comments().clone();
         let syntax = self.member.syntax();
         // Leading comments print outside of the member's group, so that a line break after
-        // them follows the enclosing object type.
-        let prints_leading_comments = comments.has_leading_comments(syntax)
+        // them follows the enclosing object type. Trailing comments print after the separator.
+        let prints_comments = (comments.has_leading_comments(syntax)
+            || comments.has_trailing_comments(syntax))
             && !comments.is_suppressed(syntax)
             && !comments.is_global_suppressed(syntax)
             && !matches!(self.member, AnyTsTypeMember::JsBogusMember(_));
 
-        if prints_leading_comments {
+        if prints_comments {
             write!(f, [format_leading_comments(syntax)])?;
         }
 
@@ -65,10 +66,10 @@ impl Format<JsFormatContext> for TsTypeMemberItem<'_> {
             f,
             [group(&format_once(|f| {
                 let mut recording = f.start_recording();
-                if prints_leading_comments {
+                if prints_comments {
                     write!(
                         recording,
-                        [FormatTypeMemberWithoutLeadingComments {
+                        [FormatTypeMemberWithoutComments {
                             member: self.member
                         }]
                     )?;
@@ -76,7 +77,13 @@ impl Format<JsFormatContext> for TsTypeMemberItem<'_> {
                     write!(recording, [self.member.format()])?;
                 }
 
-                is_verbatim = recording.stop().end_tag(TagKind::Verbatim).is_some();
+                // Only a member printed as a whole verbatim includes its separator. A verbatim
+                // type at the end of the member doesn't.
+                let recorded = recording.stop();
+                is_verbatim = matches!(
+                    recorded.first(),
+                    Some(FormatElement::Tag(Tag::StartVerbatim(_)))
+                ) && recorded.end_tag(TagKind::Verbatim).is_some();
 
                 Ok(())
             }))]
@@ -101,53 +108,56 @@ impl Format<JsFormatContext> for TsTypeMemberItem<'_> {
             }
         }
 
+        if prints_comments {
+            write!(f, [format_trailing_comments(syntax)])?;
+        }
+
         Ok(())
     }
 }
 
-/// Formats a type member, except for its leading comments.
-struct FormatTypeMemberWithoutLeadingComments<'a> {
+/// Formats a type member, except for its leading and trailing comments.
+struct FormatTypeMemberWithoutComments<'a> {
     member: &'a AnyTsTypeMember,
 }
 
-impl Format<JsFormatContext> for FormatTypeMemberWithoutLeadingComments<'_> {
+impl Format<JsFormatContext> for FormatTypeMemberWithoutComments<'_> {
     fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
         match self.member {
             AnyTsTypeMember::JsMetavariable(node) => {
-                fmt_without_leading_comments(FormatJsMetavariable, node, f)
+                fmt_without_comments(FormatJsMetavariable, node, f)
             }
             AnyTsTypeMember::TsCallSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsCallSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsCallSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsConstructSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsConstructSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsConstructSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsGetterSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsGetterSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsGetterSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsIndexSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsIndexSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsIndexSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsMethodSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsMethodSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsMethodSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsPropertySignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsPropertySignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsPropertySignatureTypeMember, node, f)
             }
             AnyTsTypeMember::TsSetterSignatureTypeMember(node) => {
-                fmt_without_leading_comments(FormatTsSetterSignatureTypeMember, node, f)
+                fmt_without_comments(FormatTsSetterSignatureTypeMember, node, f)
             }
             AnyTsTypeMember::JsBogusMember(node) => write!(f, [node.format()]),
         }
     }
 }
 
-fn fmt_without_leading_comments<N, R>(rule: R, node: &N, f: &mut JsFormatter) -> FormatResult<()>
+fn fmt_without_comments<N, R>(rule: R, node: &N, f: &mut JsFormatter) -> FormatResult<()>
 where
     N: AstNode<Language = JsLanguage> + std::fmt::Debug,
     R: FormatNodeRule<N>,
 {
     rule.fmt_node(node, f)?;
-    rule.fmt_dangling_comments(node, f)?;
-    rule.fmt_trailing_comments(node, f)
+    rule.fmt_dangling_comments(node, f)
 }

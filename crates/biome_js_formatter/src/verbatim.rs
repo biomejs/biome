@@ -10,7 +10,7 @@ use biome_formatter::{
     Buffer, CstFormatContext, Format, FormatContext, FormatError, FormatResult, FormatWithRule,
     LINE_TERMINATORS, normalize_newlines,
 };
-use biome_js_syntax::{JsLanguage, JsSyntaxNode};
+use biome_js_syntax::{JsLanguage, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, Direction, SyntaxElement};
 use biome_text_size::TextRange;
 
@@ -123,7 +123,17 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             .next()
             .unwrap_or_else(|| verbatim_source_range.start());
 
-        let original_range = verbatim_source_range.cover_offset(start_source);
+        let detached_semicolon = (self.kind == VerbatimKind::Suppressed)
+            .then(|| detached_semicolon(self.node))
+            .flatten();
+
+        let mut original_range = verbatim_source_range.cover_offset(start_source);
+        if let Some(semicolon) = &detached_semicolon {
+            original_range = TextRange::new(
+                original_range.start(),
+                source_range(f, semicolon.text_trimmed_range()).start(),
+            );
+        }
         let original_source = match f.context().source_map() {
             Some(source_map) => source_map.source().text_slice(original_range).to_string(),
             // Without a source map, the tree is the source. Read the same range as the source map
@@ -141,11 +151,21 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             }
         };
 
+        let original_source = if detached_semicolon.is_some() {
+            original_source.trim_end()
+        } else {
+            &original_source
+        };
+
         text(
-            &normalize_newlines(&original_source, LINE_TERMINATORS),
+            &normalize_newlines(original_source, LINE_TERMINATORS),
             Some(verbatim_text_start),
         )
         .fmt(f)?;
+
+        if let Some(semicolon) = &detached_semicolon {
+            text(";", Some(semicolon.text_trimmed_range().start())).fmt(f)?;
+        }
 
         for comment in f.context().comments().dangling_comments(self.node) {
             comment.mark_formatted();
@@ -176,6 +196,25 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
 
         f.write_element(FormatElement::Tag(Tag::EndVerbatim))
     }
+}
+
+/// Returns the `;` that ends `node` if only whitespace with a line break separates it from the
+/// content before it. A suppressed node prints that `;` right after its content.
+fn detached_semicolon(node: &JsSyntaxNode) -> Option<JsSyntaxToken> {
+    let semicolon = node
+        .last_token()
+        .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)?;
+    let content_end = semicolon.prev_token().filter(|token| {
+        node.text_trimmed_range()
+            .contains(token.text_trimmed_range().start())
+    })?;
+    let is_detached = semicolon.has_leading_newline()
+        && content_end
+            .trailing_trivia()
+            .pieces()
+            .chain(semicolon.leading_trivia().pieces())
+            .all(|piece| piece.is_whitespace() || piece.is_newline());
+    is_detached.then_some(semicolon)
 }
 
 /// Formats bogus nodes. The difference between this method  and `format_verbatim` is that this method
