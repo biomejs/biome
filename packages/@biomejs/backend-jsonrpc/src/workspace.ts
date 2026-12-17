@@ -2962,11 +2962,6 @@ export interface Nursery {
 	 */
 	noArrayDelete?: NoArrayDeleteConfiguration;
 	/**
-	 * Disallow the forEach() method in favor of for...of loops.
-	 * See https://biomejs.dev/linter/rules/no-array-for-each
-	 */
-	noArrayForEach?: NoArrayForEachConfiguration;
-	/**
 	 * Disallow calling array methods on the arguments object.
 	 * See https://biomejs.dev/linter/rules/no-array-methods-on-arguments
 	 */
@@ -6925,8 +6920,6 @@ export type NoArgumentsCallerOrCalleeConfiguration =
 	RulePlainConfiguration | RuleWithNoArgumentsCallerOrCalleeOptions;
 export type NoArrayDeleteConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayDeleteOptions;
-export type NoArrayForEachConfiguration =
-	RulePlainConfiguration | RuleWithNoArrayForEachOptions;
 export type NoArrayMethodsOnArgumentsConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
@@ -9553,10 +9546,6 @@ export interface RuleWithNoArrayDeleteOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoArrayDeleteOptions;
-}
-export interface RuleWithNoArrayForEachOptions {
-	level: RulePlainConfiguration;
-	options?: NoArrayForEachOptions;
 }
 export interface RuleWithNoArrayMethodsOnArgumentsOptions {
 	level: RulePlainConfiguration;
@@ -13693,7 +13682,6 @@ export type NoAccidentalBitwiseOperatorsOptions = {};
 export type NoAmdOptions = {};
 export type NoArgumentsCallerOrCalleeOptions = {};
 export type NoArrayDeleteOptions = {};
-export type NoArrayForEachOptions = {};
 export type NoArrayMethodsOnArgumentsOptions = {};
 export type NoArrayReduceOptions = {};
 export type NoArraySortForMinMaxOptions = {};
@@ -16398,7 +16386,6 @@ export type Category =
 	| "lint/nursery/noAmd"
 	| "lint/nursery/noArgumentsCallerOrCallee"
 	| "lint/nursery/noArrayDelete"
-	| "lint/nursery/noArrayForEach"
 	| "lint/nursery/noArrayMethodsOnArguments"
 	| "lint/nursery/noArrayReduce"
 	| "lint/nursery/noArraySortForMinMax"
