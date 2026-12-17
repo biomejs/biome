@@ -1,0 +1,46 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/bracket_same_line/attribute_initializer_comments.jsx
+---
+
+# Input
+
+```jsx
+<div first="1" attr= // line before children
+  "foo">text</div>;
+
+<div first="1" attr= // line before nothing
+  "foo"></div>;
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "bracketSameLine": true
+    }
+  }
+}
+```
+
+# Formatted
+
+```jsx
+<div
+	first="1"
+	attr="foo" // line before children
+>
+	text
+</div>;
+
+<div
+	first="1"
+	attr="foo" // line before nothing
+></div>;
+
+```

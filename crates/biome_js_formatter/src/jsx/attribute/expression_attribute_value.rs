@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::omit_non_null_and_parentheses;
 
 use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::{
@@ -108,13 +109,21 @@ pub(crate) fn should_inline_jsx_expression(
         | JsImportMetaExpression(_)
         | JsFunctionExpression(_)
         | JsTemplateExpression(_) => true,
-        JsAwaitExpression(await_expression) => match await_expression.argument() {
-            Ok(JsxTagExpression(argument)) => {
-                matches!(argument.tag(), Ok(AnyJsxTag::JsxElement(_)))
-                    && should_inline_jsx_expression(&argument.into(), comments)
-            }
-            _ => false,
-        },
+        JsAwaitExpression(await_expression) => {
+            await_expression
+                .argument()
+                .is_ok_and(|argument| match &argument {
+                    JsxTagExpression(argument) => matches!(
+                        argument.tag(),
+                        Ok(AnyJsxTag::JsxElement(_) | AnyJsxTag::JsxSelfClosingElement(_))
+                    ),
+                    argument => should_inline_jsx_expression(argument, comments),
+                })
+        }
+        TsNonNullAssertionExpression(_) => matches!(
+            omit_non_null_and_parentheses(expression.clone()),
+            Ok(JsCallExpression(_) | JsImportCallExpression(_))
+        ),
         _ => false,
     }
 }

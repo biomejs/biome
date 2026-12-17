@@ -6,7 +6,7 @@ use crate::utils::jsx::{
 };
 use biome_formatter::format_element::tag::{GroupMode, Tag};
 use biome_formatter::{CstFormatContext, FormatRuleWithOptions, VecBuffer, format_args, write};
-use biome_js_syntax::{AnyJsxChild, JsxChildList};
+use biome_js_syntax::{AnyJsxChild, JsxChildList, JsxElement};
 use std::cell::RefCell;
 
 #[derive(Debug, Clone, Default)]
@@ -98,6 +98,15 @@ impl FormatJsxChildList {
         let mut last: Option<&JsxChild> = None;
         let mut children_iter = JsxChildrenIterator::new(children.iter());
 
+        // Children of `<fbt>` keep the line breaks between text and other children as written.
+        let is_fbt = list
+            .parent::<JsxElement>()
+            .and_then(|element| element.opening_element().ok())
+            .and_then(|opening| opening.name().ok())
+            .is_some_and(|name| name.syntax().text_trimmed() == "fbt");
+        // Whether the next child goes into the same fill entry as the previous one.
+        let mut glue_to_last = false;
+
         // Trim leading new lines
         if let Some(JsxChild::Newline | JsxChild::EmptyLine) = children_iter.peek() {
             children_iter.next();
@@ -114,6 +123,8 @@ impl FormatJsxChildList {
                             // Separate words by a space or line break in extended mode
                             Some(WordSeparator::BetweenWords)
                         }
+
+                        Some(JsxChild::NonText(_)) if is_fbt => None,
 
                         // Last word or last word before an element without any whitespace in between
                         Some(JsxChild::NonText(next_child)) => Some(WordSeparator::EndOfText {
@@ -134,12 +145,20 @@ impl FormatJsxChildList {
 
                     flat.write(&format_args![word, separator], f);
 
-                    if let Some(separator) = separator {
+                    if glue_to_last {
+                        multiline.append_to_last_entry(word, f);
+                        if let Some(separator) = separator {
+                            multiline.write_separator(&separator, f);
+                        }
+                    } else if let Some(separator) = separator {
                         multiline.write_with_separator(word, &separator, f);
                     } else {
                         // it's safe to write without a separator because None means that next element is a separator or end of the iterator
                         multiline.write_content(word, f);
                     }
+
+                    glue_to_last =
+                        is_fbt && matches!(children_iter.peek(), Some(JsxChild::NonText(_)));
                 }
 
                 // * Whitespace after the opening tag and before a meaningful text: `<div> a`
@@ -157,7 +176,13 @@ impl FormatJsxChildList {
                     // `<div>aaa </div>` or `<div> </div>`
                     let is_trailing_or_only_whitespace = children_iter.peek().is_none();
 
-                    if is_trailing_or_only_whitespace || is_after_line_break {
+                    if is_trailing_or_only_whitespace
+                        && matches!(last, Some(JsxChild::Word(_) | JsxChild::NonText(_)))
+                    {
+                        // Keeps `{" "}` on the line of the child before it, so the fill moves both
+                        // to the next line when they don't fit.
+                        multiline.append_to_last_entry(&JsxRawSpace, f);
+                    } else if is_trailing_or_only_whitespace || is_after_line_break {
                         multiline.write_separator(&JsxRawSpace, f);
                     }
                     // Leading whitespace. Only possible if used together with a expression child
@@ -178,7 +203,7 @@ impl FormatJsxChildList {
 
                 // A new line between some JSX text and an element
                 JsxChild::Newline => {
-                    let is_soft_break = {
+                    let is_soft_break = !is_fbt && {
                         // Here we handle the case when we have a newline between a single-character word and a jsx element
                         // We need to use the previous and the next element
                         // [JsxChild::Word, JsxChild::Newline, JsxChild::NonText]
@@ -266,6 +291,7 @@ impl FormatJsxChildList {
                 // Any child that isn't text
                 JsxChild::NonText(non_text) => {
                     let line_mode = match children_iter.peek() {
+                        Some(JsxChild::Word(_)) if is_fbt => None,
                         Some(JsxChild::Word(word)) => {
                             // Break if the current or next element is a self closing element
                             // ```javascript
@@ -301,30 +327,26 @@ impl FormatJsxChildList {
                         format_with(move |f| f.write_element(FormatElement::Line(mode)))
                     });
 
-                    if force_multiline {
-                        if let Some(format_separator) = format_separator {
-                            multiline.write_with_separator(
-                                &non_text.format(),
-                                &format_separator,
-                                f,
-                            );
-                        } else {
-                            // it's safe to write without a separator because None means that next element is a separator or end of the iterator
-                            multiline.write_content(&non_text.format(), f);
-                        }
-                    } else {
-                        let mut memoized = non_text.format().memoized();
-
+                    let mut memoized = non_text.format().memoized();
+                    if !force_multiline {
                         force_multiline = memoized.inspect(f)?.will_break();
                         flat.write(&format_args![memoized, format_separator], f);
-
-                        if let Some(format_separator) = format_separator {
-                            multiline.write_with_separator(&memoized, &format_separator, f);
-                        } else {
-                            // it's safe to write without a separator because None means that next element is a separator or end of the iterator
-                            multiline.write_content(&memoized, f);
-                        }
                     }
+
+                    if glue_to_last {
+                        multiline.append_to_last_entry(&memoized, f);
+                        if let Some(format_separator) = format_separator {
+                            multiline.write_separator(&format_separator, f);
+                        }
+                    } else if let Some(format_separator) = format_separator {
+                        multiline.write_with_separator(&memoized, &format_separator, f);
+                    } else {
+                        // it's safe to write without a separator because None means that next element is a separator or end of the iterator
+                        multiline.write_content(&memoized, f);
+                    }
+
+                    glue_to_last =
+                        is_fbt && matches!(children_iter.peek(), Some(JsxChild::Word(_)));
                 }
             }
 
@@ -599,6 +621,26 @@ impl MultilineBuilder {
         f: &mut JsFormatter,
     ) {
         self.write(content, Some(separator), f);
+    }
+
+    /// Writes `content` into the entry written last, so the fill prints both on the same line.
+    fn append_to_last_entry(&mut self, content: &dyn Format<JsFormatContext>, f: &mut JsFormatter) {
+        let result = std::mem::replace(&mut self.result, Ok(Vec::new()));
+
+        self.result = result.and_then(|mut elements| {
+            let reopen_entry = matches!(self.layout, MultilineLayout::Fill)
+                && matches!(elements.last(), Some(FormatElement::Tag(Tag::EndEntry)));
+            if reopen_entry {
+                elements.pop();
+            }
+
+            let mut buffer = VecBuffer::new_with_vec(f.state_mut(), elements);
+            write!(buffer, [content])?;
+            if reopen_entry {
+                buffer.write_element(FormatElement::Tag(Tag::EndEntry))?;
+            }
+            Ok(buffer.into_vec())
+        });
     }
 
     fn write(

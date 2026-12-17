@@ -1,0 +1,42 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: tsx/non_null_expression_child.tsx
+---
+
+# Input
+
+```tsx
+a = (
+  <div>
+    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => <p key={i}>{p}</p>)!}
+    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map((p, i) => <p key={i}>{p}</p>)!}
+    {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb!}
+  </div>
+);
+
+```
+
+
+# Formatted
+
+```tsx
+a = (
+	<div>
+		{aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+			(p, i) => <p key={i}>{p}</p>,
+		)!}
+		{aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?.bbbbbbbbbbbbbbbbbbbbbbbbb.map(
+			(p, i) => <p key={i}>{p}</p>,
+		)!}
+		{
+			aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb!
+		}
+	</div>
+);
+
+```
+
+# Lines exceeding max width of 80 characters
+```
+   10: 			aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb!
+```
