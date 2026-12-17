@@ -336,10 +336,14 @@ where
     V: Visit,
     D: Diagnostic + ?Sized,
 {
-    // The message is followed by a code frame for the location of the
-    // diagnostic, unless an advice already shows that frame or a backtrace.
-    // A location without a span has no code frame, and visiting the advices
-    // an extra time repeats any work they do to build their content.
+    // `print_message_advice` prints a code frame for the location of the
+    // diagnostic, unless one of the advices already prints that frame or a
+    // backtrace. Finding that out takes a visit of the advices, in addition
+    // to the visit that prints them.
+    //
+    // A location without a span has no code frame to print, so the additional
+    // visit is skipped. A visit is not free, because an advice can compute
+    // what it records, such as a diff, each time it is visited.
     let location = diagnostic.location();
     let skip_frame = if location.span.is_some() {
         let mut frame_visitor = FrameVisitor {
@@ -1129,6 +1133,9 @@ mod tests {
         );
     }
 
+    // Printing visits the advices once to print them. It visits them a second
+    // time only to decide whether to print the code frame of the diagnostic,
+    // and a diagnostic without a span has no code frame.
     #[test]
     fn test_advices_recorded_once_without_span() {
         let diag = TestDiagnostic {
