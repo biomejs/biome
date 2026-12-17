@@ -285,6 +285,7 @@ define_categories! {
     "lint/nursery/noImmediateMutation": "https://biomejs.dev/linter/rules/no-immediate-mutation",
     "lint/nursery/noImplicitCoercion": "https://biomejs.dev/linter/rules/no-implicit-coercion",
     "lint/nursery/noImpliedEval": "https://biomejs.dev/linter/rules/no-implied-eval",
+    "lint/nursery/noInstanceofBuiltins": "https://biomejs.dev/linter/rules/no-instanceof-builtins",
     "lint/nursery/noInvalidFetchOptions": "https://biomejs.dev/linter/rules/no-invalid-fetch-options",
     "lint/nursery/noInvalidFileInputAccept": "https://biomejs.dev/linter/rules/no-invalid-file-input-accept",
     "lint/nursery/noInvalidPropertyInitValue": "https://biomejs.dev/linter/rules/no-invalid-property-init-value",
