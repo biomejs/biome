@@ -5998,6 +5998,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoMismatchedAccessorTypesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMismatchedAccessorTypesOptions" }
+			]
+		},
+		"NoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoMismatchedMapKeyConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10304,6 +10314,13 @@
 					"description": "Detect return type annotations that are misleadingly wider than what the implementation actually returns.\nSee https://biomejs.dev/linter/rules/no-misleading-return-type",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoMisleadingReturnTypeConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMismatchedAccessorTypes": {
+					"description": "Require a getter's return type to be accepted by the setter of the same property.\nSee https://biomejs.dev/linter/rules/no-mismatched-accessor-types",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMismatchedAccessorTypesConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -15853,6 +15870,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoMisleadingReturnTypeOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMismatchedAccessorTypesOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

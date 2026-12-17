@@ -3282,6 +3282,11 @@ export interface Nursery {
 	 */
 	noMisleadingReturnType?: NoMisleadingReturnTypeConfiguration;
 	/**
+	 * Require a getter's return type to be accepted by the setter of the same property.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-accessor-types
+	 */
+	noMismatchedAccessorTypes?: NoMismatchedAccessorTypesConfiguration;
+	/**
 	 * Disallow checking a map for one key and then using a different key.
 	 * See https://biomejs.dev/linter/rules/no-mismatched-map-key
 	 */
@@ -7083,6 +7088,8 @@ export type NoMisleadingLineBreaksConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingLineBreaksOptions;
 export type NoMisleadingReturnTypeConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
+export type NoMismatchedAccessorTypesConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedAccessorTypesOptions;
 export type NoMismatchedMapKeyConfiguration =
 	RulePlainConfiguration | RuleWithNoMismatchedMapKeyOptions;
 export type NoMisplacedListElementsConfiguration =
@@ -9927,6 +9934,10 @@ export interface RuleWithNoMisleadingLineBreaksOptions {
 export interface RuleWithNoMisleadingReturnTypeOptions {
 	level: RulePlainConfiguration;
 	options?: NoMisleadingReturnTypeOptions;
+}
+export interface RuleWithNoMismatchedAccessorTypesOptions {
+	level: RulePlainConfiguration;
+	options?: NoMismatchedAccessorTypesOptions;
 }
 export interface RuleWithNoMismatchedMapKeyOptions {
 	level: RulePlainConfiguration;
@@ -13997,6 +14008,7 @@ export interface NoMapSpreadOptions {
 export type NoMeaninglessVoidOperatorOptions = {};
 export type NoMisleadingLineBreaksOptions = {};
 export type NoMisleadingReturnTypeOptions = {};
+export type NoMismatchedAccessorTypesOptions = {};
 export type NoMismatchedMapKeyOptions = {};
 export type NoMisplacedListElementsOptions = {};
 export type NoMissingScssInterpolationOptions = {};
@@ -16550,6 +16562,7 @@ export type Category =
 	| "lint/nursery/noMeaninglessVoidOperator"
 	| "lint/nursery/noMisleadingLineBreaks"
 	| "lint/nursery/noMisleadingReturnType"
+	| "lint/nursery/noMismatchedAccessorTypes"
 	| "lint/nursery/noMismatchedMapKey"
 	| "lint/nursery/noMisplacedListElements"
 	| "lint/nursery/noMissingGenericFamilyKeyword"
