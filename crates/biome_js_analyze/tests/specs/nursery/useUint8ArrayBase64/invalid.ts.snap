@@ -1,0 +1,249 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+import { Buffer as B } from "node:buffer";
+import * as buffers from "buffer";
+import buffer from "node:buffer";
+declare const text: string;
+B.from(text, "base64url");
+buffers.Buffer.fromBase64(text);
+buffer.Buffer.from(text, "base64");
+(globalThis as any).atob(text);
+(B as typeof Buffer).fromBase64(text);
+(B.from(text, "base64") as Buffer).toString();
+(fallback ?? B.from(text, "base64")).toString();
+(bytes as Uint8Array).toBase64().replaceAll("=", "");
+
+type Encoded = "YQ==" | "Yg==";
+declare function getEncoded(): Encoded;
+B.from(getEncoded(), "base64");
+
+```
+
+# Diagnostics
+```
+invalid.ts:6:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This Base64 decoder uses the Node.js Buffer API.
+  
+    4 │ import buffer from "node:buffer";
+    5 │ declare const text: string;
+  > 6 │ B.from(text, "base64url");
+      │ ^^^^^^
+    7 │ buffers.Buffer.fromBase64(text);
+    8 │ buffer.Buffer.from(text, "base64");
+  
+  i Uint8Array.fromBase64() works across runtimes. Check that your code accepts a plain Uint8Array and that your input passes its validation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+     4  4 │   import buffer from "node:buffer";
+     5  5 │   declare const text: string;
+     6    │ - B.from(text,·"base64url");
+        6 │ + Uint8Array.fromBase64(text,·{·alphabet:·"base64url"·});
+     7  7 │   buffers.Buffer.fromBase64(text);
+     8  8 │   buffer.Buffer.from(text, "base64");
+  
+
+```
+
+```
+invalid.ts:7:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Buffer.fromBase64() returns a plain Uint8Array.
+  
+    5 │ declare const text: string;
+    6 │ B.from(text, "base64url");
+  > 7 │ buffers.Buffer.fromBase64(text);
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ buffer.Buffer.from(text, "base64");
+    9 │ (globalThis as any).atob(text);
+  
+  i Call Uint8Array.fromBase64() directly to make the return type clear.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+     5  5 │   declare const text: string;
+     6  6 │   B.from(text, "base64url");
+     7    │ - buffers.Buffer.fromBase64(text);
+        7 │ + Uint8Array.fromBase64(text);
+     8  8 │   buffer.Buffer.from(text, "base64");
+     9  9 │   (globalThis as any).atob(text);
+  
+
+```
+
+```
+invalid.ts:8:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This Base64 decoder uses the Node.js Buffer API.
+  
+     6 │ B.from(text, "base64url");
+     7 │ buffers.Buffer.fromBase64(text);
+   > 8 │ buffer.Buffer.from(text, "base64");
+       │ ^^^^^^^^^^^^^^^^^^
+     9 │ (globalThis as any).atob(text);
+    10 │ (B as typeof Buffer).fromBase64(text);
+  
+  i Uint8Array.fromBase64() works across runtimes. Check that your code accepts a plain Uint8Array and that your input passes its validation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+     6  6 │   B.from(text, "base64url");
+     7  7 │   buffers.Buffer.fromBase64(text);
+     8    │ - buffer.Buffer.from(text,·"base64");
+        8 │ + Uint8Array.fromBase64(text);
+     9  9 │   (globalThis as any).atob(text);
+    10 10 │   (B as typeof Buffer).fromBase64(text);
+  
+
+```
+
+```
+invalid.ts:9:1 lint/nursery/useUint8ArrayBase64 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! atob() decodes Base64 into a binary string.
+  
+     7 │ buffers.Buffer.fromBase64(text);
+     8 │ buffer.Buffer.from(text, "base64");
+   > 9 │ (globalThis as any).atob(text);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ (B as typeof Buffer).fromBase64(text);
+    11 │ (B.from(text, "base64") as Buffer).toString();
+  
+  i Each character represents a byte. Use Uint8Array.fromBase64() to get bytes, then TextDecoder if you need text.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:10:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Buffer.fromBase64() returns a plain Uint8Array.
+  
+     8 │ buffer.Buffer.from(text, "base64");
+     9 │ (globalThis as any).atob(text);
+  > 10 │ (B as typeof Buffer).fromBase64(text);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ (B.from(text, "base64") as Buffer).toString();
+    12 │ (fallback ?? B.from(text, "base64")).toString();
+  
+  i Call Uint8Array.fromBase64() directly to make the return type clear.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+     8  8 │   buffer.Buffer.from(text, "base64");
+     9  9 │   (globalThis as any).atob(text);
+    10    │ - (B·as·typeof·Buffer).fromBase64(text);
+       10 │ + Uint8Array.fromBase64(text);
+    11 11 │   (B.from(text, "base64") as Buffer).toString();
+    12 12 │   (fallback ?? B.from(text, "base64")).toString();
+  
+
+```
+
+```
+invalid.ts:11:2 lint/nursery/useUint8ArrayBase64 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This Base64 decoder uses the Node.js Buffer API.
+  
+     9 │ (globalThis as any).atob(text);
+    10 │ (B as typeof Buffer).fromBase64(text);
+  > 11 │ (B.from(text, "base64") as Buffer).toString();
+       │  ^^^^^^
+    12 │ (fallback ?? B.from(text, "base64")).toString();
+    13 │ (bytes as Uint8Array).toBase64().replaceAll("=", "");
+  
+  i Uint8Array.fromBase64() works across runtimes. Check that your code accepts a plain Uint8Array and that your input passes its validation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:12:14 lint/nursery/useUint8ArrayBase64 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This Base64 decoder uses the Node.js Buffer API.
+  
+    10 │ (B as typeof Buffer).fromBase64(text);
+    11 │ (B.from(text, "base64") as Buffer).toString();
+  > 12 │ (fallback ?? B.from(text, "base64")).toString();
+       │              ^^^^^^
+    13 │ (bytes as Uint8Array).toBase64().replaceAll("=", "");
+    14 │ 
+  
+  i Uint8Array.fromBase64() works across runtimes. Check that your code accepts a plain Uint8Array and that your input passes its validation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:13:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    11 │ (B.from(text, "base64") as Buffer).toString();
+    12 │ (fallback ?? B.from(text, "base64")).toString();
+  > 13 │ (bytes as Uint8Array).toBase64().replaceAll("=", "");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ 
+    15 │ type Encoded = "YQ==" | "Yg==";
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+    11 11 │   (B.from(text, "base64") as Buffer).toString();
+    12 12 │   (fallback ?? B.from(text, "base64")).toString();
+    13    │ - (bytes·as·Uint8Array).toBase64().replaceAll("=",·"");
+       13 │ + (bytes·as·Uint8Array).toBase64({·omitPadding:·true·});
+    14 14 │   
+    15 15 │   type Encoded = "YQ==" | "Yg==";
+  
+
+```
+
+```
+invalid.ts:17:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This Base64 decoder uses the Node.js Buffer API.
+  
+    15 │ type Encoded = "YQ==" | "Yg==";
+    16 │ declare function getEncoded(): Encoded;
+  > 17 │ B.from(getEncoded(), "base64");
+       │ ^^^^^^
+    18 │ 
+  
+  i Uint8Array.fromBase64() works across runtimes. Check that your code accepts a plain Uint8Array and that your input passes its validation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+    15 15 │   type Encoded = "YQ==" | "Yg==";
+    16 16 │   declare function getEncoded(): Encoded;
+    17    │ - B.from(getEncoded(),·"base64");
+       17 │ + Uint8Array.fromBase64(getEncoded());
+    18 18 │   
+  
+
+```

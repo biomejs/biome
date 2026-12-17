@@ -1,0 +1,86 @@
+---
+source: crates/biome_cli/src/execute/migrate/eslint_to_biome.rs
+expression: valid.jsonc
+---
+## ESLint Config
+
+```json
+{
+	"overrides": [
+		{
+			"files": ["**/*.cjs"],
+			"rules": {
+				"unicorn/prefer-uint8array-base64": [
+					"error",
+					{ "checkBufferDecoding": false }
+				]
+			}
+		},
+		{
+			"files": ["**/*.mjs"],
+			"rules": {
+				"unicorn/prefer-uint8array-base64": [
+					"warn",
+					{ "checkBufferDecoding": true }
+				]
+			}
+		},
+		{
+			"files": ["**/*.js"],
+			"rules": { "unicorn/prefer-uint8array-base64": ["error", {}] }
+		}
+	],
+	"rules": { "unicorn/prefer-uint8array-base64": "warn" }
+}
+
+```
+
+## Biome Config Before Migration
+
+```json
+{}
+
+```
+
+## Biome Config After Migration
+
+```json
+{
+	"linter": {
+		"rules": { "preset": "none", "nursery": { "useUint8ArrayBase64": "warn" } }
+	},
+	"overrides": [
+		{
+			"includes": ["**/*.cjs"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"useUint8ArrayBase64": {
+							"level": "error",
+							"options": { "checkBufferDecoding": false }
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.mjs"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"useUint8ArrayBase64": {
+							"level": "warn",
+							"options": { "checkBufferDecoding": true }
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.js"],
+			"linter": { "rules": { "nursery": { "useUint8ArrayBase64": "error" } } }
+		}
+	]
+}
+
+```

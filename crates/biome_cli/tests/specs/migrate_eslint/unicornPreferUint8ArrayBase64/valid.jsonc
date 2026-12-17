@@ -1,0 +1,28 @@
+{
+  "biome": {},
+  "eslint": {
+    "rules": {
+      "unicorn/prefer-uint8array-base64": "warn"
+    },
+    "overrides": [
+      {
+        "files": ["**/*.cjs"],
+        "rules": {
+          "unicorn/prefer-uint8array-base64": ["error", { "checkBufferDecoding": false }]
+        }
+      },
+      {
+        "files": ["**/*.mjs"],
+        "rules": {
+          "unicorn/prefer-uint8array-base64": ["warn", { "checkBufferDecoding": true }]
+        }
+      },
+      {
+        "files": ["**/*.js"],
+        "rules": {
+          "unicorn/prefer-uint8array-base64": ["error", {}]
+        }
+      }
+    ]
+  }
+}
