@@ -12088,6 +12088,13 @@
 						{ "type": "null" }
 					]
 				},
+				"usePlaywrightWebFirstAssertions": {
+					"description": "Use retrying Playwright assertions to check locator state.\nSee https://biomejs.dev/linter/rules/use-playwright-web-first-assertions",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePlaywrightWebFirstAssertionsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"usePromiseParamNames": {
 					"description": "Enforce standard names for the parameters of the function passed to new Promise().\nSee https://biomejs.dev/linter/rules/use-promise-param-names",
 					"anyOf": [
@@ -21301,6 +21308,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUsePlaywrightWebFirstAssertionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePlaywrightWebFirstAssertionsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUsePromiseParamNamesOptions": {
 			"type": "object",
 			"properties": {
@@ -27681,6 +27697,16 @@
 			]
 		},
 		"UsePlaywrightValidDescribeCallbackOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UsePlaywrightWebFirstAssertionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePlaywrightWebFirstAssertionsOptions" }
+			]
+		},
+		"UsePlaywrightWebFirstAssertionsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},

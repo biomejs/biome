@@ -4547,6 +4547,11 @@ export interface Nursery {
 	 */
 	usePackageJsonValidOs?: UsePackageJsonValidOsConfiguration;
 	/**
+	 * Use retrying Playwright assertions to check locator state.
+	 * See https://biomejs.dev/linter/rules/use-playwright-web-first-assertions
+	 */
+	usePlaywrightWebFirstAssertions?: UsePlaywrightWebFirstAssertionsConfiguration;
+	/**
 	 * Enforce standard names for the parameters of the function passed to new Promise().
 	 * See https://biomejs.dev/linter/rules/use-promise-param-names
 	 */
@@ -7560,6 +7565,8 @@ export type UsePackageJsonValidLicenseConfiguration =
 	RulePlainConfiguration | RuleWithUsePackageJsonValidLicenseOptions;
 export type UsePackageJsonValidOsConfiguration =
 	RulePlainConfiguration | RuleWithUsePackageJsonValidOsOptions;
+export type UsePlaywrightWebFirstAssertionsConfiguration =
+	RulePlainConfiguration | RuleWithUsePlaywrightWebFirstAssertionsOptions;
 export type UsePromiseParamNamesConfiguration =
 	RulePlainConfiguration | RuleWithUsePromiseParamNamesOptions;
 export type UsePromiseRejectErrorsConfiguration =
@@ -11250,6 +11257,10 @@ export interface RuleWithUsePackageJsonValidOsOptions {
 	level: RulePlainConfiguration;
 	options?: UsePackageJsonValidOsOptions;
 }
+export interface RuleWithUsePlaywrightWebFirstAssertionsOptions {
+	level: RulePlainConfiguration;
+	options?: UsePlaywrightWebFirstAssertionsOptions;
+}
 export interface RuleWithUsePromiseParamNamesOptions {
 	level: RulePlainConfiguration;
 	options?: UsePromiseParamNamesOptions;
@@ -14607,6 +14618,7 @@ export type UsePackageJsonValidCpuOptions = {};
 export type UsePackageJsonValidEnginesOptions = {};
 export type UsePackageJsonValidLicenseOptions = {};
 export type UsePackageJsonValidOsOptions = {};
+export type UsePlaywrightWebFirstAssertionsOptions = {};
 export interface UsePromiseParamNamesOptions {
 	/**
 	 * Names allowed for the second parameter of the function passed to `new Promise()`.
@@ -16755,6 +16767,7 @@ export type Category =
 	| "lint/nursery/usePackageJsonValidEngines"
 	| "lint/nursery/usePackageJsonValidLicense"
 	| "lint/nursery/usePackageJsonValidOs"
+	| "lint/nursery/usePlaywrightWebFirstAssertions"
 	| "lint/nursery/usePromiseParamNames"
 	| "lint/nursery/usePromiseRejectErrors"
 	| "lint/nursery/useReactCompiler"
