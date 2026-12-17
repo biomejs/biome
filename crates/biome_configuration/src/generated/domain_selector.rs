@@ -63,6 +63,7 @@ static PLAYWRIGHT_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(||
         RuleFilter::Rule("correctness", "usePlaywrightValidDescribeCallback"),
         RuleFilter::Rule("nursery", "noPlaywrightNthMethods"),
         RuleFilter::Rule("nursery", "noPlaywrightUnsafeReferences"),
+        RuleFilter::Rule("nursery", "usePlaywrightWebFirstAssertions"),
         RuleFilter::Rule("style", "noPlaywrightElementHandle"),
         RuleFilter::Rule("style", "noPlaywrightEval"),
         RuleFilter::Rule("style", "noPlaywrightWaitForSelector"),
