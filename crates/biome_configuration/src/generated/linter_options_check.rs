@@ -3799,6 +3799,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_unique_element_ids::UseUniqueElementIdsOptions>(),
     ));
     result.push((
+        "nursery",
+        "useUrlCanParse",
+        TypeId::of::<biome_rule_options::use_url_can_parse::UseUrlCanParseOptions>(),
+    ));
+    result.push((
         "a11y",
         "useValidAnchor",
         TypeId::of::<biome_rule_options::use_valid_anchor::UseValidAnchorOptions>(),

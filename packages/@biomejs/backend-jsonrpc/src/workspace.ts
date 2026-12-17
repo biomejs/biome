@@ -4727,6 +4727,11 @@ export interface Nursery {
 	 */
 	useUnaryMinus?: UseUnaryMinusConfiguration;
 	/**
+	 * Prefer URL.canParse() when a try/catch block only checks whether a URL is valid.
+	 * See https://biomejs.dev/linter/rules/use-url-can-parse
+	 */
+	useUrlCanParse?: UseUrlCanParseConfiguration;
+	/**
 	 * Disallow comparing a single character with a string that has more than one character.
 	 * See https://biomejs.dev/linter/rules/use-valid-character-comparison
 	 */
@@ -7634,6 +7639,8 @@ export type UseTopLevelRequireConfiguration =
 	RulePlainConfiguration | RuleWithUseTopLevelRequireOptions;
 export type UseUnaryMinusConfiguration =
 	RulePlainConfiguration | RuleWithUseUnaryMinusOptions;
+export type UseUrlCanParseConfiguration =
+	RulePlainConfiguration | RuleWithUseUrlCanParseOptions;
 export type UseValidCharacterComparisonConfiguration =
 	RulePlainConfiguration | RuleWithUseValidCharacterComparisonOptions;
 export type UseValidNamespaceImportsConfiguration =
@@ -11462,6 +11469,14 @@ export interface RuleWithUseUnaryMinusOptions {
 	level: RulePlainConfiguration;
 	options?: UseUnaryMinusOptions;
 }
+export interface RuleWithUseUrlCanParseOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseUrlCanParseOptions;
+}
 export interface RuleWithUseValidCharacterComparisonOptions {
 	level: RulePlainConfiguration;
 	options?: UseValidCharacterComparisonOptions;
@@ -14716,6 +14731,7 @@ export interface UseTopLevelDescribeOptions {
 export type UseTopLevelHeadingOptions = {};
 export type UseTopLevelRequireOptions = {};
 export type UseUnaryMinusOptions = {};
+export type UseUrlCanParseOptions = {};
 export type UseValidCharacterComparisonOptions = {};
 export type UseValidNamespaceImportsOptions = {};
 export interface UseValidTestTitleOptions {
@@ -16798,6 +16814,7 @@ export type Category =
 	| "lint/nursery/useUniqueGraphqlOperationName"
 	| "lint/nursery/useUniqueInputFieldNames"
 	| "lint/nursery/useUniqueVariableNames"
+	| "lint/nursery/useUrlCanParse"
 	| "lint/nursery/useValidCharacterComparison"
 	| "lint/nursery/useValidNamespaceImports"
 	| "lint/nursery/useValidTestTitle"
