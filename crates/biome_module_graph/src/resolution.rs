@@ -1,9 +1,10 @@
 use crate::{ModuleDb, ModuleInfo, SUPPORTED_EXTENSIONS};
 use biome_resolver::{
     ResolutionKind, ResolveError, ResolveOptions, ResolvedPath, ResolvedSpecifier, ResolverDb,
-    ResolverDbAdapter, ResolverPathData, SassLoadRule, resolve_sass, resolve_with_metadata,
+    ResolverDbAdapter, ResolverPathData, SassLoadRule, is_relative_specifier, resolve_sass,
+    resolve_with_metadata,
 };
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 
 const JAVASCRIPT_EXTENSION_ALIASES: &[(&str, &[&str])] = &[
     ("js", &["ts", "tsx", "d.ts", "js", "jsx"]),
@@ -93,6 +94,15 @@ pub fn resolve_module_request<'db>(
             ResolvedSpecifier::new(ResolvedPath::new(resolved), ResolutionKind::Other)
         }
         ResolutionMode::JavaScript | ResolutionMode::HtmlScript => {
+            let tsconfig_path = if is_relative_specifier(specifier) || specifier.starts_with('/') {
+                None
+            } else {
+                selected_tsconfig_path(db, request.base_directory(db)).as_deref()
+            };
+            let options = ResolveOptions {
+                tsconfig_path,
+                ..options
+            };
             match resolve_with_metadata(specifier, base_directory, &proxy, &options) {
                 Err(error)
                     if !matches!(error, ResolveError::NodeBuiltIn | ResolveError::BunBuiltIn) =>
@@ -112,6 +122,11 @@ pub fn resolve_module_request<'db>(
             resolve_with_metadata(specifier, base_directory, &proxy, &options).into()
         }
     }
+}
+
+#[salsa::tracked(returns(ref))]
+fn selected_tsconfig_path(db: &dyn ResolverDb, directory: ResolverPathData) -> Option<Utf8PathBuf> {
+    db.tsconfig_path_for_directory(directory.path(db))
 }
 
 /// Resolves `specifier` relative to `base_directory`.

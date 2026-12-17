@@ -318,45 +318,67 @@ fn resolve_module(
 ) -> Result<Resolution, ResolveError> {
     match &options.package_json {
         DiscoverableManifest::Auto => match fs.find_package_json(base_dir) {
-            Ok((package_path, manifest)) => {
-                resolve_module_with_package_json(specifier, &package_path, &manifest, fs, options)
+            Ok((package_path, manifest)) => resolve_module_with_manifests(
+                specifier,
+                &package_path,
+                Some(&manifest),
+                fs,
+                options,
+            ),
+            Err(_) if options.tsconfig_path.is_some() => {
+                resolve_module_with_manifests(specifier, base_dir, None, fs, options)
             }
             Err(_) => resolve_dependency(specifier, base_dir, fs, options).map(Resolution::other),
         },
         DiscoverableManifest::Explicit {
             package_path,
             manifest,
-        } => resolve_module_with_package_json(specifier, package_path, manifest, fs, options),
+        } => resolve_module_with_manifests(specifier, package_path, Some(manifest), fs, options),
         DiscoverableManifest::Off => {
             resolve_dependency(specifier, base_dir, fs, options).map(Resolution::other)
         }
     }
 }
 
-/// Uses the given `package_json` to resolve the given module `specifier`.
-///
-/// The `package.json` allows us to perform alias lookups as well as
-/// self-lookups (using the package's own `exports` for resolving internally).
-fn resolve_module_with_package_json(
+fn resolve_module_with_manifests(
     specifier: &str,
     package_path: &Utf8Path,
-    package_json: &PackageJson,
+    package_json: Option<&PackageJson>,
     fs: &dyn ResolverFsProxy,
     options: &ResolveOptions,
 ) -> Result<Resolution, ResolveError> {
-    // `tsconfig.json` may only be found in directories containing a
-    // `package.json`, so this is the only place we need to attempt to use it.
-    let tsconfig_path = match &options.tsconfig {
-        DiscoverableManifest::Auto => package_path.join("tsconfig.json"),
-        DiscoverableManifest::Explicit { package_path, .. } => package_path.clone(),
-        DiscoverableManifest::Off => Utf8PathBuf::new(),
-    };
-    let tsconfig = match &options.tsconfig {
-        DiscoverableManifest::Auto => fs
-            .read_tsconfig_json_in_directory(package_path)
-            .map(Cow::Owned),
-        DiscoverableManifest::Explicit { manifest, .. } => Ok(Cow::Borrowed(*manifest)),
-        DiscoverableManifest::Off => Err(ResolveError::NotFound),
+    let (tsconfig_path, tsconfig) = match (&options.tsconfig, options.tsconfig_path) {
+        (DiscoverableManifest::Auto, Some(path)) => {
+            let mut tsconfig = fs.read_tsconfig_json(path);
+            if let Ok(tsconfig) = &mut tsconfig
+                && let Some(directory) = path.parent()
+                && let Some(type_roots) = &mut tsconfig.compiler_options.type_roots
+            {
+                for root in type_roots {
+                    *root = normalize_path(&directory.join(root.as_str())).into_string();
+                }
+            }
+            (Cow::Borrowed(path), tsconfig.map(Cow::Owned))
+        }
+        (DiscoverableManifest::Auto, None) => (
+            Cow::Owned(package_path.join("tsconfig.json")),
+            fs.read_tsconfig_json_in_directory(package_path)
+                .map(Cow::Owned),
+        ),
+        (
+            DiscoverableManifest::Explicit {
+                package_path,
+                manifest,
+            },
+            _,
+        ) => (
+            Cow::Borrowed(package_path.as_path()),
+            Ok(Cow::Borrowed(*manifest)),
+        ),
+        (DiscoverableManifest::Off, _) => (
+            Cow::Borrowed(Utf8Path::new("")),
+            Err(ResolveError::NotFound),
+        ),
     };
     if let Some(resolution) = tsconfig.as_ref().ok().and_then(|tsconfig| {
         resolve_tsconfig_paths_mapping(specifier, tsconfig, &tsconfig_path, fs, options).ok()
@@ -379,31 +401,33 @@ fn resolve_module_with_package_json(
         false => options,
     };
 
-    if specifier.starts_with('#') {
-        return resolve_import_alias(specifier, package_path, package_json, fs, options)
-            .map(Resolution::other);
-    }
+    if let Some(package_json) = package_json {
+        if specifier.starts_with('#') {
+            return resolve_import_alias(specifier, package_path, package_json, fs, options)
+                .map(Resolution::other);
+        }
 
-    // A package may only reference itself by name when its `package.json` has
-    // an `exports` field (`PACKAGE_SELF_RESOLVE` step 4 in the Node.js
-    // resolution algorithm). Without one, the specifier falls through to the
-    // regular `node_modules` lookup below, which finds the package on disk.
-    if let Some(package_name) = &package_json.name
-        && package_json.exports.is_some()
-        && specifier.starts_with(package_name.as_ref())
-        && specifier
-            .as_bytes()
-            .get(package_name.len())
-            .is_some_and(|c| *c == b'/')
-    {
-        return resolve_export(
-            &specifier[package_name.len() + 1..],
-            package_path,
-            package_json,
-            fs,
-            options,
-        )
-        .map(Resolution::other);
+        // A package may only reference itself by name when its `package.json` has
+        // an `exports` field (`PACKAGE_SELF_RESOLVE` step 4 in the Node.js
+        // resolution algorithm). Without one, the specifier falls through to the
+        // regular `node_modules` lookup below, which finds the package on disk.
+        if let Some(package_name) = &package_json.name
+            && package_json.exports.is_some()
+            && specifier.starts_with(package_name.as_ref())
+            && specifier
+                .as_bytes()
+                .get(package_name.len())
+                .is_some_and(|c| *c == b'/')
+        {
+            return resolve_export(
+                &specifier[package_name.len() + 1..],
+                package_path,
+                package_json,
+                fs,
+                options,
+            )
+            .map(Resolution::other);
+        }
     }
 
     if let Some(base_url) = tsconfig
@@ -1318,6 +1342,9 @@ pub struct ResolveOptions<'a> {
     /// See [`DiscoverableManifest`] for more details.
     pub tsconfig: DiscoverableManifest<&'a TsConfigJson>,
 
+    /// Reads this file instead of discovering tsconfig.json when [Self::tsconfig] is automatic.
+    pub tsconfig_path: Option<&'a Utf8Path>,
+
     /// Directories to check for type definitions.
     ///
     /// If `None`, this field is automatically initialised from
@@ -1348,6 +1375,7 @@ impl<'a> ResolveOptions<'a> {
             resolve_bun_builtins: false,
             resolve_types: false,
             tsconfig: DiscoverableManifest::Auto,
+            tsconfig_path: None,
             type_roots: TypeRoots::Auto,
         }
     }
@@ -1442,6 +1470,7 @@ impl<'a> ResolveOptions<'a> {
             resolve_bun_builtins: self.resolve_bun_builtins,
             resolve_types: self.resolve_types,
             tsconfig: DiscoverableManifest::Off,
+            tsconfig_path: None,
             type_roots,
         }
     }
@@ -1458,6 +1487,7 @@ impl<'a> ResolveOptions<'a> {
             resolve_bun_builtins: self.resolve_bun_builtins,
             resolve_types: self.resolve_types,
             tsconfig: DiscoverableManifest::Off,
+            tsconfig_path: None,
             type_roots: self.type_roots,
         }
     }

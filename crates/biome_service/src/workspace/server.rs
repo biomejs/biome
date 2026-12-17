@@ -6,6 +6,8 @@ use super::{
 use crate::Watcher;
 #[cfg(feature = "lang_css")]
 use crate::configuration::normalize_css_globals;
+#[cfg(feature = "lang_js")]
+use crate::configuration::normalize_tsconfig_path;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
 use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
 use crate::diagnostics::{
@@ -3963,24 +3965,24 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             .clone()
         };
         settings.module_graph_resolution_kind = module_graph_resolution_kind;
+        let configuration_base = workspace_directory
+            .clone()
+            .or_else(|| self.project_get_path(project_key))
+            .unwrap_or_default();
 
         #[cfg(feature = "plugins")]
         let configuration = {
             let mut configuration = configuration;
-            let plugin_resolution_base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
             if let Some(plugins) = configuration.plugins.as_mut() {
                 plugins
-                    .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
+                    .resolve_paths(self.fs.as_ref(), &configuration_base)
                     .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
             }
             if let Some(overrides) = configuration.overrides.as_mut() {
                 for pattern in overrides.0.iter_mut() {
                     if let Some(plugins) = pattern.plugins.as_mut() {
                         plugins
-                            .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
+                            .resolve_paths(self.fs.as_ref(), &configuration_base)
                             .map_err(|diagnostic| {
                                 WorkspaceError::plugin_errors(vec![diagnostic])
                             })?;
@@ -3998,23 +4000,17 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             .as_mut()
             .and_then(|tailwind| tailwind.stylesheet.as_mut())
         {
-            let base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
+            *stylesheet =
+                normalize_path(&configuration_base.join(stylesheet.as_str())).into_string();
         }
         // Like the Tailwind CSS stylesheet, the entries of `css.globals` are
         // relative to the configuration that declares them. A negated entry
         // isn't a path, and it's reported when the entries are expanded.
         #[cfg(feature = "lang_css")]
-        {
-            let base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            normalize_css_globals(&mut configuration, &base);
-        }
+        normalize_css_globals(&mut configuration, &configuration_base);
+
+        #[cfg(feature = "lang_js")]
+        normalize_tsconfig_path(&mut configuration, &configuration_base);
 
         settings.merge_with_configuration(
             configuration,

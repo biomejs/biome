@@ -74,6 +74,18 @@ pub(crate) fn display_path(path: &Utf8Path) -> Cow<'_, str> {
     }
 }
 
+#[cfg(feature = "lang_js")]
+pub(crate) fn normalize_tsconfig_path(configuration: &mut Configuration, base: &Utf8Path) {
+    if let Some(path) = configuration
+        .javascript
+        .as_mut()
+        .and_then(|javascript| javascript.resolver.as_mut())
+        .and_then(|resolver| resolver.tsconfig_path.as_mut())
+    {
+        *path = normalize_path(&base.join(path.as_str())).into_string();
+    }
+}
+
 #[cfg(feature = "lang_css")]
 pub(crate) fn normalize_css_globals(configuration: &mut Configuration, base: &Utf8Path) {
     let resolve_globals = |globals: &mut FxHashSet<Box<str>>| {
@@ -166,6 +178,13 @@ impl LoadedConfiguration {
                         &configuration_file_path,
                         &external_resolution_base_path,
                     )?;
+                #[cfg(feature = "lang_js")]
+                normalize_tsconfig_path(
+                    partial_configuration,
+                    configuration_file_path
+                        .parent()
+                        .unwrap_or(external_resolution_base_path.as_path()),
+                );
                 // Normalize plugin paths relative to the configuration file directory so
                 // merged configurations (e.g. nested configs extending from root) can
                 // still load plugins defined in other configuration files.
@@ -1294,17 +1313,12 @@ impl<'a> ConfigurationExtendsLoader<'a> {
         );
         let (mut configuration, diagnostics) = deserialized.consume();
         if let Some(configuration) = configuration.as_mut() {
-            Self::normalize_plugins(
-                self.fs,
-                configuration,
-                &resolved.file_path,
-                resolved.file_path.parent().unwrap_or(Utf8Path::new("")),
-            )?;
+            let directory = resolved.file_path.parent().unwrap_or(Utf8Path::new(""));
+            Self::normalize_plugins(self.fs, configuration, &resolved.file_path, directory)?;
             #[cfg(feature = "lang_css")]
-            normalize_css_globals(
-                configuration,
-                resolved.file_path.parent().unwrap_or(Utf8Path::new("")),
-            );
+            normalize_css_globals(configuration, directory);
+            #[cfg(feature = "lang_js")]
+            normalize_tsconfig_path(configuration, directory);
         }
         let diagnostics = diagnostics
             .into_iter()

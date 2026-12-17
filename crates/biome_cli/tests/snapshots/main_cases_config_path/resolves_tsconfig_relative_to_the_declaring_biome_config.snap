@@ -1,0 +1,63 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --config-path=config/project.biome.json src/index.ts
+```
+
+## `config/project.biome.json`
+
+```json
+{
+  "javascript": { "resolver": { "tsconfigPath": "tsconfig.app.json" } },
+  "linter": {
+    "rules": { "preset": "none", "correctness": { "noUnresolvedImports": "error" } }
+  }
+}
+```
+
+## `config/tsconfig.app.json`
+
+```json
+{
+  "compilerOptions": {
+    "paths": { "@settings": ["../src/settings"] },
+    "typeRoots": ["./types"]
+  }
+}
+```
+
+## `config/types/custom.d.ts`
+
+```ts
+export declare const label: string;
+```
+
+## `package.json`
+
+```json
+{}
+```
+
+## `src/index.ts`
+
+```ts
+export { label } from 'custom';
+export { value } from '@settings';
+
+```
+
+## `src/settings.ts`
+
+```ts
+export const value = 1;
+```
+
+# Emitted Messages
+
+```block
+Checked 1 file in <TIME>. No fixes applied.
+```
