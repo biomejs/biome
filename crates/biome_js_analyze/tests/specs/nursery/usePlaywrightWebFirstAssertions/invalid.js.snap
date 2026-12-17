@@ -41,6 +41,8 @@ invalid.js:6:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━�
     7 │     const button = app.getByRole("button").filter({ hasText: "Submit" }).first();
     8 │     const submit = button;
   
+  i The assertion can fail before an asynchronous page update completes.
+  
   i Use the retrying toBeVisible() assertion and await its result.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
@@ -59,6 +61,8 @@ invalid.js:9:25 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━�
        │                         ^^^^^^^^^
     10 │     expect(await submit.isEnabled()).toStrictEqual(false);
     11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+  
+  i The assertion can fail before an asynchronous page update completes.
   
   i Use the retrying not.toBeEnabled() assertion and await its result.
   
@@ -79,6 +83,8 @@ invalid.js:10:25 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
     11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
     12 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
   
+  i The assertion can fail before an asynchronous page update completes.
+  
   i Use the retrying not.toBeEnabled() assertion and await its result.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
@@ -97,6 +103,8 @@ invalid.js:11:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
        │                                          ^^^^^^^^^
     12 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
     13 │ });
+  
+  i The assertion can fail before an asynchronous page update completes.
   
   i Use the retrying not.toBeChecked() assertion and await its result.
   
@@ -117,6 +125,8 @@ invalid.js:12:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
     13 │ });
     14 │ 
   
+  i The assertion can fail before an asynchronous page update completes.
+  
   i Use the retrying toBeChecked() assertion and await its result.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
@@ -136,6 +146,8 @@ invalid.js:17:40 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
     18 │ 
     19 │     const embedded = page.locator("iframe").contentFrame();
   
+  i The assertion can fail before an asynchronous page update completes.
+  
   i Use the retrying toBeVisible() assertion and await its result.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
@@ -153,6 +165,8 @@ invalid.js:20:58 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
        │                                                          ^^^^^^^^^
     21 │     playwright.expect(await embedded.owner().isVisible()).toBe(true);
     22 │ }));
+  
+  i The assertion can fail before an asynchronous page update completes.
   
   i Use the retrying toBeEnabled() assertion and await its result.
   
@@ -172,6 +186,8 @@ invalid.js:21:46 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━
        │                                              ^^^^^^^^^
     22 │ }));
     23 │ 
+  
+  i The assertion can fail before an asynchronous page update completes.
   
   i Use the retrying toBeVisible() assertion and await its result.
   

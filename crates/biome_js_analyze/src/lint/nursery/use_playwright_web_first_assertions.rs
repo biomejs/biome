@@ -151,6 +151,9 @@ impl Rule for UsePlaywrightWebFirstAssertions {
                 markup! { "This locator state is checked only once." },
             )
             .note(markup! {
+                "The assertion can fail before an asynchronous page update completes."
+            })
+            .note(markup! {
                 "Use the retrying " <Emphasis>{modifier}{matcher}"()"</Emphasis> " assertion and await its result."
             }),
         )
