@@ -268,6 +268,7 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "useRegexpExec"),
         RuleFilter::Rule("nursery", "useStrictBooleanExpressions"),
         RuleFilter::Rule("nursery", "useStringStartsEndsWith"),
+        RuleFilter::Rule("nursery", "useUint8ArrayHex"),
         RuleFilter::Rule("style", "useConsistentEnumValueType"),
         RuleFilter::Rule("suspicious", "noUnnecessaryConditions"),
         RuleFilter::Rule("suspicious", "useArraySortCompare"),

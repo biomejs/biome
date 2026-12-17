@@ -12345,6 +12345,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useUint8ArrayHex": {
+					"description": "Prefer toHex() and Uint8Array.fromHex() for converting between bytes and hexadecimal strings.\nSee https://biomejs.dev/linter/rules/use-uint8-array-hex",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseUint8ArrayHexConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useUnaryMinus": {
 					"description": "Enforce the use of the unary minus operator over multiplying or dividing by -1.\nSee https://biomejs.dev/linter/rules/use-unary-minus",
 					"anyOf": [
@@ -22074,6 +22081,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseUint8ArrayHexOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseUint8ArrayHexOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseUnaryMinusOptions": {
 			"type": "object",
 			"properties": {
@@ -28591,6 +28611,22 @@
 		},
 		"UseTrimStartEndOptions": {
 			"type": "object",
+			"additionalProperties": false
+		},
+		"UseUint8ArrayHexConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseUint8ArrayHexOptions" }
+			]
+		},
+		"UseUint8ArrayHexOptions": {
+			"type": "object",
+			"properties": {
+				"checkBufferDecoding": {
+					"description": "Check `Buffer.from(text, \"hex\")` calls. Defaults to `true`.",
+					"type": ["boolean", "null"]
+				}
+			},
 			"additionalProperties": false
 		},
 		"UseUnaryMinusConfiguration": {

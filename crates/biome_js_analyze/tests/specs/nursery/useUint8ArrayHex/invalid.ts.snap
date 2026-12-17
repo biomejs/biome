@@ -1,0 +1,386 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+import { Buffer as B } from "buffer";
+function hex(bytes: Uint8Array, buf: B) {
+    B.from(bytes).toString("hex");
+    Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+}
+Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+(B.from(text, "hex") as B).length;
+function shadowed(Uint8Array: unknown) { return B.fromHex(text); }
+interface Buffer extends Uint8Array {
+    toString(encoding?: string): string;
+}
+type Bytes = Uint8Array;
+function encode(bytes: Bytes, buf: Buffer) {
+    B.from(bytes).toString("hex");
+    B.from(buf).toString("hex");
+    B.from(flag ? buf : bytes).toString("hex");
+    buf.toString("hex");
+}
+type Packet = { bytes: Bytes };
+function encodeProperty(value: Packet) {
+    return B.from(value.bytes).toString("hex");
+}
+declare function getBytes(): Uint8Array;
+B.from(getBytes()).toString("hex");
+function encodeArray() {
+    interface Buffer extends Array<number> {}
+    const values: Buffer = [1, 2];
+    return B.from(values).toString("hex");
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:4:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    2 │ import { Buffer as B } from "buffer";
+    3 │ function hex(bytes: Uint8Array, buf: B) {
+  > 4 │     B.from(bytes).toString("hex");
+      │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │     Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+    6 │ }
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+     2  2 │   import { Buffer as B } from "buffer";
+     3  3 │   function hex(bytes: Uint8Array, buf: B) {
+     4    │ - ····B.from(bytes).toString("hex");
+        4 │ + ····bytes.toHex();
+     5  5 │       Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+     6  6 │   }
+  
+
+```
+
+```
+invalid.ts:5:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    3 │ function hex(bytes: Uint8Array, buf: B) {
+    4 │     B.from(bytes).toString("hex");
+  > 5 │     Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+      │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ }
+    7 │ Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+     3  3 │   function hex(bytes: Uint8Array, buf: B) {
+     4  4 │       B.from(bytes).toString("hex");
+     5    │ - ····Array.from(buf,·(b:·number)·=>·b.toString(16).padStart(2,·"0")).join("");
+        5 │ + ····buf.toHex();
+     6  6 │   }
+     7  7 │   Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+  
+
+```
+
+```
+invalid.ts:7:1 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    5 │     Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+    6 │ }
+  > 7 │ Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+    9 │ (B.from(text, "hex") as B).length;
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+     5  5 │       Array.from(buf, (b: number) => b.toString(16).padStart(2, "0")).join("");
+     6  6 │   }
+     7    │ - Array.from(bytes·as·Uint8Array,·b·=>·b.toString(16).padStart(2,·"0")).join("");
+        7 │ + (bytes·as·Uint8Array).toHex();
+     8  8 │   new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+     9  9 │   (B.from(text, "hex") as B).length;
+  
+
+```
+
+```
+invalid.ts:8:1 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code parses hex digits in pairs.
+  
+     6 │ }
+     7 │ Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+   > 8 │ new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ (B.from(text, "hex") as B).length;
+    10 │ function shadowed(Uint8Array: unknown) { return B.fromHex(text); }
+  
+  i Uint8Array.fromHex() decodes the whole string and rejects invalid digits and odd lengths.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use Uint8Array.fromHex().
+  
+     6  6 │   }
+     7  7 │   Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+     8    │ - new·Uint8Array(text.match(/../g)!.map(p·=>·parseInt(p,·16)));
+        8 │ + Uint8Array.fromHex(text);
+     9  9 │   (B.from(text, "hex") as B).length;
+    10 10 │   function shadowed(Uint8Array: unknown) { return B.fromHex(text); }
+  
+
+```
+
+```
+invalid.ts:9:2 lint/nursery/useUint8ArrayHex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code uses a Node.js Buffer to decode hex.
+  
+     7 │ Array.from(bytes as Uint8Array, b => b.toString(16).padStart(2, "0")).join("");
+     8 │ new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+   > 9 │ (B.from(text, "hex") as B).length;
+       │  ^^^^^^^^^^^^^^^^^^^
+    10 │ function shadowed(Uint8Array: unknown) { return B.fromHex(text); }
+    11 │ interface Buffer extends Uint8Array {
+  
+  i If you don't need a Buffer, use Uint8Array.fromHex(). It rejects invalid digits and odd lengths instead of truncating the input.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:10:49 lint/nursery/useUint8ArrayHex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Buffer.fromHex() returns a Uint8Array.
+  
+     8 │ new Uint8Array(text.match(/../g)!.map(p => parseInt(p, 16)));
+     9 │ (B.from(text, "hex") as B).length;
+  > 10 │ function shadowed(Uint8Array: unknown) { return B.fromHex(text); }
+       │                                                 ^^^^^^^^^^^^^^^
+    11 │ interface Buffer extends Uint8Array {
+    12 │     toString(encoding?: string): string;
+  
+  i Call Uint8Array.fromHex() directly to make the return type clear.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:16:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    14 │ type Bytes = Uint8Array;
+    15 │ function encode(bytes: Bytes, buf: Buffer) {
+  > 16 │     B.from(bytes).toString("hex");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │     B.from(buf).toString("hex");
+    18 │     B.from(flag ? buf : bytes).toString("hex");
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    14 14 │   type Bytes = Uint8Array;
+    15 15 │   function encode(bytes: Bytes, buf: Buffer) {
+    16    │ - ····B.from(bytes).toString("hex");
+       16 │ + ····bytes.toHex();
+    17 17 │       B.from(buf).toString("hex");
+    18 18 │       B.from(flag ? buf : bytes).toString("hex");
+  
+
+```
+
+```
+invalid.ts:17:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    15 │ function encode(bytes: Bytes, buf: Buffer) {
+    16 │     B.from(bytes).toString("hex");
+  > 17 │     B.from(buf).toString("hex");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │     B.from(flag ? buf : bytes).toString("hex");
+    19 │     buf.toString("hex");
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    15 15 │   function encode(bytes: Bytes, buf: Buffer) {
+    16 16 │       B.from(bytes).toString("hex");
+    17    │ - ····B.from(buf).toString("hex");
+       17 │ + ····buf.toHex();
+    18 18 │       B.from(flag ? buf : bytes).toString("hex");
+    19 19 │       buf.toString("hex");
+  
+
+```
+
+```
+invalid.ts:18:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    16 │     B.from(bytes).toString("hex");
+    17 │     B.from(buf).toString("hex");
+  > 18 │     B.from(flag ? buf : bytes).toString("hex");
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │     buf.toString("hex");
+    20 │ }
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    16 16 │       B.from(bytes).toString("hex");
+    17 17 │       B.from(buf).toString("hex");
+    18    │ - ····B.from(flag·?·buf·:·bytes).toString("hex");
+       18 │ + ····(flag·?·buf·:·bytes).toHex();
+    19 19 │       buf.toString("hex");
+    20 20 │   }
+  
+
+```
+
+```
+invalid.ts:19:5 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    17 │     B.from(buf).toString("hex");
+    18 │     B.from(flag ? buf : bytes).toString("hex");
+  > 19 │     buf.toString("hex");
+       │     ^^^^^^^^^^^^^^^^^^^
+    20 │ }
+    21 │ type Packet = { bytes: Bytes };
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    17 17 │       B.from(buf).toString("hex");
+    18 18 │       B.from(flag ? buf : bytes).toString("hex");
+    19    │ - ····buf.toString("hex");
+       19 │ + ····buf.toHex();
+    20 20 │   }
+    21 21 │   type Packet = { bytes: Bytes };
+  
+
+```
+
+```
+invalid.ts:23:12 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    21 │ type Packet = { bytes: Bytes };
+    22 │ function encodeProperty(value: Packet) {
+  > 23 │     return B.from(value.bytes).toString("hex");
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ }
+    25 │ declare function getBytes(): Uint8Array;
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    21 21 │   type Packet = { bytes: Bytes };
+    22 22 │   function encodeProperty(value: Packet) {
+    23    │ - ····return·B.from(value.bytes).toString("hex");
+       23 │ + ····return·value.bytes.toHex();
+    24 24 │   }
+    25 25 │   declare function getBytes(): Uint8Array;
+  
+
+```
+
+```
+invalid.ts:26:1 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    24 │ }
+    25 │ declare function getBytes(): Uint8Array;
+  > 26 │ B.from(getBytes()).toString("hex");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    27 │ function encodeArray() {
+    28 │     interface Buffer extends Array<number> {}
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    24 24 │   }
+    25 25 │   declare function getBytes(): Uint8Array;
+    26    │ - B.from(getBytes()).toString("hex");
+       26 │ + getBytes().toHex();
+    27 27 │   function encodeArray() {
+    28 28 │       interface Buffer extends Array<number> {}
+  
+
+```
+
+```
+invalid.ts:30:12 lint/nursery/useUint8ArrayHex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This code converts bytes to hex without using toHex().
+  
+    28 │     interface Buffer extends Array<number> {}
+    29 │     const values: Buffer = [1, 2];
+  > 30 │     return B.from(values).toString("hex");
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    31 │ }
+    32 │ 
+  
+  i Use toHex() to encode a byte array directly without relying on Node.js or formatting each byte separately.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toHex().
+  
+    28 28 │       interface Buffer extends Array<number> {}
+    29 29 │       const values: Buffer = [1, 2];
+    30    │ - ····return·B.from(values).toString("hex");
+       30 │ + ····return·B.from(values).toHex();
+    31 31 │   }
+    32 32 │   
+  
+
+```

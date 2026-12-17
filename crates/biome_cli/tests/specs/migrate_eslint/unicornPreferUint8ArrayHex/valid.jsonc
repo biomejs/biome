@@ -1,0 +1,20 @@
+{
+  "biome": {},
+  "eslint": {
+    "rules": { "unicorn/prefer-uint8array-hex": "warn" },
+    "overrides": [
+      {
+        "files": ["node.js"],
+        "rules": {
+          "unicorn/prefer-uint8array-hex": ["error", { "checkBufferDecoding": false }]
+        }
+      },
+      {
+        "files": ["web.js"],
+        "rules": {
+          "unicorn/prefer-uint8array-hex": ["warn", { "checkBufferDecoding": true }]
+        }
+      }
+    ]
+  }
+}

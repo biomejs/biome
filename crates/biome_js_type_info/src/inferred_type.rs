@@ -366,6 +366,42 @@ impl<'db> InferredType<'db> {
         matches!(self.data, TypeData::InstanceOf(instance) if instance.ty(self.db).is_array_class(self.db))
     }
 
+    /// Tests every variant without unwrapping instances to their constructors.
+    /// Returns `None` when traversal cannot establish a result.
+    pub fn all_variants_satisfy(self, mut predicate: impl FnMut(Self) -> bool) -> Option<bool> {
+        self.try_all_variants_match(|data| predicate(Self::new(self.db, data)))
+            .ok()
+    }
+
+    /// Checks the direct class of an instance, excluding user-defined classes of the same name.
+    pub fn is_builtin_instance(self, name: &str) -> bool {
+        let TypeData::InstanceOf(instance) = self.data else {
+            return false;
+        };
+        Self::new(self.db, instance.ty(self.db)).is_builtin_class(name)
+    }
+
+    fn is_builtin_class(self, name: &str) -> bool {
+        matches!(self.data.expand_canonical_global(self.db), TypeData::Class(class)
+            if class.is_builtin(self.db) && class.name(self.db).as_deref() == Some(name))
+    }
+
+    /// Checks the declared name and direct bases of an inferred interface.
+    pub fn is_interface_extending_builtin(self, name: &str, base: &str) -> bool {
+        let target = match self.data {
+            TypeData::InstanceOf(instance) => instance.ty(self.db),
+            data => data,
+        };
+        let TypeData::Interface(interface) = target.expand_canonical_global(self.db) else {
+            return false;
+        };
+        interface.name(self.db).text() == name
+            && interface.extends(self.db).iter().any(|ty| {
+                let ty = Self::new(self.db, *ty);
+                ty.is_builtin_class(base) || ty.is_builtin_instance(base)
+            })
+    }
+
     /// Returns `Some(true)` for arrays whose element type resolves to a
     /// `Promise` or `PromiseLike` instance, and `Some(false)` for conclusive
     /// non-matches.
@@ -2280,6 +2316,39 @@ mod tests {
                 "{source}"
             );
         }
+    }
+
+    #[test]
+    fn variant_names_distinguish_user_classes_from_builtins() {
+        let db = TestDb::default();
+        let class = TypeData::Class(InternedClass::new(
+            &db,
+            Box::default(),
+            None,
+            Box::default(),
+            Box::default(),
+            Some(Text::new_static("Array")),
+            false,
+        ));
+        let instance = TypeData::instance_of(&db, class, Box::default());
+        let array = TypeData::array_instance(&db, Box::new([TypeData::Number]));
+        let interface = TypeData::Interface(InternedInterface::new(
+            &db,
+            Box::default(),
+            Box::<[_]>::from([array]),
+            Box::default(),
+            Text::new_static("Bytes"),
+        ));
+        assert!(!InferredType::new(&db, instance).is_builtin_instance("Array"));
+        assert!(!InferredType::new(&db, TypeData::array_class()).is_builtin_instance("Array"));
+        assert!(InferredType::new(&db, array).is_builtin_instance("Array"));
+        let ty = InferredType::new(&db, interface);
+        assert!(ty.is_interface_extending_builtin("Bytes", "Array"));
+        assert!(!ty.is_interface_extending_builtin("Bytes", "Uint8Array"));
+        assert_eq!(
+            InferredType::new(&db, TypeData::Unknown).all_variants_satisfy(|_| true),
+            None
+        );
     }
 
     #[test]
