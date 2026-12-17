@@ -6,7 +6,7 @@
 //! `Indeterminate` rather than `NoMatch`. Flow-adjusted types replace raw types
 //! at the requested runtime occurrence, even when unknown.
 
-use super::{ExpressionTypeInput, infer_flow_expression_type};
+use super::{ExpressionTypeInput, NormalizeTypeInput, infer_flow_expression_type, normalize_type};
 use crate::ModuleDb;
 use crate::db::type_inference::{
     PromiseClassification, classify_expression_array_promise, classify_expression_function_return,
@@ -51,6 +51,10 @@ pub fn infer_expression_is_promise<'db>(
                 return TypeInferenceClassification::Indeterminate;
             };
             if let Some(ty) = infer_flow_expression_type(db, input) {
+                // Classify the type that the read is normalized to, as for a read
+                // without flow, so a member that is not determined keeps the result
+                // indeterminate instead of letting another member decide it.
+                let ty = normalize_type(db, NormalizeTypeInput::new(db, module, ty));
                 return classify_inferred_promise_result(is_promise_type(db, ty));
             }
             classify_promise_result(classify_expression_promise(db, module, reference.clone()))
