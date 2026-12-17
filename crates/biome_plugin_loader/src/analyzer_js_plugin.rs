@@ -1583,6 +1583,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn workers_see_changes_to_typescript_modules() {
+        let fs = Arc::new(MemoryFileSystem::default());
+        let source = r#"import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
+            import { suffix } from "./helper.ts";
+            const prefix: string = "A";
+            export const rule = defineRule({
+                query: ast("JS_MODULE"),
+                run(root) { registerDiagnostic(root, "information", prefix + suffix); },
+            });"#;
+        fs.insert("/plugin.ts".into(), source);
+        fs.insert("/helper.ts".into(), "export const suffix: string = '1';");
+        let plugin = AnalyzerJsPlugin::load(fs.clone(), "/plugin.ts".into(), None).unwrap();
+        let evaluate = || {
+            let source_type = JsFileSource::js_module();
+            let parse = biome_js_parser::parse("", source_type, JsParserOptions::default());
+            let result = plugin.evaluate(
+                parse.syntax().into(),
+                "/file.js".into(),
+                &services(source_type),
+            );
+            let [entry] = result.entries.as_slice() else {
+                panic!("expected one diagnostic: {result:?}");
+            };
+            PrintDescription(&entry.diagnostic).to_string()
+        };
+        std::thread::scope(|scope| {
+            assert_eq!(scope.spawn(evaluate).join().unwrap(), "A1");
+            fs.insert("/helper.ts".into(), "export const suffix: string = '2';");
+            fs.insert("/plugin.ts".into(), source.replace("\"A\"", "\"B\""));
+            assert_eq!(scope.spawn(evaluate).join().unwrap(), "B2");
+        });
+    }
+
     /// TypeScript syntax that generates runtime code can't be erased, so loading fails instead
     /// of silently evaluating broken code.
     #[test]

@@ -5,6 +5,7 @@ use biome_languages::JsFileSource;
 use biome_resolver::FsWithResolverProxy;
 use boa_engine::{JsNativeError, JsResult};
 use camino::Utf8Path;
+use std::ops::Range;
 use std::slice;
 use std::sync::Arc;
 
@@ -72,15 +73,22 @@ fn strip_types(source: &str, source_type: JsFileSource) -> Result<String, Vec<Er
                 errors.push(Error::from(diagnostic));
             }
 
-            // Each transformation rewrites the whole source, blanking out the range it erases.
-            // Since the length is preserved, the transformations are merged bytewise.
             for transformation in signal.transformations() {
-                let stripped = transformation.mutation.commit().to_string();
-                for ((byte, original), stripped) in
-                    output.iter_mut().zip(source.bytes()).zip(stripped.bytes())
-                {
-                    if stripped != original {
-                        *byte = stripped;
+                // Apply only changed bytes so overlapping edits to a token's
+                // text and trivia cannot undo each other.
+                for (range, replacement) in transformation.mutation.token_replacements() {
+                    // SAFETY: Each range comes from a token in the parsed source,
+                    // so it is in bounds and aligned to UTF-8 character boundaries.
+                    // The output buffer has the same byte length as the source.
+                    let bytes = &mut output[Range::<usize>::from(range)];
+                    for ((byte, original), stripped) in bytes
+                        .iter_mut()
+                        .zip(source[range].bytes())
+                        .zip(replacement.bytes())
+                    {
+                        if stripped != original {
+                            *byte = stripped;
+                        }
                     }
                 }
             }
@@ -116,16 +124,65 @@ mod tests {
     }
 
     #[test]
+    fn strip_types_preserves_byte_offsets_and_line_breaks() {
+        let source = concat!(
+            "import { type 型, f } from 'm';\r\n",
+            "export interface 型 {\r\n\t名前: string;\r\n}\r\n",
+            "abstract class Café { abstract a(): 型; b: 型 = f<型>(); }\n",
+            "function 選ぶ<T>(this: 型, 値?: T): T {\n",
+            "  const 字: /* 型 */ T = 値! as T;\n",
+            "  return 字 satisfies T;\n",
+            "}\n",
+            "選ぶ<string>('é');\n",
+        );
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(
+            stripped,
+            concat!(
+                "import {           f } from 'm';\r\n",
+                "                      \r\n                \r\n \r\n",
+                "         class Café {                    b      = f     (); }\n",
+                "function 選ぶ   (           値    )    {\n",
+                "  const 字              = 値      ;\n",
+                "  return 字            ;\n",
+                "}\n",
+                "選ぶ        ('é');\n",
+            )
+        );
+        assert_eq!(stripped.len(), source.len());
+    }
+
+    #[test]
+    fn strip_types_erases_adjacent_assertions_and_comments() {
+        let source = "const a = <T>\n  /* left */ x! /* c */ as A /* d */ as B;";
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(
+            stripped,
+            "const a =    \n             x                           ;"
+        );
+    }
+
+    #[test]
+    fn strip_types_erases_chained_assertions() {
+        let source = "const a = <A> /* 型 */ <B>x! as C as D;";
+        let stripped = strip_types(source, JsFileSource::ts()).unwrap();
+        assert_eq!(stripped, "const a =                  x           ;");
+    }
+
+    #[test]
     fn strip_types_reports_syntax_generating_runtime_code() {
-        let errors = strip_types("enum Foo { Lorem }", JsFileSource::ts())
-            .expect_err("`enum` can't be erased");
+        let errors = strip_types("enum Foo { Lorem }\nnamespace Bar {}", JsFileSource::ts())
+            .expect_err("enum and namespace can't be erased");
 
         assert_eq!(
             errors
                 .iter()
                 .map(|error| PrintDescription(error).to_string())
                 .collect::<Vec<_>>(),
-            ["enum declarations cannot be stripped because they generate runtime code."]
+            [
+                "enum declarations cannot be stripped because they generate runtime code.",
+                "namespace and module declarations cannot be stripped because they generate runtime code."
+            ]
         );
     }
 }
