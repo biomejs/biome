@@ -515,10 +515,9 @@ fn is_parent_of(a: Utf8PathBuf, b: Utf8PathBuf) -> bool {
 pub struct LoadedEditorConfig {
     /// `None` when no file applies.
     pub configuration: Option<Configuration>,
-    /// Problems in the file that don't prevent its conversion.
     pub diagnostics: Vec<EditorConfigDiagnostic>,
-    /// The file that was found, even when it doesn't apply because it's above
-    /// the Biome configuration file.
+    /// The file that was found, even when it can't be parsed, or doesn't apply
+    /// because it's above the Biome configuration file.
     pub file_path: Option<Utf8PathBuf>,
 }
 
@@ -526,15 +525,11 @@ pub struct LoadedEditorConfig {
 ///
 /// A file in a folder above the folder of `config_path` doesn't apply, so that
 /// the Biome configuration file takes precedence.
-///
-/// ## Errors
-///
-/// The file can't be parsed.
 pub fn load_editorconfig(
     fs: &dyn FileSystem,
     workspace_root: Utf8PathBuf,
     config_path: Option<Utf8PathBuf>,
-) -> Result<LoadedEditorConfig, WorkspaceError> {
+) -> LoadedEditorConfig {
     // How .editorconfig is supposed to be resolved: https://editorconfig.org/#file-location
     // We currently don't support the `root` property, so we just search for the file like we do for biome.json.
     let Some(AutoSearchResult {
@@ -543,28 +538,35 @@ pub fn load_editorconfig(
         directory_path,
     }) = fs.auto_search_files(&workspace_root, &[".editorconfig"])
     else {
-        return Ok(LoadedEditorConfig::default());
+        return LoadedEditorConfig::default();
     };
-    let editorconfig = EditorConfig::from_str(&content).map_err(|err| {
-        EditorConfigDiagnostic::ParseFailed(ParseFailedDiagnostic {
-            kind: err.kind,
-            path: file_path.to_string(),
-            source_code: content,
-            span: err.span,
-        })
-    })?;
+    let editorconfig = match EditorConfig::from_str(&content) {
+        Ok(editorconfig) => editorconfig,
+        Err(err) => {
+            return LoadedEditorConfig {
+                diagnostics: vec![EditorConfigDiagnostic::ParseFailed(ParseFailedDiagnostic {
+                    kind: err.kind,
+                    path: file_path.to_string(),
+                    source_code: content,
+                    span: err.span,
+                })],
+                file_path: Some(file_path),
+                ..Default::default()
+            };
+        }
+    };
     if config_path.is_some_and(|config_path| is_parent_of(directory_path, config_path)) {
-        return Ok(LoadedEditorConfig {
+        return LoadedEditorConfig {
             file_path: Some(file_path),
             ..Default::default()
-        });
+        };
     }
     let (configuration, diagnostics) = editorconfig.to_biome();
-    Ok(LoadedEditorConfig {
+    LoadedEditorConfig {
         configuration,
         diagnostics,
         file_path: Some(file_path),
-    })
+    }
 }
 
 /// Creates a new configuration on file system

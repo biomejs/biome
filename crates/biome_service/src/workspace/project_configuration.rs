@@ -232,27 +232,19 @@ fn load_files_from_hint(
             .as_deref()
             .and_then(Utf8Path::parent)
             .map(Utf8Path::to_path_buf);
-        match load_editorconfig(fs, directory.clone(), configuration_directory) {
-            Ok(editorconfig) => {
-                watch_paths.push(
-                    editorconfig
-                        .file_path
-                        .unwrap_or_else(|| directory.join(".editorconfig")),
-                );
-                diagnostics.extend(
-                    editorconfig
-                        .diagnostics
-                        .into_iter()
-                        .map(SerdeDiagnostic::new),
-                );
-                editorconfig.configuration.unwrap_or_default()
-            }
-            Err(error) => {
-                watch_paths.push(directory.join(".editorconfig"));
-                diagnostics.push(SerdeDiagnostic::new(error));
-                Configuration::default()
-            }
-        }
+        let editorconfig = load_editorconfig(fs, directory.clone(), configuration_directory);
+        watch_paths.push(
+            editorconfig
+                .file_path
+                .unwrap_or_else(|| directory.join(".editorconfig")),
+        );
+        diagnostics.extend(
+            editorconfig
+                .diagnostics
+                .into_iter()
+                .map(SerdeDiagnostic::new),
+        );
+        editorconfig.configuration.unwrap_or_default()
     } else {
         Configuration::default()
     };
