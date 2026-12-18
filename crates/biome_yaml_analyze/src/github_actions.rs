@@ -30,6 +30,7 @@ pub struct Workflow {
     pub run_name: Option<String>,
     pub on: Option<WorkflowTriggers>,
     pub env: Option<FxHashMap<String, Scalar>>,
+    pub permissions: Option<Permissions>,
     pub jobs: Option<Jobs>,
 }
 
@@ -201,9 +202,72 @@ pub struct Job {
     pub needs: Option<OneOrMany>,
     pub r#if: Option<Condition>,
     pub env: Option<FxHashMap<String, Scalar>>,
+    pub permissions: Option<Permissions>,
     pub uses: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
     pub steps: Option<Steps>,
+}
+
+#[derive(Debug)]
+pub enum Permissions {
+    /// A wildcard such as `write-all` or `read-all`.
+    Wildcard { value: String, range: TextRange },
+    /// A map from a scope, such as `contents`, to its access level, such as `read`.
+    Scopes {
+        scopes: FxHashMap<String, String>,
+        range: TextRange,
+    },
+}
+
+impl Deserializable for Permissions {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, PermissionsVisitor, name)
+    }
+}
+
+struct PermissionsVisitor;
+
+impl<S> DeserializationVisitor<S> for PermissionsVisitor {
+    type Output = Permissions;
+    const EXPECTED_TYPE: DeserializableTypes =
+        DeserializableTypes::STR.union(DeserializableTypes::MAP);
+
+    fn visit_str(
+        self,
+        _ctx: &mut dyn DeserializationContext<State = S>,
+        value: Text,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        Some(Permissions::Wildcard {
+            value: value.text().to_string(),
+            range,
+        })
+    }
+
+    fn visit_map(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
+        range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut scopes = FxHashMap::default();
+        for (key, value) in members.flatten() {
+            let Some(scope) = Text::deserialize(ctx, &key, "") else {
+                continue;
+            };
+            let Some(access) = String::deserialize(ctx, &value, &scope) else {
+                continue;
+            };
+            scopes.insert(scope.text().to_string(), access);
+        }
+        Some(Permissions::Scopes { scopes, range })
+    }
 }
 
 #[derive(Debug, Default)]
