@@ -5,14 +5,14 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_rule_options::no_solid_early_return::NoSolidEarlyReturnOptions;
 use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsExpression, AnyJsFunction, AnyJsStatement, AnyJsxChild, AnyJsxTag, JsCallArgumentList,
     JsCallArguments, JsCallExpression, JsConditionalExpression, JsLogicalExpression,
-    JsReturnStatement, T,
+    JsParenthesizedExpression, JsReturnStatement, T,
 };
 use biome_rowan::{AstNode, BatchMutationExt};
+use biome_rule_options::no_solid_early_return::NoSolidEarlyReturnOptions;
 
 declare_lint_rule! {
     /// Disallow early returns in Solid components.
@@ -108,9 +108,7 @@ impl Rule for NoSolidEarlyReturn {
             }
         }
 
-        if has_multiple_returns
-            && let Some(ret) = if_returns.into_iter().next()
-        {
+        if has_multiple_returns && let Some(ret) = if_returns.into_iter().next() {
             return Some((ReturnType::EarlyReturn, ret));
         }
 
@@ -163,7 +161,8 @@ impl Rule for NoSolidEarlyReturn {
             markup! { {match cond_type {
                 ConditionalType::Ternary(_) => "Wrap the ternary expression in a fragment.",
                 ConditionalType::Logical(_) => "Wrap the logical expression in a fragment.",
-            }} }.to_owned(),
+            }} }
+            .to_owned(),
             mutation,
         ))
     }
@@ -178,7 +177,9 @@ fn is_component_name(name: &str) -> bool {
 /// A HOC is identified by a PascalCase function name, e.g. `HOC(() => { ... })`
 fn is_argument_of_hoc(func: &AnyJsFunction) -> bool {
     func.syntax()
-        .parent()
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| !JsParenthesizedExpression::can_cast(ancestor.kind()))
         .and_then(JsCallArgumentList::cast)
         .and_then(|list| list.parent::<JsCallArguments>())
         .and_then(|args| args.parent::<JsCallExpression>())
@@ -233,33 +234,18 @@ fn collect_return_statements_shallow(
         }
         AnyJsStatement::JsIfStatement(if_stmt) => {
             if let Ok(consequent) = if_stmt.consequent() {
-                collect_return_statements_shallow(
-                    &consequent,
-                    all_returns,
-                    if_returns,
-                    true,
-                );
+                collect_return_statements_shallow(&consequent, all_returns, if_returns, true);
             }
             if let Some(alternate) = if_stmt.else_clause()
                 && let Ok(alternate_stmt) = alternate.alternate()
             {
-                collect_return_statements_shallow(
-                    &alternate_stmt,
-                    all_returns,
-                    if_returns,
-                    true,
-                );
+                collect_return_statements_shallow(&alternate_stmt, all_returns, if_returns, true);
             }
         }
         AnyJsStatement::JsBlockStatement(block) => {
             for stmt in block.statements() {
                 if !matches!(stmt, AnyJsStatement::JsFunctionDeclaration(_)) {
-                    collect_return_statements_shallow(
-                        &stmt,
-                        all_returns,
-                        if_returns,
-                        from_if,
-                    );
+                    collect_return_statements_shallow(&stmt, all_returns, if_returns, from_if);
                 }
             }
         }

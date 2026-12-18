@@ -1,10 +1,9 @@
 ---
 source: crates/biome_js_analyze/tests/spec_tests.rs
-assertion_line: 149
-expression: invalid.js
+expression: invalid.jsx
 ---
 # Input
-```js
+```jsx
 /* should generate diagnostics */
 
 function Component() {
@@ -78,11 +77,9 @@ HOC((((function () {
 
 ```
 
-_Note: The parser emitted 38 diagnostics which are not shown here._
-
 # Diagnostics
 ```
-invalid.js:4:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:4:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This early return breaks reactivity.
   
@@ -102,7 +99,7 @@ invalid.js:4:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━�
 ```
 
 ```
-invalid.js:11:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:11:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This early return breaks reactivity.
   
@@ -122,7 +119,7 @@ invalid.js:11:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━�
 ```
 
 ```
-invalid.js:17:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:17:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This conditional return breaks reactivity.
   
@@ -147,7 +144,7 @@ invalid.js:17:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━
 ```
 
 ```
-invalid.js:21:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:21:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This conditional return breaks reactivity.
   
@@ -166,13 +163,48 @@ invalid.js:21:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━
   
   i Unsafe fix: Wrap the ternary expression in a fragment.
   
-    22 │ ··return·<>{Math.random()·>·0.5·?·<div>Big!</div>·:·"Small!";}</>
-       │          +++                                                 ++++
+    22 │ ··return·<>{Math.random()·>·0.5·?·<div>Big!</div>·:·"Small!"}</>;
+       │          +++                                                ++++ 
 
 ```
 
 ```
-invalid.js:33:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:25:23 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This conditional return breaks reactivity.
+  
+    23 │ };
+    24 │ 
+  > 25 │ function Component() {
+       │                       
+  > 26 │   return Math.random() > 0.5 ? (
+       │   ^^^^^^^
+    27 │     <div>Big! No, really big!</div>
+    28 │   ) : (
+  
+  i Solid components run once. Skipped branches won't have their reactive subscriptions set up, so affected parts of the UI won't update when data changes.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Wrap the ternary expression in a fragment.
+  
+    24 24 │   
+    25 25 │   function Component() {
+    26    │ - ··return·Math.random()·>·0.5·?·(
+       26 │ + ··return·<>{Math.random()·>·0.5·?·(
+    27 27 │       <div>Big! No, really big!</div>
+    28 28 │     ) : (
+    29 29 │       <div>Small!</div>
+    30    │ - ··);
+       30 │ + ··)}</>;
+    31 31 │   };
+    32 32 │   
+  
+
+```
+
+```
+invalid.jsx:33:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This conditional return breaks reactivity.
   
@@ -194,17 +226,22 @@ invalid.js:33:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━
     32 32 │   
     33 33 │   function Component(props) {
     34    │ - ··return·props.cond1·?·(
-    35    │ - ····<div>Condition·1</div>
        34 │ + ··return·<>{props.cond1·?·(
-       35 │ + ····<div>Condition·1</div>}</>
+    35 35 │       <div>Condition 1</div>
     36 36 │     ) : Boolean(props.cond2) ? (
-    37 37 │       <div>Not condition 1, but condition 2</div>
+    ····· │ 
+    38 38 │     ) : (
+    39 39 │       <div>Neither condition 1 or 2</div>
+    40    │ - ··);
+       40 │ + ··)}</>;
+    41 41 │   };
+    42 42 │   
   
 
 ```
 
 ```
-invalid.js:43:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:43:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This conditional return breaks reactivity.
   
@@ -223,13 +260,13 @@ invalid.js:43:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━
   
   i Unsafe fix: Wrap the logical expression in a fragment.
   
-    44 │ ··return·<>{!!props.cond·&&·<div>Conditional</div>;}</>
-       │          +++                                       ++++
+    44 │ ··return·<>{!!props.cond·&&·<div>Conditional</div>}</>;
+       │          +++                                      ++++ 
 
 ```
 
 ```
-invalid.js:47:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:47:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This conditional return breaks reactivity.
   
@@ -248,13 +285,13 @@ invalid.js:47:28 lint/nursery/noSolidEarlyReturn  FIXABLE  ━━━━━━━
   
   i Unsafe fix: Wrap the logical expression in a fragment.
   
-    48 │ ··return·<>{props.primary·||·<div>{props.secondaryText}</div>;}</>
-       │          +++                                                  ++++
+    48 │ ··return·<>{props.primary·||·<div>{props.secondaryText}</div>}</>;
+       │          +++                                                 ++++ 
 
 ```
 
 ```
-invalid.js:52:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:52:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This early return breaks reactivity.
   
@@ -274,7 +311,7 @@ invalid.js:52:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━�
 ```
 
 ```
-invalid.js:59:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.jsx:59:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This early return breaks reactivity.
   
@@ -285,6 +322,26 @@ invalid.js:59:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━�
        │     ^^^^^^^
     61 │   }
     62 │   return <div />;
+  
+  i Solid components run once. Skipped branches won't have their reactive subscriptions set up, so affected parts of the UI won't update when data changes.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:66:19 lint/nursery/noSolidEarlyReturn ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This early return breaks reactivity.
+  
+    65 │ HOC((((function () {
+  > 66 │   if (condition) {
+       │                   
+  > 67 │     return <div />;
+       │     ^^^^^^^
+    68 │   }
+    69 │   return <div />;
   
   i Solid components run once. Skipped branches won't have their reactive subscriptions set up, so affected parts of the UI won't update when data changes.
   
