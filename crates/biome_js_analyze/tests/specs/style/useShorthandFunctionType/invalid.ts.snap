@@ -48,6 +48,13 @@ let optionalCall: { (): number | undefined };
 interface GenericInterface<T> {
 	(value: T): boolean;
 }
+
+// A leading comment is kept by the fix
+// docs for LeadingComment
+interface LeadingComment {
+	(): string;
+}
+
 ```
 
 # Diagnostics
@@ -315,6 +322,7 @@ invalid.ts:43:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━
   > 43 │ 	(value: T): boolean;
        │ 	^^^^^^^^^^^^^^^^^^^^
     44 │ }
+    45 │ 
   
   i Types containing only a call signature can be shortened to a function type.
   
@@ -326,6 +334,35 @@ invalid.ts:43:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━
     43    │ - → (value:·T):·boolean;
     44    │ - }
        42 │ + type·GenericInterface<T>·=·(value:·T)·=>·boolean
+    45 43 │   
+    46 44 │   // A leading comment is kept by the fix
+  
+
+```
+
+```
+invalid.ts:49:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use a function type instead of a call signature.
+  
+    47 │ // docs for LeadingComment
+    48 │ interface LeadingComment {
+  > 49 │ 	(): string;
+       │ 	^^^^^^^^^^^
+    50 │ }
+    51 │ 
+  
+  i Types containing only a call signature can be shortened to a function type.
+  
+  i Safe fix: Alias a function type instead of using an interface with a call signature.
+  
+    46 46 │   // A leading comment is kept by the fix
+    47 47 │   // docs for LeadingComment
+    48    │ - interface·LeadingComment·{
+    49    │ - → ():·string;
+    50    │ - }
+       48 │ + type·LeadingComment·=·()·=>·string
+    51 49 │   
   
 
 ```

@@ -55,14 +55,17 @@ type GenericFunction<T> = (arg: T) => T;
 type OptionalParamFunction = (arg?: string) => void;
 
 // If there are inner comments, they should be ignored
-// FIXME: This should not generate a diagnostic
-// interface Example2 {
-// 	// Inner comment
-// 	(): string; // Inner trailing comment
-// }
+interface Example2 {
+	// Inner comment
+	(): string; // Inner trailing comment
+}
 
-// FIXME: This should not generate a diagnostic
-// type G = {
-// 	// Inner comment
-// 	(): number // Inner trailing comment
-// }
+type G = {
+	// Inner comment
+	(): number // Inner trailing comment
+}
+
+interface TrailingCommentInBraces {
+	(): string;
+	// keep me
+}

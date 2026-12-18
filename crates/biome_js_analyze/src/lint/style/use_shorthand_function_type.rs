@@ -102,6 +102,15 @@ impl Rule for UseShorthandFunctionType {
             if ts_type_member_list.len() > 1 {
                 return None;
             }
+            // Rebuilding the interface or object type into a function type drops the
+            // comments that sit between its braces, so ignore the call signature.
+            if ts_type_member_list
+                .syntax()
+                .parent()
+                .is_some_and(|parent| parent.has_inner_comments())
+            {
+                return None;
+            }
             // If the parent is an interface with an extends clause, it's not a single call signature.
             if let Some(interface_decl) = ts_type_member_list.parent::<TsInterfaceDeclaration>() {
                 if interface_decl.extends_clause().is_some() {
