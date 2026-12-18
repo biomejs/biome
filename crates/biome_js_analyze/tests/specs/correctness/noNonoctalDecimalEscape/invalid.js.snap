@@ -52,6 +52,11 @@ let x = "\0\\n\8"
 let x = {
     "\8": 0,
 }
+
+// A slash in a string is not a regex delimiter and must not hide the escape.
+let oddSlash = "a/\8";
+let evenSlash = "a/b/\9";
+
 ```
 
 # Diagnostics
@@ -1397,6 +1402,7 @@ invalid.js:47:6 lint/correctness/noNonoctalDecimalEscape  FIXABLE  ━━━━�
   > 47 │     "\8": 0,
        │      ^^
     48 │ }
+    49 │ 
   
   i The nonoctal decimal escape is a deprecated syntax that is left for compatibility and should not be used.
   
@@ -1404,5 +1410,45 @@ invalid.js:47:6 lint/correctness/noNonoctalDecimalEscape  FIXABLE  ━━━━�
   
     47 │ ····"\8":·0,
        │      -      
+
+```
+
+```
+invalid.js:51:19 lint/correctness/noNonoctalDecimalEscape  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Don't use `\8` and `\9` escape sequences in string literals.
+  
+    50 │ // A slash in a string is not a regex delimiter and must not hide the escape.
+  > 51 │ let oddSlash = "a/\8";
+       │                   ^^
+    52 │ let evenSlash = "a/b/\9";
+    53 │ 
+  
+  i The nonoctal decimal escape is a deprecated syntax that is left for compatibility and should not be used.
+  
+  i Safe fix: Replace \8 with 8. This maintains the current functionality.
+  
+    51 │ let·oddSlash·=·"a/\8";
+       │                   -   
+
+```
+
+```
+invalid.js:52:22 lint/correctness/noNonoctalDecimalEscape  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Don't use `\8` and `\9` escape sequences in string literals.
+  
+    50 │ // A slash in a string is not a regex delimiter and must not hide the escape.
+    51 │ let oddSlash = "a/\8";
+  > 52 │ let evenSlash = "a/b/\9";
+       │                      ^^
+    53 │ 
+  
+  i The nonoctal decimal escape is a deprecated syntax that is left for compatibility and should not be used.
+  
+  i Safe fix: Replace \9 with 9. This maintains the current functionality.
+  
+    52 │ let·evenSlash·=·"a/b/\9";
+       │                      -   
 
 ```

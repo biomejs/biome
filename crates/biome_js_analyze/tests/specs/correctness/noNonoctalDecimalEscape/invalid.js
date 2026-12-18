@@ -46,3 +46,7 @@ let x = "\0\\n\8"
 let x = {
     "\8": 0,
 }
+
+// A slash in a string is not a regex delimiter and must not hide the escape.
+let oddSlash = "a/\8";
+let evenSlash = "a/b/\9";
