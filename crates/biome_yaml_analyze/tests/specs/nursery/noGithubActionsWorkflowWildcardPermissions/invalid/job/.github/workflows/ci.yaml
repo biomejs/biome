@@ -1,0 +1,18 @@
+# should generate diagnostics
+name: CI
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - run: echo "Hello"
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - run: echo "Deploy"
