@@ -9518,3 +9518,118 @@ fn fixing_an_empty_extended_configuration_reloads_the_project() {
         Some(LineWidth::try_from(120).unwrap())
     );
 }
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn removing_sections_from_the_configuration_restores_their_defaults() {
+    let (workspace, project_key, fs) = lsp_workspace(&[(
+        "/project/biome.json",
+        r#"{
+            "formatter": { "lineWidth": 120 },
+            "linter": { "enabled": false },
+            "assist": { "enabled": false },
+            "files": { "maxSize": 10 },
+            "json": { "formatter": { "lineWidth": 100 } },
+            "overrides": [{ "includes": ["**/*.js"], "linter": { "enabled": true } }]
+        }"#,
+    )]);
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    let configured_sections = || {
+        let settings = workspace
+            .as_workspace()
+            .project_get_root_settings(project_key)
+            .unwrap();
+        [
+            ("formatter", settings.formatter.line_width.is_some()),
+            ("linter", settings.linter.enabled.is_some()),
+            ("assist", settings.assist.enabled.is_some()),
+            ("files", settings.files.max_size.is_some()),
+            (
+                "json",
+                settings.languages.json.formatter.line_width.is_some(),
+            ),
+            ("overrides", !settings.override_settings.patterns.is_empty()),
+        ]
+        .into_iter()
+        .filter_map(|(section, is_configured)| is_configured.then_some(section))
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        configured_sections(),
+        [
+            "formatter",
+            "linter",
+            "assist",
+            "files",
+            "json",
+            "overrides"
+        ]
+    );
+
+    fs.insert("/project/biome.json".into(), "{}");
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/biome.json")],
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert_eq!(configured_sections(), Vec::<&str>::new());
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn removing_a_section_from_a_nested_configuration_restores_its_defaults() {
+    let (workspace, project_key, fs) = lsp_workspace(&[
+        ("/project/biome.json", "{}"),
+        (
+            "/project/nested/biome.json",
+            r#"{ "root": false, "formatter": { "lineWidth": 120 } }"#,
+        ),
+    ]);
+    let scan = || {
+        let result = workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: true,
+                scan_kind: ScanKind::KnownFiles,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::FileSystem(
+                    ConfigurationPathHint::FromWorkspace("/project".into()),
+                )),
+                inline_configuration: None,
+            })
+            .unwrap();
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    };
+    let line_width = || {
+        workspace
+            .as_workspace()
+            .project_get_settings_for_path(project_key, &BiomePath::new("/project/nested/file.js"))
+            .unwrap()
+            .formatter
+            .line_width
+    };
+    scan();
+    assert_eq!(line_width(), Some(LineWidth::try_from(120).unwrap()));
+
+    fs.insert("/project/nested/biome.json".into(), r#"{ "root": false }"#);
+    scan();
+
+    assert_eq!(line_width(), None);
+}
