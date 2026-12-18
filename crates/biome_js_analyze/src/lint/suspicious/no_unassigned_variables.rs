@@ -65,6 +65,7 @@ declare_lint_rule! {
         sources: &[
             RuleSource::Eslint("no-unassigned-vars").same(),
             RuleSource::Eslint("init-declarations").inspired(),
+            RuleSource::EslintTypeScript("init-declarations").same(),
         ],
         recommended: false,
     }

@@ -1,4 +1,6 @@
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{JsContinueStatement, JsLabeledStatement, JsSyntaxKind, JsSyntaxNode};
@@ -75,6 +77,7 @@ declare_lint_rule! {
         name: "noUselessContinue",
         language: "js",
         recommended: true,
+        sources: &[RuleSource::EslintUnicorn("no-useless-continue").same()],
         severity: Severity::Information,
         fix_kind: FixKind::Safe,
     }

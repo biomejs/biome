@@ -116,6 +116,10 @@ pub const UNSUPPORTED_RULES: &[UnsupportedRule] = &[
     UnsupportedRule(Eslint("function-paren-newline"), FormatterCovers),
     UnsupportedRule(Eslint("generator-star"), FormatterCovers),
     UnsupportedRule(Eslint("generator-star-spacing"), FormatterCovers),
+    UnsupportedRule(
+        Eslint("handle-callback-err"),
+        CoveredByRule("noUnusedFunctionParameters"),
+    ),
     UnsupportedRule(Eslint("implicit-arrow-linebreak"), Stylistic),
     UnsupportedRule(Eslint("indent"), FormatterOption("indentWidth")),
     UnsupportedRule(Eslint("indent-legacy"), FormatterOption("indentWidth")),
@@ -214,6 +218,10 @@ pub const UNSUPPORTED_RULES: &[UnsupportedRule] = &[
     UnsupportedRule(EslintJest("padding-around-test-blocks"), Stylistic),
     UnsupportedRule(EslintJsxA11y("no-onchange"), Deprecated),
     UnsupportedRule(EslintMysticatea("block-scoped-var"), CoveredByRule("noVar")),
+    UnsupportedRule(
+        EslintN("handle-callback-err"),
+        CoveredByRule("noUnusedFunctionParameters"),
+    ),
     UnsupportedRule(EslintN("no-hide-core-modules"), Deprecated),
     UnsupportedRule(EslintN("shebang"), Deprecated),
     UnsupportedRule(EslintQwik("no-async-prevent-default"), Deprecated),
