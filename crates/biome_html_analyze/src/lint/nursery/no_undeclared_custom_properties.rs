@@ -10,7 +10,7 @@ use biome_html_syntax::{
     AnyHtmlAttributeInitializer, HtmlAttribute, HtmlElement, element_ext::AnyHtmlTagElement,
 };
 use biome_languages::{CssFileSource, HtmlFileSource, css::CssEmbeddingKind};
-use biome_module_graph::{SymbolFromModuleInfo, css_property_definitions};
+use biome_module_graph::{SymbolFromModuleInfo, is_css_property_declared};
 use biome_rowan::{AstNode, TextRange, TextSize, TokenText};
 use biome_rule_options::no_undeclared_custom_properties::NoUndeclaredCustomPropertiesOptions;
 use biome_string_case::StrOnlyExtension;
@@ -78,11 +78,10 @@ impl Rule for NoUndeclaredCustomProperties {
                         ctx.source_type::<HtmlFileSource>(),
                         decoded_name.as_ref(),
                     )
-                    || !css_property_definitions(
+                    || is_css_property_declared(
                         db,
                         SymbolFromModuleInfo::new(db, decoded_name.as_ref(), module),
                     )
-                    .is_empty()
                 {
                     return None;
                 }

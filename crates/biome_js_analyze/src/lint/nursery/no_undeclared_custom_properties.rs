@@ -9,7 +9,7 @@ use biome_css_syntax::{
 use biome_js_syntax::jsx_ext::AnyJsxElement;
 use biome_js_syntax::{AnyJsxAttributeValue, JsxAttribute, JsxElement};
 use biome_languages::{CssFileSource, css::CssEmbeddingKind};
-use biome_module_graph::{SymbolFromModuleInfo, css_property_definitions};
+use biome_module_graph::{SymbolFromModuleInfo, is_css_property_declared};
 use biome_rowan::{AstNode, TextRange, TextSize, TokenText};
 use biome_rule_options::no_undeclared_custom_properties::NoUndeclaredCustomPropertiesOptions;
 
@@ -63,11 +63,10 @@ impl Rule for NoUndeclaredCustomProperties {
                 if properties.definitions.iter().any(|definition| {
                     decode_css_identifier(definition.text()) == decoded_name
                 }) || ancestor_defines_custom_property(ctx.query(), decoded_name.as_ref())
-                    || !css_property_definitions(
-                    db,
-                    SymbolFromModuleInfo::new(db, decoded_name.as_ref(), module),
-                )
-                .is_empty()
+                    || is_css_property_declared(
+                        db,
+                        SymbolFromModuleInfo::new(db, decoded_name.as_ref(), module),
+                    )
                 {
                     return None;
                 }

@@ -185,6 +185,188 @@ pub(crate) fn css_class_import_paths(db: &dyn ModuleDb, module: ModuleInfo) -> V
     }
 }
 
+/// The resolved paths that a module imports and through which custom property
+/// declarations become visible.
+#[derive(Debug, Default, Eq, PartialEq)]
+pub(crate) struct CssPropertyImportPaths {
+    /// Imports whose declarations the modules that import this module see
+    /// too.
+    pub(crate) global: Box<[Utf8PathBuf]>,
+
+    /// Imports whose declarations only this module sees.
+    pub(crate) scoped: Box<[Utf8PathBuf]>,
+}
+
+/// Returns the imports through which `module` sees custom property
+/// declarations.
+pub(crate) fn css_property_import_paths(
+    db: &dyn ModuleDb,
+    module: ModuleInfo,
+) -> CssPropertyImportPaths {
+    match module.kind(db) {
+        ModuleInfoKind::Css(info) => CssPropertyImportPaths {
+            global: info
+                .imports
+                .iter()
+                .filter_map(|import| import.resolve_css(db, module).path().as_path())
+                .map(Utf8Path::to_path_buf)
+                .collect(),
+            scoped: Box::default(),
+        },
+        ModuleInfoKind::Js(info) => CssPropertyImportPaths {
+            global: js_import_paths_in_source_order(info)
+                .filter_map(|import| import.resolve_js(db, module).path().as_path())
+                .map(Utf8Path::to_path_buf)
+                .collect(),
+            scoped: Box::default(),
+        },
+        ModuleInfoKind::Html(info) => {
+            let (global, scoped): (Vec<_>, Vec<_>) = info
+                .imported_stylesheets
+                .iter()
+                .map(|import| (import, import.resolve_css(db, module)))
+                .chain(
+                    info.import_paths
+                        .iter()
+                        .map(|import| (import, import.resolve_html(db, module))),
+                )
+                .filter_map(|(import, resolved)| {
+                    let path = resolved.path().as_path()?.to_path_buf();
+                    Some((import.applicability.is_global(), path))
+                })
+                .partition(|(is_global, _)| *is_global);
+            CssPropertyImportPaths {
+                global: global.into_iter().map(|(_, path)| path).collect(),
+                scoped: scoped.into_iter().map(|(_, path)| path).collect(),
+            }
+        }
+    }
+}
+
+/// The names of the custom properties that a module declares.
+#[derive(Debug, Default, Eq, PartialEq)]
+pub(crate) struct CssPropertyNames {
+    /// Names with escapes decoded and the leading `--`, in ascending order and
+    /// without duplicates.
+    pub(crate) names: Box<[Box<str>]>,
+
+    /// Whether the module declares every custom property, as an Astro
+    /// `<style>` element does when the keys of its `define:vars` directive
+    /// can't all be listed, such as with a spread.
+    pub(crate) declares_every_name: bool,
+}
+
+impl CssPropertyNames {
+    /// Returns whether `name`, with escapes decoded, is declared.
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        (self.declares_every_name && name.starts_with("--"))
+            || self
+                .names
+                .binary_search_by(|declared| declared.as_ref().cmp(name))
+                .is_ok()
+    }
+}
+
+/// The custom properties that a module declares, split by where they're
+/// visible.
+#[derive(Debug, Default, Eq, PartialEq)]
+pub(crate) struct CssPropertyDeclarations {
+    /// Declarations that the modules importing this module see too.
+    pub(crate) global: CssPropertyNames,
+
+    /// Declarations that only this module sees, such as those in the
+    /// component-scoped styles of an HTML-like module.
+    pub(crate) scoped: CssPropertyNames,
+}
+
+#[derive(Default)]
+struct CssPropertyNamesBuilder {
+    names: Vec<Box<str>>,
+    declares_every_name: bool,
+}
+
+impl CssPropertyNamesBuilder {
+    fn finish(mut self) -> CssPropertyNames {
+        self.names.sort_unstable();
+        self.names.dedup();
+        CssPropertyNames {
+            names: self.names.into_boxed_slice(),
+            declares_every_name: self.declares_every_name,
+        }
+    }
+}
+
+/// Returns the custom properties that `module` declares.
+pub(crate) fn css_property_declarations(
+    db: &dyn ModuleDb,
+    module: ModuleInfo,
+) -> CssPropertyDeclarations {
+    let path = module.path(db);
+    let mut global = CssPropertyNamesBuilder::default();
+    let mut scoped = CssPropertyNamesBuilder::default();
+    match module.kind(db) {
+        ModuleInfoKind::Css(_) => {
+            if let Some(source) = db.parsed_source_for_path(path) {
+                global.names.extend(
+                    css_property_definitions_from_source(db, source)
+                        .iter()
+                        .map(|definition| definition.decoded_name().into()),
+                );
+            }
+        }
+        ModuleInfoKind::Html(_) => {
+            if let Some(source) = db.parsed_source_for_path(path) {
+                let is_astro = db
+                    .source_from_index(source.document_source_index(db))
+                    .and_then(|source_type| source_type.to_html_file_source())
+                    .is_some_and(|html| html.is_astro());
+                if is_astro {
+                    let astro_model = astro_model_from_source(db, source);
+                    for block in astro_model
+                        .blocks()
+                        .filter(|block| block.kind() == BlockKind::Style)
+                    {
+                        let names = if block.is_globally_scoped() {
+                            &mut global
+                        } else {
+                            &mut scoped
+                        };
+                        names.names.extend(block.define_vars().map(|variable| {
+                            format!("--{}", decode_css_identifier(variable.semantic_name())).into()
+                        }));
+                        names.declares_every_name |= !block.define_vars_open_reasons().is_empty();
+                    }
+                }
+                for snippet in source.snippets(db) {
+                    let Some(file_source) = db
+                        .source_from_index(snippet.document_source_index(db))
+                        .and_then(|source| source.to_css_file_source())
+                    else {
+                        continue;
+                    };
+                    if file_source.as_embedding_kind().is_html_style_attribute() {
+                        continue;
+                    }
+                    let snippet_is_global = file_source.embedding_applicability().is_global();
+                    for definition in css_property_definitions_from_embedded_snippet(db, *snippet) {
+                        let names = if snippet_is_global || definition.is_globally_scoped() {
+                            &mut global
+                        } else {
+                            &mut scoped
+                        };
+                        names.names.push(definition.decoded_name().into());
+                    }
+                }
+            }
+        }
+        ModuleInfoKind::Js(_) => {}
+    }
+    CssPropertyDeclarations {
+        global: global.finish(),
+        scoped: scoped.finish(),
+    }
+}
+
 /// Finds the nearest CSS custom property definitions available to a module.
 ///
 /// It searches modules that import the starting module. Each import path is

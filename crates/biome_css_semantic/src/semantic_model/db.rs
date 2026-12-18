@@ -8,6 +8,7 @@ use biome_css_syntax::{
 use biome_db::Source;
 use biome_parser::db::{AnalyzedSource, ParseDb, SourceExt, TrackedSnippet};
 use biome_rowan::{AstNode, AstNodeList, Text, TextRange, TextSize, TokenText};
+use std::borrow::Cow;
 
 /// The name and source range of a custom property definition.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,6 +37,17 @@ impl CssPropertyDefinition {
             CssPropertyDefinitionName::Synthetic(synthetic) => name
                 .strip_prefix("--")
                 .is_some_and(|name| decode_css_identifier(synthetic.text()) == name),
+        }
+    }
+
+    /// Returns the name that [Self::matches] compares, with escapes decoded and
+    /// the leading `--`.
+    pub fn decoded_name(&self) -> Cow<'_, str> {
+        match &self.name {
+            CssPropertyDefinitionName::Authored(authored) => decode_css_identifier(authored.text()),
+            CssPropertyDefinitionName::Synthetic(synthetic) => {
+                Cow::Owned(format!("--{}", decode_css_identifier(synthetic.text())))
+            }
         }
     }
 
@@ -353,6 +365,44 @@ mod tests {
                 .iter()
                 .any(|definition| definition.matches("--missing"))
         );
+    }
+
+    #[test]
+    fn decoded_name_is_the_name_that_matches_compares() {
+        let parsed = parse_css(
+            r#":root { --\61 ccent: red; } @property --size { syntax: '*'; inherits: true; }"#,
+            CssFileSource::css(),
+            CssParserOptions::default(),
+        );
+        let model = semantic_model_with_options(
+            &parsed.tree(),
+            SemanticModelOptions {
+                synthetic_custom_properties: vec![SyntheticCustomProperty::new(r"\68 ost".into())],
+                ..SemanticModelOptions::default()
+            },
+        );
+        let definitions = css_property_definitions_from_model(&model);
+        let names: Vec<_> = definitions
+            .iter()
+            .map(|definition| definition.decoded_name().into_owned())
+            .collect();
+        assert_eq!(names, ["--host", "--accent", "--size"]);
+        for definition in &definitions {
+            for name in [
+                "--accent",
+                r"--\61 ccent",
+                "--size",
+                "--host",
+                r"--\68 ost",
+                "host",
+            ] {
+                assert_eq!(
+                    definition.matches(name),
+                    definition.decoded_name() == biome_css_syntax::decode_css_identifier(name),
+                    "{name}"
+                );
+            }
+        }
     }
 
     #[test]
