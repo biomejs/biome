@@ -12236,6 +12236,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useSvgViewBox": {
+					"description": "Require a non-empty viewBox attribute on \\<svg> elements.\nSee https://biomejs.dev/linter/rules/use-svg-view-box",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseSvgViewBoxConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useTailwindShorthandClasses": {
 					"description": "Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.\nSee https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes",
 					"anyOf": [
@@ -21818,6 +21825,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseSvgViewBoxOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseSvgViewBoxOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseSymbolDescriptionOptions": {
 			"type": "object",
 			"properties": {
@@ -28330,6 +28346,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseSvgViewBoxConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseSvgViewBoxOptions" }
+			]
+		},
+		"UseSvgViewBoxOptions": { "type": "object", "additionalProperties": false },
 		"UseSymbolDescriptionConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
