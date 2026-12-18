@@ -44,8 +44,18 @@ const value = 1;
 ```block
 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × Biome manifests must select a named configuration with the configs/ subpath.
+  × Biome exited because the configuration resulted in errors. Please fix them.
   
 
+
+```
+
+# Emitted Messages
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome manifests must select a named configuration with the configs/ subpath.
+  
 
 ```

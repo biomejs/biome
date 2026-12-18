@@ -16075,15 +16075,17 @@ export type SupportKind =
 	| "featureNotEnabled"
 	| "fileNotSupported"
 	| "notRequested";
-export interface UpdateSettingsParams {
-	configuration: Configuration;
-	extendedConfigurations?: [BiomePath, Configuration][];
-	moduleGraphResolutionKind?: ModuleGraphResolutionKind;
-	projectKey: ProjectKey;
-	workspaceDirectory?: BiomePath;
+export interface NotifyFilesChangedParams {
+	/**
+	 * The files that were created, changed or removed.
+	 */
+	paths: BiomePath[];
 }
-export type ModuleGraphResolutionKind = "none" | "modules" | "modulesAndTypes";
-export interface UpdateSettingsResult {
+export interface NotifyFilesChangedResult {
+	/**
+	 * Diagnostics reported while the workspace processed the changes, such
+	 * as the errors of a configuration that it loaded again.
+	 */
 	diagnostics: Diagnostic[];
 }
 /**
@@ -17223,10 +17225,43 @@ export interface OpenProjectResult {
 }
 export interface ScanProjectParams {
 	/**
+	 * Where the workspace loads the configuration of the project from before
+	 * the scan: the configuration files on disk, or a configuration that the
+	 * client sends.
+	 *
+	 * When omitted, the project keeps its current configuration. The
+	 * workspace loads the configuration again when one of its files changes.
+	 */
+	configuration?: ProjectConfiguration;
+	/**
 	 * Forces scanning of the folder, even if it is already being watched.
 	 */
 	force: boolean;
+	/**
+	 * Settings that take precedence over the configuration files of the
+	 * project, such as the options of a CLI command or the settings of an
+	 * editor.
+	 *
+	 * The project keeps these settings, and they also apply when the
+	 * workspace loads the configuration again after one of its files
+	 * changes. A later call that includes this field replaces them. When
+	 * omitted, the project keeps the settings it has.
+	 */
+	inlineConfiguration?: Configuration;
+	/**
+	 * Reads the configuration and returns it with its diagnostics, without
+	 * applying it to the project and without scanning. The next call that
+	 * doesn't set this field applies it, unless the diagnostics contain an
+	 * error. Defaults to `false`.
+	 *
+	 * A client uses this when the other fields of its next call depend on
+	 * the configuration, such as the scan kind.
+	 */
+	loadConfigurationOnly?: boolean;
 	projectKey: ProjectKey;
+	/**
+	 * How to scan the project
+	 */
 	scanKind: ScanKind;
 	verbose?: boolean;
 	/**
@@ -17237,6 +17272,11 @@ export interface ScanProjectParams {
 	 */
 	watch: boolean;
 }
+/**
+ * Where [Workspace::scan_project] loads the configuration of a project from.
+ */
+export type ProjectConfiguration =
+	{ fileSystem: ConfigurationPathHint } | { inline: Configuration };
 export type ScanKind =
 	| "noScanner"
 	| "knownFiles"
@@ -17277,11 +17317,35 @@ export type ScanKind =
 	  }
 	| "project"
 	| "typeAware";
+export type ConfigurationPathHint =
+	| "none"
+	| { fromWorkspace: string }
+	| { fromLsp: string }
+	| { fromUser: string }
+	| { fromUserExternal: string };
 export interface ScanProjectResult {
+	/**
+	 * The configuration of the project after this call, overrides included.
+	 *
+	 * If the configuration that this call loaded has errors, this is the
+	 * configuration that was in effect before the call.
+	 */
+	configuration?: Configuration;
+	/**
+	 * Whether the configuration that the project loaded last is in effect.
+	 * When it isn't, an error in [Self::diagnostics] blocked it, and the
+	 * project kept its previous settings. One of the diagnostics can be an
+	 * error even when the configuration is in effect.
+	 */
+	configurationApplied?: boolean;
 	/**
 	 * A list of child configuration files found inside the project
 	 */
 	configurationFiles: BiomePath[];
+	/**
+	 * The path of the configuration file that the project loaded, if any.
+	 */
+	configurationPath?: BiomePath;
 	/**
 	 * Diagnostics reported while scanning the project.
 	 */
@@ -17290,11 +17354,16 @@ export interface ScanProjectResult {
 	 * Duration of the scan.
 	 */
 	duration: Duration;
+	/**
+	 * Where the configuration file was found.
+	 */
+	loadedLocation?: LoadedLocation;
 }
 export interface Duration {
 	nanos: number;
 	secs: number;
 }
+export type LoadedLocation = "inProject" | "parentFolder" | "userConfigFolder";
 export interface OpenFileParams {
 	content: FileContent;
 	documentFileSource?: DocumentFileSource;
@@ -17999,7 +18068,9 @@ export interface DropPatternParams {
 }
 export interface Workspace {
 	fileFeatures(params: SupportsFeatureParams): Promise<FileFeaturesResult>;
-	updateSettings(params: UpdateSettingsParams): Promise<UpdateSettingsResult>;
+	notifyFilesChanged(
+		params: NotifyFilesChangedParams,
+	): Promise<NotifyFilesChangedResult>;
 	openProject(params: OpenProjectParams): Promise<OpenProjectResult>;
 	scanProject(params: ScanProjectParams): Promise<ScanProjectResult>;
 	openFile(params: OpenFileParams): Promise<OpenFileResult>;
@@ -18040,8 +18111,8 @@ export function createWorkspace(transport: Transport): Workspace {
 		fileFeatures(params) {
 			return transport.request("biome/file_features", params);
 		},
-		updateSettings(params) {
-			return transport.request("biome/update_settings", params);
+		notifyFilesChanged(params) {
+			return transport.request("biome/notify_files_changed", params);
 		},
 		openProject(params) {
 			return transport.request("biome/open_project", params);

@@ -1,6 +1,7 @@
 use crate::snapshot_builder::SnapshotBuilder;
 use crate::utils::strip_rome_placeholders;
 use biome_configuration::Configuration;
+use biome_deserialize::Merge;
 use biome_deserialize::json::deserialize_from_str;
 use biome_diagnostics::print_diagnostic_to_string;
 use biome_formatter::LineWidth;
@@ -9,7 +10,8 @@ use biome_languages::DocumentFileSource;
 use biome_rowan::{TextRange, TextSize};
 use biome_service::workspace::{
     ChangeFileParams, FileContent, FormatFileParams, FormatRangeParams, GetFormatterIRParams,
-    OpenFileParams, OpenProjectParams, OpenProjectResult, UpdateSettingsParams, server,
+    OpenFileParams, OpenProjectParams, OpenProjectResult, ProjectConfiguration, ProjectKey,
+    ScanKind, ScanProjectParams, Workspace, server,
 };
 use camino::{Utf8Path, Utf8PathBuf};
 use std::ops::Range;
@@ -126,18 +128,8 @@ impl<'a> SpecSnapshot<'a> {
             })
             .unwrap();
 
-        // 2. Apply initial configuration
-        workspace
-            .update_settings(UpdateSettingsParams {
-                project_key,
-                configuration: self.initial_configuration,
-                workspace_directory: None,
-                extended_configurations: vec![],
-                module_graph_resolution_kind: Default::default(),
-            })
-            .unwrap();
-
-        // 3. Load and apply options.json if present
+        // 2. Merge options.json, if present, on top of the initial configuration
+        let mut configuration = self.initial_configuration;
         let options_path = self.test_directory.join("options.json");
         let options_json_content = if options_path.exists() {
             let mut options_path = BiomePath::new(&options_path);
@@ -166,21 +158,15 @@ impl<'a> SpecSnapshot<'a> {
                 .and_then(|f| f.line_ending)
                 .is_some_and(|le| !le.is_auto());
 
-            // Apply options on top of initial configuration
-            workspace
-                .update_settings(UpdateSettingsParams {
-                    project_key,
-                    configuration: options_config,
-                    workspace_directory: None,
-                    extended_configurations: vec![],
-                    module_graph_resolution_kind: Default::default(),
-                })
-                .unwrap();
+            configuration.merge_with(options_config);
 
             Some((content, line_width, has_non_auto_line_ending))
         } else {
             None
         };
+
+        // 3. Apply the configuration
+        apply_configuration(workspace.as_ref(), project_key, configuration.clone());
 
         let line_width = options_json_content
             .as_ref()
@@ -229,23 +215,14 @@ impl<'a> SpecSnapshot<'a> {
             Ok(printed) => (printed, false),
             Err(_) => {
                 // File has parse errors — enable formatWithErrors and retry
-                workspace
-                    .update_settings(UpdateSettingsParams {
-                        project_key,
-                        configuration: Configuration {
-                            formatter: Some(
-                                biome_configuration::formatter::FormatterConfiguration {
-                                    format_with_errors: Some(true.into()),
-                                    ..Default::default()
-                                },
-                            ),
-                            ..Default::default()
-                        },
-                        workspace_directory: None,
-                        extended_configurations: vec![],
-                        module_graph_resolution_kind: Default::default(),
-                    })
-                    .unwrap();
+                configuration.merge_with(Configuration {
+                    formatter: Some(biome_configuration::formatter::FormatterConfiguration {
+                        format_with_errors: Some(true.into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                });
+                apply_configuration(workspace.as_ref(), project_key, configuration);
 
                 let printed = if let Some(range) = text_range {
                     workspace
@@ -364,4 +341,33 @@ impl<'a> SpecSnapshot<'a> {
 
         snapshot_builder.finish(&self.test_file.relative_file_name());
     }
+}
+
+/// Replaces the configuration of the project with `configuration`.
+///
+/// ## Panics
+///
+/// The workspace reports a diagnostic for the configuration.
+fn apply_configuration(
+    workspace: &dyn Workspace,
+    project_key: ProjectKey,
+    configuration: Configuration,
+) {
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(
+        result.diagnostics.is_empty(),
+        "The configuration has diagnostics: {:?}",
+        result.diagnostics
+    );
 }

@@ -24,10 +24,9 @@ use tokio::sync::watch;
 use super::workspace_bridges::ScannerWatcherBridge;
 use super::{ScanKind, WorkspaceScannerBridge, WorkspaceWatcherBridge};
 use crate::projects::ProjectKey;
-use crate::settings::ModuleGraphResolutionKind;
 use crate::workspace::{
-    FileContent, NoopQueryProvider, OpenFileParams, OpenProjectParams, PullDiagnosticsParams,
-    ScanProjectParams, ServiceNotification, UpdateSettingsParams,
+    FileContent, NoopQueryProvider, OpenFileParams, OpenProjectParams, ProjectConfiguration,
+    PullDiagnosticsParams, ScanProjectParams, ServiceNotification,
 };
 use crate::{LocalWorkspace, WatcherInstruction, Workspace};
 
@@ -124,12 +123,15 @@ impl Project {
     /// update.
     fn configure(&self, configuration: Configuration) -> Vec<Diagnostic> {
         self.workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key: self.project_key,
-                workspace_directory: Some(BiomePath::new("/project")),
-                configuration,
-                extended_configurations: Default::default(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+                inline_configuration: None,
             })
             .expect("can update settings")
             .diagnostics
@@ -143,6 +145,9 @@ impl Project {
                 force: false,
                 scan_kind,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             })
             .expect("can scan the project");
     }

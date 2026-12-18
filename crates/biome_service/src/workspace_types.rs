@@ -784,7 +784,7 @@ macro_rules! workspace_method {
 pub fn methods() -> [WorkspaceMethod; 31] {
     [
         workspace_method!(file_features),
-        workspace_method!(update_settings),
+        workspace_method!(notify_files_changed),
         workspace_method!(open_project),
         workspace_method!(scan_project),
         workspace_method!(open_file),

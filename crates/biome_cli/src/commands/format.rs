@@ -2,7 +2,7 @@ use crate::CliDiagnostic;
 use crate::cli_options::CliOptions;
 use crate::commands::get_files_to_process_with_cli_options;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
-use crate::runner::impls::commands::traversal::{LoadEditorConfig, TraversalCommand};
+use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
 use crate::runner::impls::process_file::format::FormatProcessFile;
 use biome_configuration::css::{CssFormatterConfiguration, CssParserConfiguration};
@@ -116,15 +116,6 @@ impl Execution for FormatExecution {
     }
 }
 
-impl LoadEditorConfig for FormatCommandPayload {
-    fn should_load_editor_config(&self, fs_configuration: &Configuration) -> bool {
-        self.formatter_configuration
-            .as_ref()
-            .is_some_and(|c| c.use_editorconfig_resolved())
-            || fs_configuration.use_editorconfig()
-    }
-}
-
 impl TraversalCommand for FormatCommandPayload {
     type ProcessFile = FormatProcessFile;
 
@@ -157,20 +148,17 @@ impl TraversalCommand for FormatCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
-        loaded_directory: Option<Utf8PathBuf>,
+        loaded_configuration: &Configuration,
+        _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-
-        fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        let mut configuration =
-            self.combine_configuration(loaded_directory, loaded_configuration, fs)?;
+        let mut configuration = Configuration::default();
 
-        // merge formatter options
-        if configuration
+        // The formatter options apply only when the configuration doesn't
+        // disable the formatter.
+        if loaded_configuration
             .formatter
             .as_ref()
             .is_none_or(|f| f.is_enabled())

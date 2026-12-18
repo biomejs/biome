@@ -218,6 +218,15 @@ impl ScannedProject {
 }
 
 impl Scanner {
+    /// Returns whether the watcher covers every folder of the project, so it
+    /// sees the changes of the files of the project.
+    pub(crate) fn watches_project(&self, project_key: ProjectKey) -> bool {
+        self.projects
+            .pin()
+            .get(&project_key)
+            .is_some_and(ScannedProject::watches_traversed_folders)
+    }
+
     /// Creates an instance of the scanner.
     pub fn new(watcher_tx: Sender<WatcherInstruction>) -> Self {
         Self {
@@ -436,6 +445,7 @@ impl Scanner {
             diagnostics: result.diagnostics,
             duration: result.duration,
             configuration_files: result.configuration_files,
+            ..Default::default()
         }
     }
 
@@ -929,9 +939,12 @@ impl Scanner {
         workspace: &W,
         project_key: ProjectKey,
     ) {
+        // The configuration of the project can come from files outside it,
+        // which the watcher must see too.
         let folders: FxHashSet<_> = workspace
             .get_vcs_watch_paths(project_key)
             .into_iter()
+            .chain(workspace.get_configuration_watch_paths(project_key))
             .filter_map(|path| path.parent().map(Utf8Path::to_path_buf))
             .collect();
         self.vcs_watch_folders

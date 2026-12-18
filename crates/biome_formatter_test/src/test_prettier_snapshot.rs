@@ -11,7 +11,7 @@ use biome_parser::AnyParse;
 use biome_rowan::{TextRange, TextSize};
 use biome_service::workspace::{
     FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, OpenProjectResult,
-    UpdateSettingsParams, server,
+    ProjectConfiguration, ScanKind, ScanProjectParams, server,
 };
 use camino::Utf8Path;
 use std::sync::{Arc, OnceLock};
@@ -259,12 +259,15 @@ where
             .configure_formatter(&mut configuration, &self.format_language);
 
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration,
-                workspace_directory: None,
-                extended_configurations: vec![],
-                module_graph_resolution_kind: Default::default(),
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+                inline_configuration: None,
             })
             .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
 

@@ -11,11 +11,12 @@ use crate::utils::{
 use crate::{handlers, requests};
 use biome_console::markup;
 use biome_diagnostics::panic::PanicError;
-use biome_fs::{ConfigName, MemoryFileSystem, OsFileSystem};
+use biome_fs::{BiomePath, MemoryFileSystem, OsFileSystem};
 use biome_resolver::FsWithResolverProxy;
 use biome_service::db::DbState;
 use biome_service::workspace::{
-    CloseProjectParams, GritSearchQuery, RageEntry, RageParams, RageResult, ServiceNotification,
+    CloseProjectParams, GritSearchQuery, NotifyFilesChangedParams, RageEntry, RageParams,
+    RageResult, ServiceNotification,
 };
 use biome_service::{WatcherInstruction, Workspace, WorkspaceServer};
 use crossbeam::channel::{Sender, bounded};
@@ -434,39 +435,53 @@ impl LanguageServer for LSPServer {
 
     #[tracing::instrument(level = "debug", skip_all)]
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
-        let file_paths = params
+        // The watcher of the workspace already sees the files of the projects
+        // that it watches.
+        let paths: Vec<_> = params
             .changes
             .iter()
             .filter_map(|change| Session::filesystem_path(&change.uri))
-            .collect::<Vec<_>>();
-        for file_path in file_paths {
-            let is_watched_file = ConfigName::file_names()
-                .iter()
-                .any(|file_name| file_path.ends_with(file_name))
-                || file_path.ends_with(".editorconfig")
-                || file_path.ends_with("pnpm-workspace.yaml")
-                || file_path.ends_with(".gitignore")
-                || file_path.ends_with(".ignore")
-                || self.session.is_vcs_watch_path(&file_path);
-            if is_watched_file {
-                info!(
-                    path = %file_path,
-                    "Received watched file change notification"
-                );
+            .filter(|path| {
                 self.session
-                    .client
-                    .log_message(
-                        MessageType::INFO,
-                        format!("Received watched file change notification: {}", file_path),
-                    )
-                    .await;
-                self.session.load_extension_settings(None).await;
-                self.session.load_workspace_settings(true).await;
-                self.setup_capabilities().await;
-                self.session.update_all_diagnostics().await;
-                break;
-            }
+                    .project_for_path(path)
+                    .is_none_or(|project_key| !self.session.workspace.watches_project(project_key))
+            })
+            .map(BiomePath::new)
+            .collect();
+        if paths.is_empty() {
+            return;
         }
+        info!(?paths, "Received watched file change notification");
+        self.session
+            .client
+            .log_message(
+                MessageType::INFO,
+                format!(
+                    "Received watched file change notification: {}",
+                    paths
+                        .iter()
+                        .map(BiomePath::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )
+            .await;
+        self.session.load_extension_settings(None).await;
+        // The workspace logs the diagnostics of the configurations it loads
+        // again through the session, see `Session::configuration_reloaded`.
+        if let Err(error) = self
+            .session
+            .workspace()
+            .notify_files_changed(NotifyFilesChangedParams { paths })
+        {
+            error!("Failed to process the changed files: {error}");
+            self.session
+                .client
+                .log_message(MessageType::ERROR, &error)
+                .await;
+        }
+        self.setup_capabilities().await;
+        self.session.update_all_diagnostics().await;
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
@@ -977,7 +992,7 @@ impl ServerFactory {
 
         workspace_method!(builder, file_features);
         workspace_method!(builder, is_path_ignored);
-        workspace_method!(builder, update_settings);
+        workspace_method!(builder, notify_files_changed);
         workspace_method!(builder, open_project);
         workspace_method!(builder, scan_project);
         workspace_method!(builder, close_project);

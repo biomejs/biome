@@ -6,29 +6,30 @@ use anyhow::Result;
 use biome_analyze::RuleCategoriesBuilder;
 use biome_configuration::{Configuration, ConfigurationPathHint};
 use biome_console::markup;
-use biome_deserialize::Merge;
-use biome_diagnostics::{PrintDescription, Severity};
+use biome_diagnostics::{Diagnostic as _, PrintDescription, Resource, Severity};
 use biome_fs::{BiomePath, normalize_path};
 use biome_line_index::WideEncoding;
 use biome_lsp_converters::{PositionEncoding, negotiated_encoding};
 use biome_service::WorkspaceError;
-use biome_service::configuration::{ProjectScanComputer, load_configuration, load_editorconfig};
+use biome_service::configuration::ProjectScanComputer;
 use biome_service::db::DbState;
 use biome_service::diagnostics::ConfigurationOutsideProject;
 use biome_service::file_handlers::astro::AstroFileHandler;
 use biome_service::file_handlers::svelte::SvelteFileHandler;
 use biome_service::file_handlers::vue::VueFileHandler;
 use biome_service::projects::ProjectKey;
-use biome_service::settings::{EditorFeature, ModuleGraphResolutionKind};
+use biome_service::settings::EditorFeature;
 use biome_service::workspace::{
     ClientId, CloseProjectParams, FileContent, FileFeaturesResult, GetFileContentParams,
     OpenFileParams, ServiceNotification,
 };
 use biome_service::workspace::{
+    ConfigurationHook, ProjectConfiguration, RageEntry, RageParams, RageResult,
+};
+use biome_service::workspace::{
     FeaturesBuilder, IgnoreKind, OpenProjectParams, OpenProjectResult, PullDiagnosticsParams,
     RetryingWorkspace, SupportsFeatureParams,
 };
-use biome_service::workspace::{RageEntry, RageParams, RageResult, UpdateSettingsParams};
 use biome_service::workspace::{ScanKind, ScanProjectParams};
 use biome_service::{Workspace, WorkspaceServer};
 use camino::Utf8Path;
@@ -175,6 +176,11 @@ pub(crate) struct Session {
     /// workspace updates its index. It ends with the session.
     diagnostics_refresh: OnceLock<AbortHandle>,
 
+    /// The task that updates a project when the workspace reloads its
+    /// configuration, and the hook that sends it each reload. Both end with
+    /// the session.
+    configuration_refresh: OnceLock<(AbortHandle, ConfigurationHook)>,
+
     /// Lock used to synchronize multiple atomic operations to load the configuration file
     loading_operations:
         TokioRwLock<FxHashMap<Utf8PathBuf, tokio::sync::broadcast::Sender<ConfigurationStatus>>>,
@@ -195,7 +201,7 @@ struct InitializeParams {
     root_uri: Option<Uri>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub(crate) enum ConfigurationStatus {
     /// The configuration file was properly loaded
@@ -301,6 +307,9 @@ impl Drop for Session {
         if let Some(task) = self.diagnostics_refresh.get() {
             task.abort();
         }
+        if let Some((task, _)) = self.configuration_refresh.get() {
+            task.abort();
+        }
     }
 }
 
@@ -333,6 +342,7 @@ impl Session {
             initialized: AtomicBool::new(false),
             service_rx,
             diagnostics_refresh: OnceLock::new(),
+            configuration_refresh: OnceLock::new(),
             loading_operations: Default::default(),
             configuration_status_by_path: Default::default(),
             registered_capabilities: Default::default(),
@@ -448,6 +458,32 @@ impl Session {
         });
         // A session is initialized once, so a second task is redundant.
         if let Err(task) = self.diagnostics_refresh.set(task.abort_handle()) {
+            task.abort();
+        }
+
+        // The workspace loads the configuration of a project again when one
+        // of its files changes. The hook runs on the thread of the change, so
+        // it sends the result to a task, which holds the session weakly.
+        let (reload_tx, mut reload_rx) = tokio::sync::mpsc::unbounded_channel();
+        let hook = self.workspace.on_configuration_change(move |change| {
+            let _ = reload_tx.send((
+                change.project_key,
+                change.applied,
+                change.diagnostics.to_vec(),
+            ));
+        });
+        let session = Arc::downgrade(self);
+        let task = spawn(async move {
+            while let Some((project_key, applied, diagnostics)) = reload_rx.recv().await {
+                let Some(session) = Weak::upgrade(&session) else {
+                    break;
+                };
+                session
+                    .configuration_reloaded(project_key, applied, diagnostics)
+                    .await;
+            }
+        });
+        if let Err((task, _)) = self.configuration_refresh.set((task.abort_handle(), hook)) {
             task.abort();
         }
     }
@@ -672,15 +708,6 @@ impl Session {
             .flatten()
             .map(BiomePath::to_path_buf)
             .collect()
-    }
-
-    pub(crate) fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {
-        let path = self.workspace().fs().biome_path(path);
-        self.vcs_watch_paths
-            .pin()
-            .values()
-            .flatten()
-            .any(|registered_path| registered_path == &path)
     }
 
     /// Stops retaining a removed project after it has been closed.
@@ -1380,6 +1407,9 @@ impl Session {
             force,
             scan_kind,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         }
     }
 
@@ -1540,103 +1570,12 @@ impl Session {
         base_path: ConfigurationPathHint,
         force: bool,
     ) -> ConfigurationStatus {
-        let loaded_configuration =
-            match load_configuration(self.workspace().fs(), base_path.clone()) {
-                Ok(loaded_configuration) => loaded_configuration,
-                Err(err) => {
-                    error!("Couldn't load the configuration file, reason:\n {err}");
-                    self.client.log_message(MessageType::ERROR, &err).await;
-                    return ConfigurationStatus::Error;
-                }
-            };
-        if !loaded_configuration.loaded_location.is_in_project() {
-            let config_path = loaded_configuration
-                .file_path()
-                .map_or_else(|| "<unknown>".to_string(), |p| p.to_string());
-            let working_directory = match &base_path {
-                ConfigurationPathHint::FromLsp(path)
-                | ConfigurationPathHint::FromWorkspace(path) => path.to_string(),
-                ConfigurationPathHint::FromUser(path) => {
-                    let workspace = self.workspace();
-                    let fs = workspace.fs();
-                    if fs.path_is_file(path) {
-                        path.parent()
-                            .map_or("<unknown>".to_string(), |p| p.to_string())
-                    } else {
-                        path.to_string()
-                    }
-                }
-                ConfigurationPathHint::FromUserExternal(_) => self
-                    .base_path()
-                    .map_or("<unknown>".to_string(), |p| p.to_string()),
-                ConfigurationPathHint::None => "<unknown>".to_string(),
-            };
-            let message = PrintDescription(&ConfigurationOutsideProject {
-                config_path,
-                working_directory,
-            })
-            .to_string();
-            self.client.log_message(MessageType::INFO, message).await;
-        }
-
-        if loaded_configuration.has_errors() {
-            error!("Couldn't load the configuration file, reasons:");
-            for diagnostic in loaded_configuration.as_diagnostics_iter() {
-                let message = PrintDescription(diagnostic).to_string();
-                self.client.log_message(MessageType::ERROR, message).await;
-            }
-            return ConfigurationStatus::Error;
-        }
-
-        info!("Configuration loaded successfully from disk.");
-        info!("Update workspace settings.");
-
-        let fs_configuration = loaded_configuration.resolved_configuration();
-        let configuration_path = loaded_configuration
-            .directory_path()
-            .map(Utf8Path::to_path_buf);
-
-        if configuration_path.is_none() && self.requires_configuration() {
-            return ConfigurationStatus::Missing;
-        }
-
-        let workspace = self.workspace();
-        let fs = workspace.fs();
-        let should_use_editorconfig = fs_configuration.use_editorconfig();
-        let mut configuration = if should_use_editorconfig {
-            let (editorconfig, editorconfig_diagnostics) = {
-                let search_path = configuration_path
-                    .clone()
-                    .unwrap_or_else(|| fs.working_directory().unwrap_or_default());
-                match load_editorconfig(fs, search_path, None) {
-                    Ok(result) => result,
-                    Err(error) => {
-                        error!("Failed load the `.editorconfig` file. Reason: {error}");
-                        self.client.log_message(MessageType::ERROR, &error).await;
-                        return ConfigurationStatus::EditorConfigError;
-                    }
-                }
-            };
-            for diagnostic in editorconfig_diagnostics {
-                let message = PrintDescription(&diagnostic).to_string();
-                self.client.log_message(MessageType::ERROR, message).await;
-            }
-            editorconfig.unwrap_or_default()
-        } else {
-            Default::default()
-        };
-
-        configuration.merge_with(fs_configuration);
-
-        let inline_configuration = self.inline_config();
-        if let Some(inline_configuration) = inline_configuration {
-            configuration.merge_with(*inline_configuration);
-        }
-
         // If the configuration from the LSP or the workspace, the directory path is used as
         // the working directory. Otherwise, the base path of the session is used, then the current
         // working directory is used as the last resort.
         debug!("Configuration path provided {:?}", &base_path);
+        let workspace = self.workspace();
+        let fs = workspace.fs();
         let project_path = match &base_path {
             ConfigurationPathHint::FromLsp(path) | ConfigurationPathHint::FromWorkspace(path) => {
                 path.to_path_buf()
@@ -1691,52 +1630,168 @@ impl Session {
             }
         };
 
-        let scan_kind = self.scan_kind_for_configuration(&configuration);
-
-        let result = self.workspace().update_settings(UpdateSettingsParams {
+        // The configuration is applied first without scanning, because the
+        // scan kind depends on it.
+        let result = self.workspace().scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: configuration_path.as_ref().map(|path| fs.biome_path(path)),
-            configuration,
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(base_path.clone())),
+            inline_configuration: Some(
+                self.inline_config()
+                    .map_or_default(|configuration| *configuration),
+            ),
         });
-        if let Ok(update_result) = &result {
-            for diagnostic in &update_result.diagnostics {
-                let message = PrintDescription(diagnostic).to_string();
-                self.client.log_message(MessageType::ERROR, message).await;
+        let result = match result {
+            Ok(result) => result,
+            Err(error) => {
+                error!("Failed to load the configuration: {error}");
+                self.client.log_message(MessageType::ERROR, &error).await;
+                self.vcs_watch_paths.pin().remove(&project_key);
+                return ConfigurationStatus::Error;
             }
-        }
-        if result.is_ok() {
-            let project_vcs_watch_paths = self
-                .workspace
-                .with_client(&self.db_state, ClientId::new(self.key.0))
-                .project_vcs_watch_paths(project_key);
-            let paths = self.vcs_watch_paths.pin();
-            if project_vcs_watch_paths.is_empty() {
-                paths.remove(&project_key);
-            } else {
-                paths.insert(project_key, project_vcs_watch_paths);
-            }
-        } else {
-            self.vcs_watch_paths.pin().remove(&project_key);
+        };
+
+        if !result.loaded_location.is_in_project() {
+            let config_path = result
+                .configuration_path
+                .as_ref()
+                .map_or_else(|| "<unknown>".to_string(), |p| p.to_string());
+            let working_directory = match &base_path {
+                ConfigurationPathHint::FromLsp(path)
+                | ConfigurationPathHint::FromWorkspace(path) => path.to_string(),
+                ConfigurationPathHint::FromUser(path) => {
+                    let workspace = self.workspace();
+                    let fs = workspace.fs();
+                    if fs.path_is_file(path) {
+                        path.parent()
+                            .map_or("<unknown>".to_string(), |p| p.to_string())
+                    } else {
+                        path.to_string()
+                    }
+                }
+                ConfigurationPathHint::FromUserExternal(_) => self
+                    .base_path()
+                    .map_or("<unknown>".to_string(), |p| p.to_string()),
+                ConfigurationPathHint::None => "<unknown>".to_string(),
+            };
+            let message = PrintDescription(&ConfigurationOutsideProject {
+                config_path,
+                working_directory,
+            })
+            .to_string();
+            self.client.log_message(MessageType::INFO, message).await;
         }
 
+        let status = self
+            .log_configuration_diagnostics(result.configuration_applied, &result.diagnostics)
+            .await;
+        if status != ConfigurationStatus::Loaded && status != ConfigurationStatus::PluginError {
+            self.vcs_watch_paths.pin().remove(&project_key);
+            return status;
+        }
+        if result.configuration_path.is_none() && self.requires_configuration() {
+            return ConfigurationStatus::Missing;
+        }
+
+        self.update_watch_paths(project_key);
+        let scan_kind = self.scan_kind_for_configuration(&result.configuration);
         self.insert_and_scan_project(project_key, project_path.into(), scan_kind, force)
             .await;
+        status
+    }
 
-        if let Err(WorkspaceError::PluginErrors(error)) = result {
-            error!("Failed to load plugins: {error:?}");
-            self.client
-                .log_message(MessageType::ERROR, format!("{error:?}"))
-                .await;
-            ConfigurationStatus::PluginError
-        } else if let Err(error) = result {
-            error!("Failed to set workspace settings: {error}");
-            self.client.log_message(MessageType::ERROR, &error).await;
-            ConfigurationStatus::Error
-        } else {
-            ConfigurationStatus::Loaded
+    /// Logs the diagnostics of loading a configuration, and returns the
+    /// status of the configuration that they describe.
+    ///
+    /// When the workspace `applied` the configuration, the status is
+    /// [ConfigurationStatus::Loaded] even if a diagnostic is an error.
+    async fn log_configuration_diagnostics(
+        &self,
+        applied: bool,
+        diagnostics: &[biome_diagnostics::serde::Diagnostic],
+    ) -> ConfigurationStatus {
+        let mut status = ConfigurationStatus::Loaded;
+        for diagnostic in diagnostics {
+            let message = PrintDescription(diagnostic).to_string();
+            if diagnostic.severity() < Severity::Error {
+                self.client.log_message(MessageType::WARNING, message).await;
+                continue;
+            }
+            error!("Couldn't load the configuration: {message}");
+            self.client.log_message(MessageType::ERROR, message).await;
+            let is_editorconfig = matches!(
+                diagnostic.location().resource,
+                Some(Resource::File(path)) if path.ends_with(".editorconfig")
+            );
+            status = if is_editorconfig {
+                ConfigurationStatus::EditorConfigError
+            } else if diagnostic
+                .category()
+                .is_some_and(|category| category.name() == "plugin")
+                && status != ConfigurationStatus::Error
+            {
+                ConfigurationStatus::PluginError
+            } else {
+                ConfigurationStatus::Error
+            };
         }
+        if applied {
+            ConfigurationStatus::Loaded
+        } else {
+            status
+        }
+    }
+
+    /// Records the files outside the workspace folders that the client must
+    /// watch for the project.
+    fn update_watch_paths(&self, project_key: ProjectKey) {
+        let project_watch_paths = self
+            .workspace
+            .with_client(&self.db_state, ClientId::new(self.key.0))
+            .project_watch_paths(project_key);
+        let paths = self.vcs_watch_paths.pin();
+        if project_watch_paths.is_empty() {
+            paths.remove(&project_key);
+        } else {
+            paths.insert(project_key, project_watch_paths);
+        }
+    }
+
+    /// Applies what changed after the workspace loaded the configuration of a
+    /// project again on its own, because one of its files changed.
+    pub(crate) async fn configuration_reloaded(
+        self: &Arc<Self>,
+        project_key: ProjectKey,
+        applied: bool,
+        diagnostics: Vec<biome_diagnostics::serde::Diagnostic>,
+    ) {
+        let status = self
+            .log_configuration_diagnostics(applied, &diagnostics)
+            .await;
+        self.set_configuration_status(project_key, status);
+        if status != ConfigurationStatus::Loaded {
+            return;
+        }
+        self.update_watch_paths(project_key);
+        let project_path = self
+            .projects
+            .pin()
+            .iter()
+            .find(|(_, registered_key)| **registered_key == project_key)
+            .map(|(path, _)| path.clone());
+        let (Some(configuration), Some(project_path)) = (
+            self.workspace.project_configuration(project_key),
+            project_path,
+        ) else {
+            return;
+        };
+        let scan_kind = self.scan_kind_for_configuration(&configuration);
+        self.insert_and_scan_project(project_key, project_path, scan_kind, true)
+            .await;
     }
 
     /// Requests "workspace/configuration" from client and updates Session config.
@@ -2053,7 +2108,9 @@ mod tests {
                 true,
             )
             .await;
-        assert!(status.is_loaded());
+        // A stylesheet outside the project is an error, so the configuration
+        // doesn't apply.
+        assert!(status.is_error());
 
         let request = tokio::time::timeout(Duration::from_secs(1), async {
             loop {

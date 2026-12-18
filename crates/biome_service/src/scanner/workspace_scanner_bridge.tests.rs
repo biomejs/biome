@@ -18,11 +18,10 @@ use camino::{Utf8Path, Utf8PathBuf};
 
 use super::{ScanKind, WorkspaceScannerBridge};
 use crate::scanner::{IndexRequestKind, IndexTrigger};
-use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::workspace::{
     CloseFileParams, FeatureName, FileContent, GetFileContentParams, IgnoreKind, OpenFileParams,
-    PathIsIgnoredParams, ScanProjectParams, UpdateSettingsParams,
+    PathIsIgnoredParams, ProjectConfiguration, ScanProjectParams,
 };
 use crate::{Workspace, WorkspaceError};
 
@@ -183,6 +182,9 @@ fn should_not_index_a_source_file_with_scan_kind_known_files() {
             force: false,
             scan_kind: ScanKind::KnownFiles,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -212,6 +214,9 @@ fn should_index_pnpm_workspace_yaml_as_manifest() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -229,10 +234,14 @@ fn should_not_index_an_ignored_file_inside_vcs_ignore_file() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -240,19 +249,8 @@ fn should_not_index_an_ignored_file_inside_vcs_ignore_file() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -273,10 +271,14 @@ fn nested_ignore_at_project_root_overrides_parent_vcs_root() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/repo/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/repo/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -285,19 +287,8 @@ fn nested_ignore_at_project_root_overrides_parent_vcs_root() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -322,10 +313,14 @@ fn intermediate_ancestor_ignore_applies_to_nested_project() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/repo/packages/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/repo/packages/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -334,19 +329,8 @@ fn intermediate_ancestor_ignore_applies_to_nested_project() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -366,10 +350,14 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -377,9 +365,8 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            }))),
+            inline_configuration: None,
         })
         .expect("can update settings");
 
@@ -391,6 +378,9 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             })
             .expect("can scan the project");
     };
@@ -435,10 +425,14 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/repo/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/repo/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -447,9 +441,8 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            }))),
+            inline_configuration: None,
         })
         .expect("can update settings");
 
@@ -461,6 +454,9 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             })
             .expect("can scan the project");
     };
@@ -499,15 +495,18 @@ fn scanner_ignore_entries_do_not_match_directories_that_contain_the_project() {
         setup_workspace_and_open_project(fs, "/home/.cache/repo/packages/app");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/home/.cache/repo/packages/app")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration::default()),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            }))),
+            inline_configuration: None,
         })
         .expect("can update settings");
 
@@ -541,10 +540,14 @@ fn should_not_index_an_ignored_file_inside_file_includes() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -553,19 +556,8 @@ fn should_not_index_an_ignored_file_inside_file_includes() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -583,10 +575,14 @@ fn should_index_an_ignored_file_if_it_is_a_dependency_of_a_non_ignored_file() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -595,19 +591,8 @@ fn should_index_an_ignored_file_if_it_is_a_dependency_of_a_non_ignored_file() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -631,10 +616,14 @@ fn should_not_index_a_force_ignored_file_even_if_it_is_a_dependency() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -644,19 +633,8 @@ fn should_not_index_a_force_ignored_file_even_if_it_is_a_dependency() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -676,10 +654,14 @@ fn should_not_index_dependency_with_scan_kind_known_files() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::KnownFiles,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -688,19 +670,8 @@ fn should_not_index_dependency_with_scan_kind_known_files() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::KnownFiles,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -718,10 +689,14 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes() {
     let file_path = Utf8Path::new(fs.cli_path()).join(file_path);
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -730,19 +705,8 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -759,10 +723,14 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     includes: Some(vec![
                         NormalizedGlob::from_str("**").unwrap(),
@@ -771,19 +739,8 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -803,10 +760,14 @@ fn should_not_index_inside_an_ignored_folder_inside_vcs_ignore_file() {
     let file_path = Utf8Path::new(fs.cli_path()).join(file_path);
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new(fs.cli_path())),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -814,19 +775,8 @@ fn should_not_index_inside_an_ignored_folder_inside_vcs_ignore_file() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -860,6 +810,9 @@ fn should_index_used_type_definition_of_used_dependency() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .expect("can scan the project");
 

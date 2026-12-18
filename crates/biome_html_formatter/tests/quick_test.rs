@@ -1,9 +1,8 @@
 use biome_configuration::{Configuration, HtmlConfiguration, html::HtmlFormatterConfiguration};
 use biome_fs::{BiomePath, MemoryFileSystem};
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
     ChangeFileParams, FileContent, FormatFileParams, GetFormatterIRParams, OpenFileParams,
-    OpenProjectParams, UpdateSettingsParams, server,
+    OpenProjectParams, ProjectConfiguration, ScanKind, ScanProjectParams, server,
 };
 use std::sync::Arc;
 
@@ -23,9 +22,14 @@ fn quick_test() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key: project.project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     formatter: Some(HtmlFormatterConfiguration {
@@ -35,10 +39,8 @@ fn quick_test() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            workspace_directory: None,
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 

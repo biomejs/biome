@@ -560,7 +560,7 @@ mod tests {
         let (client_read, client_write) = split(client);
         let transport = SocketTransport::open(Runtime::new().unwrap(), client_read, client_write);
         let workspace =
-            WorkspaceClient::new(transport, Box::new(MemoryFileSystem::default())).unwrap();
+            WorkspaceClient::new(transport, Arc::new(MemoryFileSystem::default())).unwrap();
 
         (workspace, move || server_runtime.block_on(server).unwrap())
     }
@@ -602,6 +602,9 @@ mod tests {
             force: false,
             scan_kind: ScanKind::KnownFiles,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         });
 
         assert!(
@@ -658,7 +661,7 @@ mod tests {
         let (client_read, client_write) = split(client);
         let transport = SocketTransport::open(Runtime::new().unwrap(), client_read, client_write);
         let workspace =
-            WorkspaceClient::new(transport, Box::new(MemoryFileSystem::default())).unwrap();
+            WorkspaceClient::new(transport, Arc::new(MemoryFileSystem::default())).unwrap();
 
         let result = workspace.shutdown();
 
