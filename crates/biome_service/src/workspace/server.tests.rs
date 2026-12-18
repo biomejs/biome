@@ -18,7 +18,7 @@ use biome_configuration::{
     vcs::{VcsClientKind, VcsConfiguration},
 };
 use biome_css_syntax::CssLanguage;
-use biome_formatter::{IndentStyle, LineWidth, QuoteStyle};
+use biome_formatter::{IndentStyle, IndentWidth, LineWidth, QuoteStyle};
 use biome_fs::MemoryFileSystem;
 use biome_js_syntax::{JsLanguage, JsSyntaxNode};
 use biome_json_formatter::context::TrailingCommas;
@@ -9632,4 +9632,47 @@ fn removing_a_section_from_a_nested_configuration_restores_its_defaults() {
     scan();
 
     assert_eq!(line_width(), None);
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn fixing_a_broken_editorconfig_above_the_project_reloads_the_project() {
+    let (workspace, project_key, fs) = lsp_workspace(&[("/.editorconfig", "[*\n")]);
+    let inline_configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+        r#"{ "formatter": { "useEditorconfig": true } }"#,
+        JsonParserOptions::default(),
+        "",
+    )
+    .into_deserialized();
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration,
+        })
+        .unwrap();
+    assert!(!result.configuration_applied);
+
+    fs.insert("/.editorconfig".into(), "[*]\nindent_size = 8\n");
+    workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/.editorconfig")],
+        })
+        .unwrap();
+
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.indent_width,
+        Some(IndentWidth::try_from(8).unwrap())
+    );
 }
