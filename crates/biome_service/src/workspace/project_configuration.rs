@@ -202,20 +202,19 @@ fn load_files_from_hint(
         // A configuration file created in the project applies to it.
         None => watch_paths.extend(missing_configuration_paths(project_path)),
     }
-    let extended_configurations = loaded.extended_configurations();
     // Packages change only when they are installed again, and installing
     // them changes many files at once.
     watch_paths.extend(
-        extended_configurations
-            .iter()
-            .map(|(path, _)| path)
+        loaded
+            .extended_configuration_paths()
             .filter(|path| {
                 !path
                     .components()
                     .any(|component| component.as_str() == "node_modules")
             })
-            .cloned(),
+            .map(Utf8Path::to_path_buf),
     );
+    let extended_configurations = loaded.extended_configurations();
     let file_configuration = loaded.resolved_configuration();
     let loaded_location = loaded.loaded_location;
     let mut diagnostics: Vec<_> = loaded

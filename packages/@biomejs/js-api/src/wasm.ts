@@ -10,6 +10,7 @@ interface ScanProjectParams<Configuration> {
 }
 
 interface ScanProjectResult<Diagnostic> {
+	configurationApplied: boolean;
 	diagnostics: Diagnostic[];
 }
 

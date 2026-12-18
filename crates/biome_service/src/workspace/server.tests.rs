@@ -9474,3 +9474,47 @@ fn fix_file_keeps_code_that_astro_template_comments_ignore() {
     assert_eq!(result.actions.len(), 2);
     assert_eq!(result.errors, 0);
 }
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn fixing_an_empty_extended_configuration_reloads_the_project() {
+    let (workspace, project_key, fs) = lsp_workspace(&[
+        ("/project/biome.json", r#"{ "extends": ["./base.json"] }"#),
+        ("/project/base.json", ""),
+    ]);
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(!result.configuration_applied);
+
+    fs.insert(
+        "/project/base.json".into(),
+        r#"{ "formatter": { "lineWidth": 120 } }"#,
+    );
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/base.json")],
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.line_width,
+        Some(LineWidth::try_from(120).unwrap())
+    );
+}
