@@ -27,13 +27,14 @@ declare_lint_rule! {
     ///
     /// ## SCSS limitations
     ///
-    /// Layer membership is determined from the authored ancestors of a style rule. A style rule in a
-    /// mixin body takes its layer from where the mixin is included, so the rule reports the
-    /// `@include` instead: an `@include` outside a cascade layer is reported when the mixin emits a
-    /// style rule outside a cascade layer, directly or through the mixins it includes. A style rule
-    /// in an `@include` content block is layered when the mixin puts every `@content` inside a
-    /// cascade layer. Only mixins defined in the same file before the outermost `@include` are
-    /// resolved. Mixins from other modules, such as `@include theme.button`, aren't checked.
+    /// A mixin's rules can land in a different layer each time it is included, so the rule checks
+    /// each `@include` rather than the `@mixin` itself:
+    ///
+    /// - An `@include` outside a `@layer` is flagged.
+    /// - Rules passed through `@content` are accepted only when the mixin puts `@content` inside a
+    ///   `@layer`.
+    /// - Only mixins defined in the same file are followed. An `@include` from another file, such
+    ///   as `@include theme.button`, is ignored.
     ///
     /// ## Examples
     ///
