@@ -50,8 +50,18 @@ const value = 1;
 ```block
 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × The Biome manifest for config must stay within the package directory and must not contain symbolic links.
+  × Biome exited because the configuration resulted in errors. Please fix them.
   
 
+
+```
+
+# Emitted Messages
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The Biome manifest for config must stay within the package directory and must not contain symbolic links.
+  
 
 ```

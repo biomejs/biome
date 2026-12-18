@@ -10,7 +10,7 @@ use biome_service::{
     TransportError, Watcher, WatcherOptions, WorkspaceError, workspace::WorkspaceClient,
 };
 use camino::Utf8PathBuf;
-use std::{env, fs, process};
+use std::{env, fs, process, sync::Arc};
 use tokio::io;
 use tokio::runtime::Runtime;
 use tracing::{Instrument, debug_span};
@@ -43,7 +43,7 @@ pub(crate) fn stop(session: CliSession) -> Result<(), CliDiagnostic> {
     let rt = Runtime::new()?;
 
     if let Some(transport) = open_transport(rt)? {
-        let client = WorkspaceClient::new(transport, Box::new(OsFileSystem::default()))?;
+        let client = WorkspaceClient::new(transport, Arc::new(OsFileSystem::default()))?;
         match client.shutdown() {
             // The `ChannelClosed` error is expected since the server can
             // shutdown before sending a response

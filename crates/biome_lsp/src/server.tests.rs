@@ -1490,6 +1490,9 @@ async fn untitled_document_survives_workspace_folder_remove_and_readd() -> Resul
         force: true,
         scan_kind: ScanKind::KnownFiles,
         verbose: false,
+        load_configuration_only: false,
+        configuration: None,
+        inline_configuration: None,
     })?;
 
     server.shutdown().await?;
@@ -6116,6 +6119,9 @@ export function bar() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?
@@ -6313,28 +6319,6 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
         .await?
         .expect("open_project returned an error");
 
-    // These tests don't load `biome.json`, so the settings are sent directly.
-    let _: biome_service::workspace::UpdateSettingsResult = server
-        .request(
-            "biome/update_settings",
-            "update_settings",
-            biome_service::workspace::UpdateSettingsParams {
-                project_key,
-                configuration: Configuration {
-                    tailwind: Some(biome_configuration::TailwindConfiguration {
-                        stylesheet: Some("./app.css".into()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                },
-                workspace_directory: Some(fs.working_directory.clone().into()),
-                extended_configurations: Vec::new(),
-                module_graph_resolution_kind: Default::default(),
-            },
-        )
-        .await?
-        .expect("update_settings returned an error");
-
     let result: ScanProjectResult = server
         .request(
             "biome/scan_project",
@@ -6345,6 +6329,19 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                // These tests don't load `biome.json`, so the configuration is
+                // sent directly.
+                configuration: Some(biome_service::workspace::ProjectConfiguration::Inline(
+                    Box::new(Configuration {
+                        tailwind: Some(biome_configuration::TailwindConfiguration {
+                            stylesheet: Some("./app.css".into()),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+                )),
+                inline_configuration: None,
             },
         )
         .await?
@@ -6547,6 +6544,9 @@ export function bar() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?
@@ -6733,6 +6733,9 @@ async fn should_open_and_update_nested_files() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await
@@ -7005,6 +7008,9 @@ async fn scan_project_describes_nested_root_configuration() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?

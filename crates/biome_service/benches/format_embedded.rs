@@ -3,10 +3,9 @@ use biome_formatter::rowan::Printed;
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_service::{
     Workspace,
-    settings::ModuleGraphResolutionKind,
     workspace::{
-        FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, ProjectKey,
-        UpdateSettingsParams, server,
+        FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, ProjectConfiguration,
+        ProjectKey, ScanKind, ScanProjectParams, server,
     },
 };
 use divan::{Bencher, black_box};
@@ -182,9 +181,14 @@ fn setup_workspace(path: &str, source: &str) -> (Box<dyn Workspace>, ProjectKey)
         .project_key;
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
@@ -192,10 +196,8 @@ fn setup_workspace(path: &str, source: &str) -> (Box<dyn Workspace>, ProjectKey)
                 #[cfg(feature = "html_embeds")]
                 html: Some(svelte_html_configuration()),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
-            extended_configurations: Vec::new(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .expect("settings should be updated");
 

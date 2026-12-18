@@ -20,10 +20,9 @@ use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_rowan::{TextRange, TextSize};
 use biome_service::WorkspaceError;
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
-    FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, ProjectKey,
-    PullDiagnosticsParams, UpdateSettingsParams, Workspace, server,
+    FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, ProjectConfiguration,
+    ProjectKey, PullDiagnosticsParams, ScanKind, ScanProjectParams, Workspace, server,
 };
 use std::io;
 use std::path::Path;
@@ -120,9 +119,14 @@ impl SvelteWorkspace {
             .project_key;
 
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     html: Some(HtmlConfiguration {
                         experimental_full_support_enabled: Some(true.into()),
                         formatter: Some(HtmlFormatterConfiguration {
@@ -132,10 +136,8 @@ impl SvelteWorkspace {
                         ..Default::default()
                     }),
                     ..Default::default()
-                },
-                workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
-                extended_configurations: Vec::new(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                }))),
+                inline_configuration: None,
             })
             .expect("the settings should apply");
 

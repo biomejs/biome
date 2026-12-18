@@ -17,20 +17,22 @@ describe("React Compiler in WebAssembly", () => {
 			path: "/",
 			openUninitialized: true,
 		}).projectKey;
-		workspace.updateSettings({
-			projectKey,
-			configuration: {
-				linter: {
-					enabled: true,
-					rules: { recommended: false, nursery: { useReactCompiler: "error" } },
-				},
-			},
-		});
 		workspace.scanProject({
 			projectKey,
 			scanKind: "project",
 			force: true,
 			watch: false,
+			configuration: {
+				inline: {
+					linter: {
+						enabled: true,
+						rules: {
+							recommended: false,
+							nursery: { useReactCompiler: "error" },
+						},
+					},
+				},
+			},
 		});
 	});
 

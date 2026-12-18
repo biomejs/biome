@@ -22,14 +22,13 @@ use crate::{
     scanner::ScanKind,
     scanner::test_utils::{MockWorkspaceWatcherBridge, StopSender},
     scanner::workspace_bridges::{ScannerWatcherBridge, WorkspaceScannerBridge},
-    settings::ModuleGraphResolutionKind,
     test_utils::{
         setup_workspace_and_open_project,
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver,
     },
     workspace::{
-        FeatureName, IgnoreKind, OpenProjectParams, PathIsIgnoredParams, ScanProjectParams,
-        UpdateSettingsParams,
+        FeatureName, IgnoreKind, OpenProjectParams, PathIsIgnoredParams, ProjectConfiguration,
+        ScanProjectParams,
     },
 };
 
@@ -213,10 +212,14 @@ fn nested_ignore_file_events_refresh_matchers() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -224,18 +227,8 @@ fn nested_ignore_file_events_refresh_matchers() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -339,23 +332,19 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
         })
         .unwrap()
         .project_key;
-    for (project_key, path) in [(first_key, "/repo/a"), (second_key, "/repo/b")] {
-        workspace
-            .update_settings(UpdateSettingsParams {
-                project_key,
-                workspace_directory: Some(BiomePath::new(path)),
-                configuration: git_configuration(Some("..")),
-                extended_configurations: Default::default(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            })
-            .expect("can update settings");
+    for project_key in [first_key, second_key] {
         workspace
             .scan_project(ScanProjectParams {
                 project_key,
                 watch: false,
                 force: false,
-                scan_kind: ScanKind::Project,
+                scan_kind: ScanKind::TypeAware,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(git_configuration(
+                    Some(".."),
+                )))),
+                inline_configuration: None,
             })
             .expect("can scan the project");
     }
@@ -404,6 +393,9 @@ fn ignore_file_events_do_not_rescan_projects_without_vcs_ignores() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .expect("can scan the project");
     assert!(workspace.is_indexed(&file_path));
@@ -434,10 +426,14 @@ fn root_ignore_file_events_refresh_matcher() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -445,18 +441,8 @@ fn root_ignore_file_events_refresh_matcher() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -519,10 +505,14 @@ fn root_ignore_file_events_preserve_coexisting_ignore_files() {
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -530,18 +520,8 @@ fn root_ignore_file_events_preserve_coexisting_ignore_files() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
 
@@ -601,10 +581,14 @@ fn git_info_exclude_events_refresh_root_matcher() {
     let (workspace, project_key, watcher_rx) =
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: true,
+            force: false,
+            scan_kind: ScanKind::TypeAware,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 vcs: Some(VcsConfiguration {
                     use_ignore_file: Some(true.into()),
                     enabled: Some(true.into()),
@@ -612,18 +596,8 @@ fn git_info_exclude_events_refresh_root_matcher() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .expect("can update settings");
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: true,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .expect("can scan the project");
     assert!(watcher_rx.try_iter().any(|instruction| {

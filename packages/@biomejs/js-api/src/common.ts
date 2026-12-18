@@ -8,7 +8,7 @@ import type {
 	SearchLanguage,
 	Workspace,
 } from "./wasm";
-import { tryCatchWrapper } from "./wasm";
+import { tryCatchWrapper, WasmError } from "./wasm";
 
 export type { PatternId, SearchLanguage };
 
@@ -243,6 +243,14 @@ export interface PrintDiagnosticsOptions {
  */
 const initialized = new WeakSet();
 
+/**
+ * The fields of a diagnostic that `applyConfiguration` reads.
+ */
+interface DiagnosticSummary {
+	description?: string;
+	severity?: string;
+}
+
 export class BiomeCommon<Configuration, Diagnostic> {
 	private readonly workspace: Workspace<Configuration, Diagnostic>;
 
@@ -268,7 +276,8 @@ export class BiomeCommon<Configuration, Diagnostic> {
 	/**
 	 * Allows to apply a custom configuration.
 	 *
-	 * It fails when the configuration is incorrect.
+	 * It fails when the configuration is incorrect, and the project then
+	 * keeps its previous configuration.
 	 *
 	 * @param projectKey The identifier of the project
 	 * @param configuration
@@ -277,13 +286,26 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		projectKey: ProjectKey,
 		configuration: Configuration,
 	): void {
-		tryCatchWrapper(() => {
-			this.workspace.updateSettings({
+		const { diagnostics } = tryCatchWrapper(() =>
+			this.workspace.scanProject({
 				projectKey,
-				configuration,
-				workspaceDirectory: "./",
-			});
-		});
+				configuration: { inline: configuration },
+				scanKind: "noScanner",
+				watch: false,
+				force: false,
+			}),
+		);
+		const errors = diagnostics
+			.map((diagnostic) => diagnostic as DiagnosticSummary)
+			.filter(
+				(diagnostic) =>
+					diagnostic.severity === "error" || diagnostic.severity === "fatal",
+			);
+		if (errors.length > 0) {
+			throw new WasmError(
+				errors.map((diagnostic) => diagnostic.description ?? "").join("\n"),
+			);
+		}
 	}
 
 	/**

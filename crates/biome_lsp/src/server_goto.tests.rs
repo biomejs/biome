@@ -157,6 +157,9 @@ async fn goto_definition_cross_file(
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?

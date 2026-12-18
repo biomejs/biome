@@ -65,7 +65,7 @@ fn run_workspace(console: &mut EnvConsole, command: BiomeCommand) -> Result<(), 
     let workspace = if command.should_use_server() {
         let runtime = Runtime::new()?;
         match open_transport(runtime)? {
-            Some(transport) => workspace::client(transport, Box::new(fs))?,
+            Some(transport) => workspace::client(transport, Arc::new(fs))?,
             None => return Err(CliDiagnostic::server_not_running()),
         }
     } else {

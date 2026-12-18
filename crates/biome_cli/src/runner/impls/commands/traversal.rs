@@ -6,10 +6,8 @@ use crate::runner::impls::finalizers::default::DefaultFinalizer;
 use crate::{CliDiagnostic, TraversalSummary};
 use biome_configuration::Configuration;
 use biome_console::Console;
-use biome_deserialize::Merge;
 use biome_diagnostics::Error;
 use biome_fs::FileSystem;
-use biome_service::configuration::load_editorconfig;
 use biome_service::workspace::{EvaluatedPath, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
@@ -58,6 +56,11 @@ pub trait LoadEditorConfig: TraversalCommand {
         )
     }
 }
+/// A trait that returns a [TraverseResult] from a traversal command.
+pub(crate) struct TraversalCommandImpl<C, P>(pub C)
+where
+    P: ProcessFile,
+    C: TraversalCommand<ProcessFile = P>;
 
 pub(crate) struct TraversalCommandImpl<C>(pub C);
 
@@ -95,14 +98,12 @@ pub(crate) trait TraversalCommand {
         workspace: &dyn Workspace,
     ) -> Result<Box<dyn Execution>, CliDiagnostic>;
 
-    /// Alias of [CommandRunner::merge_configuration]
-    fn merge_configuration(
+    /// Alias of [CommandRunner::configuration_overrides]
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         loaded_directory: Option<Utf8PathBuf>,
         loaded_file: Option<Utf8PathBuf>,
-        fs: &dyn FileSystem,
-        console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError>;
 
     /// Alias of [CommanderRunner::get_files_to_process]
@@ -144,20 +145,16 @@ impl<C: TraversalCommand> CommandRunner for TraversalCommandImpl<C> {
         DefaultCollector::new(fs.working_directory().as_deref())
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         loaded_directory: Option<Utf8PathBuf>,
         loaded_file: Option<Utf8PathBuf>,
-        fs: &dyn FileSystem,
-        console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        self.deref_mut().merge_configuration(
+        self.deref_mut().configuration_overrides(
             loaded_configuration,
             loaded_directory,
             loaded_file,
-            fs,
-            console,
         )
     }
 

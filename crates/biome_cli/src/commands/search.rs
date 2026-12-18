@@ -6,7 +6,6 @@ use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
 use biome_configuration::vcs::VcsConfiguration;
 use biome_configuration::{Configuration, FilesConfiguration};
 use biome_console::{Console, MarkupBuf};
-use biome_deserialize::Merge;
 use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
 use biome_service::workspace::{
@@ -112,22 +111,17 @@ impl TraversalCommand for SearchCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        mut loaded_configuration: Configuration,
+        _loaded_configuration: &Configuration,
         _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-        _fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        loaded_configuration
-            .files
-            .merge_with(self.files_configuration.clone());
-        loaded_configuration
-            .vcs
-            .merge_with(self.vcs_configuration.clone());
-
-        Ok(loaded_configuration)
+        Ok(Configuration {
+            files: self.files_configuration.clone(),
+            vcs: self.vcs_configuration.clone(),
+            ..Default::default()
+        })
     }
 
     fn get_files_to_process(
