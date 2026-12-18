@@ -16,7 +16,10 @@ use biome_js_syntax::{
     JsSyntaxNode, JsSyntaxToken, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
     WalkEvent, binding_ext::AnyJsBindingDeclaration,
 };
-use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxKindSet, SyntaxTriviaPiece};
+use biome_rowan::{
+    AstNode, AstSeparatedList, BatchMutationExt, Direction, SyntaxKindSet, SyntaxTriviaPiece,
+    TriviaPieceKind,
+};
 use biome_rule_options::use_math_min_max::UseMathMinMaxOptions;
 
 declare_lint_rule! {
@@ -74,14 +77,7 @@ impl Rule for UseMathMinMax {
         let model = ctx.model();
         let comparison = extract_comparison(conditional)?;
 
-        if has_unsupported_operand(model, &comparison.left)
-            || has_unsupported_operand(model, &comparison.right)
-            || has_unsupported_identifier_operand(model, &comparison.left).unwrap_or(false)
-            || has_unsupported_identifier_operand(model, &comparison.right).unwrap_or(false)
-            || has_non_numeric_reduce_parameter(&comparison.left, model).unwrap_or(false)
-            || has_non_numeric_reduce_parameter(&comparison.right, model).unwrap_or(false)
-            || has_shadowed_math(model, conditional)
-        {
+        if !is_supported_comparison(model, conditional, &comparison) {
             return None;
         }
 
@@ -141,14 +137,8 @@ impl Rule for UseMathMinMax {
         }
 
         let conditional = ctx.query();
+        let model = ctx.model();
         let comparison = extract_comparison(conditional)?;
-        let test = conditional.test().ok()?.omit_parentheses();
-        let binary = test.as_js_binary_expression()?;
-        let consequent = conditional.consequent().ok()?;
-        let alternate = conditional.alternate().ok()?;
-        let operator_token = binary.operator_token().ok()?;
-        let question_mark_token = conditional.question_mark_token().ok()?;
-        let colon_token = conditional.colon_token().ok()?;
 
         let callee = AnyJsExpression::JsStaticMemberExpression(make::js_static_member_expression(
             make::js_identifier_expression(make::js_reference_identifier(make::ident("Math")))
@@ -158,39 +148,12 @@ impl Rule for UseMathMinMax {
         ));
 
         let args = {
-            let left_arg = build_argument_expression(
+            let flattened_args = build_flattened_conditional_arguments(
                 conditional,
-                &comparison.left,
-                matching_branch_expression(&comparison.left, &consequent, &alternate)?,
-                None,
-                matching_branch_separator_token(
-                    &comparison.left,
-                    &consequent,
-                    &alternate,
-                    &question_mark_token,
-                    &colon_token,
-                )?,
-            )?;
-            let right_arg = build_argument_expression(
-                conditional,
-                &comparison.right,
-                matching_branch_expression(&comparison.right, &consequent, &alternate)?,
-                Some(&operator_token),
-                matching_branch_separator_token(
-                    &comparison.right,
-                    &consequent,
-                    &alternate,
-                    &question_mark_token,
-                    &colon_token,
-                )?,
-            )?;
-
-            let mut flattened_args =
-                flatten_same_method_call_arguments(left_arg, state.preferred_method);
-            flattened_args.extend(flatten_same_method_call_arguments(
-                right_arg,
+                &comparison,
                 state.preferred_method,
-            ));
+                model,
+            )?;
             let separators = (1..flattened_args.len())
                 .map(|_| make::token_decorated_with_space(T![,]))
                 .collect::<Vec<_>>();
@@ -231,6 +194,68 @@ pub struct UseMathMinMaxState {
     can_fix: bool,
 }
 
+fn is_supported_comparison(
+    model: &SemanticModel,
+    conditional: &JsConditionalExpression,
+    comparison: &ComparisonOperands,
+) -> bool {
+    !(has_unsupported_operand(model, &comparison.left)
+        || has_unsupported_operand(model, &comparison.right)
+        || has_unsupported_identifier_operand(model, &comparison.left).unwrap_or(false)
+        || has_unsupported_identifier_operand(model, &comparison.right).unwrap_or(false)
+        || has_non_numeric_reduce_parameter(&comparison.left, model).unwrap_or(false)
+        || has_non_numeric_reduce_parameter(&comparison.right, model).unwrap_or(false)
+        || has_shadowed_math(model, conditional))
+}
+
+fn build_flattened_conditional_arguments(
+    conditional: &JsConditionalExpression,
+    comparison: &ComparisonOperands,
+    preferred_method: PreferredMathMethod,
+    model: &SemanticModel,
+) -> Option<Vec<AnyJsCallArgument>> {
+    let test = conditional.test().ok()?.omit_parentheses();
+    let binary = test.as_js_binary_expression()?;
+    let consequent = conditional.consequent().ok()?;
+    let alternate = conditional.alternate().ok()?;
+    let operator_token = binary.operator_token().ok()?;
+    let question_mark_token = conditional.question_mark_token().ok()?;
+    let colon_token = conditional.colon_token().ok()?;
+
+    let mut flattened_args = flatten_conditional_operand(
+        conditional,
+        &comparison.left,
+        matching_branch_expression(&comparison.left, &consequent, &alternate)?,
+        None,
+        matching_branch_separator_token(
+            &comparison.left,
+            &consequent,
+            &alternate,
+            &question_mark_token,
+            &colon_token,
+        )?,
+        preferred_method,
+        model,
+    )?;
+    flattened_args.extend(flatten_conditional_operand(
+        conditional,
+        &comparison.right,
+        matching_branch_expression(&comparison.right, &consequent, &alternate)?,
+        Some(&operator_token),
+        matching_branch_separator_token(
+            &comparison.right,
+            &consequent,
+            &alternate,
+            &question_mark_token,
+            &colon_token,
+        )?,
+        preferred_method,
+        model,
+    )?);
+
+    Some(flattened_args)
+}
+
 fn has_shadowed_math(model: &SemanticModel, conditional: &JsConditionalExpression) -> bool {
     model.scope(conditional.syntax()).ancestors().any(|scope| {
         scope
@@ -257,16 +282,43 @@ fn matching_branch_expression<'a>(
     }
 }
 
-/// Builds a call argument from the operand used in the condition and the matching branch
-/// expression, carrying over comment trivia from both occurrences.
-fn build_argument_expression(
+fn attach_outer_comments(
+    mut args: Vec<AnyJsCallArgument>,
+    leading_comments: Vec<SyntaxTriviaPiece<JsLanguage>>,
+    trailing_comments: Vec<SyntaxTriviaPiece<JsLanguage>>,
+) -> Option<Vec<AnyJsCallArgument>> {
+    if !leading_comments.is_empty() {
+        let first = args.first_mut()?;
+        *first = AnyJsCallArgument::AnyJsExpression(
+            first
+                .as_any_js_expression()?
+                .clone()
+                .prepend_trivia_pieces(leading_comments)?,
+        );
+    }
+    if !trailing_comments.is_empty() {
+        let last = args.last_mut()?;
+        *last = AnyJsCallArgument::AnyJsExpression(
+            last.as_any_js_expression()?
+                .clone()
+                .append_trivia_pieces(trailing_comments)?,
+        );
+    }
+    Some(args)
+}
+
+/// Builds call arguments for a ternary operand and its matching branch expression, recursively
+/// flattening same-method `Math.min`/`Math.max` calls and matching nested ternaries while carrying
+/// over comment trivia from both occurrences.
+fn flatten_conditional_operand(
     conditional: &JsConditionalExpression,
     condition_expression: &AnyJsExpression,
     branch_expression: &AnyJsExpression,
     condition_separator: Option<&JsSyntaxToken>,
     branch_separator: Option<&JsSyntaxToken>,
-) -> Option<AnyJsExpression> {
-    let argument = clean_argument(condition_expression)?;
+    preferred_method: PreferredMathMethod,
+    model: &SemanticModel,
+) -> Option<Vec<AnyJsCallArgument>> {
     let leading_comments = separator_comment_pieces(condition_separator)
         .into_iter()
         .chain(comment_pieces(
@@ -291,17 +343,14 @@ fn build_argument_expression(
             ))
             .collect::<Vec<_>>();
 
-    let argument = if leading_comments.is_empty() {
-        argument
-    } else {
-        argument.prepend_trivia_pieces(leading_comments)?
+    let args = match try_flatten_live_expression(condition_expression, preferred_method, model) {
+        Some(flattened) => flattened,
+        None => vec![AnyJsCallArgument::AnyJsExpression(clean_argument(
+            condition_expression,
+        )?)],
     };
 
-    if trailing_comments.is_empty() {
-        Some(argument)
-    } else {
-        argument.append_trivia_pieces(trailing_comments)
-    }
+    attach_outer_comments(args, leading_comments, trailing_comments)
 }
 
 fn matching_branch_separator_token<'a>(
@@ -330,6 +379,35 @@ enum CommentPosition {
     Trailing,
 }
 
+fn collect_comments_with_line_breaks(
+    pieces: impl Iterator<Item = SyntaxTriviaPiece<JsLanguage>>,
+) -> Vec<SyntaxTriviaPiece<JsLanguage>> {
+    let mut result = Vec::new();
+    let mut iter = pieces.peekable();
+    while let Some(piece) = iter.next() {
+        if piece.is_comments() {
+            let needs_newline = piece.text().starts_with("//");
+            result.push(piece);
+            if needs_newline {
+                if let Some(next) = iter.peek()
+                    && next.is_newline()
+                    && let Some(newline) = iter.next()
+                {
+                    result.push(newline);
+                } else if let Some(newline) = make::token(T![;])
+                    .with_trailing_trivia([(TriviaPieceKind::Newline, "\n")])
+                    .trailing_trivia()
+                    .pieces()
+                    .next()
+                {
+                    result.push(newline);
+                }
+            }
+        }
+    }
+    result
+}
+
 fn comment_pieces(
     conditional: &JsConditionalExpression,
     expression: &AnyJsExpression,
@@ -355,24 +433,26 @@ fn comment_pieces(
         return Vec::new();
     }
 
-    token
-        .into_iter()
-        .flat_map(|token| match position {
-            CommentPosition::Leading => token.leading_trivia().pieces().collect::<Vec<_>>(),
-            CommentPosition::Trailing => token.trailing_trivia().pieces().collect::<Vec<_>>(),
-        })
-        .filter(|piece| piece.is_comments())
-        .collect()
+    let Some(token) = token else {
+        return Vec::new();
+    };
+    match position {
+        CommentPosition::Leading => {
+            collect_comments_with_line_breaks(token.leading_trivia().pieces())
+        }
+        CommentPosition::Trailing => {
+            collect_comments_with_line_breaks(token.trailing_trivia().pieces())
+        }
+    }
 }
 
 fn separator_comment_pieces(
     token: Option<&JsSyntaxToken>,
 ) -> Vec<SyntaxTriviaPiece<biome_js_syntax::JsLanguage>> {
-    token
-        .into_iter()
-        .flat_map(|token| token.trailing_trivia().pieces().collect::<Vec<_>>())
-        .filter(|piece| piece.is_comments())
-        .collect()
+    let Some(token) = token else {
+        return Vec::new();
+    };
+    collect_comments_with_line_breaks(token.trailing_trivia().pieces())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -556,26 +636,33 @@ fn math_min_max_call_method(call: &JsCallExpression) -> Option<PreferredMathMeth
     }
 }
 
-/// Flattens arguments when `expression` is a non-optional `Math.min`/`Math.max` call matching
-/// `preferred_method` (without spreads or inner wrapper comments), so nested min/max ternaries
-/// simplify to a single `Math.min(a, b, c)` / `Math.max(a, b, c)` call.
-fn flatten_same_method_call_arguments(
-    expression: AnyJsExpression,
-    preferred_method: PreferredMathMethod,
-) -> Vec<AnyJsCallArgument> {
-    if let Some(flattened) = try_flatten_same_method_call(&expression, preferred_method) {
-        return flattened;
-    }
-    vec![AnyJsCallArgument::AnyJsExpression(expression)]
-}
-
-fn try_flatten_same_method_call(
+/// Recursively flattens `expression` (from the live semantic tree) when it is a non-optional
+/// `Math.min`/`Math.max` call or a nested ternary matching `preferred_method` (without spreads or
+/// inner wrapper comments).
+fn flatten_live_expression(
     expression: &AnyJsExpression,
     preferred_method: PreferredMathMethod,
+    model: &SemanticModel,
 ) -> Option<Vec<AnyJsCallArgument>> {
-    let mut current = expression.clone();
-    let mut is_outermost = true;
-    while let AnyJsExpression::JsParenthesizedExpression(paren) = current {
+    let leading_comments =
+        collect_comments_with_line_breaks(expression.syntax().first_leading_trivia()?.pieces());
+    let trailing_comments =
+        collect_comments_with_line_breaks(expression.syntax().last_trailing_trivia()?.pieces());
+    let args = match try_flatten_live_expression(expression, preferred_method, model) {
+        Some(flattened) => flattened,
+        None => vec![AnyJsCallArgument::AnyJsExpression(clean_argument(
+            expression,
+        )?)],
+    };
+    attach_outer_comments(args, leading_comments, trailing_comments)
+}
+
+fn unwrap_parentheses_without_inner_comments(
+    mut expression: AnyJsExpression,
+    allow_outer_wrapper_comments: bool,
+) -> Option<AnyJsExpression> {
+    let mut is_outermost = allow_outer_wrapper_comments;
+    while let AnyJsExpression::JsParenthesizedExpression(paren) = expression {
         let l_paren = paren.l_paren_token().ok()?;
         let r_paren = paren.r_paren_token().ok()?;
         if l_paren.has_trailing_comments()
@@ -585,72 +672,79 @@ fn try_flatten_same_method_call(
         {
             return None;
         }
-        current = paren.expression().ok()?;
+        expression = paren.expression().ok()?;
         is_outermost = false;
     }
+    Some(expression)
+}
 
-    let call = current.as_js_call_expression()?;
-    if math_min_max_call_method(call) != Some(preferred_method) {
-        return None;
-    }
-    let callee = call.callee().ok()?;
-    let call_arguments = call.arguments().ok()?;
-    let l_paren = call_arguments.l_paren_token().ok()?;
-    let r_paren = call_arguments.r_paren_token().ok()?;
-
-    // Avoid discarding comments attached to the inner call wrapper or its argument separators.
-    if callee.syntax().has_comments_descendants()
-        || l_paren.has_leading_comments()
-        || l_paren.has_trailing_comments()
-        || r_paren.has_leading_comments()
-        || r_paren.has_trailing_comments()
-        || call_arguments.args().separators().any(|separator| {
-            separator
-                .is_ok_and(|token| token.has_leading_comments() || token.has_trailing_comments())
+fn callee_has_inner_comments(callee: &AnyJsExpression, outer_expression: &AnyJsExpression) -> bool {
+    let outer_first_token = outer_expression.syntax().first_token();
+    callee
+        .syntax()
+        .descendants_tokens(Direction::Next)
+        .any(|token| {
+            token.has_trailing_comments()
+                || (token.has_leading_comments() && outer_first_token.as_ref() != Some(&token))
         })
-    {
-        return None;
-    }
+}
 
-    let mut args = Vec::new();
-    for arg in call_arguments.args().iter() {
-        let AnyJsCallArgument::AnyJsExpression(arg_expr) = arg.ok()? else {
-            return None;
-        };
-        args.push(arg_expr);
-    }
-    if args.is_empty() {
-        return None;
-    }
+fn try_flatten_live_expression(
+    expression: &AnyJsExpression,
+    preferred_method: PreferredMathMethod,
+    model: &SemanticModel,
+) -> Option<Vec<AnyJsCallArgument>> {
+    let current = unwrap_parentheses_without_inner_comments(expression.clone(), true)?;
 
-    // Preserve any leading/trailing comments carried on the outer argument expression.
-    let leading_comments: Vec<_> = expression
-        .syntax()
-        .first_leading_trivia()?
-        .pieces()
-        .filter(|piece| piece.is_comments())
-        .collect();
-    let trailing_comments: Vec<_> = expression
-        .syntax()
-        .last_trailing_trivia()?
-        .pieces()
-        .filter(|piece| piece.is_comments())
-        .collect();
+    match &current {
+        AnyJsExpression::JsCallExpression(call) => {
+            if math_min_max_call_method(call) != Some(preferred_method) {
+                return None;
+            }
+            let callee = call.callee().ok()?;
+            let call_arguments = call.arguments().ok()?;
+            let l_paren = call_arguments.l_paren_token().ok()?;
+            let r_paren = call_arguments.r_paren_token().ok()?;
 
-    if !leading_comments.is_empty() {
-        let first = args.first_mut()?;
-        *first = first.clone().prepend_trivia_pieces(leading_comments)?;
-    }
-    if !trailing_comments.is_empty() {
-        let last = args.last_mut()?;
-        *last = last.clone().append_trivia_pieces(trailing_comments)?;
-    }
+            // Avoid discarding comments attached to the inner call wrapper or its argument separators.
+            if callee_has_inner_comments(&callee, expression)
+                || l_paren.has_leading_comments()
+                || l_paren.has_trailing_comments()
+                || r_paren.has_leading_comments()
+                || r_paren.has_trailing_comments()
+                || call_arguments.args().separators().any(|separator| {
+                    separator.is_ok_and(|token| {
+                        token.has_leading_comments() || token.has_trailing_comments()
+                    })
+                })
+            {
+                return None;
+            }
 
-    Some(
-        args.into_iter()
-            .map(AnyJsCallArgument::AnyJsExpression)
-            .collect(),
-    )
+            let mut direct_args = Vec::new();
+            for arg in call_arguments.args().iter() {
+                let AnyJsCallArgument::AnyJsExpression(arg_expr) = arg.ok()? else {
+                    return None;
+                };
+                direct_args.extend(flatten_live_expression(&arg_expr, preferred_method, model)?);
+            }
+            (!direct_args.is_empty()).then_some(direct_args)
+        }
+        AnyJsExpression::JsConditionalExpression(inner_cond) => {
+            unwrap_parentheses_without_inner_comments(inner_cond.test().ok()?, false)?;
+            let comparison = extract_comparison(inner_cond)?;
+            if classify_method(&comparison, inner_cond) != Some(preferred_method)
+                || !is_supported_comparison(model, inner_cond, &comparison)
+                || operand_repeatability(&comparison.left)? != OperandRepeatability::Idempotent
+                || operand_repeatability(&comparison.right)? != OperandRepeatability::Idempotent
+            {
+                return None;
+            }
+
+            build_flattened_conditional_arguments(inner_cond, &comparison, preferred_method, model)
+        }
+        _ => None,
+    }
 }
 
 /// Removes trivia from an operand before inserting it into `Math.min()`/`Math.max()`.
@@ -1061,4 +1155,68 @@ fn is_named_constructor(new_expression: &JsNewExpression, name: &str) -> bool {
         .and_then(|identifier| identifier.name().ok())
         .and_then(|name_token| name_token.value_token().ok())
         .is_some_and(|token| token.text_trimmed() == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{JsAnalyzerServices, analyze};
+    use biome_analyze::{ActionFilter, AnalysisFilter, AnalyzerOptions, ControlFlow, RuleFilter};
+    use biome_js_parser::{JsParserOptions, parse};
+    use biome_languages::JsFileSource;
+
+    fn apply_repeated_fixes(source: &str) -> (String, usize) {
+        let mut current = source.to_string();
+        let filter = RuleFilter::Rule("complexity", "useMathMinMax");
+        let options = AnalyzerOptions::default();
+        let mut passes = 0;
+
+        loop {
+            let parsed = parse(
+                &current,
+                JsFileSource::js_module(),
+                JsParserOptions::default(),
+            );
+            let mut next_code = None;
+
+            analyze(
+                &parsed.tree(),
+                AnalysisFilter {
+                    enabled_rules: Some(std::slice::from_ref(&filter)),
+                    ..AnalysisFilter::default()
+                },
+                &options,
+                &[],
+                JsAnalyzerServices::default(),
+                |signal| {
+                    if let Some(action) = signal.actions(ActionFilter::all()).next() {
+                        next_code = Some(action.mutation.commit().to_string());
+                        return ControlFlow::Break(());
+                    }
+                    ControlFlow::Continue(())
+                },
+            );
+
+            match next_code {
+                Some(updated) if updated != current && passes < 10 => {
+                    current = updated;
+                    passes += 1;
+                }
+                _ => return (current, passes),
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_fix_passes_flatten_matching_and_keep_mixed_nested() {
+        let (matching, matching_passes) = apply_repeated_fixes(
+            "(udprun < fbprun ? udprun : fbprun) < rlprun ? (udprun < fbprun ? udprun : fbprun) : rlprun;",
+        );
+        assert_eq!(matching_passes, 1);
+        assert_eq!(matching, "Math.min(udprun , fbprun , rlprun);");
+
+        let (mixed, mixed_passes) =
+            apply_repeated_fixes("(a > b ? a : b) < c ? (a > b ? a : b) : c;");
+        assert_eq!(mixed_passes, 2);
+        assert_eq!(mixed, "Math.min((Math.max(a , b)) , c);");
+    }
 }

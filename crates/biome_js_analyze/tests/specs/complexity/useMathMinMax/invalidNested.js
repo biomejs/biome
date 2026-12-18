@@ -7,6 +7,9 @@
 		: fbprun
 	: rlprun;
 
+// Mixed nested min/max ternaries keep the inner ternary unflattened.
+(a > b ? a : b) < c ? (a > b ? a : b) : c;
+
 Math.min(a, b) < c ? Math.min(a, b) : c;
 Math.max(a, b) > c ? Math.max(a, b) : c;
 
@@ -21,3 +24,9 @@ Math.min(a, b) < Math.min(c, d) ? Math.min(a, b) : Math.min(c, d);
 Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
 (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
 (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+
+// Line comments after ? and : preserve their terminating newline in the generated call.
+Math.min(a, b) < c ? // keep
+	Math.min(a, b) : c;
+Math.max(a, b) < c ? c : // keep
+	Math.max(a, b);
