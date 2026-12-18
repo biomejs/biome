@@ -1,0 +1,18 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: valid.vue
+---
+# Input
+```vue
+<!-- should not generate diagnostics -->
+<template>
+    <Form />
+    <form :method="method" />
+    <form :method="'patch'" />
+    <form v-bind:method="'put'" />
+    <form :method="false" />
+    <form v-bind="attrs" />
+    <form method="bad" :[name]="value" />
+</template>
+
+```

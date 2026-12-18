@@ -4422,6 +4422,11 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require an explicit, valid method attribute on every \<form> element.
+	 * See https://biomejs.dev/linter/rules/use-form-method
+	 */
+	useFormMethod?: UseFormMethodConfiguration;
+	/**
 	 * Require a name for GitHub Actions workflows.
 	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-name
 	 */
@@ -7515,6 +7520,8 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseFormMethodConfiguration =
+	RulePlainConfiguration | RuleWithUseFormMethodOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowNameOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
@@ -11121,6 +11128,10 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseFormMethodOptions {
+	level: RulePlainConfiguration;
+	options?: UseFormMethodOptions;
+}
 export interface RuleWithUseGithubActionsWorkflowNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowNameOptions;
@@ -14541,6 +14552,7 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseFormMethodOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
@@ -16737,6 +16749,7 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
+	| "lint/nursery/useFormMethod"
 	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"

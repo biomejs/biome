@@ -1,0 +1,6 @@
+<!-- should not generate diagnostics -->
+<form method={requestMethod}></form>
+<form method={ "post" }></form>
+<form method=`${requestMethod}`></form>
+<form method=`post`></form>
+<form method={'get' === mode ? 'get' : 'post'}></form>
