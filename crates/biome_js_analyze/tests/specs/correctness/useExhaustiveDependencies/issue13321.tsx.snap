@@ -1,0 +1,163 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue13321.tsx
+---
+# Input
+```tsx
+import { useEffect } from "react";
+
+const outer = 1;
+
+export function PropComponent({ slug }: { slug: string }) {
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [slug]);
+
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [outer]);
+
+	return null;
+}
+
+export const ArrowComponent = (props: { id: string }) => {
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [props]);
+
+	return null;
+};
+
+export function useCustomEffect(value: string) {
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [value]);
+}
+
+```
+
+# Diagnostics
+```
+issue13321.tsx:6:2 lint/correctness/useExhaustiveDependencies  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This hook specifies more dependencies than necessary: slug.
+  
+    5 │ export function PropComponent({ slug }: { slug: string }) {
+  > 6 │ 	useEffect(() => {
+      │ 	^^^^^^^^^
+    7 │ 		window.scrollTo(0, 0);
+    8 │ 	}, [slug]);
+  
+  i This dependency can be removed from the list.
+  
+     6 │ 	useEffect(() => {
+     7 │ 		window.scrollTo(0, 0);
+   > 8 │ 	}, [slug]);
+       │ 	    ^^^^
+     9 │ 
+    10 │ 	useEffect(() => {
+  
+  i React relies on hook dependencies to determine when to re-compute Effects.
+    Specifying more dependencies than required can lead to unnecessary re-rendering
+    and degraded performance.
+  
+  i Unsafe fix: Remove the extra dependencies from the list.
+  
+    8 │ → },·[slug]);
+      │       ----   
+
+```
+
+```
+issue13321.tsx:10:2 lint/correctness/useExhaustiveDependencies  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This hook specifies more dependencies than necessary: outer.
+  
+     8 │ 	}, [slug]);
+     9 │ 
+  > 10 │ 	useEffect(() => {
+       │ 	^^^^^^^^^
+    11 │ 		window.scrollTo(0, 0);
+    12 │ 	}, [outer]);
+  
+  i Outer scope values aren't valid dependencies because mutating them doesn't re-render the component.
+  
+    10 │ 	useEffect(() => {
+    11 │ 		window.scrollTo(0, 0);
+  > 12 │ 	}, [outer]);
+       │ 	    ^^^^^
+    13 │ 
+    14 │ 	return null;
+  
+  i React relies on hook dependencies to determine when to re-compute Effects.
+    Specifying more dependencies than required can lead to unnecessary re-rendering
+    and degraded performance.
+  
+  i Unsafe fix: Remove the extra dependencies from the list.
+  
+    12 │ → },·[outer]);
+       │       -----   
+
+```
+
+```
+issue13321.tsx:18:2 lint/correctness/useExhaustiveDependencies  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This hook specifies more dependencies than necessary: props.
+  
+    17 │ export const ArrowComponent = (props: { id: string }) => {
+  > 18 │ 	useEffect(() => {
+       │ 	^^^^^^^^^
+    19 │ 		window.scrollTo(0, 0);
+    20 │ 	}, [props]);
+  
+  i This dependency can be removed from the list.
+  
+    18 │ 	useEffect(() => {
+    19 │ 		window.scrollTo(0, 0);
+  > 20 │ 	}, [props]);
+       │ 	    ^^^^^
+    21 │ 
+    22 │ 	return null;
+  
+  i React relies on hook dependencies to determine when to re-compute Effects.
+    Specifying more dependencies than required can lead to unnecessary re-rendering
+    and degraded performance.
+  
+  i Unsafe fix: Remove the extra dependencies from the list.
+  
+    20 │ → },·[props]);
+       │       -----   
+
+```
+
+```
+issue13321.tsx:26:2 lint/correctness/useExhaustiveDependencies  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This hook specifies more dependencies than necessary: value.
+  
+    25 │ export function useCustomEffect(value: string) {
+  > 26 │ 	useEffect(() => {
+       │ 	^^^^^^^^^
+    27 │ 		window.scrollTo(0, 0);
+    28 │ 	}, [value]);
+  
+  i This dependency can be removed from the list.
+  
+    26 │ 	useEffect(() => {
+    27 │ 		window.scrollTo(0, 0);
+  > 28 │ 	}, [value]);
+       │ 	    ^^^^^
+    29 │ }
+    30 │ 
+  
+  i React relies on hook dependencies to determine when to re-compute Effects.
+    Specifying more dependencies than required can lead to unnecessary re-rendering
+    and degraded performance.
+  
+  i Unsafe fix: Remove the extra dependencies from the list.
+  
+    28 │ → },·[value]);
+       │       -----   
+
+```

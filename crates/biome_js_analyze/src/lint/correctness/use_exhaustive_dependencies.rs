@@ -1529,12 +1529,10 @@ fn is_out_of_function_scope(
     let identifier_name = identifier.as_js_identifier_expression()?.name().ok()?;
 
     let declaration = model.binding(&identifier_name)?.tree().declaration()?;
+    let declaration_scope = model.scope(declaration.syntax());
+    let function_scope = model.scope(function);
 
-    Some(
-        model
-            .scope(declaration.syntax())
-            .is_ancestor_of(&model.scope(function)),
-    )
+    Some(declaration_scope != function_scope && declaration_scope.is_ancestor_of(&function_scope))
 }
 
 /// Checks if a dependency gets a new identity every render. If so, it returns
