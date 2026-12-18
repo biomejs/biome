@@ -1,0 +1,159 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: ignorePrimitivesSpecific.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+declare const s: string | null;
+declare const n: number | null;
+declare const b: boolean | null;
+declare const big: bigint | null;
+
+// Ignored kinds: not reported
+const r1 = s || 'x';
+const r2 = n || 0;
+
+// Other kinds
+const r3 = b || false;
+const r4 = big || 0n;
+
+// String literal union: not reported
+declare const litStr: 'a' | 'b' | null;
+const r5 = litStr || 'c';
+
+// Every non-nullish variant ignored: not reported
+declare const sn: string | number | null;
+const r6 = sn || 'x';
+
+// Only some variants ignored
+declare const sb: string | boolean | null;
+const r7 = sb || 'x';
+
+// Ternary on an ignored kind: not reported
+const r8 = s != null ? s : 'x';
+
+// Ternary on another kind
+const r9 = b != null ? b : false;
+
+```
+
+# Diagnostics
+```
+ignorePrimitivesSpecific.ts:13:14 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    12 │ // Other kinds
+  > 13 │ const r3 = b || false;
+       │              ^^
+    14 │ const r4 = big || 0n;
+    15 │ 
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignorePrimitivesSpecific.ts:14:16 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    12 │ // Other kinds
+    13 │ const r3 = b || false;
+  > 14 │ const r4 = big || 0n;
+       │                ^^
+    15 │ 
+    16 │ // String literal union: not reported
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignorePrimitivesSpecific.ts:26:15 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    24 │ // Only some variants ignored
+    25 │ declare const sb: string | boolean | null;
+  > 26 │ const r7 = sb || 'x';
+       │               ^^
+    27 │ 
+    28 │ // Ternary on an ignored kind: not reported
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignorePrimitivesSpecific.ts:29:12 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ?? over a ternary expression checking for nullish.
+  
+    28 │ // Ternary on an ignored kind: not reported
+  > 29 │ const r8 = s != null ? s : 'x';
+       │            ^^^^^^^^^
+    30 │ 
+    31 │ // Ternary on another kind
+  
+  i A ternary expression that checks for null or undefined does what ?? does, but ?? is shorter and easier to read.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the ternary with ??.
+  
+    27 27 │   
+    28 28 │   // Ternary on an ignored kind: not reported
+    29    │ - const·r8·=·s·!=·null·?·s·:·'x';
+       29 │ + const·r8·=·s·??·'x';
+    30 30 │   
+    31 31 │   // Ternary on another kind
+  
+
+```
+
+```
+ignorePrimitivesSpecific.ts:32:12 lint/nursery/useNullishCoalescing  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Prefer ?? over a ternary expression checking for nullish.
+  
+    31 │ // Ternary on another kind
+  > 32 │ const r9 = b != null ? b : false;
+       │            ^^^^^^^^^
+    33 │ 
+  
+  i A ternary expression that checks for null or undefined does what ?? does, but ?? is shorter and easier to read.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Replace the ternary with ??.
+  
+    30 30 │   
+    31 31 │   // Ternary on another kind
+    32    │ - const·r9·=·b·!=·null·?·b·:·false;
+       32 │ + const·r9·=·b·??·false;
+    33 33 │   
+  
+
+```

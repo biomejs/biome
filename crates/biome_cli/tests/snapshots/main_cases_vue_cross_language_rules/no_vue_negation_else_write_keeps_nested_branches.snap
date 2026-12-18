@@ -1,0 +1,109 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --write --only=noVueNegationElse file.vue
+```
+
+## `biome.json`
+
+```json
+{
+  "html": {
+    "linter": { "enabled": true },
+    "experimentalFullSupportEnabled": true
+  }
+}
+```
+
+## `file.vue`
+
+```vue
+<template>
+  <section v-if="outer" class="outer-else">
+    <span v-if="!nested" class="nested-if">Nested if</span>
+    <p v-else class="nested-else">Nested else</p>
+  </section>
+  <div v-else class="outer-if">
+    <span v-if="!inner" class="inner-if">Inner if</span>
+    <p v-else class="inner-else">Inner else</p>
+  </div>
+  <div v-if="a === b">Equal</div>
+  <div v-else>Not equal</div>
+</template>
+
+```
+
+# Emitted Messages
+
+```block
+file.vue:3:17 lint/nursery/noVueNegationElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This condition is negated, but a v-else branch follows it.
+  
+    1 │ <template>
+    2 │   <section v-if="outer" class="outer-else">
+  > 3 │     <span v-if="!nested" class="nested-if">Nested if</span>
+      │                 ^^^^^^^
+    4 │     <p v-else class="nested-else">Nested else</p>
+    5 │   </section>
+  
+  i The reader has to reverse the condition twice to know when the v-else content shows.
+  
+  i Remove the negation and swap the content of the two branches.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the negation and swap the branches.
+  
+     1  1 │   <template>
+     2  2 │     <section v-if="outer" class="outer-else">
+     3    │ - ····<span·v-if="!nested"·class="nested-if">Nested·if</span>
+     4    │ - ····<p·v-else·class="nested-else">Nested·else</p>
+        3 │ + ····<p·v-if="nested"·class="nested-else">Nested·else</p>
+        4 │ + ····<span·v-else·class="nested-if">Nested·if</span>
+     5  5 │     </section>
+     6  6 │     <div v-else class="outer-if">
+  
+
+```
+
+```block
+file.vue:7:17 lint/nursery/noVueNegationElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This condition is negated, but a v-else branch follows it.
+  
+    5 │   </section>
+    6 │   <div v-else class="outer-if">
+  > 7 │     <span v-if="!inner" class="inner-if">Inner if</span>
+      │                 ^^^^^^
+    8 │     <p v-else class="inner-else">Inner else</p>
+    9 │   </div>
+  
+  i The reader has to reverse the condition twice to know when the v-else content shows.
+  
+  i Remove the negation and swap the content of the two branches.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Remove the negation and swap the branches.
+  
+     5  5 │     </section>
+     6  6 │     <div v-else class="outer-if">
+     7    │ - ····<span·v-if="!inner"·class="inner-if">Inner·if</span>
+     8    │ - ····<p·v-else·class="inner-else">Inner·else</p>
+        7 │ + ····<p·v-if="inner"·class="inner-else">Inner·else</p>
+        8 │ + ····<span·v-else·class="inner-if">Inner·if</span>
+     9  9 │     </div>
+    10 10 │     <div v-if="a === b">Equal</div>
+  
+
+```
+
+```block
+Checked 1 file in <TIME>. Fixed 1 file.
+Found 2 infos.
+```

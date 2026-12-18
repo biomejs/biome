@@ -15,6 +15,9 @@ domains.json:4:7 deserialize ━━━━━━━━━━━━━━━━━
   
   i Accepted values:
   
+  - astro
+  - biomePlugin
+  - convex
   - drizzle
   - react
   - reactNative
@@ -22,12 +25,15 @@ domains.json:4:7 deserialize ━━━━━━━━━━━━━━━━━
   - solid
   - next
   - qwik
+  - svelte
   - vue
   - project
   - tailwind
+  - tanstackQuery
   - turborepo
   - playwright
   - types
+  - github
   
 
 

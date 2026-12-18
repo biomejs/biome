@@ -1,0 +1,141 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<style>
+	/* minifiers drop the whitespace after `of`, since the following token ends the identifier */
+	li:nth-child(2n of.important) {
+		background: red;
+	}
+	li:nth-child(even of#first) {
+		background: red;
+	}
+	li:nth-last-child(-n+3 of[data-active]) {
+		background: red;
+	}
+	li:nth-child(2n of*) {
+		background: red;
+	}
+	li:nth-child(2n of:not(.excluded)) {
+		background: red;
+	}
+	li:nth-child(2n of.a, .b) {
+		background: red;
+	}
+	ul {
+		& li:nth-child(2n of&.important) {
+			background: red;
+		}
+	}
+</style>
+
+<li>Foo</li>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@1..6 "style" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@6..7 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@7..503 "\n\t/* minifiers drop the whitespace after `of`, since the following token ends the identifier */\n\tli:nth-child(2n of.important) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(even of#first) {\n\t\tbackground: red;\n\t}\n\tli:nth-last-child(-n+3 of[data-active]) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of*) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of:not(.excluded)) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of.a, .b) {\n\t\tbackground: red;\n\t}\n\tul {\n\t\t& li:nth-child(2n of&.important) {\n\t\t\tbackground: red;\n\t\t}\n\t}\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@503..504 "<" [] [],
+                slash_token: SLASH@504..505 "/" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@505..510 "style" [] [],
+                },
+                r_angle_token: R_ANGLE@510..511 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@511..514 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: LI_KW@514..516 "li" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@516..517 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlContent {
+                    value_token: HTML_LITERAL@517..520 "Foo" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@520..521 "<" [] [],
+                slash_token: SLASH@521..522 "/" [] [],
+                name: HtmlTagName {
+                    value_token: LI_KW@522..524 "li" [] [],
+                },
+                r_angle_token: R_ANGLE@524..525 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@525..526 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..526
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..525
+    0: HTML_ELEMENT@0..511
+      0: HTML_OPENING_ELEMENT@0..7
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..6
+          0: STYLE_KW@1..6 "style" [] []
+        2: HTML_ATTRIBUTE_LIST@6..6
+        3: R_ANGLE@6..7 ">" [] []
+      1: HTML_ELEMENT_LIST@7..503
+        0: HTML_EMBEDDED_CONTENT@7..503
+          0: HTML_LITERAL@7..503 "\n\t/* minifiers drop the whitespace after `of`, since the following token ends the identifier */\n\tli:nth-child(2n of.important) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(even of#first) {\n\t\tbackground: red;\n\t}\n\tli:nth-last-child(-n+3 of[data-active]) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of*) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of:not(.excluded)) {\n\t\tbackground: red;\n\t}\n\tli:nth-child(2n of.a, .b) {\n\t\tbackground: red;\n\t}\n\tul {\n\t\t& li:nth-child(2n of&.important) {\n\t\t\tbackground: red;\n\t\t}\n\t}\n" [] []
+      2: HTML_CLOSING_ELEMENT@503..511
+        0: L_ANGLE@503..504 "<" [] []
+        1: SLASH@504..505 "/" [] []
+        2: HTML_TAG_NAME@505..510
+          0: STYLE_KW@505..510 "style" [] []
+        3: R_ANGLE@510..511 ">" [] []
+    1: HTML_ELEMENT@511..525
+      0: HTML_OPENING_ELEMENT@511..517
+        0: L_ANGLE@511..514 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@514..516
+          0: LI_KW@514..516 "li" [] []
+        2: HTML_ATTRIBUTE_LIST@516..516
+        3: R_ANGLE@516..517 ">" [] []
+      1: HTML_ELEMENT_LIST@517..520
+        0: HTML_CONTENT@517..520
+          0: HTML_LITERAL@517..520 "Foo" [] []
+      2: HTML_CLOSING_ELEMENT@520..525
+        0: L_ANGLE@520..521 "<" [] []
+        1: SLASH@521..522 "/" [] []
+        2: HTML_TAG_NAME@522..524
+          0: LI_KW@522..524 "li" [] []
+        3: R_ANGLE@524..525 ">" [] []
+  3: EOF@525..526 "" [Newline("\n")] []
+
+```

@@ -158,6 +158,17 @@ pub(crate) fn expected_named_import_specifier(p: &JsParser, range: TextRange) ->
     expected_node("identifier", range, p)
 }
 
+pub(crate) fn expected_import_call(
+    p: &JsParser,
+    range: TextRange,
+    phase: TextRange,
+) -> ParseDiagnostic {
+    p.err_builder(
+        format!("Expected `(` after `import.{}`", p.text(phase)),
+        range,
+    )
+}
+
 pub(crate) fn duplicate_assertion_keys_error(
     p: &JsParser,
     key: &str,
@@ -196,6 +207,31 @@ pub(crate) fn template_expression_trailing_code(p: &JsParser, range: TextRange) 
         range,
     )
     .with_hint("Remove the extra code or split into multiple template expressions.")
+}
+
+/// Code after the binding of a Svelte each or await block that the block
+/// syntax doesn't allow there.
+pub(crate) fn svelte_block_binding_trailing_code(
+    p: &JsParser,
+    range: TextRange,
+) -> ParseDiagnostic {
+    p.err_builder("Unexpected code after the binding of this block", range)
+        .with_hint("Remove the extra code.")
+}
+
+/// A statement other than `import` or `export` in an MDX ESM block.
+pub(crate) fn mdx_esm_unexpected_statement(p: &JsParser, range: TextRange) -> ParseDiagnostic {
+    p.err_builder(
+        "Unexpected statement in an MDX ESM block, only `import` and `export` statements are allowed.",
+        range,
+    )
+    .with_hint("To compute a value, export it, as in `export const value = compute()`.")
+}
+
+/// Code after the single JSX tag of an MDX tag snippet.
+pub(crate) fn mdx_tag_trailing_code(p: &JsParser, range: TextRange) -> ParseDiagnostic {
+    p.err_builder("Expected the JSX tag to end here.", range)
+        .with_hint("A tag in MDX is a single opening, closing, or self-closing tag.")
 }
 
 pub(crate) fn expected_unary_expression(p: &JsParser, range: TextRange) -> ParseDiagnostic {

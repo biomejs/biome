@@ -15,16 +15,36 @@ env:
   RUSTUP_WINDOWS_PATH_ADD_BIN: 1
 
 jobs:
+  # NOTE: disabled until we fix the deployment of crates
+  #  publishable-crates:
+  #    name: Verify publishable crates
+  #    runs-on: depot-ubuntu-24.04-arm-16
+  #    steps:
+  #      - name: Checkout repository
+  #        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #      - name: Install Node.js
+  #        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+  #        with:
+  #          node-version: 24.21.0
+  #      - name: Install toolchain
+  #        uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
+  #        with:
+  #          cache-base: main
+  #        env:
+  #          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #      - name: Verify publishable crates
+  #        run: node --experimental-strip-types scripts/update-crates-versions.ts verify
+
   format:
     name: Format Rust Files
     runs-on: depot-ubuntu-24.04-arm
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Support longpaths
         run: git config core.longpaths true
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
         with:
@@ -35,11 +55,9 @@ jobs:
       - name: Run rustfmt
         run: |
           cargo fmt --all --verbose -- --check
-      - uses: tombi-toml/setup-tombi@04531a538f559c50feccb0da6f79a41d4048ad93 # v1.0.9
+      - uses: tombi-toml/setup-tombi@8db5783a902890d78c51007afcc16036e02c9f76 # v1.11.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          version: '0.7.32'
       - name: Format TOML files
         run: tombi format --check
 
@@ -48,7 +66,7 @@ jobs:
     runs-on: depot-ubuntu-24.04-arm-16
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
         with:
@@ -57,39 +75,40 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run cargo check
-        run: cargo check --workspace --all-targets --release
+        run: cargo check --workspace --all-targets --all-features --release
       - name: Run clippy
         run: cargo lint
-
-  check-dependencies:
-    name: Check Dependencies
-    runs-on: depot-ubuntu-24.04-arm
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Install toolchain
-        uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
-        with:
-          channel: nightly
-          bins: cargo-udeps
-          cache: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Run udeps
-        run: cargo +nightly udeps --all-targets
+  #  NOTE: enable once it becomes stable again
+  #  check-dependencies:
+  #    name: Check Dependencies
+  #    runs-on: depot-ubuntu-24.04-arm
+  #    steps:
+  #      - name: Checkout repository
+  #        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+  #      - name: Install toolchain
+  #        uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
+  #        with:
+  #          channel: nightly
+  #          bins: cargo-udeps
+  #          cache: false
+  #        env:
+  #          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #      - name: Run udeps
+  #        run: cargo +nightly udeps --all-targets --all-features
 
   deny:
     name: Cargo Deny
     runs-on: depot-ubuntu-24.04-arm
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@055f5df8c3f65ea01cd41e9dc855becd88953486 # v2.75.18
-        with:
-          tool: cargo-deny
-      - run: cargo deny check bans
-      - run: cargo deny check advisories
+      - parallel:
+          - name: Install cargo-deny
+            uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+            with:
+              tool: cargo-deny
+          - name: Checkout repository
+            uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Audit crates.io dependencies
+        run: cargo deny check bans advisories
 
   test:
     name: Test
@@ -99,18 +118,44 @@ jobs:
         include:
           - os: depot-windows-2022-16
           - os: depot-ubuntu-24.04-arm-16
-          - os: depot-macos-14
+          - os: depot-macos-latest
+    steps:
+      - name: Enable Git long paths
+        if: matrix.os == 'depot-windows-2022-16'
+        run: git config --system core.longpaths true
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain
+        uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
+        with:
+          bins: cargo-nextest
+          cache-base: main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run tests on ${{ matrix.os }}
+        if: matrix.os == 'depot-windows-2022-16'
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_INCREMENTAL: '0'
+        run: cargo nextest run --workspace --no-fail-fast
+      - name: Run tests on ${{ matrix.os }}
+        if: matrix.os != 'depot-windows-2022-16'
+        run: cargo nextest run --workspace --no-fail-fast
+
+  doc-test:
+    name: Doc tests
+    runs-on: depot-ubuntu-24.04-arm
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
         with:
           cache-base: main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Run tests on ${{ matrix.os }}
-        run: cargo test --workspace --features=js_plugin
+      - name: Run doc tests
+        run: cargo test --workspace --doc --no-fail-fast
 
   coverage:
     name: Test262 Coverage
@@ -118,14 +163,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ depot-windows-2022-16, depot-ubuntu-24.04-arm-16 ]
+        os: [depot-windows-2022-16, depot-ubuntu-24.04-arm-16]
     steps:
       # ref: https://github.com/orgs/community/discussions/26952
       - name: Support longpaths
         if: matrix.os == 'depot-windows-2022-16'
         run: git config --system core.longpaths true
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
       - name: Install toolchain

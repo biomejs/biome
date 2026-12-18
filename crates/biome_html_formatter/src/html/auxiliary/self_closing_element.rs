@@ -1,11 +1,33 @@
+use crate::utils::markdown::starts_markdown_block;
 use crate::{
-    html::lists::attribute_list::FormatHtmlAttributeListOptions, prelude::*,
+    html::lists::attribute_list::FormatHtmlAttributeListOptions,
+    prelude::*,
     utils::metadata::should_lowercase_html_tag,
+    verbatim::{format_html_leading_comments, format_html_trailing_comments},
 };
-use biome_formatter::write;
+use biome_formatter::{FormatRuleWithOptions, write};
 use biome_html_syntax::{HtmlSelfClosingElement, HtmlSelfClosingElementFields};
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FormatHtmlSelfClosingElement;
+pub(crate) struct FormatHtmlSelfClosingElement {
+    /// Whether comments adjacent to this element are formatted by the containing child list.
+    comments_as_children: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FormatHtmlSelfClosingElementOptions {
+    /// Whether comments adjacent to this element are formatted by the containing child list.
+    pub comments_as_children: bool,
+}
+
+impl FormatRuleWithOptions<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
+    type Options = FormatHtmlSelfClosingElementOptions;
+
+    fn with_options(mut self, options: Self::Options) -> Self {
+        self.comments_as_children = options.comments_as_children;
+        self
+    }
+}
+
 impl FormatNodeRule<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
     fn fmt_fields(&self, node: &HtmlSelfClosingElement, f: &mut HtmlFormatter) -> FormatResult<()> {
         let HtmlSelfClosingElementFields {
@@ -21,6 +43,7 @@ impl FormatNodeRule<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
         let is_canonical_html_element = name
             .as_html_tag_name()
             .is_some_and(|name| should_lowercase_html_tag(f, name));
+        let is_single_line = starts_markdown_block(node.syntax(), f);
 
         write!(f, [l_angle_token.format(), name.format()])?;
 
@@ -33,6 +56,7 @@ impl FormatNodeRule<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
                     .with_options(FormatHtmlAttributeListOptions {
                         is_canonical_html_element,
                         tag_name: Some(name.clone()),
+                        is_single_line,
                     })
                     .fmt(f)?;
 
@@ -49,6 +73,10 @@ impl FormatNodeRule<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
 
                     if will_have_slash {
                         write!(f, [hard_space()])?;
+                    }
+                } else if is_single_line {
+                    if self_close_void_elements.is_always() {
+                        write!(f, [space()])?;
                     }
                 } else if attributes.len() >= 1 {
                     if self_close_void_elements.is_always() {
@@ -92,5 +120,31 @@ impl FormatNodeRule<HtmlSelfClosingElement> for FormatHtmlSelfClosingElement {
         )?;
 
         Ok(())
+    }
+
+    fn fmt_leading_comments(
+        &self,
+        _node: &HtmlSelfClosingElement,
+        _f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        if self.comments_as_children {
+            // handled by element list formatter
+            return Ok(());
+        }
+
+        format_html_leading_comments(_node.syntax()).fmt(_f)
+    }
+
+    fn fmt_trailing_comments(
+        &self,
+        _node: &HtmlSelfClosingElement,
+        _f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        if self.comments_as_children {
+            // handled by element list formatter
+            return Ok(());
+        }
+
+        format_html_trailing_comments(_node.syntax()).fmt(_f)
     }
 }

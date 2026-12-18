@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::{env, fs, io};
 
-const WAI_ARIA: &str = "../../packages/aria-data/wai-aria-1-3.json";
-const GRAPHICS_ARIA: &str = "../../packages/aria-data/graphics-aria-1-0.json";
-const DPUB_ARIA: &str = "../../packages/aria-data/dpub-aria-1-1.json";
+const WAI_ARIA: &str = "aria-data/wai-aria-1-3.json";
+const GRAPHICS_ARIA: &str = "aria-data/graphics-aria-1-0.json";
+const DPUB_ARIA: &str = "aria-data/dpub-aria-1-1.json";
 
 const ISO_COUNTRIES: &[&str] = &[
     "AF", "AL", "DZ", "AS", "AD", "AO", "AI", "AQ", "AG", "AR", "AM", "AW", "AU", "AT", "AZ", "BS",
@@ -291,7 +291,7 @@ fn main() -> io::Result<()> {
     };
 
     // We print the code even if it cannot be parsed,
-    // this allows to debug the code by directly looking at it.
+    // this allows you to debug the code by directly looking at it.
     let out_dir = env::var("OUT_DIR").unwrap();
     fs::write(PathBuf::from(out_dir).join("roles_and_attributes.rs"), ast)?;
 

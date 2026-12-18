@@ -1,0 +1,15 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: scss-tailwind-fallback-group.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@utility example-* {
+  font: --value(integer) {
+    family: serif;
+  }
+  font: sans-serif;
+}
+
+```

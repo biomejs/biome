@@ -1,31 +1,48 @@
 #![deny(clippy::use_self)]
 
 #[macro_use]
-mod file_source;
 mod generated;
+mod css_escape;
+mod dimension_ext;
 mod import_ext;
+pub mod keywords;
+mod number_ext;
+mod property_ext;
+pub mod property_syntax;
 mod scss_ext;
 pub mod selector_ext;
 pub mod stmt_ext;
 mod string_ext;
 mod syntax_node;
+mod value_ext;
+mod whitespace_ext;
 
 pub use self::generated::*;
 pub use biome_rowan::{
     SyntaxNodeText, TextLen, TextRange, TextSize, TokenAtOffset, TriviaPieceKind, WalkEvent,
 };
-pub use file_source::{CssFileLanguage, CssFileSource, CssVariant, EmbeddingKind};
+pub use css_escape::decode_css_identifier;
+pub use number_ext::{CssNumberScanOptions, scan_css_number};
+pub use property_ext::{CssGridTemplateProperty, css_grid_template_property};
 pub use scss_ext::{
-    ScssMapContext, ScssMapOuterParenthesizedValuePayloadKind, ScssMapPositionKind, ScssMapRole,
-    is_in_scss_include_arguments, is_in_scss_map_key, is_scss_map_key, is_scss_map_value,
+    ScssMapContext, ScssMapPositionKind, ScssMapRole, is_in_scss_control_condition_sequence,
+    is_in_scss_include_arguments, is_in_scss_map_key, is_in_scss_parenthesized_expression,
+    is_scss_comparison_operator, is_scss_expression_ending_with_interpolation,
+    is_scss_expression_starting_with_interpolation, is_scss_map_key,
+    is_scss_map_outer_parenthesized_value, is_scss_map_outer_parenthesized_value_list,
+    is_scss_map_outer_parenthesized_value_map, is_scss_map_value, is_scss_parenthesized_expression,
     scss_include_keyword_argument_owner, scss_keyword_argument_from_css_expression,
-    scss_keyword_argument_from_expression, scss_keyword_argument_from_syntax, scss_map_context,
+    scss_keyword_argument_from_expression, scss_keyword_argument_from_syntax,
     single_expression_item, unwrap_single_expression_item,
 };
 pub use syntax_node::*;
+pub use whitespace_ext::{
+    is_css_horizontal_whitespace_byte, is_css_newline_byte, is_css_whitespace_byte,
+};
 
 use crate::CssSyntaxKind::*;
 use biome_rowan::{AstNode, RawSyntaxKind, SyntaxKind, TokenText};
+use biome_unicode_table::html_quote_reference;
 
 impl From<u16> for CssSyntaxKind {
     fn from(d: u16) -> Self {
@@ -91,6 +108,7 @@ impl biome_rowan::SyntaxKind for CssSyntaxKind {
         matches!(
             self,
             CSS_BOGUS
+                | CSS_BOGUS_DECLARATION
                 | CSS_BOGUS_RULE
                 | CSS_BOGUS_SELECTOR
                 | CSS_BOGUS_SUB_SELECTOR
@@ -181,6 +199,10 @@ impl biome_rowan::SyntaxKind for CssSyntaxKind {
         )
     }
 
+    fn is_allowed_before_suppressions(&self) -> bool {
+        *self == Self::UNICODE_BOM
+    }
+
     fn to_string(&self) -> Option<&'static str> {
         Self::to_string(self)
     }
@@ -205,12 +227,27 @@ impl TryFrom<CssSyntaxKind> for TriviaPieceKind {
 }
 
 /// Text of `token`, excluding all trivia and removing quotes if `token` is a string literal.
+///
+/// In the source of an HTML `style` attribute, either quote can be an HTML
+/// character reference, such as `&quot;`, which is removed as a whole.
 pub fn inner_string_text(token: &CssSyntaxToken) -> TokenText {
     let mut text = token.token_text_trimmed();
     if token.kind() == CssSyntaxKind::CSS_STRING_LITERAL {
-        // remove string delimiters
         // SAFETY: string literal token have a delimiters at the start and the end of the string
-        let range = TextRange::new(1.into(), text.len() - TextSize::from(1));
+        let bytes = text.as_bytes();
+        let start = html_quote_reference(bytes).map_or(1, |(len, _)| len);
+        // A reference contains no `&` after its first byte, so a closing
+        // reference starts at the last `&`.
+        let end = bytes
+            .iter()
+            .rposition(|byte| *byte == b'&')
+            .filter(|&ampersand| {
+                ampersand >= start
+                    && html_quote_reference(&bytes[ampersand..])
+                        .is_some_and(|(len, _)| ampersand + len == bytes.len())
+            })
+            .unwrap_or(bytes.len() - 1);
+        let range = TextRange::new(TextSize::from(start as u32), TextSize::from(end as u32));
         text = text.slice(range);
     }
     text

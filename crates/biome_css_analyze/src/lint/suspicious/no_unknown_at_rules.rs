@@ -2,15 +2,16 @@ use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_css_syntax::{CssUnknownBlockAtRule, CssUnknownValueAtRule};
+use biome_css_syntax::{AnyCssUnknownAtRuleName, CssUnknownBlockAtRule, CssUnknownValueAtRule};
 use biome_diagnostics::Severity;
 use biome_rowan::{AstNode, TextRange, declare_node_union};
 use biome_rule_options::no_unknown_at_rules::NoUnknownAtRulesOptions;
 
 declare_lint_rule! {
-    /// Disallow unknown at-rules.
+    /// Disallow unrecognized CSS at-rules.
     ///
-    /// For details on known at-rules, see the [MDN web docs](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule).
+    /// An at-rule begins with `@` and controls CSS behavior, as in `@media` or `@font-face`. See
+    /// [MDN's at-rule reference](https://developer.mozilla.org/en-US/docs/Web/CSS/At-rule).
     ///
     /// ## Examples
     ///
@@ -44,7 +45,8 @@ declare_lint_rule! {
      ///
      /// ### `ignore`
      ///
-     /// A list of unknown at-rule names to ignore (case-insensitive).
+     /// Lists additional at-rule names to allow, without regard to letter case. Defaults to an
+     /// empty list.
      ///
      /// ```json,options
      /// {
@@ -71,12 +73,22 @@ declare_lint_rule! {
         language: "css",
         recommended: true,
         severity: Severity::Error,
-        sources: &[RuleSource::Stylelint("at-rule-no-unknown").same()],
+        sources: &[RuleSource::Stylelint("at-rule-no-unknown").same(), RuleSource::EslintCss("no-invalid-at-rules").inspired()],
     }
 }
 
 declare_node_union! {
   pub AnyUnknownAtRule = CssUnknownBlockAtRule | CssUnknownValueAtRule
+}
+
+/// Returns a static name for rules like `@unknown`; dynamic SCSS names such as
+/// `@#{$rule-name}` are not comparable with the configured ignore list.
+fn static_unknown_at_rule_name(name: AnyCssUnknownAtRuleName) -> Option<(TextRange, String)> {
+    let identifier = name.as_css_identifier()?;
+    Some((
+        identifier.range(),
+        identifier.value_token().ok()?.text_trimmed().to_string(),
+    ))
 }
 
 /// Determines if the given unknown at-rule name should be ignored.
@@ -106,17 +118,14 @@ impl Rule for NoUnknownAtRules {
             AnyUnknownAtRule::CssUnknownBlockAtRule(rule) => rule.name().ok()?,
             AnyUnknownAtRule::CssUnknownValueAtRule(rule) => rule.name().ok()?,
         };
-        let name = rule.value_token().ok()?.text_trimmed().to_string();
+        let (range, name) = static_unknown_at_rule_name(rule)?;
 
         // Check if this unknown at-rule should be ignored
         if should_ignore(&name, ctx.options()) {
             return None;
         }
 
-        Some(NoUnknownAtRuleState {
-            range: rule.range(),
-            name,
-        })
+        Some(NoUnknownAtRuleState { range, name })
     }
 
     fn diagnostic(_: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {

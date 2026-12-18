@@ -5,7 +5,8 @@ use crate::prelude::*;
 use crate::shared::FmtAnySvelteBindingProperty;
 use biome_formatter::{FormatRuleWithOptions, write};
 use biome_html_syntax::{
-    AnySvelteBindingProperty, SvelteDirectiveValue, SvelteDirectiveValueFields,
+    AnySvelteBindingProperty, AnySvelteDirectiveInitializerClause, SvelteDirectiveValue,
+    SvelteDirectiveValueFields,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -56,13 +57,21 @@ impl FormatSvelteDirectiveValue {
                 AnySvelteBindingProperty::SvelteName(name) => name.ident_token(),
             }?;
 
-            let Some(initializer) = initializer.clone() else {
-                return Ok(false);
-            };
-            let Some(initializer_value) = initializer.value().ok().and_then(|v| v.string_value())
+            let Some(AnySvelteDirectiveInitializerClause::HtmlAttributeInitializerClause(
+                initializer,
+            )) = initializer.clone()
             else {
                 return Ok(false);
             };
+            let Some(expression) = initializer.value().ok().and_then(|value| {
+                value
+                    .as_html_attribute_single_text_expression()?
+                    .expression()
+                    .ok()
+            }) else {
+                return Ok(false);
+            };
+            let initializer_value = expression.to_trimmed_text();
 
             if initializer_value.text() != binding_value.text_trimmed() {
                 return Ok(false);
@@ -76,10 +85,9 @@ impl FormatSvelteDirectiveValue {
                 f,
                 [
                     colon_token.format(),
-                    text(initializer_value.text(), initializer.range().start()),
                     initializer.format().with_options(
                         FormatHtmlAttributeInitializerClauseOptions {
-                            compact: CompactKind::Remove,
+                            compact: CompactKind::Unwrap,
                             attribute_name: None,
                             tag_name: None
                         }

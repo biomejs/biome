@@ -39,7 +39,10 @@ declare_lint_rule! {
         version: "1.7.0",
         name: "noConstantMathMinMaxClamp",
         language: "js",
-        sources: &[RuleSource::Clippy("min_max").same()],
+        sources: &[
+            RuleSource::Clippy("min_max").same(),
+            RuleSource::Oxc("bad-min-max-func").same(),
+        ],
         recommended: true,
         severity: Severity::Error,
         fix_kind: FixKind::Unsafe,
@@ -157,7 +160,8 @@ fn get_math_min_or_max_call(
     let min_or_max = MinMaxKind::from_str(member_name).ok()?;
 
     let object = member_expr.object().ok()?.omit_parentheses();
-    let (reference, name) = global_identifier(&object)?;
+    let (reference, name) =
+        global_identifier(&object.as_any_global_identifier_expression()?)?;
 
     if name.text() != "Math" || model.binding(&reference).is_some() {
         return None;

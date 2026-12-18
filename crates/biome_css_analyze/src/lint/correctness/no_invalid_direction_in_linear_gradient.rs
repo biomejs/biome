@@ -1,11 +1,20 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "This rule compares CSS values that can span multiple tokens."
+)]
+
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_css_syntax::{AnyCssExpression, CssFunction};
+use biome_css_syntax::{
+    AnyCssExpression, AnyCssFunction, CssFunction, CssLanguage, ScssInterpolation,
+    ScssModuleMemberAccess, ScssVariable,
+};
 use biome_diagnostics::Severity;
 use biome_rowan::AstNode;
 use biome_rowan::AstSeparatedList;
+use biome_rowan::SyntaxKindSet;
 use biome_rule_options::no_invalid_direction_in_linear_gradient::NoInvalidDirectionInLinearGradientOptions;
 use biome_string_case::StrLikeExtension;
 use regex::Regex;
@@ -14,13 +23,15 @@ use std::sync::LazyLock;
 use crate::utils::vendor_prefixed;
 
 declare_lint_rule! {
-    /// Disallow non-standard direction values for linear gradient functions.
+    /// Disallow non-standard directions in linear gradients.
     ///
-    /// A valid and standard direction value is one of the following:
-    /// - an angle
-    /// - to plus a side-or-corner (`to top`, `to bottom`, `to left`, `to right`; `to top right`, `to right top`, `to bottom left`, etc.)
+    /// A gradient direction must be either an angle with a unit, such as `45deg`, or a side or
+    /// corner preceded by `to`, such as `to top` or `to bottom right`. Writing only `top` or a
+    /// unitless number uses invalid or outdated syntax.
     ///
-    /// A common mistake (matching outdated non-standard syntax) is to use just a side-or-corner without the preceding to.
+    /// A direction that contains a function call, such as `var(--direction)`, a Sass variable, an
+    /// interpolation or a module member, such as `math.$pi`, isn't checked, because Biome doesn't
+    /// evaluate it.
     ///
     /// ## Examples
     ///
@@ -91,6 +102,9 @@ impl Rule for NoInvalidDirectionInLinearGradient {
         }
         let arguments = node.items();
         let first_expression = arguments.first()?.ok()?;
+        if has_dynamic_value(&first_expression) {
+            return None;
+        }
         let first_expression_text = first_expression.to_trimmed_text();
         if IN_KEYWORD.is_match(&first_expression_text) {
             return None;
@@ -118,8 +132,9 @@ impl Rule for NoInvalidDirectionInLinearGradient {
         None
     }
 
-    fn diagnostic(_: &RuleContext<Self>, node: &Self::State) -> Option<RuleDiagnostic> {
+    fn diagnostic(ctx: &RuleContext<Self>, node: &Self::State) -> Option<RuleDiagnostic> {
         let span = node.range();
+        let has_prefix = vendor_prefixed(&ctx.query().name().ok()?.to_trimmed_text());
         Some(
             RuleDiagnostic::new(
                 rule_category!(),
@@ -127,14 +142,42 @@ impl Rule for NoInvalidDirectionInLinearGradient {
                 markup! {
                     "Unexpected nonstandard direction"
                 },
-            ).note(markup! {
-                "You should fix the direction value to follow the syntax."
+            )
+            .note(markup! {
+                "Browsers ignore a declaration that contains a direction they do not recognize, so the gradient is not applied."
             })
+            .note(
+                if has_prefix {
+                    markup! {
+                        "Use a direction that follows the syntax, such as an angle or a side or corner keyword like "<Emphasis>"top"</Emphasis>" or "<Emphasis>"bottom right"</Emphasis>"."
+                    }
+                } else {
+                    markup! {
+                        "Use a direction that follows the syntax, such as an angle or a keyword starting with "<Emphasis>"to"</Emphasis>"."
+                    }
+                }
+            )
             .note(markup! {
                 "See "<Hyperlink href="https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/linear-gradient">"MDN web docs"</Hyperlink>" for more details."
-            })
+            }),
         )
     }
+}
+
+const DYNAMIC_KINDS: SyntaxKindSet<CssLanguage> = AnyCssFunction::KIND_SET
+    .union(ScssVariable::KIND_SET)
+    .union(ScssInterpolation::KIND_SET)
+    .union(ScssModuleMemberAccess::KIND_SET);
+
+/// Whether the expression contains a CSS or Sass function call, a Sass variable, an interpolation
+/// or a module member, such as `var(--dir)`, `$side`, `#{$dir}` or `math.$pi`. The rule doesn't
+/// evaluate these, so it can't check the direction.
+fn has_dynamic_value(expression: &AnyCssExpression) -> bool {
+    expression
+        .syntax()
+        .descendants()
+        .skip(1)
+        .any(|node| DYNAMIC_KINDS.matches(node.kind()))
 }
 
 fn is_standdard_direction(direction: &str, has_prefix: bool) -> bool {

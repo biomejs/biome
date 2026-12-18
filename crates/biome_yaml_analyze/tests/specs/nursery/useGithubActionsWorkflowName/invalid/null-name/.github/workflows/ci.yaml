@@ -1,0 +1,6 @@
+# should generate diagnostics
+name: null
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest

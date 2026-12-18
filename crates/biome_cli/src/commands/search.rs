@@ -6,19 +6,19 @@ use crate::runner::execution::{AnalyzerSelectors, Execution};
 use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
 use crate::runner::process_file::{
-    FileStatus, Message, ProcessFile, ProcessStdinFilePayload, WorkspaceFile,
+    FileStatus, Message, ProcessFile, ProcessStdinFilePayload, WorkspaceFile, document_file_source,
 };
 use biome_configuration::vcs::VcsConfiguration;
 use biome_configuration::{Configuration, FilesConfiguration};
 use biome_console::{Console, MarkupBuf};
 use biome_deserialize::Merge;
 use biome_diagnostics::Severity;
-use biome_diagnostics::{Category, DiagnosticExt, category};
+use biome_diagnostics::{Category, DiagnosticExt, SharedSourceCode, category};
 use biome_fs::FileSystem;
-use biome_grit_patterns::{GritTargetLanguage, JsTargetLanguage};
+use biome_languages::DocumentFileSource;
 use biome_service::workspace::{
-    DocumentFileSource, DropPatternParams, FeatureKind, FeatureName, FeaturesBuilder,
-    FeaturesSupported, ParsePatternParams, PatternId, ScanKind, SupportKind,
+    DropPatternParams, FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported,
+    ParsePatternParams, PatternId, ScanKind, SearchLanguage, SupportKind,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
@@ -29,29 +29,24 @@ pub(crate) struct SearchCommandPayload {
     pub(crate) files_configuration: Option<FilesConfiguration>,
     pub(crate) paths: Vec<OsString>,
     pub(crate) pattern: String,
-    pub(crate) language: Option<GritTargetLanguage>,
+    pub(crate) language: Option<SearchLanguage>,
     pub(crate) stdin_file_path: Option<String>,
     pub(crate) vcs_configuration: Option<VcsConfiguration>,
 }
 
 struct SearchExecution {
-    /// The GritQL pattern to search for.
-    ///
-    /// Note that the search command does not support rewrites.
+    /// The required `PATTERN` argument is the GritQL pattern to find. It must be a search pattern
+    /// because rewrites are not supported.
     pattern: PatternId,
 
-    /// The language to query for.
+    /// Selects the language grammar used for the pattern and searched code: CSS, JavaScript, or JSON.
     ///
-    /// Grit queries are specific to the grammar of the language they
-    /// target, so we currently do not support writing queries that apply
-    /// to multiple languages at once.
+    /// GritQL patterns are specific to their target grammar, so a search cannot target multiple
+    /// languages at once.
     ///
-    /// If none given, the default language is JavaScript.
-    language: Option<GritTargetLanguage>,
+    /// Defaults to `javascript`.
+    language: Option<SearchLanguage>,
 
-    /// An optional tuple.
-    /// 1. The virtual path to the file
-    /// 2. The content of the file
     stdin_file_path: Option<String>,
 }
 
@@ -102,7 +97,7 @@ impl Execution for SearchExecution {
         AnalyzerSelectors::default()
     }
 
-    fn search_language(&self) -> Option<GritTargetLanguage> {
+    fn search_language(&self) -> Option<SearchLanguage> {
         self.language.clone()
     }
 
@@ -120,16 +115,16 @@ pub(crate) struct SearchProcessFile;
 impl SearchProcessFile {
     fn is_file_compatible_with_pattern(
         file_source: &DocumentFileSource,
-        pattern_language: &GritTargetLanguage,
+        pattern_language: &SearchLanguage,
     ) -> bool {
         match pattern_language {
-            GritTargetLanguage::JsTargetLanguage(_) => {
+            SearchLanguage::Js => {
                 matches!(file_source, DocumentFileSource::Js(_))
             }
-            GritTargetLanguage::CssTargetLanguage(_) => {
+            SearchLanguage::Css => {
                 matches!(file_source, DocumentFileSource::Css(_))
             }
-            GritTargetLanguage::JsonTargetLanguage(_) => {
+            SearchLanguage::Json => {
                 matches!(file_source, DocumentFileSource::Json(_))
             }
         }
@@ -148,10 +143,8 @@ impl ProcessFile for SearchProcessFile {
         Ctx: CrawlerContext,
     {
         let execution = ctx.execution();
-        let file_source = DocumentFileSource::from_path(workspace_file.path.as_path(), false);
-        let pattern_language = execution
-            .search_language()
-            .unwrap_or(GritTargetLanguage::JsTargetLanguage(JsTargetLanguage));
+        let file_source = document_file_source(ctx.fs(), &workspace_file.path);
+        let pattern_language = execution.search_language().unwrap_or(SearchLanguage::Js);
         // SAFETY: search_pattern is implemented in this file
         let pattern = execution.search_pattern().unwrap();
 
@@ -171,7 +164,7 @@ impl ProcessFile for SearchProcessFile {
 
         let search_results = Message::Diagnostics {
             file_path: file_name,
-            content: input,
+            source_code: SharedSourceCode::new(input),
             diagnostics: result
                 .matches
                 .into_iter()

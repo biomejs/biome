@@ -136,3 +136,90 @@ function ternaryObjectBranch(b: boolean): object { return b ? {} : { a: 1 }; }
 class InheritedBase { y = 1; }
 class ClassWithInheritedMembers extends InheritedBase {}
 function inheritedClassInstance(): object { return new ClassWithInheritedMembers(); }
+
+function objectPropertyAsConst(): { a: string } {
+    return { a: "x" as const };
+}
+
+function parenthesizedObjectPropertyAsConst(): { a: string } {
+    return { a: ("x" as const) };
+}
+
+function objectPropertyNegativeNumberAsConst(): { a: number } {
+    return { a: -1 as const };
+}
+
+function objectPropertyTupleAsConst(): { a: [number, number] } {
+    return { a: [1, 2] as const };
+}
+
+function objectPropertyAsConstWithSibling(): { a: string; b: number } {
+    return { a: "x" as const, b: 1 };
+}
+
+function nestedObjectPropertyAsConst(): { outer: { a: string } } {
+    return { outer: { a: "x" as const } };
+}
+
+function objectWithConstPropertyFromIdentifier(): { a: string } {
+    const result = { a: "x" as const };
+    return result;
+}
+
+function singleWithNull(): string | null { return "hello"; }
+function singleWithExtraPrimitive(): string | number { return "hello"; }
+function singleBoolWithNull(): boolean | null { return true; }
+function singleWithExtraLiteral(): string | 0 { return "hello"; }
+function threeVariantsSingleReturn(): string | number | null { return "hello"; }
+function partialReduce(b: boolean): string | number | null { if (b) return "a"; return 1; }
+function multiLiteralNarrow(b: boolean): string | null { if (b) return "a"; return "b"; }
+function exactMatchDropNull(b: boolean): "a" | "b" | null { if (b) return "a"; return "b"; }
+function asConstUnionAnnotation(): string | null { return "hello" as const; }
+
+async function asyncUnionNull(): Promise<string | null> { return "hello"; }
+
+const arrowUnionNull = (): string | null => "hello";
+
+class UnionClass { getValue(): string | null { return "hello"; } }
+
+const unionObj = { getValue(): string | null { return "hello"; } };
+
+class UnionGetter { get value(): string | null { return "hello"; } }
+
+function nestedUnion(): string | (number | null) { return "hello"; }
+
+type SimpleAlias = string | null;
+function simpleAliasUnion(): SimpleAlias { return "hello"; }
+
+function throwBranchUnion(b: boolean): string | null {
+    if (b) throw new Error("fail");
+    return "hello";
+}
+
+async function asyncUnionBothReturns(b: boolean): Promise<string | null> {
+    if (b) return "hello";
+    return null;
+}
+
+function partialAbsorbUnion(b: boolean): "a" | "b" | string | null { if (b) return "a"; return null; }
+
+function crossPrimitiveUnion(): "a" | string | 1 { return "a"; }
+
+function literalAssertionNarrows(b: boolean): string { if (b) return "a" as "a"; return "b" as "b"; }
+function satisfiesDoesNotWiden(b: boolean): string { if (b) return "a" satisfies string; return "b" satisfies string; }
+function doubleCastNarrows(b: boolean): string { if (b) return "a" as unknown as "a"; return "b" as unknown as "b"; }
+function singleAssertedBooleanLiteral(): boolean { return false as false; }
+
+function longGenericConstraintChain<
+    T8 extends { value: string },
+    T7 extends T8,
+    T6 extends T7,
+    T5 extends T6,
+    T4 extends T5,
+    T3 extends T4,
+    T2 extends T3,
+    T1 extends T2,
+    T0 extends T1,
+>(value: T0): object {
+    return value;
+}

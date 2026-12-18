@@ -1,0 +1,1483 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+// should generate diagnostics
+
+// Unnecessary conditions on non-nullable arrays
+function head<T>(items: T[]) {
+  if (items) {  // This check is unnecessary
+    return items[0].toUpperCase();
+  }
+}
+
+// Unnecessary condition on constrained string type
+function foo(arg: 'bar' | 'baz') {
+  if (arg) {  // This check is unnecessary
+  }
+}
+
+// Unnecessary optional chaining on non-nullable string
+function bar(arg: string) {
+  return arg?.length;  // ?. is unnecessary
+}
+
+// Unnecessary optional chaining on guaranteed object
+interface User {
+  name: string;
+}
+function getUser(): User {
+  return { name: "test" };
+}
+function processUser() {
+  const user = getUser();
+  return user?.name;  // ?. is unnecessary
+}
+
+// Always truthy literal conditions
+if (true) {
+  console.log("always runs");
+}
+
+if (42) {
+  console.log("always runs");
+}
+
+if ("hello") {
+  console.log("always runs");
+}
+
+if ({}) {
+  console.log("always runs");
+}
+
+if ([]) {
+  console.log("always runs");
+}
+
+// Always falsy literal conditions
+if (false) {
+  console.log("never runs");
+}
+
+if (0) {
+  console.log("never runs");
+}
+
+if ("") {
+  console.log("never runs");
+}
+
+if (null) {
+  console.log("never runs");
+}
+
+if (undefined) {
+  console.log("never runs");
+}
+
+// Unnecessary nullish coalescing with non-nullable types
+function testNullish(str: string) {
+  return str ?? "default";  // ?? is unnecessary
+}
+
+function testNullish2(num: number) {
+  return num ?? 0;  // ?? is unnecessary
+}
+
+// Unnecessary logical OR with always truthy left side
+function testOr(obj: object) {
+  return obj || {};  // || {} is unnecessary
+}
+
+// Unnecessary logical AND short-circuiting
+function testAnd() {
+  return true && "result";  // Left side is always true
+}
+
+// Unnecessary ternary conditions
+const result1 = true ? "yes" : "no";  // Condition is always true
+const result2 = false ? "yes" : "no";  // Condition is always false
+
+// Unnecessary comparisons with literals
+const comp1 = true === true;  // Always true
+const comp2 = false === true;  // Always false
+const comp3 = 5 > 3;  // Always true
+const comp4 = "a" === "b";  // Always false
+
+// While loops with constant conditions
+while (1) {
+  break;
+}
+
+while (false) {
+  console.log("never runs");
+}
+
+// Do-while with constant conditions
+do {
+  console.log("runs once");
+} while (false);
+
+// For loops with constant conditions
+for (; false;) {
+  console.log("never runs");
+}
+
+// Unnecessary optional chaining on arrays
+function testArray(arr: string[]) {
+  return arr?.[0];  // ?. is unnecessary
+}
+
+// Unnecessary optional chaining on function calls
+function testCall(fn: () => string) {
+  return fn?.();  // ?. is unnecessary
+}
+
+// Logical expressions with mixed literals
+const mixed1 = true || false;  // Left side makes right irrelevant
+const mixed2 = false && true;  // Left side makes right irrelevant
+const mixed3 = null ?? "default";  // Left side is always nullish
+
+// Pick/Omit object shapes can also describe primitives, so they are not flagged
+declare const pickedObj: Pick<{a: string}, "a">;
+if (pickedObj) console.log(pickedObj.a);
+
+declare const omitObj: Omit<{a: string, b: number}, "b">;
+if (omitObj) console.log();
+
+// Readonly/Partial object shapes are not flagged either
+declare const ro: Readonly<{a: string}>;
+if (ro) console.log();
+
+declare const partialObj2: Partial<{a: string}>;
+if (partialObj2) console.log();
+
+// Falsy detection via logical-not on always-truthy operand
+const arrNotFalsy = [];
+if (!arrNotFalsy) {  // always false, should be flagged
+  console.log("never runs");
+}
+
+const objNotFalsy = {};
+if (!objNotFalsy) {  // always false, should be flagged
+  console.log("never runs");
+}
+
+// Truthy detection via double-not or not-falsy literal
+if (!false) {  // always true, should be flagged
+  console.log("always runs");
+}
+
+if (!0) {  // always true, should be flagged
+  console.log("always runs");
+}
+
+// Type-aware logical OR on member access
+interface Config {
+  items: string[];
+  name: string;
+  getCount(): number;
+}
+
+function unnecessaryOrOnMember(cfg: Config) {
+  return cfg.items || [];  // cfg.items is string[], always truthy - unnecessary
+}
+
+// if-condition on always-truthy member (array is always truthy)
+function unnecessaryIfOnMember(cfg: Config) {
+  if (cfg.items) {  // cfg.items is string[], always truthy - flag
+    return cfg.items[0];
+  }
+}
+
+// x: string compared with null - always false
+function cmpNullWithString(x: string) {
+  return x === null;  // always false
+}
+
+// x: string compared with undefined - always false
+function cmpUndefinedWithString(x: string) {
+  return x !== undefined;  // always true
+}
+
+// Switch on literal union with a case outside the union - unreachable
+function switchOnUnionWithUnreachable(value: 'a' | 'b' | 'c') {
+  switch (value) {
+    case 'a': return 1;
+    case 'd': return 2;  // unreachable - 'd' is not in the union
+  }
+}
+
+// Switch on literal true with case false - unreachable
+function switchOnTrue() {
+  switch (true) {
+    case false: return 1;  // unreachable
+    case true: return 2;
+  }
+}
+
+// Switch on literal number with impossible case - unreachable
+function switchOnSpecificNumber(value: 1 | 2 | 3) {
+  switch (value) {
+    case 4: return 4;  // unreachable
+  }
+}
+
+// Unreachable `case` with non-decimal numeric literals (hex, binary, octal, separators).
+function switchOnNonDecimalLiterals(value: 1 | 2 | 3) {
+  switch (value) {
+    case 0xFF: return "hex";      // 255 - unreachable
+    case 0b1010: return "bin";    // 10 - unreachable
+    case 0o17: return "oct";      // 15 - unreachable
+    case 1_000: return "sep";     // 1000 - unreachable
+  }
+}
+
+// Double-not on always-truthy types - still flagged (recursion inverts twice)
+function doubleNotOnArray() {
+  const xs: number[] = [];
+  if (!!xs) {  // always true, should be flagged
+    return xs;
+  }
+}
+
+// && with always-truthy member access - flagged
+interface AlwaysItems {
+  items: string[];
+}
+function andOnAlwaysTruthy(cfg: AlwaysItems) {
+  return cfg.items && cfg.items[0];  // cfg.items is string[] always truthy, && is redundant
+}
+
+// Ternary with always-truthy member condition - flagged
+function ternaryOnAlwaysTruthy(cfg: AlwaysItems) {
+  return cfg.items ? "yes" : "no";  // always "yes"
+}
+
+// Optional chain on a non-nullish call result - flagged
+function callReturningNonNullish(): string {
+  return "x";
+}
+const callChain = callReturningNonNullish()?.length;
+
+// `??` on a guaranteed object - flagged
+interface Settings { theme: string }
+function readSettings(s: Settings) {
+  return s.theme ?? "light";
+}
+
+// `null` on the left-hand side of `===` against a non-nullish value - flagged
+function leftNullCmp(x: number) {
+  return null === x;
+}
+
+// `undefined` on the left-hand side of `!==` against a non-nullish value - flagged
+function leftUndefinedCmp(x: number) {
+  return undefined !== x;
+}
+
+// `!` applied to a non-nullish member access - flagged via type information
+interface NonEmpty { items: string[] }
+function notOnAlwaysTruthyMember(c: NonEmpty) {
+  if (!c.items) {
+    return "never";
+  }
+}
+
+// Switch with mixed reachable and unreachable cases
+function switchMixed(value: 'a' | 'b') {
+  switch (value) {
+    case 'a': return 1;     // reachable
+    case 'b': return 2;     // reachable
+    case 'z': return 3;     // unreachable
+  }
+}
+
+const date = new Date();
+if (date) console.log(date);
+
+// Types.Always.success` is always `true`, so `!...success` is always false and must be flagged.
+import type Types from "./typeOnlyDefaultImportType";
+
+declare function parseQualifiedDefaultImportAlways(): Types.Always;
+const qualifiedDefaultImportAlways = parseQualifiedDefaultImportAlways();
+
+if (!qualifiedDefaultImportAlways.truthy) {
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:5:7 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    3 │ // Unnecessary conditions on non-nullable arrays
+    4 │ function head<T>(items: T[]) {
+  > 5 │   if (items) {  // This check is unnecessary
+      │       ^^^^^
+    6 │     return items[0].toUpperCase();
+    7 │   }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:12:7 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    10 │ // Unnecessary condition on constrained string type
+    11 │ function foo(arg: 'bar' | 'baz') {
+  > 12 │   if (arg) {  // This check is unnecessary
+       │       ^^^
+    13 │   }
+    14 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:18:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    16 │ // Unnecessary optional chaining on non-nullable string
+    17 │ function bar(arg: string) {
+  > 18 │   return arg?.length;  // ?. is unnecessary
+       │          ^^^
+    19 │ }
+    20 │ 
+  
+  i Replace ?. with ..
+  
+    16 │ // Unnecessary optional chaining on non-nullable string
+    17 │ function bar(arg: string) {
+  > 18 │   return arg?.length;  // ?. is unnecessary
+       │             ^^
+    19 │ }
+    20 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+invalid.ts:30:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    28 │ function processUser() {
+    29 │   const user = getUser();
+  > 30 │   return user?.name;  // ?. is unnecessary
+       │          ^^^^
+    31 │ }
+    32 │ 
+  
+  i Replace ?. with ..
+  
+    28 │ function processUser() {
+    29 │   const user = getUser();
+  > 30 │   return user?.name;  // ?. is unnecessary
+       │              ^^
+    31 │ }
+    32 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+invalid.ts:34:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    33 │ // Always truthy literal conditions
+  > 34 │ if (true) {
+       │     ^^^^
+    35 │   console.log("always runs");
+    36 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:38:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    36 │ }
+    37 │ 
+  > 38 │ if (42) {
+       │     ^^
+    39 │   console.log("always runs");
+    40 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:42:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    40 │ }
+    41 │ 
+  > 42 │ if ("hello") {
+       │     ^^^^^^^
+    43 │   console.log("always runs");
+    44 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:46:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    44 │ }
+    45 │ 
+  > 46 │ if ({}) {
+       │     ^^
+    47 │   console.log("always runs");
+    48 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:50:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    48 │ }
+    49 │ 
+  > 50 │ if ([]) {
+       │     ^^
+    51 │   console.log("always runs");
+    52 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:55:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    54 │ // Always falsy literal conditions
+  > 55 │ if (false) {
+       │     ^^^^^
+    56 │   console.log("never runs");
+    57 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:59:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    57 │ }
+    58 │ 
+  > 59 │ if (0) {
+       │     ^
+    60 │   console.log("never runs");
+    61 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:63:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    61 │ }
+    62 │ 
+  > 63 │ if ("") {
+       │     ^^
+    64 │   console.log("never runs");
+    65 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:67:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    65 │ }
+    66 │ 
+  > 67 │ if (null) {
+       │     ^^^^
+    68 │   console.log("never runs");
+    69 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:71:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    69 │ }
+    70 │ 
+  > 71 │ if (undefined) {
+       │     ^^^^^^^^^
+    72 │   console.log("never runs");
+    73 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:77:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    75 │ // Unnecessary nullish coalescing with non-nullable types
+    76 │ function testNullish(str: string) {
+  > 77 │   return str ?? "default";  // ?? is unnecessary
+       │          ^^^
+    78 │ }
+    79 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    75 │ // Unnecessary nullish coalescing with non-nullable types
+    76 │ function testNullish(str: string) {
+  > 77 │   return str ?? "default";  // ?? is unnecessary
+       │              ^^
+    78 │ }
+    79 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+invalid.ts:81:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    80 │ function testNullish2(num: number) {
+  > 81 │   return num ?? 0;  // ?? is unnecessary
+       │          ^^^
+    82 │ }
+    83 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    80 │ function testNullish2(num: number) {
+  > 81 │   return num ?? 0;  // ?? is unnecessary
+       │              ^^
+    82 │ }
+    83 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+invalid.ts:86:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    84 │ // Unnecessary logical OR with always truthy left side
+    85 │ function testOr(obj: object) {
+  > 86 │   return obj || {};  // || {} is unnecessary
+       │          ^^^
+    87 │ }
+    88 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:91:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    89 │ // Unnecessary logical AND short-circuiting
+    90 │ function testAnd() {
+  > 91 │   return true && "result";  // Left side is always true
+       │          ^^^^
+    92 │ }
+    93 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:95:17 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    94 │ // Unnecessary ternary conditions
+  > 95 │ const result1 = true ? "yes" : "no";  // Condition is always true
+       │                 ^^^^
+    96 │ const result2 = false ? "yes" : "no";  // Condition is always false
+    97 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:96:17 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    94 │ // Unnecessary ternary conditions
+    95 │ const result1 = true ? "yes" : "no";  // Condition is always true
+  > 96 │ const result2 = false ? "yes" : "no";  // Condition is always false
+       │                 ^^^^^
+    97 │ 
+    98 │ // Unnecessary comparisons with literals
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:99:15 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+     98 │ // Unnecessary comparisons with literals
+   > 99 │ const comp1 = true === true;  // Always true
+        │               ^^^^^^^^^^^^^
+    100 │ const comp2 = false === true;  // Always false
+    101 │ const comp3 = 5 > 3;  // Always true
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:100:15 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+     98 │ // Unnecessary comparisons with literals
+     99 │ const comp1 = true === true;  // Always true
+  > 100 │ const comp2 = false === true;  // Always false
+        │               ^^^^^^^^^^^^^^
+    101 │ const comp3 = 5 > 3;  // Always true
+    102 │ const comp4 = "a" === "b";  // Always false
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:101:15 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+     99 │ const comp1 = true === true;  // Always true
+    100 │ const comp2 = false === true;  // Always false
+  > 101 │ const comp3 = 5 > 3;  // Always true
+        │               ^^^^^
+    102 │ const comp4 = "a" === "b";  // Always false
+    103 │ 
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:102:15 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+    100 │ const comp2 = false === true;  // Always false
+    101 │ const comp3 = 5 > 3;  // Always true
+  > 102 │ const comp4 = "a" === "b";  // Always false
+        │               ^^^^^^^^^^^
+    103 │ 
+    104 │ // While loops with constant conditions
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:105:8 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    104 │ // While loops with constant conditions
+  > 105 │ while (1) {
+        │        ^
+    106 │   break;
+    107 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:109:8 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    107 │ }
+    108 │ 
+  > 109 │ while (false) {
+        │        ^^^^^
+    110 │   console.log("never runs");
+    111 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:116:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    114 │ do {
+    115 │   console.log("runs once");
+  > 116 │ } while (false);
+        │          ^^^^^
+    117 │ 
+    118 │ // For loops with constant conditions
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:119:8 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    118 │ // For loops with constant conditions
+  > 119 │ for (; false;) {
+        │        ^^^^^
+    120 │   console.log("never runs");
+    121 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:125:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    123 │ // Unnecessary optional chaining on arrays
+    124 │ function testArray(arr: string[]) {
+  > 125 │   return arr?.[0];  // ?. is unnecessary
+        │          ^^^
+    126 │ }
+    127 │ 
+  
+  i Replace ?. with ..
+  
+    123 │ // Unnecessary optional chaining on arrays
+    124 │ function testArray(arr: string[]) {
+  > 125 │   return arr?.[0];  // ?. is unnecessary
+        │             ^^
+    126 │ }
+    127 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+invalid.ts:130:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    128 │ // Unnecessary optional chaining on function calls
+    129 │ function testCall(fn: () => string) {
+  > 130 │   return fn?.();  // ?. is unnecessary
+        │          ^^
+    131 │ }
+    132 │ 
+  
+  i Replace ?. with ..
+  
+    128 │ // Unnecessary optional chaining on function calls
+    129 │ function testCall(fn: () => string) {
+  > 130 │   return fn?.();  // ?. is unnecessary
+        │            ^^
+    131 │ }
+    132 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+invalid.ts:134:16 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    133 │ // Logical expressions with mixed literals
+  > 134 │ const mixed1 = true || false;  // Left side makes right irrelevant
+        │                ^^^^
+    135 │ const mixed2 = false && true;  // Left side makes right irrelevant
+    136 │ const mixed3 = null ?? "default";  // Left side is always nullish
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:135:16 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    133 │ // Logical expressions with mixed literals
+    134 │ const mixed1 = true || false;  // Left side makes right irrelevant
+  > 135 │ const mixed2 = false && true;  // Left side makes right irrelevant
+        │                ^^^^^
+    136 │ const mixed3 = null ?? "default";  // Left side is always nullish
+    137 │ 
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:136:16 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    134 │ const mixed1 = true || false;  // Left side makes right irrelevant
+    135 │ const mixed2 = false && true;  // Left side makes right irrelevant
+  > 136 │ const mixed3 = null ?? "default";  // Left side is always nullish
+        │                ^^^^
+    137 │ 
+    138 │ // Pick/Omit object shapes can also describe primitives, so they are not flagged
+  
+  i Drop ?? and the fallback expression.
+  
+    134 │ const mixed1 = true || false;  // Left side makes right irrelevant
+    135 │ const mixed2 = false && true;  // Left side makes right irrelevant
+  > 136 │ const mixed3 = null ?? "default";  // Left side is always nullish
+        │                ^^^^
+    137 │ 
+    138 │ // Pick/Omit object shapes can also describe primitives, so they are not flagged
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+invalid.ts:154:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    152 │ // Falsy detection via logical-not on always-truthy operand
+    153 │ const arrNotFalsy = [];
+  > 154 │ if (!arrNotFalsy) {  // always false, should be flagged
+        │     ^^^^^^^^^^^^
+    155 │   console.log("never runs");
+    156 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:159:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    158 │ const objNotFalsy = {};
+  > 159 │ if (!objNotFalsy) {  // always false, should be flagged
+        │     ^^^^^^^^^^^^
+    160 │   console.log("never runs");
+    161 │ }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:164:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    163 │ // Truthy detection via double-not or not-falsy literal
+  > 164 │ if (!false) {  // always true, should be flagged
+        │     ^^^^^^
+    165 │   console.log("always runs");
+    166 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:168:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    166 │ }
+    167 │ 
+  > 168 │ if (!0) {  // always true, should be flagged
+        │     ^^
+    169 │   console.log("always runs");
+    170 │ }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:180:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    179 │ function unnecessaryOrOnMember(cfg: Config) {
+  > 180 │   return cfg.items || [];  // cfg.items is string[], always truthy - unnecessary
+        │          ^^^^^^^^^
+    181 │ }
+    182 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:185:7 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    183 │ // if-condition on always-truthy member (array is always truthy)
+    184 │ function unnecessaryIfOnMember(cfg: Config) {
+  > 185 │   if (cfg.items) {  // cfg.items is string[], always truthy - flag
+        │       ^^^^^^^^^
+    186 │     return cfg.items[0];
+    187 │   }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:192:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+    190 │ // x: string compared with null - always false
+    191 │ function cmpNullWithString(x: string) {
+  > 192 │   return x === null;  // always false
+        │          ^^^^^^^^^^
+    193 │ }
+    194 │ 
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:197:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+    195 │ // x: string compared with undefined - always false
+    196 │ function cmpUndefinedWithString(x: string) {
+  > 197 │   return x !== undefined;  // always true
+        │          ^^^^^^^^^^^^^^^
+    198 │ }
+    199 │ 
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:204:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    202 │   switch (value) {
+    203 │     case 'a': return 1;
+  > 204 │     case 'd': return 2;  // unreachable - 'd' is not in the union
+        │          ^^^
+    205 │   }
+    206 │ }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:211:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    209 │ function switchOnTrue() {
+    210 │   switch (true) {
+  > 211 │     case false: return 1;  // unreachable
+        │          ^^^^^
+    212 │     case true: return 2;
+    213 │   }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:219:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    217 │ function switchOnSpecificNumber(value: 1 | 2 | 3) {
+    218 │   switch (value) {
+  > 219 │     case 4: return 4;  // unreachable
+        │          ^
+    220 │   }
+    221 │ }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:226:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    224 │ function switchOnNonDecimalLiterals(value: 1 | 2 | 3) {
+    225 │   switch (value) {
+  > 226 │     case 0xFF: return "hex";      // 255 - unreachable
+        │          ^^^^
+    227 │     case 0b1010: return "bin";    // 10 - unreachable
+    228 │     case 0o17: return "oct";      // 15 - unreachable
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:227:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    225 │   switch (value) {
+    226 │     case 0xFF: return "hex";      // 255 - unreachable
+  > 227 │     case 0b1010: return "bin";    // 10 - unreachable
+        │          ^^^^^^
+    228 │     case 0o17: return "oct";      // 15 - unreachable
+    229 │     case 1_000: return "sep";     // 1000 - unreachable
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:228:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    226 │     case 0xFF: return "hex";      // 255 - unreachable
+    227 │     case 0b1010: return "bin";    // 10 - unreachable
+  > 228 │     case 0o17: return "oct";      // 15 - unreachable
+        │          ^^^^
+    229 │     case 1_000: return "sep";     // 1000 - unreachable
+    230 │   }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:229:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    227 │     case 0b1010: return "bin";    // 10 - unreachable
+    228 │     case 0o17: return "oct";      // 15 - unreachable
+  > 229 │     case 1_000: return "sep";     // 1000 - unreachable
+        │          ^^^^^
+    230 │   }
+    231 │ }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:236:7 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    234 │ function doubleNotOnArray() {
+    235 │   const xs: number[] = [];
+  > 236 │   if (!!xs) {  // always true, should be flagged
+        │       ^^^^
+    237 │     return xs;
+    238 │   }
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:246:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    244 │ }
+    245 │ function andOnAlwaysTruthy(cfg: AlwaysItems) {
+  > 246 │   return cfg.items && cfg.items[0];  // cfg.items is string[] always truthy, && is redundant
+        │          ^^^^^^^^^
+    247 │ }
+    248 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:251:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    249 │ // Ternary with always-truthy member condition - flagged
+    250 │ function ternaryOnAlwaysTruthy(cfg: AlwaysItems) {
+  > 251 │   return cfg.items ? "yes" : "no";  // always "yes"
+        │          ^^^^^^^^^
+    252 │ }
+    253 │ 
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:258:19 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    256 │   return "x";
+    257 │ }
+  > 258 │ const callChain = callReturningNonNullish()?.length;
+        │                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+    259 │ 
+    260 │ // `??` on a guaranteed object - flagged
+  
+  i Replace ?. with ..
+  
+    256 │   return "x";
+    257 │ }
+  > 258 │ const callChain = callReturningNonNullish()?.length;
+        │                                            ^^
+    259 │ 
+    260 │ // `??` on a guaranteed object - flagged
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+invalid.ts:263:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    261 │ interface Settings { theme: string }
+    262 │ function readSettings(s: Settings) {
+  > 263 │   return s.theme ?? "light";
+        │          ^^^^^^^
+    264 │ }
+    265 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    261 │ interface Settings { theme: string }
+    262 │ function readSettings(s: Settings) {
+  > 263 │   return s.theme ?? "light";
+        │                  ^^
+    264 │ }
+    265 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+invalid.ts:268:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+    266 │ // `null` on the left-hand side of `===` against a non-nullish value - flagged
+    267 │ function leftNullCmp(x: number) {
+  > 268 │   return null === x;
+        │          ^^^^^^^^^^
+    269 │ }
+    270 │ 
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:273:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This comparison always has the same result.
+  
+    271 │ // `undefined` on the left-hand side of `!==` against a non-nullish value - flagged
+    272 │ function leftUndefinedCmp(x: number) {
+  > 273 │   return undefined !== x;
+        │          ^^^^^^^^^^^^^^^
+    274 │ }
+    275 │ 
+  
+  i The operands' types make the outcome statically known.
+  
+  i Remove the comparison, or compare the values you meant to compare.
+  
+
+```
+
+```
+invalid.ts:279:7 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    277 │ interface NonEmpty { items: string[] }
+    278 │ function notOnAlwaysTruthyMember(c: NonEmpty) {
+  > 279 │   if (!c.items) {
+        │       ^^^^^^^^
+    280 │     return "never";
+    281 │   }
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:289:10 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This case is unreachable.
+  
+    287 │     case 'a': return 1;     // reachable
+    288 │     case 'b': return 2;     // reachable
+  > 289 │     case 'z': return 3;     // unreachable
+        │          ^^^
+    290 │   }
+    291 │ }
+  
+  i The value passed to switch can never equal this value.
+  
+  i Remove the unreachable case, or change it to a value that the switch expression can have.
+  
+
+```
+
+```
+invalid.ts:294:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always truthy.
+  
+    293 │ const date = new Date();
+  > 294 │ if (date) console.log(date);
+        │     ^^^^
+    295 │ 
+    296 │ // Types.Always.success` is always `true`, so `!...success` is always false and must be flagged.
+  
+  i The value's type can never be falsy, so this check is redundant.
+  
+  i Remove the condition, or check the value you meant to test.
+  
+
+```
+
+```
+invalid.ts:302:5 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This condition is always falsy.
+  
+    300 │ const qualifiedDefaultImportAlways = parseQualifiedDefaultImportAlways();
+    301 │ 
+  > 302 │ if (!qualifiedDefaultImportAlways.truthy) {
+        │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    303 │ }
+    304 │ 
+  
+  i The value's type can never be truthy, so this check is redundant.
+  
+  i Remove the condition and the code it guards, or check the value you meant to test.
+  
+
+```

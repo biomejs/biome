@@ -2,7 +2,7 @@ use biome_console::fmt;
 
 use crate::context::internal::{SeverityDiagnostic, TagsDiagnostic};
 use crate::{
-    Category, DiagnosticTags, Error, Resource, Severity, SourceCode,
+    Category, DiagnosticTags, Error, Resource, Severity,
     diagnostic::internal::AsDiagnostic,
     location::{AsResource, AsSourceCode, AsSpan},
 };
@@ -40,6 +40,11 @@ pub trait DiagnosticExt: internal::Sealed + Sized {
 
     /// Returns a new diagnostic using the provided `source_code` if `self`
     /// doesn't already have one.
+    ///
+    /// The diagnostic stores its own copy of `source_code`, unless it is a
+    /// [SharedSourceCode](crate::SharedSourceCode): then the diagnostic shares
+    /// its text, so attaching one [SharedSourceCode](crate::SharedSourceCode)
+    /// to many diagnostics stores the text once.
     fn with_file_source_code(self, source_code: impl AsSourceCode) -> Error
     where
         Error: From<internal::FileSourceCodeDiagnostic<Self>>;
@@ -105,7 +110,7 @@ impl<E: AsDiagnostic> DiagnosticExt for E {
         Error: From<internal::FileSourceCodeDiagnostic<Self>>,
     {
         Error::from(internal::FileSourceCodeDiagnostic {
-            source_code: source_code.as_source_code().map(SourceCode::to_owned),
+            source_code: source_code.to_shared_source_code(),
             source: self,
         })
     }
@@ -254,9 +259,9 @@ mod internal {
     use biome_text_edit::TextEdit;
 
     use crate::{
-        Advices, Backtrace, Category, Diagnostic, DiagnosticTags, LineIndex, LineIndexBuf,
-        Location, LogCategory, Resource, Severity, SourceCode, Visit,
-        diagnostic::internal::AsDiagnostic,
+        Advices, Backtrace, Category, Diagnostic, DiagnosticTags, Location, LogCategory, Resource,
+        Severity, SharedSourceCode, Visit, diagnostic::internal::AsDiagnostic,
+        location::BorrowedSourceCode,
     };
 
     /// This trait is inherited by `DiagnosticExt` and `Context`, since it's
@@ -475,6 +480,10 @@ mod internal {
         fn tags(&self) -> DiagnosticTags {
             self.source.as_diagnostic().tags()
         }
+
+        fn source(&self) -> Option<&dyn Diagnostic> {
+            self.source.as_diagnostic().source()
+        }
     }
 
     /// Diagnostic type returned by [super::DiagnosticExt::with_file_span],
@@ -536,7 +545,7 @@ mod internal {
     /// uses `source_code` as its location source code if `source` doesn't
     /// return one.
     pub struct FileSourceCodeDiagnostic<E> {
-        pub(super) source_code: Option<SourceCode<String, LineIndexBuf>>,
+        pub(super) source_code: Option<SharedSourceCode>,
         pub(super) source: E,
     }
 
@@ -570,7 +579,7 @@ mod internal {
             if let Some(source_code) = &self.source_code {
                 let mut visitor = FileSourceCodeVisitor {
                     visitor,
-                    source_code: source_code.as_deref(),
+                    source_code: source_code.as_borrowed(),
                 };
 
                 self.source.as_diagnostic().advices(&mut visitor)
@@ -583,7 +592,7 @@ mod internal {
             if let Some(source_code) = &self.source_code {
                 let mut visitor = FileSourceCodeVisitor {
                     visitor,
-                    source_code: source_code.as_deref(),
+                    source_code: source_code.as_borrowed(),
                 };
 
                 self.source.as_diagnostic().verbose_advices(&mut visitor)
@@ -597,7 +606,7 @@ mod internal {
             Location {
                 source_code: location
                     .source_code
-                    .or_else(|| Some(self.source_code.as_ref()?.as_deref())),
+                    .or_else(|| Some(self.source_code.as_ref()?.as_borrowed())),
                 ..location
             }
         }
@@ -611,7 +620,7 @@ mod internal {
     /// the location of code frame advices if they don't have one already.
     struct FileSourceCodeVisitor<'a> {
         visitor: &'a mut dyn Visit,
-        source_code: SourceCode<&'a str, &'a LineIndex>,
+        source_code: BorrowedSourceCode<'a>,
     }
 
     impl Visit for FileSourceCodeVisitor<'_> {
@@ -632,6 +641,20 @@ mod internal {
 
         fn record_diff(&mut self, diff: &TextEdit) -> io::Result<()> {
             self.visitor.record_diff(diff)
+        }
+
+        fn record_code_suggestion(
+            &mut self,
+            location: Location<'_>,
+            diff: &TextEdit,
+        ) -> io::Result<()> {
+            self.visitor.record_code_suggestion(
+                Location {
+                    source_code: Some(location.source_code.unwrap_or(self.source_code)),
+                    ..location
+                },
+                diff,
+            )
         }
 
         fn record_backtrace(

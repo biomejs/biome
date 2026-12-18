@@ -6,7 +6,8 @@ use crate::syntax::parse_error::{
 };
 use crate::syntax::{
     AttrInitializerContext, TextExpression, parse_attribute_initializer, parse_html_element,
-    parse_single_text_expression, parse_single_text_expression_content,
+    parse_single_text_expression, parse_single_text_expression_after_opening,
+    parse_single_text_expression_content,
 };
 use crate::token_source::{HtmlLexContext, HtmlReLexContext, RestrictedExpressionStopAt};
 use biome_html_syntax::HtmlSyntaxKind::*;
@@ -17,6 +18,10 @@ use biome_parser::prelude::ParsedSyntax;
 use biome_parser::prelude::ParsedSyntax::{Absent, Present};
 use biome_parser::{Marker, Parser, SyntaxFeature, TokenSet, token_set};
 use biome_rowan::TextRange;
+use biome_unicode_table::{
+    Dispatch::{DIG, DOL, IDT, UNI, ZER},
+    is_js_id_continue, lookup_byte,
+};
 use std::ops::Sub;
 
 pub(crate) fn parse_svelte_hash_block(p: &mut HtmlParser) -> ParsedSyntax {
@@ -36,15 +41,17 @@ pub(crate) fn parse_svelte_hash_block(p: &mut HtmlParser) -> ParsedSyntax {
                 "Expected `if`, `each`, `key`, `await`, or `snippet`",
                 p.cur_range(),
             ));
-
-            if !p.at(T!['}']) {
-                let _ = ParseRecoveryTokenSet::new(HTML_BOGUS, token_set![T!['}']]).recover(p);
-            }
-
-            p.expect(T!['}']);
-            Present(m.complete(p, SVELTE_BOGUS_BLOCK))
+            recover_unknown_block(p, m)
         }
     }
+}
+
+fn recover_unknown_block(p: &mut HtmlParser, m: Marker) -> ParsedSyntax {
+    if !p.at(T!['}']) {
+        let _ = ParseRecoveryTokenSet::new(HTML_BOGUS, token_set![T!['}'], T![<]]).recover(p);
+    }
+    p.expect_with_context(T!['}'], super::regular_context(p));
+    Present(m.complete(p, SVELTE_BOGUS_BLOCK))
 }
 
 pub(crate) fn parse_key_block(p: &mut HtmlParser, parent_marker: Marker) -> ParsedSyntax {
@@ -97,7 +104,7 @@ fn parse_if_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> ParsedSy
         expected_expression(p, range.sub_start(parent_marker.start()))
     });
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
@@ -130,7 +137,7 @@ pub(crate) fn parse_else_if_clause(p: &mut HtmlParser) -> ParsedSyntax {
         expected_expression(p, range.sub_start(m.start()))
     });
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
@@ -146,8 +153,8 @@ pub(crate) fn parse_else_clause(p: &mut HtmlParser) -> ParsedSyntax {
     }
     let m = p.start();
     p.bump_with_context(T!["{:"], HtmlLexContext::Svelte);
-    p.expect(T![else]);
-    p.expect(T!['}']);
+    p.expect_with_context(T![else], HtmlLexContext::Svelte);
+    p.expect_with_context(T!['}'], super::regular_context(p));
     SvelteElementList::new().parse_list(p);
     Present(m.complete(p, SVELTE_ELSE_CLAUSE))
 }
@@ -184,97 +191,48 @@ fn parse_each_block(p: &mut HtmlParser, parent_marker: Marker) -> ParsedSyntax {
     }
 }
 
-/// Parses the "as item, index (key)" part of an each block
-/// This includes the 'as' keyword, the item binding name, optional index, and optional key
-fn parse_each_as_keyed_item(p: &mut HtmlParser) -> ParsedSyntax {
+fn parse_each_binding_clause(p: &mut HtmlParser) -> ParsedSyntax {
     if !p.at(T![as]) {
         return Absent;
     }
 
     let m = p.start();
+    p.bump_with_context(T![as], HtmlLexContext::single_expression());
 
-    // Consume 'as' and switch context for name (stop at comma for optional index)
-    p.bump_with_context(T![as], HtmlLexContext::Svelte);
-
-    // This is the case where a name is actually an expression e.g. `[id, name]`
-    // We need to re-lex so we recognize it as expression instead of name
-    if p.at(T!['{']) {
-        p.re_lex(HtmlReLexContext::Svelte);
-        parse_curly_destructured_name(p)
-    } else if p.at(T!['[']) {
-        p.re_lex(HtmlReLexContext::Svelte);
-        parse_square_destructured_name(p)
+    let clause = p.start();
+    if p.at(HTML_LITERAL) && !p.cur_range().is_empty() {
+        p.bump(HTML_LITERAL);
     } else {
-        // Parse name (required)
-        parse_svelte_name(p)
+        let range = if p.cur_range().is_empty() && !p.at(EOF) {
+            TextRange::at(p.cur_range().start(), 1.into())
+        } else {
+            p.cur_range()
+        };
+        p.error(p.err_builder("Expected a binding pattern after 'as'", range));
     }
-    .or_add_diagnostic(p, |p, range| {
-        p.err_builder("Expected a binding pattern after 'as'", range)
-    });
+    clause.complete(p, HTML_TEXT_EXPRESSION);
 
-    // Re-lex to Svelte context to recognize ',' and other tokens
     p.re_lex(HtmlReLexContext::Svelte);
-
-    // Parse optional index: , index
-    if p.at(T![,]) {
-        parse_each_index(p).ok();
-        // Re-lex again to recognize a key expression opening paren
-        p.re_lex(HtmlReLexContext::Svelte);
-    }
-
-    // Parse optional key: (key_expression)
-    // The key expression includes parentheses as part of the literal
-    parse_each_key(p).ok();
-
-    Present(m.complete(p, SVELTE_EACH_AS_KEYED_ITEM))
+    Present(m.complete(p, SVELTE_EACH_BINDING_CLAUSE))
 }
 
-/// Parse the `( key )` inside the `#each` block
-fn parse_each_key(p: &mut HtmlParser) -> ParsedSyntax {
-    if !p.at(T!['(']) {
-        return Absent;
-    }
-
-    let m = p.start();
-    p.bump_with_context(
-        T!['('],
-        HtmlLexContext::restricted_expression(RestrictedExpressionStopAt::ClosingParen),
-    );
-
-    parse_single_text_expression_content(p).or_add_diagnostic(p, |p, range| {
-        p.err_builder("Expected a key expression in parentheses", range)
-    });
-
-    // Re-lex to Svelte context to recognize ',) and other tokens
-    p.re_lex(HtmlReLexContext::Svelte);
-
-    p.expect(T![')']);
-
-    Present(m.complete(p, SVELTE_EACH_KEY))
-}
-
-/// Parses the ", index" part for index-only syntax (without 'as')
-/// Example: {#each items, i}
+/// Parses the ", index" part for index-only syntax (without 'as').
 fn parse_each_keyed_item(p: &mut HtmlParser) -> ParsedSyntax {
     if !p.at(T![,]) {
         return Absent;
     }
 
     let m = p.start();
-
-    // Parse the index
     parse_each_index(p).ok();
-
     Present(m.complete(p, SVELTE_EACH_KEYED_ITEM))
 }
 
-/// Parses the ", index" part for index-only syntax (without 'as')
-/// Example: {#each items, i}
+/// Parses the ", index" part for index-only syntax (without 'as').
 fn parse_each_index(p: &mut HtmlParser) -> ParsedSyntax {
     if !p.at(T![,]) {
         return Absent;
     }
-    // Parse the index
+
     let m = p.start();
     p.bump_with_context(T![,], HtmlLexContext::Svelte);
     parse_svelte_name(p).or_add_diagnostic(p, |p, range| {
@@ -283,10 +241,9 @@ fn parse_each_index(p: &mut HtmlParser) -> ParsedSyntax {
     Present(m.complete(p, SVELTE_EACH_INDEX))
 }
 
-/// Determines which variant of AnySvelteBlockItem to parse based on lookahead
 fn parse_svelte_block_item(p: &mut HtmlParser) -> ParsedSyntax {
     if p.at(T![as]) {
-        parse_each_as_keyed_item(p)
+        parse_each_binding_clause(p)
     } else if p.at(T![,]) {
         parse_each_keyed_item(p)
     } else {
@@ -315,14 +272,6 @@ fn parse_each_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> (Parse
         )
     });
 
-    if p.at(T!['}']) {
-        has_errors |= true;
-        p.error(p.err_builder(
-            "Expected 'as' keyword for item binding or ',' for index-only syntax",
-            p.cur_range(),
-        ));
-    }
-
     // In case there's nothing parsed, it's possible we have whitespaces or noice.
     // We consume any possible token, so we can recover and resume normal parsing.
     if result.is_none() {
@@ -339,7 +288,7 @@ fn parse_each_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> (Parse
         parse_svelte_block_item(p).ok();
     }
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     (
         Present(parent_marker.complete(p, SVELTE_EACH_OPENING_BLOCK)),
@@ -372,12 +321,56 @@ pub(crate) fn parse_svelte_spread_or_expression(p: &mut HtmlParser) -> ParsedSyn
             .parse_element(p)
             .or_add_diagnostic(p, expected_expression);
 
-        p.expect_with_context(T!['}'], HtmlLexContext::InsideTagSvelte);
+        p.expect_with_context(T!['}'], super::inside_tag_context(p));
         Present(m.complete(p, HTML_SPREAD_ATTRIBUTE))
     } else {
         p.rewind(checkpoint);
         m.abandon(p);
-        parse_single_text_expression(p, HtmlLexContext::InsideTagSvelte)
+        let context = super::inside_tag_context(p);
+        parse_single_text_expression(p, context)
+    }
+}
+
+pub(crate) fn parse_svelte_declaration_or_expression(p: &mut HtmlParser) -> ParsedSyntax {
+    if !Svelte.is_supported(p) || !p.at(T!['{']) {
+        return parse_single_text_expression(p, super::regular_context(p));
+    }
+
+    let checkpoint = p.checkpoint();
+    let m = p.start();
+    let opening_range = p.cur_range();
+    p.bump_with_context(T!['{'], HtmlLexContext::single_expression());
+
+    let text = p.cur_text();
+    let declaration_rest = match text.as_bytes().first() {
+        Some(b'l') => text.strip_prefix("let"),
+        Some(b'c') => text.strip_prefix("const"),
+        _ => None,
+    };
+    let is_declaration = declaration_rest.is_some_and(|rest| match rest.as_bytes().first() {
+        None => true,
+        Some(byte) => match lookup_byte(*byte) {
+            IDT | DOL | DIG | ZER => false,
+            UNI => rest
+                .chars()
+                .next()
+                .is_none_or(|character| !is_js_id_continue(character)),
+            _ => true,
+        },
+    });
+
+    if is_declaration {
+        parse_single_text_expression_content(p).or_add_diagnostic(p, expected_text_expression);
+        p.expect_with_context(T!['}'], super::regular_context(p));
+        Present(m.complete(p, SVELTE_DECLARATION_BLOCK))
+    } else {
+        parse_single_text_expression_after_opening(
+            p,
+            super::regular_context(p),
+            checkpoint,
+            m,
+            opening_range,
+        )
     }
 }
 
@@ -460,7 +453,7 @@ fn parse_await_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> Parse
         has_catch_clause = Some(m.range(p));
     }
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
@@ -480,12 +473,7 @@ fn parse_await_then_clause(p: &mut HtmlParser) -> ParsedSyntax {
     let m = p.start();
     p.bump_with_context(T![then], HtmlLexContext::single_expression());
 
-    parse_single_text_expression_content(p)
-        .or_add_diagnostic(p, |p, range| expected_expression(p, range));
-
-    if p.cur_text().is_empty() {
-        p.bump_remap(HTML_LITERAL);
-    }
+    parse_single_text_expression_content(p).ok();
 
     Present(m.complete(p, SVELTE_AWAIT_THEN_CLAUSE))
 }
@@ -497,11 +485,8 @@ fn parse_await_catch_clause(p: &mut HtmlParser) -> ParsedSyntax {
     let m = p.start();
     p.bump_with_context(T![catch], HtmlLexContext::single_expression());
 
-    parse_single_text_expression_content(p)
-        .or_add_diagnostic(p, |p, range| expected_expression(p, range));
-    if p.cur_text().is_empty() {
-        p.bump_remap(HTML_LITERAL);
-    }
+    parse_single_text_expression_content(p).ok();
+
     Present(m.complete(p, SVELTE_AWAIT_CATCH_CLAUSE))
 }
 
@@ -605,7 +590,7 @@ fn parse_await_then_or_catch_block(
         return (Absent, BlockParsed::None);
     }
     let m = p.start();
-    p.bump(T!["{:"]);
+    p.bump_with_context(T!["{:"], HtmlLexContext::Svelte);
 
     if p.at(T![then]) {
         (
@@ -634,15 +619,9 @@ fn parse_await_then_block(
     }
     p.bump_with_context(T![then], HtmlLexContext::single_expression());
 
-    parse_single_text_expression_content(p)
-        .or_add_diagnostic(p, |p, range| expected_expression(p, range));
+    parse_single_text_expression_content(p).ok();
 
-    if p.cur_text().is_empty() {
-        p.bump_remap(HTML_LITERAL);
-        p.error(p.err_builder("Expected an expression after 'then'", p.cur_range()));
-    }
-
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
@@ -672,15 +651,9 @@ fn parse_await_catch_block(
     }
     p.bump_with_context(T![catch], HtmlLexContext::single_expression());
 
-    parse_single_text_expression_content(p)
-        .or_add_diagnostic(p, |p, range| expected_expression(p, range));
+    parse_single_text_expression_content(p).ok();
 
-    if p.cur_text().is_empty() {
-        p.bump_remap(HTML_LITERAL);
-        p.error(p.err_builder("Expected an expression after 'catch'", p.cur_range()));
-    }
-
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
@@ -737,42 +710,13 @@ fn parse_snippet_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> Par
         p.error(p.err_builder("Expected an expression after 'snippet'", p.cur_range()));
     }
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     SvelteElementList::new()
         .with_stop_at_curly_colon()
         .parse_list(p);
 
     Present(parent_marker.complete(p, SVELTE_SNIPPET_OPENING_BLOCK))
-}
-
-fn parse_curly_destructured_name(p: &mut HtmlParser) -> ParsedSyntax {
-    if !p.at(T!['{']) {
-        return Absent;
-    }
-    let m = p.start();
-
-    p.bump_with_context(T!['{'], HtmlLexContext::Svelte);
-
-    SvelteBindingAssignmentBindingList.parse_list(p);
-
-    p.expect(T!['}']);
-
-    Present(m.complete(p, SVELTE_CURLY_DESTRUCTURED_NAME))
-}
-
-fn parse_square_destructured_name(p: &mut HtmlParser) -> ParsedSyntax {
-    if !p.at(T!['[']) {
-        return Absent;
-    }
-    let m = p.start();
-    p.bump_with_context(T!['['], HtmlLexContext::Svelte);
-
-    SvelteBindingAssignmentBindingList.parse_list(p);
-
-    p.expect_with_context(T![']'], HtmlLexContext::Svelte);
-
-    Present(m.complete(p, SVELTE_SQUARE_DESTRUCTURED_NAME))
 }
 
 // #endregion
@@ -796,14 +740,14 @@ pub(crate) fn parse_opening_block(
         expected_expression(p, range.sub_start(m.start()))
     });
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(m.complete(p, node))
 }
 
 /// Parses a `{/<keyword> }` block.
 ///
-/// `node` is the name of the node to emit
+/// `node` is the name of the node to emit.
 pub(crate) fn parse_closing_block(
     p: &mut HtmlParser,
     keyword: HtmlSyntaxKind,
@@ -817,7 +761,7 @@ pub(crate) fn parse_closing_block(
 
     p.expect_with_context(keyword, HtmlLexContext::Svelte);
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(m.complete(p, node))
 }
@@ -839,13 +783,7 @@ pub(crate) fn parse_svelte_at_block(p: &mut HtmlParser) -> ParsedSyntax {
                 "Expected `render`, `html`, `const`, or `debug`",
                 p.cur_range(),
             ));
-
-            if !p.at(T!['}']) {
-                let _ = ParseRecoveryTokenSet::new(HTML_BOGUS, token_set![T!['}']]).recover(p);
-            }
-
-            p.expect(T!['}']);
-            Present(m.complete(p, SVELTE_BOGUS_BLOCK))
+            recover_unknown_block(p, m)
         }
     }
 }
@@ -857,7 +795,7 @@ pub(crate) fn parse_debug_block(p: &mut HtmlParser, marker: Marker) -> ParsedSyn
 
     BindingList.parse_list(p);
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(marker.complete(p, SVELTE_DEBUG_BLOCK))
 }
@@ -870,7 +808,7 @@ pub(crate) fn parse_html_block(p: &mut HtmlParser, marker: Marker) -> ParsedSynt
 
     parse_single_text_expression_content(p).or_add_diagnostic(p, expected_text_expression);
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(marker.complete(p, SVELTE_HTML_BLOCK))
 }
@@ -883,7 +821,7 @@ pub(crate) fn parse_render_block(p: &mut HtmlParser, marker: Marker) -> ParsedSy
 
     parse_single_text_expression_content(p).or_add_diagnostic(p, expected_text_expression);
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(marker.complete(p, SVELTE_RENDER_BLOCK))
 }
@@ -898,7 +836,7 @@ pub(crate) fn parse_attach_attribute(p: &mut HtmlParser) -> ParsedSyntax {
 
     parse_single_text_expression_content(p).or_add_diagnostic(p, expected_text_expression);
 
-    p.expect_with_context(T!['}'], HtmlLexContext::InsideTagSvelte);
+    p.expect_with_context(T!['}'], super::inside_tag_context(p));
 
     Present(m.complete(p, SVELTE_ATTACH_ATTRIBUTE))
 }
@@ -911,7 +849,7 @@ pub(crate) fn parse_const_block(p: &mut HtmlParser, marker: Marker) -> ParsedSyn
 
     parse_single_text_expression_content(p).or_add_diagnostic(p, expected_text_expression);
 
-    p.expect(T!['}']);
+    p.expect_with_context(T!['}'], super::regular_context(p));
 
     Present(marker.complete(p, SVELTE_CONST_BLOCK))
 }
@@ -988,23 +926,12 @@ fn parse_svelte_binding_property(p: &mut HtmlParser) -> ParsedSyntax {
 }
 
 fn parse_binding_literal(p: &mut HtmlParser) -> ParsedSyntax {
-    let m = p.start();
-    p.bump_with_context(HTML_LITERAL, HtmlLexContext::InsideTagSvelte);
-    Present(m.complete(p, SVELTE_LITERAL))
-}
-
-/// Parses `...rest`
-fn parse_rest_name(p: &mut HtmlParser) -> ParsedSyntax {
-    if !p.at(T![...]) {
+    if !p.at(HTML_LITERAL) {
         return Absent;
     }
     let m = p.start();
-    p.bump_with_context(T![...], HtmlLexContext::Svelte);
-    parse_svelte_name(p).or_add_diagnostic(p, |p, range| {
-        p.err_builder("Expected a valid Svelte name after '...'", range)
-    });
-
-    Present(m.complete(p, SVELTE_REST_BINDING))
+    p.bump_with_context(HTML_LITERAL, HtmlLexContext::SvelteBindingLiteral);
+    Present(m.complete(p, SVELTE_LITERAL))
 }
 
 #[derive(Default)]
@@ -1029,15 +956,12 @@ impl ParseNodeList for SvelteElementList {
     const LIST_KIND: Self::Kind = HTML_ELEMENT_LIST;
 
     fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
-        parse_html_element(p)
+        parse_html_element(p, false, false)
     }
 
     fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        let at_l_angle0 = p.at(T![<]);
-        let at_slash1 = p.nth_at(1, T![/]);
-        let at_eof = p.at(EOF);
-        at_l_angle0 && at_slash1
-            || at_eof
+        p.at(EOF)
+            || p.at(T![<]) && p.nth_at(1, T![/])
             || p.at(T!["{/"])
             || (self.stop_at_curly_colon && p.at(T!["{:"]))
     }
@@ -1068,8 +992,7 @@ impl ParseNodeList for SvelteElseIfClauseLit {
     }
 
     fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        let closing = p.at(T!["{/"]);
-        if closing {
+        if p.at(T!["{/"]) {
             return true;
         }
 
@@ -1092,55 +1015,6 @@ impl ParseNodeList for SvelteElseIfClauseLit {
     }
 }
 
-#[derive(Debug)]
-struct SvelteBindingAssignmentBindingList;
-
-impl ParseSeparatedList for SvelteBindingAssignmentBindingList {
-    type Kind = HtmlSyntaxKind;
-    type Parser<'source> = HtmlParser<'source>;
-    const LIST_KIND: Self::Kind = SVELTE_BINDING_ASSIGNMENT_BINDING_LIST;
-
-    fn parse_element(&mut self, p: &mut Self::Parser<'_>) -> ParsedSyntax {
-        if p.at(T![...]) {
-            parse_rest_name(p)
-        } else if p.at(T!['{']) {
-            let result = parse_curly_destructured_name(p);
-            p.re_lex(HtmlReLexContext::Svelte);
-            result
-        } else if p.at(T!['[']) {
-            let result = parse_square_destructured_name(p);
-            p.re_lex(HtmlReLexContext::Svelte);
-            result
-        } else {
-            parse_svelte_name(p)
-        }
-    }
-
-    fn is_at_list_end(&self, p: &mut Self::Parser<'_>) -> bool {
-        p.at(T!['}']) || p.at(T![']'])
-    }
-
-    fn recover(
-        &mut self,
-        p: &mut Self::Parser<'_>,
-        parsed_element: ParsedSyntax,
-    ) -> RecoveryResult {
-        parsed_element.or_recover_with_token_set(
-            p,
-            &ParseRecoveryTokenSet::new(SVELTE_BOGUS_BLOCK, BLOCK_RECOVER),
-            expected_svelte_closing_block,
-        )
-    }
-
-    fn separating_element_kind(&mut self) -> Self::Kind {
-        T![,]
-    }
-
-    fn expect_separator(&mut self, p: &mut Self::Parser<'_>) -> bool {
-        p.expect_with_context(self.separating_element_kind(), HtmlLexContext::Svelte)
-    }
-}
-
 // #region Directives parsing functions
 
 pub(crate) fn parse_svelte_directive(p: &mut HtmlParser) -> ParsedSyntax {
@@ -1152,7 +1026,7 @@ pub(crate) fn parse_svelte_directive(p: &mut HtmlParser) -> ParsedSyntax {
     p.re_lex(HtmlReLexContext::Svelte);
 
     match p.cur() {
-        T![bind] => parse_directive(p, T![bind], SVELTE_BIND_DIRECTIVE, HtmlLexContext::Svelte),
+        T![bind] => parse_bind_directive(p),
         T![transition] => parse_directive(
             p,
             T![transition],
@@ -1211,6 +1085,101 @@ fn parse_directive_value(p: &mut HtmlParser, context_after_colon: HtmlLexContext
     Present(m.complete(p, SVELTE_DIRECTIVE_VALUE))
 }
 
+fn parse_bind_directive(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at(T![bind]) {
+        return Absent;
+    }
+
+    let m = p.start();
+    p.bump_with_context(T![bind], HtmlLexContext::Svelte);
+
+    parse_bind_directive_value(p).or_add_diagnostic(p, expected_valid_directive);
+
+    Present(m.complete(p, SVELTE_BIND_DIRECTIVE))
+}
+
+fn parse_bind_directive_value(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at(T![:]) {
+        return Absent;
+    }
+
+    let m = p.start();
+
+    p.bump_with_context(T![:], HtmlLexContext::Svelte);
+    if p.cur_text().is_empty() {
+        p.error(p.err_builder("The directive can't be empty.", p.cur_range()))
+    } else {
+        parse_svelte_binding_property(p).or_add_diagnostic(p, expected_name);
+    }
+
+    ModifiersList.parse_list(p);
+
+    if p.at(T![=]) {
+        parse_bind_initializer(p).ok();
+    } else {
+        p.re_lex(HtmlReLexContext::InsideTag);
+    }
+
+    Present(m.complete(p, SVELTE_DIRECTIVE_VALUE))
+}
+
+fn parse_bind_initializer(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at(T![=]) {
+        return Absent;
+    }
+
+    let checkpoint = p.checkpoint();
+    let m = p.start();
+
+    p.bump_with_context(T![=], HtmlLexContext::AttributeValue);
+
+    if p.at(T!['{']) {
+        let expression = p.start();
+        p.bump_with_context(
+            T!['{'],
+            HtmlLexContext::restricted_expression(RestrictedExpressionStopAt::Comma),
+        );
+
+        parse_bind_function_text_expression(p, HtmlLexContext::Svelte).ok();
+
+        if p.at(T![,]) {
+            p.bump_with_context(T![,], HtmlLexContext::single_expression());
+            parse_bind_function_text_expression(p, HtmlLexContext::Svelte).ok();
+
+            if p.at(T!['}']) {
+                p.bump_remap_with_context(T!['}'], super::inside_tag_context(p));
+                expression.complete(p, SVELTE_BIND_FUNCTION_BINDING_EXPRESSION);
+                return Present(m.complete(p, SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE));
+            }
+        }
+
+        expression.abandon(p);
+    }
+
+    m.abandon(p);
+    p.rewind(checkpoint);
+    parse_attribute_initializer(p, AttrInitializerContext::Regular)
+}
+
+fn parse_bind_function_text_expression(
+    p: &mut HtmlParser,
+    context: HtmlLexContext,
+) -> ParsedSyntax {
+    if p.at_ts(token_set![T![<], T!['}'], T![,], EOF]) {
+        return Absent;
+    }
+
+    let m = p.start();
+    if p.cur_text().is_empty() {
+        m.abandon(p);
+        p.re_lex(HtmlReLexContext::Svelte);
+        return Absent;
+    }
+
+    p.bump_remap_with_context(HTML_LITERAL, context);
+    Present(m.complete(p, HTML_TEXT_EXPRESSION))
+}
+
 /// Parses a general directive. `token` is the keyword to parse, and `node_kind` is the kind of the node to emit.
 fn parse_directive(
     p: &mut HtmlParser,
@@ -1266,7 +1235,7 @@ impl ParseNodeList for ModifiersList {
 
 // #region Check functions
 
-const SVELTE_KEYWORDS: TokenSet<HtmlSyntaxKind> = token_set!(
+pub const SVELTE_KEYWORDS: TokenSet<HtmlSyntaxKind> = token_set!(
     T![if],
     T![else],
     T![each],

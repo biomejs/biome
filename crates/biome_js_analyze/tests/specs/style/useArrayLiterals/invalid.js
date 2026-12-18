@@ -28,3 +28,9 @@ new Array
 var xs = globalThis.Array();
 
 var xs = window.Array();
+
+var xs = Array(x, ...args);
+
+var xs = new Array(...a, ...b);
+
+var xs = Array(x, y, ...args);

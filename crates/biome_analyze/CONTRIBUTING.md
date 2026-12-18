@@ -608,10 +608,16 @@ Some rules may allow customization [using per-rule options in `biome.json`](http
 
 Rule options must be placed inside the crate `biome_rule_options`. If you run the command `just gen-analyzer`, the codegen
 should have created a new file inside the crate that has the name of your rule. For example, if the rule name is `useThisConvention`
-you should see a file `use_this_convention.rs` inside `biome_rule_options/lib`. Inside this file you'll see a struct called `UseThisConventionOptions`.
+you should see a file `use_this_convention.rs` inside `biome_rule_options/src`.
 
-Use this struct to add the options.
+This file declares `UseThisConventionOptions` as an alias of `EmptyRuleOptions`, the options type shared by
+the rules without options:
 
+```rust
+pub type UseThisConventionOptions = crate::EmptyRuleOptions;
+```
+
+To add options, replace the alias with a struct of the same name, as shown in [Representing the rule options in Rust](#representing-the-rule-options-in-rust).
 ##### Options for our example rule
 
 Let's assume that the rule we want to implement supports the following options:
@@ -769,7 +775,7 @@ could be `["e", "f"]` instead of `["f"]`.
 When merging rules options, you usually want to resetting the options instead of combining them.
 
 Note that every option is also wrapped in an `Option<_>`.
-This allows to properly merge options by tracking the ones that are set and the ones that are unset.
+This allows you to properly merge options by tracking the ones that are set and the ones that are unset.
 
 With these types in place, you can set the associated type `Options` of the rule:
 
@@ -1102,6 +1108,15 @@ struct MissingYieldVisitor {
 impl Visitor for MissingYieldVisitor {
     type Language = JsLanguage;
 
+    // Declare the node kinds `visit` reads, so the analyzer can skip the others.
+    // Returning `None` makes the whole phase walk every node.
+    fn visited_kinds(
+        &self,
+        _: Option<SyntaxKindSet<JsLanguage>>,
+    ) -> Option<SyntaxKindSet<JsLanguage>> {
+        Some(AnyFunctionLike::KIND_SET.union(JsYieldExpression::KIND_SET))
+    }
+
     fn visit(
         &mut self,
         event: &WalkEvent<SyntaxNode<Self::Language>>,
@@ -1210,6 +1225,7 @@ Most of the time, you actually want to compare against a `&str`, or a `TokenText
 Inherently, syntax trees are quite deeply nested. Biome's syntax data structures make heavy use of the `Result` and `Option` types to represent the absence of a value. It may be tempting to use `unwrap()` or `expect()` to avoid the `Result` and `Option` types, but this is not recommended because those panic. Sometimes, it's not convenient to use the `?` operator. Whatever the case may be, you might end up with something like this:
 
 ```rust
+// Avoid this
 if let Ok(object_member_name) = property_object_member.name() {
     if let Some(key_name) = object_member_name.name() {
         if key_name.text().trim() == "data" {
@@ -1221,6 +1237,7 @@ if let Ok(object_member_name) = property_object_member.name() {
 Rust provides comprehensive helper functions to avoid things like this, such as `map`, `filter`, and `and_then`. Which allows you to write code that is more concise and easier to read.
 
 ```rust
+// Do this instead
 property_object_member
   .name()
   .ok()
@@ -1230,6 +1247,26 @@ property_object_member
   .and_then(|value| match value {
 ...
 ```
+
+##### Using Weakly Typed Syntax Nodes
+
+It may be tempting to use the weakly typed syntax nodes, like `JsSyntaxNode`, as function parameters.
+
+```rust
+// Avoid this
+fn is_react_call(node: &JsSyntaxNode) -> bool { ... }
+```
+
+However, doing this is very error prone because you're allowed to call it with any node. It can result in false positives.
+
+Instead, you should protect the function by using strongly typed nodes that restrict the exact kinds of syntax that function is meant to accept.
+
+```rust
+// Do this instead
+fn is_react_call(node: &JsCallExpression) -> bool { ... }
+```
+
+You can use `declare_node_union!` to define custom sets of nodes. See: [Querying multiple node types via `declare_node_union!`](#querying-multiple-node-types-via-declare_node_union)
 
 ### Testing the Rule
 
@@ -1313,7 +1350,8 @@ The documentation needs to adhere to the following rules:
 - The **first** paragraph of the documentation is used as a brief description of the rule,
   and it **must** be written in one single line. Breaking the paragraph into multiple lines
   will break the table contents of the rules overview page.
-- The next paragraphs can be used to further document the rule with as many details as you see fit.
+- The next paragraphs state what the rule covers and skips, and what its fix changes.
+  Prefer plain lists, and leave out how the rule is implemented.
 - The documentation must have a `## Examples` header, followed by two headers: `### Invalid` and `### Valid`.
   `### Invalid` must go first because we need to show when the rule is triggered.
 - Rule options if any, must be documented in the `## Options` section, after the `## Examples` header.
@@ -1580,7 +1618,7 @@ use biome_analyze::declare_lint_rule;
 declare_lint_rule! {
     /// Disallow the use of `var`.
     ///
-    /// _ES2015_ allows to create variables with block scope instead of function scope
+    /// _ES2015_ allows you to create variables with block scope instead of function scope
     /// using the `let` and `const` keywords.
     /// Block scope is common in many other programming languages and helps to avoid mistakes.
     ///

@@ -7,7 +7,6 @@ use crate::{
     HtmlSyntaxElementChildren as SyntaxElementChildren,
     HtmlSyntaxKind::{self as SyntaxKind, *},
     HtmlSyntaxList as SyntaxList, HtmlSyntaxNode as SyntaxNode, HtmlSyntaxToken as SyntaxToken,
-    macros::map_syntax_node,
 };
 use biome_rowan::{
     AstNode, AstNodeList, AstNodeListIterator, AstNodeSlotMap, AstSeparatedList,
@@ -19,6 +18,281 @@ use std::fmt::{Debug, Formatter};
 #[doc = r" Sentinel value indicating a missing element in a dynamic node, where"]
 #[doc = r" the slots are not statically known."]
 pub(crate) const SLOT_MAP_EMPTY_VALUE: u8 = u8::MAX;
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularBindingName {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularBindingName {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularBindingNameFields {
+        AngularBindingNameFields {
+            value_token: self.value_token(),
+        }
+    }
+    pub fn value_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+}
+impl Serialize for AngularBindingName {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularBindingNameFields {
+    pub value_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularEventBinding {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularEventBinding {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularEventBindingFields {
+        AngularEventBindingFields {
+            l_paren_token: self.l_paren_token(),
+            name: self.name(),
+            r_paren_token: self.r_paren_token(),
+            initializer: self.initializer(),
+        }
+    }
+    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn name(&self) -> SyntaxResult<AngularBindingName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+        support::node(&self.syntax, 3usize)
+    }
+}
+impl Serialize for AngularEventBinding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularEventBindingFields {
+    pub l_paren_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<AngularBindingName>,
+    pub r_paren_token: SyntaxResult<SyntaxToken>,
+    pub initializer: Option<HtmlAttributeInitializerClause>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularPropertyBinding {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularPropertyBinding {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularPropertyBindingFields {
+        AngularPropertyBindingFields {
+            l_brack_token: self.l_brack_token(),
+            name: self.name(),
+            r_brack_token: self.r_brack_token(),
+            initializer: self.initializer(),
+        }
+    }
+    pub fn l_brack_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn name(&self) -> SyntaxResult<AngularBindingName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_brack_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+        support::node(&self.syntax, 3usize)
+    }
+}
+impl Serialize for AngularPropertyBinding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularPropertyBindingFields {
+    pub l_brack_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<AngularBindingName>,
+    pub r_brack_token: SyntaxResult<SyntaxToken>,
+    pub initializer: Option<HtmlAttributeInitializerClause>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularStructuralDirective {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularStructuralDirective {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularStructuralDirectiveFields {
+        AngularStructuralDirectiveFields {
+            star_token: self.star_token(),
+            name: self.name(),
+            initializer: self.initializer(),
+        }
+    }
+    pub fn star_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn name(&self) -> SyntaxResult<AngularBindingName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+        support::node(&self.syntax, 2usize)
+    }
+}
+impl Serialize for AngularStructuralDirective {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularStructuralDirectiveFields {
+    pub star_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<AngularBindingName>,
+    pub initializer: Option<HtmlAttributeInitializerClause>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularTemplateRefVariable {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularTemplateRefVariable {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularTemplateRefVariableFields {
+        AngularTemplateRefVariableFields {
+            hash_token: self.hash_token(),
+            name: self.name(),
+            initializer: self.initializer(),
+        }
+    }
+    pub fn hash_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn name(&self) -> SyntaxResult<AngularBindingName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+        support::node(&self.syntax, 2usize)
+    }
+}
+impl Serialize for AngularTemplateRefVariable {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularTemplateRefVariableFields {
+    pub hash_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<AngularBindingName>,
+    pub initializer: Option<HtmlAttributeInitializerClause>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AngularTwoWayBinding {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AngularTwoWayBinding {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AngularTwoWayBindingFields {
+        AngularTwoWayBindingFields {
+            l_bracket_paren_token: self.l_bracket_paren_token(),
+            name: self.name(),
+            r_bracket_paren_token: self.r_bracket_paren_token(),
+            initializer: self.initializer(),
+        }
+    }
+    pub fn l_bracket_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn name(&self) -> SyntaxResult<AngularBindingName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_bracket_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+        support::node(&self.syntax, 3usize)
+    }
+}
+impl Serialize for AngularTwoWayBinding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AngularTwoWayBindingFields {
+    pub l_bracket_paren_token: SyntaxResult<SyntaxToken>,
+    pub name: SyntaxResult<AngularBindingName>,
+    pub r_bracket_paren_token: SyntaxResult<SyntaxToken>,
+    pub initializer: Option<HtmlAttributeInitializerClause>,
+}
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct AstroClassDirective {
     pub(crate) syntax: SyntaxNode,
@@ -98,6 +372,51 @@ impl Serialize for AstroClientDirective {
 pub struct AstroClientDirectiveFields {
     pub client_token: SyntaxResult<SyntaxToken>,
     pub value: SyntaxResult<AstroDirectiveValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AstroClosingFragment {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AstroClosingFragment {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AstroClosingFragmentFields {
+        AstroClosingFragmentFields {
+            l_angle_token: self.l_angle_token(),
+            slash_token: self.slash_token(),
+            r_angle_token: self.r_angle_token(),
+        }
+    }
+    pub fn l_angle_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn slash_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn r_angle_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for AstroClosingFragment {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AstroClosingFragmentFields {
+    pub l_angle_token: SyntaxResult<SyntaxToken>,
+    pub slash_token: SyntaxResult<SyntaxToken>,
+    pub r_angle_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct AstroDefineDirective {
@@ -220,6 +539,51 @@ pub struct AstroEmbeddedContentFields {
     pub content_token: Option<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AstroFragment {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AstroFragment {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AstroFragmentFields {
+        AstroFragmentFields {
+            opening_fragment: self.opening_fragment(),
+            children: self.children(),
+            closing_fragment: self.closing_fragment(),
+        }
+    }
+    pub fn opening_fragment(&self) -> SyntaxResult<AstroOpeningFragment> {
+        support::required_node(&self.syntax, 0usize)
+    }
+    pub fn children(&self) -> HtmlElementList {
+        support::list(&self.syntax, 1usize)
+    }
+    pub fn closing_fragment(&self) -> SyntaxResult<AstroClosingFragment> {
+        support::required_node(&self.syntax, 2usize)
+    }
+}
+impl Serialize for AstroFragment {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AstroFragmentFields {
+    pub opening_fragment: SyntaxResult<AstroOpeningFragment>,
+    pub children: HtmlElementList,
+    pub closing_fragment: SyntaxResult<AstroClosingFragment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct AstroFrontmatterElement {
     pub(crate) syntax: SyntaxNode,
 }
@@ -303,6 +667,46 @@ impl Serialize for AstroIsDirective {
 pub struct AstroIsDirectiveFields {
     pub is_token: SyntaxResult<SyntaxToken>,
     pub value: SyntaxResult<AstroDirectiveValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AstroOpeningFragment {
+    pub(crate) syntax: SyntaxNode,
+}
+impl AstroOpeningFragment {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> AstroOpeningFragmentFields {
+        AstroOpeningFragmentFields {
+            l_angle_token: self.l_angle_token(),
+            r_angle_token: self.r_angle_token(),
+        }
+    }
+    pub fn l_angle_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn r_angle_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+}
+impl Serialize for AstroOpeningFragment {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct AstroOpeningFragmentFields {
+    pub l_angle_token: SyntaxResult<SyntaxToken>,
+    pub r_angle_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct AstroServerDirective {
@@ -773,6 +1177,7 @@ impl HtmlDirective {
             l_angle_token: self.l_angle_token(),
             excl_token: self.excl_token(),
             doctype_token: self.doctype_token(),
+            name_token: self.name_token(),
             html_token: self.html_token(),
             quirk_token: self.quirk_token(),
             public_id_token: self.public_id_token(),
@@ -789,20 +1194,23 @@ impl HtmlDirective {
     pub fn doctype_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 2usize)
     }
-    pub fn html_token(&self) -> Option<SyntaxToken> {
+    pub fn name_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, 3usize)
     }
-    pub fn quirk_token(&self) -> Option<SyntaxToken> {
+    pub fn html_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, 4usize)
     }
-    pub fn public_id_token(&self) -> Option<SyntaxToken> {
+    pub fn quirk_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, 5usize)
     }
-    pub fn system_id_token(&self) -> Option<SyntaxToken> {
+    pub fn public_id_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, 6usize)
     }
+    pub fn system_id_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, 7usize)
+    }
     pub fn r_angle_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 7usize)
+        support::required_token(&self.syntax, 8usize)
     }
 }
 impl Serialize for HtmlDirective {
@@ -818,6 +1226,7 @@ pub struct HtmlDirectiveFields {
     pub l_angle_token: SyntaxResult<SyntaxToken>,
     pub excl_token: SyntaxResult<SyntaxToken>,
     pub doctype_token: SyntaxResult<SyntaxToken>,
+    pub name_token: Option<SyntaxToken>,
     pub html_token: Option<SyntaxToken>,
     pub quirk_token: Option<SyntaxToken>,
     pub public_id_token: Option<SyntaxToken>,
@@ -976,7 +1385,7 @@ impl HtmlMemberName {
     pub fn dot_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 1usize)
     }
-    pub fn member(&self) -> SyntaxResult<HtmlTagName> {
+    pub fn member(&self) -> SyntaxResult<HtmlComponentName> {
         support::required_node(&self.syntax, 2usize)
     }
 }
@@ -992,7 +1401,7 @@ impl Serialize for HtmlMemberName {
 pub struct HtmlMemberNameFields {
     pub object: SyntaxResult<AnyHtmlComponentObjectName>,
     pub dot_token: SyntaxResult<SyntaxToken>,
-    pub member: SyntaxResult<HtmlTagName>,
+    pub member: SyntaxResult<HtmlComponentName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct HtmlOpeningElement {
@@ -1045,6 +1454,56 @@ pub struct HtmlOpeningElementFields {
     pub r_angle_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct HtmlProcessingInstruction {
+    pub(crate) syntax: SyntaxNode,
+}
+impl HtmlProcessingInstruction {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> HtmlProcessingInstructionFields {
+        HtmlProcessingInstructionFields {
+            start_token: self.start_token(),
+            target: self.target(),
+            attributes: self.attributes(),
+            end_token: self.end_token(),
+        }
+    }
+    pub fn start_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn target(&self) -> SyntaxResult<AnyHtmlTagName> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn attributes(&self) -> HtmlAttributeList {
+        support::list(&self.syntax, 2usize)
+    }
+    pub fn end_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 3usize)
+    }
+}
+impl Serialize for HtmlProcessingInstruction {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct HtmlProcessingInstructionFields {
+    pub start_token: SyntaxResult<SyntaxToken>,
+    pub target: SyntaxResult<AnyHtmlTagName>,
+    pub attributes: HtmlAttributeList,
+    pub end_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct HtmlRoot {
     pub(crate) syntax: SyntaxNode,
 }
@@ -1062,8 +1521,7 @@ impl HtmlRoot {
         HtmlRootFields {
             bom_token: self.bom_token(),
             frontmatter: self.frontmatter(),
-            directive: self.directive(),
-            html: self.html(),
+            items: self.items(),
             eof_token: self.eof_token(),
         }
     }
@@ -1073,14 +1531,11 @@ impl HtmlRoot {
     pub fn frontmatter(&self) -> Option<AnyAstroFrontmatterElement> {
         support::node(&self.syntax, 1usize)
     }
-    pub fn directive(&self) -> Option<HtmlDirective> {
-        support::node(&self.syntax, 2usize)
-    }
-    pub fn html(&self) -> HtmlElementList {
-        support::list(&self.syntax, 3usize)
+    pub fn items(&self) -> HtmlRootItemList {
+        support::list(&self.syntax, 2usize)
     }
     pub fn eof_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 4usize)
+        support::required_token(&self.syntax, 3usize)
     }
 }
 impl Serialize for HtmlRoot {
@@ -1095,8 +1550,7 @@ impl Serialize for HtmlRoot {
 pub struct HtmlRootFields {
     pub bom_token: Option<SyntaxToken>,
     pub frontmatter: Option<AnyAstroFrontmatterElement>,
-    pub directive: Option<HtmlDirective>,
-    pub html: HtmlElementList,
+    pub items: HtmlRootItemList,
     pub eof_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -1178,8 +1632,8 @@ impl HtmlSingleTextExpression {
     pub fn l_curly_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn expression(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn expression(&self) -> Option<HtmlTextExpression> {
+        support::node(&self.syntax, 1usize)
     }
     pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 2usize)
@@ -1196,7 +1650,7 @@ impl Serialize for HtmlSingleTextExpression {
 #[derive(Serialize)]
 pub struct HtmlSingleTextExpressionFields {
     pub l_curly_token: SyntaxResult<SyntaxToken>,
-    pub expression: SyntaxResult<HtmlTextExpression>,
+    pub expression: Option<HtmlTextExpression>,
     pub r_curly_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -1518,8 +1972,8 @@ impl SvelteAwaitCatchBlock {
     pub fn catch_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 1usize)
     }
-    pub fn name(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 2usize)
+    pub fn name(&self) -> Option<HtmlTextExpression> {
+        support::node(&self.syntax, 2usize)
     }
     pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 3usize)
@@ -1540,7 +1994,7 @@ impl Serialize for SvelteAwaitCatchBlock {
 pub struct SvelteAwaitCatchBlockFields {
     pub sv_curly_colon_token: SyntaxResult<SyntaxToken>,
     pub catch_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<HtmlTextExpression>,
+    pub name: Option<HtmlTextExpression>,
     pub r_curly_token: SyntaxResult<SyntaxToken>,
     pub children: HtmlElementList,
 }
@@ -1567,8 +2021,8 @@ impl SvelteAwaitCatchClause {
     pub fn catch_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn name(&self) -> Option<HtmlTextExpression> {
+        support::node(&self.syntax, 1usize)
     }
 }
 impl Serialize for SvelteAwaitCatchClause {
@@ -1582,7 +2036,7 @@ impl Serialize for SvelteAwaitCatchClause {
 #[derive(Serialize)]
 pub struct SvelteAwaitCatchClauseFields {
     pub catch_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<HtmlTextExpression>,
+    pub name: Option<HtmlTextExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteAwaitClosingBlock {
@@ -1723,8 +2177,8 @@ impl SvelteAwaitThenBlock {
     pub fn then_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 1usize)
     }
-    pub fn name(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 2usize)
+    pub fn name(&self) -> Option<HtmlTextExpression> {
+        support::node(&self.syntax, 2usize)
     }
     pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 3usize)
@@ -1745,7 +2199,7 @@ impl Serialize for SvelteAwaitThenBlock {
 pub struct SvelteAwaitThenBlockFields {
     pub sv_curly_colon_token: SyntaxResult<SyntaxToken>,
     pub then_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<HtmlTextExpression>,
+    pub name: Option<HtmlTextExpression>,
     pub r_curly_token: SyntaxResult<SyntaxToken>,
     pub children: HtmlElementList,
 }
@@ -1772,8 +2226,8 @@ impl SvelteAwaitThenClause {
     pub fn then_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn name(&self) -> Option<HtmlTextExpression> {
+        support::node(&self.syntax, 1usize)
     }
 }
 impl Serialize for SvelteAwaitThenClause {
@@ -1787,7 +2241,7 @@ impl Serialize for SvelteAwaitThenClause {
 #[derive(Serialize)]
 pub struct SvelteAwaitThenClauseFields {
     pub then_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<HtmlTextExpression>,
+    pub name: Option<HtmlTextExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteBindDirective {
@@ -1828,6 +2282,101 @@ impl Serialize for SvelteBindDirective {
 pub struct SvelteBindDirectiveFields {
     pub bind_token: SyntaxResult<SyntaxToken>,
     pub value: SyntaxResult<SvelteDirectiveValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteBindFunctionBindingExpression {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteBindFunctionBindingExpression {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteBindFunctionBindingExpressionFields {
+        SvelteBindFunctionBindingExpressionFields {
+            l_curly_token: self.l_curly_token(),
+            get: self.get(),
+            comma_token: self.comma_token(),
+            set: self.set(),
+            r_curly_token: self.r_curly_token(),
+        }
+    }
+    pub fn l_curly_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn get(&self) -> SyntaxResult<HtmlTextExpression> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn comma_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+    pub fn set(&self) -> SyntaxResult<HtmlTextExpression> {
+        support::required_node(&self.syntax, 3usize)
+    }
+    pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 4usize)
+    }
+}
+impl Serialize for SvelteBindFunctionBindingExpression {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteBindFunctionBindingExpressionFields {
+    pub l_curly_token: SyntaxResult<SyntaxToken>,
+    pub get: SyntaxResult<HtmlTextExpression>,
+    pub comma_token: SyntaxResult<SyntaxToken>,
+    pub set: SyntaxResult<HtmlTextExpression>,
+    pub r_curly_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteBindFunctionBindingInitializerClause {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteBindFunctionBindingInitializerClause {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteBindFunctionBindingInitializerClauseFields {
+        SvelteBindFunctionBindingInitializerClauseFields {
+            eq_token: self.eq_token(),
+            value: self.value(),
+        }
+    }
+    pub fn eq_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn value(&self) -> SyntaxResult<SvelteBindFunctionBindingExpression> {
+        support::required_node(&self.syntax, 1usize)
+    }
+}
+impl Serialize for SvelteBindFunctionBindingInitializerClause {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteBindFunctionBindingInitializerClauseFields {
+    pub eq_token: SyntaxResult<SyntaxToken>,
+    pub value: SyntaxResult<SvelteBindFunctionBindingExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteClassDirective {
@@ -1920,51 +2469,6 @@ pub struct SvelteConstBlockFields {
     pub r_curly_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct SvelteCurlyDestructuredName {
-    pub(crate) syntax: SyntaxNode,
-}
-impl SvelteCurlyDestructuredName {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self { syntax }
-    }
-    pub fn as_fields(&self) -> SvelteCurlyDestructuredNameFields {
-        SvelteCurlyDestructuredNameFields {
-            l_curly_token: self.l_curly_token(),
-            names: self.names(),
-            r_curly_token: self.r_curly_token(),
-        }
-    }
-    pub fn l_curly_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 0usize)
-    }
-    pub fn names(&self) -> SvelteBindingAssignmentBindingList {
-        support::list(&self.syntax, 1usize)
-    }
-    pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 2usize)
-    }
-}
-impl Serialize for SvelteCurlyDestructuredName {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        self.as_fields().serialize(serializer)
-    }
-}
-#[derive(Serialize)]
-pub struct SvelteCurlyDestructuredNameFields {
-    pub l_curly_token: SyntaxResult<SyntaxToken>,
-    pub names: SvelteBindingAssignmentBindingList,
-    pub r_curly_token: SyntaxResult<SyntaxToken>,
-}
-#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteDebugBlock {
     pub(crate) syntax: SyntaxNode,
 }
@@ -2012,6 +2516,51 @@ pub struct SvelteDebugBlockFields {
     pub sv_curly_at_token: SyntaxResult<SyntaxToken>,
     pub debug_token: SyntaxResult<SyntaxToken>,
     pub bindings: SvelteBindingList,
+    pub r_curly_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteDeclarationBlock {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteDeclarationBlock {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteDeclarationBlockFields {
+        SvelteDeclarationBlockFields {
+            l_curly_token: self.l_curly_token(),
+            declaration: self.declaration(),
+            r_curly_token: self.r_curly_token(),
+        }
+    }
+    pub fn l_curly_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn declaration(&self) -> SyntaxResult<HtmlTextExpression> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_curly_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for SvelteDeclarationBlock {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteDeclarationBlockFields {
+    pub l_curly_token: SyntaxResult<SyntaxToken>,
+    pub declaration: SyntaxResult<HtmlTextExpression>,
     pub r_curly_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -2085,7 +2634,7 @@ impl SvelteDirectiveValue {
     pub fn modifiers(&self) -> SvelteDirectiveModifierList {
         support::list(&self.syntax, 2usize)
     }
-    pub fn initializer(&self) -> Option<HtmlAttributeInitializerClause> {
+    pub fn initializer(&self) -> Option<AnySvelteDirectiveInitializerClause> {
         support::node(&self.syntax, 3usize)
     }
 }
@@ -2102,13 +2651,13 @@ pub struct SvelteDirectiveValueFields {
     pub colon_token: SyntaxResult<SyntaxToken>,
     pub property: SyntaxResult<AnySvelteBindingProperty>,
     pub modifiers: SvelteDirectiveModifierList,
-    pub initializer: Option<HtmlAttributeInitializerClause>,
+    pub initializer: Option<AnySvelteDirectiveInitializerClause>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct SvelteEachAsKeyedItem {
+pub struct SvelteEachBindingClause {
     pub(crate) syntax: SyntaxNode,
 }
-impl SvelteEachAsKeyedItem {
+impl SvelteEachBindingClause {
     #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
     #[doc = r""]
     #[doc = r" # Safety"]
@@ -2118,28 +2667,20 @@ impl SvelteEachAsKeyedItem {
     pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
         Self { syntax }
     }
-    pub fn as_fields(&self) -> SvelteEachAsKeyedItemFields {
-        SvelteEachAsKeyedItemFields {
+    pub fn as_fields(&self) -> SvelteEachBindingClauseFields {
+        SvelteEachBindingClauseFields {
             as_token: self.as_token(),
-            name: self.name(),
-            index: self.index(),
-            key: self.key(),
+            clause: self.clause(),
         }
     }
     pub fn as_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn name(&self) -> SyntaxResult<AnySvelteEachName> {
+    pub fn clause(&self) -> SyntaxResult<HtmlTextExpression> {
         support::required_node(&self.syntax, 1usize)
     }
-    pub fn index(&self) -> Option<SvelteEachIndex> {
-        support::node(&self.syntax, 2usize)
-    }
-    pub fn key(&self) -> Option<SvelteEachKey> {
-        support::node(&self.syntax, 3usize)
-    }
 }
-impl Serialize for SvelteEachAsKeyedItem {
+impl Serialize for SvelteEachBindingClause {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -2148,11 +2689,9 @@ impl Serialize for SvelteEachAsKeyedItem {
     }
 }
 #[derive(Serialize)]
-pub struct SvelteEachAsKeyedItemFields {
+pub struct SvelteEachBindingClauseFields {
     pub as_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<AnySvelteEachName>,
-    pub index: Option<SvelteEachIndex>,
-    pub key: Option<SvelteEachKey>,
+    pub clause: SyntaxResult<HtmlTextExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteEachBlock {
@@ -2288,51 +2827,6 @@ impl Serialize for SvelteEachIndex {
 pub struct SvelteEachIndexFields {
     pub comma_token: SyntaxResult<SyntaxToken>,
     pub value: SyntaxResult<SvelteName>,
-}
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub struct SvelteEachKey {
-    pub(crate) syntax: SyntaxNode,
-}
-impl SvelteEachKey {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self { syntax }
-    }
-    pub fn as_fields(&self) -> SvelteEachKeyFields {
-        SvelteEachKeyFields {
-            l_paren_token: self.l_paren_token(),
-            expression: self.expression(),
-            r_paren_token: self.r_paren_token(),
-        }
-    }
-    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 0usize)
-    }
-    pub fn expression(&self) -> SyntaxResult<HtmlTextExpression> {
-        support::required_node(&self.syntax, 1usize)
-    }
-    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 2usize)
-    }
-}
-impl Serialize for SvelteEachKey {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        self.as_fields().serialize(serializer)
-    }
-}
-#[derive(Serialize)]
-pub struct SvelteEachKeyFields {
-    pub l_paren_token: SyntaxResult<SyntaxToken>,
-    pub expression: SyntaxResult<HtmlTextExpression>,
-    pub r_paren_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteEachKeyedItem {
@@ -3120,46 +3614,6 @@ pub struct SvelteRenderBlockFields {
     pub r_curly_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct SvelteRestBinding {
-    pub(crate) syntax: SyntaxNode,
-}
-impl SvelteRestBinding {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self { syntax }
-    }
-    pub fn as_fields(&self) -> SvelteRestBindingFields {
-        SvelteRestBindingFields {
-            dotdotdot_token: self.dotdotdot_token(),
-            name: self.name(),
-        }
-    }
-    pub fn dotdotdot_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 0usize)
-    }
-    pub fn name(&self) -> SyntaxResult<SvelteName> {
-        support::required_node(&self.syntax, 1usize)
-    }
-}
-impl Serialize for SvelteRestBinding {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        self.as_fields().serialize(serializer)
-    }
-}
-#[derive(Serialize)]
-pub struct SvelteRestBindingFields {
-    pub dotdotdot_token: SyntaxResult<SyntaxToken>,
-    pub name: SyntaxResult<SvelteName>,
-}
-#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteSnippetBlock {
     pub(crate) syntax: SyntaxNode,
 }
@@ -3300,51 +3754,6 @@ pub struct SvelteSnippetOpeningBlockFields {
     pub children: HtmlElementList,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct SvelteSquareDestructuredName {
-    pub(crate) syntax: SyntaxNode,
-}
-impl SvelteSquareDestructuredName {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self { syntax }
-    }
-    pub fn as_fields(&self) -> SvelteSquareDestructuredNameFields {
-        SvelteSquareDestructuredNameFields {
-            l_brack_token: self.l_brack_token(),
-            names: self.names(),
-            r_brack_token: self.r_brack_token(),
-        }
-    }
-    pub fn l_brack_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 0usize)
-    }
-    pub fn names(&self) -> SvelteBindingAssignmentBindingList {
-        support::list(&self.syntax, 1usize)
-    }
-    pub fn r_brack_token(&self) -> SyntaxResult<SyntaxToken> {
-        support::required_token(&self.syntax, 2usize)
-    }
-}
-impl Serialize for SvelteSquareDestructuredName {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        self.as_fields().serialize(serializer)
-    }
-}
-#[derive(Serialize)]
-pub struct SvelteSquareDestructuredNameFields {
-    pub l_brack_token: SyntaxResult<SyntaxToken>,
-    pub names: SvelteBindingAssignmentBindingList,
-    pub r_brack_token: SyntaxResult<SyntaxToken>,
-}
-#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteStyleDirective {
     pub(crate) syntax: SyntaxNode,
 }
@@ -3383,6 +3792,86 @@ impl Serialize for SvelteStyleDirective {
 pub struct SvelteStyleDirectiveFields {
     pub style_token: SyntaxResult<SyntaxToken>,
     pub value: SyntaxResult<SvelteDirectiveValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteTemplateAttributeValue {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteTemplateAttributeValue {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteTemplateAttributeValueFields {
+        SvelteTemplateAttributeValueFields {
+            l_quote: self.l_quote(),
+            elements: self.elements(),
+            r_quote: self.r_quote(),
+        }
+    }
+    pub fn l_quote(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn elements(&self) -> SvelteTemplateElementList {
+        support::list(&self.syntax, 1usize)
+    }
+    pub fn r_quote(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for SvelteTemplateAttributeValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteTemplateAttributeValueFields {
+    pub l_quote: SyntaxResult<SyntaxToken>,
+    pub elements: SvelteTemplateElementList,
+    pub r_quote: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteTemplateChunkElement {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteTemplateChunkElement {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteTemplateChunkElementFields {
+        SvelteTemplateChunkElementFields {
+            html_template_chunk_token: self.html_template_chunk_token(),
+        }
+    }
+    pub fn html_template_chunk_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+}
+impl Serialize for SvelteTemplateChunkElement {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteTemplateChunkElementFields {
+    pub html_template_chunk_token: SyntaxResult<SyntaxToken>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteTransitionDirective {
@@ -3537,8 +4026,8 @@ impl VueDirectiveArgument {
     pub fn colon_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn arg(&self) -> SyntaxResult<AnyVueDirectiveArgument> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn arg(&self) -> Option<AnyVueDirectiveArgument> {
+        support::node(&self.syntax, 1usize)
     }
 }
 impl Serialize for VueDirectiveArgument {
@@ -3552,7 +4041,7 @@ impl Serialize for VueDirectiveArgument {
 #[derive(Serialize)]
 pub struct VueDirectiveArgumentFields {
     pub colon_token: SyntaxResult<SyntaxToken>,
-    pub arg: SyntaxResult<AnyVueDirectiveArgument>,
+    pub arg: Option<AnyVueDirectiveArgument>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct VueDynamicArgument {
@@ -3763,6 +4252,51 @@ pub struct VueVForArrayBindingFields {
     pub l_brack_token: SyntaxResult<SyntaxToken>,
     pub bindings: VueVForBindingList,
     pub r_brack_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct VueVForDefaultBinding {
+    pub(crate) syntax: SyntaxNode,
+}
+impl VueVForDefaultBinding {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> VueVForDefaultBindingFields {
+        VueVForDefaultBindingFields {
+            binding: self.binding(),
+            eq_token: self.eq_token(),
+            default: self.default(),
+        }
+    }
+    pub fn binding(&self) -> SyntaxResult<AnyVueVForBinding> {
+        support::required_node(&self.syntax, 0usize)
+    }
+    pub fn eq_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 1usize)
+    }
+    pub fn default(&self) -> SyntaxResult<HtmlTextExpression> {
+        support::required_node(&self.syntax, 2usize)
+    }
+}
+impl Serialize for VueVForDefaultBinding {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct VueVForDefaultBindingFields {
+    pub binding: SyntaxResult<AnyVueVForBinding>,
+    pub eq_token: SyntaxResult<SyntaxToken>,
+    pub default: SyntaxResult<HtmlTextExpression>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct VueVForIdentifierBinding {
@@ -4250,6 +4784,32 @@ pub struct VueVSlotShorthandDirectiveFields {
     pub initializer: Option<HtmlAttributeInitializerClause>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyAngularBinding {
+    AngularEventBinding(AngularEventBinding),
+    AngularPropertyBinding(AngularPropertyBinding),
+    AngularTwoWayBinding(AngularTwoWayBinding),
+}
+impl AnyAngularBinding {
+    pub fn as_angular_event_binding(&self) -> Option<&AngularEventBinding> {
+        match &self {
+            Self::AngularEventBinding(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_angular_property_binding(&self) -> Option<&AngularPropertyBinding> {
+        match &self {
+            Self::AngularPropertyBinding(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_angular_two_way_binding(&self) -> Option<&AngularTwoWayBinding> {
+        match &self {
+            Self::AngularTwoWayBinding(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyAstroDirective {
     AstroClassDirective(AstroClassDirective),
     AstroClientDirective(AstroClientDirective),
@@ -4317,6 +4877,9 @@ impl AnyAstroFrontmatterElement {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyHtmlAttribute {
+    AngularStructuralDirective(AngularStructuralDirective),
+    AngularTemplateRefVariable(AngularTemplateRefVariable),
+    AnyAngularBinding(AnyAngularBinding),
     AnyAstroDirective(AnyAstroDirective),
     AnySvelteDirective(AnySvelteDirective),
     AnyVueDirective(AnyVueDirective),
@@ -4328,6 +4891,24 @@ pub enum AnyHtmlAttribute {
     SvelteAttachAttribute(SvelteAttachAttribute),
 }
 impl AnyHtmlAttribute {
+    pub fn as_angular_structural_directive(&self) -> Option<&AngularStructuralDirective> {
+        match &self {
+            Self::AngularStructuralDirective(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_angular_template_ref_variable(&self) -> Option<&AngularTemplateRefVariable> {
+        match &self {
+            Self::AngularTemplateRefVariable(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_any_angular_binding(&self) -> Option<&AnyAngularBinding> {
+        match &self {
+            Self::AnyAngularBinding(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_any_astro_directive(&self) -> Option<&AnyAstroDirective> {
         match &self {
             Self::AnyAstroDirective(item) => Some(item),
@@ -4391,6 +4972,7 @@ impl AnyHtmlAttribute {
 pub enum AnyHtmlAttributeInitializer {
     HtmlAttributeSingleTextExpression(HtmlAttributeSingleTextExpression),
     HtmlString(HtmlString),
+    SvelteTemplateAttributeValue(SvelteTemplateAttributeValue),
     VueVForValue(VueVForValue),
 }
 impl AnyHtmlAttributeInitializer {
@@ -4405,6 +4987,12 @@ impl AnyHtmlAttributeInitializer {
     pub fn as_html_string(&self) -> Option<&HtmlString> {
         match &self {
             Self::HtmlString(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_svelte_template_attribute_value(&self) -> Option<&SvelteTemplateAttributeValue> {
+        match &self {
+            Self::SvelteTemplateAttributeValue(item) => Some(item),
             _ => None,
         }
     }
@@ -4470,15 +5058,23 @@ impl AnyHtmlContent {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyHtmlElement {
     AnyHtmlContent(AnyHtmlContent),
+    AstroFragment(AstroFragment),
     HtmlBogusElement(HtmlBogusElement),
     HtmlCdataSection(HtmlCdataSection),
     HtmlElement(HtmlElement),
+    HtmlProcessingInstruction(HtmlProcessingInstruction),
     HtmlSelfClosingElement(HtmlSelfClosingElement),
 }
 impl AnyHtmlElement {
     pub fn as_any_html_content(&self) -> Option<&AnyHtmlContent> {
         match &self {
             Self::AnyHtmlContent(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_astro_fragment(&self) -> Option<&AstroFragment> {
+        match &self {
+            Self::AstroFragment(item) => Some(item),
             _ => None,
         }
     }
@@ -4500,9 +5096,34 @@ impl AnyHtmlElement {
             _ => None,
         }
     }
+    pub fn as_html_processing_instruction(&self) -> Option<&HtmlProcessingInstruction> {
+        match &self {
+            Self::HtmlProcessingInstruction(item) => Some(item),
+            _ => None,
+        }
+    }
     pub fn as_html_self_closing_element(&self) -> Option<&HtmlSelfClosingElement> {
         match &self {
             Self::HtmlSelfClosingElement(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnyHtmlRootItem {
+    AnyHtmlElement(AnyHtmlElement),
+    HtmlDirective(HtmlDirective),
+}
+impl AnyHtmlRootItem {
+    pub fn as_any_html_element(&self) -> Option<&AnyHtmlElement> {
+        match &self {
+            Self::AnyHtmlElement(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_html_directive(&self) -> Option<&HtmlDirective> {
+        match &self {
+            Self::HtmlDirective(item) => Some(item),
             _ => None,
         }
     }
@@ -4593,32 +5214,6 @@ impl AnySvelteAwaitClauses {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
-pub enum AnySvelteBindingAssignmentBinding {
-    AnySvelteDestructuredName(AnySvelteDestructuredName),
-    SvelteName(SvelteName),
-    SvelteRestBinding(SvelteRestBinding),
-}
-impl AnySvelteBindingAssignmentBinding {
-    pub fn as_any_svelte_destructured_name(&self) -> Option<&AnySvelteDestructuredName> {
-        match &self {
-            Self::AnySvelteDestructuredName(item) => Some(item),
-            _ => None,
-        }
-    }
-    pub fn as_svelte_name(&self) -> Option<&SvelteName> {
-        match &self {
-            Self::SvelteName(item) => Some(item),
-            _ => None,
-        }
-    }
-    pub fn as_svelte_rest_binding(&self) -> Option<&SvelteRestBinding> {
-        match &self {
-            Self::SvelteRestBinding(item) => Some(item),
-            _ => None,
-        }
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnySvelteBindingProperty {
     SvelteLiteral(SvelteLiteral),
     SvelteMemberProperty(SvelteMemberProperty),
@@ -4650,6 +5245,7 @@ pub enum AnySvelteBlock {
     SvelteBogusBlock(SvelteBogusBlock),
     SvelteConstBlock(SvelteConstBlock),
     SvelteDebugBlock(SvelteDebugBlock),
+    SvelteDeclarationBlock(SvelteDeclarationBlock),
     SvelteEachBlock(SvelteEachBlock),
     SvelteHtmlBlock(SvelteHtmlBlock),
     SvelteIfBlock(SvelteIfBlock),
@@ -4679,6 +5275,12 @@ impl AnySvelteBlock {
     pub fn as_svelte_debug_block(&self) -> Option<&SvelteDebugBlock> {
         match &self {
             Self::SvelteDebugBlock(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_svelte_declaration_block(&self) -> Option<&SvelteDeclarationBlock> {
+        match &self {
+            Self::SvelteDeclarationBlock(item) => Some(item),
             _ => None,
         }
     }
@@ -4721,38 +5323,19 @@ impl AnySvelteBlock {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnySvelteBlockItem {
-    SvelteEachAsKeyedItem(SvelteEachAsKeyedItem),
+    SvelteEachBindingClause(SvelteEachBindingClause),
     SvelteEachKeyedItem(SvelteEachKeyedItem),
 }
 impl AnySvelteBlockItem {
-    pub fn as_svelte_each_as_keyed_item(&self) -> Option<&SvelteEachAsKeyedItem> {
+    pub fn as_svelte_each_binding_clause(&self) -> Option<&SvelteEachBindingClause> {
         match &self {
-            Self::SvelteEachAsKeyedItem(item) => Some(item),
+            Self::SvelteEachBindingClause(item) => Some(item),
             _ => None,
         }
     }
     pub fn as_svelte_each_keyed_item(&self) -> Option<&SvelteEachKeyedItem> {
         match &self {
             Self::SvelteEachKeyedItem(item) => Some(item),
-            _ => None,
-        }
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
-pub enum AnySvelteDestructuredName {
-    SvelteCurlyDestructuredName(SvelteCurlyDestructuredName),
-    SvelteSquareDestructuredName(SvelteSquareDestructuredName),
-}
-impl AnySvelteDestructuredName {
-    pub fn as_svelte_curly_destructured_name(&self) -> Option<&SvelteCurlyDestructuredName> {
-        match &self {
-            Self::SvelteCurlyDestructuredName(item) => Some(item),
-            _ => None,
-        }
-    }
-    pub fn as_svelte_square_destructured_name(&self) -> Option<&SvelteSquareDestructuredName> {
-        match &self {
-            Self::SvelteSquareDestructuredName(item) => Some(item),
             _ => None,
         }
     }
@@ -4819,27 +5402,22 @@ impl AnySvelteDirective {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
-pub enum AnySvelteEachName {
-    AnySvelteDestructuredName(AnySvelteDestructuredName),
-    HtmlTextExpression(HtmlTextExpression),
-    SvelteName(SvelteName),
+pub enum AnySvelteDirectiveInitializerClause {
+    HtmlAttributeInitializerClause(HtmlAttributeInitializerClause),
+    SvelteBindFunctionBindingInitializerClause(SvelteBindFunctionBindingInitializerClause),
 }
-impl AnySvelteEachName {
-    pub fn as_any_svelte_destructured_name(&self) -> Option<&AnySvelteDestructuredName> {
+impl AnySvelteDirectiveInitializerClause {
+    pub fn as_html_attribute_initializer_clause(&self) -> Option<&HtmlAttributeInitializerClause> {
         match &self {
-            Self::AnySvelteDestructuredName(item) => Some(item),
+            Self::HtmlAttributeInitializerClause(item) => Some(item),
             _ => None,
         }
     }
-    pub fn as_html_text_expression(&self) -> Option<&HtmlTextExpression> {
+    pub fn as_svelte_bind_function_binding_initializer_clause(
+        &self,
+    ) -> Option<&SvelteBindFunctionBindingInitializerClause> {
         match &self {
-            Self::HtmlTextExpression(item) => Some(item),
-            _ => None,
-        }
-    }
-    pub fn as_svelte_name(&self) -> Option<&SvelteName> {
-        match &self {
-            Self::SvelteName(item) => Some(item),
+            Self::SvelteBindFunctionBindingInitializerClause(item) => Some(item),
             _ => None,
         }
     }
@@ -4859,6 +5437,27 @@ impl AnySvelteMemberObject {
     pub fn as_svelte_name(&self) -> Option<&SvelteName> {
         match &self {
             Self::SvelteName(item) => Some(item),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, Serialize)]
+pub enum AnySvelteTemplateElement {
+    HtmlAttributeSingleTextExpression(HtmlAttributeSingleTextExpression),
+    SvelteTemplateChunkElement(SvelteTemplateChunkElement),
+}
+impl AnySvelteTemplateElement {
+    pub fn as_html_attribute_single_text_expression(
+        &self,
+    ) -> Option<&HtmlAttributeSingleTextExpression> {
+        match &self {
+            Self::HtmlAttributeSingleTextExpression(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_svelte_template_chunk_element(&self) -> Option<&SvelteTemplateChunkElement> {
+        match &self {
+            Self::SvelteTemplateChunkElement(item) => Some(item),
             _ => None,
         }
     }
@@ -4932,6 +5531,7 @@ impl AnyVueDirectiveArgument {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyVueVForBinding {
     AnyVueVForDestructuredBinding(AnyVueVForDestructuredBinding),
+    VueVForDefaultBinding(VueVForDefaultBinding),
     VueVForIdentifierBinding(VueVForIdentifierBinding),
     VueVForTupleBinding(VueVForTupleBinding),
 }
@@ -4939,6 +5539,12 @@ impl AnyVueVForBinding {
     pub fn as_any_vue_v_for_destructured_binding(&self) -> Option<&AnyVueVForDestructuredBinding> {
         match &self {
             Self::AnyVueVForDestructuredBinding(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_vue_v_for_default_binding(&self) -> Option<&VueVForDefaultBinding> {
+        match &self {
+            Self::VueVForDefaultBinding(item) => Some(item),
             _ => None,
         }
     }
@@ -4958,6 +5564,7 @@ impl AnyVueVForBinding {
 #[derive(Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum AnyVueVForBindingListElement {
     AnyVueVForDestructuredBinding(AnyVueVForDestructuredBinding),
+    VueVForDefaultBinding(VueVForDefaultBinding),
     VueVForIdentifierBinding(VueVForIdentifierBinding),
     VueVForObjectPropertyBinding(VueVForObjectPropertyBinding),
     VueVForRestBinding(VueVForRestBinding),
@@ -4966,6 +5573,12 @@ impl AnyVueVForBindingListElement {
     pub fn as_any_vue_v_for_destructured_binding(&self) -> Option<&AnyVueVForDestructuredBinding> {
         match &self {
             Self::AnyVueVForDestructuredBinding(item) => Some(item),
+            _ => None,
+        }
+    }
+    pub fn as_vue_v_for_default_binding(&self) -> Option<&VueVForDefaultBinding> {
+        match &self {
+            Self::VueVForDefaultBinding(item) => Some(item),
             _ => None,
         }
     }
@@ -5026,6 +5639,222 @@ impl AnyVueVForOperator {
         }
     }
 }
+impl AstNode for AngularBindingName {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_BINDING_NAME as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_BINDING_NAME
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularBindingName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularBindingName> for SyntaxNode {
+    fn from(n: AngularBindingName) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularBindingName> for SyntaxElement {
+    fn from(n: AngularBindingName) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AngularEventBinding {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_EVENT_BINDING as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_EVENT_BINDING
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularEventBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularEventBinding> for SyntaxNode {
+    fn from(n: AngularEventBinding) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularEventBinding> for SyntaxElement {
+    fn from(n: AngularEventBinding) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AngularPropertyBinding {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_PROPERTY_BINDING as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_PROPERTY_BINDING
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularPropertyBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularPropertyBinding> for SyntaxNode {
+    fn from(n: AngularPropertyBinding) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularPropertyBinding> for SyntaxElement {
+    fn from(n: AngularPropertyBinding) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AngularStructuralDirective {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_STRUCTURAL_DIRECTIVE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_STRUCTURAL_DIRECTIVE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularStructuralDirective {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularStructuralDirective> for SyntaxNode {
+    fn from(n: AngularStructuralDirective) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularStructuralDirective> for SyntaxElement {
+    fn from(n: AngularStructuralDirective) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AngularTemplateRefVariable {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_TEMPLATE_REF_VARIABLE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_TEMPLATE_REF_VARIABLE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularTemplateRefVariable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularTemplateRefVariable> for SyntaxNode {
+    fn from(n: AngularTemplateRefVariable) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularTemplateRefVariable> for SyntaxElement {
+    fn from(n: AngularTemplateRefVariable) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AngularTwoWayBinding {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ANGULAR_TWO_WAY_BINDING as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ANGULAR_TWO_WAY_BINDING
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AngularTwoWayBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AngularTwoWayBinding> for SyntaxNode {
+    fn from(n: AngularTwoWayBinding) -> Self {
+        n.syntax
+    }
+}
+impl From<AngularTwoWayBinding> for SyntaxElement {
+    fn from(n: AngularTwoWayBinding) -> Self {
+        n.syntax.into()
+    }
+}
 impl AstNode for AstroClassDirective {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> =
@@ -5049,22 +5878,7 @@ impl AstNode for AstroClassDirective {
 }
 impl std::fmt::Debug for AstroClassDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroClassDirective")
-                .field(
-                    "class_token",
-                    &support::DebugSyntaxResult(self.class_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroClassDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroClassDirective> for SyntaxNode {
@@ -5100,22 +5914,7 @@ impl AstNode for AstroClientDirective {
 }
 impl std::fmt::Debug for AstroClientDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroClientDirective")
-                .field(
-                    "client_token",
-                    &support::DebugSyntaxResult(self.client_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroClientDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroClientDirective> for SyntaxNode {
@@ -5125,6 +5924,42 @@ impl From<AstroClientDirective> for SyntaxNode {
 }
 impl From<AstroClientDirective> for SyntaxElement {
     fn from(n: AstroClientDirective) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AstroClosingFragment {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ASTRO_CLOSING_FRAGMENT as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ASTRO_CLOSING_FRAGMENT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AstroClosingFragment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AstroClosingFragment> for SyntaxNode {
+    fn from(n: AstroClosingFragment) -> Self {
+        n.syntax
+    }
+}
+impl From<AstroClosingFragment> for SyntaxElement {
+    fn from(n: AstroClosingFragment) -> Self {
         n.syntax.into()
     }
 }
@@ -5151,22 +5986,7 @@ impl AstNode for AstroDefineDirective {
 }
 impl std::fmt::Debug for AstroDefineDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroDefineDirective")
-                .field(
-                    "define_token",
-                    &support::DebugSyntaxResult(self.define_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroDefineDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroDefineDirective> for SyntaxNode {
@@ -5202,26 +6022,7 @@ impl AstNode for AstroDirectiveValue {
 }
 impl std::fmt::Debug for AstroDirectiveValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroDirectiveValue")
-                .field(
-                    "colon_token_token",
-                    &support::DebugSyntaxResult(self.colon_token_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("AstroDirectiveValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroDirectiveValue> for SyntaxNode {
@@ -5257,21 +6058,7 @@ impl AstNode for AstroEmbeddedContent {
 }
 impl std::fmt::Debug for AstroEmbeddedContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroEmbeddedContent")
-                .field(
-                    "content_token",
-                    &support::DebugOptionalElement(self.content_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("AstroEmbeddedContent").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroEmbeddedContent> for SyntaxNode {
@@ -5281,6 +6068,42 @@ impl From<AstroEmbeddedContent> for SyntaxNode {
 }
 impl From<AstroEmbeddedContent> for SyntaxElement {
     fn from(n: AstroEmbeddedContent) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AstroFragment {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ASTRO_FRAGMENT as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ASTRO_FRAGMENT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AstroFragment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AstroFragment> for SyntaxNode {
+    fn from(n: AstroFragment) -> Self {
+        n.syntax
+    }
+}
+impl From<AstroFragment> for SyntaxElement {
+    fn from(n: AstroFragment) -> Self {
         n.syntax.into()
     }
 }
@@ -5307,26 +6130,7 @@ impl AstNode for AstroFrontmatterElement {
 }
 impl std::fmt::Debug for AstroFrontmatterElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroFrontmatterElement")
-                .field(
-                    "l_fence_token",
-                    &support::DebugSyntaxResult(self.l_fence_token()),
-                )
-                .field("content", &support::DebugSyntaxResult(self.content()))
-                .field(
-                    "r_fence_token",
-                    &support::DebugSyntaxResult(self.r_fence_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("AstroFrontmatterElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroFrontmatterElement> for SyntaxNode {
@@ -5362,19 +6166,7 @@ impl AstNode for AstroIsDirective {
 }
 impl std::fmt::Debug for AstroIsDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroIsDirective")
-                .field("is_token", &support::DebugSyntaxResult(self.is_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroIsDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroIsDirective> for SyntaxNode {
@@ -5384,6 +6176,42 @@ impl From<AstroIsDirective> for SyntaxNode {
 }
 impl From<AstroIsDirective> for SyntaxElement {
     fn from(n: AstroIsDirective) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for AstroOpeningFragment {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(ASTRO_OPENING_FRAGMENT as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == ASTRO_OPENING_FRAGMENT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for AstroOpeningFragment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<AstroOpeningFragment> for SyntaxNode {
+    fn from(n: AstroOpeningFragment) -> Self {
+        n.syntax
+    }
+}
+impl From<AstroOpeningFragment> for SyntaxElement {
+    fn from(n: AstroOpeningFragment) -> Self {
         n.syntax.into()
     }
 }
@@ -5410,22 +6238,7 @@ impl AstNode for AstroServerDirective {
 }
 impl std::fmt::Debug for AstroServerDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroServerDirective")
-                .field(
-                    "server_token",
-                    &support::DebugSyntaxResult(self.server_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroServerDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroServerDirective> for SyntaxNode {
@@ -5461,19 +6274,7 @@ impl AstNode for AstroSetDirective {
 }
 impl std::fmt::Debug for AstroSetDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("AstroSetDirective")
-                .field("set_token", &support::DebugSyntaxResult(self.set_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("AstroSetDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroSetDirective> for SyntaxNode {
@@ -5509,22 +6310,7 @@ impl AstNode for HtmlAttribute {
 }
 impl std::fmt::Debug for HtmlAttribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlAttribute")
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlAttribute").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlAttribute> for SyntaxNode {
@@ -5560,26 +6346,7 @@ impl AstNode for HtmlAttributeDoubleTextExpression {
 }
 impl std::fmt::Debug for HtmlAttributeDoubleTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlAttributeDoubleTextExpression")
-                .field(
-                    "l_double_curly_token",
-                    &support::DebugSyntaxResult(self.l_double_curly_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_double_curly_token",
-                    &support::DebugSyntaxResult(self.r_double_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlAttributeDoubleTextExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlAttributeDoubleTextExpression> for SyntaxNode {
@@ -5615,19 +6382,7 @@ impl AstNode for HtmlAttributeInitializerClause {
 }
 impl std::fmt::Debug for HtmlAttributeInitializerClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlAttributeInitializerClause")
-                .field("eq_token", &support::DebugSyntaxResult(self.eq_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("HtmlAttributeInitializerClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlAttributeInitializerClause> for SyntaxNode {
@@ -5663,21 +6418,7 @@ impl AstNode for HtmlAttributeName {
 }
 impl std::fmt::Debug for HtmlAttributeName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlAttributeName")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlAttributeName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlAttributeName> for SyntaxNode {
@@ -5713,26 +6454,7 @@ impl AstNode for HtmlAttributeSingleTextExpression {
 }
 impl std::fmt::Debug for HtmlAttributeSingleTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlAttributeSingleTextExpression")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlAttributeSingleTextExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlAttributeSingleTextExpression> for SyntaxNode {
@@ -5768,29 +6490,7 @@ impl AstNode for HtmlCdataSection {
 }
 impl std::fmt::Debug for HtmlCdataSection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlCdataSection")
-                .field(
-                    "cdata_start_token",
-                    &support::DebugSyntaxResult(self.cdata_start_token()),
-                )
-                .field(
-                    "content_token",
-                    &support::DebugSyntaxResult(self.content_token()),
-                )
-                .field(
-                    "cdata_end_token",
-                    &support::DebugSyntaxResult(self.cdata_end_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlCdataSection").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlCdataSection> for SyntaxNode {
@@ -5826,30 +6526,7 @@ impl AstNode for HtmlClosingElement {
 }
 impl std::fmt::Debug for HtmlClosingElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlClosingElement")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field(
-                    "slash_token",
-                    &support::DebugSyntaxResult(self.slash_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlClosingElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlClosingElement> for SyntaxNode {
@@ -5885,21 +6562,7 @@ impl AstNode for HtmlComponentName {
 }
 impl std::fmt::Debug for HtmlComponentName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlComponentName")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlComponentName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlComponentName> for SyntaxNode {
@@ -5935,21 +6598,7 @@ impl AstNode for HtmlContent {
 }
 impl std::fmt::Debug for HtmlContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlContent")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlContent").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlContent> for SyntaxNode {
@@ -5985,46 +6634,7 @@ impl AstNode for HtmlDirective {
 }
 impl std::fmt::Debug for HtmlDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlDirective")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field("excl_token", &support::DebugSyntaxResult(self.excl_token()))
-                .field(
-                    "doctype_token",
-                    &support::DebugSyntaxResult(self.doctype_token()),
-                )
-                .field(
-                    "html_token",
-                    &support::DebugOptionalElement(self.html_token()),
-                )
-                .field(
-                    "quirk_token",
-                    &support::DebugOptionalElement(self.quirk_token()),
-                )
-                .field(
-                    "public_id_token",
-                    &support::DebugOptionalElement(self.public_id_token()),
-                )
-                .field(
-                    "system_id_token",
-                    &support::DebugOptionalElement(self.system_id_token()),
-                )
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlDirective> for SyntaxNode {
@@ -6060,26 +6670,7 @@ impl AstNode for HtmlDoubleTextExpression {
 }
 impl std::fmt::Debug for HtmlDoubleTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlDoubleTextExpression")
-                .field(
-                    "l_double_curly_token",
-                    &support::DebugSyntaxResult(self.l_double_curly_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_double_curly_token",
-                    &support::DebugSyntaxResult(self.r_double_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlDoubleTextExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlDoubleTextExpression> for SyntaxNode {
@@ -6115,26 +6706,7 @@ impl AstNode for HtmlElement {
 }
 impl std::fmt::Debug for HtmlElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlElement")
-                .field(
-                    "opening_element",
-                    &support::DebugSyntaxResult(self.opening_element()),
-                )
-                .field("children", &self.children())
-                .field(
-                    "closing_element",
-                    &support::DebugSyntaxResult(self.closing_element()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlElement> for SyntaxNode {
@@ -6170,21 +6742,7 @@ impl AstNode for HtmlEmbeddedContent {
 }
 impl std::fmt::Debug for HtmlEmbeddedContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlEmbeddedContent")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlEmbeddedContent").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlEmbeddedContent> for SyntaxNode {
@@ -6220,20 +6778,7 @@ impl AstNode for HtmlMemberName {
 }
 impl std::fmt::Debug for HtmlMemberName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlMemberName")
-                .field("object", &support::DebugSyntaxResult(self.object()))
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field("member", &support::DebugSyntaxResult(self.member()))
-                .finish()
-        } else {
-            f.debug_struct("HtmlMemberName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlMemberName> for SyntaxNode {
@@ -6269,27 +6814,7 @@ impl AstNode for HtmlOpeningElement {
 }
 impl std::fmt::Debug for HtmlOpeningElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlOpeningElement")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("attributes", &self.attributes())
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlOpeningElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlOpeningElement> for SyntaxNode {
@@ -6299,6 +6824,42 @@ impl From<HtmlOpeningElement> for SyntaxNode {
 }
 impl From<HtmlOpeningElement> for SyntaxElement {
     fn from(n: HtmlOpeningElement) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for HtmlProcessingInstruction {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(HTML_PROCESSING_INSTRUCTION as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == HTML_PROCESSING_INSTRUCTION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for HtmlProcessingInstruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<HtmlProcessingInstruction> for SyntaxNode {
+    fn from(n: HtmlProcessingInstruction) -> Self {
+        n.syntax
+    }
+}
+impl From<HtmlProcessingInstruction> for SyntaxElement {
+    fn from(n: HtmlProcessingInstruction) -> Self {
         n.syntax.into()
     }
 }
@@ -6325,31 +6886,7 @@ impl AstNode for HtmlRoot {
 }
 impl std::fmt::Debug for HtmlRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlRoot")
-                .field(
-                    "bom_token",
-                    &support::DebugOptionalElement(self.bom_token()),
-                )
-                .field(
-                    "frontmatter",
-                    &support::DebugOptionalElement(self.frontmatter()),
-                )
-                .field(
-                    "directive",
-                    &support::DebugOptionalElement(self.directive()),
-                )
-                .field("html", &self.html())
-                .field("eof_token", &support::DebugSyntaxResult(self.eof_token()))
-                .finish()
-        } else {
-            f.debug_struct("HtmlRoot").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlRoot> for SyntaxNode {
@@ -6385,31 +6922,7 @@ impl AstNode for HtmlSelfClosingElement {
 }
 impl std::fmt::Debug for HtmlSelfClosingElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlSelfClosingElement")
-                .field(
-                    "l_angle_token",
-                    &support::DebugSyntaxResult(self.l_angle_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("attributes", &self.attributes())
-                .field(
-                    "slash_token",
-                    &support::DebugOptionalElement(self.slash_token()),
-                )
-                .field(
-                    "r_angle_token",
-                    &support::DebugSyntaxResult(self.r_angle_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlSelfClosingElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlSelfClosingElement> for SyntaxNode {
@@ -6445,26 +6958,7 @@ impl AstNode for HtmlSingleTextExpression {
 }
 impl std::fmt::Debug for HtmlSingleTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlSingleTextExpression")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlSingleTextExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlSingleTextExpression> for SyntaxNode {
@@ -6500,30 +6994,7 @@ impl AstNode for HtmlSpreadAttribute {
 }
 impl std::fmt::Debug for HtmlSpreadAttribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlSpreadAttribute")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field(
-                    "dotdotdot_token",
-                    &support::DebugSyntaxResult(self.dotdotdot_token()),
-                )
-                .field("argument", &support::DebugSyntaxResult(self.argument()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlSpreadAttribute").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlSpreadAttribute> for SyntaxNode {
@@ -6559,21 +7030,7 @@ impl AstNode for HtmlString {
 }
 impl std::fmt::Debug for HtmlString {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlString")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlString").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlString> for SyntaxNode {
@@ -6609,21 +7066,7 @@ impl AstNode for HtmlTagName {
 }
 impl std::fmt::Debug for HtmlTagName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlTagName")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlTagName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlTagName> for SyntaxNode {
@@ -6659,21 +7102,7 @@ impl AstNode for HtmlTextExpression {
 }
 impl std::fmt::Debug for HtmlTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("HtmlTextExpression")
-                .field(
-                    "html_literal_token",
-                    &support::DebugSyntaxResult(self.html_literal_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("HtmlTextExpression").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlTextExpression> for SyntaxNode {
@@ -6709,22 +7138,7 @@ impl AstNode for SvelteAnimateDirective {
 }
 impl std::fmt::Debug for SvelteAnimateDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAnimateDirective")
-                .field(
-                    "animate_token",
-                    &support::DebugSyntaxResult(self.animate_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteAnimateDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAnimateDirective> for SyntaxNode {
@@ -6760,30 +7174,7 @@ impl AstNode for SvelteAttachAttribute {
 }
 impl std::fmt::Debug for SvelteAttachAttribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAttachAttribute")
-                .field(
-                    "sv_curly_at_token",
-                    &support::DebugSyntaxResult(self.sv_curly_at_token()),
-                )
-                .field(
-                    "attach_token",
-                    &support::DebugSyntaxResult(self.attach_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteAttachAttribute").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAttachAttribute> for SyntaxNode {
@@ -6819,26 +7210,7 @@ impl AstNode for SvelteAwaitBlock {
 }
 impl std::fmt::Debug for SvelteAwaitBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitBlock")
-                .field(
-                    "opening_block",
-                    &support::DebugSyntaxResult(self.opening_block()),
-                )
-                .field("clauses", &self.clauses())
-                .field(
-                    "closing_block",
-                    &support::DebugSyntaxResult(self.closing_block()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitBlock> for SyntaxNode {
@@ -6874,31 +7246,7 @@ impl AstNode for SvelteAwaitCatchBlock {
 }
 impl std::fmt::Debug for SvelteAwaitCatchBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitCatchBlock")
-                .field(
-                    "sv_curly_colon_token",
-                    &support::DebugSyntaxResult(self.sv_curly_colon_token()),
-                )
-                .field(
-                    "catch_token",
-                    &support::DebugSyntaxResult(self.catch_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitCatchBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitCatchBlock> for SyntaxNode {
@@ -6934,22 +7282,7 @@ impl AstNode for SvelteAwaitCatchClause {
 }
 impl std::fmt::Debug for SvelteAwaitCatchClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitCatchClause")
-                .field(
-                    "catch_token",
-                    &support::DebugSyntaxResult(self.catch_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitCatchClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitCatchClause> for SyntaxNode {
@@ -6985,29 +7318,7 @@ impl AstNode for SvelteAwaitClosingBlock {
 }
 impl std::fmt::Debug for SvelteAwaitClosingBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitClosingBlock")
-                .field(
-                    "sv_curly_slash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_slash_token()),
-                )
-                .field(
-                    "await_token",
-                    &support::DebugSyntaxResult(self.await_token()),
-                )
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitClosingBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitClosingBlock> for SyntaxNode {
@@ -7043,39 +7354,7 @@ impl AstNode for SvelteAwaitOpeningBlock {
 }
 impl std::fmt::Debug for SvelteAwaitOpeningBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitOpeningBlock")
-                .field(
-                    "sv_curly_hash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_hash_token()),
-                )
-                .field(
-                    "await_token",
-                    &support::DebugSyntaxResult(self.await_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "then_clause",
-                    &support::DebugOptionalElement(self.then_clause()),
-                )
-                .field(
-                    "catch_clause",
-                    &support::DebugOptionalElement(self.catch_clause()),
-                )
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitOpeningBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitOpeningBlock> for SyntaxNode {
@@ -7111,28 +7390,7 @@ impl AstNode for SvelteAwaitThenBlock {
 }
 impl std::fmt::Debug for SvelteAwaitThenBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitThenBlock")
-                .field(
-                    "sv_curly_colon_token",
-                    &support::DebugSyntaxResult(self.sv_curly_colon_token()),
-                )
-                .field("then_token", &support::DebugSyntaxResult(self.then_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitThenBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitThenBlock> for SyntaxNode {
@@ -7168,19 +7426,7 @@ impl AstNode for SvelteAwaitThenClause {
 }
 impl std::fmt::Debug for SvelteAwaitThenClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteAwaitThenClause")
-                .field("then_token", &support::DebugSyntaxResult(self.then_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteAwaitThenClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteAwaitThenClause> for SyntaxNode {
@@ -7216,19 +7462,7 @@ impl AstNode for SvelteBindDirective {
 }
 impl std::fmt::Debug for SvelteBindDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteBindDirective")
-                .field("bind_token", &support::DebugSyntaxResult(self.bind_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteBindDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteBindDirective> for SyntaxNode {
@@ -7238,6 +7472,80 @@ impl From<SvelteBindDirective> for SyntaxNode {
 }
 impl From<SvelteBindDirective> for SyntaxElement {
     fn from(n: SvelteBindDirective) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for SvelteBindFunctionBindingExpression {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = SyntaxKindSet::from_raw(RawSyntaxKind(
+        SVELTE_BIND_FUNCTION_BINDING_EXPRESSION as u16,
+    ));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_BIND_FUNCTION_BINDING_EXPRESSION
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteBindFunctionBindingExpression {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteBindFunctionBindingExpression> for SyntaxNode {
+    fn from(n: SvelteBindFunctionBindingExpression) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteBindFunctionBindingExpression> for SyntaxElement {
+    fn from(n: SvelteBindFunctionBindingExpression) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for SvelteBindFunctionBindingInitializerClause {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = SyntaxKindSet::from_raw(RawSyntaxKind(
+        SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE as u16,
+    ));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteBindFunctionBindingInitializerClause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteBindFunctionBindingInitializerClause> for SyntaxNode {
+    fn from(n: SvelteBindFunctionBindingInitializerClause) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteBindFunctionBindingInitializerClause> for SyntaxElement {
+    fn from(n: SvelteBindFunctionBindingInitializerClause) -> Self {
         n.syntax.into()
     }
 }
@@ -7264,22 +7572,7 @@ impl AstNode for SvelteClassDirective {
 }
 impl std::fmt::Debug for SvelteClassDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteClassDirective")
-                .field(
-                    "class_token",
-                    &support::DebugSyntaxResult(self.class_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteClassDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteClassDirective> for SyntaxNode {
@@ -7315,30 +7608,7 @@ impl AstNode for SvelteConstBlock {
 }
 impl std::fmt::Debug for SvelteConstBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteConstBlock")
-                .field(
-                    "sv_curly_at_token",
-                    &support::DebugSyntaxResult(self.sv_curly_at_token()),
-                )
-                .field(
-                    "const_token",
-                    &support::DebugSyntaxResult(self.const_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteConstBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteConstBlock> for SyntaxNode {
@@ -7348,61 +7618,6 @@ impl From<SvelteConstBlock> for SyntaxNode {
 }
 impl From<SvelteConstBlock> for SyntaxElement {
     fn from(n: SvelteConstBlock) -> Self {
-        n.syntax.into()
-    }
-}
-impl AstNode for SvelteCurlyDestructuredName {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_CURLY_DESTRUCTURED_NAME as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_CURLY_DESTRUCTURED_NAME
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self { syntax })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        &self.syntax
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax
-    }
-}
-impl std::fmt::Debug for SvelteCurlyDestructuredName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteCurlyDestructuredName")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("names", &self.names())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteCurlyDestructuredName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
-    }
-}
-impl From<SvelteCurlyDestructuredName> for SyntaxNode {
-    fn from(n: SvelteCurlyDestructuredName) -> Self {
-        n.syntax
-    }
-}
-impl From<SvelteCurlyDestructuredName> for SyntaxElement {
-    fn from(n: SvelteCurlyDestructuredName) -> Self {
         n.syntax.into()
     }
 }
@@ -7429,30 +7644,7 @@ impl AstNode for SvelteDebugBlock {
 }
 impl std::fmt::Debug for SvelteDebugBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteDebugBlock")
-                .field(
-                    "sv_curly_at_token",
-                    &support::DebugSyntaxResult(self.sv_curly_at_token()),
-                )
-                .field(
-                    "debug_token",
-                    &support::DebugSyntaxResult(self.debug_token()),
-                )
-                .field("bindings", &self.bindings())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteDebugBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteDebugBlock> for SyntaxNode {
@@ -7462,6 +7654,42 @@ impl From<SvelteDebugBlock> for SyntaxNode {
 }
 impl From<SvelteDebugBlock> for SyntaxElement {
     fn from(n: SvelteDebugBlock) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for SvelteDeclarationBlock {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_DECLARATION_BLOCK as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_DECLARATION_BLOCK
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteDeclarationBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteDeclarationBlock> for SyntaxNode {
+    fn from(n: SvelteDeclarationBlock) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteDeclarationBlock> for SyntaxElement {
+    fn from(n: SvelteDeclarationBlock) -> Self {
         n.syntax.into()
     }
 }
@@ -7488,22 +7716,7 @@ impl AstNode for SvelteDirectiveModifier {
 }
 impl std::fmt::Debug for SvelteDirectiveModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteDirectiveModifier")
-                .field(
-                    "bitwise_or_token",
-                    &support::DebugSyntaxResult(self.bitwise_or_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteDirectiveModifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteDirectiveModifier> for SyntaxNode {
@@ -7539,27 +7752,7 @@ impl AstNode for SvelteDirectiveValue {
 }
 impl std::fmt::Debug for SvelteDirectiveValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteDirectiveValue")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("property", &support::DebugSyntaxResult(self.property()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteDirectiveValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteDirectiveValue> for SyntaxNode {
@@ -7572,12 +7765,12 @@ impl From<SvelteDirectiveValue> for SyntaxElement {
         n.syntax.into()
     }
 }
-impl AstNode for SvelteEachAsKeyedItem {
+impl AstNode for SvelteEachBindingClause {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_EACH_AS_KEYED_ITEM as u16));
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_EACH_BINDING_CLAUSE as u16));
     fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_EACH_AS_KEYED_ITEM
+        kind == SVELTE_EACH_BINDING_CLAUSE
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         if Self::can_cast(syntax.kind()) {
@@ -7593,32 +7786,18 @@ impl AstNode for SvelteEachAsKeyedItem {
         self.syntax
     }
 }
-impl std::fmt::Debug for SvelteEachAsKeyedItem {
+impl std::fmt::Debug for SvelteEachBindingClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachAsKeyedItem")
-                .field("as_token", &support::DebugSyntaxResult(self.as_token()))
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .field("index", &support::DebugOptionalElement(self.index()))
-                .field("key", &support::DebugOptionalElement(self.key()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachAsKeyedItem").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
-impl From<SvelteEachAsKeyedItem> for SyntaxNode {
-    fn from(n: SvelteEachAsKeyedItem) -> Self {
+impl From<SvelteEachBindingClause> for SyntaxNode {
+    fn from(n: SvelteEachBindingClause) -> Self {
         n.syntax
     }
 }
-impl From<SvelteEachAsKeyedItem> for SyntaxElement {
-    fn from(n: SvelteEachAsKeyedItem) -> Self {
+impl From<SvelteEachBindingClause> for SyntaxElement {
+    fn from(n: SvelteEachBindingClause) -> Self {
         n.syntax.into()
     }
 }
@@ -7645,30 +7824,7 @@ impl AstNode for SvelteEachBlock {
 }
 impl std::fmt::Debug for SvelteEachBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachBlock")
-                .field(
-                    "opening_block",
-                    &support::DebugSyntaxResult(self.opening_block()),
-                )
-                .field("children", &self.children())
-                .field(
-                    "else_clause",
-                    &support::DebugOptionalElement(self.else_clause()),
-                )
-                .field(
-                    "closing_block",
-                    &support::DebugSyntaxResult(self.closing_block()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteEachBlock> for SyntaxNode {
@@ -7704,26 +7860,7 @@ impl AstNode for SvelteEachClosingBlock {
 }
 impl std::fmt::Debug for SvelteEachClosingBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachClosingBlock")
-                .field(
-                    "sv_curly_slash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_slash_token()),
-                )
-                .field("each_token", &support::DebugSyntaxResult(self.each_token()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachClosingBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteEachClosingBlock> for SyntaxNode {
@@ -7759,22 +7896,7 @@ impl AstNode for SvelteEachIndex {
 }
 impl std::fmt::Debug for SvelteEachIndex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachIndex")
-                .field(
-                    "comma_token",
-                    &support::DebugSyntaxResult(self.comma_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachIndex").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteEachIndex> for SyntaxNode {
@@ -7784,61 +7906,6 @@ impl From<SvelteEachIndex> for SyntaxNode {
 }
 impl From<SvelteEachIndex> for SyntaxElement {
     fn from(n: SvelteEachIndex) -> Self {
-        n.syntax.into()
-    }
-}
-impl AstNode for SvelteEachKey {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_EACH_KEY as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_EACH_KEY
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self { syntax })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        &self.syntax
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax
-    }
-}
-impl std::fmt::Debug for SvelteEachKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachKey")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachKey").finish()
-        };
-        DEPTH.set(current_depth);
-        result
-    }
-}
-impl From<SvelteEachKey> for SyntaxNode {
-    fn from(n: SvelteEachKey) -> Self {
-        n.syntax
-    }
-}
-impl From<SvelteEachKey> for SyntaxElement {
-    fn from(n: SvelteEachKey) -> Self {
         n.syntax.into()
     }
 }
@@ -7865,18 +7932,7 @@ impl AstNode for SvelteEachKeyedItem {
 }
 impl std::fmt::Debug for SvelteEachKeyedItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachKeyedItem")
-                .field("index", &support::DebugOptionalElement(self.index()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachKeyedItem").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteEachKeyedItem> for SyntaxNode {
@@ -7912,28 +7968,7 @@ impl AstNode for SvelteEachOpeningBlock {
 }
 impl std::fmt::Debug for SvelteEachOpeningBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteEachOpeningBlock")
-                .field(
-                    "sv_curly_hash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_hash_token()),
-                )
-                .field("each_token", &support::DebugSyntaxResult(self.each_token()))
-                .field("list", &support::DebugSyntaxResult(self.list()))
-                .field("item", &support::DebugOptionalElement(self.item()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteEachOpeningBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteEachOpeningBlock> for SyntaxNode {
@@ -7969,27 +8004,7 @@ impl AstNode for SvelteElseClause {
 }
 impl std::fmt::Debug for SvelteElseClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteElseClause")
-                .field(
-                    "sv_curly_colon_token",
-                    &support::DebugSyntaxResult(self.sv_curly_colon_token()),
-                )
-                .field("else_token", &support::DebugSyntaxResult(self.else_token()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteElseClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteElseClause> for SyntaxNode {
@@ -8025,29 +8040,7 @@ impl AstNode for SvelteElseIfClause {
 }
 impl std::fmt::Debug for SvelteElseIfClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteElseIfClause")
-                .field(
-                    "sv_curly_colon_token",
-                    &support::DebugSyntaxResult(self.sv_curly_colon_token()),
-                )
-                .field("else_token", &support::DebugSyntaxResult(self.else_token()))
-                .field("if_token", &support::DebugSyntaxResult(self.if_token()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteElseIfClause").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteElseIfClause> for SyntaxNode {
@@ -8083,27 +8076,7 @@ impl AstNode for SvelteHtmlBlock {
 }
 impl std::fmt::Debug for SvelteHtmlBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteHtmlBlock")
-                .field(
-                    "sv_curly_at_token",
-                    &support::DebugSyntaxResult(self.sv_curly_at_token()),
-                )
-                .field("html_token", &support::DebugSyntaxResult(self.html_token()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteHtmlBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteHtmlBlock> for SyntaxNode {
@@ -8139,30 +8112,7 @@ impl AstNode for SvelteIfBlock {
 }
 impl std::fmt::Debug for SvelteIfBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteIfBlock")
-                .field(
-                    "opening_block",
-                    &support::DebugSyntaxResult(self.opening_block()),
-                )
-                .field("else_if_clauses", &self.else_if_clauses())
-                .field(
-                    "else_clause",
-                    &support::DebugOptionalElement(self.else_clause()),
-                )
-                .field(
-                    "closing_block",
-                    &support::DebugSyntaxResult(self.closing_block()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteIfBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteIfBlock> for SyntaxNode {
@@ -8198,26 +8148,7 @@ impl AstNode for SvelteIfClosingBlock {
 }
 impl std::fmt::Debug for SvelteIfClosingBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteIfClosingBlock")
-                .field(
-                    "sv_curly_slash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_slash_token()),
-                )
-                .field("if_token", &support::DebugSyntaxResult(self.if_token()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteIfClosingBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteIfClosingBlock> for SyntaxNode {
@@ -8253,28 +8184,7 @@ impl AstNode for SvelteIfOpeningBlock {
 }
 impl std::fmt::Debug for SvelteIfOpeningBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteIfOpeningBlock")
-                .field(
-                    "sv_curly_hash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_hash_token()),
-                )
-                .field("if_token", &support::DebugSyntaxResult(self.if_token()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteIfOpeningBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteIfOpeningBlock> for SyntaxNode {
@@ -8310,19 +8220,7 @@ impl AstNode for SvelteInDirective {
 }
 impl std::fmt::Debug for SvelteInDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteInDirective")
-                .field("in_token", &support::DebugSyntaxResult(self.in_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteInDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteInDirective> for SyntaxNode {
@@ -8358,26 +8256,7 @@ impl AstNode for SvelteKeyBlock {
 }
 impl std::fmt::Debug for SvelteKeyBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteKeyBlock")
-                .field(
-                    "opening_block",
-                    &support::DebugSyntaxResult(self.opening_block()),
-                )
-                .field("children", &self.children())
-                .field(
-                    "closing_block",
-                    &support::DebugSyntaxResult(self.closing_block()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteKeyBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteKeyBlock> for SyntaxNode {
@@ -8413,26 +8292,7 @@ impl AstNode for SvelteKeyClosingBlock {
 }
 impl std::fmt::Debug for SvelteKeyClosingBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteKeyClosingBlock")
-                .field(
-                    "sv_curly_slash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_slash_token()),
-                )
-                .field("key_token", &support::DebugSyntaxResult(self.key_token()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteKeyClosingBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteKeyClosingBlock> for SyntaxNode {
@@ -8468,27 +8328,7 @@ impl AstNode for SvelteKeyOpeningBlock {
 }
 impl std::fmt::Debug for SvelteKeyOpeningBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteKeyOpeningBlock")
-                .field(
-                    "sv_curly_hash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_hash_token()),
-                )
-                .field("key_token", &support::DebugSyntaxResult(self.key_token()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteKeyOpeningBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteKeyOpeningBlock> for SyntaxNode {
@@ -8524,21 +8364,7 @@ impl AstNode for SvelteLiteral {
 }
 impl std::fmt::Debug for SvelteLiteral {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteLiteral")
-                .field(
-                    "value_token",
-                    &support::DebugSyntaxResult(self.value_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteLiteral").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteLiteral> for SyntaxNode {
@@ -8574,20 +8400,7 @@ impl AstNode for SvelteMemberProperty {
 }
 impl std::fmt::Debug for SvelteMemberProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteMemberProperty")
-                .field("object", &support::DebugSyntaxResult(self.object()))
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field("member", &support::DebugSyntaxResult(self.member()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteMemberProperty").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteMemberProperty> for SyntaxNode {
@@ -8623,21 +8436,7 @@ impl AstNode for SvelteName {
 }
 impl std::fmt::Debug for SvelteName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteName")
-                .field(
-                    "ident_token",
-                    &support::DebugSyntaxResult(self.ident_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteName> for SyntaxNode {
@@ -8673,19 +8472,7 @@ impl AstNode for SvelteOutDirective {
 }
 impl std::fmt::Debug for SvelteOutDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteOutDirective")
-                .field("out_token", &support::DebugSyntaxResult(self.out_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteOutDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteOutDirective> for SyntaxNode {
@@ -8721,30 +8508,7 @@ impl AstNode for SvelteRenderBlock {
 }
 impl std::fmt::Debug for SvelteRenderBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteRenderBlock")
-                .field(
-                    "sv_curly_at_token",
-                    &support::DebugSyntaxResult(self.sv_curly_at_token()),
-                )
-                .field(
-                    "render_token",
-                    &support::DebugSyntaxResult(self.render_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteRenderBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteRenderBlock> for SyntaxNode {
@@ -8754,57 +8518,6 @@ impl From<SvelteRenderBlock> for SyntaxNode {
 }
 impl From<SvelteRenderBlock> for SyntaxElement {
     fn from(n: SvelteRenderBlock) -> Self {
-        n.syntax.into()
-    }
-}
-impl AstNode for SvelteRestBinding {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_REST_BINDING as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_REST_BINDING
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self { syntax })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        &self.syntax
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax
-    }
-}
-impl std::fmt::Debug for SvelteRestBinding {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteRestBinding")
-                .field(
-                    "dotdotdot_token",
-                    &support::DebugSyntaxResult(self.dotdotdot_token()),
-                )
-                .field("name", &support::DebugSyntaxResult(self.name()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteRestBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
-    }
-}
-impl From<SvelteRestBinding> for SyntaxNode {
-    fn from(n: SvelteRestBinding) -> Self {
-        n.syntax
-    }
-}
-impl From<SvelteRestBinding> for SyntaxElement {
-    fn from(n: SvelteRestBinding) -> Self {
         n.syntax.into()
     }
 }
@@ -8831,25 +8544,7 @@ impl AstNode for SvelteSnippetBlock {
 }
 impl std::fmt::Debug for SvelteSnippetBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteSnippetBlock")
-                .field(
-                    "opening_block",
-                    &support::DebugSyntaxResult(self.opening_block()),
-                )
-                .field(
-                    "closing_block",
-                    &support::DebugSyntaxResult(self.closing_block()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteSnippetBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteSnippetBlock> for SyntaxNode {
@@ -8885,29 +8580,7 @@ impl AstNode for SvelteSnippetClosingBlock {
 }
 impl std::fmt::Debug for SvelteSnippetClosingBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteSnippetClosingBlock")
-                .field(
-                    "sv_curly_slash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_slash_token()),
-                )
-                .field(
-                    "snippet_token",
-                    &support::DebugSyntaxResult(self.snippet_token()),
-                )
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteSnippetClosingBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteSnippetClosingBlock> for SyntaxNode {
@@ -8943,31 +8616,7 @@ impl AstNode for SvelteSnippetOpeningBlock {
 }
 impl std::fmt::Debug for SvelteSnippetOpeningBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteSnippetOpeningBlock")
-                .field(
-                    "sv_curly_hash_token",
-                    &support::DebugSyntaxResult(self.sv_curly_hash_token()),
-                )
-                .field(
-                    "snippet_token",
-                    &support::DebugSyntaxResult(self.snippet_token()),
-                )
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .field("children", &self.children())
-                .finish()
-        } else {
-            f.debug_struct("SvelteSnippetOpeningBlock").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteSnippetOpeningBlock> for SyntaxNode {
@@ -8977,61 +8626,6 @@ impl From<SvelteSnippetOpeningBlock> for SyntaxNode {
 }
 impl From<SvelteSnippetOpeningBlock> for SyntaxElement {
     fn from(n: SvelteSnippetOpeningBlock) -> Self {
-        n.syntax.into()
-    }
-}
-impl AstNode for SvelteSquareDestructuredName {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_SQUARE_DESTRUCTURED_NAME as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_SQUARE_DESTRUCTURED_NAME
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self { syntax })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        &self.syntax
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax
-    }
-}
-impl std::fmt::Debug for SvelteSquareDestructuredName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteSquareDestructuredName")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("names", &self.names())
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("SvelteSquareDestructuredName").finish()
-        };
-        DEPTH.set(current_depth);
-        result
-    }
-}
-impl From<SvelteSquareDestructuredName> for SyntaxNode {
-    fn from(n: SvelteSquareDestructuredName) -> Self {
-        n.syntax
-    }
-}
-impl From<SvelteSquareDestructuredName> for SyntaxElement {
-    fn from(n: SvelteSquareDestructuredName) -> Self {
         n.syntax.into()
     }
 }
@@ -9058,22 +8652,7 @@ impl AstNode for SvelteStyleDirective {
 }
 impl std::fmt::Debug for SvelteStyleDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteStyleDirective")
-                .field(
-                    "style_token",
-                    &support::DebugSyntaxResult(self.style_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteStyleDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteStyleDirective> for SyntaxNode {
@@ -9083,6 +8662,78 @@ impl From<SvelteStyleDirective> for SyntaxNode {
 }
 impl From<SvelteStyleDirective> for SyntaxElement {
     fn from(n: SvelteStyleDirective) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for SvelteTemplateAttributeValue {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_TEMPLATE_ATTRIBUTE_VALUE as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_TEMPLATE_ATTRIBUTE_VALUE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteTemplateAttributeValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteTemplateAttributeValue> for SyntaxNode {
+    fn from(n: SvelteTemplateAttributeValue) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteTemplateAttributeValue> for SyntaxElement {
+    fn from(n: SvelteTemplateAttributeValue) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for SvelteTemplateChunkElement {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_TEMPLATE_CHUNK_ELEMENT as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_TEMPLATE_CHUNK_ELEMENT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteTemplateChunkElement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteTemplateChunkElement> for SyntaxNode {
+    fn from(n: SvelteTemplateChunkElement) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteTemplateChunkElement> for SyntaxElement {
+    fn from(n: SvelteTemplateChunkElement) -> Self {
         n.syntax.into()
     }
 }
@@ -9109,22 +8760,7 @@ impl AstNode for SvelteTransitionDirective {
 }
 impl std::fmt::Debug for SvelteTransitionDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteTransitionDirective")
-                .field(
-                    "transition_token",
-                    &support::DebugSyntaxResult(self.transition_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteTransitionDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteTransitionDirective> for SyntaxNode {
@@ -9160,19 +8796,7 @@ impl AstNode for SvelteUseDirective {
 }
 impl std::fmt::Debug for SvelteUseDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("SvelteUseDirective")
-                .field("use_token", &support::DebugSyntaxResult(self.use_token()))
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .finish()
-        } else {
-            f.debug_struct("SvelteUseDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteUseDirective> for SyntaxNode {
@@ -9208,24 +8832,7 @@ impl AstNode for VueDirective {
 }
 impl std::fmt::Debug for VueDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueDirective")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .field("arg", &support::DebugOptionalElement(self.arg()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueDirective> for SyntaxNode {
@@ -9261,22 +8868,7 @@ impl AstNode for VueDirectiveArgument {
 }
 impl std::fmt::Debug for VueDirectiveArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueDirectiveArgument")
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("arg", &support::DebugSyntaxResult(self.arg()))
-                .finish()
-        } else {
-            f.debug_struct("VueDirectiveArgument").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueDirectiveArgument> for SyntaxNode {
@@ -9312,26 +8904,7 @@ impl AstNode for VueDynamicArgument {
 }
 impl std::fmt::Debug for VueDynamicArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueDynamicArgument")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueDynamicArgument").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueDynamicArgument> for SyntaxNode {
@@ -9367,22 +8940,7 @@ impl AstNode for VueModifier {
 }
 impl std::fmt::Debug for VueModifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueModifier")
-                .field("dot_token", &support::DebugSyntaxResult(self.dot_token()))
-                .field(
-                    "modifier_token",
-                    &support::DebugSyntaxResult(self.modifier_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueModifier").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueModifier> for SyntaxNode {
@@ -9418,18 +8976,7 @@ impl AstNode for VueStaticArgument {
 }
 impl std::fmt::Debug for VueStaticArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueStaticArgument")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .finish()
-        } else {
-            f.debug_struct("VueStaticArgument").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueStaticArgument> for SyntaxNode {
@@ -9465,23 +9012,7 @@ impl AstNode for VueVBindShorthandDirective {
 }
 impl std::fmt::Debug for VueVBindShorthandDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVBindShorthandDirective")
-                .field("arg", &support::DebugSyntaxResult(self.arg()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVBindShorthandDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVBindShorthandDirective> for SyntaxNode {
@@ -9517,26 +9048,7 @@ impl AstNode for VueVForArrayBinding {
 }
 impl std::fmt::Debug for VueVForArrayBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForArrayBinding")
-                .field(
-                    "l_brack_token",
-                    &support::DebugSyntaxResult(self.l_brack_token()),
-                )
-                .field("bindings", &self.bindings())
-                .field(
-                    "r_brack_token",
-                    &support::DebugSyntaxResult(self.r_brack_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVForArrayBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForArrayBinding> for SyntaxNode {
@@ -9546,6 +9058,42 @@ impl From<VueVForArrayBinding> for SyntaxNode {
 }
 impl From<VueVForArrayBinding> for SyntaxElement {
     fn from(n: VueVForArrayBinding) -> Self {
+        n.syntax.into()
+    }
+}
+impl AstNode for VueVForDefaultBinding {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(VUE_V_FOR_DEFAULT_BINDING as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == VUE_V_FOR_DEFAULT_BINDING
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for VueVForDefaultBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<VueVForDefaultBinding> for SyntaxNode {
+    fn from(n: VueVForDefaultBinding) -> Self {
+        n.syntax
+    }
+}
+impl From<VueVForDefaultBinding> for SyntaxElement {
+    fn from(n: VueVForDefaultBinding) -> Self {
         n.syntax.into()
     }
 }
@@ -9572,18 +9120,7 @@ impl AstNode for VueVForIdentifierBinding {
 }
 impl std::fmt::Debug for VueVForIdentifierBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForIdentifierBinding")
-                .field("name_token", &support::DebugSyntaxResult(self.name_token()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForIdentifierBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForIdentifierBinding> for SyntaxNode {
@@ -9619,18 +9156,7 @@ impl AstNode for VueVForInOperator {
 }
 impl std::fmt::Debug for VueVForInOperator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForInOperator")
-                .field("in_token", &support::DebugSyntaxResult(self.in_token()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForInOperator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForInOperator> for SyntaxNode {
@@ -9666,26 +9192,7 @@ impl AstNode for VueVForObjectBinding {
 }
 impl std::fmt::Debug for VueVForObjectBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForObjectBinding")
-                .field(
-                    "l_curly_token",
-                    &support::DebugSyntaxResult(self.l_curly_token()),
-                )
-                .field("bindings", &self.bindings())
-                .field(
-                    "r_curly_token",
-                    &support::DebugSyntaxResult(self.r_curly_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVForObjectBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForObjectBinding> for SyntaxNode {
@@ -9721,23 +9228,7 @@ impl AstNode for VueVForObjectPropertyBinding {
 }
 impl std::fmt::Debug for VueVForObjectPropertyBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForObjectPropertyBinding")
-                .field("property", &support::DebugSyntaxResult(self.property()))
-                .field(
-                    "colon_token",
-                    &support::DebugSyntaxResult(self.colon_token()),
-                )
-                .field("binding", &support::DebugSyntaxResult(self.binding()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForObjectPropertyBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForObjectPropertyBinding> for SyntaxNode {
@@ -9773,18 +9264,7 @@ impl AstNode for VueVForOfOperator {
 }
 impl std::fmt::Debug for VueVForOfOperator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForOfOperator")
-                .field("of_token", &support::DebugSyntaxResult(self.of_token()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForOfOperator").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForOfOperator> for SyntaxNode {
@@ -9820,22 +9300,7 @@ impl AstNode for VueVForRestBinding {
 }
 impl std::fmt::Debug for VueVForRestBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForRestBinding")
-                .field(
-                    "dotdotdot_token",
-                    &support::DebugSyntaxResult(self.dotdotdot_token()),
-                )
-                .field("binding", &support::DebugSyntaxResult(self.binding()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForRestBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForRestBinding> for SyntaxNode {
@@ -9871,28 +9336,7 @@ impl AstNode for VueVForTupleBinding {
 }
 impl std::fmt::Debug for VueVForTupleBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForTupleBinding")
-                .field(
-                    "l_paren_token",
-                    &support::DebugSyntaxResult(self.l_paren_token()),
-                )
-                .field("value", &support::DebugSyntaxResult(self.value()))
-                .field("second", &support::DebugOptionalElement(self.second()))
-                .field("third", &support::DebugOptionalElement(self.third()))
-                .field(
-                    "r_paren_token",
-                    &support::DebugSyntaxResult(self.r_paren_token()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVForTupleBinding").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForTupleBinding> for SyntaxNode {
@@ -9928,22 +9372,7 @@ impl AstNode for VueVForTupleElement {
 }
 impl std::fmt::Debug for VueVForTupleElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForTupleElement")
-                .field(
-                    "comma_token",
-                    &support::DebugSyntaxResult(self.comma_token()),
-                )
-                .field("binding", &support::DebugSyntaxResult(self.binding()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForTupleElement").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForTupleElement> for SyntaxNode {
@@ -9979,22 +9408,7 @@ impl AstNode for VueVForValue {
 }
 impl std::fmt::Debug for VueVForValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVForValue")
-                .field("l_quote", &support::DebugSyntaxResult(self.l_quote()))
-                .field("binding", &support::DebugSyntaxResult(self.binding()))
-                .field("operator", &support::DebugSyntaxResult(self.operator()))
-                .field("expression", &support::DebugSyntaxResult(self.expression()))
-                .field("r_quote", &support::DebugSyntaxResult(self.r_quote()))
-                .finish()
-        } else {
-            f.debug_struct("VueVForValue").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVForValue> for SyntaxNode {
@@ -10030,24 +9444,7 @@ impl AstNode for VueVOnShorthandDirective {
 }
 impl std::fmt::Debug for VueVOnShorthandDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVOnShorthandDirective")
-                .field("at_token", &support::DebugSyntaxResult(self.at_token()))
-                .field("arg", &support::DebugSyntaxResult(self.arg()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVOnShorthandDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVOnShorthandDirective> for SyntaxNode {
@@ -10083,24 +9480,7 @@ impl AstNode for VueVSlotShorthandDirective {
 }
 impl std::fmt::Debug for VueVSlotShorthandDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        thread_local! { static DEPTH : std :: cell :: Cell < u8 > = const { std :: cell :: Cell :: new (0) } };
-        let current_depth = DEPTH.get();
-        let result = if current_depth < 16 {
-            DEPTH.set(current_depth + 1);
-            f.debug_struct("VueVSlotShorthandDirective")
-                .field("hash_token", &support::DebugSyntaxResult(self.hash_token()))
-                .field("arg", &support::DebugSyntaxResult(self.arg()))
-                .field("modifiers", &self.modifiers())
-                .field(
-                    "initializer",
-                    &support::DebugOptionalElement(self.initializer()),
-                )
-                .finish()
-        } else {
-            f.debug_struct("VueVSlotShorthandDirective").finish()
-        };
-        DEPTH.set(current_depth);
-        result
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueVSlotShorthandDirective> for SyntaxNode {
@@ -10111,6 +9491,78 @@ impl From<VueVSlotShorthandDirective> for SyntaxNode {
 impl From<VueVSlotShorthandDirective> for SyntaxElement {
     fn from(n: VueVSlotShorthandDirective) -> Self {
         n.syntax.into()
+    }
+}
+impl From<AngularEventBinding> for AnyAngularBinding {
+    fn from(node: AngularEventBinding) -> Self {
+        Self::AngularEventBinding(node)
+    }
+}
+impl From<AngularPropertyBinding> for AnyAngularBinding {
+    fn from(node: AngularPropertyBinding) -> Self {
+        Self::AngularPropertyBinding(node)
+    }
+}
+impl From<AngularTwoWayBinding> for AnyAngularBinding {
+    fn from(node: AngularTwoWayBinding) -> Self {
+        Self::AngularTwoWayBinding(node)
+    }
+}
+impl AstNode for AnyAngularBinding {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> = AngularEventBinding::KIND_SET
+        .union(AngularPropertyBinding::KIND_SET)
+        .union(AngularTwoWayBinding::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            ANGULAR_EVENT_BINDING | ANGULAR_PROPERTY_BINDING | ANGULAR_TWO_WAY_BINDING
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            ANGULAR_EVENT_BINDING => Self::AngularEventBinding(AngularEventBinding { syntax }),
+            ANGULAR_PROPERTY_BINDING => {
+                Self::AngularPropertyBinding(AngularPropertyBinding { syntax })
+            }
+            ANGULAR_TWO_WAY_BINDING => Self::AngularTwoWayBinding(AngularTwoWayBinding { syntax }),
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::AngularEventBinding(it) => it.syntax(),
+            Self::AngularPropertyBinding(it) => it.syntax(),
+            Self::AngularTwoWayBinding(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::AngularEventBinding(it) => it.into_syntax(),
+            Self::AngularPropertyBinding(it) => it.into_syntax(),
+            Self::AngularTwoWayBinding(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyAngularBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyAngularBinding> for SyntaxNode {
+    fn from(n: AnyAngularBinding) -> Self {
+        match n {
+            AnyAngularBinding::AngularEventBinding(it) => it.into_syntax(),
+            AnyAngularBinding::AngularPropertyBinding(it) => it.into_syntax(),
+            AnyAngularBinding::AngularTwoWayBinding(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyAngularBinding> for SyntaxElement {
+    fn from(n: AnyAngularBinding) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
     }
 }
 impl From<AstroClassDirective> for AnyAstroDirective {
@@ -10197,14 +9649,7 @@ impl AstNode for AnyAstroDirective {
 }
 impl std::fmt::Debug for AnyAstroDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AstroClassDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroClientDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroDefineDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroIsDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroServerDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroSetDirective(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyAstroDirective> for SyntaxNode {
@@ -10269,10 +9714,7 @@ impl AstNode for AnyAstroFrontmatterElement {
 }
 impl std::fmt::Debug for AnyAstroFrontmatterElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AstroBogusFrontmatter(it) => std::fmt::Debug::fmt(it, f),
-            Self::AstroFrontmatterElement(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyAstroFrontmatterElement> for SyntaxNode {
@@ -10287,6 +9729,16 @@ impl From<AnyAstroFrontmatterElement> for SyntaxElement {
     fn from(n: AnyAstroFrontmatterElement) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl From<AngularStructuralDirective> for AnyHtmlAttribute {
+    fn from(node: AngularStructuralDirective) -> Self {
+        Self::AngularStructuralDirective(node)
+    }
+}
+impl From<AngularTemplateRefVariable> for AnyHtmlAttribute {
+    fn from(node: AngularTemplateRefVariable) -> Self {
+        Self::AngularTemplateRefVariable(node)
     }
 }
 impl From<HtmlAttribute> for AnyHtmlAttribute {
@@ -10321,7 +9773,10 @@ impl From<SvelteAttachAttribute> for AnyHtmlAttribute {
 }
 impl AstNode for AnyHtmlAttribute {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = AnyAstroDirective::KIND_SET
+    const KIND_SET: SyntaxKindSet<Language> = AngularStructuralDirective::KIND_SET
+        .union(AngularTemplateRefVariable::KIND_SET)
+        .union(AnyAngularBinding::KIND_SET)
+        .union(AnyAstroDirective::KIND_SET)
         .union(AnySvelteDirective::KIND_SET)
         .union(AnyVueDirective::KIND_SET)
         .union(HtmlAttribute::KIND_SET)
@@ -10332,12 +9787,15 @@ impl AstNode for AnyHtmlAttribute {
         .union(SvelteAttachAttribute::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            HTML_ATTRIBUTE
+            ANGULAR_STRUCTURAL_DIRECTIVE
+            | ANGULAR_TEMPLATE_REF_VARIABLE
+            | HTML_ATTRIBUTE
             | HTML_ATTRIBUTE_DOUBLE_TEXT_EXPRESSION
             | HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION
             | HTML_BOGUS_ATTRIBUTE
             | HTML_SPREAD_ATTRIBUTE
             | SVELTE_ATTACH_ATTRIBUTE => true,
+            k if AnyAngularBinding::can_cast(k) => true,
             k if AnyAstroDirective::can_cast(k) => true,
             k if AnySvelteDirective::can_cast(k) => true,
             k if AnyVueDirective::can_cast(k) => true,
@@ -10346,6 +9804,12 @@ impl AstNode for AnyHtmlAttribute {
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            ANGULAR_STRUCTURAL_DIRECTIVE => {
+                Self::AngularStructuralDirective(AngularStructuralDirective { syntax })
+            }
+            ANGULAR_TEMPLATE_REF_VARIABLE => {
+                Self::AngularTemplateRefVariable(AngularTemplateRefVariable { syntax })
+            }
             HTML_ATTRIBUTE => Self::HtmlAttribute(HtmlAttribute { syntax }),
             HTML_ATTRIBUTE_DOUBLE_TEXT_EXPRESSION => {
                 Self::HtmlAttributeDoubleTextExpression(HtmlAttributeDoubleTextExpression {
@@ -10363,6 +9827,12 @@ impl AstNode for AnyHtmlAttribute {
                 Self::SvelteAttachAttribute(SvelteAttachAttribute { syntax })
             }
             _ => {
+                let syntax = match AnyAngularBinding::try_cast(syntax) {
+                    Ok(any_angular_binding) => {
+                        return Some(Self::AnyAngularBinding(any_angular_binding));
+                    }
+                    Err(syntax) => syntax,
+                };
                 let syntax = match AnyAstroDirective::try_cast(syntax) {
                     Ok(any_astro_directive) => {
                         return Some(Self::AnyAstroDirective(any_astro_directive));
@@ -10385,12 +9855,15 @@ impl AstNode for AnyHtmlAttribute {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::AngularStructuralDirective(it) => it.syntax(),
+            Self::AngularTemplateRefVariable(it) => it.syntax(),
             Self::HtmlAttribute(it) => it.syntax(),
             Self::HtmlAttributeDoubleTextExpression(it) => it.syntax(),
             Self::HtmlAttributeSingleTextExpression(it) => it.syntax(),
             Self::HtmlBogusAttribute(it) => it.syntax(),
             Self::HtmlSpreadAttribute(it) => it.syntax(),
             Self::SvelteAttachAttribute(it) => it.syntax(),
+            Self::AnyAngularBinding(it) => it.syntax(),
             Self::AnyAstroDirective(it) => it.syntax(),
             Self::AnySvelteDirective(it) => it.syntax(),
             Self::AnyVueDirective(it) => it.syntax(),
@@ -10398,12 +9871,15 @@ impl AstNode for AnyHtmlAttribute {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::AngularStructuralDirective(it) => it.into_syntax(),
+            Self::AngularTemplateRefVariable(it) => it.into_syntax(),
             Self::HtmlAttribute(it) => it.into_syntax(),
             Self::HtmlAttributeDoubleTextExpression(it) => it.into_syntax(),
             Self::HtmlAttributeSingleTextExpression(it) => it.into_syntax(),
             Self::HtmlBogusAttribute(it) => it.into_syntax(),
             Self::HtmlSpreadAttribute(it) => it.into_syntax(),
             Self::SvelteAttachAttribute(it) => it.into_syntax(),
+            Self::AnyAngularBinding(it) => it.into_syntax(),
             Self::AnyAstroDirective(it) => it.into_syntax(),
             Self::AnySvelteDirective(it) => it.into_syntax(),
             Self::AnyVueDirective(it) => it.into_syntax(),
@@ -10412,22 +9888,15 @@ impl AstNode for AnyHtmlAttribute {
 }
 impl std::fmt::Debug for AnyHtmlAttribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyAstroDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnySvelteDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::AnyVueDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlAttribute(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlAttributeDoubleTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlAttributeSingleTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlBogusAttribute(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlSpreadAttribute(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteAttachAttribute(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlAttribute> for SyntaxNode {
     fn from(n: AnyHtmlAttribute) -> Self {
         match n {
+            AnyHtmlAttribute::AngularStructuralDirective(it) => it.into_syntax(),
+            AnyHtmlAttribute::AngularTemplateRefVariable(it) => it.into_syntax(),
+            AnyHtmlAttribute::AnyAngularBinding(it) => it.into_syntax(),
             AnyHtmlAttribute::AnyAstroDirective(it) => it.into_syntax(),
             AnyHtmlAttribute::AnySvelteDirective(it) => it.into_syntax(),
             AnyHtmlAttribute::AnyVueDirective(it) => it.into_syntax(),
@@ -10456,6 +9925,11 @@ impl From<HtmlString> for AnyHtmlAttributeInitializer {
         Self::HtmlString(node)
     }
 }
+impl From<SvelteTemplateAttributeValue> for AnyHtmlAttributeInitializer {
+    fn from(node: SvelteTemplateAttributeValue) -> Self {
+        Self::SvelteTemplateAttributeValue(node)
+    }
+}
 impl From<VueVForValue> for AnyHtmlAttributeInitializer {
     fn from(node: VueVForValue) -> Self {
         Self::VueVForValue(node)
@@ -10465,11 +9939,15 @@ impl AstNode for AnyHtmlAttributeInitializer {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = HtmlAttributeSingleTextExpression::KIND_SET
         .union(HtmlString::KIND_SET)
+        .union(SvelteTemplateAttributeValue::KIND_SET)
         .union(VueVForValue::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION | HTML_STRING | VUE_V_FOR_VALUE
+            HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION
+                | HTML_STRING
+                | SVELTE_TEMPLATE_ATTRIBUTE_VALUE
+                | VUE_V_FOR_VALUE
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -10480,6 +9958,9 @@ impl AstNode for AnyHtmlAttributeInitializer {
                 })
             }
             HTML_STRING => Self::HtmlString(HtmlString { syntax }),
+            SVELTE_TEMPLATE_ATTRIBUTE_VALUE => {
+                Self::SvelteTemplateAttributeValue(SvelteTemplateAttributeValue { syntax })
+            }
             VUE_V_FOR_VALUE => Self::VueVForValue(VueVForValue { syntax }),
             _ => return None,
         };
@@ -10489,6 +9970,7 @@ impl AstNode for AnyHtmlAttributeInitializer {
         match self {
             Self::HtmlAttributeSingleTextExpression(it) => it.syntax(),
             Self::HtmlString(it) => it.syntax(),
+            Self::SvelteTemplateAttributeValue(it) => it.syntax(),
             Self::VueVForValue(it) => it.syntax(),
         }
     }
@@ -10496,17 +9978,14 @@ impl AstNode for AnyHtmlAttributeInitializer {
         match self {
             Self::HtmlAttributeSingleTextExpression(it) => it.into_syntax(),
             Self::HtmlString(it) => it.into_syntax(),
+            Self::SvelteTemplateAttributeValue(it) => it.into_syntax(),
             Self::VueVForValue(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnyHtmlAttributeInitializer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::HtmlAttributeSingleTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlString(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForValue(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlAttributeInitializer> for SyntaxNode {
@@ -10514,6 +9993,7 @@ impl From<AnyHtmlAttributeInitializer> for SyntaxNode {
         match n {
             AnyHtmlAttributeInitializer::HtmlAttributeSingleTextExpression(it) => it.into_syntax(),
             AnyHtmlAttributeInitializer::HtmlString(it) => it.into_syntax(),
+            AnyHtmlAttributeInitializer::SvelteTemplateAttributeValue(it) => it.into_syntax(),
             AnyHtmlAttributeInitializer::VueVForValue(it) => it.into_syntax(),
         }
     }
@@ -10573,11 +10053,7 @@ impl AstNode for AnyHtmlComponentObjectName {
 }
 impl std::fmt::Debug for AnyHtmlComponentObjectName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::HtmlComponentName(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlMemberName(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlTagName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlComponentObjectName> for SyntaxNode {
@@ -10647,11 +10123,7 @@ impl AstNode for AnyHtmlContent {
 }
 impl std::fmt::Debug for AnyHtmlContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyHtmlTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlContent(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlEmbeddedContent(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlContent> for SyntaxNode {
@@ -10669,6 +10141,11 @@ impl From<AnyHtmlContent> for SyntaxElement {
         node.into()
     }
 }
+impl From<AstroFragment> for AnyHtmlElement {
+    fn from(node: AstroFragment) -> Self {
+        Self::AstroFragment(node)
+    }
+}
 impl From<HtmlBogusElement> for AnyHtmlElement {
     fn from(node: HtmlBogusElement) -> Self {
         Self::HtmlBogusElement(node)
@@ -10684,6 +10161,11 @@ impl From<HtmlElement> for AnyHtmlElement {
         Self::HtmlElement(node)
     }
 }
+impl From<HtmlProcessingInstruction> for AnyHtmlElement {
+    fn from(node: HtmlProcessingInstruction) -> Self {
+        Self::HtmlProcessingInstruction(node)
+    }
+}
 impl From<HtmlSelfClosingElement> for AnyHtmlElement {
     fn from(node: HtmlSelfClosingElement) -> Self {
         Self::HtmlSelfClosingElement(node)
@@ -10692,24 +10174,33 @@ impl From<HtmlSelfClosingElement> for AnyHtmlElement {
 impl AstNode for AnyHtmlElement {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyHtmlContent::KIND_SET
+        .union(AstroFragment::KIND_SET)
         .union(HtmlBogusElement::KIND_SET)
         .union(HtmlCdataSection::KIND_SET)
         .union(HtmlElement::KIND_SET)
+        .union(HtmlProcessingInstruction::KIND_SET)
         .union(HtmlSelfClosingElement::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            HTML_BOGUS_ELEMENT | HTML_CDATA_SECTION | HTML_ELEMENT | HTML_SELF_CLOSING_ELEMENT => {
-                true
-            }
+            ASTRO_FRAGMENT
+            | HTML_BOGUS_ELEMENT
+            | HTML_CDATA_SECTION
+            | HTML_ELEMENT
+            | HTML_PROCESSING_INSTRUCTION
+            | HTML_SELF_CLOSING_ELEMENT => true,
             k if AnyHtmlContent::can_cast(k) => true,
             _ => false,
         }
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            ASTRO_FRAGMENT => Self::AstroFragment(AstroFragment { syntax }),
             HTML_BOGUS_ELEMENT => Self::HtmlBogusElement(HtmlBogusElement { syntax }),
             HTML_CDATA_SECTION => Self::HtmlCdataSection(HtmlCdataSection { syntax }),
             HTML_ELEMENT => Self::HtmlElement(HtmlElement { syntax }),
+            HTML_PROCESSING_INSTRUCTION => {
+                Self::HtmlProcessingInstruction(HtmlProcessingInstruction { syntax })
+            }
             HTML_SELF_CLOSING_ELEMENT => {
                 Self::HtmlSelfClosingElement(HtmlSelfClosingElement { syntax })
             }
@@ -10724,18 +10215,22 @@ impl AstNode for AnyHtmlElement {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::AstroFragment(it) => it.syntax(),
             Self::HtmlBogusElement(it) => it.syntax(),
             Self::HtmlCdataSection(it) => it.syntax(),
             Self::HtmlElement(it) => it.syntax(),
+            Self::HtmlProcessingInstruction(it) => it.syntax(),
             Self::HtmlSelfClosingElement(it) => it.syntax(),
             Self::AnyHtmlContent(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::AstroFragment(it) => it.into_syntax(),
             Self::HtmlBogusElement(it) => it.into_syntax(),
             Self::HtmlCdataSection(it) => it.into_syntax(),
             Self::HtmlElement(it) => it.into_syntax(),
+            Self::HtmlProcessingInstruction(it) => it.into_syntax(),
             Self::HtmlSelfClosingElement(it) => it.into_syntax(),
             Self::AnyHtmlContent(it) => it.into_syntax(),
         }
@@ -10743,28 +10238,84 @@ impl AstNode for AnyHtmlElement {
 }
 impl std::fmt::Debug for AnyHtmlElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyHtmlContent(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlBogusElement(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlCdataSection(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlElement(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlSelfClosingElement(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlElement> for SyntaxNode {
     fn from(n: AnyHtmlElement) -> Self {
         match n {
             AnyHtmlElement::AnyHtmlContent(it) => it.into_syntax(),
+            AnyHtmlElement::AstroFragment(it) => it.into_syntax(),
             AnyHtmlElement::HtmlBogusElement(it) => it.into_syntax(),
             AnyHtmlElement::HtmlCdataSection(it) => it.into_syntax(),
             AnyHtmlElement::HtmlElement(it) => it.into_syntax(),
+            AnyHtmlElement::HtmlProcessingInstruction(it) => it.into_syntax(),
             AnyHtmlElement::HtmlSelfClosingElement(it) => it.into_syntax(),
         }
     }
 }
 impl From<AnyHtmlElement> for SyntaxElement {
     fn from(n: AnyHtmlElement) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<HtmlDirective> for AnyHtmlRootItem {
+    fn from(node: HtmlDirective) -> Self {
+        Self::HtmlDirective(node)
+    }
+}
+impl AstNode for AnyHtmlRootItem {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        AnyHtmlElement::KIND_SET.union(HtmlDirective::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        match kind {
+            HTML_DIRECTIVE => true,
+            k if AnyHtmlElement::can_cast(k) => true,
+            _ => false,
+        }
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            HTML_DIRECTIVE => Self::HtmlDirective(HtmlDirective { syntax }),
+            _ => {
+                if let Some(any_html_element) = AnyHtmlElement::cast(syntax) {
+                    return Some(Self::AnyHtmlElement(any_html_element));
+                }
+                return None;
+            }
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::HtmlDirective(it) => it.syntax(),
+            Self::AnyHtmlElement(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::HtmlDirective(it) => it.into_syntax(),
+            Self::AnyHtmlElement(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnyHtmlRootItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnyHtmlRootItem> for SyntaxNode {
+    fn from(n: AnyHtmlRootItem) -> Self {
+        match n {
+            AnyHtmlRootItem::AnyHtmlElement(it) => it.into_syntax(),
+            AnyHtmlRootItem::HtmlDirective(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnyHtmlRootItem> for SyntaxElement {
+    fn from(n: AnyHtmlRootItem) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -10818,11 +10369,7 @@ impl AstNode for AnyHtmlTagName {
 }
 impl std::fmt::Debug for AnyHtmlTagName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::HtmlComponentName(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlMemberName(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlTagName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlTagName> for SyntaxNode {
@@ -10909,12 +10456,7 @@ impl AstNode for AnyHtmlTextExpression {
 }
 impl std::fmt::Debug for AnyHtmlTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnySvelteBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlBogusTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlDoubleTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlSingleTextExpression(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyHtmlTextExpression> for SyntaxNode {
@@ -10987,11 +10529,7 @@ impl AstNode for AnySvelteAwaitClauses {
 }
 impl std::fmt::Debug for AnySvelteAwaitClauses {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteAwaitCatchBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteAwaitThenBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteAwaitClauses> for SyntaxNode {
@@ -11005,83 +10543,6 @@ impl From<AnySvelteAwaitClauses> for SyntaxNode {
 }
 impl From<AnySvelteAwaitClauses> for SyntaxElement {
     fn from(n: AnySvelteAwaitClauses) -> Self {
-        let node: SyntaxNode = n.into();
-        node.into()
-    }
-}
-impl From<SvelteName> for AnySvelteBindingAssignmentBinding {
-    fn from(node: SvelteName) -> Self {
-        Self::SvelteName(node)
-    }
-}
-impl From<SvelteRestBinding> for AnySvelteBindingAssignmentBinding {
-    fn from(node: SvelteRestBinding) -> Self {
-        Self::SvelteRestBinding(node)
-    }
-}
-impl AstNode for AnySvelteBindingAssignmentBinding {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = AnySvelteDestructuredName::KIND_SET
-        .union(SvelteName::KIND_SET)
-        .union(SvelteRestBinding::KIND_SET);
-    fn can_cast(kind: SyntaxKind) -> bool {
-        match kind {
-            SVELTE_NAME | SVELTE_REST_BINDING => true,
-            k if AnySvelteDestructuredName::can_cast(k) => true,
-            _ => false,
-        }
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        let res = match syntax.kind() {
-            SVELTE_NAME => Self::SvelteName(SvelteName { syntax }),
-            SVELTE_REST_BINDING => Self::SvelteRestBinding(SvelteRestBinding { syntax }),
-            _ => {
-                if let Some(any_svelte_destructured_name) = AnySvelteDestructuredName::cast(syntax)
-                {
-                    return Some(Self::AnySvelteDestructuredName(
-                        any_svelte_destructured_name,
-                    ));
-                }
-                return None;
-            }
-        };
-        Some(res)
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        match self {
-            Self::SvelteName(it) => it.syntax(),
-            Self::SvelteRestBinding(it) => it.syntax(),
-            Self::AnySvelteDestructuredName(it) => it.syntax(),
-        }
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        match self {
-            Self::SvelteName(it) => it.into_syntax(),
-            Self::SvelteRestBinding(it) => it.into_syntax(),
-            Self::AnySvelteDestructuredName(it) => it.into_syntax(),
-        }
-    }
-}
-impl std::fmt::Debug for AnySvelteBindingAssignmentBinding {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnySvelteDestructuredName(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteName(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteRestBinding(it) => std::fmt::Debug::fmt(it, f),
-        }
-    }
-}
-impl From<AnySvelteBindingAssignmentBinding> for SyntaxNode {
-    fn from(n: AnySvelteBindingAssignmentBinding) -> Self {
-        match n {
-            AnySvelteBindingAssignmentBinding::AnySvelteDestructuredName(it) => it.into_syntax(),
-            AnySvelteBindingAssignmentBinding::SvelteName(it) => it.into_syntax(),
-            AnySvelteBindingAssignmentBinding::SvelteRestBinding(it) => it.into_syntax(),
-        }
-    }
-}
-impl From<AnySvelteBindingAssignmentBinding> for SyntaxElement {
-    fn from(n: AnySvelteBindingAssignmentBinding) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -11135,11 +10596,7 @@ impl AstNode for AnySvelteBindingProperty {
 }
 impl std::fmt::Debug for AnySvelteBindingProperty {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteLiteral(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteMemberProperty(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteBindingProperty> for SyntaxNode {
@@ -11175,6 +10632,11 @@ impl From<SvelteConstBlock> for AnySvelteBlock {
 impl From<SvelteDebugBlock> for AnySvelteBlock {
     fn from(node: SvelteDebugBlock) -> Self {
         Self::SvelteDebugBlock(node)
+    }
+}
+impl From<SvelteDeclarationBlock> for AnySvelteBlock {
+    fn from(node: SvelteDeclarationBlock) -> Self {
+        Self::SvelteDeclarationBlock(node)
     }
 }
 impl From<SvelteEachBlock> for AnySvelteBlock {
@@ -11213,6 +10675,7 @@ impl AstNode for AnySvelteBlock {
         .union(SvelteBogusBlock::KIND_SET)
         .union(SvelteConstBlock::KIND_SET)
         .union(SvelteDebugBlock::KIND_SET)
+        .union(SvelteDeclarationBlock::KIND_SET)
         .union(SvelteEachBlock::KIND_SET)
         .union(SvelteHtmlBlock::KIND_SET)
         .union(SvelteIfBlock::KIND_SET)
@@ -11226,6 +10689,7 @@ impl AstNode for AnySvelteBlock {
                 | SVELTE_BOGUS_BLOCK
                 | SVELTE_CONST_BLOCK
                 | SVELTE_DEBUG_BLOCK
+                | SVELTE_DECLARATION_BLOCK
                 | SVELTE_EACH_BLOCK
                 | SVELTE_HTML_BLOCK
                 | SVELTE_IF_BLOCK
@@ -11240,6 +10704,9 @@ impl AstNode for AnySvelteBlock {
             SVELTE_BOGUS_BLOCK => Self::SvelteBogusBlock(SvelteBogusBlock { syntax }),
             SVELTE_CONST_BLOCK => Self::SvelteConstBlock(SvelteConstBlock { syntax }),
             SVELTE_DEBUG_BLOCK => Self::SvelteDebugBlock(SvelteDebugBlock { syntax }),
+            SVELTE_DECLARATION_BLOCK => {
+                Self::SvelteDeclarationBlock(SvelteDeclarationBlock { syntax })
+            }
             SVELTE_EACH_BLOCK => Self::SvelteEachBlock(SvelteEachBlock { syntax }),
             SVELTE_HTML_BLOCK => Self::SvelteHtmlBlock(SvelteHtmlBlock { syntax }),
             SVELTE_IF_BLOCK => Self::SvelteIfBlock(SvelteIfBlock { syntax }),
@@ -11256,6 +10723,7 @@ impl AstNode for AnySvelteBlock {
             Self::SvelteBogusBlock(it) => it.syntax(),
             Self::SvelteConstBlock(it) => it.syntax(),
             Self::SvelteDebugBlock(it) => it.syntax(),
+            Self::SvelteDeclarationBlock(it) => it.syntax(),
             Self::SvelteEachBlock(it) => it.syntax(),
             Self::SvelteHtmlBlock(it) => it.syntax(),
             Self::SvelteIfBlock(it) => it.syntax(),
@@ -11270,6 +10738,7 @@ impl AstNode for AnySvelteBlock {
             Self::SvelteBogusBlock(it) => it.into_syntax(),
             Self::SvelteConstBlock(it) => it.into_syntax(),
             Self::SvelteDebugBlock(it) => it.into_syntax(),
+            Self::SvelteDeclarationBlock(it) => it.into_syntax(),
             Self::SvelteEachBlock(it) => it.into_syntax(),
             Self::SvelteHtmlBlock(it) => it.into_syntax(),
             Self::SvelteIfBlock(it) => it.into_syntax(),
@@ -11281,18 +10750,7 @@ impl AstNode for AnySvelteBlock {
 }
 impl std::fmt::Debug for AnySvelteBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteAwaitBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteBogusBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteConstBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteDebugBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteEachBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteHtmlBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteIfBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteKeyBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteRenderBlock(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteSnippetBlock(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteBlock> for SyntaxNode {
@@ -11302,6 +10760,7 @@ impl From<AnySvelteBlock> for SyntaxNode {
             AnySvelteBlock::SvelteBogusBlock(it) => it.into_syntax(),
             AnySvelteBlock::SvelteConstBlock(it) => it.into_syntax(),
             AnySvelteBlock::SvelteDebugBlock(it) => it.into_syntax(),
+            AnySvelteBlock::SvelteDeclarationBlock(it) => it.into_syntax(),
             AnySvelteBlock::SvelteEachBlock(it) => it.into_syntax(),
             AnySvelteBlock::SvelteHtmlBlock(it) => it.into_syntax(),
             AnySvelteBlock::SvelteIfBlock(it) => it.into_syntax(),
@@ -11317,9 +10776,9 @@ impl From<AnySvelteBlock> for SyntaxElement {
         node.into()
     }
 }
-impl From<SvelteEachAsKeyedItem> for AnySvelteBlockItem {
-    fn from(node: SvelteEachAsKeyedItem) -> Self {
-        Self::SvelteEachAsKeyedItem(node)
+impl From<SvelteEachBindingClause> for AnySvelteBlockItem {
+    fn from(node: SvelteEachBindingClause) -> Self {
+        Self::SvelteEachBindingClause(node)
     }
 }
 impl From<SvelteEachKeyedItem> for AnySvelteBlockItem {
@@ -11330,14 +10789,14 @@ impl From<SvelteEachKeyedItem> for AnySvelteBlockItem {
 impl AstNode for AnySvelteBlockItem {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> =
-        SvelteEachAsKeyedItem::KIND_SET.union(SvelteEachKeyedItem::KIND_SET);
+        SvelteEachBindingClause::KIND_SET.union(SvelteEachKeyedItem::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, SVELTE_EACH_AS_KEYED_ITEM | SVELTE_EACH_KEYED_ITEM)
+        matches!(kind, SVELTE_EACH_BINDING_CLAUSE | SVELTE_EACH_KEYED_ITEM)
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
-            SVELTE_EACH_AS_KEYED_ITEM => {
-                Self::SvelteEachAsKeyedItem(SvelteEachAsKeyedItem { syntax })
+            SVELTE_EACH_BINDING_CLAUSE => {
+                Self::SvelteEachBindingClause(SvelteEachBindingClause { syntax })
             }
             SVELTE_EACH_KEYED_ITEM => Self::SvelteEachKeyedItem(SvelteEachKeyedItem { syntax }),
             _ => return None,
@@ -11346,102 +10805,32 @@ impl AstNode for AnySvelteBlockItem {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
-            Self::SvelteEachAsKeyedItem(it) => it.syntax(),
+            Self::SvelteEachBindingClause(it) => it.syntax(),
             Self::SvelteEachKeyedItem(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
-            Self::SvelteEachAsKeyedItem(it) => it.into_syntax(),
+            Self::SvelteEachBindingClause(it) => it.into_syntax(),
             Self::SvelteEachKeyedItem(it) => it.into_syntax(),
         }
     }
 }
 impl std::fmt::Debug for AnySvelteBlockItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteEachAsKeyedItem(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteEachKeyedItem(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteBlockItem> for SyntaxNode {
     fn from(n: AnySvelteBlockItem) -> Self {
         match n {
-            AnySvelteBlockItem::SvelteEachAsKeyedItem(it) => it.into_syntax(),
+            AnySvelteBlockItem::SvelteEachBindingClause(it) => it.into_syntax(),
             AnySvelteBlockItem::SvelteEachKeyedItem(it) => it.into_syntax(),
         }
     }
 }
 impl From<AnySvelteBlockItem> for SyntaxElement {
     fn from(n: AnySvelteBlockItem) -> Self {
-        let node: SyntaxNode = n.into();
-        node.into()
-    }
-}
-impl From<SvelteCurlyDestructuredName> for AnySvelteDestructuredName {
-    fn from(node: SvelteCurlyDestructuredName) -> Self {
-        Self::SvelteCurlyDestructuredName(node)
-    }
-}
-impl From<SvelteSquareDestructuredName> for AnySvelteDestructuredName {
-    fn from(node: SvelteSquareDestructuredName) -> Self {
-        Self::SvelteSquareDestructuredName(node)
-    }
-}
-impl AstNode for AnySvelteDestructuredName {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SvelteCurlyDestructuredName::KIND_SET.union(SvelteSquareDestructuredName::KIND_SET);
-    fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(
-            kind,
-            SVELTE_CURLY_DESTRUCTURED_NAME | SVELTE_SQUARE_DESTRUCTURED_NAME
-        )
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        let res = match syntax.kind() {
-            SVELTE_CURLY_DESTRUCTURED_NAME => {
-                Self::SvelteCurlyDestructuredName(SvelteCurlyDestructuredName { syntax })
-            }
-            SVELTE_SQUARE_DESTRUCTURED_NAME => {
-                Self::SvelteSquareDestructuredName(SvelteSquareDestructuredName { syntax })
-            }
-            _ => return None,
-        };
-        Some(res)
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        match self {
-            Self::SvelteCurlyDestructuredName(it) => it.syntax(),
-            Self::SvelteSquareDestructuredName(it) => it.syntax(),
-        }
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        match self {
-            Self::SvelteCurlyDestructuredName(it) => it.into_syntax(),
-            Self::SvelteSquareDestructuredName(it) => it.into_syntax(),
-        }
-    }
-}
-impl std::fmt::Debug for AnySvelteDestructuredName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteCurlyDestructuredName(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteSquareDestructuredName(it) => std::fmt::Debug::fmt(it, f),
-        }
-    }
-}
-impl From<AnySvelteDestructuredName> for SyntaxNode {
-    fn from(n: AnySvelteDestructuredName) -> Self {
-        match n {
-            AnySvelteDestructuredName::SvelteCurlyDestructuredName(it) => it.into_syntax(),
-            AnySvelteDestructuredName::SvelteSquareDestructuredName(it) => it.into_syntax(),
-        }
-    }
-}
-impl From<AnySvelteDestructuredName> for SyntaxElement {
-    fn from(n: AnySvelteDestructuredName) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -11554,16 +10943,7 @@ impl AstNode for AnySvelteDirective {
 }
 impl std::fmt::Debug for AnySvelteDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteAnimateDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteBindDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteClassDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteInDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteOutDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteStyleDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteTransitionDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteUseDirective(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteDirective> for SyntaxNode {
@@ -11586,79 +10966,72 @@ impl From<AnySvelteDirective> for SyntaxElement {
         node.into()
     }
 }
-impl From<HtmlTextExpression> for AnySvelteEachName {
-    fn from(node: HtmlTextExpression) -> Self {
-        Self::HtmlTextExpression(node)
+impl From<HtmlAttributeInitializerClause> for AnySvelteDirectiveInitializerClause {
+    fn from(node: HtmlAttributeInitializerClause) -> Self {
+        Self::HtmlAttributeInitializerClause(node)
     }
 }
-impl From<SvelteName> for AnySvelteEachName {
-    fn from(node: SvelteName) -> Self {
-        Self::SvelteName(node)
+impl From<SvelteBindFunctionBindingInitializerClause> for AnySvelteDirectiveInitializerClause {
+    fn from(node: SvelteBindFunctionBindingInitializerClause) -> Self {
+        Self::SvelteBindFunctionBindingInitializerClause(node)
     }
 }
-impl AstNode for AnySvelteEachName {
+impl AstNode for AnySvelteDirectiveInitializerClause {
     type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> = AnySvelteDestructuredName::KIND_SET
-        .union(HtmlTextExpression::KIND_SET)
-        .union(SvelteName::KIND_SET);
+    const KIND_SET: SyntaxKindSet<Language> = HtmlAttributeInitializerClause::KIND_SET
+        .union(SvelteBindFunctionBindingInitializerClause::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
-        match kind {
-            HTML_TEXT_EXPRESSION | SVELTE_NAME => true,
-            k if AnySvelteDestructuredName::can_cast(k) => true,
-            _ => false,
-        }
+        matches!(
+            kind,
+            HTML_ATTRIBUTE_INITIALIZER_CLAUSE | SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
-            HTML_TEXT_EXPRESSION => Self::HtmlTextExpression(HtmlTextExpression { syntax }),
-            SVELTE_NAME => Self::SvelteName(SvelteName { syntax }),
-            _ => {
-                if let Some(any_svelte_destructured_name) = AnySvelteDestructuredName::cast(syntax)
-                {
-                    return Some(Self::AnySvelteDestructuredName(
-                        any_svelte_destructured_name,
-                    ));
-                }
-                return None;
+            HTML_ATTRIBUTE_INITIALIZER_CLAUSE => {
+                Self::HtmlAttributeInitializerClause(HtmlAttributeInitializerClause { syntax })
             }
+            SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE => {
+                Self::SvelteBindFunctionBindingInitializerClause(
+                    SvelteBindFunctionBindingInitializerClause { syntax },
+                )
+            }
+            _ => return None,
         };
         Some(res)
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
-            Self::HtmlTextExpression(it) => it.syntax(),
-            Self::SvelteName(it) => it.syntax(),
-            Self::AnySvelteDestructuredName(it) => it.syntax(),
+            Self::HtmlAttributeInitializerClause(it) => it.syntax(),
+            Self::SvelteBindFunctionBindingInitializerClause(it) => it.syntax(),
         }
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
-            Self::HtmlTextExpression(it) => it.into_syntax(),
-            Self::SvelteName(it) => it.into_syntax(),
-            Self::AnySvelteDestructuredName(it) => it.into_syntax(),
+            Self::HtmlAttributeInitializerClause(it) => it.into_syntax(),
+            Self::SvelteBindFunctionBindingInitializerClause(it) => it.into_syntax(),
         }
     }
 }
-impl std::fmt::Debug for AnySvelteEachName {
+impl std::fmt::Debug for AnySvelteDirectiveInitializerClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnySvelteDestructuredName(it) => std::fmt::Debug::fmt(it, f),
-            Self::HtmlTextExpression(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
-impl From<AnySvelteEachName> for SyntaxNode {
-    fn from(n: AnySvelteEachName) -> Self {
+impl From<AnySvelteDirectiveInitializerClause> for SyntaxNode {
+    fn from(n: AnySvelteDirectiveInitializerClause) -> Self {
         match n {
-            AnySvelteEachName::AnySvelteDestructuredName(it) => it.into_syntax(),
-            AnySvelteEachName::HtmlTextExpression(it) => it.into_syntax(),
-            AnySvelteEachName::SvelteName(it) => it.into_syntax(),
+            AnySvelteDirectiveInitializerClause::HtmlAttributeInitializerClause(it) => {
+                it.into_syntax()
+            }
+            AnySvelteDirectiveInitializerClause::SvelteBindFunctionBindingInitializerClause(it) => {
+                it.into_syntax()
+            }
         }
     }
 }
-impl From<AnySvelteEachName> for SyntaxElement {
-    fn from(n: AnySvelteEachName) -> Self {
+impl From<AnySvelteDirectiveInitializerClause> for SyntaxElement {
+    fn from(n: AnySvelteDirectiveInitializerClause) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -11703,10 +11076,7 @@ impl AstNode for AnySvelteMemberObject {
 }
 impl std::fmt::Debug for AnySvelteMemberObject {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SvelteMemberProperty(it) => std::fmt::Debug::fmt(it, f),
-            Self::SvelteName(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnySvelteMemberObject> for SyntaxNode {
@@ -11719,6 +11089,72 @@ impl From<AnySvelteMemberObject> for SyntaxNode {
 }
 impl From<AnySvelteMemberObject> for SyntaxElement {
     fn from(n: AnySvelteMemberObject) -> Self {
+        let node: SyntaxNode = n.into();
+        node.into()
+    }
+}
+impl From<HtmlAttributeSingleTextExpression> for AnySvelteTemplateElement {
+    fn from(node: HtmlAttributeSingleTextExpression) -> Self {
+        Self::HtmlAttributeSingleTextExpression(node)
+    }
+}
+impl From<SvelteTemplateChunkElement> for AnySvelteTemplateElement {
+    fn from(node: SvelteTemplateChunkElement) -> Self {
+        Self::SvelteTemplateChunkElement(node)
+    }
+}
+impl AstNode for AnySvelteTemplateElement {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        HtmlAttributeSingleTextExpression::KIND_SET.union(SvelteTemplateChunkElement::KIND_SET);
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION | SVELTE_TEMPLATE_CHUNK_ELEMENT
+        )
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let res = match syntax.kind() {
+            HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION => {
+                Self::HtmlAttributeSingleTextExpression(HtmlAttributeSingleTextExpression {
+                    syntax,
+                })
+            }
+            SVELTE_TEMPLATE_CHUNK_ELEMENT => {
+                Self::SvelteTemplateChunkElement(SvelteTemplateChunkElement { syntax })
+            }
+            _ => return None,
+        };
+        Some(res)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            Self::HtmlAttributeSingleTextExpression(it) => it.syntax(),
+            Self::SvelteTemplateChunkElement(it) => it.syntax(),
+        }
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        match self {
+            Self::HtmlAttributeSingleTextExpression(it) => it.into_syntax(),
+            Self::SvelteTemplateChunkElement(it) => it.into_syntax(),
+        }
+    }
+}
+impl std::fmt::Debug for AnySvelteTemplateElement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax(), f)
+    }
+}
+impl From<AnySvelteTemplateElement> for SyntaxNode {
+    fn from(n: AnySvelteTemplateElement) -> Self {
+        match n {
+            AnySvelteTemplateElement::HtmlAttributeSingleTextExpression(it) => it.into_syntax(),
+            AnySvelteTemplateElement::SvelteTemplateChunkElement(it) => it.into_syntax(),
+        }
+    }
+}
+impl From<AnySvelteTemplateElement> for SyntaxElement {
+    fn from(n: AnySvelteTemplateElement) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
     }
@@ -11803,13 +11239,7 @@ impl AstNode for AnyVueDirective {
 }
 impl std::fmt::Debug for AnyVueDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::VueBogusDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVBindShorthandDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVOnShorthandDirective(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVSlotShorthandDirective(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueDirective> for SyntaxNode {
@@ -11883,11 +11313,7 @@ impl AstNode for AnyVueDirectiveArgument {
 }
 impl std::fmt::Debug for AnyVueDirectiveArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::VueBogusDirectiveArgument(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueDynamicArgument(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueStaticArgument(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueDirectiveArgument> for SyntaxNode {
@@ -11905,6 +11331,11 @@ impl From<AnyVueDirectiveArgument> for SyntaxElement {
         node.into()
     }
 }
+impl From<VueVForDefaultBinding> for AnyVueVForBinding {
+    fn from(node: VueVForDefaultBinding) -> Self {
+        Self::VueVForDefaultBinding(node)
+    }
+}
 impl From<VueVForIdentifierBinding> for AnyVueVForBinding {
     fn from(node: VueVForIdentifierBinding) -> Self {
         Self::VueVForIdentifierBinding(node)
@@ -11918,17 +11349,23 @@ impl From<VueVForTupleBinding> for AnyVueVForBinding {
 impl AstNode for AnyVueVForBinding {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyVueVForDestructuredBinding::KIND_SET
+        .union(VueVForDefaultBinding::KIND_SET)
         .union(VueVForIdentifierBinding::KIND_SET)
         .union(VueVForTupleBinding::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            VUE_V_FOR_IDENTIFIER_BINDING | VUE_V_FOR_TUPLE_BINDING => true,
+            VUE_V_FOR_DEFAULT_BINDING | VUE_V_FOR_IDENTIFIER_BINDING | VUE_V_FOR_TUPLE_BINDING => {
+                true
+            }
             k if AnyVueVForDestructuredBinding::can_cast(k) => true,
             _ => false,
         }
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            VUE_V_FOR_DEFAULT_BINDING => {
+                Self::VueVForDefaultBinding(VueVForDefaultBinding { syntax })
+            }
             VUE_V_FOR_IDENTIFIER_BINDING => {
                 Self::VueVForIdentifierBinding(VueVForIdentifierBinding { syntax })
             }
@@ -11948,6 +11385,7 @@ impl AstNode for AnyVueVForBinding {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::VueVForDefaultBinding(it) => it.syntax(),
             Self::VueVForIdentifierBinding(it) => it.syntax(),
             Self::VueVForTupleBinding(it) => it.syntax(),
             Self::AnyVueVForDestructuredBinding(it) => it.syntax(),
@@ -11955,6 +11393,7 @@ impl AstNode for AnyVueVForBinding {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::VueVForDefaultBinding(it) => it.into_syntax(),
             Self::VueVForIdentifierBinding(it) => it.into_syntax(),
             Self::VueVForTupleBinding(it) => it.into_syntax(),
             Self::AnyVueVForDestructuredBinding(it) => it.into_syntax(),
@@ -11963,17 +11402,14 @@ impl AstNode for AnyVueVForBinding {
 }
 impl std::fmt::Debug for AnyVueVForBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyVueVForDestructuredBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForIdentifierBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForTupleBinding(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueVForBinding> for SyntaxNode {
     fn from(n: AnyVueVForBinding) -> Self {
         match n {
             AnyVueVForBinding::AnyVueVForDestructuredBinding(it) => it.into_syntax(),
+            AnyVueVForBinding::VueVForDefaultBinding(it) => it.into_syntax(),
             AnyVueVForBinding::VueVForIdentifierBinding(it) => it.into_syntax(),
             AnyVueVForBinding::VueVForTupleBinding(it) => it.into_syntax(),
         }
@@ -11983,6 +11419,11 @@ impl From<AnyVueVForBinding> for SyntaxElement {
     fn from(n: AnyVueVForBinding) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl From<VueVForDefaultBinding> for AnyVueVForBindingListElement {
+    fn from(node: VueVForDefaultBinding) -> Self {
+        Self::VueVForDefaultBinding(node)
     }
 }
 impl From<VueVForIdentifierBinding> for AnyVueVForBindingListElement {
@@ -12003,12 +11444,14 @@ impl From<VueVForRestBinding> for AnyVueVForBindingListElement {
 impl AstNode for AnyVueVForBindingListElement {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> = AnyVueVForDestructuredBinding::KIND_SET
+        .union(VueVForDefaultBinding::KIND_SET)
         .union(VueVForIdentifierBinding::KIND_SET)
         .union(VueVForObjectPropertyBinding::KIND_SET)
         .union(VueVForRestBinding::KIND_SET);
     fn can_cast(kind: SyntaxKind) -> bool {
         match kind {
-            VUE_V_FOR_IDENTIFIER_BINDING
+            VUE_V_FOR_DEFAULT_BINDING
+            | VUE_V_FOR_IDENTIFIER_BINDING
             | VUE_V_FOR_OBJECT_PROPERTY_BINDING
             | VUE_V_FOR_REST_BINDING => true,
             k if AnyVueVForDestructuredBinding::can_cast(k) => true,
@@ -12017,6 +11460,9 @@ impl AstNode for AnyVueVForBindingListElement {
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let res = match syntax.kind() {
+            VUE_V_FOR_DEFAULT_BINDING => {
+                Self::VueVForDefaultBinding(VueVForDefaultBinding { syntax })
+            }
             VUE_V_FOR_IDENTIFIER_BINDING => {
                 Self::VueVForIdentifierBinding(VueVForIdentifierBinding { syntax })
             }
@@ -12039,6 +11485,7 @@ impl AstNode for AnyVueVForBindingListElement {
     }
     fn syntax(&self) -> &SyntaxNode {
         match self {
+            Self::VueVForDefaultBinding(it) => it.syntax(),
             Self::VueVForIdentifierBinding(it) => it.syntax(),
             Self::VueVForObjectPropertyBinding(it) => it.syntax(),
             Self::VueVForRestBinding(it) => it.syntax(),
@@ -12047,6 +11494,7 @@ impl AstNode for AnyVueVForBindingListElement {
     }
     fn into_syntax(self) -> SyntaxNode {
         match self {
+            Self::VueVForDefaultBinding(it) => it.into_syntax(),
             Self::VueVForIdentifierBinding(it) => it.into_syntax(),
             Self::VueVForObjectPropertyBinding(it) => it.into_syntax(),
             Self::VueVForRestBinding(it) => it.into_syntax(),
@@ -12056,18 +11504,14 @@ impl AstNode for AnyVueVForBindingListElement {
 }
 impl std::fmt::Debug for AnyVueVForBindingListElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AnyVueVForDestructuredBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForIdentifierBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForObjectPropertyBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForRestBinding(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueVForBindingListElement> for SyntaxNode {
     fn from(n: AnyVueVForBindingListElement) -> Self {
         match n {
             AnyVueVForBindingListElement::AnyVueVForDestructuredBinding(it) => it.into_syntax(),
+            AnyVueVForBindingListElement::VueVForDefaultBinding(it) => it.into_syntax(),
             AnyVueVForBindingListElement::VueVForIdentifierBinding(it) => it.into_syntax(),
             AnyVueVForBindingListElement::VueVForObjectPropertyBinding(it) => it.into_syntax(),
             AnyVueVForBindingListElement::VueVForRestBinding(it) => it.into_syntax(),
@@ -12120,10 +11564,7 @@ impl AstNode for AnyVueVForDestructuredBinding {
 }
 impl std::fmt::Debug for AnyVueVForDestructuredBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::VueVForArrayBinding(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForObjectBinding(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueVForDestructuredBinding> for SyntaxNode {
@@ -12180,10 +11621,7 @@ impl AstNode for AnyVueVForOperator {
 }
 impl std::fmt::Debug for AnyVueVForOperator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::VueVForInOperator(it) => std::fmt::Debug::fmt(it, f),
-            Self::VueVForOfOperator(it) => std::fmt::Debug::fmt(it, f),
-        }
+        debug_syntax_node(self.syntax(), f)
     }
 }
 impl From<AnyVueVForOperator> for SyntaxNode {
@@ -12198,6 +11636,11 @@ impl From<AnyVueVForOperator> for SyntaxElement {
     fn from(n: AnyVueVForOperator) -> Self {
         let node: SyntaxNode = n.into();
         node.into()
+    }
+}
+impl std::fmt::Display for AnyAngularBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
     }
 }
 impl std::fmt::Display for AnyAstroDirective {
@@ -12235,6 +11678,11 @@ impl std::fmt::Display for AnyHtmlElement {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AnyHtmlRootItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AnyHtmlTagName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -12246,11 +11694,6 @@ impl std::fmt::Display for AnyHtmlTextExpression {
     }
 }
 impl std::fmt::Display for AnySvelteAwaitClauses {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.syntax(), f)
-    }
-}
-impl std::fmt::Display for AnySvelteBindingAssignmentBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12270,22 +11713,22 @@ impl std::fmt::Display for AnySvelteBlockItem {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for AnySvelteDestructuredName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.syntax(), f)
-    }
-}
 impl std::fmt::Display for AnySvelteDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for AnySvelteEachName {
+impl std::fmt::Display for AnySvelteDirectiveInitializerClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
 impl std::fmt::Display for AnySvelteMemberObject {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AnySvelteTemplateElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12320,12 +11763,47 @@ impl std::fmt::Display for AnyVueVForOperator {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AngularBindingName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AngularEventBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AngularPropertyBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AngularStructuralDirective {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AngularTemplateRefVariable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AngularTwoWayBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AstroClassDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
 impl std::fmt::Display for AstroClientDirective {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AstroClosingFragment {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12345,12 +11823,22 @@ impl std::fmt::Display for AstroEmbeddedContent {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for AstroFragment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for AstroFrontmatterElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
 impl std::fmt::Display for AstroIsDirective {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for AstroOpeningFragment {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12440,6 +11928,11 @@ impl std::fmt::Display for HtmlOpeningElement {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for HtmlProcessingInstruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for HtmlRoot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -12525,6 +12018,16 @@ impl std::fmt::Display for SvelteBindDirective {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for SvelteBindFunctionBindingExpression {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for SvelteBindFunctionBindingInitializerClause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for SvelteClassDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -12535,12 +12038,12 @@ impl std::fmt::Display for SvelteConstBlock {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteCurlyDestructuredName {
+impl std::fmt::Display for SvelteDebugBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteDebugBlock {
+impl std::fmt::Display for SvelteDeclarationBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12555,7 +12058,7 @@ impl std::fmt::Display for SvelteDirectiveValue {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteEachAsKeyedItem {
+impl std::fmt::Display for SvelteEachBindingClause {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12571,11 +12074,6 @@ impl std::fmt::Display for SvelteEachClosingBlock {
     }
 }
 impl std::fmt::Display for SvelteEachIndex {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.syntax(), f)
-    }
-}
-impl std::fmt::Display for SvelteEachKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12665,11 +12163,6 @@ impl std::fmt::Display for SvelteRenderBlock {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteRestBinding {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.syntax(), f)
-    }
-}
 impl std::fmt::Display for SvelteSnippetBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -12685,12 +12178,17 @@ impl std::fmt::Display for SvelteSnippetOpeningBlock {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteSquareDestructuredName {
+impl std::fmt::Display for SvelteStyleDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
-impl std::fmt::Display for SvelteStyleDirective {
+impl std::fmt::Display for SvelteTemplateAttributeValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for SvelteTemplateChunkElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12736,6 +12234,11 @@ impl std::fmt::Display for VueVBindShorthandDirective {
     }
 }
 impl std::fmt::Display for VueVForArrayBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
+impl std::fmt::Display for VueVForDefaultBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
     }
@@ -12836,9 +12339,7 @@ impl AstNode for AstroBogusFrontmatter {
 }
 impl std::fmt::Debug for AstroBogusFrontmatter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AstroBogusFrontmatter")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<AstroBogusFrontmatter> for SyntaxNode {
@@ -12892,9 +12393,7 @@ impl AstNode for HtmlBogus {
 }
 impl std::fmt::Debug for HtmlBogus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HtmlBogus")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlBogus> for SyntaxNode {
@@ -12948,9 +12447,7 @@ impl AstNode for HtmlBogusAttribute {
 }
 impl std::fmt::Debug for HtmlBogusAttribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HtmlBogusAttribute")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlBogusAttribute> for SyntaxNode {
@@ -13004,9 +12501,7 @@ impl AstNode for HtmlBogusElement {
 }
 impl std::fmt::Debug for HtmlBogusElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HtmlBogusElement")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlBogusElement> for SyntaxNode {
@@ -13060,9 +12555,7 @@ impl AstNode for HtmlBogusTextExpression {
 }
 impl std::fmt::Debug for HtmlBogusTextExpression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HtmlBogusTextExpression")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<HtmlBogusTextExpression> for SyntaxNode {
@@ -13116,9 +12609,7 @@ impl AstNode for SvelteBogusBlock {
 }
 impl std::fmt::Debug for SvelteBogusBlock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SvelteBogusBlock")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<SvelteBogusBlock> for SyntaxNode {
@@ -13172,9 +12663,7 @@ impl AstNode for VueBogusDirective {
 }
 impl std::fmt::Debug for VueBogusDirective {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VueBogusDirective")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueBogusDirective> for SyntaxNode {
@@ -13228,9 +12717,7 @@ impl AstNode for VueBogusDirectiveArgument {
 }
 impl std::fmt::Debug for VueBogusDirectiveArgument {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VueBogusDirectiveArgument")
-            .field("items", &DebugSyntaxElementChildren(self.items()))
-            .finish()
+        debug_syntax_node(&self.syntax, f)
     }
 }
 impl From<VueBogusDirectiveArgument> for SyntaxNode {
@@ -13308,8 +12795,7 @@ impl AstNodeList for HtmlAttributeList {
 }
 impl Debug for HtmlAttributeList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("HtmlAttributeList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &HtmlAttributeList {
@@ -13390,8 +12876,7 @@ impl AstNodeList for HtmlElementList {
 }
 impl Debug for HtmlElementList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("HtmlElementList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &HtmlElementList {
@@ -13404,6 +12889,87 @@ impl IntoIterator for &HtmlElementList {
 impl IntoIterator for HtmlElementList {
     type Item = AnyHtmlElement;
     type IntoIter = AstNodeListIterator<Language, AnyHtmlElement>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+#[derive(Clone, Eq, PartialEq, Hash)]
+pub struct HtmlRootItemList {
+    syntax_list: SyntaxList,
+}
+impl HtmlRootItemList {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self {
+            syntax_list: syntax.into_list(),
+        }
+    }
+}
+impl AstNode for HtmlRootItemList {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(HTML_ROOT_ITEM_LIST as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == HTML_ROOT_ITEM_LIST
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self {
+                syntax_list: syntax.into_list(),
+            })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        self.syntax_list.node()
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax_list.into_node()
+    }
+}
+impl Serialize for HtmlRootItemList {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut seq = serializer.serialize_seq(Some(self.len()))?;
+        for e in self.iter() {
+            seq.serialize_element(&e)?;
+        }
+        seq.end()
+    }
+}
+impl AstNodeList for HtmlRootItemList {
+    type Language = Language;
+    type Node = AnyHtmlRootItem;
+    fn syntax_list(&self) -> &SyntaxList {
+        &self.syntax_list
+    }
+    fn into_syntax_list(self) -> SyntaxList {
+        self.syntax_list
+    }
+}
+impl Debug for HtmlRootItemList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax_list.node(), f)
+    }
+}
+impl IntoIterator for &HtmlRootItemList {
+    type Item = AnyHtmlRootItem;
+    type IntoIter = AstNodeListIterator<Language, AnyHtmlRootItem>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl IntoIterator for HtmlRootItemList {
+    type Item = AnyHtmlRootItem;
+    type IntoIter = AstNodeListIterator<Language, AnyHtmlRootItem>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -13472,8 +13038,7 @@ impl AstNodeList for SvelteAwaitClausesList {
 }
 impl Debug for SvelteAwaitClausesList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SvelteAwaitClausesList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &SvelteAwaitClausesList {
@@ -13486,88 +13051,6 @@ impl IntoIterator for &SvelteAwaitClausesList {
 impl IntoIterator for SvelteAwaitClausesList {
     type Item = AnySvelteAwaitClauses;
     type IntoIter = AstNodeListIterator<Language, AnySvelteAwaitClauses>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
-    }
-}
-#[derive(Clone, Eq, PartialEq, Hash)]
-pub struct SvelteBindingAssignmentBindingList {
-    syntax_list: SyntaxList,
-}
-impl SvelteBindingAssignmentBindingList {
-    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
-    #[doc = r""]
-    #[doc = r" # Safety"]
-    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
-    #[doc = r" or a match on [SyntaxNode::kind]"]
-    #[inline]
-    pub unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
-        Self {
-            syntax_list: syntax.into_list(),
-        }
-    }
-}
-impl AstNode for SvelteBindingAssignmentBindingList {
-    type Language = Language;
-    const KIND_SET: SyntaxKindSet<Language> =
-        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_BINDING_ASSIGNMENT_BINDING_LIST as u16));
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SVELTE_BINDING_ASSIGNMENT_BINDING_LIST
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        if Self::can_cast(syntax.kind()) {
-            Some(Self {
-                syntax_list: syntax.into_list(),
-            })
-        } else {
-            None
-        }
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        self.syntax_list.node()
-    }
-    fn into_syntax(self) -> SyntaxNode {
-        self.syntax_list.into_node()
-    }
-}
-impl Serialize for SvelteBindingAssignmentBindingList {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut seq = serializer.serialize_seq(Some(self.len()))?;
-        for e in self.iter() {
-            seq.serialize_element(&e)?;
-        }
-        seq.end()
-    }
-}
-impl AstSeparatedList for SvelteBindingAssignmentBindingList {
-    type Language = Language;
-    type Node = AnySvelteBindingAssignmentBinding;
-    fn syntax_list(&self) -> &SyntaxList {
-        &self.syntax_list
-    }
-    fn into_syntax_list(self) -> SyntaxList {
-        self.syntax_list
-    }
-}
-impl Debug for SvelteBindingAssignmentBindingList {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SvelteBindingAssignmentBindingList ")?;
-        f.debug_list().entries(self.elements()).finish()
-    }
-}
-impl IntoIterator for SvelteBindingAssignmentBindingList {
-    type Item = SyntaxResult<AnySvelteBindingAssignmentBinding>;
-    type IntoIter = AstSeparatedListNodesIterator<Language, AnySvelteBindingAssignmentBinding>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
-    }
-}
-impl IntoIterator for &SvelteBindingAssignmentBindingList {
-    type Item = SyntaxResult<AnySvelteBindingAssignmentBinding>;
-    type IntoIter = AstSeparatedListNodesIterator<Language, AnySvelteBindingAssignmentBinding>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -13636,8 +13119,7 @@ impl AstSeparatedList for SvelteBindingList {
 }
 impl Debug for SvelteBindingList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SvelteBindingList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for SvelteBindingList {
@@ -13718,8 +13200,7 @@ impl AstNodeList for SvelteDirectiveModifierList {
 }
 impl Debug for SvelteDirectiveModifierList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SvelteDirectiveModifierList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &SvelteDirectiveModifierList {
@@ -13800,8 +13281,7 @@ impl AstNodeList for SvelteElseIfClauseList {
 }
 impl Debug for SvelteElseIfClauseList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SvelteElseIfClauseList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &SvelteElseIfClauseList {
@@ -13814,6 +13294,87 @@ impl IntoIterator for &SvelteElseIfClauseList {
 impl IntoIterator for SvelteElseIfClauseList {
     type Item = SvelteElseIfClause;
     type IntoIter = AstNodeListIterator<Language, SvelteElseIfClause>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+#[derive(Clone, Eq, PartialEq, Hash)]
+pub struct SvelteTemplateElementList {
+    syntax_list: SyntaxList,
+}
+impl SvelteTemplateElementList {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self {
+            syntax_list: syntax.into_list(),
+        }
+    }
+}
+impl AstNode for SvelteTemplateElementList {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_TEMPLATE_ELEMENT_LIST as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_TEMPLATE_ELEMENT_LIST
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self {
+                syntax_list: syntax.into_list(),
+            })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        self.syntax_list.node()
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax_list.into_node()
+    }
+}
+impl Serialize for SvelteTemplateElementList {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut seq = serializer.serialize_seq(Some(self.len()))?;
+        for e in self.iter() {
+            seq.serialize_element(&e)?;
+        }
+        seq.end()
+    }
+}
+impl AstNodeList for SvelteTemplateElementList {
+    type Language = Language;
+    type Node = AnySvelteTemplateElement;
+    fn syntax_list(&self) -> &SyntaxList {
+        &self.syntax_list
+    }
+    fn into_syntax_list(self) -> SyntaxList {
+        self.syntax_list
+    }
+}
+impl Debug for SvelteTemplateElementList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(self.syntax_list.node(), f)
+    }
+}
+impl IntoIterator for &SvelteTemplateElementList {
+    type Item = AnySvelteTemplateElement;
+    type IntoIter = AstNodeListIterator<Language, AnySvelteTemplateElement>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl IntoIterator for SvelteTemplateElementList {
+    type Item = AnySvelteTemplateElement;
+    type IntoIter = AstNodeListIterator<Language, AnySvelteTemplateElement>;
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
@@ -13882,8 +13443,7 @@ impl AstNodeList for VueModifierList {
 }
 impl Debug for VueModifierList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("VueModifierList ")?;
-        f.debug_list().entries(self.iter()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for &VueModifierList {
@@ -13964,8 +13524,7 @@ impl AstSeparatedList for VueVForBindingList {
 }
 impl Debug for VueVForBindingList {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str("VueVForBindingList ")?;
-        f.debug_list().entries(self.elements()).finish()
+        debug_syntax_node(self.syntax_list.node(), f)
     }
 }
 impl IntoIterator for VueVForBindingList {
@@ -13995,10 +13554,281 @@ struct DebugSyntaxElement(SyntaxElement);
 impl Debug for DebugSyntaxElement {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
-            SyntaxElement::Node(node) => {
-                map_syntax_node ! (node . clone () , node => std :: fmt :: Debug :: fmt (& node , f))
-            }
+            SyntaxElement::Node(node) => debug_syntax_node(node, f),
             SyntaxElement::Token(token) => Debug::fmt(token, f),
         }
     }
+}
+#[doc = r" Describes how the nodes of this language are printed."]
+struct DebugShapes;
+impl support::DebugNodeShapes for DebugShapes {
+    type Language = Language;
+    const SHAPES: &'static str = concat!(
+        "nAngularBindingName,value_token\n",
+        "nAngularEventBinding,l_paren_token,name,r_paren_token,?initializer\n",
+        "nAngularPropertyBinding,l_brack_token,name,r_brack_token,?initializer\n",
+        "nAngularStructuralDirective,star_token,name,?initializer\n",
+        "nAngularTemplateRefVariable,hash_token,name,?initializer\n",
+        "nAngularTwoWayBinding,l_bracket_paren_token,name,r_bracket_paren_token,?initializer\n",
+        "nAstroClassDirective,class_token,value\n",
+        "nAstroClientDirective,client_token,value\n",
+        "nAstroClosingFragment,l_angle_token,slash_token,r_angle_token\n",
+        "nAstroDefineDirective,define_token,value\n",
+        "nAstroDirectiveValue,colon_token_token,name,?initializer\n",
+        "nAstroEmbeddedContent,?content_token\n",
+        "nAstroFragment,opening_fragment,children,closing_fragment\n",
+        "nAstroFrontmatterElement,l_fence_token,content,r_fence_token\n",
+        "nAstroIsDirective,is_token,value\n",
+        "nAstroOpeningFragment,l_angle_token,r_angle_token\n",
+        "nAstroServerDirective,server_token,value\n",
+        "nAstroSetDirective,set_token,value\n",
+        "nHtmlAttribute,name,?initializer\n",
+        "nHtmlAttributeDoubleTextExpression,l_double_curly_token,expression,r_double_curly_token\n",
+        "nHtmlAttributeInitializerClause,eq_token,value\n",
+        "nHtmlAttributeName,value_token\n",
+        "nHtmlAttributeSingleTextExpression,l_curly_token,expression,r_curly_token\n",
+        "nHtmlCdataSection,cdata_start_token,content_token,cdata_end_token\n",
+        "nHtmlClosingElement,l_angle_token,slash_token,name,r_angle_token\n",
+        "nHtmlComponentName,value_token\n",
+        "nHtmlContent,value_token\n",
+        "nHtmlDirective,l_angle_token,excl_token,doctype_token,?name_token,?html_token,?quirk_token,?public_id_token,?system_id_token,r_angle_token\n",
+        "nHtmlDoubleTextExpression,l_double_curly_token,expression,r_double_curly_token\n",
+        "nHtmlElement,opening_element,children,closing_element\n",
+        "nHtmlEmbeddedContent,value_token\n",
+        "nHtmlMemberName,object,dot_token,member\n",
+        "nHtmlOpeningElement,l_angle_token,name,attributes,r_angle_token\n",
+        "nHtmlProcessingInstruction,start_token,target,attributes,end_token\n",
+        "nHtmlRoot,?bom_token,?frontmatter,items,eof_token\n",
+        "nHtmlSelfClosingElement,l_angle_token,name,attributes,?slash_token,r_angle_token\n",
+        "nHtmlSingleTextExpression,l_curly_token,?expression,r_curly_token\n",
+        "nHtmlSpreadAttribute,l_curly_token,dotdotdot_token,argument,r_curly_token\n",
+        "nHtmlString,value_token\n",
+        "nHtmlTagName,value_token\n",
+        "nHtmlTextExpression,html_literal_token\n",
+        "nSvelteAnimateDirective,animate_token,value\n",
+        "nSvelteAttachAttribute,sv_curly_at_token,attach_token,expression,r_curly_token\n",
+        "nSvelteAwaitBlock,opening_block,clauses,closing_block\n",
+        "nSvelteAwaitCatchBlock,sv_curly_colon_token,catch_token,?name,r_curly_token,children\n",
+        "nSvelteAwaitCatchClause,catch_token,?name\n",
+        "nSvelteAwaitClosingBlock,sv_curly_slash_token,await_token,r_curly_token\n",
+        "nSvelteAwaitOpeningBlock,sv_curly_hash_token,await_token,expression,?then_clause,?catch_clause,r_curly_token,children\n",
+        "nSvelteAwaitThenBlock,sv_curly_colon_token,then_token,?name,r_curly_token,children\n",
+        "nSvelteAwaitThenClause,then_token,?name\n",
+        "nSvelteBindDirective,bind_token,value\n",
+        "nSvelteBindFunctionBindingExpression,l_curly_token,get,comma_token,set,r_curly_token\n",
+        "nSvelteBindFunctionBindingInitializerClause,eq_token,value\n",
+        "nSvelteClassDirective,class_token,value\n",
+        "nSvelteConstBlock,sv_curly_at_token,const_token,expression,r_curly_token\n",
+        "nSvelteDebugBlock,sv_curly_at_token,debug_token,bindings,r_curly_token\n",
+        "nSvelteDeclarationBlock,l_curly_token,declaration,r_curly_token\n",
+        "nSvelteDirectiveModifier,bitwise_or_token,name\n",
+        "nSvelteDirectiveValue,colon_token,property,modifiers,?initializer\n",
+        "nSvelteEachBindingClause,as_token,clause\n",
+        "nSvelteEachBlock,opening_block,children,?else_clause,closing_block\n",
+        "nSvelteEachClosingBlock,sv_curly_slash_token,each_token,r_curly_token\n",
+        "nSvelteEachIndex,comma_token,value\n",
+        "nSvelteEachKeyedItem,?index\n",
+        "nSvelteEachOpeningBlock,sv_curly_hash_token,each_token,list,?item,r_curly_token\n",
+        "nSvelteElseClause,sv_curly_colon_token,else_token,r_curly_token,children\n",
+        "nSvelteElseIfClause,sv_curly_colon_token,else_token,if_token,expression,r_curly_token,children\n",
+        "nSvelteHtmlBlock,sv_curly_at_token,html_token,expression,r_curly_token\n",
+        "nSvelteIfBlock,opening_block,else_if_clauses,?else_clause,closing_block\n",
+        "nSvelteIfClosingBlock,sv_curly_slash_token,if_token,r_curly_token\n",
+        "nSvelteIfOpeningBlock,sv_curly_hash_token,if_token,expression,r_curly_token,children\n",
+        "nSvelteInDirective,in_token,value\n",
+        "nSvelteKeyBlock,opening_block,children,closing_block\n",
+        "nSvelteKeyClosingBlock,sv_curly_slash_token,key_token,r_curly_token\n",
+        "nSvelteKeyOpeningBlock,sv_curly_hash_token,key_token,expression,r_curly_token\n",
+        "nSvelteLiteral,value_token\n",
+        "nSvelteMemberProperty,object,dot_token,member\n",
+        "nSvelteName,ident_token\n",
+        "nSvelteOutDirective,out_token,value\n",
+        "nSvelteRenderBlock,sv_curly_at_token,render_token,expression,r_curly_token\n",
+        "nSvelteSnippetBlock,opening_block,closing_block\n",
+        "nSvelteSnippetClosingBlock,sv_curly_slash_token,snippet_token,r_curly_token\n",
+        "nSvelteSnippetOpeningBlock,sv_curly_hash_token,snippet_token,expression,r_curly_token,children\n",
+        "nSvelteStyleDirective,style_token,value\n",
+        "nSvelteTemplateAttributeValue,l_quote,elements,r_quote\n",
+        "nSvelteTemplateChunkElement,html_template_chunk_token\n",
+        "nSvelteTransitionDirective,transition_token,value\n",
+        "nSvelteUseDirective,use_token,value\n",
+        "nVueDirective,name_token,?arg,modifiers,?initializer\n",
+        "nVueDirectiveArgument,colon_token,?arg\n",
+        "nVueDynamicArgument,l_brack_token,name_token,r_brack_token\n",
+        "nVueModifier,dot_token,modifier_token\n",
+        "nVueStaticArgument,name_token\n",
+        "nVueVBindShorthandDirective,arg,modifiers,?initializer\n",
+        "nVueVForArrayBinding,l_brack_token,bindings,r_brack_token\n",
+        "nVueVForDefaultBinding,binding,eq_token,default\n",
+        "nVueVForIdentifierBinding,name_token\n",
+        "nVueVForInOperator,in_token\n",
+        "nVueVForObjectBinding,l_curly_token,bindings,r_curly_token\n",
+        "nVueVForObjectPropertyBinding,property,colon_token,binding\n",
+        "nVueVForOfOperator,of_token\n",
+        "nVueVForRestBinding,dotdotdot_token,binding\n",
+        "nVueVForTupleBinding,l_paren_token,value,?second,?third,r_paren_token\n",
+        "nVueVForTupleElement,comma_token,binding\n",
+        "nVueVForValue,l_quote,binding,operator,expression,r_quote\n",
+        "nVueVOnShorthandDirective,at_token,arg,modifiers,?initializer\n",
+        "nVueVSlotShorthandDirective,hash_token,arg,modifiers,?initializer\n",
+        "bAstroBogusFrontmatter\n",
+        "bHtmlBogus\n",
+        "bHtmlBogusAttribute\n",
+        "bHtmlBogusElement\n",
+        "bHtmlBogusTextExpression\n",
+        "bSvelteBogusBlock\n",
+        "bVueBogusDirective\n",
+        "bVueBogusDirectiveArgument\n",
+        "lHtmlAttributeList\n",
+        "lHtmlElementList\n",
+        "lHtmlRootItemList\n",
+        "lSvelteAwaitClausesList\n",
+        "sSvelteBindingList\n",
+        "lSvelteDirectiveModifierList\n",
+        "lSvelteElseIfClauseList\n",
+        "lSvelteTemplateElementList\n",
+        "lVueModifierList\n",
+        "sVueVForBindingList\n"
+    );
+    fn shape_offset(kind: SyntaxKind) -> u32 {
+        match kind {
+            ANGULAR_BINDING_NAME => 0u32,
+            ANGULAR_EVENT_BINDING => 32u32,
+            ANGULAR_PROPERTY_BINDING => 99u32,
+            ANGULAR_STRUCTURAL_DIRECTIVE => 169u32,
+            ANGULAR_TEMPLATE_REF_VARIABLE => 226u32,
+            ANGULAR_TWO_WAY_BINDING => 283u32,
+            ASTRO_CLASS_DIRECTIVE => 367u32,
+            ASTRO_CLIENT_DIRECTIVE => 406u32,
+            ASTRO_CLOSING_FRAGMENT => 447u32,
+            ASTRO_DEFINE_DIRECTIVE => 509u32,
+            ASTRO_DIRECTIVE_VALUE => 550u32,
+            ASTRO_EMBEDDED_CONTENT => 607u32,
+            ASTRO_FRAGMENT => 644u32,
+            ASTRO_FRONTMATTER_ELEMENT => 702u32,
+            ASTRO_IS_DIRECTIVE => 763u32,
+            ASTRO_OPENING_FRAGMENT => 796u32,
+            ASTRO_SERVER_DIRECTIVE => 846u32,
+            ASTRO_SET_DIRECTIVE => 887u32,
+            HTML_ATTRIBUTE => 922u32,
+            HTML_ATTRIBUTE_DOUBLE_TEXT_EXPRESSION => 955u32,
+            HTML_ATTRIBUTE_INITIALIZER_CLAUSE => 1043u32,
+            HTML_ATTRIBUTE_NAME => 1090u32,
+            HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION => 1121u32,
+            HTML_CDATA_SECTION => 1195u32,
+            HTML_CLOSING_ELEMENT => 1261u32,
+            HTML_COMPONENT_NAME => 1326u32,
+            HTML_CONTENT => 1357u32,
+            HTML_DIRECTIVE => 1382u32,
+            HTML_DOUBLE_TEXT_EXPRESSION => 1521u32,
+            HTML_ELEMENT => 1600u32,
+            HTML_EMBEDDED_CONTENT => 1654u32,
+            HTML_MEMBER_NAME => 1687u32,
+            HTML_OPENING_ELEMENT => 1727u32,
+            HTML_PROCESSING_INSTRUCTION => 1791u32,
+            HTML_ROOT => 1858u32,
+            HTML_SELF_CLOSING_ELEMENT => 1908u32,
+            HTML_SINGLE_TEXT_EXPRESSION => 1989u32,
+            HTML_SPREAD_ATTRIBUTE => 2055u32,
+            HTML_STRING => 2129u32,
+            HTML_TAG_NAME => 2153u32,
+            HTML_TEXT_EXPRESSION => 2178u32,
+            SVELTE_ANIMATE_DIRECTIVE => 2217u32,
+            SVELTE_ATTACH_ATTRIBUTE => 2261u32,
+            SVELTE_AWAIT_BLOCK => 2340u32,
+            SVELTE_AWAIT_CATCH_BLOCK => 2394u32,
+            SVELTE_AWAIT_CATCH_CLAUSE => 2479u32,
+            SVELTE_AWAIT_CLOSING_BLOCK => 2521u32,
+            SVELTE_AWAIT_OPENING_BLOCK => 2593u32,
+            SVELTE_AWAIT_THEN_BLOCK => 2711u32,
+            SVELTE_AWAIT_THEN_CLAUSE => 2794u32,
+            SVELTE_BIND_DIRECTIVE => 2834u32,
+            SVELTE_BIND_FUNCTION_BINDING_EXPRESSION => 2872u32,
+            SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE => 2957u32,
+            SVELTE_CLASS_DIRECTIVE => 3016u32,
+            SVELTE_CONST_BLOCK => 3056u32,
+            SVELTE_DEBUG_BLOCK => 3129u32,
+            SVELTE_DECLARATION_BLOCK => 3200u32,
+            SVELTE_DIRECTIVE_MODIFIER => 3264u32,
+            SVELTE_DIRECTIVE_VALUE => 3311u32,
+            SVELTE_EACH_BINDING_CLAUSE => 3377u32,
+            SVELTE_EACH_BLOCK => 3418u32,
+            SVELTE_EACH_CLOSING_BLOCK => 3485u32,
+            SVELTE_EACH_INDEX => 3555u32,
+            SVELTE_EACH_KEYED_ITEM => 3590u32,
+            SVELTE_EACH_OPENING_BLOCK => 3618u32,
+            SVELTE_ELSE_CLAUSE => 3698u32,
+            SVELTE_ELSE_IF_CLAUSE => 3771u32,
+            SVELTE_HTML_BLOCK => 3866u32,
+            SVELTE_IF_BLOCK => 3937u32,
+            SVELTE_IF_CLOSING_BLOCK => 4009u32,
+            SVELTE_IF_OPENING_BLOCK => 4075u32,
+            SVELTE_IN_DIRECTIVE => 4160u32,
+            SVELTE_KEY_BLOCK => 4194u32,
+            SVELTE_KEY_CLOSING_BLOCK => 4247u32,
+            SVELTE_KEY_OPENING_BLOCK => 4315u32,
+            SVELTE_LITERAL => 4393u32,
+            SVELTE_MEMBER_PROPERTY => 4420u32,
+            SVELTE_NAME => 4466u32,
+            SVELTE_OUT_DIRECTIVE => 4490u32,
+            SVELTE_RENDER_BLOCK => 4526u32,
+            SVELTE_SNIPPET_BLOCK => 4601u32,
+            SVELTE_SNIPPET_CLOSING_BLOCK => 4649u32,
+            SVELTE_SNIPPET_OPENING_BLOCK => 4725u32,
+            SVELTE_STYLE_DIRECTIVE => 4820u32,
+            SVELTE_TEMPLATE_ATTRIBUTE_VALUE => 4860u32,
+            SVELTE_TEMPLATE_CHUNK_ELEMENT => 4915u32,
+            SVELTE_TRANSITION_DIRECTIVE => 4969u32,
+            SVELTE_USE_DIRECTIVE => 5019u32,
+            VUE_DIRECTIVE => 5055u32,
+            VUE_DIRECTIVE_ARGUMENT => 5108u32,
+            VUE_DYNAMIC_ARGUMENT => 5147u32,
+            VUE_MODIFIER => 5206u32,
+            VUE_STATIC_ARGUMENT => 5244u32,
+            VUE_V_BIND_SHORTHAND_DIRECTIVE => 5274u32,
+            VUE_V_FOR_ARRAY_BINDING => 5329u32,
+            VUE_V_FOR_DEFAULT_BINDING => 5387u32,
+            VUE_V_FOR_IDENTIFIER_BINDING => 5435u32,
+            VUE_V_FOR_IN_OPERATOR => 5472u32,
+            VUE_V_FOR_OBJECT_BINDING => 5500u32,
+            VUE_V_FOR_OBJECT_PROPERTY_BINDING => 5559u32,
+            VUE_V_FOR_OF_OPERATOR => 5618u32,
+            VUE_V_FOR_REST_BINDING => 5646u32,
+            VUE_V_FOR_TUPLE_BINDING => 5690u32,
+            VUE_V_FOR_TUPLE_ELEMENT => 5760u32,
+            VUE_V_FOR_VALUE => 5801u32,
+            VUE_V_ON_SHORTHAND_DIRECTIVE => 5859u32,
+            VUE_V_SLOT_SHORTHAND_DIRECTIVE => 5921u32,
+            ASTRO_BOGUS_FRONTMATTER => 5987u32,
+            HTML_BOGUS => 6010u32,
+            HTML_BOGUS_ATTRIBUTE => 6021u32,
+            HTML_BOGUS_ELEMENT => 6041u32,
+            HTML_BOGUS_TEXT_EXPRESSION => 6059u32,
+            SVELTE_BOGUS_BLOCK => 6084u32,
+            VUE_BOGUS_DIRECTIVE => 6102u32,
+            VUE_BOGUS_DIRECTIVE_ARGUMENT => 6121u32,
+            HTML_ATTRIBUTE_LIST => 6148u32,
+            HTML_ELEMENT_LIST => 6167u32,
+            HTML_ROOT_ITEM_LIST => 6184u32,
+            SVELTE_AWAIT_CLAUSES_LIST => 6202u32,
+            SVELTE_BINDING_LIST => 6226u32,
+            SVELTE_DIRECTIVE_MODIFIER_LIST => 6245u32,
+            SVELTE_ELSE_IF_CLAUSE_LIST => 6274u32,
+            SVELTE_TEMPLATE_ELEMENT_LIST => 6298u32,
+            VUE_MODIFIER_LIST => 6325u32,
+            VUE_V_FOR_BINDING_LIST => 6342u32,
+            _ => u32::MAX,
+        }
+    }
+    fn with_depth<R>(raw_kind: usize, f: impl FnOnce(&std::cell::Cell<u8>) -> R) -> R {
+        thread_local! { static DEPTHS : [std :: cell :: Cell < u8 > ; SyntaxKind :: __LAST as usize] = const { [const { std :: cell :: Cell :: new (0) } ; SyntaxKind :: __LAST as usize] } ; }
+        DEPTHS.with(|depths| f(&depths[raw_kind]))
+    }
+    fn debug_unshaped(_: &SyntaxNode, _: &mut Formatter<'_>) -> std::fmt::Result {
+        unreachable!("every kind of node has a shape")
+    }
+}
+#[doc = r" Prints `node` the way the AST node of its kind is printed."]
+fn debug_syntax_node(node: &SyntaxNode, f: &mut Formatter<'_>) -> std::fmt::Result {
+    support::debug_any_node::<DebugShapes>(node, f)
 }

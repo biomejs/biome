@@ -149,7 +149,10 @@ impl Rule for UseIsNan {
             rule_category!(),
             state.range,
             state.message_id.as_str(),
-        ))
+        )
+        .note(markup! {
+            <Emphasis>"NaN"</Emphasis>" is not equal to anything, not even to itself, so comparing with it directly never works as intended."
+        }))
     }
 
     fn action(ctx: &RuleContext<Self>, _: &Self::State) -> Option<JsRuleAction> {
@@ -233,14 +236,18 @@ fn create_is_nan_expression(nan: AnyJsExpression) -> Option<AnyJsExpression> {
             let is_nan_expression =
                 member_expression.with_member(make::js_name(make::ident("isNaN")).into());
             let member_object = is_nan_expression.object().ok()?.omit_parentheses();
-            let (reference, _) = global_identifier(&member_object)?;
+            let (reference, _) =
+                global_identifier(&member_object.as_any_global_identifier_expression()?)?;
             let number_identifier_exists = is_nan_expression
                 .object()
                 .ok()?
                 .as_js_static_member_expression()
                 .is_some_and(|y| {
-                    y.member()
-                        .is_ok_and(|z| z.to_trimmed_text().text() == "Number")
+                    y.member().is_ok_and(|z| {
+                        z.as_js_name()
+                            .and_then(|name| name.value_token().ok())
+                            .is_some_and(|token| token.text_trimmed() == "Number")
+                    })
                 });
 
             if !reference.is_global_this() && !reference.has_name("window")
@@ -298,7 +305,10 @@ fn get_literal(
 fn has_nan(expr: AnyJsExpression, model: &SemanticModel) -> bool {
     (|| {
         let expr = expr.omit_parentheses();
-        let reference = if let Some((reference, name)) = global_identifier(&expr) {
+        let reference = if let Some((reference, name)) =
+            expr.as_any_global_identifier_expression()
+                .and_then(|e| global_identifier(&e))
+        {
             if name.text() != "NaN" {
                 return None;
             }
@@ -309,7 +319,11 @@ fn has_nan(expr: AnyJsExpression, model: &SemanticModel) -> bool {
                 return None;
             }
             let member_object = member_expr.object().ok()?.omit_parentheses();
-            let (reference, name) = global_identifier(&member_object.omit_parentheses())?;
+            let (reference, name) = global_identifier(
+                &member_object
+                    .omit_parentheses()
+                    .as_any_global_identifier_expression()?,
+            )?;
             if name.text() != "Number" {
                 return None;
             }

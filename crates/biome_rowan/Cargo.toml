@@ -1,6 +1,6 @@
 [package]
 name                 = "biome_rowan"
-version              = "0.5.7"
+version.workspace    = true
 authors.workspace    = true
 edition.workspace    = true
 description          = "Biome's custom Rowan definition"
@@ -9,7 +9,13 @@ repository.workspace = true
 license.workspace    = true
 keywords.workspace   = true
 categories.workspace = true
+include              = ["LICENSE-*", "src/**/*"]
 publish              = true
+
+[features]
+countme = ["dep:countme"]
+schema  = ["dep:schemars", "serde"]
+serde   = ["dep:serde", "biome_text_size/serde", "biome_text_size/serde"]
 
 [[bench]]
 harness = false
@@ -25,15 +31,10 @@ schemars        = { workspace = true, optional = true }
 serde           = { workspace = true, optional = true }
 
 [dev-dependencies]
-iai               = "=0.1.1"
+iai               = { workspace = true }
 quickcheck        = { workspace = true }
 quickcheck_macros = { workspace = true }
 serde_json        = { workspace = true }
-
-[features]
-countme = ["dep:countme"]
-schema  = ["dep:schemars", "serde"]
-serde   = ["biome_text_size/serde", "biome_text_size/serde", "dep:serde"]
 
 [lints]
 workspace = true

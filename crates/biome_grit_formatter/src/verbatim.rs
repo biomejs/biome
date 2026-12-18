@@ -1,11 +1,14 @@
 use crate::context::GritFormatContext;
 use biome_formatter::format_element::tag::VerbatimKind;
 use biome_formatter::formatter::Formatter;
-use biome_formatter::prelude::{Tag, text};
-use biome_formatter::trivia::{FormatLeadingComments, FormatTrailingComments};
+use biome_formatter::rowan::FormatElement;
+use biome_formatter::rowan::prelude::{Tag, text};
+use biome_formatter::trivia::{
+    format_leading_comments_from_slice, format_trailing_comments_from_slice,
+};
 use biome_formatter::{
-    Buffer, CstFormatContext, Format, FormatContext, FormatElement, FormatError, FormatResult,
-    FormatWithRule, LINE_TERMINATORS, normalize_newlines,
+    Buffer, CstFormatContext, Format, FormatContext, FormatError, FormatResult, FormatWithRule,
+    LINE_TERMINATORS, normalize_newlines,
 };
 use biome_grit_syntax::{GritLanguage, GritSyntaxNode};
 use biome_rowan::{AstNode, Direction, SyntaxElement, TextRange};
@@ -49,8 +52,7 @@ impl Format<GritFormatContext> for FormatGraphqlVerbatimNode<'_> {
                 .map_or_else(|| range, |source_map| source_map.source_range(range))
         }
 
-        let preserve_outer_trivia =
-            matches!(self.kind, VerbatimKind::Suppressed) && self.node.parent().is_none();
+        let preserve_outer_trivia = self.node.parent().is_none();
 
         for element in self.node.descendants_with_tokens(Direction::Next) {
             match element {
@@ -98,7 +100,10 @@ impl Format<GritFormatContext> for FormatGraphqlVerbatimNode<'_> {
             let (outside_trimmed_range, in_trimmed_range) =
                 leading_comments.split_at(outside_trimmed_range);
 
-            biome_formatter::write!(f, [FormatLeadingComments::Comments(outside_trimmed_range)])?;
+            biome_formatter::write!(
+                f,
+                [format_leading_comments_from_slice(outside_trimmed_range)]
+            )?;
 
             for comment in in_trimmed_range {
                 comment.mark_formatted();
@@ -136,7 +141,7 @@ impl Format<GritFormatContext> for FormatGraphqlVerbatimNode<'_> {
 
         text(
             &normalize_newlines(&original_source, LINE_TERMINATORS),
-            verbatim_text_start,
+            Some(verbatim_text_start),
         )
         .fmt(f)?;
 
@@ -161,7 +166,10 @@ impl Format<GritFormatContext> for FormatGraphqlVerbatimNode<'_> {
                 comment.mark_formatted();
             }
 
-            biome_formatter::write!(f, [FormatTrailingComments::Comments(outside_trimmed_range)])?;
+            biome_formatter::write!(
+                f,
+                [format_trailing_comments_from_slice(outside_trimmed_range)]
+            )?;
         }
 
         f.write_element(FormatElement::Tag(Tag::EndVerbatim))

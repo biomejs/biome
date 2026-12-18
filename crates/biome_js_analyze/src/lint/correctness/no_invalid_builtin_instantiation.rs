@@ -79,6 +79,7 @@ declare_lint_rule! {
         sources: &[
             RuleSource::EslintUnicorn("new-for-builtins").same(),
             RuleSource::Eslint("no-new-native-nonconstructor").same(),
+            RuleSource::Eslint("no-new-symbol").inspired(),
         ],
         recommended: true,
         severity: Severity::Error,
@@ -95,7 +96,8 @@ impl Rule for NoInvalidBuiltinInstantiation {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
         let (callee, creation_rule) = extract_callee_and_rule(node)?;
-        let (reference, name) = global_identifier(&callee.omit_parentheses())?;
+        let (reference, name) =
+            global_identifier(&callee.omit_parentheses().as_any_global_identifier_expression()?)?;
 
         if creation_rule
             .forbidden_builtins_list()
@@ -128,7 +130,10 @@ impl Rule for NoInvalidBuiltinInstantiation {
             markup! {
                 "Use "<Emphasis>{use_this}{name}"()"</Emphasis>" instead of "<Emphasis>{instead_of}{name}"()"</Emphasis>"."
             },
-        ))
+        )
+        .note(markup! {
+            "Calling this builtin the wrong way throws a "<Emphasis>"TypeError"</Emphasis>" at runtime."
+        }))
     }
 
     fn action(ctx: &RuleContext<Self>, _: &Self::State) -> Option<JsRuleAction> {

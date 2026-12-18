@@ -13,11 +13,17 @@ Profile-*.json
 !e2e-tests/**/test.*
 # Ignore third-party files
 **/node_modules
+# Keep dependency manifests used by noUntrustedLicenses fixtures.
+!crates/biome_json_analyze/tests/specs/**/noUntrustedLicenses/**/node_modules/
+!crates/biome_json_analyze/tests/specs/**/noUntrustedLicenses/**/node_modules/**
 **/dist
 **/build
 .pnpm-debug.log
 .vercel
-.claude/settings.local.json
+.claude
+# Results of the skill evals, and each contributor's own agent and judge scripts
+/.agents/evals/results
+/.agents/evals/local
 
 # https://github.com/nnethercote/dhat-rs output file
 dhat-heap.json

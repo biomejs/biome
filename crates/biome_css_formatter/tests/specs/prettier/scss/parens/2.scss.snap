@@ -1,5 +1,6 @@
 ---
 source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
 info: scss/parens/2.scss
 ---
 
@@ -30,11 +31,8 @@ $icons: (
 ```diff
 --- Prettier
 +++ Biome
-@@ -3,10 +3,9 @@
-     left: 253,
-     top: 73,
-   ),
--
+@@ -6,7 +6,7 @@
+ 
    /* Should preserve empty lines */
    cal-week-group: (
 -      left: 1,
@@ -54,6 +52,7 @@ $icons: (
     left: 253,
     top: 73,
   ),
+
   /* Should preserve empty lines */
   cal-week-group: (
     left: 1,

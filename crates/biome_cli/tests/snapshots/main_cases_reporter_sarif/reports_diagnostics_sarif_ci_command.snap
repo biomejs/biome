@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome ci --reporter=sarif main.ts index.ts
+```
+
 ## `index.ts`
 
 ```ts
@@ -57,7 +63,7 @@ ci ━━━━━━━━━━━━━━━━━━━━━━━━━�
             {
               "id": "assist/source/organizeImports",
               "shortDescription": {
-                "text": "Sorts imports and exports in your JavaScript and TypeScript files."
+                "text": "Organize imports and exports in JavaScript and TypeScript files."
               },
               "helpUri": "https://biomejs.dev/assist/actions/organize-imports"
             },
@@ -294,7 +300,7 @@ ci ━━━━━━━━━━━━━━━━━━━━━━━━━�
           "ruleId": "assist/source/organizeImports",
           "level": "error",
           "message": {
-            "text": "The imports and exports are not sorted."
+            "text": "Sort these imports."
           },
           "locations": [
             {
@@ -305,8 +311,8 @@ ci ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 "region": {
                   "startLine": 1,
                   "startColumn": 1,
-                  "endLine": 1,
-                  "endColumn": 21
+                  "endLine": 2,
+                  "endColumn": 33
                 }
               }
             }
@@ -464,7 +470,7 @@ ci ━━━━━━━━━━━━━━━━━━━━━━━━━�
           "ruleId": "assist/source/organizeImports",
           "level": "error",
           "message": {
-            "text": "The imports and exports are not sorted."
+            "text": "Sort these imports."
           },
           "locations": [
             {
@@ -475,8 +481,8 @@ ci ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 "region": {
                   "startLine": 1,
                   "startColumn": 1,
-                  "endLine": 1,
-                  "endColumn": 21
+                  "endLine": 2,
+                  "endColumn": 33
                 }
               }
             }

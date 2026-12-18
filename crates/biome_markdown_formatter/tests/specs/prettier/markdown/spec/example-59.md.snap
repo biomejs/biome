@@ -22,13 +22,17 @@ of dashes"/>
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,7 +1,5 @@
- ## `Foo
--
+@@ -1,9 +1,7 @@
+-`Foo
+-----
++## `Foo
+ 
  `
  
- ## <a title="a lot
--
+-<a title="a lot
+----
++## <a title="a lot
+ 
  of dashes"/>
 ```
 
@@ -36,8 +40,10 @@ of dashes"/>
 
 ```md
 ## `Foo
+
 `
 
 ## <a title="a lot
+
 of dashes"/>
 ```

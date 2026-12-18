@@ -2,7 +2,7 @@ use crate::services::semantic::Semantic;
 use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsExpression, global_identifier};
+use biome_js_syntax::{AnyPossibleGlobalIdentifier, global_identifier};
 use biome_rowan::AstNode;
 use biome_rule_options::no_global_eval::NoGlobalEvalOptions;
 
@@ -62,7 +62,7 @@ declare_lint_rule! {
 }
 
 impl Rule for NoGlobalEval {
-    type Query = Semantic<AnyJsExpression>;
+    type Query = Semantic<AnyPossibleGlobalIdentifier>;
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoGlobalEvalOptions;
@@ -83,9 +83,11 @@ impl Rule for NoGlobalEval {
             rule_category!(),
             node.range(),
             markup! {
-                <Emphasis>"eval()"</Emphasis>" exposes to security risks and performance issues."
+                "Do not use "<Emphasis>"eval()"</Emphasis>"."
             },
         ).note(markup! {
+            <Emphasis>"eval()"</Emphasis>" runs code from a string. This exposes the program to security risks, such as code injection, and can cause performance issues."
+        }).note(markup! {
             "See the "<Hyperlink href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_eval!">"MDN web docs"</Hyperlink>" for more details."
         })
         .note(

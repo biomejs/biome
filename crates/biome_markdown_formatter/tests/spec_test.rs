@@ -1,5 +1,5 @@
 use biome_configuration::markdown::MarkdownFormatterConfiguration;
-use biome_configuration::{Configuration, MarkdownConfiguration};
+use biome_configuration::{Configuration, markdown::MarkdownConfiguration};
 use biome_formatter_test::spec::{SpecSnapshot, SpecTestFile};
 use camino::Utf8Path;
 
@@ -16,6 +16,7 @@ pub fn run(spec_input_file: &str, _expected_file: &str, test_directory: &str, _f
                 enabled: Some(true.into()),
                 ..Default::default()
             }),
+            ..Default::default()
         }),
         ..Default::default()
     };

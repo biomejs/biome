@@ -6,6 +6,7 @@ info: scss/atrule/if-else.scss
 # Input
 
 ```scss
+// Biome intentionally normalizes SCSS comparison operator spacing.
 @if $media == phonePortrait {
     $k: .15625;
 } @else if $media == phoneLandscape {
@@ -160,7 +161,12 @@ p {
 ```diff
 --- Prettier
 +++ Biome
-@@ -8,7 +8,7 @@
+@@ -1,3 +1,4 @@
++// Biome intentionally normalizes SCSS comparison operator spacing.
+ @if $media == phonePortrait {
+   $k: 0.15625;
+ } @else if $media == phoneLandscape {
+@@ -8,7 +9,7 @@
  p {
    @if $type == ocean {
    }
@@ -169,7 +175,7 @@ p {
    }
    @if $type == ocean {
    }
-@@ -20,7 +20,7 @@
+@@ -20,7 +21,7 @@
    }
    @if (($type) == (ocean)) {
    }
@@ -178,7 +184,7 @@ p {
    }
    @if (($type) == (ocean)) {
    }
-@@ -42,8 +42,8 @@
+@@ -42,8 +43,8 @@
    @if $type == ocean {
    } @else if $type == matador {
    }
@@ -189,85 +195,12 @@ p {
    }
    @if $type == ocean {
    } @else if $type == matador {
-@@ -64,13 +64,11 @@
-     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
-   {
-     color: blue;
--  } @else if
--    $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-+  } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
-   {
-     color: red;
--  } @else if
--    $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-+  } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
-   {
-     color: green;
-@@ -79,44 +77,23 @@
-   }
-   @if $very-very-very-long-var == 0 and $very-very-very-long-var == 0 {
-   }
--  @if $very-very-very-very-very-very-long-var ==
--    0 and
--    $very-very-very-long-var ==
--    0
-+  @if $very-very-very-very-very-very-long-var == 0 and
-+    $very-very-very-long-var == 0
-   {
-   }
--  @if $very-very-very-very-very-very-very-very-very-very-very-long-var ==
--    0 and
--    $very-very-very-very-very-very-very-very-very-very-very-long-var ==
--    0
-+  @if $very-very-very-very-very-very-very-very-very-very-very-long-var == 0 and
-+    $very-very-very-very-very-very-very-very-very-very-very-long-var == 0
-   {
-   }
--  @if $base-font-size !=
--    16px or
--    $base-line-height !=
--    24px or
--    $base-unit !=
--    "em" or
--    $h1-font-size !=
--    2 *
--    $base-font-size or
--    $h2-font-size !=
--    1.5 *
--    $base-font-size or
--    $h3-font-size !=
--    1.17 *
--    $base-font-size or
--    $h4-font-size !=
--    1 *
--    $base-font-size or
--    $h5-font-size !=
--    0.83 *
--    $base-font-size or
--    $h6-font-size !=
--    0.67 *
--    $base-font-size or
--    $indent-amount !=
--    40px
-+  @if $base-font-size != 16px or $base-line-height != 24px or
-+    $base-unit != "em" or
-+    $h1-font-size != 2 * $base-font-size or
-+    $h2-font-size != 1.5 * $base-font-size or
-+    $h3-font-size != 1.17 * $base-font-size or
-+    $h4-font-size != 1 * $base-font-size or
-+    $h5-font-size != 0.83 * $base-font-size or
-+    $h6-font-size != 0.67 * $base-font-size or
-+    $indent-amount != 40px
-   {
-   }
-   @if (str-slice($item, 0, 1) == ":") {
 ```
 
 # Output
 
 ```scss
+// Biome intentionally normalizes SCSS comparison operator spacing.
 @if $media == phonePortrait {
   $k: 0.15625;
 } @else if $media == phoneLandscape {
@@ -334,11 +267,13 @@ p {
     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
   {
     color: blue;
-  } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
+  } @else if
+    $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
   {
     color: red;
-  } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
+  } @else if
+    $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
   {
     color: green;
@@ -347,23 +282,44 @@ p {
   }
   @if $very-very-very-long-var == 0 and $very-very-very-long-var == 0 {
   }
-  @if $very-very-very-very-very-very-long-var == 0 and
-    $very-very-very-long-var == 0
+  @if $very-very-very-very-very-very-long-var ==
+    0 and
+    $very-very-very-long-var ==
+    0
   {
   }
-  @if $very-very-very-very-very-very-very-very-very-very-very-long-var == 0 and
-    $very-very-very-very-very-very-very-very-very-very-very-long-var == 0
+  @if $very-very-very-very-very-very-very-very-very-very-very-long-var ==
+    0 and
+    $very-very-very-very-very-very-very-very-very-very-very-long-var ==
+    0
   {
   }
-  @if $base-font-size != 16px or $base-line-height != 24px or
-    $base-unit != "em" or
-    $h1-font-size != 2 * $base-font-size or
-    $h2-font-size != 1.5 * $base-font-size or
-    $h3-font-size != 1.17 * $base-font-size or
-    $h4-font-size != 1 * $base-font-size or
-    $h5-font-size != 0.83 * $base-font-size or
-    $h6-font-size != 0.67 * $base-font-size or
-    $indent-amount != 40px
+  @if $base-font-size !=
+    16px or
+    $base-line-height !=
+    24px or
+    $base-unit !=
+    "em" or
+    $h1-font-size !=
+    2 *
+    $base-font-size or
+    $h2-font-size !=
+    1.5 *
+    $base-font-size or
+    $h3-font-size !=
+    1.17 *
+    $base-font-size or
+    $h4-font-size !=
+    1 *
+    $base-font-size or
+    $h5-font-size !=
+    0.83 *
+    $base-font-size or
+    $h6-font-size !=
+    0.67 *
+    $base-font-size or
+    $indent-amount !=
+    40px
   {
   }
   @if (str-slice($item, 0, 1) == ":") {
@@ -379,10 +335,10 @@ p {
 
 # Lines exceeding max width of 80 characters
 ```
-   63:   @if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-   64:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
-   67:   } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-   68:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
-   71:   } @else if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
-   72:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
+   64:   @if $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
+   65:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
+   69:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
+   70:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
+   74:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables ==
+   75:     $very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-variables
 ```

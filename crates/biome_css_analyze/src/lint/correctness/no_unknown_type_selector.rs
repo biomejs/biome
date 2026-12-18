@@ -2,12 +2,24 @@ use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_css_syntax::{CssPseudoElementFunctionSelector, CssTypeSelector};
+use biome_css_syntax::stmt_ext::AnyScssControlFlowAtRule;
+use biome_css_syntax::{
+    AnyCssAtRule, CssCompoundSelector, CssLanguage, CssNestedQualifiedRule,
+    CssPseudoElementFunctionSelector, CssQualifiedRule, CssRelativeSelector, CssTypeSelector,
+    ScssIncludeAtRule, ScssMixinAtRule,
+};
 use biome_diagnostics::Severity;
-use biome_rowan::AstNode;
+use biome_languages::CssFileSource;
+use biome_rowan::{AstNode, AstNodeList, SyntaxKindSet};
 use biome_rule_options::no_unknown_type_selector::NoUnknownTypeSelectorOptions;
 
 use crate::utils::is_known_type_selector;
+
+const STYLE_RULE_KINDS: SyntaxKindSet<CssLanguage> =
+    CssQualifiedRule::KIND_SET.union(CssNestedQualifiedRule::KIND_SET);
+
+const MIXIN_BLOCK_KINDS: SyntaxKindSet<CssLanguage> =
+    ScssMixinAtRule::KIND_SET.union(ScssIncludeAtRule::KIND_SET);
 
 const VIEW_TRANSITION_PSEUDO_ELEMENTS: [&str; 5] = [
     "view-transition",
@@ -17,21 +29,12 @@ const VIEW_TRANSITION_PSEUDO_ELEMENTS: [&str; 5] = [
     "view-transition-new",
 ];
 
-fn is_root_in_view_transition_pseudo_element(type_selector: &CssTypeSelector) -> bool {
-    // Only check if the type selector is "root"
-    let Some(type_selector_text) = type_selector
-        .ident()
-        .ok()
-        .and_then(|ident| ident.as_css_identifier().and_then(|ident| ident.value_token().ok()))
-        .map(|token| token.token_text_trimmed().text().to_string())
-    else {
-        return false;
-    };
-
-    if type_selector_text != "root" {
-        return false;
-    }
-
+/// Returns whether the type selector is the argument of a view transition
+/// pseudo-element, such as `page` in `::view-transition-group(page)`.
+///
+/// That argument names a `view-transition-name` rather than an element, so it
+/// can be any author-defined identifier.
+fn is_in_view_transition_pseudo_element(type_selector: &CssTypeSelector) -> bool {
     // According to the AST structure: CssTypeSelector -> CssCompoundSelector -> CssPseudoElementFunctionSelector
     type_selector
         .syntax()
@@ -39,21 +42,30 @@ fn is_root_in_view_transition_pseudo_element(type_selector: &CssTypeSelector) ->
         .and_then(CssPseudoElementFunctionSelector::cast)
         .and_then(|func| func.name().ok())
         .and_then(|name| name.value_token().ok())
-        .map(|token| token.token_text_trimmed().text().to_string())
-        .is_some_and(|name_text| VIEW_TRANSITION_PSEUDO_ELEMENTS.contains(&name_text.as_str()))
+        .is_some_and(|token| {
+            let name = token.text_trimmed();
+            VIEW_TRANSITION_PSEUDO_ELEMENTS
+                .iter()
+                .any(|pseudo_element| pseudo_element.eq_ignore_ascii_case(name))
+        })
 }
 
 declare_lint_rule! {
-    /// Disallow unknown type selectors.
+    /// Disallow unrecognized element names in type selectors.
     ///
-    /// This rule considers tags defined in the HTML, SVG, and MathML specifications to be known.
-    /// For details on known CSS type selectors, see the following links
-    /// - https://developer.mozilla.org/en-US/docs/Web/CSS/Type_selectors
-    /// - https://developer.mozilla.org/ja/docs/Web/HTML/Element
-    /// - https://developer.mozilla.org/ja/docs/Web/SVG/Element
-    /// - https://developer.mozilla.org/ja/docs/Web/MathML/Element
+    /// A type selector targets elements by tag name, as in `button {}`. Names from the HTML, SVG,
+    /// and MathML specifications are recognized. Valid custom-element names such as `x-button` are
+    /// also allowed.
     ///
-    /// This rule allows custom elements.
+    /// See the [MDN type-selector reference](https://developer.mozilla.org/en-US/docs/Web/CSS/Type_selectors)
+    /// and the element references for [HTML](https://developer.mozilla.org/en-US/docs/Web/HTML/Element),
+    /// [SVG](https://developer.mozilla.org/en-US/docs/Web/SVG/Element), and
+    /// [MathML](https://developer.mozilla.org/en-US/docs/Web/MathML/Element).
+    ///
+    /// ## SCSS limitations
+    ///
+    /// Type selector names containing SCSS interpolation are ignored because the emitted name cannot
+    /// be determined statically.
     ///
     /// ## Examples
     ///
@@ -104,9 +116,7 @@ impl Rule for NoUnknownTypeSelector {
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let css_type_selector = ctx.query();
 
-        // Skip "root" type selectors that are inside View Transition pseudo-element function parameters
-        // (e.g., `root` in `::view-transition-old(root)`)
-        if is_root_in_view_transition_pseudo_element(css_type_selector) {
+        if is_in_view_transition_pseudo_element(css_type_selector) {
             return None;
         }
 
@@ -117,10 +127,15 @@ impl Rule for NoUnknownTypeSelector {
             .value_token()
             .ok()?
             .token_text_trimmed();
-        if !is_known_type_selector(&type_selector) {
-            return Some(css_type_selector.clone());
+        if is_known_type_selector(&type_selector) {
+            return None;
         }
-        None
+        if ctx.source_type::<CssFileSource>().is_scss()
+            && is_keyframe_selector_in_scss_block(css_type_selector, &type_selector)
+        {
+            return None;
+        }
+        Some(css_type_selector.clone())
     }
 
     fn diagnostic(_: &RuleContext<Self>, node: &Self::State) -> Option<RuleDiagnostic> {
@@ -135,8 +150,59 @@ impl Rule for NoUnknownTypeSelector {
             )
             .note(markup! {
                 "See "<Hyperlink href="https://developer.mozilla.org/en-US/docs/Web/CSS/Type_selectors">"MDN web docs"</Hyperlink>" for more details."
-            }).note(markup! {
-                "Consider replacing the unknown type selector with valid one."})
-            )
+            })
+            .note(markup! {
+                "A selector for an element that does not exist never matches, so its styles are never applied."
+            })
+            .note(markup! {
+                "Consider replacing the unknown type selector with valid one."
+            }),
+        )
     }
+}
+
+/// Returns whether the type selector is the whole selector `from` or `to` of a rule placed
+/// directly in a mixin body or an `@include` content block, where it becomes a keyframe selector
+/// once Sass places it inside `@keyframes`.
+///
+/// Control-flow at-rules such as `@if` between the rule and the block don't change where Sass puts
+/// the rule. An enclosing style rule or another at-rule, such as `@media`, does.
+fn is_keyframe_selector_in_scss_block(type_selector: &CssTypeSelector, name: &str) -> bool {
+    if !(name.eq_ignore_ascii_case("from") || name.eq_ignore_ascii_case("to"))
+        || type_selector.namespace().is_some()
+    {
+        return false;
+    }
+    let Some(compound) = type_selector.parent::<CssCompoundSelector>() else {
+        return false;
+    };
+    if !compound.nesting_selectors().is_empty() || !compound.sub_selectors().is_empty() {
+        return false;
+    }
+    let selector = match compound.parent::<CssRelativeSelector>() {
+        Some(relative) if relative.combinator().is_some() => return false,
+        Some(relative) => relative.into_syntax(),
+        None => compound.into_syntax(),
+    };
+    let Some(rule) = selector
+        .grand_parent()
+        .filter(|rule| STYLE_RULE_KINDS.matches(rule.kind()))
+    else {
+        return false;
+    };
+    rule.ancestors()
+        .skip(1)
+        .find_map(|node| {
+            let kind = node.kind();
+            if MIXIN_BLOCK_KINDS.matches(kind) {
+                Some(true)
+            } else if STYLE_RULE_KINDS.matches(kind)
+                || (AnyCssAtRule::can_cast(kind) && !AnyScssControlFlowAtRule::can_cast(kind))
+            {
+                Some(false)
+            } else {
+                None
+            }
+        })
+        .unwrap_or(false)
 }

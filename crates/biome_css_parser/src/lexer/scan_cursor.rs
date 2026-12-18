@@ -1,35 +1,9 @@
-use super::{
-    CssStringQuote,
-    source_cursor::{SourceCursor, is_newline_byte},
-};
-use biome_css_syntax::{TextRange, TextSize};
-use biome_unicode_table::{Dispatch::*, is_css_non_ascii, lookup_byte};
+mod url;
+
+use super::{CssStringQuote, source_cursor::SourceCursor};
+use biome_css_syntax::{TextRange, TextSize, is_css_newline_byte, is_css_whitespace_byte};
+use biome_unicode_table::{Dispatch::*, html_quote_reference, is_css_non_ascii, lookup_byte};
 use std::char::REPLACEMENT_CHARACTER;
-
-/// Classification result for the first non-trivia content inside `url(...)`.
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub(crate) enum UrlBodyStartScan {
-    /// Keep lexing in regular mode so the parser can build an SCSS function.
-    InterpolatedFunction,
-    /// Commit a raw URL literal starting at the recorded non-trivia position.
-    RawValue(PendingUrlRawValueScan),
-    /// Fall back to regular tokenization.
-    Other,
-}
-
-/// Byte range for a raw URL literal discovered by speculative scanning.
-///
-/// The lexer can cache this after consuming leading trivia so it does not need
-/// to rescan when it later reaches the actual raw-value start.
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub(crate) struct PendingUrlRawValueScan {
-    /// Absolute byte position where the non-trivia raw value starts.
-    pub(crate) start: usize,
-    /// Absolute byte position immediately before the closing `)` or EOF.
-    pub(crate) end: usize,
-    /// Whether the scan stopped on a closing `)` instead of EOF.
-    pub(crate) terminated: bool,
-}
 
 /// Result of scanning a string body from the current lexer position.
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -46,8 +20,9 @@ pub(crate) struct StringBodyScan {
 pub(crate) enum StringBodyScanStop {
     /// An unescaped `#{` starts an interpolation part.
     Interpolation { position: usize },
-    /// The matching quote closes the outer string.
-    ClosingQuote { position: usize },
+    /// The matching quote closes the outer string. The quote is longer than one
+    /// byte when it is an HTML character reference, such as `&quot;`.
+    ClosingQuote { position: usize, len: usize },
     /// A newline terminates the string as malformed input.
     Newline { position: usize, len: usize },
     /// The file ended before a closing quote was found.
@@ -71,6 +46,8 @@ pub(crate) struct CssScanCursor<'src> {
     cursor: SourceCursor<'src>,
     is_scss: bool,
     line_comments_enabled: bool,
+    html_quote_references: bool,
+    metavariables: &'src [TextRange],
 }
 
 /// Result metadata from scanning one identifier sequence with the shared
@@ -103,7 +80,58 @@ impl<'src> CssScanCursor<'src> {
             cursor,
             is_scss,
             line_comments_enabled,
+            html_quote_references: false,
+            metavariables: &[],
         }
+    }
+
+    /// Treats HTML character references for quotes, such as `&quot;`, as string
+    /// quotes. The source of an HTML `style` attribute is lexed without decoding
+    /// its character references first.
+    pub(crate) const fn with_html_quote_references(self, enabled: bool) -> Self {
+        Self {
+            html_quote_references: enabled,
+            ..self
+        }
+    }
+
+    /// Returns the length and the quote byte of the HTML character reference
+    /// for a quote at the current position, if HTML quote references are
+    /// enabled.
+    pub(crate) fn html_quote_reference(&self) -> Option<(usize, u8)> {
+        if !self.html_quote_references {
+            return None;
+        }
+
+        html_quote_reference(&self.cursor.source().as_bytes()[self.position()..])
+    }
+
+    /// Skips the given source ranges of Grit metavariables when scanning
+    /// strings, comments, and raw URLs.
+    pub(crate) const fn with_metavariables(self, metavariables: &'src [TextRange]) -> Self {
+        Self {
+            metavariables,
+            ..self
+        }
+    }
+
+    /// Skips the Grit metavariable that starts at the current position, if any.
+    ///
+    /// ```css
+    /// content: "${'"'}";
+    /// ```
+    fn skip_metavariable(&mut self) -> bool {
+        let position = TextSize::from(self.position() as u32);
+        let Ok(index) = self
+            .metavariables
+            .binary_search_by_key(&position, |range| range.start())
+        else {
+            return false;
+        };
+
+        let end = usize::from(self.metavariables[index].end());
+        self.advance(end - self.position());
+        true
     }
 
     /// Returns the current absolute byte position.
@@ -187,15 +215,26 @@ impl<'src> CssScanCursor<'src> {
             offset += 1;
         }
 
-        if self
-            .byte_at(offset)
-            .is_some_and(|byte| matches!(byte, b'\t' | b' ' | b'\n' | b'\r' | 0x0C))
-        {
+        if self.byte_at(offset).is_some_and(is_css_whitespace_byte) {
             offset += 1;
         }
 
         self.advance(offset);
         decode_escaped_code_point(hex)
+    }
+
+    /// Returns whether the character is a non-ASCII identifier character in
+    /// the current language mode. Sass accepts every character at or above
+    /// U+0080; CSS uses its non-ASCII identifier predicate.
+    ///
+    /// See [Sass character classification](https://github.com/sass/dart-sass/blob/1.105.1/lib/src/util/character.dart).
+    #[inline]
+    fn is_non_ascii_ident_character(&self, character: char) -> bool {
+        if self.is_scss {
+            character >= '\u{0080}'
+        } else {
+            is_css_non_ascii(character)
+        }
     }
 
     /// Returns true when `position + offset` can start a CSS identifier.
@@ -218,20 +257,22 @@ impl<'src> CssScanCursor<'src> {
 
                         match lookup_byte(next) {
                             IDT | MIN | DIG | ZER => true,
-                            UNI => is_css_non_ascii(self.char_at_boundary(offset + 2)),
+                            UNI => {
+                                self.is_non_ascii_ident_character(self.char_at_boundary(offset + 2))
+                            }
                             BSL => self.is_valid_escape_at(offset + 3),
                             MUL => true,
                             _ => false,
                         }
                     }
                     IDT => true,
-                    UNI => is_css_non_ascii(self.char_at_boundary(offset + 1)),
+                    UNI => self.is_non_ascii_ident_character(self.char_at_boundary(offset + 1)),
                     BSL => self.is_valid_escape_at(offset + 2),
                     _ => false,
                 }
             }
             IDT => true,
-            UNI => is_css_non_ascii(self.char_at_boundary(offset)),
+            UNI => self.is_non_ascii_ident_character(self.char_at_boundary(offset)),
             BSL => self.is_valid_escape_at(offset + 1),
             _ => false,
         }
@@ -257,7 +298,7 @@ impl<'src> CssScanCursor<'src> {
             }
             UNI => {
                 let chr = self.current_char_at_boundary();
-                if is_css_non_ascii(chr) {
+                if self.is_non_ascii_ident_character(chr) {
                     self.advance(chr.len_utf8());
                     Some(chr)
                 } else {
@@ -364,7 +405,7 @@ impl<'src> CssScanCursor<'src> {
         self.advance(1);
 
         match self.current_byte() {
-            Some(byte) if is_newline_byte(byte) => {
+            Some(byte) if is_css_newline_byte(byte) => {
                 let len = if byte == b'\r' && self.peek_byte() == Some(b'\n') {
                     2
                 } else {
@@ -408,6 +449,7 @@ impl<'src> CssScanCursor<'src> {
                     self.advance(1);
                     return;
                 }
+                b'$' if self.skip_metavariable() => {}
                 _ => self.advance_byte_or_char(current),
             }
         }
@@ -434,6 +476,7 @@ impl<'src> CssScanCursor<'src> {
                         return;
                     }
                 }
+                b'$' if self.skip_metavariable() => {}
                 _ => self.advance_byte_or_char(current),
             }
         }
@@ -447,6 +490,29 @@ impl<'src> CssScanCursor<'src> {
 
         while let Some(current) = self.current_byte() {
             match current {
+                b'\n' | b'\r' => return true,
+                b'$' if self.skip_metavariable() => {}
+                _ => self.advance_byte_or_char(current),
+            }
+        }
+
+        false
+    }
+
+    /// Consumes a URL-leading line comment only when it starts like trivia and
+    /// reaches a newline.
+    ///
+    /// Examples: `url(//cdn.css)` stays raw, while
+    /// `url(// TODO(asset)\n$path + ".css")` skips the comment.
+    fn consume_url_line_comment_trivia(&mut self) -> bool {
+        debug_assert!(self.current_byte() == Some(b'/') && self.peek_byte() == Some(b'/'));
+        self.advance(2);
+
+        let starts_like_comment = self.current_byte().is_some_and(is_css_whitespace_byte);
+
+        while let Some(current) = self.current_byte() {
+            match current {
+                b')' if !starts_like_comment => return false,
                 b'\n' | b'\r' => return true,
                 _ => self.advance_byte_or_char(current),
             }
@@ -469,13 +535,7 @@ impl<'src> CssScanCursor<'src> {
         loop {
             let start = self.position();
 
-            while let Some(byte) = self.current_byte() {
-                if matches!(byte, b'\t' | b' ' | b'\n' | b'\r' | 0x0C) {
-                    self.advance(1);
-                } else {
-                    break;
-                }
-            }
+            self.skip_whitespace();
 
             if self.current_byte() == Some(b'/') && self.peek_byte() == Some(b'*') {
                 self.consume_block_comment();
@@ -485,6 +545,73 @@ impl<'src> CssScanCursor<'src> {
                 return;
             }
         }
+    }
+
+    /// Skips CSS whitespace without consuming comments.
+    fn skip_whitespace(&mut self) {
+        while self.current_byte().is_some_and(is_css_whitespace_byte) {
+            self.advance(1);
+        }
+    }
+
+    /// Skips trivia that may appear inside an SCSS expression.
+    ///
+    /// Examples: `url($path /* c */ + ".css")` and
+    /// `url("#{$bg}" // c\n + ".css")`.
+    fn skip_scss_expression_trivia(&mut self) {
+        loop {
+            let start = self.position();
+
+            self.skip_whitespace_and_block_comments();
+
+            if self.is_at_line_comment() {
+                self.consume_line_comment();
+            }
+
+            if self.position() == start {
+                return;
+            }
+        }
+    }
+
+    /// Returns whether the current position starts a final custom-property
+    /// `!important`, using the caller's line-comment policy.
+    ///
+    /// Example: `!important;` is final, while declaration content such as
+    /// `!important// raw\n;` is not.
+    pub(crate) fn scan_final_custom_property_important(mut self, skip_line_comments: bool) -> bool {
+        if self.current_byte() != Some(b'!') {
+            return false;
+        }
+
+        self.advance(1);
+        if skip_line_comments {
+            self.skip_scss_expression_trivia();
+        } else {
+            self.skip_whitespace_and_block_comments();
+        }
+
+        if !self.is_ident_start() {
+            return false;
+        }
+
+        let mut name = [0; 9];
+        let scan = self.consume_ident_sequence(&mut name);
+        if scan.count != name.len()
+            || !scan.only_ascii_used
+            || !scan.last_was_buffered
+            || &name != b"important"
+        {
+            return false;
+        }
+
+        if skip_line_comments {
+            self.skip_scss_expression_trivia();
+        } else {
+            self.skip_whitespace_and_block_comments();
+        }
+
+        matches!(self.current_byte(), None | Some(b';' | b'}' | b')'))
     }
 
     /// Skips URL-leading trivia while preserving protocol-relative raw URLs
@@ -499,9 +626,9 @@ impl<'src> CssScanCursor<'src> {
 
             let mut after_comment = *self;
             // `url(//cdn.example.com/app.css)` is a valid protocol-relative raw
-            // URL, so only treat `//...` as trivia when the comment actually
-            // terminates before the URL body continues.
-            if !after_comment.consume_line_comment() {
+            // URL, so only treat `//...` as trivia when it reaches a newline
+            // before the URL closes.
+            if !after_comment.consume_url_line_comment_trivia() {
                 return;
             }
 
@@ -560,6 +687,66 @@ impl<'src> CssScanCursor<'src> {
         false
     }
 
+    /// Consumes `#{...}` inside a raw URL without crossing the URL close.
+    ///
+    /// Example: `url(foo#{bar("x")}.css)`
+    ///
+    /// Returns false for `url(foo#{bar));` so raw scanning still stops at `)`.
+    fn consume_scss_interpolation_in_raw_url(&mut self) -> bool {
+        if !self.is_at_scss_interpolation() {
+            return false;
+        }
+
+        self.advance(2);
+        let mut brace_depth = 1usize;
+        let mut paren_depth = 0usize;
+
+        while let Some(current) = self.current_byte() {
+            match current {
+                b'\\' => {
+                    self.advance(1);
+                    if let Some(escaped) = self.current_byte() {
+                        self.advance_byte_or_char(escaped);
+                    }
+                }
+                b'\'' => self.consume_string(CssStringQuote::Single),
+                b'"' => self.consume_string(CssStringQuote::Double),
+                b'/' if self.peek_byte() == Some(b'*') => self.consume_block_comment(),
+                b'/' if self.line_comments_enabled && self.peek_byte() == Some(b'/') => {
+                    self.consume_line_comment();
+                }
+                b'#' if self.peek_byte() == Some(b'{') => {
+                    self.advance(2);
+                    brace_depth += 1;
+                }
+                b'{' => {
+                    self.advance(1);
+                    brace_depth += 1;
+                }
+                b'}' => {
+                    self.advance(1);
+                    brace_depth -= 1;
+
+                    if brace_depth == 0 {
+                        return true;
+                    }
+                }
+                b'(' => {
+                    self.advance(1);
+                    paren_depth += 1;
+                }
+                b')' if paren_depth == 0 => return false,
+                b')' => {
+                    self.advance(1);
+                    paren_depth -= 1;
+                }
+                _ => self.advance_byte_or_char(current),
+            }
+        }
+
+        false
+    }
+
     /// Scans a plain string body until a closing quote, newline, or EOF.
     pub(crate) fn scan_plain_string_body(self, quote: CssStringQuote) -> StringBodyScan {
         ScssStringScanner { cursor: self }.scan_plain_body(quote)
@@ -577,19 +764,50 @@ impl<'src> CssScanCursor<'src> {
         ScssInterpolatedIdentifierScanner::new(self).is_at_function()
     }
 
-    /// Classifies the first non-trivia content in a URL body as raw URL text,
-    /// interpolated function syntax, or ordinary tokenization.
-    pub(crate) fn scan_url_body_start(
-        self,
-        scss_exclusive_syntax_allowed: bool,
-    ) -> UrlBodyStartScan {
-        UrlBodyScanner::new(self).scan_url_body_start(scss_exclusive_syntax_allowed)
+    /// Returns true when a quoted SCSS string is followed by `+`.
+    ///
+    /// Examples: `url('v'+1)` or `url("#{$bg}" + ".png")`.
+    pub(crate) fn is_at_scss_string_concatenation(mut self) -> bool {
+        let Some(current) = self.current_byte() else {
+            return false;
+        };
+
+        let Ok(quote) = CssStringQuote::try_from(current) else {
+            return false;
+        };
+
+        self.cursor.advance(1);
+
+        loop {
+            match (ScssStringScanner { cursor: self })
+                .scan_interpolated_body(quote)
+                .stop
+            {
+                StringBodyScanStop::Interpolation { position } => {
+                    self.cursor.set_position(position);
+
+                    if !self.consume_scss_interpolation() {
+                        return false;
+                    }
+                }
+                StringBodyScanStop::ClosingQuote { position, len } => {
+                    self.cursor.set_position(position + len);
+                    self.skip_scss_expression_trivia();
+                    return self.current_byte() == Some(b'+');
+                }
+                StringBodyScanStop::Newline { .. } | StringBodyScanStop::Eof { .. } => {
+                    return false;
+                }
+            }
+        }
     }
 
-    /// Scans a raw URL literal starting at the current position, if one can
-    /// begin here.
-    pub(crate) fn scan_url_raw_value(self) -> Option<PendingUrlRawValueScan> {
-        UrlBodyScanner::new(self).scan_url_raw_value()
+    /// Returns true when this position is followed by SassScript `+`.
+    ///
+    /// Example: `url('v'+1)`.
+    pub(crate) fn is_at_scss_concatenation_plus(mut self) -> bool {
+        self.skip_scss_expression_trivia();
+        self.current_byte() == Some(b'+')
     }
 }
 
@@ -624,7 +842,17 @@ impl<'src> ScssStringScanner<'src> {
 
             if byte == quote_byte {
                 return StringBodyScan {
-                    stop: StringBodyScanStop::ClosingQuote { position },
+                    stop: StringBodyScanStop::ClosingQuote { position, len: 1 },
+                    invalid_escape_ranges,
+                };
+            }
+
+            if byte == b'&'
+                && let Some((len, reference_quote)) = self.cursor.html_quote_reference()
+                && reference_quote == quote_byte
+            {
+                return StringBodyScan {
+                    stop: StringBodyScanStop::ClosingQuote { position, len },
                     invalid_escape_ranges,
                 };
             }
@@ -634,6 +862,10 @@ impl<'src> ScssStringScanner<'src> {
                     stop: StringBodyScanStop::Interpolation { position },
                     invalid_escape_ranges,
                 };
+            }
+
+            if byte == b'$' && self.cursor.skip_metavariable() {
+                continue;
             }
 
             match lookup_byte(byte) {
@@ -646,7 +878,7 @@ impl<'src> ScssStringScanner<'src> {
                         ));
                     }
                 }
-                WHS if is_newline_byte(byte) => {
+                WHS if is_css_newline_byte(byte) => {
                     let len = if byte == b'\r' && self.cursor.peek_byte() == Some(b'\n') {
                         2
                     } else {
@@ -763,91 +995,6 @@ impl<'src> ScssInterpolatedIdentifierScanner<'src> {
         // identifier fragment follows it. This keeps trailing `-` boundaries
         // available for surrounding syntax such as operators or line breaks.
         self.is_at_identifier_fragment_at(1)
-    }
-}
-
-/// Classifies the first non-trivia token in a URL body.
-///
-/// CSS `url(...)` bodies are normally raw literals, but SCSS can place
-/// interpolation-containing function calls there, such as
-/// `url(foo#{1 + 1}(bar))`. This scanner decides whether the real lexer should
-/// emit a raw URL literal or stay on regular tokens so the parser can build the
-/// function call.
-#[derive(Debug, Copy, Clone)]
-struct UrlBodyScanner<'src> {
-    cursor: CssScanCursor<'src>,
-}
-
-impl<'src> UrlBodyScanner<'src> {
-    /// Creates a speculative URL-body scanner over the shared scan cursor.
-    const fn new(cursor: CssScanCursor<'src>) -> Self {
-        Self { cursor }
-    }
-
-    /// Consumes a raw-URL escape after `\`, preserving UTF-8 boundaries for
-    /// escaped non-ASCII characters.
-    fn consume_url_escape(&mut self) {
-        debug_assert!(self.cursor.current_byte() == Some(b'\\'));
-        self.cursor.advance(1);
-
-        match self.cursor.current_byte() {
-            Some(byte) if byte.is_ascii() => self.cursor.advance(1),
-            // URL raw values are otherwise byte-oriented, but escaped
-            // non-ASCII characters must still advance on a UTF-8 boundary so
-            // the next loop iteration does not slice in the middle of a code
-            // point.
-            Some(current) => self.cursor.advance_byte_or_char(current),
-            None => {}
-        }
-    }
-
-    /// Scans a raw URL literal from the current position until `)` or EOF.
-    fn scan_url_raw_value(&mut self) -> Option<PendingUrlRawValueScan> {
-        let current = self.cursor.current_byte()?;
-        let dispatch = lookup_byte(current);
-
-        // Reuse the lexer's "can a raw URL literal start here?" classification
-        // before switching into byte-oriented URL scanning.
-        if !matches!(
-            dispatch,
-            IDT | DOL | UNI | PRD | SLH | ZER | DIG | TLD | HAS
-        ) {
-            return None;
-        }
-
-        let start = self.cursor.position();
-
-        while let Some(current) = self.cursor.current_byte() {
-            match lookup_byte(current) {
-                PNC => {
-                    return Some(PendingUrlRawValueScan {
-                        start,
-                        end: self.cursor.position(),
-                        terminated: true,
-                    });
-                }
-                BSL if self.cursor.is_valid_escape_at(1) => self.consume_url_escape(),
-                _ => self.cursor.advance_byte_or_char(current),
-            }
-        }
-
-        Some(PendingUrlRawValueScan {
-            start,
-            end: self.cursor.position(),
-            terminated: false,
-        })
-    }
-
-    /// Classifies the first non-trivia URL-body content for the real lexer.
-    fn scan_url_body_start(&mut self, scss_exclusive_syntax_allowed: bool) -> UrlBodyStartScan {
-        self.cursor.skip_url_body_trivia();
-
-        if scss_exclusive_syntax_allowed && self.cursor.is_at_scss_interpolated_function() {
-            UrlBodyStartScan::InterpolatedFunction
-        } else {
-            self.scan_url_raw_value()
-                .map_or(UrlBodyStartScan::Other, UrlBodyStartScan::RawValue)
-        }
     }
 }
 

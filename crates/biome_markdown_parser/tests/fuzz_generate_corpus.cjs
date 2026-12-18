@@ -217,6 +217,241 @@ function genBlockquoteWithContinuation() {
   return result;
 }
 
+// #region Tab-indentation combinators — class of issues surfaced by PR 10333
+
+function genTabIndentedSiblings() {
+  // Sibling list items where children use tab indent instead of spaces.
+  // Tabs expand to next multiple of 4 → 1 tab after "- " is 2 spaces of content.
+  const marker = pick(["-", "*", "+"]);
+  return marker + " parent\n\tchild one\n\tchild two\n";
+}
+
+function genTabNestedList() {
+  const outer = pick(["-", "*", "+"]);
+  const inner = pick(["-", "*", "+"]);
+  return outer + " outer\n\t" + inner + " nested\n\t" + inner + " sibling\n";
+}
+
+function genMixedTabSpaceIndent() {
+  // Sibling indented partly by tabs, partly by spaces.
+  const marker = pick(["-", "*", "+"]);
+  const variants = [
+    marker + " item\n  \tcontinuation\n",
+    marker + " item\n\t  continuation\n",
+    marker + " item\n   \tcontinuation\n",
+    marker + " item\n\tcontinuation one\n  continuation two\n",
+  ];
+  return pick(variants);
+}
+
+function genTabInBlockquote() {
+  return pick([
+    "> first\n>\tindented\n",
+    ">\tcontent\n>\tmore\n",
+    "> outer\n> \t- nested\n",
+  ]);
+}
+
+function genTabFencedCodeInList() {
+  const fence = "```";
+  return "- item\n\n\t" + fence + "\n\tcode body\n\t" + fence + "\n";
+}
+
+function genOrderedTabSiblings() {
+  return pick([
+    "1.\tfirst\n\tcontinuation\n2.\tsecond\n",
+    "10. item\n    \tnested text\n",
+    "1) one\n\tlazy\n",
+  ]);
+}
+
+function genTabIndentedCode() {
+  // A tab alone is enough for an indented code block (4 columns).
+  return pick([
+    "\tcode line\n",
+    "\tcode\n\tmore code\n",
+    "paragraph\n\tnot code, just continuation\n",
+  ]);
+}
+
+function genTabAfterListMarker() {
+  // Marker followed by tab rather than space — CommonMark spec.
+  const marker = pick(["-", "*", "+"]);
+  return pick([
+    marker + "\titem\n" + marker + "\tsibling\n",
+    "1.\titem\n2.\tsibling\n",
+  ]);
+}
+
+function genDeepTabNesting() {
+  return "- a\n\t- b\n\t\t- c\n\t\t\t- d\n";
+}
+
+function genTabBlankContinuation() {
+  // Tab-only "blank" lines inside list items.
+  const marker = pick(["-", "*", "+"]);
+  return marker + " first\n\t\n\tsecond paragraph\n";
+}
+
+function genLooseTabSublist() {
+  // Loose parent item, a blank line, then a tab-indented sublist whose
+  // marker sits past the parent's content column via a mixed space+tab
+  // indent. Class surfaced by issue #10558: every other tab generator is
+  // *tight* (no blank line) and every blank-separated generator uses
+  // *pure spaces*, so the loose×mixed-tab crossproduct was never produced.
+  // The tab expands to column 4 → ≥ the parent content column 2 (so it
+  // attaches to the item) while the remaining indent is < 4 (so it is a
+  // nested bullet list, not an indented code block).
+  const outer = pick(["-", "*", "+"]);
+  const inner = pick(["-", "*", "+"]);
+  // Mixed space+tab indents that all expand to column 4.
+  const indent = pick([" \t", "  \t", "   \t", "\t"]);
+  return (
+    `${outer} Text\n` +
+    `\n` +
+    `${indent}${inner} foo\n` +
+    `${indent}${inner} lreum\n` +
+    `${indent}${inner} bar\n`
+  );
+}
+
+// #endregion
+
+// #region Content-column-aware nested list combinators — class of
+// issues surfaced by PR 10347 (sublist marker at exactly the outer
+// item's content column, pure spaces, no blank-line separator).
+
+function contentColumnFor(markerText, trailing) {
+  return markerText.length + trailing.length;
+}
+
+function genOrderedSublistAtContentColumn() {
+  const ordered = pick(["1.", "1)", "2.", "10.", "99."]);
+  const postSpace = pick([" ", "  "]);
+  const contentCol = contentColumnFor(ordered, postSpace);
+  const innerIndent = " ".repeat(contentCol);
+  const innerMarker = pick(["-", "*", "+", "1.", "2)"]);
+  const blankBefore = maybe(0.3) ? "\n" : "";
+  return `${ordered}${postSpace}outer\n${blankBefore}${innerIndent}${innerMarker} nested\n`;
+}
+
+function genNestedSublistBoundary() {
+  const outerMarker = pick(["-", "*", "+", "1.", "10."]);
+  const postSpace = " ";
+  const contentCol = contentColumnFor(outerMarker, postSpace);
+  const offset = pick([-1, 0, 1]);
+  const indentWidth = Math.max(0, contentCol + offset);
+  const innerIndent = " ".repeat(indentWidth);
+  const innerMarker = pick(["-", "*", "+", "1.", "2)"]);
+  return `${outerMarker}${postSpace}outer\n${innerIndent}${innerMarker} nested\n`;
+}
+
+function genQuotedSublistAtContentColumn() {
+  const ordered = pick(["1.", "2.", "10."]);
+  const postSpace = pick([" ", "  "]);
+  const contentCol = contentColumnFor(ordered, postSpace);
+  const innerIndent = " ".repeat(contentCol);
+  // Mix bullet and ordered (both 1. and non-1) inners so the whitespace-
+  // tolerant ordered-marker logic in syntax::list and syntax::mod is
+  // exercised inside a blockquote prefix.
+  const innerMarker = pick(["-", "*", "+", "1.", "1)", "2.", "2)", "10."]);
+  return `> ${ordered}${postSpace}quoted\n> ${innerIndent}${innerMarker} sub\n`;
+}
+
+// #endregion
+
+// #region Quote-in-list combinators — block quotes inside list items whose
+// content column is 4 or more. Each `>` continuation marker follows the
+// item's content indent, so the indent before `>` exceeds the 0-3 columns a
+// top-level quote allows. Continuation lines vary between a matching prefix,
+// a lazy line, a nested quote, and an under-indented `>` that starts a new
+// block.
+
+function genQuoteInList() {
+  const marker = pick(["-", "1.", "10.", "100."]);
+  const space = " ".repeat(randInt(1, 4));
+  const contentCol = marker.length + space.length;
+  const pad = (n) => " ".repeat(n);
+  let result = `${marker}${space}item\n`;
+  let quoteCol = contentCol;
+  if (maybe(0.5)) {
+    const child = pick(["-", "1."]);
+    const childIndent = contentCol + randInt(0, 1);
+    result += `${pad(childIndent)}${child} child\n`;
+    quoteCol = childIndent + child.length + 1;
+  }
+  result += `${pad(quoteCol + randInt(0, 1))}> q\n`;
+  const lines = randInt(1, 3);
+  for (let i = 0; i < lines; i++) {
+    result += pick([
+      `${pad(quoteCol)}> r\n`,
+      `${pad(quoteCol + randInt(1, 3))}> r\n`,
+      `${pad(quoteCol)}lazy\n`,
+      `${pad(quoteCol)}> > nested\n`,
+      `${pad(quoteCol)}>\n`,
+      `${pad(quoteCol)}> - item in quote\n`,
+      `${pad(randInt(0, Math.max(0, quoteCol - 1)))}> under-indented\n`,
+    ]);
+  }
+  if (maybe(0.2)) {
+    result = result
+      .split("\n")
+      .map((line) => (line ? `> ${line}` : line))
+      .join("\n");
+  }
+  return result;
+}
+
+// #endregion
+
+// #region Offset nested list combinators — class of issues surfaced by
+// issue #12541: three-level lists whose nested markers sit up to three
+// columns past the parent's content column, followed by a marker anywhere
+// between the outermost content column and the innermost one. Absolute
+// marker columns reach 4+ even though each marker is within three columns
+// of its parent, and the returning marker must close exactly the items it
+// no longer reaches. Wide post-marker spacing opens columns where a marker
+// is lazy continuation text instead of a new item.
+
+function genOffsetNestedList() {
+  const outer = pick(["-", "*", "1.", "10.", "100."]);
+  const outerSpace = " ".repeat(randInt(1, 4));
+  const outerCol = outer.length + outerSpace.length;
+  const child = pick(["-", "+", "1.", "2)"]);
+  const childSpace = " ".repeat(randInt(1, 4));
+  const childIndent = outerCol + randInt(0, 3);
+  const childCol = childIndent + child.length + childSpace.length;
+  const grandchildIndent = childCol + randInt(0, 3);
+  const back = randInt(outerCol, childCol + 3);
+  const backMarker = maybe(0.7) ? child : pick(["-", "*", "1.", "3."]);
+  const pad = (n) => " ".repeat(n);
+  let result =
+    `${outer}${outerSpace}Step\n` +
+    `${pad(childIndent)}${child}${childSpace}a\n` +
+    `${pad(grandchildIndent)}- x\n` +
+    `${pad(grandchildIndent)}- y\n` +
+    `${pad(back)}${backMarker} b\n`;
+  if (maybe(0.3)) {
+    result += `${pad(randInt(0, outerCol + 3))}${pick(["-", "1."])} c\n`;
+  }
+  if (maybe(0.2)) {
+    // Replace a leading run of four spaces with a tab on one line.
+    const lines = result.split("\n");
+    const i = randInt(1, lines.length - 2);
+    lines[i] = lines[i].replace(/^ {4}/, "\t");
+    result = lines.join("\n");
+  }
+  if (maybe(0.2)) {
+    result = result
+      .split("\n")
+      .map((line) => (line ? `> ${line}` : line))
+      .join("\n");
+  }
+  return result;
+}
+
+// #endregion
+
 // #endregion
 
 // #region Document generator
@@ -242,6 +477,28 @@ const blockGenerators = [
   { fn: genLinkDefWithTrailing, weight: 2 },
   { fn: genListWithBlankLines, weight: 2 },
   { fn: genBlockquoteWithContinuation, weight: 2 },
+  // Tab-indentation combinators — class of issues surfaced by PR 10333.
+  { fn: genTabIndentedSiblings, weight: 4 },
+  { fn: genTabNestedList, weight: 4 },
+  { fn: genMixedTabSpaceIndent, weight: 4 },
+  { fn: genTabInBlockquote, weight: 3 },
+  { fn: genTabFencedCodeInList, weight: 3 },
+  { fn: genOrderedTabSiblings, weight: 3 },
+  { fn: genTabIndentedCode, weight: 2 },
+  { fn: genTabAfterListMarker, weight: 3 },
+  { fn: genDeepTabNesting, weight: 2 },
+  { fn: genTabBlankContinuation, weight: 3 },
+  { fn: genLooseTabSublist, weight: 4 },
+  // Content-column-aware nested list combinators — class surfaced by
+  // PR 10347 (sublist marker at exactly the outer item's content
+  // column, pure spaces, no blank-line separator).
+  { fn: genOrderedSublistAtContentColumn, weight: 4 },
+  { fn: genNestedSublistBoundary, weight: 4 },
+  { fn: genQuotedSublistAtContentColumn, weight: 3 },
+  // Quote-in-list combinators — block quotes inside deep list content.
+  { fn: genQuoteInList, weight: 4 },
+  // Offset nested list combinators — class surfaced by issue #12541.
+  { fn: genOffsetNestedList, weight: 4 },
 ];
 
 const totalWeight = blockGenerators.reduce((sum, g) => sum + g.weight, 0);

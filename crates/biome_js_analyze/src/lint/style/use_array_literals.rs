@@ -76,7 +76,8 @@ impl Rule for UseArrayLiterals {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
         let callee = node.callee().ok()?.omit_parentheses();
-        let (reference, name) = global_identifier(&callee)?;
+        let (reference, name) =
+            global_identifier(&callee.as_any_global_identifier_expression()?)?;
         if name.text() != "Array" || ctx.model().binding(&reference).is_some() {
             return None;
         }
@@ -130,6 +131,20 @@ impl Rule for UseArrayLiterals {
         {
             // Ignore useless expression statements.
             // This avoids issues with missing semicolons.
+            return None;
+        }
+        if node.arguments().is_some_and(|args| {
+            let (spread_count, other_count) =
+                args.args()
+                    .iter()
+                    .fold((0, 0), |(spread_count, other_count), arg| match arg {
+                        Ok(AnyJsCallArgument::JsSpread(_)) => (spread_count + 1, other_count),
+                        _ => (spread_count, other_count + 1),
+                    });
+            // `Array(...xs)` and `Array(x, ...xs)` may receive a single numeric argument at runtime,
+            // in which case they create an array of that length instead of an array containing it.
+            spread_count > 0 && other_count < 2
+        }) {
             return None;
         }
         let mut mutation = ctx.root().begin();

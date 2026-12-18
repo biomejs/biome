@@ -44,11 +44,12 @@ fn close_modified_file_from_client_before_watcher() {
             document_file_source: None,
             persist_node_cache: true,
             inline_config: None,
+            editor_features: None,
         })
         .expect("can open from client");
 
     ScannerWatcherBridge::new((&workspace.scanner, &workspace))
-        .index_file(project_key, file_path.clone())
+        .index_file(project_key, BiomePath::new(&file_path))
         .expect("can also index file");
 
     workspace
@@ -58,6 +59,7 @@ fn close_modified_file_from_client_before_watcher() {
             content: FILE_CONTENT_MODIFIED.to_string(),
             version: 2,
             inline_config: None,
+            editor_features: None,
         })
         .expect("can change file");
 
@@ -103,7 +105,7 @@ fn close_modified_file_from_client_before_watcher() {
     );
     // call the instruction handler manually for the sake of the test:
     ScannerWatcherBridge::new((&workspace.scanner, &workspace))
-        .index_file(project_key, file_path.clone())
+        .index_file(project_key, BiomePath::new(&file_path))
         .expect("path to be updated by us");
 
     let module_graph = workspace

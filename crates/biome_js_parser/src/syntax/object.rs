@@ -29,15 +29,6 @@ use biome_parser::parse_lists::ParseSeparatedList;
 
 use super::metavariable::parse_metavariable;
 
-// test js object_expr
-// let a = {};
-// let b = {foo,}
-//
-// test_err js object_expr_err
-// let a = {, foo}
-// let b = { foo bar }
-// let b = { foo
-
 struct ObjectMembersList;
 
 impl ParseSeparatedList for ObjectMembersList {
@@ -94,64 +85,16 @@ fn parse_object_member(p: &mut JsParser) -> ParsedSyntax {
         // A metavariable followed by `:` continues to be parsed as a property key.
         t if t.is_metavariable() && !p.nth_at(1, T![:]) => parse_metavariable(p),
 
-        // test js getter_object_member
-        // let a = {
-        //   get foo() {
-        //     return foo;
-        //   },
-        //   get "bar"() {
-        //     return "bar";
-        //   },
-        //   get ["a" + "b"]() {
-        //     return "a" + "b"
-        //   },
-        //   get 5() {
-        //     return 5;
-        //   },
-        //   get() {
-        //    return "This is a method and not a getter";
-        //   }
-        // }
         T![get] if !p.has_nth_preceding_line_break(1) && is_nth_at_type_member_name(p, 1) => {
             parse_getter_object_member(p)
         }
 
-        // test js setter_object_member
-        // let a = {
-        //  set foo(value) {
-        //  },
-        //  set a(value,) {
-        //  },
-        //  set "bar"(value) {
-        //  },
-        //  set ["a" + "b"](value) {
-        //  },
-        //  set 5(value) {
-        //  },
-        //  set() {
-        //   return "This is a method and not a setter";
-        //  }
-        // }
-
-        // test_err js object_expr_setter
-        // let b = {
-        //  set foo() {
-        //     return 5;
-        //  }
-        // }
         T![set] if !p.has_nth_preceding_line_break(1) && is_nth_at_type_member_name(p, 1) => {
             parse_setter_object_member(p)
         }
 
-        // test js object_expr_async_method
-        // let a = {
-        //   async foo() {},
-        //   async *foo() {}
-        // }
         T![async] if is_parser_at_async_method_member(p) => parse_method_object_member(p),
 
-        // test js object_expr_spread_prop
-        // let a = {...foo}
         T![...] => {
             let m = p.start();
             p.bump_any();
@@ -160,11 +103,7 @@ fn parse_object_member(p: &mut JsParser) -> ParsedSyntax {
             Present(m.complete(p, JS_SPREAD))
         }
 
-        T![*] => {
-            // test js object_expr_generator_method
-            // let b = { *foo() {} }
-            parse_method_object_member(p)
-        }
+        T![*] => parse_method_object_member(p),
 
         _ => {
             let m = p.start();
@@ -172,8 +111,6 @@ fn parse_object_member(p: &mut JsParser) -> ParsedSyntax {
             if is_nth_at_reference_identifier(p, 0)
                 && !token_set![T!['('], T![<], T![:]].contains(p.nth(1))
             {
-                // test js object_expr_ident_prop
-                // ({foo})
                 parse_reference_identifier(p).unwrap();
 
                 // There are multiple places where it's first needed to parse an expression to determine if
@@ -181,11 +118,6 @@ fn parse_object_member(p: &mut JsParser) -> ParsedSyntax {
                 // assignment expression. Thus, it's needed that the parser silently parses over a "{ arrow = test }"
                 // property
                 if p.at(T![=]) {
-                    // test js assignment_shorthand_prop_with_initializer
-                    // for ({ arrow = () => {} } of [{}]) {}
-                    //
-                    // test_err js object_shorthand_with_initializer
-                    // ({ arrow = () => {} })
                     p.error(p.err_builder("Did you mean to use a `:`? An `=` can only follow a property name when the containing object literal is part of a destructuring pattern.",
 						p.cur_range()));
                     p.bump(T![=]);
@@ -200,42 +132,17 @@ fn parse_object_member(p: &mut JsParser) -> ParsedSyntax {
             let member_name = parse_object_member_name(p)
                 .or_add_diagnostic(p, js_parse_error::expected_object_member);
 
-            // test js object_expr_method
-            // let b = {
-            //   foo() {},
-            //   "bar"(a, b, c) {},
-            //   ["foo" + "bar"](a) {},
-            //   5(...rest) {}
-            // }
-
-            // test_err js object_expr_method
-            // let b = { foo) }
             if p.at(T!['(']) || p.at(T![<]) {
                 parse_method_object_member_body(p, SignatureFlags::empty());
                 Present(m.complete(p, JS_METHOD_OBJECT_MEMBER))
             } else if member_name.is_some() {
-                // test js object_prop_name
-                // let a = {"foo": foo, [6 + 6]: foo, bar: foo, 7: foo}
-
-                // test js object_expr_ident_literal_prop
-                // let b = { a: true }
-
                 // If the member name was a literal OR we're at a colon
                 p.expect(T![:]);
 
-                // test js object_prop_in_rhs
-                // for ({ a: "x" in {} };;) {}
                 parse_assignment_expression_or_higher(p, ExpressionContext::default())
                     .or_add_diagnostic(p, js_parse_error::expected_expression_assignment);
                 Present(m.complete(p, JS_PROPERTY_OBJECT_MEMBER))
             } else {
-                // test_err js object_expr_error_prop_name
-                // let a = { /: 6, /: /foo/ }
-                // let b = {{}}
-
-                // test_err js object_expr_non_ident_literal_prop
-                // let d = {5}
-
                 #[expect(deprecated)]
                 SingleTokenParseRecovery::new(token_set![T![:], T![,]], JS_BOGUS).recover(p);
 
@@ -268,9 +175,6 @@ fn parse_getter_object_member(p: &mut JsParser) -> ParsedSyntax {
 
     parse_object_member_name(p).or_add_diagnostic(p, js_parse_error::expected_object_member_name);
 
-    // test_err ts ts_object_getter_type_parameters
-    // ({ get a<A>(): A {} });
-    // ({ get a<>(): A {} });
     if let Present(type_parameters) = parse_ts_type_parameters(p, TypeContext::default()) {
         p.error(ts_accessor_type_parameters_error(p, &type_parameters))
     }
@@ -303,9 +207,6 @@ fn parse_setter_object_member(p: &mut JsParser) -> ParsedSyntax {
 
     parse_object_member_name(p).or_add_diagnostic(p, js_parse_error::expected_object_member_name);
 
-    // test_err ts ts_object_setter_type_parameters
-    // ({ set a<A>(value: A) {} });
-    // ({ set a<>(value: A) {} });
     if let Present(type_parameters) = parse_ts_type_parameters(p, TypeContext::default()) {
         p.error(ts_accessor_type_parameters_error(p, &type_parameters))
     }
@@ -313,15 +214,6 @@ fn parse_setter_object_member(p: &mut JsParser) -> ParsedSyntax {
     let has_l_paren = p.expect(T!['(']);
 
     p.with_state(EnterParameters(SignatureFlags::empty()), |p| {
-        // test_err ts ts_decorator_object { "parse_class_parameter_decorators": true }
-        // ({
-        //     method(@dec x, second, @dec third = 'default') {}
-        //     method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-        //     method(@dec() x, second, @dec() third = 'default') {}
-        //     set val(@dec x) {}
-        //     set val(@dec.fn() x) {}
-        //     set val(@dec() x) {}
-        // })
         let decorator_list = parse_decorators(p)
             .add_diagnostic_if_present(p, decorators_not_allowed)
             .map(|mut decorator_list| {
@@ -346,8 +238,6 @@ fn parse_setter_object_member(p: &mut JsParser) -> ParsedSyntax {
         p.expect(T![')']);
     });
 
-    // test_err ts ts_object_setter_return_type
-    // ({ set a(value: string): void {} });
     if let Present(return_type_annotation) =
         parse_ts_return_type_annotation(p, TypeContext::default())
     {
@@ -363,8 +253,6 @@ fn parse_setter_object_member(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, JS_SETTER_OBJECT_MEMBER))
 }
 
-// test js object_member_name
-// let a = {"foo": foo, [6 + 6]: foo, bar: foo, 7: foo}
 /// Parses a `JsAnyObjectMemberName` and returns its completion marker
 pub(crate) fn parse_object_member_name(p: &mut JsParser) -> ParsedSyntax {
     match p.cur() {
@@ -401,8 +289,6 @@ pub(crate) fn parse_computed_member_name(p: &mut JsParser) -> ParsedSyntax {
     let m = p.start();
     p.expect(T!['[']);
 
-    // test js computed_member_name_in
-    // for ({["x" in {}]: 3} ;;) {}
     parse_expression(p, ExpressionContext::default())
         .or_add_diagnostic(p, js_parse_error::expected_expression);
 
@@ -448,11 +334,6 @@ fn parse_method_object_member(p: &mut JsParser) -> ParsedSyntax {
     let m = p.start();
     let mut flags = SignatureFlags::empty();
 
-    // test js async_method
-    // class foo {
-    //  async foo() {}
-    //  async *foo() {}
-    // }
     if is_async {
         p.eat(T![async]);
         flags |= SignatureFlags::ASYNC;
@@ -468,19 +349,6 @@ fn parse_method_object_member(p: &mut JsParser) -> ParsedSyntax {
 
     Present(m.complete(p, JS_METHOD_OBJECT_MEMBER))
 }
-
-// test ts ts_method_object_member_body
-// ({
-//     x<A>(maybeA: any): maybeA is A { return true },
-//     y(a: string): string { return "string"; },
-//     async *id<R>(param: Promise<R>): AsyncIterableIterator<R> { yield await param },
-// })
-
-// test_err ts ts_method_object_member_body_error
-// ({
-//     x<>(maybeA: any): maybeA is A { return true },
-//     async *id<>(param: Promise<R>): AsyncIterableIterator<R> { yield await param },
-// })
 
 /// Parses the body of a method object member starting right after the member name.
 fn parse_method_object_member_body(p: &mut JsParser, flags: SignatureFlags) {

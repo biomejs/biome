@@ -112,6 +112,11 @@ impl Rule for NoCommonJs {
             )
             .note(markup! {
                 "ESM-style "<Emphasis>{es_name}</Emphasis>" statements are more easily statically analyzable and tree-shakable compared to CommonJs "<Emphasis>{common_js_name}</Emphasis>"."
+            })
+            .note(if *state {
+                markup! { "Replace it with an "<Emphasis>"export"</Emphasis>" declaration, such as "<Emphasis>"export default value"</Emphasis>" or "<Emphasis>"export const name = value"</Emphasis>"." }.to_owned()
+            } else {
+                markup! { "Replace it with an "<Emphasis>"import"</Emphasis>" declaration, such as "<Emphasis>"import name from \"module\""</Emphasis>"." }.to_owned()
             }),
         )
     }
@@ -123,7 +128,8 @@ declare_node_union! {
 
 fn is_require_call_expression(node: &JsCallExpression) -> Option<JsReferenceIdentifier> {
     let callee = node.callee().ok()?;
-    let (reference, name) = global_identifier(&callee.omit_parentheses())?;
+    let (reference, name) =
+        global_identifier(&callee.omit_parentheses().as_any_global_identifier_expression()?)?;
 
     if name.text() == "require" {
         return Some(reference);
@@ -134,7 +140,8 @@ fn is_require_call_expression(node: &JsCallExpression) -> Option<JsReferenceIden
 
 fn is_common_js_exports(node: &JsStaticMemberAssignment) -> Option<JsReferenceIdentifier> {
     let object = node.object().ok()?;
-    let (reference, name) = global_identifier(&object.omit_parentheses())?;
+    let (reference, name) =
+        global_identifier(&object.omit_parentheses().as_any_global_identifier_expression()?)?;
     let object_name = name.text();
 
     // exports.*

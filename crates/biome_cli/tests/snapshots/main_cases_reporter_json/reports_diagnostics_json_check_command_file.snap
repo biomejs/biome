@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome check --reporter=json-pretty --reporter-file=file.json main.ts index.ts
+```
+
 ## `file.json`
 
 ```json
@@ -110,12 +116,12 @@ expression: redactor(content)
 		},
 		{
 			"severity": "error",
-			"message": "The imports and exports are not sorted.",
+			"message": "Sort these imports.",
 			"category": "assist/source/organizeImports",
 			"location": {
 				"path": "index.ts",
 				"start": { "line": 1, "column": 1 },
-				"end": { "line": 1, "column": 21 }
+				"end": { "line": 2, "column": 33 }
 			},
 			"advices": []
 		},
@@ -210,12 +216,12 @@ expression: redactor(content)
 		},
 		{
 			"severity": "error",
-			"message": "The imports and exports are not sorted.",
+			"message": "Sort these imports.",
 			"category": "assist/source/organizeImports",
 			"location": {
 				"path": "main.ts",
 				"start": { "line": 1, "column": 1 },
-				"end": { "line": 1, "column": 21 }
+				"end": { "line": 2, "column": 33 }
 			},
 			"advices": []
 		},
@@ -356,5 +362,5 @@ check ━━━━━━━━━━━━━━━━━━━━━━━━�
 # Emitted Messages
 
 ```block
-The --json option is unstable/experimental and its output might change between patches/minor releases.
+The `json` and `json-pretty` reporters are experimental and may change in patch releases.
 ```

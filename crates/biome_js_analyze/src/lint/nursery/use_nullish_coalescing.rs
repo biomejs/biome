@@ -6,93 +6,84 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyJsAssignmentPattern, AnyJsExpression, JsAssignmentExpression, JsAssignmentOperator,
-    JsBinaryOperator, JsConditionalExpression, JsDoWhileStatement, JsForStatement,
-    JsIfStatement, JsLogicalExpression, JsLogicalOperator, JsParenthesizedExpression,
-    JsSyntaxKind, JsWhileStatement, OperatorPrecedence, T,
+    AnyJsAssignment, AnyJsAssignmentPattern, AnyJsExpression, AnyJsStatement, JsAssignmentExpression,
+    JsAssignmentOperator,
+    JsBinaryOperator,
+    JsCallArgumentList, JsCallArguments, JsCallExpression, JsConditionalExpression,
+    JsDoWhileStatement, JsForStatement, JsIfStatement, JsLogicalExpression, JsLogicalOperator,
+    JsParenthesizedExpression, JsSyntaxKind, JsUnaryOperator, JsWhileStatement, OperatorPrecedence,
+    T, static_value::StaticValue,
 };
-use biome_js_type_info::{ConditionalType, TypeData};
+use biome_js_type_info::{IgnoredPrimitiveTypes, InferredType};
 use biome_rowan::{
-    AstNode, BatchMutationExt, TextRange, declare_node_union, trim_leading_trivia_pieces,
+    AstNode, AstNodeList, BatchMutationExt, TextRange, declare_node_union,
+    trim_leading_trivia_pieces,
 };
 use biome_rule_options::use_nullish_coalescing::UseNullishCoalescingOptions;
 
 declare_lint_rule! {
     /// Enforce using the nullish coalescing operator (`??`) instead of logical or (`||`).
     ///
-    /// The `??` operator only checks for `null` and `undefined`, while `||` checks
-    /// for any falsy value including `0`, `''`, and `false`. This can prevent bugs
-    /// where legitimate falsy values are incorrectly treated as missing.
-    ///
-    /// For `||` expressions, this rule triggers when the left operand is possibly
-    /// nullish (contains `null` or `undefined` in its type). A safe fix is only
-    /// offered when type analysis confirms the left operand can only be truthy or
-    /// nullish (not other falsy values like `0` or `''`).
-    ///
-    /// For `||=` assignment expressions, the same logic applies: `a ||= b` is
-    /// flagged when `a` is possibly nullish and can be rewritten as `a ??= b`.
-    ///
-    /// For ternary expressions, this rule detects patterns like `x !== null ? x : y`
-    /// and suggests rewriting them as `x ?? y`. This applies to strict and loose
-    /// equality checks against `null` or `undefined`, including compound checks.
-    ///
-    /// By default, `||` expressions in conditional test positions (if/while/for/ternary)
-    /// are ignored, as the falsy-checking behavior is often intentional there. This can
-    /// be disabled with the `ignoreConditionalTests` option.
+    /// `??` only checks for `null` and `undefined`, while `||` checks for any falsy value
+    /// including `0`, `''`, and `false`. The rule reports `||` and `||=` when type analysis
+    /// shows the left operand is possibly nullish, and ternary expressions that compare a
+    /// value with `null` or `undefined` to pick a fallback. A strict comparison with only
+    /// one of `null` and `undefined` is reported only when the value cannot hold the other
+    /// one.
     ///
     /// ## Examples
     ///
     /// ### Invalid
     ///
-    /// ```ts
+    /// ```ts,expect_diagnostic,file=invalid-or.ts
     /// declare const maybeString: string | null;
-    /// const value = maybeString || 'default'; // should use ??
+    /// const value = maybeString || 'default';
     /// ```
     ///
-    /// ```ts
+    /// ```ts,expect_diagnostic,file=invalid-or-undefined.ts
     /// declare const maybeNumber: number | undefined;
-    /// const value = maybeNumber || 0; // should use ??
+    /// const value = maybeNumber || 0;
     /// ```
     ///
-    /// ```ts
+    /// ```ts,expect_diagnostic,file=invalid-or-assign.ts
     /// declare let x: string | null;
-    /// x ||= 'default'; // should use ??=
+    /// x ||= 'default';
     /// ```
     ///
-    /// ```ts,expect_diagnostic
+    /// ```ts,expect_diagnostic,file=invalid-ternary-not-null.ts
     /// declare const x: string | null;
-    /// const value = x !== null ? x : 'default'; // should use ??
+    /// const value = x !== null ? x : 'default';
     /// ```
     ///
-    /// ```ts,expect_diagnostic
+    /// ```ts,expect_diagnostic,file=invalid-ternary-loose-null.ts
     /// declare const x: string | null;
-    /// const value = x == null ? 'default' : x; // should use ??
+    /// const value = x == null ? 'default' : x;
+    /// ```
+    ///
+    /// An `if` statement that only assigns to a nullish variable is also reported,
+    /// since it can be rewritten as `??=`.
+    ///
+    /// ```ts,expect_diagnostic,file=invalid-if-assignment.ts
+    /// declare let a: { x: string } | null;
+    /// declare function makeA(): { x: string };
+    /// if (!a) {
+    ///     a = makeA();
+    /// }
     /// ```
     ///
     /// ### Valid
     ///
-    /// ```ts
-    /// // Already using ??
+    /// ```ts,file=valid-nullish-coalescing.ts
     /// declare const maybeString: string | null;
     /// const value = maybeString ?? 'default';
     /// ```
     ///
-    /// ```ts
-    /// // Type is not nullish - no null or undefined in union
+    /// ```ts,file=valid-non-nullish.ts
     /// declare const definiteString: string;
     /// const value = definiteString || 'fallback';
     /// ```
     ///
-    /// ```ts
-    /// // In conditional test position (ignored by default)
-    /// declare const cond: string | null;
-    /// if (cond || 'fallback') {
-    ///   console.log('in if');
-    /// }
-    /// ```
-    ///
-    /// ```ts
-    /// // Already using ??=
+    /// ```ts,file=valid-nullish-assign.ts
     /// declare let y: string | null;
     /// y ??= 'default';
     /// ```
@@ -101,13 +92,9 @@ declare_lint_rule! {
     ///
     /// ### ignoreConditionalTests
     ///
-    /// Ignore `||` expressions inside conditional test positions
-    /// (if/while/for/do-while/ternary conditions), where falsy-checking
-    /// behavior may be intentional.
-    ///
-    /// **Default:** `true`
-    ///
-    /// Setting this to `false` will report `||` in conditional tests:
+    /// By default, Biome ignores `||` expressions inside the test of an `if`, `while`,
+    /// `for`, or `do-while` statement or of a ternary expression. Set this to `false` to
+    /// report them. Default: `true`.
     ///
     /// ```json,options
     /// {
@@ -117,19 +104,27 @@ declare_lint_rule! {
     /// }
     /// ```
     ///
-    /// ```ts,use_options
+    /// #### Invalid
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-conditional-tests.ts
     /// declare const cond: string | null;
     /// if (cond || 'fallback') {}
     /// ```
     ///
+    /// #### Valid
+    ///
+    /// With the default value, `||` in a conditional test is not reported.
+    ///
+    /// ```ts,file=valid-conditional-tests.ts
+    /// declare const cond: string | null;
+    /// while (cond || 'fallback') {}
+    /// ```
+    ///
     /// ### ignoreTernaryTests
     ///
-    /// Ignore ternary expressions that check for `null` or `undefined`
-    /// and could be replaced with `??`.
-    ///
-    /// **Default:** `false`
-    ///
-    /// Setting this to `true` will suppress ternary diagnostics:
+    /// By default, Biome reports ternary expressions that compare a value with `null` or
+    /// `undefined` and can be replaced with `??`. Set this to `true` to ignore them.
+    /// Default: `false`.
     ///
     /// ```json,options
     /// {
@@ -139,9 +134,169 @@ declare_lint_rule! {
     /// }
     /// ```
     ///
-    /// ```ts,use_options
+    /// #### Invalid
+    ///
+    /// `||` is still reported when ternary expressions are ignored.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-ternary-tests.ts
+    /// declare const maybeString: string | null;
+    /// const value = maybeString || 'default';
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// ```ts,use_options,file=valid-ternary-tests.ts
     /// declare const x: string | null;
-    /// const value = x !== null ? x : 'default'; // no diagnostic
+    /// const value = x !== null ? x : 'default';
+    /// ```
+    ///
+    /// ### ignoreMixedLogicalExpressions
+    ///
+    /// By default, Biome reports `||` and `||=` even when they are combined with `&&`, as in
+    /// `(a || b) && c` or `a || (b && c)`. Set this to `true` to ignore `||` and `||=` whose
+    /// connected logical tree also contains a `&&`. Default: `false`.
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "ignoreMixedLogicalExpressions": true
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// #### Invalid
+    ///
+    /// `||` and `||=` are still reported when the surrounding logical tree does not contain `&&`.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-mixed-or.ts
+    /// declare const maybeString: string | null;
+    /// const value = maybeString || 'default';
+    /// ```
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-mixed-or-assign.ts
+    /// declare let assigned: string | null;
+    /// assigned ||= 'default';
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// `||` and `||=` mixed with `&&` in the same logical tree are not reported.
+    ///
+    /// ```ts,use_options,file=valid-mixed-or.ts
+    /// declare const a: string | null;
+    /// declare const b: string;
+    /// const r = (a || 'default') && b;
+    /// ```
+    ///
+    /// ```ts,use_options,file=valid-mixed-or-assign.ts
+    /// declare const b: string;
+    /// declare let assigned: string | null;
+    /// assigned ||= b && 'fallback';
+    /// ```
+    ///
+    /// ### ignoreBooleanCoercion
+    ///
+    /// By default, Biome reports `||` and `||=` even when they are the argument of a call to
+    /// the global `Boolean()` function. Set this to `true` to ignore them there, where
+    /// coalescing on falsy values is intentional. Default: `false`.
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "ignoreBooleanCoercion": true
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// #### Invalid
+    ///
+    /// `||` and `||=` that are not the argument of a `Boolean()` call are still reported.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-boolean-coercion.ts
+    /// declare const maybeString: string | null;
+    /// const value = maybeString || 'default';
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// `||` and `||=` that are the argument of a `Boolean()` call are not reported. The
+    /// argument may be parenthesized or combined with other `||` and `&&` operators.
+    ///
+    /// ```ts,use_options,file=valid-boolean-coercion.ts
+    /// declare const a: string | null;
+    /// declare const b: string;
+    /// const r = Boolean(a || b);
+    /// ```
+    ///
+    /// ### ignorePrimitives
+    ///
+    /// By default, Biome reports `||`, `||=`, ternary expressions, and `if` statements
+    /// whatever primitive types their operand includes. Set this to `true` to ignore them
+    /// when the operand is a nullable union whose non-nullish variants are all `string`,
+    /// `number`, `boolean`, or `bigint`, or to an object with any of the keys `string`,
+    /// `number`, `boolean`, and `bigint` set to `true` to ignore only unions made of those
+    /// kinds. Other types, such as a `symbol | null` union or a non-union `string`, are
+    /// still reported. Default: none.
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "ignorePrimitives": { "string": true }
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// #### Invalid
+    ///
+    /// Primitive kinds that are not opted out of are still reported.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-primitives.ts
+    /// declare const count: number | null;
+    /// const value = count || 0;
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// A `string` operand is not reported when `string` is ignored.
+    ///
+    /// ```ts,use_options,file=valid-primitives.ts
+    /// declare const name: string | null;
+    /// const value = name || 'default';
+    /// ```
+    ///
+    /// ### ignoreIfStatements
+    ///
+    /// By default, Biome reports an `if` statement that only assigns to a nullish variable,
+    /// since it can be rewritten as `??=`. Set this to `true` to ignore those statements.
+    /// Default: `false`.
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "ignoreIfStatements": true
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// #### Invalid
+    ///
+    /// `||` and `||=` are still reported when only `if` statements are ignored.
+    ///
+    /// ```ts,expect_diagnostic,use_options,file=invalid-if-statements.ts
+    /// declare const maybeString: string | null;
+    /// const value = maybeString || 'default';
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// An `if` statement performing a nullish assignment is not reported.
+    ///
+    /// ```ts,use_options,file=valid-if-statements.ts
+    /// declare let a: { x: string } | null;
+    /// declare function makeA(): { x: string };
+    /// if (!a) {
+    ///     a = makeA();
+    /// }
     /// ```
     ///
     pub UseNullishCoalescing {
@@ -158,7 +313,32 @@ declare_lint_rule! {
 }
 
 declare_node_union! {
-    pub UseNullishCoalescingQuery = JsLogicalExpression | JsAssignmentExpression | JsConditionalExpression
+    pub UseNullishCoalescingQuery = JsLogicalExpression | JsAssignmentExpression | JsConditionalExpression | JsIfStatement
+}
+
+declare_node_union! {
+    pub AnyJsLogicalOrLikeExpression = JsLogicalExpression | JsAssignmentExpression
+}
+
+impl AnyJsLogicalOrLikeExpression {
+    fn is_logical_or_form(&self) -> bool {
+        match self {
+            Self::JsLogicalExpression(logical) => {
+                logical.operator().ok() == Some(JsLogicalOperator::LogicalOr)
+            }
+            Self::JsAssignmentExpression(assignment) => {
+                assignment.operator().ok() == Some(JsAssignmentOperator::LogicalOrAssign)
+            }
+        }
+    }
+
+    fn is_logical_and(&self) -> bool {
+        matches!(
+            self,
+            Self::JsLogicalExpression(logical)
+                if logical.operator().ok() == Some(JsLogicalOperator::LogicalAnd)
+        )
+    }
 }
 
 pub enum UseNullishCoalescingState {
@@ -172,9 +352,20 @@ pub enum UseNullishCoalescingState {
     },
     Ternary {
         test_range: TextRange,
-        checked_expr: AnyJsExpression,
-        fallback_expr: AnyJsExpression,
+        /// The branch taken when the tested value is present, which becomes the left
+        /// operand of `??`.
+        subject: AnyJsExpression,
+        /// The branch taken when the tested value is missing, which becomes the right
+        /// operand of `??`.
+        fallback: AnyJsExpression,
+        /// Whether the consequent is the branch taken when the tested value is present.
         is_positive: bool,
+        can_fix: bool,
+    },
+    IfStatement {
+        if_range: TextRange,
+        assignment_target: AnyJsAssignmentPattern,
+        assignment_value: AnyJsExpression,
         can_fix: bool,
     },
 }
@@ -196,6 +387,7 @@ impl Rule for UseNullishCoalescing {
             UseNullishCoalescingQuery::JsConditionalExpression(ternary) => {
                 run_ternary(ctx, ternary)
             }
+            UseNullishCoalescingQuery::JsIfStatement(if_stmt) => run_if_statement(ctx, if_stmt),
         }
     }
 
@@ -232,7 +424,22 @@ impl Rule for UseNullishCoalescing {
                     markup! {
                         "Prefer "<Emphasis>"??"</Emphasis>" over a ternary expression checking for nullish."
                     },
-                ),
+                )
+                .note(markup! {
+                    "A ternary expression that checks for "<Emphasis>"null"</Emphasis>" or "<Emphasis>"undefined"</Emphasis>" does what "<Emphasis>"??"</Emphasis>" does, but "<Emphasis>"??"</Emphasis>" is shorter and easier to read."
+                }),
+            ),
+            UseNullishCoalescingState::IfStatement { if_range, .. } => Some(
+                RuleDiagnostic::new(
+                    rule_category!(),
+                    *if_range,
+                    markup! {
+                        "Use "<Emphasis>"??="</Emphasis>" instead of an "<Emphasis>"if"</Emphasis>" statement for nullish assignment."
+                    },
+                )
+                .note(markup! {
+                    "This "<Emphasis>"if"</Emphasis>" statement only assigns when the variable is nullish, which "<Emphasis>"??="</Emphasis>" expresses directly."
+                }),
             ),
         }
     }
@@ -243,12 +450,9 @@ impl Rule for UseNullishCoalescing {
 
         let message = match (state, query) {
             (
-                UseNullishCoalescingState::LogicalOr { can_fix, .. },
+                UseNullishCoalescingState::LogicalOr { can_fix: true, .. },
                 UseNullishCoalescingQuery::JsLogicalExpression(logical),
             ) => {
-                if !can_fix {
-                    return None;
-                }
                 let old_token = logical.operator_token().ok()?;
 
                 let new_token = make::token(T![??])
@@ -256,15 +460,12 @@ impl Rule for UseNullishCoalescing {
                     .with_trailing_trivia_pieces(old_token.trailing_trivia().pieces());
 
                 mutation.replace_token(old_token, new_token);
-                markup! { "Use "<Emphasis>"??"</Emphasis>" instead." }.to_owned()
+                markup! { "Replace "<Emphasis>"||"</Emphasis>" with "<Emphasis>"??"</Emphasis>"." }.to_owned()
             }
             (
-                UseNullishCoalescingState::LogicalOrAssignment { can_fix, .. },
+                UseNullishCoalescingState::LogicalOrAssignment { can_fix: true, .. },
                 UseNullishCoalescingQuery::JsAssignmentExpression(assignment),
             ) => {
-                if !can_fix {
-                    return None;
-                }
                 let old_token = assignment.operator_token().ok()?;
 
                 let new_token = make::token(T![??=])
@@ -272,25 +473,21 @@ impl Rule for UseNullishCoalescing {
                     .with_trailing_trivia_pieces(old_token.trailing_trivia().pieces());
 
                 mutation.replace_token(old_token, new_token);
-                markup! { "Use "<Emphasis>"??="</Emphasis>" instead." }.to_owned()
+                markup! { "Replace "<Emphasis>"||="</Emphasis>" with "<Emphasis>"??="</Emphasis>"." }.to_owned()
             }
             (
                 UseNullishCoalescingState::Ternary {
-                    checked_expr,
-                    fallback_expr,
+                    subject,
+                    fallback,
                     is_positive,
-                    can_fix,
+                    can_fix: true,
                     ..
                 },
                 UseNullishCoalescingQuery::JsConditionalExpression(ternary),
             ) => {
-                if !can_fix {
-                    return None;
-                }
-
                 // Strip trailing whitespace. Ternary layout trivia is not appropriate for `??`.
-                let checked_expr = checked_expr.clone().trim_trailing_trivia()?;
-                let fallback_expr = fallback_expr.clone().trim_trailing_trivia()?;
+                let subject = subject.clone().trim_trailing_trivia()?;
+                let fallback = fallback.clone().trim_trailing_trivia()?;
 
                 // Transfer trivia from the ? and : tokens to the branch expressions they precede.
                 let question = ternary.question_mark_token().ok()?;
@@ -300,25 +497,22 @@ impl Rule for UseNullishCoalescing {
                 let colon_trivia =
                     trim_leading_trivia_pieces(colon.trailing_trivia().pieces());
 
-                let (checked_expr, fallback_expr) = if *is_positive {
+                let (subject, fallback) = if *is_positive {
                     (
-                        checked_expr.prepend_trivia_pieces(question_trivia)?,
-                        fallback_expr.prepend_trivia_pieces(colon_trivia)?,
+                        subject.prepend_trivia_pieces(question_trivia)?,
+                        fallback.prepend_trivia_pieces(colon_trivia)?,
                     )
                 } else {
                     (
-                        checked_expr.prepend_trivia_pieces(colon_trivia)?,
-                        fallback_expr.prepend_trivia_pieces(question_trivia)?,
+                        subject.prepend_trivia_pieces(colon_trivia)?,
+                        fallback.prepend_trivia_pieces(question_trivia)?,
                     )
                 };
 
-                let checked = maybe_parenthesize_for_nullish(checked_expr);
-                let fallback = maybe_parenthesize_for_nullish(fallback_expr);
-
                 let new_expr = make::js_logical_expression(
-                    checked,
+                    maybe_parenthesize_for_nullish(subject),
                     make::token_decorated_with_space(T![??]),
-                    fallback,
+                    maybe_parenthesize_for_nullish(fallback),
                 );
 
                 // Transfer leading/trailing trivia from the original ternary
@@ -334,7 +528,40 @@ impl Rule for UseNullishCoalescing {
                     AnyJsExpression::from(ternary.clone()),
                     new_expr,
                 );
-                markup! { "Use "<Emphasis>"??"</Emphasis>" instead." }.to_owned()
+                markup! { "Replace the ternary with "<Emphasis>"??"</Emphasis>"." }.to_owned()
+            }
+            (
+                UseNullishCoalescingState::IfStatement {
+                    assignment_target,
+                    assignment_value,
+                    can_fix: true,
+                    ..
+                },
+                UseNullishCoalescingQuery::JsIfStatement(if_stmt),
+            ) => {
+                let target = assignment_target.clone().trim_trivia()?;
+                let value = assignment_value.clone().trim_trivia()?;
+
+                let new_assignment = make::js_assignment_expression(
+                    target,
+                    make::token_decorated_with_space(T![??=]),
+                    value,
+                );
+
+                let new_stmt = make::js_expression_statement(AnyJsExpression::from(new_assignment))
+                    .with_semicolon_token(make::token(T![;]))
+                    .build();
+
+                // Transfer leading/trailing trivia from the original if statement.
+                let new_stmt = AnyJsStatement::from(new_stmt)
+                    .prepend_trivia_pieces(if_stmt.syntax().first_leading_trivia()?.pieces())?
+                    .append_trivia_pieces(if_stmt.syntax().last_trailing_trivia()?.pieces())?;
+
+                mutation.replace_node_discard_trivia(
+                    AnyJsStatement::from(if_stmt.clone()),
+                    new_stmt,
+                );
+                markup! { "Replace the "<Emphasis>"if"</Emphasis>" statement with "<Emphasis>"??="</Emphasis>"." }.to_owned()
             }
             _ => return None,
         };
@@ -345,6 +572,173 @@ impl Rule for UseNullishCoalescing {
             message,
             mutation,
         ))
+    }
+}
+
+/// A ternary or `if` test that decides whether a value is missing.
+enum NullishTest {
+    /// `!x`, where `x` is a variable or a property.
+    Falsy(AnyJsExpression),
+    /// A comparison with `==`, `!=`, `===`, or `!==`, or two strict ones joined by `||` or `&&`.
+    Comparison {
+        /// The operator of the comparison, or of both comparisons of a compound.
+        operator: JsBinaryOperator,
+        first: (AnyJsExpression, AnyJsExpression),
+        second: Option<(AnyJsExpression, AnyJsExpression)>,
+    },
+}
+
+impl NullishTest {
+    /// Reads how `test` checks for a missing value, or returns `None` for any other test.
+    fn from_test(test: AnyJsExpression) -> Option<Self> {
+        match test {
+            AnyJsExpression::JsUnaryExpression(unary) => {
+                if unary.operator().ok()? != JsUnaryOperator::LogicalNot {
+                    return None;
+                }
+                let argument = unary.argument().ok()?;
+                is_variable_or_property(&argument).then_some(Self::Falsy(argument))
+            }
+            AnyJsExpression::JsBinaryExpression(binary) => {
+                let operator = binary.operator().ok()?;
+                if !matches!(
+                    operator,
+                    JsBinaryOperator::Equality
+                        | JsBinaryOperator::Inequality
+                        | JsBinaryOperator::StrictEquality
+                        | JsBinaryOperator::StrictInequality
+                ) {
+                    return None;
+                }
+                Some(Self::Comparison {
+                    operator,
+                    first: (binary.left().ok()?, binary.right().ok()?),
+                    second: None,
+                })
+            }
+            AnyJsExpression::JsLogicalExpression(logical) => {
+                let (
+                    AnyJsExpression::JsBinaryExpression(left),
+                    AnyJsExpression::JsBinaryExpression(right),
+                ) = (logical.left().ok()?, logical.right().ok()?)
+                else {
+                    return None;
+                };
+                let operator = compound_operator(
+                    logical.operator().ok()?,
+                    left.operator().ok()?,
+                    right.operator().ok()?,
+                )?;
+                Some(Self::Comparison {
+                    operator,
+                    first: (left.left().ok()?, left.right().ok()?),
+                    second: Some((right.left().ok()?, right.right().ok()?)),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the test is true when the value is missing, so the ternary's consequent
+    /// or the `if` body provides the fallback.
+    fn is_true_when_missing(&self) -> bool {
+        match self {
+            Self::Falsy(_) => true,
+            Self::Comparison { operator, .. } => matches!(
+                operator,
+                JsBinaryOperator::Equality | JsBinaryOperator::StrictEquality
+            ),
+        }
+    }
+
+    /// Returns the tested value that `is_subject` accepts and how the test checks it, or
+    /// `None` unless every comparison compares `null` or `undefined` with that value.
+    /// The operand of a second comparison must equal the one of the first.
+    fn into_subject(self, is_subject: impl Fn(&AnyJsExpression) -> bool) -> Option<NullishSubject> {
+        let (operator, first, second) = match self {
+            Self::Falsy(expression) => {
+                return is_subject(&expression).then_some(NullishSubject {
+                    expression,
+                    check: NullishCheck::Truthiness,
+                });
+            }
+            Self::Comparison {
+                operator,
+                first,
+                second,
+            } => (operator, first, second),
+        };
+
+        let (first_literal, expression) = nullish_comparison(first, is_subject)?;
+        let second_literal = match second {
+            Some(second) => {
+                let (literal, _) = nullish_comparison(second, |operand| {
+                    expressions_equivalent(operand, &expression)
+                })?;
+                Some(literal)
+            }
+            None => None,
+        };
+
+        if matches!(
+            operator,
+            JsBinaryOperator::Equality | JsBinaryOperator::Inequality
+        ) {
+            return Some(NullishSubject {
+                expression,
+                check: NullishCheck::Nullish,
+            });
+        }
+
+        let check = match (first_literal, second_literal) {
+            (NullishLiteral::Null, Some(NullishLiteral::Undefined))
+            | (NullishLiteral::Undefined, Some(NullishLiteral::Null)) => NullishCheck::Nullish,
+            (literal, _) => NullishCheck::Strict(literal),
+        };
+        Some(NullishSubject { expression, check })
+    }
+}
+
+/// The value that a [`NullishTest`] checks, and how it checks it.
+struct NullishSubject {
+    expression: AnyJsExpression,
+    check: NullishCheck,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum NullishCheck {
+    /// `!x`, which also treats `0`, `''`, and `false` as missing.
+    Truthiness,
+    /// Covers both `null` and `undefined`: a loose comparison with either, or strict
+    /// comparisons with both.
+    Nullish,
+    /// A strict comparison with only one of `null` and `undefined`.
+    Strict(NullishLiteral),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NullishLiteral {
+    Null,
+    Undefined,
+}
+
+impl NullishLiteral {
+    fn from_expression(expression: &AnyJsExpression) -> Option<Self> {
+        match expression.as_static_value()? {
+            StaticValue::Null(_) => Some(Self::Null),
+            StaticValue::Undefined(_) => Some(Self::Undefined),
+            _ => None,
+        }
+    }
+
+    /// Whether a strict comparison with this literal catches every nullish variant of
+    /// `ty`, or `None` when the type cannot be resolved.
+    fn covers_nullish_variants_of(self, ty: InferredType) -> Option<bool> {
+        let misses_a_variant = match self {
+            Self::Null => ty.has_undefined_variant()?,
+            Self::Undefined => ty.has_null_variant()?,
+        };
+        Some(!misses_a_variant)
     }
 }
 
@@ -362,15 +756,17 @@ fn run_logical_or(
         return None;
     }
 
-    let left = logical.left().ok()?;
-    let left_ty = ctx.type_of_expression(&left);
-
-    if !is_possibly_nullish(&left_ty) {
+    let node = AnyJsLogicalOrLikeExpression::from(logical.clone());
+    if options.ignore_mixed_logical_expressions() && is_in_mixed_logical_tree(&node) {
         return None;
     }
 
-    let can_fix =
-        is_safe_type_for_replacement(&left_ty) && is_safe_syntax_context_for_replacement(logical);
+    if options.ignore_boolean_coercion() && is_in_boolean_call_context(ctx, &node) {
+        return None;
+    }
+
+    let left_ty = ctx.type_of_expression(&logical.left().ok()?)?;
+    let can_fix = report_truthiness(options, left_ty)? && can_replace_operator(logical);
 
     Some(UseNullishCoalescingState::LogicalOr {
         operator_range: logical.operator_token().ok()?.text_trimmed_range(),
@@ -387,21 +783,26 @@ fn run_logical_or_assignment(
         return None;
     }
 
+    let options = ctx.options();
+    let node = AnyJsLogicalOrLikeExpression::from(assignment.clone());
+    if options.ignore_mixed_logical_expressions() && is_in_mixed_logical_tree(&node) {
+        return None;
+    }
+
+    if options.ignore_boolean_coercion() && is_in_boolean_call_context(ctx, &node) {
+        return None;
+    }
+
     let left = assignment.left().ok()?;
     let left_ty = match &left {
         AnyJsAssignmentPattern::AnyJsAssignment(assign) => {
             let id = assign.as_js_identifier_assignment()?;
             let name = id.name_token().ok()?;
-            ctx.type_of_named_value(assignment.range(), name.text_trimmed())
+            ctx.type_of_named_value(assignment.range(), name.text_trimmed())?
         }
         _ => return None,
     };
-
-    if !is_possibly_nullish(&left_ty) {
-        return None;
-    }
-
-    let can_fix = is_safe_type_for_replacement(&left_ty);
+    let can_fix = report_truthiness(options, left_ty)?;
 
     Some(UseNullishCoalescingState::LogicalOrAssignment {
         operator_range: assignment.operator_token().ok()?.text_trimmed_range(),
@@ -409,79 +810,174 @@ fn run_logical_or_assignment(
     })
 }
 
-fn is_safe_type_for_replacement(ty: &biome_js_type_info::Type) -> bool {
-    if ty.is_union() {
-        ty.flattened_union_variants().all(|variant| {
-            matches!(
-                variant.conditional_semantics(),
-                ConditionalType::Truthy | ConditionalType::Nullish
-            )
-        })
+fn run_ternary(
+    ctx: &RuleContext<UseNullishCoalescing>,
+    ternary: &JsConditionalExpression,
+) -> Option<UseNullishCoalescingState> {
+    if ctx.options().ignore_ternary_tests() {
+        return None;
+    }
+
+    let test = ternary.test().ok()?;
+    let test_range = test.syntax().text_trimmed_range();
+    let consequent = ternary.consequent().ok()?;
+    let alternate = ternary.alternate().ok()?;
+
+    let nullish_test = NullishTest::from_test(test)?;
+    if matches!(nullish_test, NullishTest::Falsy(_)) {
+        return None;
+    }
+    let is_positive = !nullish_test.is_true_when_missing();
+    let (present_branch, fallback) = if is_positive {
+        (consequent, alternate)
     } else {
-        matches!(
-            ty.conditional_semantics(),
-            ConditionalType::Truthy | ConditionalType::Nullish
-        )
-    }
+        (alternate, consequent)
+    };
+    let check = nullish_test
+        .into_subject(|operand| expressions_equivalent(operand, &present_branch))?
+        .check;
+
+    // The branch is what `??` keeps, so it is the expression typed and rewritten.
+    let subject = NullishSubject {
+        expression: present_branch,
+        check,
+    };
+    // The ternary evaluates a subject containing a call or `new` twice (test + branch)
+    // while `??` evaluates it once.
+    let can_fix =
+        report_check(ctx, &subject)? && !contains_call_or_new_expression(&subject.expression);
+
+    Some(UseNullishCoalescingState::Ternary {
+        test_range,
+        subject: subject.expression,
+        fallback,
+        is_positive,
+        can_fix,
+    })
 }
 
-fn is_possibly_nullish(ty: &biome_js_type_info::Type) -> bool {
-    if ty.is_union() {
-        ty.flattened_union_variants()
-            .any(|variant| variant.conditional_semantics().is_nullish())
-    } else {
-        ty.conditional_semantics().is_nullish()
+fn run_if_statement(
+    ctx: &RuleContext<UseNullishCoalescing>,
+    if_stmt: &JsIfStatement,
+) -> Option<UseNullishCoalescingState> {
+    if ctx.options().ignore_if_statements() {
+        return None;
     }
-}
 
-fn is_safe_syntax_context_for_replacement(logical: &JsLogicalExpression) -> bool {
-    // Check if the expression is wrapped in parentheses. If it is, the replacement
-    // is safe even inside another logical expression because the parens preserve
-    // grouping. If it's NOT parenthesized and sits inside another logical expression,
-    // the replacement could change precedence, so we skip the fix.
-    let is_parenthesized = logical
-        .syntax()
-        .parent()
-        .is_some_and(|parent| JsParenthesizedExpression::can_cast(parent.kind()));
+    // An `else` branch means the statement does more than a nullish fallback.
+    if if_stmt.else_clause().is_some() {
+        return None;
+    }
 
-    if !is_parenthesized
-        && logical
-            .syntax()
-            .parent()
-            .is_some_and(|parent| JsLogicalExpression::can_cast(parent.kind()))
+    let assignment = if_body_assignment(if_stmt)?;
+    let target = assignment.left().ok()?;
+
+    // The test must check the same reference that is assigned in the body.
+    let nullish_test = NullishTest::from_test(if_stmt.test().ok()?)?;
+    if !nullish_test.is_true_when_missing() {
+        return None;
+    }
+    let subject = nullish_test
+        .into_subject(|operand| subject_matches_assignment_target(operand, &target))?;
+
+    // Unlike a ternary, an `if` is reported only for a subject that can be nullish.
+    if !ctx
+        .type_of_expression(&subject.expression)?
+        .has_nullish_variant()?
     {
-        return false;
+        return None;
     }
 
-    let left = logical.left().ok();
-    let right = logical.right().ok();
+    // The original `if` evaluates the subject twice (test + assignment) while `??=`
+    // evaluates it once, so the rewrite only preserves semantics when re-evaluating the
+    // reference is side-effect-free and stable (e.g. `getObj().x` or `arr[i++]` are not).
+    // Inner comments would be discarded by the rewrite, so skip the fix in that case too.
+    let can_fix = report_check(ctx, &subject)?
+        && is_stable_reference(&subject.expression)
+        && !if_stmt.syntax().has_inner_comments();
 
-    if left
-        .as_ref()
-        .is_some_and(is_unparenthesized_and_or_expression)
-        || right
-            .as_ref()
-            .is_some_and(is_unparenthesized_and_or_expression)
-    {
-        return false;
-    }
-
-    true
+    Some(UseNullishCoalescingState::IfStatement {
+        if_range: if_stmt.syntax().text_trimmed_range(),
+        assignment_target: target,
+        assignment_value: assignment.right().ok()?,
+        can_fix,
+    })
 }
 
-fn is_unparenthesized_and_or_expression(expr: &AnyJsExpression) -> bool {
-    match expr {
-        AnyJsExpression::JsParenthesizedExpression(_) => false,
-        AnyJsExpression::JsLogicalExpression(logical) => {
-            logical.operator().ok().is_some_and(|op| {
-                matches!(
-                    op,
-                    JsLogicalOperator::LogicalAnd | JsLogicalOperator::LogicalOr
-                )
-            })
+/// Returns the single plain `=` assignment in an `if` body, either
+/// `if (test) { target = value; }` or `if (test) target = value;`.
+/// `||=` and `??=` bodies are left to the operator logic, avoiding a double report.
+fn if_body_assignment(if_stmt: &JsIfStatement) -> Option<JsAssignmentExpression> {
+    let statement = match if_stmt.consequent().ok()? {
+        AnyJsStatement::JsBlockStatement(block) => {
+            let mut statements = block.statements().iter();
+            let first = statements.next()?;
+            if statements.next().is_some() {
+                return None;
+            }
+            first
         }
-        _ => false,
+        statement => statement,
+    };
+
+    let assignment = statement
+        .as_js_expression_statement()?
+        .expression()
+        .ok()?
+        .as_js_assignment_expression()?
+        .clone();
+    (assignment.operator().ok()? == JsAssignmentOperator::Assign).then_some(assignment)
+}
+
+/// Returns `None` when the check of `subject` is not reported, otherwise whether the
+/// `??` or `??=` rewrite keeps its behavior.
+fn report_check(ctx: &RuleContext<UseNullishCoalescing>, subject: &NullishSubject) -> Option<bool> {
+    let options = ctx.options();
+    let ty = ctx.type_of_expression(&subject.expression);
+    if subject.check == NullishCheck::Truthiness {
+        return report_truthiness(options, ty?);
     }
+
+    if options.has_any_ignore_primitives()
+        && let Some(ty) = ty
+        && should_ignore_for_primitives(options, ty)?
+    {
+        return None;
+    }
+
+    if let NullishCheck::Strict(literal) = subject.check {
+        return literal.covers_nullish_variants_of(ty?)?.then_some(true);
+    }
+    Some(true)
+}
+
+/// Returns `None` when a truthiness check of a value of type `ty` is not reported,
+/// otherwise whether `??` keeps its behavior.
+fn report_truthiness(options: &UseNullishCoalescingOptions, ty: InferredType) -> Option<bool> {
+    if !ty.has_nullish_variant()? {
+        return None;
+    }
+
+    if options.has_any_ignore_primitives() && should_ignore_for_primitives(options, ty)? {
+        return None;
+    }
+
+    ty.is_safe_for_nullish_coalescing()
+}
+
+/// Returns `true` when `ty` is a nullish union whose non-nullish variants are all
+/// primitives that the configured `ignorePrimitives` option suppresses. A non-union
+/// type is never ignored.
+fn should_ignore_for_primitives(
+    options: &UseNullishCoalescingOptions,
+    ty: InferredType,
+) -> Option<bool> {
+    ty.nullish_union_matches_ignored_primitives(IgnoredPrimitiveTypes {
+        string: options.should_ignore_primitive_string(),
+        number: options.should_ignore_primitive_number(),
+        boolean: options.should_ignore_primitive_boolean(),
+        bigint: options.should_ignore_primitive_bigint(),
+    })
 }
 
 fn is_in_test_position(logical: &JsLogicalExpression) -> bool {
@@ -517,180 +1013,233 @@ fn is_in_test_position(logical: &JsLogicalExpression) -> bool {
     false
 }
 
-fn run_ternary(
+/// Whether the `||` or `||=` `node` is an argument of a call to the global `Boolean`,
+/// reached through parentheses and logical expressions. A `Boolean` bound in scope is a
+/// different function.
+fn is_in_boolean_call_context(
     ctx: &RuleContext<UseNullishCoalescing>,
-    ternary: &JsConditionalExpression,
-) -> Option<UseNullishCoalescingState> {
-    if ctx.options().ignore_ternary_tests() {
-        return None;
+    node: &AnyJsLogicalOrLikeExpression,
+) -> bool {
+    node.syntax()
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| {
+            !(JsParenthesizedExpression::can_cast(ancestor.kind())
+                || JsLogicalExpression::can_cast(ancestor.kind()))
+        })
+        .and_then(JsCallArgumentList::cast)
+        .and_then(|list| list.parent::<JsCallArguments>())
+        .and_then(|args| args.parent::<JsCallExpression>())
+        .and_then(|call| call.callee().ok())
+        .is_some_and(|callee| {
+            callee
+                .as_js_reference_identifier()
+                .is_some_and(|reference| {
+                    reference.has_name("Boolean") && !ctx.has_binding(&reference)
+                })
+        })
+}
+
+/// Whether `node`, a `||` or `||=`, is combined with `&&`: a `&&` is an operand of the
+/// chain of `||` and `||=` that `node` belongs to, or that chain is an operand of `&&`.
+fn is_in_mixed_logical_tree(node: &AnyJsLogicalOrLikeExpression) -> bool {
+    let mut root = node.clone();
+    while let Some(parent) =
+        parent_logical(&root).filter(AnyJsLogicalOrLikeExpression::is_logical_or_form)
+    {
+        root = parent;
     }
+    parent_logical(&root).is_some_and(|parent| parent.is_logical_and())
+        || chain_contains_logical_and(&root)
+}
 
-    let test = ternary.test().ok()?;
-    let consequent = ternary.consequent().ok()?;
-    let alternate = ternary.alternate().ok()?;
+/// Returns the logical expression or assignment that `node` is an operand of, ignoring
+/// parentheses.
+fn parent_logical(node: &AnyJsLogicalOrLikeExpression) -> Option<AnyJsLogicalOrLikeExpression> {
+    let mut parent = node.parent::<AnyJsExpression>()?;
+    while let AnyJsExpression::JsParenthesizedExpression(parenthesized) = parent {
+        parent = parenthesized.parent::<AnyJsExpression>()?;
+    }
+    AnyJsLogicalOrLikeExpression::cast(parent.into_syntax())
+}
 
-    let (checked_expr, fallback_expr, is_positive, check_kind) =
-        check_ternary_nullish_pattern(&test, &consequent, &alternate)?;
-
-    // The fix is unsafe when the checked expression contains calls or `new`, because
-    // the ternary evaluates it twice (test + branch) while `??` evaluates it once.
-    let has_side_effects = contains_call_or_new_expression(&checked_expr);
-
-    let can_fix = !has_side_effects
-        && match check_kind {
-            // Loose equality and compound strict checks cover both null and undefined
-            NullishCheckKind::Loose | NullishCheckKind::Compound => true,
-            // A single strict check only covers one nullish variant. The fix to `??`
-            // is safe only if the type cannot be the opposite variant.
-            NullishCheckKind::StrictSingle(lit) => {
-                let ty = ctx.type_of_expression(&checked_expr);
-                match lit {
-                    NullishLiteral::Null => !type_has_undefined(&ty),
-                    NullishLiteral::Undefined => !type_has_null(&ty),
+/// Whether a `&&` is an operand of `node` or of a `||` or `||=` reached from `node`
+/// through operands, where only the right-hand side of a `||=` is an operand.
+fn chain_contains_logical_and(node: &AnyJsLogicalOrLikeExpression) -> bool {
+    let mut pending = match node {
+        AnyJsLogicalOrLikeExpression::JsLogicalExpression(logical) => {
+            vec![logical.left(), logical.right()]
+        }
+        AnyJsLogicalOrLikeExpression::JsAssignmentExpression(assignment) => {
+            vec![assignment.right()]
+        }
+    };
+    while let Some(operand) = pending.pop() {
+        match operand.ok().map(AnyJsExpression::omit_parentheses) {
+            Some(AnyJsExpression::JsLogicalExpression(logical)) => match logical.operator() {
+                Ok(JsLogicalOperator::LogicalAnd) => return true,
+                Ok(JsLogicalOperator::LogicalOr) => {
+                    pending.extend([logical.left(), logical.right()]);
                 }
+                _ => {}
+            },
+            Some(AnyJsExpression::JsAssignmentExpression(assignment))
+                if assignment.operator().ok() == Some(JsAssignmentOperator::LogicalOrAssign) =>
+            {
+                pending.push(assignment.right());
             }
-        };
-
-    Some(UseNullishCoalescingState::Ternary {
-        test_range: test.syntax().text_trimmed_range(),
-        checked_expr,
-        fallback_expr,
-        is_positive,
-        can_fix,
-    })
-}
-
-/// Returns `(checked, fallback, is_positive, check_kind)` if the ternary can be converted to `??`.
-/// `is_positive` is true when checked = consequent (e.g. `x !== null ? x : y`).
-fn check_ternary_nullish_pattern(
-    test: &AnyJsExpression,
-    consequent: &AnyJsExpression,
-    alternate: &AnyJsExpression,
-) -> Option<(AnyJsExpression, AnyJsExpression, bool, NullishCheckKind)> {
-    // `x !== null ? x : y` or `x != null ? x : y`
-    if let Some((_, kind)) = match_nullish_check(
-        test,
-        consequent,
-        JsBinaryOperator::Inequality,
-        JsBinaryOperator::StrictInequality,
-        JsLogicalOperator::LogicalAnd,
-    ) {
-        return Some((consequent.clone(), alternate.clone(), true, kind));
-    }
-
-    // `x === null ? y : x` or `x == null ? y : x`
-    if let Some((_, kind)) = match_nullish_check(
-        test,
-        alternate,
-        JsBinaryOperator::Equality,
-        JsBinaryOperator::StrictEquality,
-        JsLogicalOperator::LogicalOr,
-    ) {
-        return Some((alternate.clone(), consequent.clone(), false, kind));
-    }
-
-    None
-}
-
-/// Returns the checked expression and the kind of nullish check if the test matches
-/// a nullish comparison pattern (loose, strict, or compound) using the given operator family.
-fn match_nullish_check(
-    test: &AnyJsExpression,
-    value: &AnyJsExpression,
-    loose_op: JsBinaryOperator,
-    strict_op: JsBinaryOperator,
-    compound_logical_op: JsLogicalOperator,
-) -> Option<(AnyJsExpression, NullishCheckKind)> {
-    // Loose: `x != null` or `x == null`
-    if let Some((checked, _)) = extract_nullish_comparison_operand(test, loose_op)
-        && expressions_equivalent(&checked, value)
-    {
-        return Some((checked, NullishCheckKind::Loose));
-    }
-
-    // Strict: `x !== null` or `x === undefined`
-    if let Some((checked, lit)) = extract_nullish_comparison_operand(test, strict_op)
-        && expressions_equivalent(&checked, value)
-    {
-        return Some((checked, NullishCheckKind::StrictSingle(lit)));
-    }
-
-    // Compound: `x !== null && x !== undefined` or `x === null || x === undefined`
-    if let Some(logical) = test.as_js_logical_expression()
-        && logical.operator().ok()? == compound_logical_op
-    {
-        let left = logical.left().ok()?;
-        let right = logical.right().ok()?;
-
-        if let (Some((checked_left, lit_left)), Some((checked_right, lit_right))) = (
-            extract_nullish_comparison_operand(&left, strict_op),
-            extract_nullish_comparison_operand(&right, strict_op),
-        ) && expressions_equivalent(&checked_left, &checked_right)
-            && expressions_equivalent(&checked_left, value)
-        {
-            // Both sides must test different literals (one null, one undefined)
-            // to be a true compound check. If both test the same literal,
-            // treat it as a single strict check.
-            if lit_left != lit_right {
-                return Some((checked_left, NullishCheckKind::Compound));
-            }
-            return Some((checked_left, NullishCheckKind::StrictSingle(lit_left)));
+            _ => {}
         }
     }
-
-    None
+    false
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum NullishLiteral {
-    Null,
-    Undefined,
-}
-
-#[derive(Clone, Copy)]
-enum NullishCheckKind {
-    /// Loose equality: `!= null` or `== null` (covers both null and undefined)
-    Loose,
-    /// Single strict equality: `!== null` or `=== undefined` (covers only one)
-    StrictSingle(NullishLiteral),
-    /// Compound strict: `!== null && !== undefined` (covers both)
-    Compound,
-}
-
-/// Returns the non-nullish operand of a binary comparison against `null` or `undefined`.
-///
-/// Checks the right operand first because the conventional form places the literal
-/// on the right (`x !== null`). The left check handles the reversed form (`null !== x`).
-fn extract_nullish_comparison_operand(
-    expr: &AnyJsExpression,
-    expected_op: JsBinaryOperator,
-) -> Option<(AnyJsExpression, NullishLiteral)> {
-    let binary = expr.as_js_binary_expression()?;
-    if binary.operator().ok()? != expected_op {
-        return None;
+/// Whether the `if` test's `subject` and the body's assignment `target` reference the
+/// same value. Assignment targets and expressions have different node kinds, so each
+/// shape is compared field by field instead of as a single subtree.
+fn subject_matches_assignment_target(
+    subject: &AnyJsExpression,
+    target: &AnyJsAssignmentPattern,
+) -> bool {
+    let AnyJsAssignmentPattern::AnyJsAssignment(target) = target else {
+        return false;
+    };
+    match (subject, target) {
+        (
+            AnyJsExpression::JsIdentifierExpression(subject),
+            AnyJsAssignment::JsIdentifierAssignment(target),
+        ) => subject.name().is_ok_and(|name| {
+            name.value_token().is_ok_and(|token| {
+                target
+                    .name_token()
+                    .is_ok_and(|target_token| token.text_trimmed() == target_token.text_trimmed())
+            })
+        }),
+        (
+            AnyJsExpression::JsStaticMemberExpression(subject),
+            AnyJsAssignment::JsStaticMemberAssignment(target),
+        ) => {
+            let same_object = subject
+                .object()
+                .ok()
+                .zip(target.object().ok())
+                .is_some_and(|(a, b)| expressions_equivalent(&a, &b));
+            let same_member = subject
+                .member()
+                .ok()
+                .zip(target.member().ok())
+                .is_some_and(|(a, b)| is_node_equal(a.syntax(), b.syntax()));
+            same_object && same_member
+        }
+        (
+            AnyJsExpression::JsComputedMemberExpression(subject),
+            AnyJsAssignment::JsComputedMemberAssignment(target),
+        ) => {
+            let same_object = subject
+                .object()
+                .ok()
+                .zip(target.object().ok())
+                .is_some_and(|(a, b)| expressions_equivalent(&a, &b));
+            let same_member = subject
+                .member()
+                .ok()
+                .zip(target.member().ok())
+                .is_some_and(|(a, b)| expressions_equivalent(&a, &b));
+            same_object && same_member
+        }
+        _ => false,
     }
-    let left = binary.left().ok()?;
-    let right = binary.right().ok()?;
-    if let Some(lit) = nullish_literal_kind(&right) {
-        return Some((left, lit));
-    }
-    if let Some(lit) = nullish_literal_kind(&left) {
-        return Some((right, lit));
-    }
-    None
 }
 
-fn nullish_literal_kind(expr: &AnyJsExpression) -> Option<NullishLiteral> {
-    use biome_js_syntax::static_value::StaticValue;
-    match expr.as_static_value()? {
-        StaticValue::Null(_) => Some(NullishLiteral::Null),
-        StaticValue::Undefined(_) => Some(NullishLiteral::Undefined),
+/// Splits a comparison into the nullish literal it compares with and the operand that
+/// `is_subject` accepts.
+fn nullish_comparison(
+    (left, right): (AnyJsExpression, AnyJsExpression),
+    is_subject: impl Fn(&AnyJsExpression) -> bool,
+) -> Option<(NullishLiteral, AnyJsExpression)> {
+    let (literal, operand) = match (
+        NullishLiteral::from_expression(&left),
+        NullishLiteral::from_expression(&right),
+    ) {
+        (Some(literal), None) => (literal, right),
+        (None, Some(literal)) => (literal, left),
+        _ => return None,
+    };
+    is_subject(&operand).then_some((literal, operand))
+}
+
+/// Returns the operator that a compound of two comparisons acts as, or `None` when
+/// the compound does not check for a missing value.
+fn compound_operator(
+    logical: JsLogicalOperator,
+    left: JsBinaryOperator,
+    right: JsBinaryOperator,
+) -> Option<JsBinaryOperator> {
+    match (logical, left, right) {
+        (
+            JsLogicalOperator::LogicalOr,
+            JsBinaryOperator::StrictEquality,
+            JsBinaryOperator::StrictEquality,
+        ) => Some(JsBinaryOperator::StrictEquality),
+        (
+            JsLogicalOperator::LogicalAnd,
+            JsBinaryOperator::StrictInequality,
+            JsBinaryOperator::StrictInequality,
+        ) => Some(JsBinaryOperator::StrictInequality),
         _ => None,
     }
 }
 
+fn is_variable_or_property(expression: &AnyJsExpression) -> bool {
+    matches!(
+        expression,
+        AnyJsExpression::JsIdentifierExpression(_)
+            | AnyJsExpression::JsStaticMemberExpression(_)
+            | AnyJsExpression::JsComputedMemberExpression(_)
+    )
+}
+
 fn expressions_equivalent(a: &AnyJsExpression, b: &AnyJsExpression) -> bool {
     is_node_equal(a.syntax(), b.syntax())
+}
+
+/// Whether re-evaluating `expr` is side-effect-free and yields the same reference.
+/// Rewriting an `if` into `??=` collapses two evaluations of the subject into one, so
+/// the rewrite only preserves semantics for stable references. Calls, updates
+/// (`i++`), and other observable expressions anywhere in the reference are rejected.
+fn is_stable_reference(expr: &AnyJsExpression) -> bool {
+    let mut current = expr.clone();
+    loop {
+        current = match current {
+            AnyJsExpression::JsIdentifierExpression(_) | AnyJsExpression::JsThisExpression(_) => {
+                return true;
+            }
+            AnyJsExpression::JsParenthesizedExpression(paren) => match paren.expression() {
+                Ok(inner) => inner,
+                Err(_) => return false,
+            },
+            AnyJsExpression::JsStaticMemberExpression(member) => match member.object() {
+                Ok(object) => object,
+                Err(_) => return false,
+            },
+            AnyJsExpression::JsComputedMemberExpression(member) => {
+                if !member.member().is_ok_and(|index| is_stable_index(&index)) {
+                    return false;
+                }
+                match member.object() {
+                    Ok(object) => object,
+                    Err(_) => return false,
+                }
+            }
+            _ => return false,
+        };
+    }
+}
+
+/// A computed-member index is stable when it is a literal or another stable reference,
+/// so `obj['a']` and `obj[key]` are fixable but `arr[i++]` is not.
+fn is_stable_index(expr: &AnyJsExpression) -> bool {
+    matches!(expr, AnyJsExpression::AnyJsLiteralExpression(_)) || is_stable_reference(expr)
 }
 
 /// Returns true if the expression contains a call or `new` expression.
@@ -707,28 +1256,20 @@ fn contains_call_or_new_expression(expr: &AnyJsExpression) -> bool {
     })
 }
 
-fn type_has_null(ty: &biome_js_type_info::Type) -> bool {
-    let is_null = |t: &biome_js_type_info::Type| {
-        t.resolved_data()
-            .is_some_and(|d| matches!(d.as_raw_data(), TypeData::Null))
-    };
-    if ty.is_union() {
-        ty.flattened_union_variants().any(|v| is_null(&v))
-    } else {
-        is_null(ty)
-    }
-}
-
-fn type_has_undefined(ty: &biome_js_type_info::Type) -> bool {
-    let is_undef = |t: &biome_js_type_info::Type| {
-        t.resolved_data()
-            .is_some_and(|d| matches!(d.as_raw_data(), TypeData::Undefined | TypeData::VoidKeyword))
-    };
-    if ty.is_union() {
-        ty.flattened_union_variants().any(|v| is_undef(&v))
-    } else {
-        is_undef(ty)
-    }
+/// Whether `??` can replace the `||` of `logical` without adding parentheses next to
+/// another `&&` or `||`.
+fn can_replace_operator(logical: &JsLogicalExpression) -> bool {
+    logical.parent::<JsLogicalExpression>().is_none()
+        && [logical.left(), logical.right()].into_iter().all(|operand| {
+            !operand.is_ok_and(|operand| {
+                operand.as_js_logical_expression().is_some_and(|operand| {
+                    matches!(
+                        operand.operator(),
+                        Ok(JsLogicalOperator::LogicalAnd | JsLogicalOperator::LogicalOr)
+                    )
+                })
+            })
+        })
 }
 
 /// Wraps the expression in parentheses if it would be invalid or change meaning

@@ -9,6 +9,7 @@ use biome_js_syntax::{
     JsCallExpression, JsPropertyObjectMember, JsSyntaxNode, JsxAttribute, JsxElement,
     JsxSelfClosingElement,
 };
+use biome_languages::JsFileSource;
 use biome_rowan::{AstNode, AstNodeList, TextRange, declare_node_union};
 use biome_rule_options::no_dangerously_set_inner_html_with_children::NoDangerouslySetInnerHtmlWithChildrenOptions;
 
@@ -48,8 +49,9 @@ declare_lint_rule! {
 }
 
 declare_node_union! {
-    pub DangerousProp = JsxAttribute | JsPropertyObjectMember
+    pub AnyJsCreateElement = JsxElement | JsxSelfClosingElement | JsCallExpression
 }
+
 /// The kind of children
 enum ChildrenKind {
     /// As prop, e.g.
@@ -64,14 +66,6 @@ enum ChildrenKind {
     Direct(TextRange),
 }
 
-impl ChildrenKind {
-    fn range(&self) -> &TextRange {
-        match self {
-            Self::Prop(range) | Self::Direct(range) => range,
-        }
-    }
-}
-
 pub struct RuleState {
     /// The `dangerouslySetInnerHTML` prop range
     dangerous_prop: TextRange,
@@ -80,8 +74,67 @@ pub struct RuleState {
     children_kind: ChildrenKind,
 }
 
+impl Rule for NoDangerouslySetInnerHtmlWithChildren {
+    type Query = Semantic<AnyJsCreateElement>;
+    type State = RuleState;
+    type Signals = Option<Self::State>;
+    type Options = NoDangerouslySetInnerHtmlWithChildrenOptions;
+
+    fn run(ctx: &RuleContext<Self>) -> Self::Signals {
+        if ctx
+            .source_type::<JsFileSource>()
+            .as_embedding_kind()
+            .is_astro_template()
+        {
+            return None;
+        }
+
+        let node = ctx.query();
+        let model = ctx.model();
+        if let Some(dangerous_prop) = node.find_dangerous_prop(model) {
+            let dangerous_prop = dangerous_prop.range();
+            if let Some(children_node) = node.has_children(model) {
+                return Some(RuleState {
+                    children_kind: ChildrenKind::Direct(children_node.text_trimmed_range()),
+                    dangerous_prop,
+                });
+            } else if let Some(children_prop) = node.find_children_prop(model) {
+                return Some(RuleState {
+                    children_kind: ChildrenKind::Prop(children_prop.range()),
+                    dangerous_prop,
+                });
+            }
+        }
+        None
+    }
+
+    fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
+        Some(RuleDiagnostic::new(
+            rule_category!(),
+            state.dangerous_prop,
+            markup! {
+                "Avoid passing both "<Emphasis>"children"</Emphasis>" and the "<Emphasis>"dangerouslySetInnerHTML"</Emphasis>" prop."
+            },
+        ).detail(state.children_kind.range(), markup! {
+            "This is the source of the children prop"
+        }).note(
+            markup! {
+                "Setting HTML content will inadvertently override any passed children in React"
+            }
+        ))
+    }
+}
+
 declare_node_union! {
-    pub AnyJsCreateElement = JsxElement | JsxSelfClosingElement | JsCallExpression
+    pub DangerousProp = JsxAttribute | JsPropertyObjectMember
+}
+
+impl ChildrenKind {
+    fn range(&self) -> &TextRange {
+        match self {
+            Self::Prop(range) | Self::Direct(range) => range,
+        }
+    }
 }
 
 impl AnyJsCreateElement {
@@ -89,8 +142,8 @@ impl AnyJsCreateElement {
     fn has_children(&self, model: &SemanticModel) -> Option<JsSyntaxNode> {
         match self {
             Self::JsxElement(element) => {
-                if !element.children().is_empty() {
-                    Some(element.children().syntax().clone())
+                if !element.elements().is_empty() {
+                    Some(element.elements().syntax().clone())
                 } else {
                     None
                 }
@@ -151,48 +204,5 @@ impl AnyJsCreateElement {
                     .map(DangerousProp::from)
             }
         }
-    }
-}
-
-impl Rule for NoDangerouslySetInnerHtmlWithChildren {
-    type Query = Semantic<AnyJsCreateElement>;
-    type State = RuleState;
-    type Signals = Option<Self::State>;
-    type Options = NoDangerouslySetInnerHtmlWithChildrenOptions;
-
-    fn run(ctx: &RuleContext<Self>) -> Self::Signals {
-        let node = ctx.query();
-        let model = ctx.model();
-        if let Some(dangerous_prop) = node.find_dangerous_prop(model) {
-            let dangerous_prop = dangerous_prop.range();
-            if let Some(children_node) = node.has_children(model) {
-                return Some(RuleState {
-                    children_kind: ChildrenKind::Direct(children_node.text_trimmed_range()),
-                    dangerous_prop,
-                });
-            } else if let Some(children_prop) = node.find_children_prop(model) {
-                return Some(RuleState {
-                    children_kind: ChildrenKind::Prop(children_prop.range()),
-                    dangerous_prop,
-                });
-            }
-        }
-        None
-    }
-
-    fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
-        Some(RuleDiagnostic::new(
-            rule_category!(),
-            state.dangerous_prop,
-            markup! {
-                "Avoid passing both "<Emphasis>"children"</Emphasis>" and the "<Emphasis>"dangerouslySetInnerHTML"</Emphasis>" prop."
-            },
-        ).detail(state.children_kind.range(), markup! {
-            "This is the source of the children prop"
-        }).note(
-            markup! {
-                "Setting HTML content will inadvertently override any passed children in React"
-            }
-        ))
     }
 }

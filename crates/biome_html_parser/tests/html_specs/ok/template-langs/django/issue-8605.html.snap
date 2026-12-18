@@ -1,0 +1,40 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```html
+{{ some_form }}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlContent {
+            value_token: HTML_LITERAL@0..15 "{{ some_form }}" [] [],
+        },
+    ],
+    eof_token: EOF@15..16 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..16
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..15
+    0: HTML_CONTENT@0..15
+      0: HTML_LITERAL@0..15 "{{ some_form }}" [] []
+  3: EOF@15..16 "" [Newline("\n")] []
+
+```

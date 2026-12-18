@@ -1,9 +1,9 @@
 [package]
 name                 = "biome_unicode_table"
-version              = "0.5.7"
+version.workspace    = true
 authors.workspace    = true
 edition.workspace    = true
-description          = "Unicode table for JavaScript IDs"
+description          = "Character tables and classification helpers shared by the Biome lexers"
 homepage.workspace   = true
 repository.workspace = true
 license.workspace    = true

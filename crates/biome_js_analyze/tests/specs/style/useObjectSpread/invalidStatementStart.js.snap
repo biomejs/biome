@@ -1,0 +1,288 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidStatementStart.js
+---
+# Input
+```js
+// should generate diagnostics
+Object.assign({}, firstStatement)
+
+foo;
+Object.assign({}, afterSemicolon)
+
+function declaration() {
+	Object.assign({}, firstInBody)
+}
+Object.assign({}, afterFunctionDeclaration)
+
+class Declaration {}
+Object.assign({}, afterClassDeclaration)
+
+if (cond)
+	Object.assign({}, unbracedIf)
+else
+	Object.assign({}, unbracedElse)
+
+if (cond) {}
+Object.assign({}, afterBlock)
+
+switch (value) {
+	case 1:
+		Object.assign({}, afterCase)
+}
+
+const initializer =
+	Object.assign({}, notAStatement)
+
+```
+
+# Diagnostics
+```
+invalidStatementStart.js:2:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    1 │ // should generate diagnostics
+  > 2 │ Object.assign({}, firstStatement)
+      │ ^^^^^^^^^^^^^
+    3 │ 
+    4 │ foo;
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     1  1 │   // should generate diagnostics
+     2    │ - Object.assign({},·firstStatement)
+        2 │ + ({...firstStatement,})
+     3  3 │   
+     4  4 │   foo;
+  
+
+```
+
+```
+invalidStatementStart.js:5:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    4 │ foo;
+  > 5 │ Object.assign({}, afterSemicolon)
+      │ ^^^^^^^^^^^^^
+    6 │ 
+    7 │ function declaration() {
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     3  3 │   
+     4  4 │   foo;
+     5    │ - Object.assign({},·afterSemicolon)
+        5 │ + ({...afterSemicolon,})
+     6  6 │   
+     7  7 │   function declaration() {
+  
+
+```
+
+```
+invalidStatementStart.js:8:2 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+     7 │ function declaration() {
+   > 8 │ 	Object.assign({}, firstInBody)
+       │ 	^^^^^^^^^^^^^
+     9 │ }
+    10 │ Object.assign({}, afterFunctionDeclaration)
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     6  6 │   
+     7  7 │   function declaration() {
+     8    │ - → Object.assign({},·firstInBody)
+        8 │ + → ({...firstInBody,})
+     9  9 │   }
+    10 10 │   Object.assign({}, afterFunctionDeclaration)
+  
+
+```
+
+```
+invalidStatementStart.js:10:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+     8 │ 	Object.assign({}, firstInBody)
+     9 │ }
+  > 10 │ Object.assign({}, afterFunctionDeclaration)
+       │ ^^^^^^^^^^^^^
+    11 │ 
+    12 │ class Declaration {}
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+     8  8 │   	Object.assign({}, firstInBody)
+     9  9 │   }
+    10    │ - Object.assign({},·afterFunctionDeclaration)
+       10 │ + ({...afterFunctionDeclaration,})
+    11 11 │   
+    12 12 │   class Declaration {}
+  
+
+```
+
+```
+invalidStatementStart.js:13:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    12 │ class Declaration {}
+  > 13 │ Object.assign({}, afterClassDeclaration)
+       │ ^^^^^^^^^^^^^
+    14 │ 
+    15 │ if (cond)
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    11 11 │   
+    12 12 │   class Declaration {}
+    13    │ - Object.assign({},·afterClassDeclaration)
+       13 │ + ({...afterClassDeclaration,})
+    14 14 │   
+    15 15 │   if (cond)
+  
+
+```
+
+```
+invalidStatementStart.js:16:2 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    15 │ if (cond)
+  > 16 │ 	Object.assign({}, unbracedIf)
+       │ 	^^^^^^^^^^^^^
+    17 │ else
+    18 │ 	Object.assign({}, unbracedElse)
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    14 14 │   
+    15 15 │   if (cond)
+    16    │ - → Object.assign({},·unbracedIf)
+       16 │ + → ({...unbracedIf,})
+    17 17 │   else
+    18 18 │     Object.assign({}, unbracedElse)
+  
+
+```
+
+```
+invalidStatementStart.js:18:2 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    16 │ 	Object.assign({}, unbracedIf)
+    17 │ else
+  > 18 │ 	Object.assign({}, unbracedElse)
+       │ 	^^^^^^^^^^^^^
+    19 │ 
+    20 │ if (cond) {}
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    16 16 │     Object.assign({}, unbracedIf)
+    17 17 │   else
+    18    │ - → Object.assign({},·unbracedElse)
+       18 │ + → ({...unbracedElse,})
+    19 19 │   
+    20 20 │   if (cond) {}
+  
+
+```
+
+```
+invalidStatementStart.js:21:1 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    20 │ if (cond) {}
+  > 21 │ Object.assign({}, afterBlock)
+       │ ^^^^^^^^^^^^^
+    22 │ 
+    23 │ switch (value) {
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    19 19 │   
+    20 20 │   if (cond) {}
+    21    │ - Object.assign({},·afterBlock)
+       21 │ + ({...afterBlock,})
+    22 22 │   
+    23 23 │   switch (value) {
+  
+
+```
+
+```
+invalidStatementStart.js:25:3 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    23 │ switch (value) {
+    24 │ 	case 1:
+  > 25 │ 		Object.assign({}, afterCase)
+       │ 		^^^^^^^^^^^^^
+    26 │ }
+    27 │ 
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    23 23 │   switch (value) {
+    24 24 │     case 1:
+    25    │ - → → Object.assign({},·afterCase)
+       25 │ + → → ({...afterCase,})
+    26 26 │   }
+    27 27 │   
+  
+
+```
+
+```
+invalidStatementStart.js:29:2 lint/style/useObjectSpread  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use object spread instead of Object.assign.
+  
+    28 │ const initializer =
+  > 29 │ 	Object.assign({}, notAStatement)
+       │ 	^^^^^^^^^^^^^
+    30 │ 
+  
+  i Object spread syntax is more concise, readable, and performs better than Object.assign.
+  
+  i Safe fix: Replace Object.assign({...}, <object>) with { ...<object> }.
+  
+    27 27 │   
+    28 28 │   const initializer =
+    29    │ - → Object.assign({},·notAStatement)
+       29 │ + → ({...notAStatement,})
+    30 30 │   
+  
+
+```

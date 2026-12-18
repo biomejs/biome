@@ -6,10 +6,9 @@ pub(crate) struct FormatHtmlRoot;
 impl FormatNodeRule<HtmlRoot> for FormatHtmlRoot {
     fn fmt_fields(&self, node: &HtmlRoot, f: &mut HtmlFormatter) -> FormatResult<()> {
         let HtmlRootFields {
-            html,
             bom_token,
-            directive,
             frontmatter,
+            items,
             eof_token,
         } = node.as_fields();
 
@@ -21,18 +20,20 @@ impl FormatNodeRule<HtmlRoot> for FormatHtmlRoot {
             write!(f, [frontmatter.format(), empty_line()])?;
         }
 
-        if let Some(directive) = directive {
-            directive.format().fmt(f)?;
-        }
+        items.format().fmt(f)?;
+        write!(f, [format_trailing_comments(node.syntax())])?;
 
-        html.format().fmt(f)?;
+        write!(f, [format_removed(&eof_token?)])?;
 
         if f.options().trailing_newline().value() {
             write!(f, [hard_line_break()])?;
         }
 
-        write!(f, [format_removed(&eof_token?)])?;
+        Ok(())
+    }
 
+    fn fmt_trailing_comments(&self, _: &HtmlRoot, _: &mut HtmlFormatter) -> FormatResult<()> {
+        // Formatted as part of `fmt_fields`.
         Ok(())
     }
 }

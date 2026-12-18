@@ -1,0 +1,38 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalid.year-2022.css
+---
+# Input
+```css
+/* should generate diagnostics */
+
+/* speak is limited, so it fails any year cutoff */
+p { speak: auto; }
+
+/* :has became newly available in 2023, fails cutoff of 2022 */
+h1:has(+ h2) { margin: 0; }
+
+```
+
+# Diagnostics
+```
+invalid.year-2022.css:4:5 lint/suspicious/useBaseline ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! CSS property speak isn't part of the chosen Baseline.
+  
+    3 │ /* speak is limited, so it fails any year cutoff */
+  > 4 │ p { speak: auto; }
+      │     ^^^^^
+    5 │ 
+    6 │ /* :has became newly available in 2023, fails cutoff of 2022 */
+  
+  i Using a feature that isn't part of the Baseline can lead to unexpected behavior in older browsers.
+  
+  i Either remove the feature, or use the @supports at-rule to gate the feature behind a browser-specific support condition.
+  
+  i See MDN Baseline for more information.
+  
+  i Check caniuse.com for more information about the feature speak.
+  
+
+```

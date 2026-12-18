@@ -33,7 +33,7 @@ fn generate_build_script(categories_and_groups: &BTreeMap<&str, Vec<String>>) ->
         //! and "touches" the corresponding group files to trigger recompilation.
 
         use std::env;
-        use std::fs;
+        use std::fs::{self, FileTimes};
         use std::io;
         use std::path::PathBuf;
         use std::time::SystemTime;
@@ -77,8 +77,7 @@ fn generate_build_script(categories_and_groups: &BTreeMap<&str, Vec<String>>) ->
                 return Ok(());
             }
 
-            let now = filetime::FileTime::from_system_time(SystemTime::now());
-            filetime::set_file_mtime(path, now)?;
+            fs::set_times(path, FileTimes::new().set_modified(SystemTime::now()))?;
 
             Ok(())
         }
@@ -88,8 +87,12 @@ fn generate_build_script(categories_and_groups: &BTreeMap<&str, Vec<String>>) ->
 }
 
 /// Generate an analyzer crate's category files, build script, and registry.
+///
+/// `language` is the path to the crate's `biome_rowan::Language` type. Every
+/// generated category declares it, and the groups in that category inherit it.
 fn generate_analyzer_crate(
     crate_name: &str,
+    language: &TokenStream,
     categories: &[&'static str],
     update_registry: fn(BTreeMap<&'static str, TokenStream>) -> Result<()>,
 ) -> Result<()> {
@@ -99,7 +102,7 @@ fn generate_analyzer_crate(
 
     for &category in categories {
         if base_path.join(category).exists() {
-            let groups = generate_category(category, &mut analyzers, &base_path)?;
+            let groups = generate_category(category, language, &mut analyzers, &base_path)?;
             if !groups.is_empty() {
                 categories_and_groups.insert(category, groups);
             }
@@ -116,34 +119,52 @@ fn generate_analyzer_crate(
 pub fn generate_analyzer() -> Result<()> {
     generate_analyzer_crate(
         "biome_js_analyze",
+        &quote!(::biome_js_syntax::JsLanguage),
         &["lint", "assist", "syntax"],
         update_js_registry_builder,
     )?;
     generate_analyzer_crate(
         "biome_json_analyze",
+        &quote!(::biome_json_syntax::JsonLanguage),
         &["lint", "assist"],
         update_json_registry_builder,
     )?;
     generate_analyzer_crate(
         "biome_css_analyze",
-        &["lint", "assist"],
+        &quote!(::biome_css_syntax::CssLanguage),
+        &["lint", "assist", "syntax"],
         update_css_registry_builder,
     )?;
     generate_analyzer_crate(
         "biome_graphql_analyze",
-        &["lint"],
+        &quote!(::biome_graphql_syntax::GraphqlLanguage),
+        &["lint", "assist"],
         update_graphql_registry_builder,
     )?;
     generate_analyzer_crate(
         "biome_html_analyze",
+        &quote!(::biome_html_syntax::HtmlLanguage),
         &["lint", "assist"],
         update_html_registry_builder,
+    )?;
+    generate_analyzer_crate(
+        "biome_markdown_analyze",
+        &quote!(::biome_markdown_syntax::MarkdownLanguage),
+        &["lint", "assist"],
+        update_markdown_registry_builder,
+    )?;
+    generate_analyzer_crate(
+        "biome_yaml_analyze",
+        &quote!(::biome_yaml_syntax::YamlLanguage),
+        &["lint", "assist"],
+        update_yaml_registry_builder,
     )?;
     Ok(())
 }
 
 fn generate_category(
     name: &'static str,
+    language: &TokenStream,
     entries: &mut BTreeMap<&'static str, TokenStream>,
     base_path: &Path,
 ) -> Result<Vec<String>> {
@@ -209,6 +230,7 @@ fn generate_category(
         ::biome_analyze::declare_category! {
             pub #category_name {
                 kind: #kind,
+                language: #language,
                 groups: [
                     #( #paths, )*
                 ]
@@ -329,6 +351,44 @@ fn update_html_registry_builder(analyzers: BTreeMap<&'static str, TokenStream>) 
         use biome_html_syntax::HtmlLanguage;
 
         pub fn visit_registry<V: RegistryVisitor<HtmlLanguage>>(registry: &mut V) {
+            #( #categories )*
+        }
+    })?;
+
+    fs2::write(path, tokens)?;
+
+    Ok(())
+}
+
+fn update_markdown_registry_builder(analyzers: BTreeMap<&'static str, TokenStream>) -> Result<()> {
+    let path = project_root().join("crates/biome_markdown_analyze/src/registry.rs");
+
+    let categories = analyzers.into_values();
+
+    let tokens = reformat(quote! {
+        use biome_analyze::RegistryVisitor;
+        use biome_markdown_syntax::MarkdownLanguage;
+
+        pub fn visit_registry<V: RegistryVisitor<MarkdownLanguage>>(registry: &mut V) {
+            #( #categories )*
+        }
+    })?;
+
+    fs2::write(path, tokens)?;
+
+    Ok(())
+}
+
+fn update_yaml_registry_builder(analyzers: BTreeMap<&'static str, TokenStream>) -> Result<()> {
+    let path = project_root().join("crates/biome_yaml_analyze/src/registry.rs");
+
+    let categories = analyzers.into_values();
+
+    let tokens = reformat(quote! {
+        use biome_analyze::RegistryVisitor;
+        use biome_yaml_syntax::YamlLanguage;
+
+        pub fn visit_registry<V: RegistryVisitor<YamlLanguage>>(registry: &mut V) {
             #( #categories )*
         }
     })?;

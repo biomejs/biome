@@ -3,11 +3,11 @@ pub mod specifiers_attributes;
 mod util;
 
 use crate::JsRuleAction;
+use crate::utils::trivia::{attached_trivia, detached_trivia};
 use biome_analyze::{
     ActionCategory, Ast, FixKind, Rule, RuleDiagnostic, RuleSource, SourceActionKind,
     context::RuleContext, declare_source_rule,
 };
-use biome_console::markup;
 use biome_diagnostics::category;
 use biome_js_factory::make;
 use biome_js_syntax::{
@@ -15,38 +15,40 @@ use biome_js_syntax::{
     JsModuleItemList, JsSyntaxKind, T, TsDeclarationModule, TsModuleBlock,
 };
 use biome_rowan::{
-    AstNode, BatchMutationExt, TextRange, TriviaPieceKind, chain_trivia_pieces, declare_node_union,
+    AstNode, AstNodeList, BatchMutationExt, TextRange, chain_trivia_pieces, declare_node_union,
 };
 use biome_rule_options::{organize_imports::OrganizeImportsOptions, sort_order::SortOrder};
-use import_key::{ImportInfo, ImportKey};
+use import_key::{ImportInfo, ImportKey, ImportStatementKind};
 use rustc_hash::FxHashMap;
 use specifiers_attributes::{
     are_import_attributes_sorted, merge_export_from_specifiers, merge_export_specifiers,
     merge_import_specifiers, sort_attributes, sort_export_from_specifiers, sort_export_specifiers,
     sort_import_specifiers,
 };
-use util::{attached_trivia, detached_trivia, has_detached_leading_comment, leading_newlines};
+use util::{has_detached_leading_comment, leading_newlines};
 
 declare_source_rule! {
-    /// Sorts imports and exports in your JavaScript and TypeScript files.
+    /// Organize imports and exports in JavaScript and TypeScript files.
     ///
-    /// By default, imports and exports are sorted by "distance" from the current file:
+    /// By default, the action sorts module sources in this order:
     ///
-    /// 1. URLs such as `https://example.org`.
-    /// 2. Packages with a protocol such as `node:path`, `bun:test`, `jsr:@my?lib`, or `npm:lib`.
-    /// 3. Packages such as `mylib` or `@my/lib`.
-    /// 4. Aliases: sources starting with `@/`, `#`, `~`, `$`, or `%`.
-    ///    They usually are [Node.js subpath imports](https://nodejs.org/api/packages.html#subpath-imports) or [TypeScript path aliases](https://www.typescriptlang.org/tsconfig/#paths).
-    /// 5. Absolute and relative paths.
+    /// 1. URLs, such as `https://example.org`.
+    /// 2. Module sources with a protocol, such as `node:path`, `bun:test`, `jsr:@my/lib`, or
+    ///    `npm:lib`.
+    /// 3. Packages, such as `mylib` or `@my/lib`.
+    /// 4. Aliases starting with `@/`, `#`, `~`, `$`, or `%`. These are commonly
+    ///    [Node.js subpath imports](https://nodejs.org/api/packages.html#subpath-imports) or
+    ///    [TypeScript path aliases](https://www.typescriptlang.org/tsconfig/#paths).
+    /// 5. Absolute and relative file paths.
     ///
-    /// Imports and exports with the same distance are sorted using a
-    /// [natural sort order](https://en.wikipedia.org/wiki/Natural_sort_order)
-    /// such that `A < a < a9 < a10 < B < b`
+    /// Sources in the same category use
+    /// [natural order](https://en.wikipedia.org/wiki/Natural_sort_order), which compares numbers
+    /// by value: `A < a < a9 < a10 < B < b`.
     ///
-    /// The action also merges imports and exports from the same source,
-    /// sorts named specifiers and attributes using a natural sort order.
+    /// The action also merges compatible statements from the same source. It sorts imported and
+    /// exported names inside braces, along with import attributes, using natural order.
     ///
-    /// For example, the following code...
+    /// For example, the following code:
     ///
     /// ```js,ignore
     /// import sibling from "./file.js";
@@ -85,24 +87,21 @@ declare_source_rule! {
     ///
     /// ## Options
     ///
-    /// The action provides several options to customize how imports and exports are ordered:
-    ///
-    /// - `groups` allows to group imports and exports before sorting them;
-    ///   It allows expressing custom order between imports or exports.
-    /// - `identifierOrder` allows changing how named specifiers and attributes are sorted
+    /// - `groups` defines custom source groups and their order. Without this option, the action uses
+    ///   the default source categories listed above.
+    /// - `sortBareImports` includes imports that load a module without introducing a local name.
+    ///   Defaults to `false` because reordering these imports can change program behavior.
+    /// - `identifierOrder` selects how imported names, exported names, and attributes are sorted.
+    ///   Defaults to `natural`.
     ///
     /// ### `groups`
     ///
-    /// You can customize how imports and exports are grouped using the `groups` option.
-    /// The option accepts an array of group matchers,
-    /// which in their simplest form are glob patterns or predefined group matchers.
-    /// Imports and exports that don't match any group are automatically moved after all the groups.
+    /// The `groups` option accepts an ordered array of matchers. A matcher can be a predefined
+    /// group, a glob pattern, or an object that selects a kind of import. The first matching group
+    /// wins, and unmatched sources move after all configured groups.
     ///
-    /// Groups are always matched in order, so earlier matchers take priority.
-    /// To exclude some imports of a group, you can use an array of group matchers
-    /// with negated matchers, prefixed with `!`.
-    /// In the following example, we use the negated glob matcher `!@myown/**`,
-    /// to exclude `@myown/package` from the `:PACKAGE:` group.
+    /// Prefix a matcher with `!` to exclude matching sources. In the following example,
+    /// `!@myown/**` excludes `@myown/package` from the `:PACKAGE:` group.
     ///
     /// With this configuration...
     ///
@@ -151,22 +150,63 @@ declare_source_rule! {
     ///
     /// Each entry in the `groups` array is a group matcher that can be:
     ///
-    /// - A predefined group like `:NODE:`, `:BUN:`, or `:PACKAGE:`
-    /// - A glob pattern like `@my/lib/**`;
-    ///   the action supports a [limited set of globs](#supported-glob-patterns).
-    /// - Type-only imports like `{ "type": true }`
-    /// - A combination of the above, e.g. `[":BUN:", ":NODE:"]`
-    /// - `:BLANK_LINE:` to insert a blank line between groups
+    /// - A predefined group such as `:NODE:`, `:BUN:`, or `:PACKAGE:`.
+    /// - A glob pattern such as `@my/lib/**`. The action supports a
+    ///   [limited set of globs](#supported-glob-patterns).
+    /// - Type-only imports, selected with `{ "type": true }`.
+    /// - A combination of matchers, such as `[":BUN:", ":NODE:"]`.
+    /// - `:BLANK_LINE:`, which inserts a blank line between groups.
     ///
     /// #### Predefined groups
     ///
     /// - `:URL:`: sources starting with `https://` or `http://`
-    /// - `:NODE:`: Node.js built-in modules (`node:path`, `fs`, `path`, etc.)
-    /// - `:BUN:`: Bun built-in modules (`bun:test`, `bun`, etc.)
+    /// - `:NODE:`: Node.js built-in modules, including `node:path`, `fs`, and `path`.
+    /// - `:BUN:`: Bun built-in modules, including `bun:test` and `bun`.
     /// - `:PACKAGE_WITH_PROTOCOL:`: packages with a protocol (`jsr:@my/lib`, `npm:lib`)
     /// - `:PACKAGE:`: bare and scoped packages (`lib`, `@scoped/lib`)
     /// - `:ALIAS:`: path aliases starting with `#`, `@/`, `~`, `$`, or `%`
     /// - `:PATH:`: absolute and relative paths
+    /// - `:STYLE:`: paths ending with the following style extensions:
+    ///   `.css`, `.less`, `.pcss`, `.sass`, `.scss`, `.sss` and `.styl`
+    ///
+    /// #### Kind matcher
+    ///
+    /// Use a kind matcher to filter imports by their syntactic kind.
+    /// Currently, the only supported kind is `bare`, which matches
+    /// bare (side-effect) imports such as `import "polyfill"`.
+    /// Prefix the kind with `!` to match everything except that kind.
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "sortBareImports": true,
+    ///         "groups": [
+    ///             { "kind": "!bare" },
+    ///             ":BLANK_LINE:",
+    ///             { "kind": "bare" }
+    ///         ]
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// The kind matcher composes with the `source` field,
+    /// allowing patterns such as "only bare imports that import a CSS file":
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "sortBareImports": true,
+    ///         "groups": [
+    ///             { "kind": "bare", "source": "**/*.css" }
+    ///         ]
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// :::note
+    /// The `bare` kind requires [`sortBareImports`](#sortbareimports) to be `true`
+    /// for bare imports to participate in group matching.
+    /// :::
     ///
     /// #### Type-only matcher
     ///
@@ -203,11 +243,34 @@ declare_source_rule! {
     ///
     /// The `source` field accepts predefined groups and glob patterns.
     ///
+    /// ### `sortBareImports`
+    ///
+    /// A bare import loads a module without importing a name, as in `import "polyfill"`. Loading the
+    /// module may run setup code as a side effect. The action does not reorder bare imports by
+    /// default. Set `sortBareImports` to `true` to sort them with other imports.
+    ///
+    /// :::caution
+    /// Changing the order of bare imports can change program behavior because their setup code runs
+    /// in import order.
+    /// :::
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "sortBareImports": true
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// ```js,use_options,expect_diagnostic
+    /// import "./file";
+    /// import { A } from "my-package";
+    /// ```
+    ///
     /// ### `identifierOrder`
     ///
-    /// By default, attributes, imported and exported names are sorted with a `natural` sort order.
-    /// Opt for a `lexicographic` sort, also referred as _binary_ sort,
-    /// by setting the `identifierOrder` option to `lexicographic`:
+    /// By default, attributes and imported or exported names use natural order. Set
+    /// `identifierOrder` to `lexicographic` to compare them character by character instead:
     ///
     /// ```json,options
     /// {
@@ -228,10 +291,10 @@ declare_source_rule! {
     ///
     /// ## Common configurations
     ///
-    /// ### Group Node.js and bun built-in
+    /// ### Group Node.js and Bun built-ins
     ///
-    /// The following example moves the Node.js and `bun` built-ins at the top of the file,
-    /// and adds a blank line just after them.
+    /// The following example moves Node.js and Bun built-ins to the top of the file and adds a
+    /// blank line after them.
     /// Other imports are placed after this blank line.
     ///
     /// ```json,options
@@ -258,9 +321,9 @@ declare_source_rule! {
     /// Let's assume that all your monorepo packages are scoped by `@mycompany`.
     /// The following example groups all monorepo imports after imports of external dependencies.
     ///
-    /// Because groups are matched in order, the first group has to exclude monorepo imports.
-    /// Indeed, `:PACKAGE:` matches imports like `@mycompany/db`, and thus must be excluded
-    /// thanks to the exception `!@mycompany/**`.
+    /// Because the first matching group wins, the package group must explicitly exclude monorepo
+    /// imports. The `:PACKAGE:` matcher also matches `@mycompany/db`, while `!@mycompany/**`
+    /// excludes it from that group.
     ///
     /// ```json,options
     /// {
@@ -288,7 +351,7 @@ declare_source_rule! {
     /// In the following example, `react` and libraries like `react-dom` are grouped together.
     /// A blank line separates them from the other imports placed directly below.
     ///
-    ///```json,options
+    /// ```json,options
     /// {
     ///     "options": {
     ///         "groups": [
@@ -305,9 +368,36 @@ declare_source_rule! {
     /// import { render } from "react-dom/client";
     /// ```
     ///
-    /// ### Place CSS/style imports last
+    /// ### Place side-effect imports last
     ///
-    /// The following example groups style imports together and place them after other imports.
+    /// Combine [`sortBareImports`](#sortbareimports) with the `{ "kind": "bare" }` matcher to
+    /// gather all bare (side-effect) imports at the bottom of the import list. This is useful,
+    /// for example, to ensure that web-component or polyfill registrations run after imports that
+    /// introduce local names:
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "sortBareImports": true,
+    ///         "groups": [
+    ///             { "kind": "!bare" },
+    ///             ":BLANK_LINE:",
+    ///             { "kind": "bare" }
+    ///         ]
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// ```ts,use_options,expect_diagnostic
+    /// import "./register-my-component";
+    /// import { render } from "react-dom";
+    /// import "./polyfill";
+    /// import { Button } from "@/components/Button";
+    /// ```
+    ///
+    /// ### Place style imports last
+    ///
+    /// The following example groups style imports and places them after other imports.
     /// Because groups are matched in order, the first group has to exclude style imports.
     /// `**` matches everything and is followed by the two exceptions that exclude style imports.
     ///
@@ -315,9 +405,9 @@ declare_source_rule! {
     /// {
     ///     "options": {
     ///         "groups": [
-    ///             ["**", "!**/*.css", "!**/*.scss"],
+    ///             ["**", "!:STYLE:"],
     ///             ":BLANK_LINE:",
-    ///             ["**/*.css", "**/*.scss"]
+    ///             [":STYLE:"]
     ///         ]
     ///     }
     /// }
@@ -399,8 +489,8 @@ declare_source_rule! {
     /// ```
     ///
     /// Note that you may want to use the lint rule
-    /// [`useImportType`](https://biomejs.dev/linter/rules/use-import-type/)
-    /// and its [`style`](https://biomejs.dev/linter/rules/use-import-type/#style)
+    /// [`useImportType`](https://next.biomejs.dev/linter/rules/use-import-type/)
+    /// and its [`style`](https://next.biomejs.dev/linter/rules/use-import-type/#style)
     /// to enforce the use of `import type` instead of `import { type }`.
     ///
     /// With the following configuration...
@@ -476,9 +566,10 @@ declare_source_rule! {
     /// ```
     ///
     ///
-    /// ## How it works
+    /// ## Detailed behavior
     ///
-    /// This section provides an in-depth explanation of the internal mechanics of the action.
+    /// This section explains which statements may move together and which boundaries the action
+    /// preserves.
     ///
     /// ### Import anatomy
     ///
@@ -501,12 +592,15 @@ declare_source_rule! {
     /// The action never moves imports or exports across chunk boundaries.
     ///
     /// Chunks are separated by:
-    /// - Switching between imports and exports
-    /// - Any statement that is not an import or an export
-    /// - Bare imports also called side-effect imports (`import "polyfill"`);
-    ///   Each forms its own chunk.
-    /// - A comment followed by a blank line that we call a **detached comment**;
-    ///   See the [comment handling section](#comment-handling) for more details.
+    ///
+    /// - a change from imports to exports or from exports to imports;
+    /// - any statement that is not an import or export;
+    /// - a bare import such as `import "polyfill"`, unless `sortBareImports` is `true`;
+    /// - a comment followed by a blank line, called a **detached comment**.
+    ///
+    /// With `sortBareImports` enabled, the `{ "kind": "bare" }` group matcher can place all bare
+    /// imports at a chosen position, such as the end of the import list. See
+    /// [Comment handling](#comment-handling) for detached comments.
     ///
     /// :::note
     /// Blank lines alone do **not** create new chunks.
@@ -542,19 +636,20 @@ declare_source_rule! {
     ///
     /// ### Sorting within a chunk
     ///
-    /// As described in the preliminary section,
-    /// Imports and exports of a chunk are sorted by "distance" from the current file.
+    /// Within each chunk, imports and exports are sorted by the source categories described at the
+    /// beginning of this page.
     ///
     /// When two imports share the same source, they are ordered by kind:
     ///
-    /// 1. Namespace type import / Namespace type export
-    /// 2. Default type import
-    /// 3. Named type import / Named type export
-    /// 4. Namespace import / Namespace export
-    /// 5. Combined default and namespace import
-    /// 6. Default import
-    /// 7. Combined default and named import
-    /// 8. Named import / Named export
+    /// 1. Bare imports
+    /// 2. Namespace type import / Namespace type export
+    /// 3. Default type import
+    /// 4. Named type import / Named type export
+    /// 5. Namespace import / Namespace export
+    /// 6. Combined default and namespace import
+    /// 7. Default import
+    /// 8. Combined default and named import
+    /// 9. Named import / Named export
     ///
     /// Imports and exports with attributes (`with { ... }`) are always placed first.
     /// For example, the following code...
@@ -585,17 +680,17 @@ declare_source_rule! {
     ///
     /// This kind order cannot be changed.
     ///
-    /// ### Named specifier and attribute sorting
+    /// ### Imported name, exported name, and attribute sorting
     ///
-    /// Named imports, named exports, and import attributes are also sorted,
-    /// as shown in the following example.
+    /// Names inside braces, such as `A` and `B` in `import { A, B }`, are sorted along with import
+    /// attributes:
     ///
     /// ```js,expect_diagnostic
     /// import { a, b, A, B, c10, c9 } from "a";
     ///
     /// export { a, b, A, B, c10, c9 } from "a";
     ///
-    /// import special from  "special" with { "type": "ty", "metadata": "data" };
+    /// import special from "special" with { "type": "ty", "metadata": "data" };
     /// ```
     ///
     /// ### Import and export merging
@@ -637,8 +732,8 @@ declare_source_rule! {
     /// Comments directly above an import (attached comments) move with that import when it is sorted.
     /// Comments followed by a blank line (detached comments) stay in place and create a new chunk.
     ///
-    /// File-header comments, i.e. comments at the very top of the file,
-    /// are always treated as detached, even without a blank line.
+    /// File-header comments at the very top of the file are always treated as detached, even
+    /// without a blank line.
     /// This preserves copyright notices and license headers.
     ///
     /// The following code...
@@ -705,7 +800,11 @@ declare_source_rule! {
         language: "js",
         recommended: true,
         fix_kind: FixKind::Safe,
-        sources: &[RuleSource::Eslint("sort-imports").inspired(), RuleSource::Eslint("no-duplicate-imports").inspired(), RuleSource::EslintImport("order").inspired()],
+        sources: &[
+            RuleSource::Eslint("sort-imports").inspired(),
+            RuleSource::Eslint("no-duplicate-imports").inspired(),
+            RuleSource::EslintImport("order").inspired()
+        ],
     }
 }
 
@@ -729,13 +828,141 @@ impl Rule for OrganizeImports {
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
-        Some(RuleDiagnostic::new(
-            category!("assist/source/organizeImports"),
-            Self::text_range(ctx, state),
-            markup! {
-                "The imports and exports are not sorted."
-            },
-        ))
+        enum IssueKind {
+            MissingNewlineBetweenChunks,
+            MissingNewlineBetweenGroups,
+            ExtraNewlines,
+            UnorganizedImportedNames,
+            UnorganizedExportedNames,
+            UnorganizedAttributes,
+            UnsortedImportChunk,
+            UnsortedExportChunk,
+        }
+        impl IssueKind {
+            const fn message(&self) -> &'static str {
+                match self {
+                    Self::MissingNewlineBetweenChunks => {
+                        "This statement must be preceded by a blank line. Add a newline before this statement."
+                    }
+                    Self::MissingNewlineBetweenGroups => {
+                        "This statement ends a group that must be preceded by a blank line. Add a newline before this statement."
+                    }
+                    Self::ExtraNewlines => {
+                        "There are too many newlines preceding this statement. Remove these extra newlines."
+                    }
+                    Self::UnorganizedImportedNames => "Sort the imported names.",
+                    Self::UnorganizedExportedNames => "Sort the exported names.",
+                    Self::UnorganizedAttributes => "Sort the attributes.",
+                    Self::UnsortedImportChunk => "Sort these imports.",
+                    Self::UnsortedExportChunk => "Sort these exports.",
+                }
+            }
+        }
+        struct LocatedIssueKind {
+            range: TextRange,
+            kind: IssueKind,
+        }
+        let root = ctx.query();
+        let root_items = root.items();
+        let mut located_issue_kinds: Vec<LocatedIssueKind> = Vec::with_capacity(state.len());
+        let mut next_unsorted_chunk_message_index = 0;
+        let mut action_range: Option<TextRange> = None;
+        for issue in state {
+            let located_issue_kind = match issue {
+                Issue::AddLeadingNewline { slot_index } => {
+                    let statement = root_items.iter().nth(*slot_index as usize)?;
+                    LocatedIssueKind {
+                        range: statement.syntax().text_trimmed_range(),
+                        kind: IssueKind::MissingNewlineBetweenChunks,
+                    }
+                }
+                Issue::UnorganizedItem {
+                    slot_index,
+                    are_attributes_unsorted,
+                    are_specifiers_unsorted,
+                    newline_issue,
+                } => {
+                    let statement = root_items.iter().nth(*slot_index as usize)?;
+                    let kind = if *are_specifiers_unsorted {
+                        if matches!(statement, AnyJsModuleItem::JsImport(_)) {
+                            IssueKind::UnorganizedImportedNames
+                        } else {
+                            IssueKind::UnorganizedExportedNames
+                        }
+                    } else if *are_attributes_unsorted {
+                        IssueKind::UnorganizedAttributes
+                    } else {
+                        match newline_issue {
+                            NewLineIssue::None => unreachable!(
+                                "Issue::UnorganizedItem must report at least one issue."
+                            ),
+                            NewLineIssue::ExtraNewLine => IssueKind::ExtraNewlines,
+                            NewLineIssue::MissingNewLine => IssueKind::MissingNewlineBetweenChunks,
+                            NewLineIssue::MissingNewLineBetweenGroups => {
+                                IssueKind::MissingNewlineBetweenGroups
+                            }
+                        }
+                    };
+                    let range = statement.syntax().text_trimmed_range();
+                    LocatedIssueKind { range, kind }
+                }
+                Issue::UnsortedChunk { slot_indexes } => {
+                    let first_stmt = root_items.iter().nth(slot_indexes.start as usize)?;
+                    let last_text_range = root_items
+                        .iter()
+                        .nth((slot_indexes.end - 1) as usize)?
+                        .syntax()
+                        .text_trimmed_range();
+                    let range = first_stmt
+                        .syntax()
+                        .text_trimmed_range()
+                        .cover(last_text_range);
+                    let mut i = next_unsorted_chunk_message_index;
+                    // Remove issues that are covered by the unsorted chunk diagnostic.
+                    while i < located_issue_kinds.len() {
+                        if range.contains_range(located_issue_kinds[i].range) {
+                            located_issue_kinds.remove(i);
+                        } else {
+                            i += 1;
+                        }
+                    }
+                    next_unsorted_chunk_message_index = located_issue_kinds.len() + 1;
+                    let kind = if matches!(first_stmt, AnyJsModuleItem::JsImport(_)) {
+                        IssueKind::UnsortedImportChunk
+                    } else {
+                        IssueKind::UnsortedExportChunk
+                    };
+                    LocatedIssueKind { range, kind }
+                }
+            };
+            action_range = Some(if let Some(action_range) = action_range {
+                action_range.cover(located_issue_kind.range)
+            } else {
+                located_issue_kind.range
+            });
+            located_issue_kinds.push(located_issue_kind);
+        }
+        // If we have only one detailed diagnostic, then use it as main diagnostic.
+        if located_issue_kinds.len() == 1
+            && let Some(localized) = located_issue_kinds.first()
+        {
+            Some(RuleDiagnostic::new(
+                rule_category!(),
+                localized.range,
+                localized.kind.message(),
+            ))
+        } else {
+            let mut diagnostic = RuleDiagnostic::new(
+                category!("assist/source/organizeImports"),
+                action_range.or_else(|| Self::text_range(ctx, state)),
+                "Some imports or exports are not organized.",
+            );
+            for located_issue_kind in located_issue_kinds {
+                diagnostic =
+                    diagnostic.detail(located_issue_kind.range, located_issue_kind.kind.message());
+            }
+            Some(diagnostic)
+        }
     }
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
@@ -756,7 +983,7 @@ impl Rule for OrganizeImports {
             if let Some(chunk) = chunk
                 && !chunk.slot_indexes.is_empty()
             {
-                result.push(Issue::UnsortedChunkPrefix {
+                result.push(Issue::UnsortedChunk {
                     slot_indexes: chunk.slot_indexes,
                 });
             }
@@ -767,18 +994,29 @@ impl Rule for OrganizeImports {
         let options = ctx.options();
         let groups = options.groups.as_ref();
         let sort_order = options.identifier_order.unwrap_or_default();
+        let sort_bare_imports = options.sort_bare_imports.unwrap_or_default();
         let mut chunk: Option<ChunkBuilder> = None;
         let mut prev_kind: Option<JsSyntaxKind> = None;
+        let mut prev_is_bare_import = false;
         let mut prev_group = None;
         for item in root.items() {
+            let current_kind = item.syntax().kind();
             if let Some((info, specifiers, attributes)) = ImportInfo::from_module_item(&item) {
-                let prev_is_distinct = prev_kind.is_some_and(|kind| kind != item.syntax().kind());
-                // A detached comment marks the start of a new chunk
-                if prev_is_distinct || has_detached_leading_comment(item.syntax()) {
+                let prev_is_distinct = prev_kind.is_some_and(|kind| kind != current_kind);
+                // switching of kind (import/statement/export) marks the start of a new chunk.
+                if prev_is_distinct
+                    // A detached comment marks the start of a new chunk
+                    || has_detached_leading_comment(item.syntax())
+                    // bare imports marks the start of a new chunk if they are ignored in the sort.
+                    || (!sort_bare_imports && (
+                        prev_is_bare_import || info.kind == ImportStatementKind::Bare
+                    ))
+                {
                     // The chunk ends, here
                     report_unsorted_chunk(chunk.take(), &mut result);
                     prev_group = None;
                 }
+                prev_is_bare_import = info.kind == ImportStatementKind::Bare;
                 let key = ImportKey::new(info, groups);
                 let blank_line_separated_groups = groups.is_some_and(|groups| {
                     prev_group.is_some_and(|prev_group| {
@@ -795,12 +1033,16 @@ impl Rule for OrganizeImports {
                 });
                 let newline_issue = if leading_newline_count == 1
                     // A chunk must start with a blank line (two newlines)
-                    // if an export or a statement precedes it.
+                    // if a distinct kind (import/statement/export) precedes it.
                     && ((starts_chunk && prev_is_distinct) ||
                     // Some groups must be separated by a blank line
                     blank_line_separated_groups)
                 {
-                    NewLineIssue::MissingNewLine
+                    if blank_line_separated_groups {
+                        NewLineIssue::MissingNewLineBetweenGroups
+                    } else {
+                        NewLineIssue::MissingNewLine
+                    }
                 } else if leading_newline_count > 1
                     && !starts_chunk
                     // Ignore blank lines when groups are not explicitly set
@@ -815,9 +1057,9 @@ impl Rule for OrganizeImports {
                 };
                 if are_specifiers_unsorted
                     || are_attributes_unsorted
-                    || !matches!(newline_issue, NewLineIssue::None)
+                    || newline_issue != NewLineIssue::None
                 {
-                    // Report the violation of one of the previous requirement
+                    // Report the violation of one of the previous requirements
                     result.push(Issue::UnorganizedItem {
                         slot_index: key.slot_index,
                         are_specifiers_unsorted,
@@ -839,12 +1081,8 @@ impl Rule for OrganizeImports {
                     chunk = Some(ChunkBuilder::new(key));
                 }
             } else if chunk.is_some() {
-                // This is either
-                // - a bare (side-effect) import
-                // - a buggy import or export
-                // - a statement
-                //
-                // In any case, the chunk ends here
+                // This is either a buggy import/export or a statement.
+                // So, the chunk ends here.
                 report_unsorted_chunk(chunk.take(), &mut result);
                 prev_group = None;
                 // A statement must be separated of a chunk with a blank line
@@ -855,8 +1093,9 @@ impl Rule for OrganizeImports {
                         slot_index: statement.syntax().index() as u32,
                     });
                 }
+                prev_is_bare_import = false;
             }
-            prev_kind = Some(item.syntax().kind());
+            prev_kind = Some(current_kind);
         }
         // Report the last chunk
         report_unsorted_chunk(chunk.take(), &mut result);
@@ -969,16 +1208,17 @@ impl Rule for OrganizeImports {
                                 .skip(leading_newlines(&item).count() - 1);
                             item = item.with_leading_trivia_pieces(leading_trivia)?;
                         }
-                        NewLineIssue::MissingNewLine => {
+                        NewLineIssue::MissingNewLine
+                        | NewLineIssue::MissingNewLineBetweenGroups => {
                             // Add missing newline
                             let newline = leading_newlines(&item).next();
-                            item = item.prepend_trivia_pieces(newline.into_iter())?
+                            item = item.prepend_trivia_pieces(newline)?
                         }
                     }
                     // Save the node
                     organized_items.insert(*slot_index, AnyJsModuleItem::cast(item)?);
                 }
-                Issue::UnsortedChunkPrefix { slot_indexes } => {
+                Issue::UnsortedChunk { slot_indexes } => {
                     debug_assert!(import_keys.is_empty(), "import_keys was previously drained");
                     // Collect all import keys and the associated items.
                     import_keys.reserve(slot_indexes.len());
@@ -991,8 +1231,9 @@ impl Rule for OrganizeImports {
                             .filter_map(|item| {
                                 let info = ImportInfo::from_module_item(&item)?.0;
                                 let item = organized_items.remove(&info.slot_index).unwrap_or(item);
+                                let key = ImportKey::new(info, groups);
                                 Some(KeyedItem {
-                                    key: ImportKey::new(info, groups),
+                                    key,
                                     was_merged: false,
                                     item: Some(item),
                                 })
@@ -1084,9 +1325,7 @@ impl Rule for OrganizeImports {
                         } else if key.slot_index == 0 && leading_newlines(&new_item).count() == 0 {
                             // Don't copy the header trivia
                             let first_token = new_item.first_token()?;
-                            let new_first_token = first_token
-                                .clone()
-                                .with_leading_trivia([(TriviaPieceKind::Newline, "\n")]);
+                            let new_first_token = first_token.clone().with_leading_newline();
                             new_item = new_item
                                 .replace_child(first_token.into(), new_first_token.into())?;
                         }
@@ -1113,7 +1352,7 @@ impl Rule for OrganizeImports {
         Some(JsRuleAction::new(
             ActionCategory::Source(SourceActionKind::OrganizeImports),
             ctx.metadata().applicability(),
-            "Organize Imports (Biome)",
+            "Organize imports and exports (Biome)",
             mutation,
         ))
     }
@@ -1138,11 +1377,6 @@ pub enum Issue {
         // Slot index of a statement that must starts with a blank line
         slot_index: u32,
     },
-    /// Prefix of an unsorted chunk of imports or exports
-    UnsortedChunkPrefix {
-        /// Slot indexes of all the first imports or exports.
-        slot_indexes: std::ops::Range<u32>,
-    },
     /// Import or export with one or several of the following issues:
     /// - has unsorted specifiers
     /// - has unsorted attributes
@@ -1154,14 +1388,20 @@ pub enum Issue {
         are_specifiers_unsorted: bool,
         newline_issue: NewLineIssue,
     },
+    /// Unsorted chunk of imports or exports
+    UnsortedChunk {
+        /// Slot indexes of all the first imports or exports.
+        slot_indexes: std::ops::Range<u32>,
+    },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq)]
 pub enum NewLineIssue {
     /// No issue
     None,
     ExtraNewLine,
     MissingNewLine,
+    MissingNewLineBetweenGroups,
 }
 
 fn merge(
@@ -1222,8 +1462,7 @@ fn merge(
                 ) => {
                     let default_specifier = clause1.default_specifier().ok()?;
                     let namespace_specifier = clause2.namespace_specifier().ok()?;
-                    let comma_token = make::token(T![,])
-                        .with_trailing_trivia([(TriviaPieceKind::Whitespace, " ")]);
+                    let comma_token = make::token(T![,]).with_trailing_space();
                     let merged_clause = make::js_import_combined_clause(
                         default_specifier.trim_trailing_trivia()?,
                         comma_token,
@@ -1274,8 +1513,7 @@ fn merge(
                 ) => {
                     let default_specifier = clause1.default_specifier().ok()?;
                     let named_specifiers = clause2.named_specifiers().ok()?;
-                    let comma_token = make::token(T![,])
-                        .with_trailing_trivia([(TriviaPieceKind::Whitespace, " ")]);
+                    let comma_token = make::token(T![,]).with_trailing_space();
                     let merged_clause = make::js_import_combined_clause(
                         default_specifier.trim_trailing_trivia()?,
                         comma_token,

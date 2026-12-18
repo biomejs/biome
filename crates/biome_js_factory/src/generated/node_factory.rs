@@ -5,6 +5,12 @@ use biome_js_syntax::{
     JsSyntaxElement as SyntaxElement, JsSyntaxNode as SyntaxNode, JsSyntaxToken as SyntaxToken, *,
 };
 use biome_rowan::AstNode;
+pub fn astro_implicit_fragment(elements: JsxChildList) -> AstroImplicitFragment {
+    AstroImplicitFragment::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::ASTRO_IMPLICIT_FRAGMENT,
+        [Some(SyntaxElement::Node(elements.into_syntax()))],
+    ))
+}
 pub fn js_accessor_modifier(modifier_token: SyntaxToken) -> JsAccessorModifier {
     JsAccessorModifier::unwrap_cast(SyntaxNode::new_detached(
         JsSyntaxKind::JS_ACCESSOR_MODIFIER,
@@ -1327,17 +1333,31 @@ impl JsExpressionStatementBuilder {
         ))
     }
 }
-pub fn js_expression_template_root(
-    expression: AnyJsExpression,
+pub fn js_expression_template_root(eof_token: SyntaxToken) -> JsExpressionTemplateRootBuilder {
+    JsExpressionTemplateRootBuilder {
+        eof_token,
+        expression: None,
+    }
+}
+pub struct JsExpressionTemplateRootBuilder {
     eof_token: SyntaxToken,
-) -> JsExpressionTemplateRoot {
-    JsExpressionTemplateRoot::unwrap_cast(SyntaxNode::new_detached(
-        JsSyntaxKind::JS_EXPRESSION_TEMPLATE_ROOT,
-        [
-            Some(SyntaxElement::Node(expression.into_syntax())),
-            Some(SyntaxElement::Token(eof_token)),
-        ],
-    ))
+    expression: Option<AnyJsExpression>,
+}
+impl JsExpressionTemplateRootBuilder {
+    pub fn with_expression(mut self, expression: AnyJsExpression) -> Self {
+        self.expression = Some(expression);
+        self
+    }
+    pub fn build(self) -> JsExpressionTemplateRoot {
+        JsExpressionTemplateRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_EXPRESSION_TEMPLATE_ROOT,
+            [
+                self.expression
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
 }
 pub fn js_extends_clause(
     extends_token: SyntaxToken,
@@ -3392,19 +3412,188 @@ pub fn js_super_expression(super_token: SyntaxToken) -> JsSuperExpression {
         [Some(SyntaxElement::Token(super_token))],
     ))
 }
-pub fn js_svelte_snippet_root(
-    name: AnyJsBinding,
-    parameters: JsParameters,
+pub fn js_svelte_await_binding_root(
+    binding: AnyJsBindingPattern,
     eof_token: SyntaxToken,
-) -> JsSvelteSnippetRoot {
-    JsSvelteSnippetRoot::unwrap_cast(SyntaxNode::new_detached(
-        JsSyntaxKind::JS_SVELTE_SNIPPET_ROOT,
+) -> JsSvelteAwaitBindingRootBuilder {
+    JsSvelteAwaitBindingRootBuilder {
+        binding,
+        eof_token,
+        type_annotation: None,
+    }
+}
+pub struct JsSvelteAwaitBindingRootBuilder {
+    binding: AnyJsBindingPattern,
+    eof_token: SyntaxToken,
+    type_annotation: Option<TsTypeAnnotation>,
+}
+impl JsSvelteAwaitBindingRootBuilder {
+    pub fn with_type_annotation(mut self, type_annotation: TsTypeAnnotation) -> Self {
+        self.type_annotation = Some(type_annotation);
+        self
+    }
+    pub fn build(self) -> JsSvelteAwaitBindingRoot {
+        JsSvelteAwaitBindingRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT,
+            [
+                Some(SyntaxElement::Node(self.binding.into_syntax())),
+                self.type_annotation
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
+}
+pub fn js_svelte_declaration_root(
+    declaration: AnyJsSvelteDeclaration,
+    eof_token: SyntaxToken,
+) -> JsSvelteDeclarationRootBuilder {
+    JsSvelteDeclarationRootBuilder {
+        declaration,
+        eof_token,
+        semicolon_token: None,
+    }
+}
+pub struct JsSvelteDeclarationRootBuilder {
+    declaration: AnyJsSvelteDeclaration,
+    eof_token: SyntaxToken,
+    semicolon_token: Option<SyntaxToken>,
+}
+impl JsSvelteDeclarationRootBuilder {
+    pub fn with_semicolon_token(mut self, semicolon_token: SyntaxToken) -> Self {
+        self.semicolon_token = Some(semicolon_token);
+        self
+    }
+    pub fn build(self) -> JsSvelteDeclarationRoot {
+        JsSvelteDeclarationRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_SVELTE_DECLARATION_ROOT,
+            [
+                Some(SyntaxElement::Node(self.declaration.into_syntax())),
+                self.semicolon_token
+                    .map(|token| SyntaxElement::Token(token)),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
+}
+pub fn js_svelte_each_binding_root(
+    context: AnyJsBindingPattern,
+    eof_token: SyntaxToken,
+) -> JsSvelteEachBindingRootBuilder {
+    JsSvelteEachBindingRootBuilder {
+        context,
+        eof_token,
+        type_annotation: None,
+        index: None,
+        key: None,
+    }
+}
+pub struct JsSvelteEachBindingRootBuilder {
+    context: AnyJsBindingPattern,
+    eof_token: SyntaxToken,
+    type_annotation: Option<TsTypeAnnotation>,
+    index: Option<JsSvelteEachIndex>,
+    key: Option<JsSvelteEachKey>,
+}
+impl JsSvelteEachBindingRootBuilder {
+    pub fn with_type_annotation(mut self, type_annotation: TsTypeAnnotation) -> Self {
+        self.type_annotation = Some(type_annotation);
+        self
+    }
+    pub fn with_index(mut self, index: JsSvelteEachIndex) -> Self {
+        self.index = Some(index);
+        self
+    }
+    pub fn with_key(mut self, key: JsSvelteEachKey) -> Self {
+        self.key = Some(key);
+        self
+    }
+    pub fn build(self) -> JsSvelteEachBindingRoot {
+        JsSvelteEachBindingRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_SVELTE_EACH_BINDING_ROOT,
+            [
+                Some(SyntaxElement::Node(self.context.into_syntax())),
+                self.type_annotation
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                self.index
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                self.key
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
+}
+pub fn js_svelte_each_index(comma_token: SyntaxToken, binding: AnyJsBinding) -> JsSvelteEachIndex {
+    JsSvelteEachIndex::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_SVELTE_EACH_INDEX,
         [
-            Some(SyntaxElement::Node(name.into_syntax())),
-            Some(SyntaxElement::Node(parameters.into_syntax())),
+            Some(SyntaxElement::Token(comma_token)),
+            Some(SyntaxElement::Node(binding.into_syntax())),
+        ],
+    ))
+}
+pub fn js_svelte_each_key(
+    l_paren_token: SyntaxToken,
+    expression: AnyJsExpression,
+    r_paren_token: SyntaxToken,
+) -> JsSvelteEachKey {
+    JsSvelteEachKey::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_SVELTE_EACH_KEY,
+        [
+            Some(SyntaxElement::Token(l_paren_token)),
+            Some(SyntaxElement::Node(expression.into_syntax())),
+            Some(SyntaxElement::Token(r_paren_token)),
+        ],
+    ))
+}
+pub fn js_svelte_legacy_const_root(
+    declarator: AnyJsSvelteLegacyConstDeclarator,
+    eof_token: SyntaxToken,
+) -> JsSvelteLegacyConstRoot {
+    JsSvelteLegacyConstRoot::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_SVELTE_LEGACY_CONST_ROOT,
+        [
+            Some(SyntaxElement::Node(declarator.into_syntax())),
             Some(SyntaxElement::Token(eof_token)),
         ],
     ))
+}
+pub fn js_svelte_snippet_root(
+    name: AnyJsBinding,
+    parameters: AnyJsSvelteSnippetParameters,
+    eof_token: SyntaxToken,
+) -> JsSvelteSnippetRootBuilder {
+    JsSvelteSnippetRootBuilder {
+        name,
+        parameters,
+        eof_token,
+        type_parameters: None,
+    }
+}
+pub struct JsSvelteSnippetRootBuilder {
+    name: AnyJsBinding,
+    parameters: AnyJsSvelteSnippetParameters,
+    eof_token: SyntaxToken,
+    type_parameters: Option<TsTypeParameters>,
+}
+impl JsSvelteSnippetRootBuilder {
+    pub fn with_type_parameters(mut self, type_parameters: TsTypeParameters) -> Self {
+        self.type_parameters = Some(type_parameters);
+        self
+    }
+    pub fn build(self) -> JsSvelteSnippetRoot {
+        JsSvelteSnippetRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_SVELTE_SNIPPET_ROOT,
+            [
+                Some(SyntaxElement::Node(self.name.into_syntax())),
+                self.type_parameters
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                Some(SyntaxElement::Node(self.parameters.into_syntax())),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
 }
 pub fn js_switch_statement(
     switch_token: SyntaxToken,
@@ -3714,6 +3903,30 @@ impl JsVariableStatementBuilder {
         ))
     }
 }
+pub fn js_vue_generic_root(
+    items: AnyJsVueGenericTypeParameters,
+    eof_token: SyntaxToken,
+) -> JsVueGenericRoot {
+    JsVueGenericRoot::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_VUE_GENERIC_ROOT,
+        [
+            Some(SyntaxElement::Node(items.into_syntax())),
+            Some(SyntaxElement::Token(eof_token)),
+        ],
+    ))
+}
+pub fn js_vue_slot_props_root(
+    parameters: JsParameterList,
+    eof_token: SyntaxToken,
+) -> JsVueSlotPropsRoot {
+    JsVueSlotPropsRoot::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_VUE_SLOT_PROPS_ROOT,
+        [
+            Some(SyntaxElement::Node(parameters.into_syntax())),
+            Some(SyntaxElement::Token(eof_token)),
+        ],
+    ))
+}
 pub fn js_while_statement(
     while_token: SyntaxToken,
     l_paren_token: SyntaxToken,
@@ -3871,14 +4084,14 @@ pub fn jsx_closing_fragment(
 }
 pub fn jsx_element(
     opening_element: JsxOpeningElement,
-    children: JsxChildList,
+    elements: JsxChildList,
     closing_element: JsxClosingElement,
 ) -> JsxElement {
     JsxElement::unwrap_cast(SyntaxNode::new_detached(
         JsSyntaxKind::JSX_ELEMENT,
         [
             Some(SyntaxElement::Node(opening_element.into_syntax())),
-            Some(SyntaxElement::Node(children.into_syntax())),
+            Some(SyntaxElement::Node(elements.into_syntax())),
             Some(SyntaxElement::Node(closing_element.into_syntax())),
         ],
     ))
@@ -3931,14 +4144,14 @@ impl JsxExpressionChildBuilder {
 }
 pub fn jsx_fragment(
     opening_fragment: JsxOpeningFragment,
-    children: JsxChildList,
+    elements: JsxChildList,
     closing_fragment: JsxClosingFragment,
 ) -> JsxFragment {
     JsxFragment::unwrap_cast(SyntaxNode::new_detached(
         JsSyntaxKind::JSX_FRAGMENT,
         [
             Some(SyntaxElement::Node(opening_fragment.into_syntax())),
-            Some(SyntaxElement::Node(children.into_syntax())),
+            Some(SyntaxElement::Node(elements.into_syntax())),
             Some(SyntaxElement::Node(closing_fragment.into_syntax())),
         ],
     ))
@@ -4039,29 +4252,32 @@ pub fn jsx_self_closing_element(
     l_angle_token: SyntaxToken,
     name: AnyJsxElementName,
     attributes: JsxAttributeList,
-    slash_token: SyntaxToken,
     r_angle_token: SyntaxToken,
 ) -> JsxSelfClosingElementBuilder {
     JsxSelfClosingElementBuilder {
         l_angle_token,
         name,
         attributes,
-        slash_token,
         r_angle_token,
         type_arguments: None,
+        slash_token: None,
     }
 }
 pub struct JsxSelfClosingElementBuilder {
     l_angle_token: SyntaxToken,
     name: AnyJsxElementName,
     attributes: JsxAttributeList,
-    slash_token: SyntaxToken,
     r_angle_token: SyntaxToken,
     type_arguments: Option<TsTypeArguments>,
+    slash_token: Option<SyntaxToken>,
 }
 impl JsxSelfClosingElementBuilder {
     pub fn with_type_arguments(mut self, type_arguments: TsTypeArguments) -> Self {
         self.type_arguments = Some(type_arguments);
+        self
+    }
+    pub fn with_slash_token(mut self, slash_token: SyntaxToken) -> Self {
+        self.slash_token = Some(slash_token);
         self
     }
     pub fn build(self) -> JsxSelfClosingElement {
@@ -4073,7 +4289,7 @@ impl JsxSelfClosingElementBuilder {
                 self.type_arguments
                     .map(|token| SyntaxElement::Node(token.into_syntax())),
                 Some(SyntaxElement::Node(self.attributes.into_syntax())),
-                Some(SyntaxElement::Token(self.slash_token)),
+                self.slash_token.map(|token| SyntaxElement::Token(token)),
                 Some(SyntaxElement::Token(self.r_angle_token)),
             ],
         ))
@@ -4081,15 +4297,24 @@ impl JsxSelfClosingElementBuilder {
 }
 pub fn jsx_shorthand_attribute(
     l_curly_token: SyntaxToken,
-    name: JsReferenceIdentifier,
+    expression: AnyJsExpression,
     r_curly_token: SyntaxToken,
 ) -> JsxShorthandAttribute {
     JsxShorthandAttribute::unwrap_cast(SyntaxNode::new_detached(
         JsSyntaxKind::JSX_SHORTHAND_ATTRIBUTE,
         [
             Some(SyntaxElement::Token(l_curly_token)),
-            Some(SyntaxElement::Node(name.into_syntax())),
+            Some(SyntaxElement::Node(expression.into_syntax())),
             Some(SyntaxElement::Token(r_curly_token)),
+        ],
+    ))
+}
+pub fn jsx_single_tag_root(tag: AnyJsxSingleTag, eof_token: SyntaxToken) -> JsxSingleTagRoot {
+    JsxSingleTagRoot::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JSX_SINGLE_TAG_ROOT,
+        [
+            Some(SyntaxElement::Node(tag.into_syntax())),
+            Some(SyntaxElement::Token(eof_token)),
         ],
     ))
 }
@@ -7547,6 +7772,16 @@ where
 {
     JsBogusStatement::unwrap_cast(SyntaxNode::new_detached(
         JsSyntaxKind::JS_BOGUS_STATEMENT,
+        slots,
+    ))
+}
+pub fn js_bogus_variable_declaration<I>(slots: I) -> JsBogusVariableDeclaration
+where
+    I: IntoIterator<Item = Option<SyntaxElement>>,
+    I::IntoIter: ExactSizeIterator,
+{
+    JsBogusVariableDeclaration::unwrap_cast(SyntaxNode::new_detached(
+        JsSyntaxKind::JS_BOGUS_VARIABLE_DECLARATION,
         slots,
     ))
 }

@@ -1,7 +1,7 @@
-name: "Lint Pull Request Titles"
+name: 'Lint Pull Request Titles'
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -15,7 +15,7 @@ jobs:
     name: Validate PR title
     runs-on: depot-ubuntu-24.04-arm-small
     steps:
-      - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         id: lint_pr_title
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -46,13 +46,15 @@ jobs:
             release
             [A-Z_-]+
           # Configure additional validation for the subject based on a regex.
-          # Ensures that the subject doesn't start with an uppercase character.
-          subjectPattern: ^[^A-Z].*$
+          # Ensures that the subject doesn't start with an uppercase character or end with three periods
+          # or an ellipsis character. GitHub truncates long titles with `…` (U+2026).
+          subjectPattern: ^(?!.*(\.\.\.|…)$)[^A-Z].*$
           # If `subjectPattern` is configured, you can use this property to override
           # the default error message that is shown when the pattern doesn't match.
           # The variables `subject` and `title` can be used within the message.
           subjectPatternError: |
             The subject "{subject}" found in the pull request title "{title}"
             didn't match the configured pattern.
-            Please ensure that the subject doesn't start with an uppercase character.
+            Please ensure that the subject doesn't start with an uppercase character
+            or end with three periods or an ellipsis (…).
             The scope should not be in UPPERCASE.

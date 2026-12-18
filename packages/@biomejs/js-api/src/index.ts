@@ -13,10 +13,9 @@ import type {
 import { BiomeCommon } from "./common";
 
 export type * from "./common";
+export { spanInBytesToSpanInCodeUnits } from "./common";
 export type Configuration =
-	| ConfigurationBundler
-	| ConfigurationNodejs
-	| ConfigurationWeb;
+	ConfigurationBundler | ConfigurationNodejs | ConfigurationWeb;
 export type Diagnostic = DiagnosticBundler | DiagnosticNodeJs | DiagnosticWeb;
 
 /**

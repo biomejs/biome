@@ -1,0 +1,55 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --only=nursery/useTailwindSortedClasses '<TEMP_DIR>/force_ignored_tailwind_stylesheet_errors'
+```
+
+## `biome.json`
+
+```json
+{
+  "files": { "includes": ["**", "!!**/generated/**"] },
+  "tailwind": { "stylesheet": "./generated/app.css" },
+  "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}
+```
+
+## `generated/app.css`
+
+```css
+@theme { --color-brand: #00f; }
+```
+
+## `src/App.jsx`
+
+```jsx
+export const a = <div className="bg-brand flex" />;
+
+```
+
+# Termination Message
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+<TEMP_DIR>/force_ignored_tailwind_stylesheet_errors/generated/app.css configuration ━━━━━━━━━━━━━━━━━━━━
+
+  × Biome doesn't read the Tailwind CSS stylesheet <TEMP_DIR>/force_ignored_tailwind_stylesheet_errors/generated/app.css set in tailwind.stylesheet because files.includes force-ignores it.
+  
+  i Remove the forced-ignore (`!!`) pattern from `files.includes`, or move the stylesheet to a path that isn't force-ignored.
+  
+
+```

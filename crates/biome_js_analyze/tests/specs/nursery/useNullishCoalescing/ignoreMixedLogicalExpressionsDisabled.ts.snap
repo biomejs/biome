@@ -1,0 +1,251 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: ignoreMixedLogicalExpressionsDisabled.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+declare const a: string | null;
+declare const b: string;
+declare const c: string;
+
+// `||` as an operand of `&&`
+const r1 = (a || 'default') && b;
+
+// `||` with a `&&` operand
+const r2 = a || (b && c);
+
+// `||` as the left operand of `&&`
+const r3 = (a || b) && c;
+
+// `||` inside nested `&&`
+const r4 = (a || b) && c && b;
+
+// `||=` with a `&&` right-hand side
+declare let assignMixed: string | null;
+assignMixed ||= b && c;
+
+// Chained `||` with a `&&` operand
+declare const x: string | null;
+declare const y: string;
+declare const z: string;
+declare const w: string;
+const r5 = x || y || (z && w);
+
+// Nested `||=` with a `&&` in the inner right-hand side
+declare let outerAssign: string | null;
+declare let innerAssign: string | null;
+outerAssign ||= innerAssign ||= b && c;
+
+// The same with parentheses around the inner `||=`
+declare let parenOuter: string | null;
+declare let parenInner: string | null;
+parenOuter ||= (parenInner ||= b && c);
+
+```
+
+# Diagnostics
+```
+ignoreMixedLogicalExpressionsDisabled.ts:8:15 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+     7 │ // `||` as an operand of `&&`
+   > 8 │ const r1 = (a || 'default') && b;
+       │               ^^
+     9 │ 
+    10 │ // `||` with a `&&` operand
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:11:14 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    10 │ // `||` with a `&&` operand
+  > 11 │ const r2 = a || (b && c);
+       │              ^^
+    12 │ 
+    13 │ // `||` as the left operand of `&&`
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:14:15 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    13 │ // `||` as the left operand of `&&`
+  > 14 │ const r3 = (a || b) && c;
+       │               ^^
+    15 │ 
+    16 │ // `||` inside nested `&&`
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:17:15 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    16 │ // `||` inside nested `&&`
+  > 17 │ const r4 = (a || b) && c && b;
+       │               ^^
+    18 │ 
+    19 │ // `||=` with a `&&` right-hand side
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:21:13 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    19 │ // `||=` with a `&&` right-hand side
+    20 │ declare let assignMixed: string | null;
+  > 21 │ assignMixed ||= b && c;
+       │             ^^^
+    22 │ 
+    23 │ // Chained `||` with a `&&` operand
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:28:14 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ?? instead of ||.
+  
+    26 │ declare const z: string;
+    27 │ declare const w: string;
+  > 28 │ const r5 = x || y || (z && w);
+       │              ^^
+    29 │ 
+    30 │ // Nested `||=` with a `&&` in the inner right-hand side
+  
+  i The || operator checks for all falsy values (including 0, '', and false), while ?? only checks for null and undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:33:13 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    31 │ declare let outerAssign: string | null;
+    32 │ declare let innerAssign: string | null;
+  > 33 │ outerAssign ||= innerAssign ||= b && c;
+       │             ^^^
+    34 │ 
+    35 │ // The same with parentheses around the inner `||=`
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:33:29 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    31 │ declare let outerAssign: string | null;
+    32 │ declare let innerAssign: string | null;
+  > 33 │ outerAssign ||= innerAssign ||= b && c;
+       │                             ^^^
+    34 │ 
+    35 │ // The same with parentheses around the inner `||=`
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:38:12 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    36 │ declare let parenOuter: string | null;
+    37 │ declare let parenInner: string | null;
+  > 38 │ parenOuter ||= (parenInner ||= b && c);
+       │            ^^^
+    39 │ 
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ignoreMixedLogicalExpressionsDisabled.ts:38:28 lint/nursery/useNullishCoalescing ━━━━━━━━━━━━━━━━━━━
+
+  i Use ??= instead of ||=.
+  
+    36 │ declare let parenOuter: string | null;
+    37 │ declare let parenInner: string | null;
+  > 38 │ parenOuter ||= (parenInner ||= b && c);
+       │                            ^^^
+    39 │ 
+  
+  i The ||= operator assigns when the left side is falsy, while ??= only assigns when it is null or undefined.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/8043 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

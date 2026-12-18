@@ -114,3 +114,14 @@ function switchAliasedBoolean(value: boolean | AliasedBoolean): number {
 			return 1;
 	}
 }
+
+function exhaustiveSwitchOnAsConstStringDiscriminant(): void {
+	const wrappedSwitch = { kind: "wrapped" as const };
+	switch (wrappedSwitch.kind) {
+	}
+}
+declare const bigintUnion: 1n | 2n;
+switch (bigintUnion) {
+	case 1n:
+		break;
+}

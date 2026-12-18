@@ -39,8 +39,10 @@ SyntaxElement = SyntaxElement
 TwBogus = SyntaxElement*
 TwBogusCandidate = SyntaxElement*
 TwBogusVariant = SyntaxElement*
+TwBogusVariantSegment = SyntaxElement*
 TwBogusModifier = SyntaxElement*
 TwBogusValue = SyntaxElement*
+CssBogusPropertyValue = SyntaxElement*
 
 // Reference:
 // https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/src/candidate.ts
@@ -49,16 +51,21 @@ TwBogusValue = SyntaxElement*
 
 TwRoot =
 	bom: 'UNICODE_BOM'?
+	leading_whitespace: ' '?
 	candidates: TwCandidateList
 	eof: 'EOF'
 
-TwCandidateList = AnyTwFullCandidate*
+TwCandidateList = (AnyTwFullCandidate (' ' AnyTwFullCandidate)* ' '?)
 
 AnyTwFullCandidate = TwFullCandidate | TwBogusCandidate
 
 // A Candidate is essentially a CSS class from an end user perspective. It's what the end user puts inside the `class` attribute in their HTML, separated by spaces.
+// The important flag is written as a trailing `!` (`flex!`); the leading
+// form (`!flex`) is Tailwind's legacy spelling and is still accepted, but a
+// candidate can't carry both.
 TwFullCandidate =
 	variants: TwVariantList
+	legacy_important: '!'?
 	negative: '-'?
 	candidate: AnyTwCandidate
 	'!'?
@@ -74,16 +81,21 @@ TwArbitraryCandidate =
 	'['
 	property: 'tw_property'
 	':'
-	value: 'tw_value'
+	value: CssGenericComponentValueList
 	']'
 	modifier: AnyTwModifier?
 
-// Static candidates are candidates that don't take any arguments.
+// Static candidates are candidates that don't take any arguments. A
+// modifier can still follow the bare name: `@container/sidebar` names
+// the container, and invalid forms like `flex/50` must stay one
+// candidate so the class survives as a unit.
 //
 // underline
 // box-border
+// @container/sidebar
 TwStaticCandidate =
 	base: 'tw_base'
+	modifier: AnyTwModifier?
 
 // Functional candidates are candidates that can take an argument.
 //
@@ -101,9 +113,7 @@ TwVariantList = (AnyTwVariant (':' AnyTwVariant)* ':'?)
 
 // A Variant is a selector that modifies what the Candidate applies to.
 AnyTwVariant = TwArbitraryVariant
-	| TwStaticVariant
-	| TwFunctionalVariant
-	| TwDataAttribute
+	| TwVariantExpression
 	| TwBogusVariant
 
 // Arbitrary variants are variants that take a selector and generate a variant on the fly.
@@ -114,26 +124,53 @@ TwArbitraryVariant =
 	selector: 'tw_selector'
 	']'
 
-// Static variants are variants that don't take any arguments.
+// Non-arbitrary variants are represented as syntax-level segment lists.
+// A bracketed value can glue directly to the last segment with no `-`
+// separator (`@[400px]:` is the container root plus an arbitrary size),
+// and a variant can carry a modifier: named group/peer scopes
+// (`group-hover/menu:`) and named container queries (`@sm/main:`).
 //
 // hover:text-red-500
 // ^^^^^
-TwStaticVariant =
-	base: 'tw_base'
+// group-data-[state=open]:block
+// ^^^^^^^^^^^^^^^^^^^^^^^
+TwVariantExpression =
+	segments: TwVariantSegmentList
+	glued_value: TwArbitraryVariantSegment?
+	modifier: AnyTwModifier?
 
-// aria-disabled:text-red-500
-// ^^^^^^^^^^^^^
-// aria-[disabled]:text-red-500
-// ^^^^^^^^^^^^^^^
-TwFunctionalVariant =
-	base: 'tw_base'
-	'-'
-	value: AnyTwValue
+TwVariantSegmentList =
+	AnyTwVariantSegment ('-' AnyTwVariantSegment)*
+
+AnyTwVariantSegment =
+	TwNamedVariantSegment
+	| TwArbitraryVariantSegment
+	| TwCssVariableVariantSegment
+	| TwBogusVariantSegment
+
+TwNamedVariantSegment =
+	value: 'tw_variant_segment'
+
+TwArbitraryVariantSegment =
+	'['
+	value: 'tw_selector'
+	']'
+
+// The parentheses hold the arguments of a CSS `var()` call.
+//
+// min-(--breakpoint-tablet):flex
+//     ^^^^^^^^^^^^^^^^^^^^^
+TwCssVariableVariantSegment =
+	'('
+	value: CssParameterList
+	')'
+
 
 AnyTwValue = TwNamedValue
+	| TwNumberValue
+	| TwPercentageValue
 	| TwArbitraryValue
 	| TwCssVariableValue
-	| TwDataAttribute
 	| TwBogusValue
 
 // bg-red-500
@@ -141,19 +178,47 @@ AnyTwValue = TwNamedValue
 TwNamedValue =
 	value: 'tw_value'
 
+// w-3
+//   ^
+TwNumberValue =
+	value: 'tw_number'
+
+// progress-50%
+//          ^^^
+TwPercentageValue =
+	value: 'tw_number'
+	'%'
+
 // bg-[#ff0000]
 //    ^^^^^^^^^
 TwArbitraryValue =
 	'['
-	value: 'tw_value'
+	value: CssGenericComponentValueList
 	']'
 
+// The parentheses hold the arguments of a CSS `var()` call, optionally
+// preceded by a type hint.
+//
 // bg-(--brand-primary)
 //    ^^^^^^^^^^^^^^^^^
+// bg-(--brand,var(--fallback))
+//    ^^^^^^^^^^^^^^^^^^^^^^^^^
+// bg-(color:--brand)
+//    ^^^^^^^^^^^^^^^
 TwCssVariableValue =
 	'('
-	value: 'tw_value'
+	type_hint: TwTypeHint?
+	value: CssParameterList
 	')'
+
+// The data type a CSS variable value resolves to. Tailwind uses it to
+// pick a utility when the base accepts more than one type.
+//
+// bg-(color:--brand)
+//     ^^^^^^
+TwTypeHint =
+	name: 'tw_value'
+	':'
 
 AnyTwModifier = TwModifier | TwBogusModifier
 
@@ -165,24 +230,103 @@ TwModifier =
 	'/'
 	value: AnyTwValue
 
-// data-[state=open]:hidden
-// ^^^^^^^^^^^^^^^^^
-// group-data-active:hidden
-//       ^^^^^^^^^^^
-TwDataAttribute =
-	'data'
-	'-'
-	value: AnyTwDataAttributeValue
+CssGenericComponentValueList = AnyCssGenericComponentValue*
 
-AnyTwDataAttributeValue =
-	TwNamedValue |
-	TwArbitraryValue |
-	TwBogusValue
+AnyCssGenericComponentValue =
+	AnyCssValue
+	| CssGenericDelimiter
 
-// TODO: replace TwArbitraryValue in AnyTwDataAttributeValue with this
-// TwDataAttributeArbitraryValue =
-//	'['
-//	key: 'tw_value'
-//	'='
-//	value: 'tw_value'
-//	']'
+CssGenericDelimiter =
+	value: (',' | '/' | ':' | '=' | '.')
+
+CssComponentValueList = AnyCssValue*
+
+AnyCssValue =
+	CssIdentifier
+	| CssDashedIdentifier
+	| CssString
+	| CssNumber
+	| AnyCssDimension
+	| CssPercentage
+	| CssRatio
+	| AnyCssFunction
+	| CssColor
+	| CssUnaryExpression
+	| CssBinaryExpression
+	| CssParenthesizedExpression
+	| CssBogusPropertyValue
+
+CssIdentifier = 'ident'
+
+CssDashedIdentifier = 'ident'
+
+CssString = value: 'CSS_STRING_LITERAL'
+
+CssNumber = value: 'CSS_NUMBER_LITERAL'
+
+AnyCssDimension = CssRegularDimension | CssUnknownDimension
+
+CssRegularDimension =
+	value: 'CSS_NUMBER_LITERAL'
+	unit: 'ident'
+
+CssUnknownDimension =
+	value: 'CSS_NUMBER_LITERAL'
+	unit: 'ident'
+
+CssPercentage =
+	value: 'CSS_NUMBER_LITERAL'
+	'%'
+
+CssRatio =
+	left: CssNumber
+	'/'
+	right: CssNumber
+
+AnyCssFunction = CssFunction | CssUrlFunction
+
+CssFunction =
+	name: CssIdentifier
+	'('
+	parameters: CssParameterList
+	')'
+
+CssUrlFunction =
+	'url'
+	'('
+	value: AnyCssUrlValue?
+	')'
+
+AnyCssUrlValue =
+	CssUrlValueRaw
+	| CssString
+	| CssParameterList
+
+CssUrlValueRaw = value: 'CSS_URL_VALUE_RAW_LITERAL'
+
+CssParameterList = AnyCssExpression (',' AnyCssExpression)* ','?
+
+AnyCssExpression =
+	CssListOfComponentValuesExpression
+	| CssBinaryExpression
+	| CssUnaryExpression
+	| CssParenthesizedExpression
+	| CssBogusPropertyValue
+
+CssListOfComponentValuesExpression = CssComponentValueList
+
+CssBinaryExpression =
+	left: AnyCssExpression
+	operator: ('+' | '-' | '*' | '/')
+	right: AnyCssExpression
+
+CssUnaryExpression =
+	operator: ('+' | '-' | '*')
+	argument: AnyCssExpression
+
+CssParenthesizedExpression =
+	'('
+	expression: AnyCssExpression?
+	')'
+
+CssColor = value: 'CSS_COLOR_LITERAL'

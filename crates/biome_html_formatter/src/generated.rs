@@ -6,6 +6,222 @@ use crate::{
     AsFormat, FormatBogusNodeRule, FormatNodeRule, HtmlFormatContext, HtmlFormatter, IntoFormat,
 };
 use biome_formatter::{FormatOwnedWithRule, FormatRefWithRule, FormatResult, FormatRule};
+impl FormatRule<biome_html_syntax::AngularBindingName>
+    for crate::angular::auxiliary::binding_name::FormatAngularBindingName
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularBindingName,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularBindingName>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularBindingName {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularBindingName,
+        crate::angular::auxiliary::binding_name::FormatAngularBindingName,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::angular::auxiliary::binding_name::FormatAngularBindingName::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularBindingName {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularBindingName,
+        crate::angular::auxiliary::binding_name::FormatAngularBindingName,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::angular::auxiliary::binding_name::FormatAngularBindingName::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::AngularEventBinding>
+    for crate::angular::auxiliary::event_binding::FormatAngularEventBinding
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularEventBinding,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularEventBinding>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularEventBinding {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularEventBinding,
+        crate::angular::auxiliary::event_binding::FormatAngularEventBinding,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::angular::auxiliary::event_binding::FormatAngularEventBinding::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularEventBinding {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularEventBinding,
+        crate::angular::auxiliary::event_binding::FormatAngularEventBinding,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::angular::auxiliary::event_binding::FormatAngularEventBinding::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::AngularPropertyBinding>
+    for crate::angular::auxiliary::property_binding::FormatAngularPropertyBinding
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularPropertyBinding,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularPropertyBinding>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularPropertyBinding {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularPropertyBinding,
+        crate::angular::auxiliary::property_binding::FormatAngularPropertyBinding,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::angular::auxiliary::property_binding::FormatAngularPropertyBinding::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularPropertyBinding {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularPropertyBinding,
+        crate::angular::auxiliary::property_binding::FormatAngularPropertyBinding,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::angular::auxiliary::property_binding::FormatAngularPropertyBinding::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::AngularStructuralDirective>
+    for crate::angular::auxiliary::structural_directive::FormatAngularStructuralDirective
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularStructuralDirective,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularStructuralDirective>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularStructuralDirective {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularStructuralDirective,
+        crate::angular::auxiliary::structural_directive::FormatAngularStructuralDirective,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: angular :: auxiliary :: structural_directive :: FormatAngularStructuralDirective :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularStructuralDirective {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularStructuralDirective,
+        crate::angular::auxiliary::structural_directive::FormatAngularStructuralDirective,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: angular :: auxiliary :: structural_directive :: FormatAngularStructuralDirective :: default ())
+    }
+}
+impl FormatRule<biome_html_syntax::AngularTemplateRefVariable>
+    for crate::angular::auxiliary::template_ref_variable::FormatAngularTemplateRefVariable
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularTemplateRefVariable,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularTemplateRefVariable>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularTemplateRefVariable {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularTemplateRefVariable,
+        crate::angular::auxiliary::template_ref_variable::FormatAngularTemplateRefVariable,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: angular :: auxiliary :: template_ref_variable :: FormatAngularTemplateRefVariable :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularTemplateRefVariable {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularTemplateRefVariable,
+        crate::angular::auxiliary::template_ref_variable::FormatAngularTemplateRefVariable,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: angular :: auxiliary :: template_ref_variable :: FormatAngularTemplateRefVariable :: default ())
+    }
+}
+impl FormatRule<biome_html_syntax::AngularTwoWayBinding>
+    for crate::angular::auxiliary::two_way_binding::FormatAngularTwoWayBinding
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AngularTwoWayBinding,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AngularTwoWayBinding>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AngularTwoWayBinding {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AngularTwoWayBinding,
+        crate::angular::auxiliary::two_way_binding::FormatAngularTwoWayBinding,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::angular::auxiliary::two_way_binding::FormatAngularTwoWayBinding::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AngularTwoWayBinding {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AngularTwoWayBinding,
+        crate::angular::auxiliary::two_way_binding::FormatAngularTwoWayBinding,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::angular::auxiliary::two_way_binding::FormatAngularTwoWayBinding::default(),
+        )
+    }
+}
 impl FormatRule<biome_html_syntax::AstroClassDirective>
     for crate::astro::auxiliary::class_directive::FormatAstroClassDirective
 {
@@ -79,6 +295,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroClientDirective {
         FormatOwnedWithRule::new(
             self,
             crate::astro::auxiliary::client_directive::FormatAstroClientDirective::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::AstroClosingFragment>
+    for crate::astro::auxiliary::closing_fragment::FormatAstroClosingFragment
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AstroClosingFragment,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AstroClosingFragment>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AstroClosingFragment {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AstroClosingFragment,
+        crate::astro::auxiliary::closing_fragment::FormatAstroClosingFragment,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::astro::auxiliary::closing_fragment::FormatAstroClosingFragment::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroClosingFragment {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AstroClosingFragment,
+        crate::astro::auxiliary::closing_fragment::FormatAstroClosingFragment,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::astro::auxiliary::closing_fragment::FormatAstroClosingFragment::default(),
         )
     }
 }
@@ -196,6 +450,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroEmbeddedContent {
         )
     }
 }
+impl FormatRule<biome_html_syntax::AstroFragment>
+    for crate::astro::auxiliary::fragment::FormatAstroFragment
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AstroFragment,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AstroFragment>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AstroFragment {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AstroFragment,
+        crate::astro::auxiliary::fragment::FormatAstroFragment,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::astro::auxiliary::fragment::FormatAstroFragment::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroFragment {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AstroFragment,
+        crate::astro::auxiliary::fragment::FormatAstroFragment,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::astro::auxiliary::fragment::FormatAstroFragment::default(),
+        )
+    }
+}
 impl FormatRule<biome_html_syntax::AstroFrontmatterElement>
     for crate::astro::auxiliary::frontmatter_element::FormatAstroFrontmatterElement
 {
@@ -269,6 +561,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroIsDirective {
         FormatOwnedWithRule::new(
             self,
             crate::astro::auxiliary::is_directive::FormatAstroIsDirective::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::AstroOpeningFragment>
+    for crate::astro::auxiliary::opening_fragment::FormatAstroOpeningFragment
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::AstroOpeningFragment,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::AstroOpeningFragment>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AstroOpeningFragment {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AstroOpeningFragment,
+        crate::astro::auxiliary::opening_fragment::FormatAstroOpeningFragment,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::astro::auxiliary::opening_fragment::FormatAstroOpeningFragment::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AstroOpeningFragment {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AstroOpeningFragment,
+        crate::astro::auxiliary::opening_fragment::FormatAstroOpeningFragment,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::astro::auxiliary::opening_fragment::FormatAstroOpeningFragment::default(),
         )
     }
 }
@@ -862,6 +1192,38 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::HtmlOpeningElement {
             self,
             crate::html::auxiliary::opening_element::FormatHtmlOpeningElement::default(),
         )
+    }
+}
+impl FormatRule<biome_html_syntax::HtmlProcessingInstruction>
+    for crate::html::auxiliary::processing_instruction::FormatHtmlProcessingInstruction
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::HtmlProcessingInstruction,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::HtmlProcessingInstruction>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::HtmlProcessingInstruction {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::HtmlProcessingInstruction,
+        crate::html::auxiliary::processing_instruction::FormatHtmlProcessingInstruction,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: html :: auxiliary :: processing_instruction :: FormatHtmlProcessingInstruction :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::HtmlProcessingInstruction {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::HtmlProcessingInstruction,
+        crate::html::auxiliary::processing_instruction::FormatHtmlProcessingInstruction,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: html :: auxiliary :: processing_instruction :: FormatHtmlProcessingInstruction :: default ())
     }
 }
 impl FormatRule<biome_html_syntax::HtmlRoot> for crate::html::auxiliary::root::FormatHtmlRoot {
@@ -1502,6 +1864,34 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindDirective {
         )
     }
 }
+impl FormatRule < biome_html_syntax :: SvelteBindFunctionBindingExpression > for crate :: svelte :: auxiliary :: bind_function_binding_expression :: FormatSvelteBindFunctionBindingExpression { type Context = HtmlFormatContext ; # [inline (always)] fn fmt (& self , node : & biome_html_syntax :: SvelteBindFunctionBindingExpression , f : & mut HtmlFormatter) -> FormatResult < () > { FormatNodeRule :: < biome_html_syntax :: SvelteBindFunctionBindingExpression > :: fmt (self , node , f) } }
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindFunctionBindingExpression {
+    type Format < 'a > = FormatRefWithRule < 'a , biome_html_syntax :: SvelteBindFunctionBindingExpression , crate :: svelte :: auxiliary :: bind_function_binding_expression :: FormatSvelteBindFunctionBindingExpression > ;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: svelte :: auxiliary :: bind_function_binding_expression :: FormatSvelteBindFunctionBindingExpression :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindFunctionBindingExpression {
+    type Format = FormatOwnedWithRule < biome_html_syntax :: SvelteBindFunctionBindingExpression , crate :: svelte :: auxiliary :: bind_function_binding_expression :: FormatSvelteBindFunctionBindingExpression > ;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: bind_function_binding_expression :: FormatSvelteBindFunctionBindingExpression :: default ())
+    }
+}
+impl FormatRule < biome_html_syntax :: SvelteBindFunctionBindingInitializerClause > for crate :: svelte :: auxiliary :: bind_function_binding_initializer_clause :: FormatSvelteBindFunctionBindingInitializerClause { type Context = HtmlFormatContext ; # [inline (always)] fn fmt (& self , node : & biome_html_syntax :: SvelteBindFunctionBindingInitializerClause , f : & mut HtmlFormatter) -> FormatResult < () > { FormatNodeRule :: < biome_html_syntax :: SvelteBindFunctionBindingInitializerClause > :: fmt (self , node , f) } }
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindFunctionBindingInitializerClause {
+    type Format < 'a > = FormatRefWithRule < 'a , biome_html_syntax :: SvelteBindFunctionBindingInitializerClause , crate :: svelte :: auxiliary :: bind_function_binding_initializer_clause :: FormatSvelteBindFunctionBindingInitializerClause > ;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: svelte :: auxiliary :: bind_function_binding_initializer_clause :: FormatSvelteBindFunctionBindingInitializerClause :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext>
+    for biome_html_syntax::SvelteBindFunctionBindingInitializerClause
+{
+    type Format = FormatOwnedWithRule < biome_html_syntax :: SvelteBindFunctionBindingInitializerClause , crate :: svelte :: auxiliary :: bind_function_binding_initializer_clause :: FormatSvelteBindFunctionBindingInitializerClause > ;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: bind_function_binding_initializer_clause :: FormatSvelteBindFunctionBindingInitializerClause :: default ())
+    }
+}
 impl FormatRule<biome_html_syntax::SvelteClassDirective>
     for crate::svelte::auxiliary::class_directive::FormatSvelteClassDirective
 {
@@ -1578,38 +1968,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteConstBlock {
         )
     }
 }
-impl FormatRule<biome_html_syntax::SvelteCurlyDestructuredName>
-    for crate::svelte::auxiliary::curly_destructured_name::FormatSvelteCurlyDestructuredName
-{
-    type Context = HtmlFormatContext;
-    #[inline(always)]
-    fn fmt(
-        &self,
-        node: &biome_html_syntax::SvelteCurlyDestructuredName,
-        f: &mut HtmlFormatter,
-    ) -> FormatResult<()> {
-        FormatNodeRule::<biome_html_syntax::SvelteCurlyDestructuredName>::fmt(self, node, f)
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteCurlyDestructuredName {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::SvelteCurlyDestructuredName,
-        crate::svelte::auxiliary::curly_destructured_name::FormatSvelteCurlyDestructuredName,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule :: new (self , crate :: svelte :: auxiliary :: curly_destructured_name :: FormatSvelteCurlyDestructuredName :: default ())
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteCurlyDestructuredName {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::SvelteCurlyDestructuredName,
-        crate::svelte::auxiliary::curly_destructured_name::FormatSvelteCurlyDestructuredName,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: curly_destructured_name :: FormatSvelteCurlyDestructuredName :: default ())
-    }
-}
 impl FormatRule<biome_html_syntax::SvelteDebugBlock>
     for crate::svelte::auxiliary::debug_block::FormatSvelteDebugBlock
 {
@@ -1645,6 +2003,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteDebugBlock {
         FormatOwnedWithRule::new(
             self,
             crate::svelte::auxiliary::debug_block::FormatSvelteDebugBlock::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::SvelteDeclarationBlock>
+    for crate::svelte::auxiliary::declaration_block::FormatSvelteDeclarationBlock
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::SvelteDeclarationBlock,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::SvelteDeclarationBlock>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteDeclarationBlock {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::SvelteDeclarationBlock,
+        crate::svelte::auxiliary::declaration_block::FormatSvelteDeclarationBlock,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::svelte::auxiliary::declaration_block::FormatSvelteDeclarationBlock::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteDeclarationBlock {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::SvelteDeclarationBlock,
+        crate::svelte::auxiliary::declaration_block::FormatSvelteDeclarationBlock,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::svelte::auxiliary::declaration_block::FormatSvelteDeclarationBlock::default(),
         )
     }
 }
@@ -1724,41 +2120,41 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteDirectiveValue {
         )
     }
 }
-impl FormatRule<biome_html_syntax::SvelteEachAsKeyedItem>
-    for crate::svelte::auxiliary::each_as_keyed_item::FormatSvelteEachAsKeyedItem
+impl FormatRule<biome_html_syntax::SvelteEachBindingClause>
+    for crate::svelte::auxiliary::each_binding_clause::FormatSvelteEachBindingClause
 {
     type Context = HtmlFormatContext;
     #[inline(always)]
     fn fmt(
         &self,
-        node: &biome_html_syntax::SvelteEachAsKeyedItem,
+        node: &biome_html_syntax::SvelteEachBindingClause,
         f: &mut HtmlFormatter,
     ) -> FormatResult<()> {
-        FormatNodeRule::<biome_html_syntax::SvelteEachAsKeyedItem>::fmt(self, node, f)
+        FormatNodeRule::<biome_html_syntax::SvelteEachBindingClause>::fmt(self, node, f)
     }
 }
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachAsKeyedItem {
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachBindingClause {
     type Format<'a> = FormatRefWithRule<
         'a,
-        biome_html_syntax::SvelteEachAsKeyedItem,
-        crate::svelte::auxiliary::each_as_keyed_item::FormatSvelteEachAsKeyedItem,
+        biome_html_syntax::SvelteEachBindingClause,
+        crate::svelte::auxiliary::each_binding_clause::FormatSvelteEachBindingClause,
     >;
     fn format(&self) -> Self::Format<'_> {
         FormatRefWithRule::new(
             self,
-            crate::svelte::auxiliary::each_as_keyed_item::FormatSvelteEachAsKeyedItem::default(),
+            crate::svelte::auxiliary::each_binding_clause::FormatSvelteEachBindingClause::default(),
         )
     }
 }
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachAsKeyedItem {
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachBindingClause {
     type Format = FormatOwnedWithRule<
-        biome_html_syntax::SvelteEachAsKeyedItem,
-        crate::svelte::auxiliary::each_as_keyed_item::FormatSvelteEachAsKeyedItem,
+        biome_html_syntax::SvelteEachBindingClause,
+        crate::svelte::auxiliary::each_binding_clause::FormatSvelteEachBindingClause,
     >;
     fn into_format(self) -> Self::Format {
         FormatOwnedWithRule::new(
             self,
-            crate::svelte::auxiliary::each_as_keyed_item::FormatSvelteEachAsKeyedItem::default(),
+            crate::svelte::auxiliary::each_binding_clause::FormatSvelteEachBindingClause::default(),
         )
     }
 }
@@ -1873,44 +2269,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachIndex {
         FormatOwnedWithRule::new(
             self,
             crate::svelte::auxiliary::each_index::FormatSvelteEachIndex::default(),
-        )
-    }
-}
-impl FormatRule<biome_html_syntax::SvelteEachKey>
-    for crate::svelte::auxiliary::each_key::FormatSvelteEachKey
-{
-    type Context = HtmlFormatContext;
-    #[inline(always)]
-    fn fmt(
-        &self,
-        node: &biome_html_syntax::SvelteEachKey,
-        f: &mut HtmlFormatter,
-    ) -> FormatResult<()> {
-        FormatNodeRule::<biome_html_syntax::SvelteEachKey>::fmt(self, node, f)
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachKey {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::SvelteEachKey,
-        crate::svelte::auxiliary::each_key::FormatSvelteEachKey,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule::new(
-            self,
-            crate::svelte::auxiliary::each_key::FormatSvelteEachKey::default(),
-        )
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachKey {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::SvelteEachKey,
-        crate::svelte::auxiliary::each_key::FormatSvelteEachKey,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule::new(
-            self,
-            crate::svelte::auxiliary::each_key::FormatSvelteEachKey::default(),
         )
     }
 }
@@ -2556,44 +2914,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteRenderBlock {
         )
     }
 }
-impl FormatRule<biome_html_syntax::SvelteRestBinding>
-    for crate::svelte::auxiliary::rest_binding::FormatSvelteRestBinding
-{
-    type Context = HtmlFormatContext;
-    #[inline(always)]
-    fn fmt(
-        &self,
-        node: &biome_html_syntax::SvelteRestBinding,
-        f: &mut HtmlFormatter,
-    ) -> FormatResult<()> {
-        FormatNodeRule::<biome_html_syntax::SvelteRestBinding>::fmt(self, node, f)
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteRestBinding {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::SvelteRestBinding,
-        crate::svelte::auxiliary::rest_binding::FormatSvelteRestBinding,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule::new(
-            self,
-            crate::svelte::auxiliary::rest_binding::FormatSvelteRestBinding::default(),
-        )
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteRestBinding {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::SvelteRestBinding,
-        crate::svelte::auxiliary::rest_binding::FormatSvelteRestBinding,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule::new(
-            self,
-            crate::svelte::auxiliary::rest_binding::FormatSvelteRestBinding::default(),
-        )
-    }
-}
 impl FormatRule<biome_html_syntax::SvelteSnippetBlock>
     for crate::svelte::auxiliary::snippet_block::FormatSvelteSnippetBlock
 {
@@ -2696,38 +3016,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteSnippetOpeningBl
         FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: snippet_opening_block :: FormatSvelteSnippetOpeningBlock :: default ())
     }
 }
-impl FormatRule<biome_html_syntax::SvelteSquareDestructuredName>
-    for crate::svelte::auxiliary::square_destructured_name::FormatSvelteSquareDestructuredName
-{
-    type Context = HtmlFormatContext;
-    #[inline(always)]
-    fn fmt(
-        &self,
-        node: &biome_html_syntax::SvelteSquareDestructuredName,
-        f: &mut HtmlFormatter,
-    ) -> FormatResult<()> {
-        FormatNodeRule::<biome_html_syntax::SvelteSquareDestructuredName>::fmt(self, node, f)
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteSquareDestructuredName {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::SvelteSquareDestructuredName,
-        crate::svelte::auxiliary::square_destructured_name::FormatSvelteSquareDestructuredName,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule :: new (self , crate :: svelte :: auxiliary :: square_destructured_name :: FormatSvelteSquareDestructuredName :: default ())
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteSquareDestructuredName {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::SvelteSquareDestructuredName,
-        crate::svelte::auxiliary::square_destructured_name::FormatSvelteSquareDestructuredName,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: square_destructured_name :: FormatSvelteSquareDestructuredName :: default ())
-    }
-}
 impl FormatRule<biome_html_syntax::SvelteStyleDirective>
     for crate::svelte::auxiliary::style_directive::FormatSvelteStyleDirective
 {
@@ -2764,6 +3052,70 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteStyleDirective {
             self,
             crate::svelte::auxiliary::style_directive::FormatSvelteStyleDirective::default(),
         )
+    }
+}
+impl FormatRule<biome_html_syntax::SvelteTemplateAttributeValue>
+    for crate::svelte::value::template_attribute_value::FormatSvelteTemplateAttributeValue
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::SvelteTemplateAttributeValue,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::SvelteTemplateAttributeValue>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateAttributeValue {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::SvelteTemplateAttributeValue,
+        crate::svelte::value::template_attribute_value::FormatSvelteTemplateAttributeValue,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: svelte :: value :: template_attribute_value :: FormatSvelteTemplateAttributeValue :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateAttributeValue {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::SvelteTemplateAttributeValue,
+        crate::svelte::value::template_attribute_value::FormatSvelteTemplateAttributeValue,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: svelte :: value :: template_attribute_value :: FormatSvelteTemplateAttributeValue :: default ())
+    }
+}
+impl FormatRule<biome_html_syntax::SvelteTemplateChunkElement>
+    for crate::svelte::auxiliary::template_chunk_element::FormatSvelteTemplateChunkElement
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::SvelteTemplateChunkElement,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::SvelteTemplateChunkElement>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateChunkElement {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::SvelteTemplateChunkElement,
+        crate::svelte::auxiliary::template_chunk_element::FormatSvelteTemplateChunkElement,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule :: new (self , crate :: svelte :: auxiliary :: template_chunk_element :: FormatSvelteTemplateChunkElement :: default ())
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateChunkElement {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::SvelteTemplateChunkElement,
+        crate::svelte::auxiliary::template_chunk_element::FormatSvelteTemplateChunkElement,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule :: new (self , crate :: svelte :: auxiliary :: template_chunk_element :: FormatSvelteTemplateChunkElement :: default ())
     }
 }
 impl FormatRule<biome_html_syntax::SvelteTransitionDirective>
@@ -3093,6 +3445,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::VueVForArrayBinding {
         FormatOwnedWithRule::new(
             self,
             crate::vue::auxiliary::v_for_array_binding::FormatVueVForArrayBinding::default(),
+        )
+    }
+}
+impl FormatRule<biome_html_syntax::VueVForDefaultBinding>
+    for crate::vue::auxiliary::v_for_default_binding::FormatVueVForDefaultBinding
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::VueVForDefaultBinding,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::VueVForDefaultBinding>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::VueVForDefaultBinding {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::VueVForDefaultBinding,
+        crate::vue::auxiliary::v_for_default_binding::FormatVueVForDefaultBinding,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::vue::auxiliary::v_for_default_binding::FormatVueVForDefaultBinding::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::VueVForDefaultBinding {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::VueVForDefaultBinding,
+        crate::vue::auxiliary::v_for_default_binding::FormatVueVForDefaultBinding,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::vue::auxiliary::v_for_default_binding::FormatVueVForDefaultBinding::default(),
         )
     }
 }
@@ -3540,6 +3930,31 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::HtmlElementList {
         )
     }
 }
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::HtmlRootItemList {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::HtmlRootItemList,
+        crate::html::lists::root_item_list::FormatHtmlRootItemList,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::html::lists::root_item_list::FormatHtmlRootItemList::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::HtmlRootItemList {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::HtmlRootItemList,
+        crate::html::lists::root_item_list::FormatHtmlRootItemList,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::html::lists::root_item_list::FormatHtmlRootItemList::default(),
+        )
+    }
+}
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteAwaitClausesList {
     type Format<'a> = FormatRefWithRule<
         'a,
@@ -3563,18 +3978,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteAwaitClausesList
             self,
             crate::svelte::lists::await_clauses_list::FormatSvelteAwaitClausesList::default(),
         )
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindingAssignmentBindingList {
-    type Format < 'a > = FormatRefWithRule < 'a , biome_html_syntax :: SvelteBindingAssignmentBindingList , crate :: svelte :: lists :: binding_assignment_binding_list :: FormatSvelteBindingAssignmentBindingList > ;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule :: new (self , crate :: svelte :: lists :: binding_assignment_binding_list :: FormatSvelteBindingAssignmentBindingList :: default ())
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindingAssignmentBindingList {
-    type Format = FormatOwnedWithRule < biome_html_syntax :: SvelteBindingAssignmentBindingList , crate :: svelte :: lists :: binding_assignment_binding_list :: FormatSvelteBindingAssignmentBindingList > ;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule :: new (self , crate :: svelte :: lists :: binding_assignment_binding_list :: FormatSvelteBindingAssignmentBindingList :: default ())
     }
 }
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteBindingList {
@@ -3643,6 +4046,31 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteElseIfClauseList
         FormatOwnedWithRule::new(
             self,
             crate::svelte::lists::else_if_clause_list::FormatSvelteElseIfClauseList::default(),
+        )
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateElementList {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::SvelteTemplateElementList,
+        crate::svelte::lists::template_element_list::FormatSvelteTemplateElementList,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::svelte::lists::template_element_list::FormatSvelteTemplateElementList::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteTemplateElementList {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::SvelteTemplateElementList,
+        crate::svelte::lists::template_element_list::FormatSvelteTemplateElementList,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::svelte::lists::template_element_list::FormatSvelteTemplateElementList::default(),
         )
     }
 }
@@ -3988,6 +4416,31 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::VueBogusDirectiveArgum
         )
     }
 }
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnyAngularBinding {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AnyAngularBinding,
+        crate::angular::any::binding::FormatAnyAngularBinding,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::angular::any::binding::FormatAnyAngularBinding::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnyAngularBinding {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AnyAngularBinding,
+        crate::angular::any::binding::FormatAnyAngularBinding,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::angular::any::binding::FormatAnyAngularBinding::default(),
+        )
+    }
+}
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnyAstroDirective {
     type Format<'a> = FormatRefWithRule<
         'a,
@@ -4163,6 +4616,31 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnyHtmlElement {
         )
     }
 }
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnyHtmlRootItem {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AnyHtmlRootItem,
+        crate::html::any::root_item::FormatAnyHtmlRootItem,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::html::any::root_item::FormatAnyHtmlRootItem::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnyHtmlRootItem {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AnyHtmlRootItem,
+        crate::html::any::root_item::FormatAnyHtmlRootItem,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::html::any::root_item::FormatAnyHtmlRootItem::default(),
+        )
+    }
+}
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnyHtmlTagName {
     type Format<'a> = FormatRefWithRule<
         'a,
@@ -4236,25 +4714,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteAwaitClauses 
             self,
             crate::svelte::any::await_clauses::FormatAnySvelteAwaitClauses::default(),
         )
-    }
-}
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteBindingAssignmentBinding {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::AnySvelteBindingAssignmentBinding,
-        crate::svelte::any::binding_assignment_binding::FormatAnySvelteBindingAssignmentBinding,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule :: new (self , crate :: svelte :: any :: binding_assignment_binding :: FormatAnySvelteBindingAssignmentBinding :: default ())
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteBindingAssignmentBinding {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::AnySvelteBindingAssignmentBinding,
-        crate::svelte::any::binding_assignment_binding::FormatAnySvelteBindingAssignmentBinding,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule :: new (self , crate :: svelte :: any :: binding_assignment_binding :: FormatAnySvelteBindingAssignmentBinding :: default ())
     }
 }
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteBindingProperty {
@@ -4332,31 +4791,6 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteBlockItem {
         )
     }
 }
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDestructuredName {
-    type Format<'a> = FormatRefWithRule<
-        'a,
-        biome_html_syntax::AnySvelteDestructuredName,
-        crate::svelte::any::destructured_name::FormatAnySvelteDestructuredName,
-    >;
-    fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule::new(
-            self,
-            crate::svelte::any::destructured_name::FormatAnySvelteDestructuredName::default(),
-        )
-    }
-}
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDestructuredName {
-    type Format = FormatOwnedWithRule<
-        biome_html_syntax::AnySvelteDestructuredName,
-        crate::svelte::any::destructured_name::FormatAnySvelteDestructuredName,
-    >;
-    fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule::new(
-            self,
-            crate::svelte::any::destructured_name::FormatAnySvelteDestructuredName::default(),
-        )
-    }
-}
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDirective {
     type Format<'a> = FormatRefWithRule<
         'a,
@@ -4382,29 +4816,23 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDirective {
         )
     }
 }
-impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteEachName {
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDirectiveInitializerClause {
     type Format<'a> = FormatRefWithRule<
         'a,
-        biome_html_syntax::AnySvelteEachName,
-        crate::svelte::any::each_name::FormatAnySvelteEachName,
+        biome_html_syntax::AnySvelteDirectiveInitializerClause,
+        crate::svelte::any::directive_initializer_clause::FormatAnySvelteDirectiveInitializerClause,
     >;
     fn format(&self) -> Self::Format<'_> {
-        FormatRefWithRule::new(
-            self,
-            crate::svelte::any::each_name::FormatAnySvelteEachName::default(),
-        )
+        FormatRefWithRule :: new (self , crate :: svelte :: any :: directive_initializer_clause :: FormatAnySvelteDirectiveInitializerClause :: default ())
     }
 }
-impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteEachName {
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteDirectiveInitializerClause {
     type Format = FormatOwnedWithRule<
-        biome_html_syntax::AnySvelteEachName,
-        crate::svelte::any::each_name::FormatAnySvelteEachName,
+        biome_html_syntax::AnySvelteDirectiveInitializerClause,
+        crate::svelte::any::directive_initializer_clause::FormatAnySvelteDirectiveInitializerClause,
     >;
     fn into_format(self) -> Self::Format {
-        FormatOwnedWithRule::new(
-            self,
-            crate::svelte::any::each_name::FormatAnySvelteEachName::default(),
-        )
+        FormatOwnedWithRule :: new (self , crate :: svelte :: any :: directive_initializer_clause :: FormatAnySvelteDirectiveInitializerClause :: default ())
     }
 }
 impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteMemberObject {
@@ -4429,6 +4857,31 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteMemberObject 
         FormatOwnedWithRule::new(
             self,
             crate::svelte::any::member_object::FormatAnySvelteMemberObject::default(),
+        )
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteTemplateElement {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::AnySvelteTemplateElement,
+        crate::svelte::any::template_element::FormatAnySvelteTemplateElement,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::svelte::any::template_element::FormatAnySvelteTemplateElement::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::AnySvelteTemplateElement {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::AnySvelteTemplateElement,
+        crate::svelte::any::template_element::FormatAnySvelteTemplateElement,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::svelte::any::template_element::FormatAnySvelteTemplateElement::default(),
         )
     }
 }

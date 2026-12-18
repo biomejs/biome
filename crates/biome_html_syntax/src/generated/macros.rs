@@ -16,12 +16,42 @@ macro_rules! map_syntax_node {
     ($ node : expr , $ pattern : pat => $ body : expr) => {
         match $node {
             node => match $crate::HtmlSyntaxNode::kind(&node) {
+                $crate::HtmlSyntaxKind::ANGULAR_BINDING_NAME => {
+                    let $pattern = unsafe { $crate::AngularBindingName::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ANGULAR_EVENT_BINDING => {
+                    let $pattern = unsafe { $crate::AngularEventBinding::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ANGULAR_PROPERTY_BINDING => {
+                    let $pattern = unsafe { $crate::AngularPropertyBinding::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ANGULAR_STRUCTURAL_DIRECTIVE => {
+                    let $pattern =
+                        unsafe { $crate::AngularStructuralDirective::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ANGULAR_TEMPLATE_REF_VARIABLE => {
+                    let $pattern =
+                        unsafe { $crate::AngularTemplateRefVariable::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ANGULAR_TWO_WAY_BINDING => {
+                    let $pattern = unsafe { $crate::AngularTwoWayBinding::new_unchecked(node) };
+                    $body
+                }
                 $crate::HtmlSyntaxKind::ASTRO_CLASS_DIRECTIVE => {
                     let $pattern = unsafe { $crate::AstroClassDirective::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::ASTRO_CLIENT_DIRECTIVE => {
                     let $pattern = unsafe { $crate::AstroClientDirective::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ASTRO_CLOSING_FRAGMENT => {
+                    let $pattern = unsafe { $crate::AstroClosingFragment::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::ASTRO_DEFINE_DIRECTIVE => {
@@ -36,12 +66,20 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::AstroEmbeddedContent::new_unchecked(node) };
                     $body
                 }
+                $crate::HtmlSyntaxKind::ASTRO_FRAGMENT => {
+                    let $pattern = unsafe { $crate::AstroFragment::new_unchecked(node) };
+                    $body
+                }
                 $crate::HtmlSyntaxKind::ASTRO_FRONTMATTER_ELEMENT => {
                     let $pattern = unsafe { $crate::AstroFrontmatterElement::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::ASTRO_IS_DIRECTIVE => {
                     let $pattern = unsafe { $crate::AstroIsDirective::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::ASTRO_OPENING_FRAGMENT => {
+                    let $pattern = unsafe { $crate::AstroOpeningFragment::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::ASTRO_SERVER_DIRECTIVE => {
@@ -115,6 +153,11 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::HtmlOpeningElement::new_unchecked(node) };
                     $body
                 }
+                $crate::HtmlSyntaxKind::HTML_PROCESSING_INSTRUCTION => {
+                    let $pattern =
+                        unsafe { $crate::HtmlProcessingInstruction::new_unchecked(node) };
+                    $body
+                }
                 $crate::HtmlSyntaxKind::HTML_ROOT => {
                     let $pattern = unsafe { $crate::HtmlRoot::new_unchecked(node) };
                     $body
@@ -183,6 +226,17 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::SvelteBindDirective::new_unchecked(node) };
                     $body
                 }
+                $crate::HtmlSyntaxKind::SVELTE_BIND_FUNCTION_BINDING_EXPRESSION => {
+                    let $pattern =
+                        unsafe { $crate::SvelteBindFunctionBindingExpression::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::SVELTE_BIND_FUNCTION_BINDING_INITIALIZER_CLAUSE => {
+                    let $pattern = unsafe {
+                        $crate::SvelteBindFunctionBindingInitializerClause::new_unchecked(node)
+                    };
+                    $body
+                }
                 $crate::HtmlSyntaxKind::SVELTE_CLASS_DIRECTIVE => {
                     let $pattern = unsafe { $crate::SvelteClassDirective::new_unchecked(node) };
                     $body
@@ -191,13 +245,12 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::SvelteConstBlock::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_CURLY_DESTRUCTURED_NAME => {
-                    let $pattern =
-                        unsafe { $crate::SvelteCurlyDestructuredName::new_unchecked(node) };
-                    $body
-                }
                 $crate::HtmlSyntaxKind::SVELTE_DEBUG_BLOCK => {
                     let $pattern = unsafe { $crate::SvelteDebugBlock::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::SVELTE_DECLARATION_BLOCK => {
+                    let $pattern = unsafe { $crate::SvelteDeclarationBlock::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::SVELTE_DIRECTIVE_MODIFIER => {
@@ -208,8 +261,8 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::SvelteDirectiveValue::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_EACH_AS_KEYED_ITEM => {
-                    let $pattern = unsafe { $crate::SvelteEachAsKeyedItem::new_unchecked(node) };
+                $crate::HtmlSyntaxKind::SVELTE_EACH_BINDING_CLAUSE => {
+                    let $pattern = unsafe { $crate::SvelteEachBindingClause::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::SVELTE_EACH_BLOCK => {
@@ -222,10 +275,6 @@ macro_rules! map_syntax_node {
                 }
                 $crate::HtmlSyntaxKind::SVELTE_EACH_INDEX => {
                     let $pattern = unsafe { $crate::SvelteEachIndex::new_unchecked(node) };
-                    $body
-                }
-                $crate::HtmlSyntaxKind::SVELTE_EACH_KEY => {
-                    let $pattern = unsafe { $crate::SvelteEachKey::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::SVELTE_EACH_KEYED_ITEM => {
@@ -296,10 +345,6 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::SvelteRenderBlock::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_REST_BINDING => {
-                    let $pattern = unsafe { $crate::SvelteRestBinding::new_unchecked(node) };
-                    $body
-                }
                 $crate::HtmlSyntaxKind::SVELTE_SNIPPET_BLOCK => {
                     let $pattern = unsafe { $crate::SvelteSnippetBlock::new_unchecked(node) };
                     $body
@@ -314,13 +359,18 @@ macro_rules! map_syntax_node {
                         unsafe { $crate::SvelteSnippetOpeningBlock::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_SQUARE_DESTRUCTURED_NAME => {
-                    let $pattern =
-                        unsafe { $crate::SvelteSquareDestructuredName::new_unchecked(node) };
-                    $body
-                }
                 $crate::HtmlSyntaxKind::SVELTE_STYLE_DIRECTIVE => {
                     let $pattern = unsafe { $crate::SvelteStyleDirective::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::SVELTE_TEMPLATE_ATTRIBUTE_VALUE => {
+                    let $pattern =
+                        unsafe { $crate::SvelteTemplateAttributeValue::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::SVELTE_TEMPLATE_CHUNK_ELEMENT => {
+                    let $pattern =
+                        unsafe { $crate::SvelteTemplateChunkElement::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::SVELTE_TRANSITION_DIRECTIVE => {
@@ -359,6 +409,10 @@ macro_rules! map_syntax_node {
                 }
                 $crate::HtmlSyntaxKind::VUE_V_FOR_ARRAY_BINDING => {
                     let $pattern = unsafe { $crate::VueVForArrayBinding::new_unchecked(node) };
+                    $body
+                }
+                $crate::HtmlSyntaxKind::VUE_V_FOR_DEFAULT_BINDING => {
+                    let $pattern = unsafe { $crate::VueVForDefaultBinding::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::VUE_V_FOR_IDENTIFIER_BINDING => {
@@ -448,13 +502,12 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::HtmlElementList::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_AWAIT_CLAUSES_LIST => {
-                    let $pattern = unsafe { $crate::SvelteAwaitClausesList::new_unchecked(node) };
+                $crate::HtmlSyntaxKind::HTML_ROOT_ITEM_LIST => {
+                    let $pattern = unsafe { $crate::HtmlRootItemList::new_unchecked(node) };
                     $body
                 }
-                $crate::HtmlSyntaxKind::SVELTE_BINDING_ASSIGNMENT_BINDING_LIST => {
-                    let $pattern =
-                        unsafe { $crate::SvelteBindingAssignmentBindingList::new_unchecked(node) };
+                $crate::HtmlSyntaxKind::SVELTE_AWAIT_CLAUSES_LIST => {
+                    let $pattern = unsafe { $crate::SvelteAwaitClausesList::new_unchecked(node) };
                     $body
                 }
                 $crate::HtmlSyntaxKind::SVELTE_BINDING_LIST => {
@@ -470,6 +523,11 @@ macro_rules! map_syntax_node {
                     let $pattern = unsafe { $crate::SvelteElseIfClauseList::new_unchecked(node) };
                     $body
                 }
+                $crate::HtmlSyntaxKind::SVELTE_TEMPLATE_ELEMENT_LIST => {
+                    let $pattern =
+                        unsafe { $crate::SvelteTemplateElementList::new_unchecked(node) };
+                    $body
+                }
                 $crate::HtmlSyntaxKind::VUE_MODIFIER_LIST => {
                     let $pattern = unsafe { $crate::VueModifierList::new_unchecked(node) };
                     $body
@@ -483,4 +541,3 @@ macro_rules! map_syntax_node {
         }
     };
 }
-pub(crate) use map_syntax_node;

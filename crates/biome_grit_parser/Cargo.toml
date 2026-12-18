@@ -1,6 +1,6 @@
 [package]
 name                 = "biome_grit_parser"
-version              = "0.1.0"
+version.workspace    = true
 authors.workspace    = true
 edition.workspace    = true
 description          = "Biome's GritQL parser"
@@ -9,11 +9,15 @@ repository.workspace = true
 license.workspace    = true
 keywords.workspace   = true
 categories.workspace = true
+include              = ["src/**/*"]
 publish              = true
 
 # cargo-workspaces metadata
 [package.metadata.workspaces]
 independent = true
+
+[features]
+schemars = ["dep:schemars", "biome_grit_syntax/schema"]
 
 [dependencies]
 biome_console      = { workspace = true }
@@ -35,9 +39,6 @@ insta             = { workspace = true }
 quickcheck        = { workspace = true }
 quickcheck_macros = { workspace = true }
 tests_macros      = { workspace = true }
-
-[features]
-schemars = ["biome_grit_syntax/schema", "dep:schemars"]
 
 [lints]
 workspace = true

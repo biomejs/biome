@@ -76,9 +76,9 @@ impl TryFrom<String> for RestrictedRegex {
 
 // We use a custom impl to precisely report the location of the error.
 impl biome_deserialize::Deserializable for RestrictedRegex {
-    fn deserialize(
-        ctx: &mut impl DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
         let regex = String::deserialize(ctx, value, name)?;
@@ -227,16 +227,13 @@ fn validate_restricted_regex(pattern: &str) -> Result<(), RestrictedRegexError> 
             b']' => {
                 is_in_char_class = false;
             }
-            b'&' | b'~' | b'-' if is_in_char_class => {
-                if it.next().is_some_and(|(_, x)| x == c) {
-                    return Err(RestrictedRegexError::new(
-                        regex::Error::Syntax(
-                            "Character class operator `&&`, `~~`, `--` are not supported."
-                                .to_string(),
-                        ),
-                        i,
-                    ));
-                }
+            b'&' | b'~' | b'-' if is_in_char_class && it.next().is_some_and(|(_, x)| x == c) => {
+                return Err(RestrictedRegexError::new(
+                    regex::Error::Syntax(
+                        "Character class operator `&&`, `~~`, `--` are not supported.".to_string(),
+                    ),
+                    i,
+                ));
             }
             b'(' if !is_in_char_class => {
                 let mut lookahead = it.clone();

@@ -66,15 +66,6 @@ info: scss/inline-url/inline_url.scss
 ```diff
 --- Prettier
 +++ Biome
-@@ -28,7 +28,7 @@
- 
- .validUnquotedUrlsThatAreParsedBySass {
-   background: url($foo);
--  background: url($foo + $bar);
-+  background: url($foo+$bar);
-   background: url($foo*3);
-   background: url($foo/$bar);
- }
 @@ -42,7 +42,7 @@
    background-image: url(http://123.com);
    background: url(path/to/123.jpg);
@@ -121,7 +112,7 @@ info: scss/inline-url/inline_url.scss
 
 .validUnquotedUrlsThatAreParsedBySass {
   background: url($foo);
-  background: url($foo+$bar);
+  background: url($foo + $bar);
   background: url($foo*3);
   background: url($foo/$bar);
 }
@@ -139,26 +130,6 @@ info: scss/inline-url/inline_url.scss
   background: no-repeat center / 80% url(path/to/123.jpg);
   background: no-repeat center / 80% url(#123.foo);
 }
-```
-
-# Errors
-```
-inline_url.scss:29:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Unexpected value or character.
-  
-    28 │ .validUnqotedUrlsThatAreParsedByLess {
-  > 29 │   background: url(@foo);
-       │                   ^
-    30 │ }
-    31 │ 
-  
-  i Expected one of:
-  
-  - function
-  - identifier
-  
-
 ```
 
 # Lines exceeding max width of 80 characters

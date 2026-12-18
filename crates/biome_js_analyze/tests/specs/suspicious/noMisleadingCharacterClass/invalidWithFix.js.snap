@@ -1,0 +1,519 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidWithFix.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+// Ranges next to surrogate pairs
+/[a-z👍]/;
+/[👍a-z]/;
+/[^a-z👍-]/;
+/[-a👍]/;
+/[a-z-9👍]/;
+/[👍+--]/;
+/[\x00-\x1F\cA-\cZ\t-\r👍]/;
+
+// Character class escapes outside of a range
+/[\d👍]/;
+/[\da-z👍]/;
+/[a-z\w👍-]/;
+
+// Escaped code points
+/[\u{1F44D}]/;
+/[a-z\uD83D\uDC4D]/;
+/[\uD83D\uDC4D]\uD83D\uDC4D/;
+
+// Syntax that is also valid in Unicode mode
+/[👍]{2}/;
+/[👍]{2,}/;
+/[👍]{2,5}/;
+/[👍]\{/;
+/[👍{}\]\-]/;
+/(?:[👍])*/;
+/(?=[👍])/;
+/([👍])\1/;
+/(?<thumb>[👍])\k<thumb>/;
+/(?<a>[👍])\k<\u0061>/;
+
+```
+
+# Diagnostics
+```
+invalidWithFix.js:4:6 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    3 │ // Ranges next to surrogate pairs
+  > 4 │ /[a-z👍]/;
+      │      ^^
+    5 │ /[👍a-z]/;
+    6 │ /[^a-z👍-]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    4 │ /[a-z👍]/u;
+      │          + 
+
+```
+
+```
+invalidWithFix.js:5:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    3 │ // Ranges next to surrogate pairs
+    4 │ /[a-z👍]/;
+  > 5 │ /[👍a-z]/;
+      │   ^^
+    6 │ /[^a-z👍-]/;
+    7 │ /[-a👍]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    5 │ /[👍a-z]/u;
+      │          + 
+
+```
+
+```
+invalidWithFix.js:6:7 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    4 │ /[a-z👍]/;
+    5 │ /[👍a-z]/;
+  > 6 │ /[^a-z👍-]/;
+      │       ^^
+    7 │ /[-a👍]/;
+    8 │ /[a-z-9👍]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    6 │ /[^a-z👍-]/u;
+      │            + 
+
+```
+
+```
+invalidWithFix.js:7:5 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    5 │ /[👍a-z]/;
+    6 │ /[^a-z👍-]/;
+  > 7 │ /[-a👍]/;
+      │     ^^
+    8 │ /[a-z-9👍]/;
+    9 │ /[👍+--]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    7 │ /[-a👍]/u;
+      │         + 
+
+```
+
+```
+invalidWithFix.js:8:8 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     6 │ /[^a-z👍-]/;
+     7 │ /[-a👍]/;
+   > 8 │ /[a-z-9👍]/;
+       │        ^^
+     9 │ /[👍+--]/;
+    10 │ /[\x00-\x1F\cA-\cZ\t-\r👍]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    8 │ /[a-z-9👍]/u;
+      │            + 
+
+```
+
+```
+invalidWithFix.js:9:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     7 │ /[-a👍]/;
+     8 │ /[a-z-9👍]/;
+   > 9 │ /[👍+--]/;
+       │   ^^
+    10 │ /[\x00-\x1F\cA-\cZ\t-\r👍]/;
+    11 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    9 │ /[👍+--]/u;
+      │          + 
+
+```
+
+```
+invalidWithFix.js:10:24 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+     8 │ /[a-z-9👍]/;
+     9 │ /[👍+--]/;
+  > 10 │ /[\x00-\x1F\cA-\cZ\t-\r👍]/;
+       │                        ^^
+    11 │ 
+    12 │ // Character class escapes outside of a range
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    10 │ /[\x00-\x1F\cA-\cZ\t-\r👍]/u;
+       │                            + 
+
+```
+
+```
+invalidWithFix.js:13:5 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    12 │ // Character class escapes outside of a range
+  > 13 │ /[\d👍]/;
+       │     ^^
+    14 │ /[\da-z👍]/;
+    15 │ /[a-z\w👍-]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    13 │ /[\d👍]/u;
+       │         + 
+
+```
+
+```
+invalidWithFix.js:14:8 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    12 │ // Character class escapes outside of a range
+    13 │ /[\d👍]/;
+  > 14 │ /[\da-z👍]/;
+       │        ^^
+    15 │ /[a-z\w👍-]/;
+    16 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    14 │ /[\da-z👍]/u;
+       │            + 
+
+```
+
+```
+invalidWithFix.js:15:8 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    13 │ /[\d👍]/;
+    14 │ /[\da-z👍]/;
+  > 15 │ /[a-z\w👍-]/;
+       │        ^^
+    16 │ 
+    17 │ // Escaped code points
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    15 │ /[a-z\w👍-]/u;
+       │             + 
+
+```
+
+```
+invalidWithFix.js:18:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    17 │ // Escaped code points
+  > 18 │ /[\u{1F44D}]/;
+       │   ^^^^^^^^^
+    19 │ /[a-z\uD83D\uDC4D]/;
+    20 │ /[\uD83D\uDC4D]\uD83D\uDC4D/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    18 │ /[\u{1F44D}]/u;
+       │              + 
+
+```
+
+```
+invalidWithFix.js:19:6 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    17 │ // Escaped code points
+    18 │ /[\u{1F44D}]/;
+  > 19 │ /[a-z\uD83D\uDC4D]/;
+       │      ^^^^^^^^^^^^
+    20 │ /[\uD83D\uDC4D]\uD83D\uDC4D/;
+    21 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    19 │ /[a-z\uD83D\uDC4D]/u;
+       │                    + 
+
+```
+
+```
+invalidWithFix.js:20:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    18 │ /[\u{1F44D}]/;
+    19 │ /[a-z\uD83D\uDC4D]/;
+  > 20 │ /[\uD83D\uDC4D]\uD83D\uDC4D/;
+       │   ^^^^^^^^^^^^
+    21 │ 
+    22 │ // Syntax that is also valid in Unicode mode
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    20 │ /[\uD83D\uDC4D]\uD83D\uDC4D/u;
+       │                             + 
+
+```
+
+```
+invalidWithFix.js:23:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    22 │ // Syntax that is also valid in Unicode mode
+  > 23 │ /[👍]{2}/;
+       │   ^^
+    24 │ /[👍]{2,}/;
+    25 │ /[👍]{2,5}/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    23 │ /[👍]{2}/u;
+       │          + 
+
+```
+
+```
+invalidWithFix.js:24:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    22 │ // Syntax that is also valid in Unicode mode
+    23 │ /[👍]{2}/;
+  > 24 │ /[👍]{2,}/;
+       │   ^^
+    25 │ /[👍]{2,5}/;
+    26 │ /[👍]\{/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    24 │ /[👍]{2,}/u;
+       │           + 
+
+```
+
+```
+invalidWithFix.js:25:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    23 │ /[👍]{2}/;
+    24 │ /[👍]{2,}/;
+  > 25 │ /[👍]{2,5}/;
+       │   ^^
+    26 │ /[👍]\{/;
+    27 │ /[👍{}\]\-]/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    25 │ /[👍]{2,5}/u;
+       │            + 
+
+```
+
+```
+invalidWithFix.js:26:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    24 │ /[👍]{2,}/;
+    25 │ /[👍]{2,5}/;
+  > 26 │ /[👍]\{/;
+       │   ^^
+    27 │ /[👍{}\]\-]/;
+    28 │ /(?:[👍])*/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    26 │ /[👍]\{/u;
+       │         + 
+
+```
+
+```
+invalidWithFix.js:27:3 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    25 │ /[👍]{2,5}/;
+    26 │ /[👍]\{/;
+  > 27 │ /[👍{}\]\-]/;
+       │   ^^
+    28 │ /(?:[👍])*/;
+    29 │ /(?=[👍])/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    27 │ /[👍{}\]\-]/u;
+       │             + 
+
+```
+
+```
+invalidWithFix.js:28:6 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    26 │ /[👍]\{/;
+    27 │ /[👍{}\]\-]/;
+  > 28 │ /(?:[👍])*/;
+       │      ^^
+    29 │ /(?=[👍])/;
+    30 │ /([👍])\1/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    28 │ /(?:[👍])*/u;
+       │            + 
+
+```
+
+```
+invalidWithFix.js:29:6 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    27 │ /[👍{}\]\-]/;
+    28 │ /(?:[👍])*/;
+  > 29 │ /(?=[👍])/;
+       │      ^^
+    30 │ /([👍])\1/;
+    31 │ /(?<thumb>[👍])\k<thumb>/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    29 │ /(?=[👍])/u;
+       │           + 
+
+```
+
+```
+invalidWithFix.js:30:4 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    28 │ /(?:[👍])*/;
+    29 │ /(?=[👍])/;
+  > 30 │ /([👍])\1/;
+       │    ^^
+    31 │ /(?<thumb>[👍])\k<thumb>/;
+    32 │ /(?<a>[👍])\k<\u0061>/;
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    30 │ /([👍])\1/u;
+       │           + 
+
+```
+
+```
+invalidWithFix.js:31:12 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    29 │ /(?=[👍])/;
+    30 │ /([👍])\1/;
+  > 31 │ /(?<thumb>[👍])\k<thumb>/;
+       │            ^^
+    32 │ /(?<a>[👍])\k<\u0061>/;
+    33 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    31 │ /(?<thumb>[👍])\k<thumb>/u;
+       │                          + 
+
+```
+
+```
+invalidWithFix.js:32:8 lint/suspicious/noMisleadingCharacterClass  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A character class cannot match a surrogate pair. Add the 'u' unicode flag to match against them.
+  
+    30 │ /([👍])\1/;
+    31 │ /(?<thumb>[👍])\k<thumb>/;
+  > 32 │ /(?<a>[👍])\k<\u0061>/;
+       │        ^^
+    33 │ 
+  
+  i A surrogate pair forms a single codepoint, but is encoded as a pair of two characters. Without the unicode flag, the regex matches a single surrogate character.
+  
+  i Safe fix: Add unicode u flag to regex
+  
+    32 │ /(?<a>[👍])\k<\u0061>/u;
+       │                       + 
+
+```

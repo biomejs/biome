@@ -5,11 +5,11 @@ use biome_deserialize::json::deserialize_from_str;
 use biome_diagnostics::print_diagnostic_to_string;
 use biome_formatter::LineWidth;
 use biome_fs::{BiomePath, MemoryFileSystem};
+use biome_languages::DocumentFileSource;
 use biome_rowan::{TextRange, TextSize};
 use biome_service::workspace::{
-    ChangeFileParams, DocumentFileSource, FileContent, FormatFileParams, FormatRangeParams,
-    GetFormatterIRParams, OpenFileParams, OpenProjectParams, OpenProjectResult,
-    UpdateSettingsParams, server,
+    ChangeFileParams, FileContent, FormatFileParams, FormatRangeParams, GetFormatterIRParams,
+    OpenFileParams, OpenProjectParams, OpenProjectResult, UpdateSettingsParams, server,
 };
 use camino::{Utf8Path, Utf8PathBuf};
 use std::ops::Range;
@@ -63,6 +63,7 @@ impl<'a> SpecTestFile<'a> {
 
     pub fn relative_file_name(&self) -> String {
         self.input_file
+            .as_path()
             .strip_prefix(self.root_path)
             .unwrap_or_else(|_| {
                 panic!(
@@ -202,9 +203,9 @@ impl<'a> SpecSnapshot<'a> {
                 document_file_source: self.document_file_source,
                 persist_node_cache: false,
                 inline_config: None,
+                editor_features: None,
             })
             .unwrap();
-
         // 5. Format — try without formatWithErrors first to detect parse errors
         let text_range = self.test_file.range();
         let is_range_format = text_range.is_some();
@@ -297,6 +298,7 @@ impl<'a> SpecSnapshot<'a> {
                     content: output_code.clone(),
                     version: 1,
                     inline_config: None,
+                    editor_features: None,
                 })
                 .unwrap();
 
@@ -307,7 +309,10 @@ impl<'a> SpecSnapshot<'a> {
                 inline_config: None,
             }) {
                 Ok(printed) => printed,
-                Err(_) => return, // Re-formatting failed (e.g., file with errors), skip check
+                // The input has no syntax errors, so the output must have none.
+                Err(error) => {
+                    panic!("Formatter output can't be formatted again: {error:?}\n\n{output_code}")
+                }
             };
 
             if re_printed.as_code() != output_code && !re_printed.as_code().is_empty() {

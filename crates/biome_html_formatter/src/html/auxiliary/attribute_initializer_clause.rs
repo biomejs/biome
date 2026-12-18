@@ -1,13 +1,15 @@
-use std::fmt::Debug;
-
+use crate::html::auxiliary::attribute_single_text_expression::HtmlAttributeSingleTextExpressionLayout;
+use crate::html::auxiliary::string::normalize_class_attribute;
 use crate::prelude::*;
 use crate::shared::FmtAnyAttributeInitializer;
+use crate::utils::srcset::{FormatSrcsetCandidates, parse_srcset};
 use biome_formatter::{CstFormatContext, FormatRuleWithOptions, write};
 use biome_html_syntax::{
     AnyHtmlAttributeInitializer, HtmlAttributeInitializerClause,
-    HtmlAttributeInitializerClauseFields,
+    HtmlAttributeInitializerClauseFields, element_ext::AnyHtmlTagElement,
 };
 use biome_rowan::TokenText;
+use std::fmt::Debug;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatHtmlAttributeInitializerClause {
@@ -43,6 +45,8 @@ pub(crate) enum CompactKind {
     Remove,
     /// Removes the `=` and keeps the `{ expression }`
     Curly,
+    /// Removes the `=` and braces while keeping the expression.
+    Unwrap,
 }
 
 impl CompactKind {
@@ -93,7 +97,38 @@ impl FormatNodeRule<HtmlAttributeInitializerClause> for FormatHtmlAttributeIniti
                 if let Some(html_string) = value.as_ref()?.as_html_string()
                     && !f.context().comments().is_suppressed(html_string.syntax())
                 {
+                    let is_component = node
+                        .syntax()
+                        .ancestors()
+                        .find_map(AnyHtmlTagElement::cast)
+                        .is_some_and(|element| element.is_custom_component());
                     match (self.tag_name.as_deref(), self.attribute_name.as_deref()) {
+                        (_, Some(attribute_name))
+                            if attribute_name.eq_ignore_ascii_case("class") && !is_component =>
+                        {
+                            let value_token = html_string.value_token()?;
+                            let content = html_string.inner_string_text()?;
+                            if let Some(quoted) = normalize_class_attribute(
+                                value_token.text_trimmed(),
+                                content.text(),
+                            ) {
+                                write!(
+                                    f,
+                                    [
+                                        fmt_eq_token,
+                                        format_replaced(
+                                            &value_token,
+                                            &text(
+                                                &quoted,
+                                                Some(value_token.text_trimmed_range().start())
+                                            )
+                                        )
+                                    ]
+                                )
+                            } else {
+                                write!(f, [fmt_eq_token, value.format()])
+                            }
+                        }
                         // Prettier 3.7 handles allow attribute on iframes specially by splitting the
                         // value on semicolons and formatting it like a list, breaking if its too long, or leaving it on one line if it fits in the line width.
                         // It also trims whitespace around each item, and removes empty items.
@@ -145,6 +180,46 @@ impl FormatNodeRule<HtmlAttributeInitializerClause> for FormatHtmlAttributeIniti
                                 ]
                             )
                         }
+                        // Prettier lays a `srcset` out as the list of candidates
+                        // it is, one per line when they do not all fit, with the
+                        // descriptors aligned on their decimal point so the
+                        // sizes can be read down the column.
+                        //
+                        // Before:
+                        // ```html
+                        // <img srcset="a@0.5.png  400w, a.png      805w">
+                        // ```
+                        //
+                        // After:
+                        // ```html
+                        // <img srcset="a@0.5.png 400w, a.png 805w" />
+                        // ```
+                        (Some("img" | "source"), Some("srcset")) => {
+                            let content = html_string.inner_string_text()?;
+                            let value_token = html_string.value_token()?;
+
+                            let Some(candidates) = parse_srcset(content.text()) else {
+                                // The value holds nothing to lay out, or
+                                // something this formatter should not second
+                                // guess. Leave it exactly as written.
+                                return write!(f, [fmt_eq_token, value.format()]);
+                            };
+
+                            write!(
+                                f,
+                                [
+                                    fmt_eq_token,
+                                    format_removed(&value_token),
+                                    token("\""),
+                                    group(&soft_block_indent(&FormatSrcsetCandidates {
+                                        candidates: &candidates,
+                                        content: &content,
+                                        value_token: &value_token,
+                                    })),
+                                    token("\"")
+                                ]
+                            )
+                        }
                         _ => {
                             write!(f, [fmt_eq_token, value.format()])
                         }
@@ -162,6 +237,22 @@ impl FormatNodeRule<HtmlAttributeInitializerClause> for FormatHtmlAttributeIniti
                 };
                 write!(f, [format_removed(&eq_token), &fmt,])?;
                 Ok(())
+            }
+            CompactKind::Unwrap => {
+                let eq_token = eq_token.clone()?;
+                let value = value.clone()?;
+                write!(f, [format_removed(&eq_token)])?;
+                match value {
+                    AnyHtmlAttributeInitializer::HtmlAttributeSingleTextExpression(expression) => {
+                        write!(
+                            f,
+                            [expression
+                                .format()
+                                .with_options(HtmlAttributeSingleTextExpressionLayout::Unwrap)]
+                        )
+                    }
+                    value => write!(f, [value.format()]),
+                }
             }
         }
     }

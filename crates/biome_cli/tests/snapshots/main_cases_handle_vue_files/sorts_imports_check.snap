@@ -2,6 +2,12 @@
 source: crates/biome_cli/tests/snap_test.rs
 expression: redactor(content)
 ---
+## Command
+
+```shell
+biome check --formatter-enabled=false --linter-enabled=false file.vue
+```
+
 ## `file.vue`
 
 ```vue
@@ -28,15 +34,17 @@ check ━━━━━━━━━━━━━━━━━━━━━━━━�
 ```block
 file.vue:2:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × The imports and exports are not sorted.
+  × Sort these imports.
   
     1 │ <script setup lang="ts">
   > 2 │ import Button from "./components/Button.vue";
       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    3 │ import * as vueUse from "vue-use";
+  > 3 │ import * as vueUse from "vue-use";
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     4 │ </script>
+    5 │ <template></template>
   
-  i Safe fix: Organize Imports (Biome)
+  i Safe fix: Organize imports and exports (Biome)
   
     1   │ - import·Button·from·"./components/Button.vue";
     2   │ - import·*·as·vueUse·from·"vue-use";

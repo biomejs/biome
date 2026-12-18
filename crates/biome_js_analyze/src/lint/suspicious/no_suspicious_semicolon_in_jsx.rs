@@ -62,8 +62,18 @@ impl Rule for NoSuspiciousSemicolonInJsx {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
         if let Some(children) = match node {
-            AnyJsxTag::JsxElement(element) => Some(element.children()),
-            AnyJsxTag::JsxFragment(fragment) => Some(fragment.children()),
+            AnyJsxTag::JsxElement(element) => {
+                // The content of `<script>` and `<style>` is code, not markup.
+                let opening = element.opening_element().ok()?;
+                let name = opening.name().ok()?;
+                if name.matches_name("script").unwrap_or(false)
+                    || name.matches_name("style").unwrap_or(false)
+                {
+                    return None;
+                }
+                Some(element.elements())
+            }
+            AnyJsxTag::JsxFragment(fragment) => Some(fragment.elements()),
             _ => None,
         } {
             let has_semicolon = has_suspicious_semicolon(&children);
@@ -103,9 +113,6 @@ fn has_suspicious_semicolon(node: &JsxChildList) -> Option<TextRange> {
         {
             return Some(jsx_text_value.text_range());
         }
-
-        c.as_jsx_element()
-            .and_then(|e| has_suspicious_semicolon(&e.children()));
 
         None
     })

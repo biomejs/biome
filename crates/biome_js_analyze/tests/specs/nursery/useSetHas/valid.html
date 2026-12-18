@@ -1,0 +1,8 @@
+<!-- should not generate diagnostics -->
+<script>
+const allowed = ["a", "b"];
+const isAllowed = (value) => allowed.includes(value);
+</script>
+<script>
+console.log(allowed[0]);
+</script>

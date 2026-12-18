@@ -1,5 +1,6 @@
 use crate::cli_options::CliOptions;
 use crate::runner::CommandRunner;
+use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use crate::runner::impls::collectors::default::DefaultCollector;
 use crate::runner::impls::crawlers::default::DefaultCrawler;
@@ -11,7 +12,7 @@ use biome_configuration::Configuration;
 use biome_console::Console;
 use biome_deserialize::Merge;
 use biome_diagnostics::Error;
-use biome_fs::{BiomePath, FileSystem};
+use biome_fs::FileSystem;
 use biome_service::configuration::load_editorconfig;
 use biome_service::workspace::ScanKind;
 use biome_service::{Workspace, WorkspaceError};
@@ -95,6 +96,11 @@ pub(crate) trait TraversalCommand {
     /// Alias of [CommandRunner::command_name]
     fn command_name(&self) -> &'static str;
 
+    /// Alias of [CommandRunner::is_watch_mode]
+    fn is_watch_mode(&self) -> bool {
+        false
+    }
+
     /// Alias of [CommandRunner::minimal_scan_kind]
     fn minimal_scan_kind(&self) -> Option<ScanKind>;
 
@@ -148,6 +154,10 @@ where
 
     fn requires_crawling(&self) -> bool {
         true
+    }
+
+    fn is_watch_mode(&self) -> bool {
+        self.deref().is_watch_mode()
     }
 
     /// The [ScanKind] to use for this command
@@ -208,6 +218,7 @@ where
 
 pub(crate) struct TraverseResult {
     pub(crate) summary: TraversalSummary,
-    pub(crate) evaluated_paths: Vec<BiomePath>,
+    pub(crate) evaluated_paths: Vec<EvaluatedPath>,
     pub(crate) diagnostics: Vec<Error>,
+    pub(crate) traversal_errors: u32,
 }

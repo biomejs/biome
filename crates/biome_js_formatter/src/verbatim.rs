@@ -1,11 +1,14 @@
 use crate::context::JsFormatContext;
 use biome_formatter::format_element::tag::VerbatimKind;
 use biome_formatter::formatter::Formatter;
-use biome_formatter::prelude::{Tag, text};
-use biome_formatter::trivia::{FormatLeadingComments, FormatTrailingComments};
+use biome_formatter::rowan::FormatElement;
+use biome_formatter::rowan::prelude::{Tag, text};
+use biome_formatter::trivia::{
+    format_leading_comments_from_slice, format_trailing_comments_from_slice,
+};
 use biome_formatter::{
-    Buffer, CstFormatContext, Format, FormatContext, FormatElement, FormatError, FormatResult,
-    FormatWithRule, LINE_TERMINATORS, normalize_newlines,
+    Buffer, CstFormatContext, Format, FormatContext, FormatError, FormatResult, FormatWithRule,
+    LINE_TERMINATORS, normalize_newlines,
 };
 use biome_js_syntax::{JsLanguage, JsSyntaxNode};
 use biome_rowan::{AstNode, Direction, SyntaxElement};
@@ -49,8 +52,7 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
                 .map_or_else(|| range, |source_map| source_map.source_range(range))
         }
 
-        let preserve_outer_trivia =
-            matches!(self.kind, VerbatimKind::Suppressed) && self.node.parent().is_none();
+        let preserve_outer_trivia = self.node.parent().is_none();
 
         for element in self.node.descendants_with_tokens(Direction::Next) {
             match element {
@@ -98,7 +100,10 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             let (outside_trimmed_range, in_trimmed_range) =
                 leading_comments.split_at(outside_trimmed_range);
 
-            biome_formatter::write!(f, [FormatLeadingComments::Comments(outside_trimmed_range)])?;
+            biome_formatter::write!(
+                f,
+                [format_leading_comments_from_slice(outside_trimmed_range)]
+            )?;
 
             for comment in in_trimmed_range {
                 comment.mark_formatted();
@@ -118,25 +123,27 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
             .next()
             .unwrap_or_else(|| verbatim_source_range.start());
 
-        let original_source = f.context().source_map().map_or_else(
-            || {
-                if preserve_outer_trivia {
-                    self.node.text_with_trivia().to_string()
-                } else {
-                    self.node.text_trimmed().to_string()
-                }
-            },
-            |source_map| {
-                source_map
-                    .source()
-                    .text_slice(verbatim_source_range.cover_offset(start_source))
+        let original_range = verbatim_source_range.cover_offset(start_source);
+        let original_source = match f.context().source_map() {
+            Some(source_map) => source_map.source().text_slice(original_range).to_string(),
+            // Without a source map, the tree is the source. Read the same range as the source map
+            // branch from the tree's root, so the text includes the skipped token trivia that
+            // `original_range` covers.
+            None => {
+                let root = self
+                    .node
+                    .ancestors()
+                    .last()
+                    .unwrap_or_else(|| self.node.clone());
+                root.text_with_trivia()
+                    .slice(original_range - root.text_range_with_trivia().start())
                     .to_string()
-            },
-        );
+            }
+        };
 
         text(
             &normalize_newlines(&original_source, LINE_TERMINATORS),
-            verbatim_text_start,
+            Some(verbatim_text_start),
         )
         .fmt(f)?;
 
@@ -161,7 +168,10 @@ impl Format<JsFormatContext> for FormatJsVerbatimNode<'_> {
                 comment.mark_formatted();
             }
 
-            biome_formatter::write!(f, [FormatTrailingComments::Comments(outside_trimmed_range)])?;
+            biome_formatter::write!(
+                f,
+                [format_trailing_comments_from_slice(outside_trimmed_range)]
+            )?;
         }
 
         f.write_element(FormatElement::Tag(Tag::EndVerbatim))
@@ -228,5 +238,56 @@ where
             }
             Err(err) => Err(err),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{JsFormatOptions, format_node};
+    use biome_js_parser::{JsParserOptions, parse_module};
+    use biome_js_syntax::JsSyntaxKind;
+    use biome_languages::JsFileSource;
+    use biome_rowan::{BatchMutation, Direction, TriviaPieceKind};
+
+    #[test]
+    fn keeps_leading_skipped_trivia_without_source_map() {
+        // The file has no parentheses or logical expressions, so the transform changes nothing
+        // and the formatter has no source map.
+        let root = parse_module(
+            "// biome-ignore format: test\na;",
+            JsParserOptions::default(),
+        )
+        .syntax();
+        let identifier = root
+            .descendants_tokens(Direction::Next)
+            .find(|token| token.kind() == JsSyntaxKind::IDENT)
+            .unwrap();
+        let with_skipped = identifier.with_leading_trivia([
+            (
+                TriviaPieceKind::SingleLineComment,
+                "// biome-ignore format: test",
+            ),
+            (TriviaPieceKind::Newline, "\n"),
+            (TriviaPieceKind::Skipped, "@"),
+        ]);
+        let mut mutation = BatchMutation::new(root);
+        mutation.replace_token_discard_trivia(identifier, with_skipped);
+        let root = mutation.commit();
+        assert_eq!(
+            root.text_with_trivia().to_string(),
+            "// biome-ignore format: test\n@a;"
+        );
+
+        let formatted = format_node(
+            JsFormatOptions::new(JsFileSource::js_module()),
+            &root,
+            Vec::new(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            formatted.print().unwrap().as_code(),
+            "// biome-ignore format: test\n@a;\n"
+        );
     }
 }

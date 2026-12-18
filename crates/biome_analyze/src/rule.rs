@@ -8,17 +8,84 @@ use biome_analyze_macros::RuleSourceVariantIndex;
 use biome_console::fmt::{Display, Formatter};
 use biome_console::{MarkupBuf, markup};
 use biome_diagnostics::location::AsSpan;
+use biome_diagnostics::serde::Advices as SerializableAdvices;
 use biome_diagnostics::{
     Advices, Category, Diagnostic, DiagnosticTags, Location, LogCategory, MessageAndDescription,
     Visit,
 };
 use biome_diagnostics::{Applicability, Severity};
 use biome_rowan::{AstNode, BatchMutation, BatchMutationExt, Language, TextRange, TextSize};
+use enumflags2::{BitFlags, bitflags};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Debug;
 use std::ops::Add;
 use std::str::FromStr;
+
+/// Selects the syntax trees a rule runs on when a host document embeds
+/// snippets.
+///
+/// Each snippet is a separate syntax tree, and each tree gets its own rule
+/// registry, built with a [`RuleExecutionContext`]. Without a scope, a rule
+/// that reports on the host document as a whole would report once per snippet.
+#[bitflags]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuleExecutionScope {
+    /// Runs on one syntax tree per host document. Use it for rules that report
+    /// on the document as a whole, such as a check of its file name.
+    HostDocument = 1 << 0,
+    /// Runs on every syntax tree: a standalone file, and each snippet of a host
+    /// document. A rule has this scope unless it overrides
+    /// [`Rule::execution_scope`].
+    Snippet = 1 << 1,
+}
+
+/// The scopes whose rules a registry registers for one syntax tree.
+///
+/// The caller passes the context with
+/// [`RuleRegistryBuilder::with_execution_context`](crate::RuleRegistryBuilder::with_execution_context).
+/// Across the trees it builds for one host document, the caller must include
+/// `HostDocument` in exactly one context, so that document-level rules report
+/// once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RuleExecutionContext {
+    /// The scopes whose rules are registered. A rule is registered when its
+    /// scope is in the set.
+    scopes: BitFlags<RuleExecutionScope>,
+}
+
+impl RuleExecutionContext {
+    /// Creates a context that registers the rules of every scope, for a syntax
+    /// tree that isn't a snippet of a host document.
+    pub fn new() -> Self {
+        Self::from_scopes(BitFlags::all())
+    }
+
+    /// Creates a context that registers only the rules of `scopes`.
+    pub fn from_scopes(scopes: impl Into<BitFlags<RuleExecutionScope>>) -> Self {
+        Self {
+            scopes: scopes.into(),
+        }
+    }
+
+    /// Creates a context that registers only `HostDocument` rules, for a syntax
+    /// tree built only to run them, such as an empty tree when the host document
+    /// has no snippet that can run them.
+    pub fn new_host_document() -> Self {
+        Self::from_scopes(RuleExecutionScope::HostDocument)
+    }
+
+    pub(crate) fn includes(self, scope: RuleExecutionScope) -> bool {
+        self.scopes.contains(scope)
+    }
+}
+
+impl Default for RuleExecutionContext {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -48,6 +115,8 @@ pub struct RuleMetadata {
     /// Use this field to tag the rule as being worked, which means the rule is still far from being completed.
     /// Possible bugs should be reported in that issue.
     pub issue_number: Option<&'static str>,
+    /// A preset this rule belongs to.
+    pub rule_presets: &'static [RulePreset],
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -132,7 +201,7 @@ pub enum RuleSource<'a> {
     EslintNext(&'a str),
     /// Rules from [Eslint Plugin No Secrets](https://github.com/nickdeis/eslint-plugin-no-secrets)
     EslintNoSecrets(&'a str),
-    /// Rules from [Eslint Plugin Package.json](https://github.com/JoshuaKGoldberg/eslint-plugin-package-json)
+    /// Rules from [Eslint Plugin Package.json](https://github.com/michaelfaith/eslint-plugin-package-json)
     EslintPackageJson(&'a str),
     /// Rules from [Eslint Plugin Package.json Dependencies](https://github.com/idan-at/eslint-plugin-package-json-dependencies)
     EslintPackageJsonDependencies(&'a str),
@@ -146,8 +215,10 @@ pub enum RuleSource<'a> {
     EslintReact(&'a str),
     /// Rules from [Eslint Plugin React Hooks](https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md)
     EslintReactHooks(&'a str),
-    /// Rules from [Eslint Plugin React Native](https://github.com/Intellicode/eslint-plugin-react-native)
+    /// Rules from [Eslint Plugin React Native](https://github.com/facebook/react-native/blob/main/packages/eslint-plugin-react-native/README.md)
     EslintReactNative(&'a str),
+    /// Rules from [Eslint Plugin React Native](https://github.com/Intellicode/eslint-plugin-react-native)
+    EslintReactNativeIntellicode(&'a str),
     /// Rules from [Eslint Plugin React Prefer Function Component](https://github.com/tatethurston/eslint-plugin-react-prefer-function-component)
     EslintReactPreferFunctionComponent(&'a str),
     /// Rules from [Eslint Plugin React Refresh](https://github.com/ArnaudBarre/eslint-plugin-react-refresh)
@@ -162,14 +233,22 @@ pub enum RuleSource<'a> {
     EslintReactDom(&'a str),
     /// A subset of RSC rules from [eslint-react.xyz](https://eslint-react.xyz/)
     EslintReactRsc(&'a str),
+    /// A subset of React naming convention rules from [eslint-react.xyz](https://eslint-react.xyz/)
+    EslintReactNamingConvention(&'a str),
     /// Rules from [Eslint Plugin Regexp](https://github.com/ota-meshi/eslint-plugin-regexp)
     EslintRegexp(&'a str),
+    /// Rules from [@shadcn/lint](https://github.com/shadcn-ui/lint).
+    EslintShadcn(&'a str),
     /// Rules from [Eslint Plugin Solid](https://github.com/solidjs-community/eslint-plugin-solid)
     EslintSolid(&'a str),
+    /// Rules from [Eslint Plugin Svelte](https://github.com/sveltejs/eslint-plugin-svelte)
+    EslintSvelte(&'a str),
     /// Rules from [Eslint Plugin Sonar](https://github.com/SonarSource/eslint-plugin-sonarjs)
     EslintSonarJs(&'a str),
     /// Rules from [Eslint Plugin Stylistic](https://eslint.style)
     EslintStylistic(&'a str),
+    /// Rules from [Eslint Plugin Tailwindcss](https://github.com/francoismassart/eslint-plugin-tailwindcss)
+    EslintTailwindcss(&'a str),
     /// Rules from [Eslint Plugin Typescript](https://typescript-eslint.io)
     EslintTypeScript(&'a str),
     /// Rules from [Eslint Plugin Unicorn](https://github.com/sindresorhus/eslint-plugin-unicorn)
@@ -198,10 +277,26 @@ pub enum RuleSource<'a> {
     EslintYml(&'a str),
     /// Rules from [Eslint CSS](https://github.com/eslint/css)
     EslintCss(&'a str),
+    /// Rules from [Eslint Plugin Astro](https://ota-meshi.github.io/eslint-plugin-astro/)
+    EslintAstro(&'a str),
     /// Rules from [Eslint Plugin Drizzle](https://orm.drizzle.team/docs/eslint-plugin)
     EslintDrizzle(&'a str),
+    /// Rules from [Convex ESLint Plugin](https://docs.convex.dev/linting/eslint)
+    EslintConvex(&'a str),
+    /// Action for https://github.com/keithamus/sort-package-json
+    SortPackageJson,
+    /// Rules from [Sherif](https://github.com/QuiiBz/sherif)
+    Sherif(&'a str),
     /// Rules from [Eslint Plugin Typescript Sort Keys](https://github.com/infctr/eslint-plugin-typescript-sort-keys)
     EslintTypescriptSortKeys(&'a str),
+    /// Rules from [markdownlint](https://github.com/DavidAnson/markdownlint)
+    MarkdownLint(&'a str, &'a str),
+    /// Rules from [TanStack Query ESLint Plugin](https://tanstack.com/query/latest/docs/eslint/eslint-plugin-query)
+    EslintTanstackQuery(&'a str),
+    /// Rules from [stylelint-scss](https://github.com/stylelint-scss/stylelint-scss)
+    StylelintScss(&'a str),
+    /// Rules from the `oxc` plugin of [Oxlint](https://oxc.rs/docs/guide/usage/linter)
+    Oxc(&'a str),
 }
 
 impl<'a> std::fmt::Display for RuleSource<'a> {
@@ -232,7 +327,8 @@ impl<'a> std::fmt::Display for RuleSource<'a> {
             Self::EslintQwik(_) => write!(f, "eslint-plugin-qwik"),
             Self::EslintReact(_) => write!(f, "eslint-plugin-react"),
             Self::EslintReactHooks(_) => write!(f, "eslint-plugin-react-hooks"),
-            Self::EslintReactNative(_) => write!(f, "eslint-plugin-react-native"),
+            Self::EslintReactNative(_) => write!(f, "@react-native/eslint-plugin"),
+            Self::EslintReactNativeIntellicode(_) => write!(f, "eslint-plugin-react-native"),
             Self::EslintReactPreferFunctionComponent(_) => {
                 write!(f, "eslint-plugin-react-prefer-function-component")
             }
@@ -242,10 +338,16 @@ impl<'a> std::fmt::Display for RuleSource<'a> {
             Self::EslintReactJsx(_) => write!(f, "eslint-plugin-react-jsx"),
             Self::EslintReactDom(_) => write!(f, "eslint-plugin-react-dom"),
             Self::EslintReactRsc(_) => write!(f, "eslint-plugin-react-rsc"),
+            Self::EslintReactNamingConvention(_) => {
+                write!(f, "eslint-plugin-react-naming-convention")
+            }
             Self::EslintRegexp(_) => write!(f, "eslint-plugin-regexp"),
+            Self::EslintShadcn(_) => write!(f, "@shadcn/lint"),
             Self::EslintSolid(_) => write!(f, "eslint-plugin-solid"),
+            Self::EslintSvelte(_) => write!(f, "eslint-plugin-svelte"),
             Self::EslintSonarJs(_) => write!(f, "eslint-plugin-sonarjs"),
             Self::EslintStylistic(_) => write!(f, "@stylistic/eslint-plugin"),
+            Self::EslintTailwindcss(_) => write!(f, "eslint-plugin-tailwindcss"),
             Self::EslintTypeScript(_) => write!(f, "typescript-eslint"),
             Self::EslintUnicorn(_) => write!(f, "eslint-plugin-unicorn"),
             Self::EslintUnusedImports(_) => write!(f, "eslint-plugin-unused-imports"),
@@ -260,8 +362,16 @@ impl<'a> std::fmt::Display for RuleSource<'a> {
             Self::EslintMarkdown(_) => write!(f, "@eslint/markdown"),
             Self::EslintYml(_) => write!(f, "eslint-plugin-yml"),
             Self::EslintCss(_) => write!(f, "@eslint/css"),
+            Self::EslintAstro(_) => write!(f, "eslint-plugin-astro"),
             Self::EslintDrizzle(_) => write!(f, "eslint-plugin-drizzle"),
+            Self::EslintConvex(_) => write!(f, "@convex-dev/eslint-plugin"),
+            Self::SortPackageJson => write!(f, "sort-package-json"),
+            Self::Sherif(_) => write!(f, "Sherif"),
             Self::EslintTypescriptSortKeys(_) => write!(f, "eslint-plugin-typescript-sort-keys"),
+            Self::MarkdownLint(_, _) => write!(f, "markdownlint"),
+            Self::EslintTanstackQuery(_) => write!(f, "@tanstack/eslint-plugin-query"),
+            Self::StylelintScss(_) => write!(f, "stylelint-scss"),
+            Self::Oxc(_) => write!(f, "Oxlint"),
         }
     }
 }
@@ -319,6 +429,7 @@ impl<'a> RuleSource<'a> {
             | Self::EslintReact(rule_name)
             | Self::EslintReactHooks(rule_name)
             | Self::EslintReactNative(rule_name)
+            | Self::EslintReactNativeIntellicode(rule_name)
             | Self::EslintReactPreferFunctionComponent(rule_name)
             | Self::EslintReactRefresh(rule_name)
             | Self::EslintReactX(rule_name)
@@ -326,10 +437,14 @@ impl<'a> RuleSource<'a> {
             | Self::EslintReactJsx(rule_name)
             | Self::EslintReactDom(rule_name)
             | Self::EslintReactRsc(rule_name)
+            | Self::EslintReactNamingConvention(rule_name)
             | Self::EslintRegexp(rule_name)
+            | Self::EslintShadcn(rule_name)
             | Self::EslintSolid(rule_name)
+            | Self::EslintSvelte(rule_name)
             | Self::EslintSonarJs(rule_name)
             | Self::EslintStylistic(rule_name)
+            | Self::EslintTailwindcss(rule_name)
             | Self::EslintTypeScript(rule_name)
             | Self::EslintUnicorn(rule_name)
             | Self::EslintUnusedImports(rule_name)
@@ -344,8 +459,16 @@ impl<'a> RuleSource<'a> {
             | Self::EslintJson(rule_name)
             | Self::EslintMarkdown(rule_name)
             | Self::EslintYml(rule_name)
+            | Self::EslintAstro(rule_name)
             | Self::EslintDrizzle(rule_name)
-            | Self::EslintTypescriptSortKeys(rule_name) => rule_name,
+            | Self::EslintConvex(rule_name)
+            | Self::EslintTypescriptSortKeys(rule_name)
+            | Self::EslintTanstackQuery(rule_name)
+            | Self::StylelintScss(rule_name)
+            | Self::Oxc(rule_name)
+            | Self::MarkdownLint(_, rule_name)
+            | Self::Sherif(rule_name) => rule_name,
+            Self::SortPackageJson => "sort-package-json",
         }
     }
 
@@ -355,7 +478,10 @@ impl<'a> RuleSource<'a> {
             | Self::DenoLint(_)
             | Self::Eslint(_)
             | Self::GraphqlSchemaLinter(_)
-            | Self::Stylelint(_) => "",
+            | Self::MarkdownLint(_, _)
+            | Self::SortPackageJson
+            | Self::Stylelint(_)
+            | Self::Sherif(_) => "",
             Self::EslintBarrelFiles(_) => "barrel-files",
             Self::EslintGraphql(_) => "@graphql-eslint",
             Self::EslintImport(_) => "import",
@@ -374,7 +500,8 @@ impl<'a> RuleSource<'a> {
             Self::EslintQwik(_) => "qwik",
             Self::EslintReact(_) => "react",
             Self::EslintReactHooks(_) => "react-hooks",
-            Self::EslintReactNative(_) => "react-native",
+            Self::EslintReactNative(_) => "@react-native",
+            Self::EslintReactNativeIntellicode(_) => "react-native",
             Self::EslintReactPreferFunctionComponent(_) => "react-prefer-function-component",
             Self::EslintReactRefresh(_) => "react-refresh",
             Self::EslintReactX(_) => "react-x",
@@ -382,8 +509,11 @@ impl<'a> RuleSource<'a> {
             Self::EslintReactJsx(_) => "react-jsx",
             Self::EslintReactDom(_) => "react-dom",
             Self::EslintReactRsc(_) => "react-rsc",
+            Self::EslintReactNamingConvention(_) => "react-naming-convention",
             Self::EslintRegexp(_) => "regexp",
+            Self::EslintShadcn(_) => "shadcn",
             Self::EslintSolid(_) => "solid",
+            Self::EslintSvelte(_) => "svelte",
             Self::EslintSonarJs(_) => "sonarjs",
             Self::EslintStylistic(_) => "@stylistic",
             Self::EslintTypeScript(_) => "@typescript-eslint",
@@ -396,12 +526,18 @@ impl<'a> RuleSource<'a> {
             Self::EslintPlaywright(_) => "playwright",
             Self::EslintE18e(_) => "e18e",
             Self::EslintBetterTailwindcss(_) => "better-tailwindcss",
+            Self::EslintTailwindcss(_) => "tailwindcss",
             Self::EslintJson(_) => "json",
             Self::EslintMarkdown(_) => "markdown",
             Self::EslintYml(_) => "yml",
             Self::EslintCss(_) => "css",
+            Self::EslintAstro(_) => "astro",
             Self::EslintDrizzle(_) => "drizzle",
+            Self::EslintConvex(_) => "@convex-dev",
             Self::EslintTypescriptSortKeys(_) => "typescript-sort-keys",
+            Self::EslintTanstackQuery(_) => "@tanstack/query",
+            Self::StylelintScss(_) => "scss",
+            Self::Oxc(_) => "oxc",
         }
     }
 
@@ -417,6 +553,7 @@ impl<'a> RuleSource<'a> {
         match self {
             Self::Clippy(rule_name) => format!("https://rust-lang.github.io/rust-clippy/master/#{rule_name}"),
             Self::DenoLint(rule_name) => format!("https://lint.deno.land/rules/{rule_name}"),
+            Self::MarkdownLint(rule_id, _) => format!("https://github.com/DavidAnson/markdownlint/blob/main/doc/{rule_id}.md"),
             Self::Eslint(rule_name) => format!("https://eslint.org/docs/latest/rules/{rule_name}"),
             Self::EslintBarrelFiles(rule_name) => format!("https://github.com/thepassle/eslint-plugin-barrel-files/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintE18e(_) => "https://github.com/e18e/eslint-plugin".to_string(),
@@ -431,14 +568,15 @@ impl<'a> RuleSource<'a> {
             Self::EslintN(rule_name) => format!("https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintNext(rule_name) => format!("https://nextjs.org/docs/messages/{rule_name}"),
             Self::EslintNoSecrets(_) => "https://github.com/nickdeis/eslint-plugin-no-secrets/blob/master/README.md".to_string(),
-            Self::EslintPackageJson(rule_name) => format!("https://github.com/JoshuaKGoldberg/eslint-plugin-package-json/blob/main/docs/rules/{rule_name}.md"),
+            Self::EslintPackageJson(rule_name) => format!("https://eslint-plugin-package-json.dev/rules/{}{rule_name}", eslint_package_json_rule_directory(rule_name)),
             Self::EslintPackageJsonDependencies(rule_name) => format!("https://github.com/idan-at/eslint-plugin-package-json-dependencies/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintPerfectionist(rule_name) => format!("https://perfectionist.dev/rules/{rule_name}"),
             Self::EslintPromise(rule_name) => format!("https://github.com/eslint-community/eslint-plugin-promise/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintQwik(rule_name) => format!("https://qwik.dev/docs/advanced/eslint/#{rule_name}"),
             Self::EslintReact(rule_name) => format!("https://github.com/jsx-eslint/eslint-plugin-react/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintReactHooks(_) =>  "https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md".to_string(),
-            Self::EslintReactNative(rule_name) => format!("https://github.com/Intellicode/eslint-plugin-react-native/blob/master/docs/rules/{rule_name}.md"),
+            Self::EslintReactNative(_) => "https://github.com/facebook/react-native/blob/main/packages/eslint-plugin-react-native/README.md".to_string(),
+            Self::EslintReactNativeIntellicode(rule_name) => format!("https://github.com/Intellicode/eslint-plugin-react-native/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintReactPreferFunctionComponent(_) => "https://github.com/tatethurston/eslint-plugin-react-prefer-function-component".to_string(),
             Self::EslintReactRefresh(_) => "https://github.com/ArnaudBarre/eslint-plugin-react-refresh".to_string(),
             Self::EslintReactX(rule_name) => format!("https://eslint-react.xyz/docs/rules/{rule_name}"),
@@ -446,10 +584,14 @@ impl<'a> RuleSource<'a> {
             Self::EslintReactJsx(rule_name) => format!("https://eslint-react.xyz/docs/rules/jsx-{rule_name}"),
             Self::EslintReactDom(rule_name) => format!("https://eslint-react.xyz/docs/rules/dom-{rule_name}"),
             Self::EslintReactRsc(rule_name) => format!("https://eslint-react.xyz/docs/rules/rsc-{rule_name}"),
+            Self::EslintReactNamingConvention(rule_name) => format!("https://eslint-react.xyz/docs/rules/naming-convention-{rule_name}"),
             Self::EslintRegexp(rule_name) => format!("https://ota-meshi.github.io/eslint-plugin-regexp/rules/{rule_name}.html"),
+            Self::EslintShadcn(rule_name) => format!("https://github.com/shadcn-ui/lint/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintSolid(rule_name) => format!("https://github.com/solidjs-community/eslint-plugin-solid/blob/main/packages/eslint-plugin-solid/docs/{rule_name}.md"),
+            Self::EslintSvelte(rule_name) => format!("https://sveltejs.github.io/eslint-plugin-svelte/rules/{rule_name}/"),
             Self::EslintSonarJs(rule_name) => format!("https://github.com/SonarSource/eslint-plugin-sonarjs/blob/HEAD/docs/rules/{rule_name}.md"),
             Self::EslintStylistic(rule_name) => format!("https://eslint.style/rules/default/{rule_name}"),
+            Self::EslintTailwindcss(rule_name) => format!("https://github.com/francoismassart/eslint-plugin-tailwindcss/blob/master/docs/rules/{rule_name}.md"),
             Self::EslintTypeScript(rule_name) => format!("https://typescript-eslint.io/rules/{rule_name}"),
             Self::EslintUnicorn(rule_name) => format!("https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintUnusedImports(rule_name) => format!("https://github.com/sweepline/eslint-plugin-unused-imports/blob/master/docs/rules/{rule_name}.md"),
@@ -464,13 +606,35 @@ impl<'a> RuleSource<'a> {
             Self::EslintMarkdown(rule_name) => format!("https://github.com/eslint/markdown/blob/main/docs/rules/{rule_name}.md"),
             Self::EslintYml(rule_name) => format!("https://ota-meshi.github.io/eslint-plugin-yml/rules/{rule_name}.html"),
             Self::EslintCss(rule_name) => format!("https://github.com/eslint/css/blob/main/docs/rules/{rule_name}.md"),
+            Self::EslintAstro(rule_name) => format!("https://ota-meshi.github.io/eslint-plugin-astro/rules/{rule_name}"),
             Self::EslintDrizzle(rule_name) => format!("https://orm.drizzle.team/docs/eslint-plugin#{rule_name}"),
+            Self::EslintConvex(rule_name) => format!("https://docs.convex.dev/linting/overview#{rule_name}"),
+            Self::SortPackageJson => "https://github.com/keithamus/sort-package-json".to_string(),
+            Self::Sherif(rule_name) => format!("https://github.com/QuiiBz/sherif#{rule_name}"),
             Self::EslintTypescriptSortKeys(rule_name) => format!("https://github.com/infctr/eslint-plugin-typescript-sort-keys/blob/master/docs/rules/{rule_name}.md"),
+            Self::EslintTanstackQuery(rule_name) => format!("https://tanstack.com/query/latest/docs/eslint/{rule_name}"),
+            Self::StylelintScss(rule_name) => format!("https://github.com/stylelint-scss/stylelint-scss/blob/master/src/rules/{rule_name}/README.md"),
+            Self::Oxc(rule_name) => format!("https://oxc.rs/docs/guide/usage/linter/rules/oxc/{rule_name}"),
         }
     }
 
     pub fn as_url_and_rule_name(&self) -> (String, &'a str) {
         (self.to_rule_url(), self.as_rule_name())
+    }
+
+    /// Whether this source is one of the [eslint-react.xyz](https://eslint-react.xyz/)
+    /// subset plugins (react-x, react-dom, react-jsx, react-rsc, react-naming-convention)
+    /// that the umbrella `@eslint-react/eslint-plugin` plugin ([`Self::EslintReactXyz`])
+    /// re-exports.
+    pub const fn is_eslint_react_xyz_subset(&self) -> bool {
+        matches!(
+            self,
+            Self::EslintReactX(_)
+                | Self::EslintReactJsx(_)
+                | Self::EslintReactDom(_)
+                | Self::EslintReactRsc(_)
+                | Self::EslintReactNamingConvention(_)
+        )
     }
 
     /// Original ESLint rule
@@ -487,11 +651,16 @@ impl<'a> RuleSource<'a> {
                 | Self::Eslint(_)
                 | Self::GraphqlSchemaLinter(_)
                 | Self::Stylelint(_)
+                | Self::StylelintScss(_)
+                | Self::SortPackageJson
+                | Self::Sherif(_)
+                | Self::MarkdownLint(_, _)
+                | Self::Oxc(_)
         )
     }
 
     pub const fn is_stylelint(&self) -> bool {
-        matches!(self, Self::Stylelint(_))
+        matches!(self, Self::Stylelint(_) | Self::StylelintScss(_))
     }
 }
 
@@ -510,6 +679,28 @@ impl RuleSource<'static> {
             kind: RuleSourceKind::Inspired,
             source: self,
         }
+    }
+}
+
+/// Returns the directory that holds the documentation page of the
+/// `eslint-plugin-package-json` rule `rule_name`, relative to
+/// <https://eslint-plugin-package-json.dev/rules/>.
+///
+/// The site groups the rules named `require-<property>` and `valid-<property>`
+/// under `require-properties/` and `valid-properties/`. The returned directory
+/// ends with a slash. It is empty for the rules that the site keeps directly
+/// in `rules/`.
+fn eslint_package_json_rule_directory(rule_name: &str) -> &'static str {
+    match rule_name {
+        // These rules share a prefix with the grouped rules, but the site
+        // doesn't group them.
+        "require-attribution"
+        | "require-package-json-export"
+        | "valid-peerDependenciesMeta-relationship"
+        | "valid-repository-directory" => "",
+        _ if rule_name.starts_with("require-") => "require-properties/",
+        _ if rule_name.starts_with("valid-") => "valid-properties/",
+        _ => "",
     }
 }
 
@@ -553,6 +744,12 @@ impl RuleSourceKind {
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum RuleDomain {
+    /// Astro framework rules
+    Astro,
+    /// Rules for authoring Biome JS plugins
+    BiomePlugin,
+    /// Convex backend rules
+    Convex,
     /// Drizzle ORM rules
     Drizzle,
     /// React library rules
@@ -567,24 +764,33 @@ pub enum RuleDomain {
     Next,
     /// Qwik framework rules
     Qwik,
+    /// Svelte framework rules
+    Svelte,
     /// Vue.js framework rules
     Vue,
     /// For rules that require querying multiple files inside a project
     Project,
     /// Tailwind CSS rules
     Tailwind,
+    /// TanStack Query rules
+    TanstackQuery,
     /// Turborepo build system rules
     Turborepo,
     /// Playwright testing framework rules
     Playwright,
     /// Rules that require type inference
     Types,
+    /// GitHub actions rules
+    Github,
 }
 
 impl Display for RuleDomain {
     fn fmt(&self, fmt: &mut Formatter) -> std::io::Result<()> {
         // use lower case naming, it needs to match the name of the configuration
         match self {
+            Self::Astro => fmt.write_str("astro"),
+            Self::BiomePlugin => fmt.write_str("biomePlugin"),
+            Self::Convex => fmt.write_str("convex"),
             Self::Drizzle => fmt.write_str("drizzle"),
             Self::React => fmt.write_str("react"),
             Self::ReactNative => fmt.write_str("reactNative"),
@@ -592,12 +798,15 @@ impl Display for RuleDomain {
             Self::Solid => fmt.write_str("solid"),
             Self::Next => fmt.write_str("next"),
             Self::Qwik => fmt.write_str("qwik"),
+            Self::Svelte => fmt.write_str("svelte"),
             Self::Vue => fmt.write_str("vue"),
             Self::Project => fmt.write_str("project"),
             Self::Tailwind => fmt.write_str("tailwind"),
+            Self::TanstackQuery => fmt.write_str("tanstackQuery"),
             Self::Turborepo => fmt.write_str("turborepo"),
             Self::Playwright => fmt.write_str("playwright"),
             Self::Types => fmt.write_str("types"),
+            Self::Github => fmt.write_str("github"),
         }
     }
 }
@@ -621,6 +830,9 @@ impl RuleDomain {
     /// If the array is empty, it means that the rules that belong to a certain domain won't enable themselves automatically.
     pub const fn manifest_dependencies(self) -> &'static [&'static (&'static str, &'static str)] {
         match self {
+            Self::Astro => &[&("astro", ">=1.0.0")],
+            Self::BiomePlugin => &[],
+            Self::Convex => &[&("convex", ">=1.0.0")],
             Self::React => &[&("react", ">=16.0.0")],
             Self::ReactNative => &[&("react-native", ">=0.60.0")],
             Self::Test => &[
@@ -635,19 +847,31 @@ impl RuleDomain {
                 &("@builder.io/qwik", ">=1.0.0"),
                 &("@qwik.dev/core", ">=2.0.0"),
             ],
+            Self::Svelte => &[&("svelte", ">=3.0.0")],
             Self::Vue => &[&("vue", ">=3.0.0")],
             Self::Project => &[],
-            Self::Tailwind => &[&("tailwindcss", ">=3.0.0")],
+            Self::Tailwind => &[&("tailwindcss", ">=4.0.0")],
+            Self::TanstackQuery => &[
+                &("@tanstack/react-query", ">=4.0.0"),
+                &("@tanstack/preact-query", ">=5.0.0"),
+                &("@tanstack/solid-query", ">=4.0.0"),
+                &("@tanstack/svelte-query", ">=4.0.0"),
+                &("@tanstack/vue-query", ">=4.0.0"),
+            ],
             Self::Turborepo => &[&("turbo", ">=1.0.0")],
             Self::Playwright => &[&("@playwright/test", ">=1.0.0")],
             Self::Types => &[],
             Self::Drizzle => &[&("drizzle-orm", ">=0.9.0")],
+            Self::Github => &[],
         }
     }
 
     /// Global identifiers that should be added to the `globals` of the [crate::AnalyzerConfiguration] type
     pub const fn globals(self) -> &'static [&'static str] {
         match self {
+            Self::Astro => &[],
+            Self::BiomePlugin => &[],
+            Self::Convex => &[],
             Self::React => &[],
             Self::ReactNative => &[],
             Self::Test => &[
@@ -677,36 +901,51 @@ impl RuleDomain {
             Self::Solid => &[],
             Self::Next => &[],
             Self::Qwik => &[],
+            Self::Svelte => &[],
             Self::Vue => &[],
             Self::Project => &[],
             Self::Tailwind => &[],
+            Self::TanstackQuery => &[],
             Self::Turborepo => &[],
             Self::Playwright => &["test", "expect"],
             Self::Types => &[],
             Self::Drizzle => &[],
+            Self::Github => &[],
         }
     }
 
     pub const fn as_str(&self) -> &'static str {
         match self {
+            Self::Astro => "astro",
+            Self::BiomePlugin => "biomePlugin",
+            Self::Convex => "convex",
             Self::React => "react",
             Self::ReactNative => "reactNative",
             Self::Test => "test",
             Self::Solid => "solid",
             Self::Next => "next",
             Self::Qwik => "qwik",
+            Self::Svelte => "svelte",
             Self::Vue => "vue",
             Self::Project => "project",
             Self::Tailwind => "tailwind",
+            Self::TanstackQuery => "tanstackQuery",
             Self::Turborepo => "turborepo",
             Self::Playwright => "playwright",
             Self::Types => "types",
             Self::Drizzle => "drizzle",
+            Self::Github => "github",
         }
     }
 
     pub const fn as_description(&self) -> &'static str {
         match self {
+            Self::Astro => {
+                "Use this domain inside Astro projects. This domain enables rules that are specific to Astro projects."
+            }
+            Self::BiomePlugin => {
+                "Use this domain when writing Biome JS plugins. This domain enables rules that help plugins use the plugin API efficiently. Biome doesn't enable this domain automatically, so enable it in your configuration."
+            }
             Self::React => {
                 "Use this domain inside React projects. It enables a set of rules that can help catching bugs and enforce correct practices. This domain enables rules that might conflict with the Solid domain."
             }
@@ -719,12 +958,18 @@ impl RuleDomain {
             Self::Solid => {
                 "Use this domain inside Solid projects. This domain enables rules that might conflict with the React domain."
             }
+            Self::Convex => {
+                "Use this domain inside Convex projects. This domain enables rules that are specific to Convex."
+            }
             Self::Next => "Use this domain inside Next.js projects.",
             Self::Playwright => {
                 "Use this domain inside Playwright test projects. This domain enables rules that help enforce best practices and catch common mistakes when writing Playwright tests."
             }
             Self::Project => {
                 "This domain contains rules that perform project-level analysis. This includes our module graph for dependency resolution. When enabling rules that belong to this domain, Biome will scan the entire project. The scanning phase will have a performance impact on the linting process. See the documentation on our [scanner](/internals/architecture/#scanner) to learn more about the scanner."
+            }
+            Self::Svelte => {
+                "Use this domain inside Svelte projects. This domain enables rules that are specific to Svelte projects."
             }
             Self::Vue => {
                 "Use this domain inside Vue projects. This domain enables rules that are specific to Vue projects."
@@ -735,6 +980,9 @@ impl RuleDomain {
             Self::Tailwind => {
                 "Use this domain inside Tailwind CSS projects. This domain enables rules that are specific to Tailwind CSS."
             }
+            Self::TanstackQuery => {
+                "Use this domain inside projects that use TanStack Query. This domain enables rules that are specific to TanStack Query."
+            }
             Self::Turborepo => {
                 "Use this domain inside Turborepo projects. This domain enables rules that are specific to Turborepo projects."
             }
@@ -742,6 +990,7 @@ impl RuleDomain {
                 "This domain contains rules that perform project-level analysis. This includes our module graph for dependency resolution. When enabling rules that belong to this domain, Biome will scan the entire project, *and it will enable the inference engine to resolve and flat types*. The scanning phase will have a performance impact on the linting process. See the documentation on our [scanner](/internals/architecture/#scanner) to learn more about the scanner."
             }
             Self::Drizzle => "Use this domain with projects using Drizzle.",
+            Self::Github => "Use this domain with GitHub actions.",
         }
     }
 }
@@ -751,19 +1000,25 @@ impl FromStr for RuleDomain {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
+            "astro" => Ok(Self::Astro),
+            "biomePlugin" => Ok(Self::BiomePlugin),
+            "convex" => Ok(Self::Convex),
             "react" => Ok(Self::React),
             "reactNative" => Ok(Self::ReactNative),
             "test" => Ok(Self::Test),
             "solid" => Ok(Self::Solid),
             "next" => Ok(Self::Next),
             "qwik" => Ok(Self::Qwik),
+            "svelte" => Ok(Self::Svelte),
             "vue" => Ok(Self::Vue),
             "project" => Ok(Self::Project),
             "tailwind" => Ok(Self::Tailwind),
+            "tanstackQuery" => Ok(Self::TanstackQuery),
             "turborepo" => Ok(Self::Turborepo),
             "playwright" => Ok(Self::Playwright),
             "types" => Ok(Self::Types),
             "drizzle" => Ok(Self::Drizzle),
+            "github" => Ok(Self::Github),
             _ => Err("Invalid rule domain"),
         }
     }
@@ -788,6 +1043,7 @@ impl RuleMetadata {
             severity: Severity::Information,
             domains: &[],
             issue_number: None,
+            rule_presets: &[],
         }
     }
 
@@ -828,6 +1084,11 @@ impl RuleMetadata {
 
     pub const fn issue_number(mut self, issue_number: Option<&'static str>) -> Self {
         self.issue_number = issue_number;
+        self
+    }
+
+    pub const fn rule_presets(mut self, rule_presets: &'static [RulePreset]) -> Self {
+        self.rule_presets = rule_presets;
         self
     }
 
@@ -1020,6 +1281,16 @@ macro_rules! declare_source_rule {
             }
         );
 
+        // Declare a new `rule_category!` macro in the module context that
+        // expands to the category of this rule
+        // This is implemented by calling the `group_category!` macro from the
+        // parent module (that should be declared by a call to `declare_group!`)
+        // and providing it with the name of this rule as a string literal token
+        #[expect(unused_macros)]
+        macro_rules! rule_category {
+            () => { super::group_category!( $name ) };
+        }
+
         /// This macro returns the corresponding [ActionCategory] to use inside the [RuleAction]
         #[expect(unused_macros)]
         macro_rules! rule_action_category {
@@ -1048,7 +1319,7 @@ macro_rules! declare_lint_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1085,7 +1356,7 @@ macro_rules! declare_assist_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1122,7 +1393,7 @@ macro_rules! declare_syntax_group {
         $vis enum $id {}
 
         impl $crate::RuleGroup for $id {
-            type Language = <( $( $( $rule )::* , )* ) as $crate::GroupLanguage>::Language;
+            type Language = <super::Category as $crate::GroupCategory>::Language;
             type Category = super::Category;
 
             const NAME: &'static str = $name;
@@ -1165,11 +1436,11 @@ pub trait GroupCategory {
 
 #[macro_export]
 macro_rules! declare_category {
-    ( $vis:vis $id:ident { kind: $kind:ident, groups: [ $( $( $group:ident )::* , )* ] } ) => {
+    ( $vis:vis $id:ident { kind: $kind:ident, language: $language:ty, groups: [ $( $( $group:ident )::* , )* ] } ) => {
         $vis enum $id {}
 
         impl $crate::GroupCategory for $id {
-            type Language = <( $( $( $group )::* , )* ) as $crate::CategoryLanguage>::Language;
+            type Language = $language;
 
             const CATEGORY: $crate::RuleCategory = $crate::RuleCategory::$kind;
 
@@ -1181,57 +1452,6 @@ macro_rules! declare_category {
         pub(self) use $id as Category;
     };
 }
-
-/// This trait is implemented for tuples of [Rule] types of size 1 to 29 if the
-/// query type of all the rules in the tuple share the same associated
-/// [Language] (which is then aliased as the `Language` associated type on
-/// [GroupLanguage] itself). It is used to ensure all the rules in a given
-/// group are all querying the same underlying language
-pub trait GroupLanguage {
-    type Language: Language;
-}
-
-/// This trait is implemented for tuples of [Rule] types of size 1 to 29 if the
-/// language of all the groups in the tuple share the same associated
-/// [Language] (which is then aliased as the `Language` associated type on
-/// [CategoryLanguage] itself). It is used to ensure all the groups in a given
-/// category are all querying the same underlying language
-pub trait CategoryLanguage {
-    type Language: Language;
-}
-
-/// Helper macro for implementing [GroupLanguage] on a large number of tuple types at once
-macro_rules! impl_group_language {
-    ( $head:ident $( , $rest:ident )* ) => {
-        impl<$head $( , $rest )*> GroupLanguage for ($head, $( $rest ),*)
-        where
-            $head: Rule $( , $rest: Rule, <$rest as Rule>::Query: Queryable<Language = RuleLanguage<$head>> )*
-        {
-            type Language = RuleLanguage<$head>;
-        }
-
-        impl<$head $( , $rest )*> CategoryLanguage for ($head, $( $rest ),*)
-        where
-            $head: RuleGroup $( , $rest: RuleGroup<Language = <$head as RuleGroup>::Language> )*
-        {
-            type Language = <$head as RuleGroup>::Language;
-        }
-
-        impl_group_language!( $( $rest ),* );
-    };
-
-    () => {};
-}
-
-impl_group_language!(
-    T00, T01, T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18,
-    T19, T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T30, T31, T32, T33, T34, T35, T36, T37,
-    T38, T39, T40, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50, T51, T52, T53, T54, T55, T56,
-    T57, T58, T59, T60, T61, T62, T63, T64, T65, T66, T67, T68, T69, T70, T71, T72, T73, T74, T75,
-    T76, T77, T78, T79, T80, T81, T82, T83, T84, T85, T86, T87, T88, T89, T90, T91, T92, T93, T94,
-    T95, T96, T97, T98, T99, T100, T101, T102, T103, T104, T105, T106, T107, T108, T109, T110,
-    T111, T112, T113, T114, T115
-);
 
 /// Trait implemented by all analysis rules: declares interest to a certain AstNode type,
 /// and a callback function to be executed on all nodes matching the query to possibly
@@ -1252,6 +1472,13 @@ pub trait Rule: RuleMeta + Sized {
 
     fn phase() -> Phases {
         <<<Self as Rule>::Query as Queryable>::Services as Phase>::phase()
+    }
+
+    /// Returns the [`RuleExecutionScope`] of the rule: the syntax trees it runs
+    /// on when a host document embeds snippets. The default, `Snippet`, runs
+    /// it on every tree.
+    fn execution_scope() -> RuleExecutionScope {
+        RuleExecutionScope::Snippet
     }
 
     /// This function is called once for each node matching `Query` in the tree
@@ -1368,46 +1595,16 @@ pub trait Rule: RuleMeta + Sized {
     where
         Self: 'static,
     {
-        let category = <Self::Group as RuleGroup>::Category::CATEGORY;
-        if matches!(
-            category,
-            RuleCategory::Lint | RuleCategory::Action | RuleCategory::Syntax
-        ) {
-            let rule_category = format!(
-                "{}/{}/{}",
-                category.as_suppression_category(),
-                <Self::Group as RuleGroup>::NAME,
-                Self::METADATA.name
-            );
-            let suppression_text = format!("biome-ignore-all {rule_category}");
-            let root = ctx.root();
-
-            if let Some(first_token) = root.syntax().first_token() {
-                let mut mutation = root.begin();
-                let comment =
-                    suppression_action.suppression_top_level_comment(suppression_text.as_str());
-                suppression_action.apply_top_level_suppression(
-                    &mut mutation,
-                    first_token,
-                    comment.as_str(),
-                );
-                let message = if category == RuleCategory::Action {
-                    "action"
-                } else {
-                    "rule"
-                };
-                return Some(SuppressAction {
-                    mutation,
-                    message:
-                        markup! { "Suppress " {message} " " {rule_category} " for the whole file."}
-                            .to_owned(),
-                });
-            }
-        }
-        None
+        build_top_level_suppression(
+            ctx.root(),
+            <Self::Group as RuleGroup>::Category::CATEGORY,
+            <Self::Group as RuleGroup>::NAME,
+            Self::METADATA.name,
+            suppression_action,
+        )
     }
 
-    /// Create a code action that allows to suppress the rule. The function
+    /// Create a code action that allows you to suppress the rule. The function
     /// returns the node to which the suppression comment is applied.
     fn inline_suppression(
         ctx: &RuleContext<Self>,
@@ -1418,44 +1615,15 @@ pub trait Rule: RuleMeta + Sized {
     where
         Self: 'static,
     {
-        // if the rule belongs to `Lint`, we auto generate an action to suppress the rule
-        let category = <Self::Group as RuleGroup>::Category::CATEGORY;
-        if matches!(
-            category,
-            RuleCategory::Lint | RuleCategory::Action | RuleCategory::Syntax
-        ) {
-            let rule_category = format!(
-                "{}/{}/{}",
-                category.as_suppression_category(),
-                <Self::Group as RuleGroup>::NAME,
-                Self::METADATA.name
-            );
-            let suppression_text = format!("biome-ignore {rule_category}");
-            let root = ctx.root();
-            let token = root.syntax().token_at_offset(text_range.start());
-            let mut mutation = root.begin();
-            suppression_action.inline_suppression(SuppressionCommentEmitterPayload {
-                suppression_text: suppression_text.as_str(),
-                mutation: &mut mutation,
-                token_offset: token,
-                diagnostic_text_range: text_range,
-                suppression_reason: suppression_reason.unwrap_or("<explanation>"),
-            });
-
-            let message = if category == RuleCategory::Action {
-                "action"
-            } else {
-                "rule"
-            };
-
-            Some(SuppressAction {
-                mutation,
-                message: markup! { "Suppress " {message} " " {rule_category} " for this line."}
-                    .to_owned(),
-            })
-        } else {
-            None
-        }
+        build_inline_suppression(
+            ctx.root(),
+            text_range,
+            <Self::Group as RuleGroup>::Category::CATEGORY,
+            <Self::Group as RuleGroup>::NAME,
+            Self::METADATA.name,
+            suppression_action,
+            suppression_reason,
+        )
     }
 
     /// Returns a mutation to apply to the code
@@ -1463,6 +1631,101 @@ pub trait Rule: RuleMeta + Sized {
         _ctx: &RuleContext<Self>,
         _state: &Self::State,
     ) -> Option<BatchMutation<RuleLanguage<Self>>> {
+        None
+    }
+}
+pub(crate) fn build_top_level_suppression<L: Language>(
+    root: L::Root,
+    category: RuleCategory,
+    group_name: &str,
+    rule_name: &str,
+    suppression_action: &dyn SuppressionAction<Language = L>,
+) -> Option<SuppressAction<L>> {
+    if matches!(
+        category,
+        RuleCategory::Lint | RuleCategory::Action | RuleCategory::Syntax
+    ) {
+        let rule_category = format!(
+            "{}/{}/{}",
+            category.as_suppression_category(),
+            group_name,
+            rule_name
+        );
+        let suppression_text = format!("biome-ignore-all {rule_category}");
+
+        if let Some(first_token) = root.syntax().first_token() {
+            let mut mutation = root.begin();
+            let comment =
+                suppression_action.suppression_top_level_comment(suppression_text.as_str());
+            suppression_action.apply_top_level_suppression(
+                &mut mutation,
+                first_token,
+                comment.as_str(),
+            );
+            let message = if category == RuleCategory::Action {
+                "action"
+            } else {
+                "rule"
+            };
+            return Some(SuppressAction {
+                mutation,
+                message:
+                    markup! { "Suppress " {message} " " {rule_category} " for the whole file."}
+                        .to_owned(),
+            });
+        }
+    }
+    None
+}
+
+/// Shared by [Rule::inline_suppression] and plugin signals, and kept outside
+/// the trait so it is monomorphized once per language instead of once per rule.
+pub(crate) fn build_inline_suppression<L: Language>(
+    root: L::Root,
+    text_range: &TextRange,
+    category: RuleCategory,
+    group_name: &str,
+    rule_name: &str,
+    suppression_action: &dyn SuppressionAction<Language = L>,
+    suppression_reason: Option<&str>,
+) -> Option<SuppressAction<L>> {
+    // if the rule belongs to `Lint`, we auto generate an action to suppress the rule
+    if matches!(
+        category,
+        RuleCategory::Lint | RuleCategory::Action | RuleCategory::Syntax
+    ) {
+        let rule_category = format!(
+            "{}/{}/{}",
+            category.as_suppression_category(),
+            group_name,
+            rule_name
+        );
+        let suppression_text = format!("biome-ignore {rule_category}");
+        let token = root.syntax().token_at_offset(text_range.start());
+        let mut mutation = root.begin();
+        suppression_action.inline_suppression(SuppressionCommentEmitterPayload {
+            suppression_text: suppression_text.as_str(),
+            mutation: &mut mutation,
+            token_offset: token,
+            diagnostic_text_range: text_range,
+            suppression_reason: suppression_reason.unwrap_or("<explanation>"),
+        });
+        if mutation.is_empty() {
+            return None;
+        }
+
+        let message = if category == RuleCategory::Action {
+            "action"
+        } else {
+            "rule"
+        };
+
+        Some(SuppressAction {
+            mutation,
+            message: markup! { "Suppress " {message} " " {rule_category} " for this line."}
+                .to_owned(),
+        })
+    } else {
         None
     }
 }
@@ -1479,12 +1742,6 @@ pub struct RuleDiagnostic {
     pub(crate) severity: Severity,
 
     advice_offset: Option<TextSize>,
-}
-
-impl RuleDiagnostic {
-    pub(crate) fn set_advice_offset(&mut self, offset: TextSize) {
-        self.advice_offset = Some(offset);
-    }
 }
 
 impl Diagnostic for RuleDiagnostic {
@@ -1551,6 +1808,10 @@ impl Advices for RuleDiagnostic {
             visitor.record_list(&list)?;
         }
 
+        for advices in &self.rule_advice.parent_advices {
+            advices.record(visitor)?;
+        }
+
         Ok(())
     }
 }
@@ -1561,6 +1822,8 @@ pub struct RuleAdvice {
     pub(crate) details: Vec<Detail>,
     pub(crate) notes: Vec<(LogCategory, MarkupBuf)>,
     pub(crate) suggestion_list: Option<SuggestionList>,
+    /// Advices provided by other diagnostics
+    pub(crate) parent_advices: Vec<SerializableAdvices>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1590,6 +1853,13 @@ impl RuleDiagnostic {
             rule_advice: RuleAdvice::default(),
             severity: Severity::default(),
             advice_offset: None,
+        }
+    }
+
+    pub(crate) fn set_advice_offset(&mut self, offset: TextSize) {
+        self.advice_offset = Some(offset);
+        for advices in &mut self.rule_advice.parent_advices {
+            advices.offset_by(offset);
         }
     }
 
@@ -1647,6 +1917,14 @@ impl RuleDiagnostic {
     /// Adds a footer to this [`RuleDiagnostic`], with the `Info` log category.
     pub fn note(self, msg: impl Display) -> Self {
         self.footer(LogCategory::Info, msg)
+    }
+
+    /// Attaches advice emitted by `advices`.
+    pub fn with_advices(mut self, advices: impl Advices) -> Self {
+        self.rule_advice
+            .parent_advices
+            .push(SerializableAdvices::new(&advices));
+        self
     }
 
     /// It creates a new footer note which contains a message and a list of possible suggestions.
@@ -1725,4 +2003,34 @@ impl<L: Language> RuleAction<L> {
 pub struct SuppressAction<L: Language> {
     pub message: MarkupBuf,
     pub mutation: BatchMutation<L>,
+}
+
+// NOTE: you must update the JSON schema representation of [biome_configuration::PresetConfig] every time you add a new variant
+/// A preset configuration for enabling a set of rules.
+#[cfg_attr(
+    feature = "serde",
+    derive(
+        serde::Serialize,
+        serde::Deserialize,
+        biome_deserialize_macros::Deserializable,
+        biome_deserialize_macros::Merge
+    )
+)]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum RulePreset {
+    /// A set of rules that are enabled by default.
+    Recommended,
+}
+
+impl FromStr for RulePreset {
+    type Err = &'static str;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "recommended" => Ok(Self::Recommended),
+            _ => Err("Invalid rule preset."),
+        }
+    }
 }
