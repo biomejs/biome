@@ -16,3 +16,8 @@ Math.min(a, b) > c ? Math.min(a, b) : c;
 
 // Both sides being the same Math method flatten together.
 Math.min(a, b) < Math.min(c, d) ? Math.min(a, b) : Math.min(c, d);
+
+// Comments on discarded commas or grouping parentheses keep the inner call nested.
+Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+(/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+(Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;

@@ -497,7 +497,7 @@ fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatab
         }
 
         if let Some(call) = JsCallExpression::cast(node.clone()) {
-            if math_min_max_call_method(&call).is_none() {
+            if !is_repeatable_math_min_max_call(&call) {
                 has_potential_repeated_evaluation = true;
             }
         } else if JsImportCallExpression::can_cast(node.kind())
@@ -512,6 +512,20 @@ fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatab
     } else {
         OperandRepeatability::Idempotent
     })
+}
+
+/// Returns whether `call` is a non-optional `Math.min(...)` or `Math.max(...)` call without
+/// spread arguments (which may consume a single-pass iterator on repeated evaluation).
+///
+/// Callers must have already verified that `Math` is not shadowed in the current scope.
+fn is_repeatable_math_min_max_call(call: &JsCallExpression) -> bool {
+    math_min_max_call_method(call).is_some()
+        && call.arguments().ok().is_some_and(|arguments| {
+            arguments
+                .args()
+                .iter()
+                .all(|arg| matches!(arg, Ok(AnyJsCallArgument::AnyJsExpression(_))))
+        })
 }
 
 /// Returns the method if `call` is a non-optional `Math.min(...)` or `Math.max(...)` call.
@@ -559,8 +573,23 @@ fn try_flatten_same_method_call(
     expression: &AnyJsExpression,
     preferred_method: PreferredMathMethod,
 ) -> Option<Vec<AnyJsCallArgument>> {
-    let unwrapped = expression.clone().omit_parentheses();
-    let call = unwrapped.as_js_call_expression()?;
+    let mut current = expression.clone();
+    let mut is_outermost = true;
+    while let AnyJsExpression::JsParenthesizedExpression(paren) = current {
+        let l_paren = paren.l_paren_token().ok()?;
+        let r_paren = paren.r_paren_token().ok()?;
+        if l_paren.has_trailing_comments()
+            || r_paren.has_leading_comments()
+            || (!is_outermost
+                && (l_paren.has_leading_comments() || r_paren.has_trailing_comments()))
+        {
+            return None;
+        }
+        current = paren.expression().ok()?;
+        is_outermost = false;
+    }
+
+    let call = current.as_js_call_expression()?;
     if math_min_max_call_method(call) != Some(preferred_method) {
         return None;
     }
@@ -569,12 +598,16 @@ fn try_flatten_same_method_call(
     let l_paren = call_arguments.l_paren_token().ok()?;
     let r_paren = call_arguments.r_paren_token().ok()?;
 
-    // Avoid discarding comments attached to the inner call wrapper itself.
+    // Avoid discarding comments attached to the inner call wrapper or its argument separators.
     if callee.syntax().has_comments_descendants()
         || l_paren.has_leading_comments()
         || l_paren.has_trailing_comments()
         || r_paren.has_leading_comments()
         || r_paren.has_trailing_comments()
+        || call_arguments.args().separators().any(|separator| {
+            separator
+                .is_ok_and(|token| token.has_leading_comments() || token.has_trailing_comments())
+        })
     {
         return None;
     }

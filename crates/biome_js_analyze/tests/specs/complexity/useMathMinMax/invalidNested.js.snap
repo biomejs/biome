@@ -23,6 +23,11 @@ Math.min(a, b) > c ? Math.min(a, b) : c;
 // Both sides being the same Math method flatten together.
 Math.min(a, b) < Math.min(c, d) ? Math.min(a, b) : Math.min(c, d);
 
+// Comments on discarded commas or grouping parentheses keep the inner call nested.
+Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+(/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+(Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+
 ```
 
 # Diagnostics
@@ -227,6 +232,7 @@ invalidNested.js:18:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━
   > 18 │ Math.min(a, b) < Math.min(c, d) ? Math.min(a, b) : Math.min(c, d);
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     19 │ 
+    20 │ // Comments on discarded commas or grouping parentheses keep the inner call nested.
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
@@ -237,6 +243,82 @@ invalidNested.js:18:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━
     18    │ - Math.min(a,·b)·<·Math.min(c,·d)·?·Math.min(a,·b)·:·Math.min(c,·d);
        18 │ + Math.min(a·,·b·,·c·,·d);
     19 19 │   
+    20 20 │   // Comments on discarded commas or grouping parentheses keep the inner call nested.
+  
+
+```
+
+```
+invalidNested.js:21:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    20 │ // Comments on discarded commas or grouping parentheses keep the inner call nested.
+  > 21 │ Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    22 │ (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+    23 │ (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    19 19 │   
+    20 20 │   // Comments on discarded commas or grouping parentheses keep the inner call nested.
+    21    │ - Math.min(a,·/*·keep·*/·b)·<·c·?·Math.min(a,·/*·keep·*/·b)·:·c;
+       21 │ + Math.min(Math.min(a,·/*·keep·*/·b)·,·c);
+    22 22 │   (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+    23 23 │   (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+  
+
+```
+
+```
+invalidNested.js:22:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    20 │ // Comments on discarded commas or grouping parentheses keep the inner call nested.
+    21 │ Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+  > 22 │ (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+    24 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    20 20 │   // Comments on discarded commas or grouping parentheses keep the inner call nested.
+    21 21 │   Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+    22    │ - (/*·keep·*/·Math.min(a,·b))·<·c·?·(/*·keep·*/·Math.min(a,·b))·:·c;
+       22 │ + Math.min((/*·keep·*/·Math.min(a,·b))·,·c);
+    23 23 │   (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+    24 24 │   
+  
+
+```
+
+```
+invalidNested.js:23:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    21 │ Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+    22 │ (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+  > 23 │ (Math.min(a, b) /* keep */) < c ? (Math.min(a, b) /* keep */) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    21 21 │   Math.min(a, /* keep */ b) < c ? Math.min(a, /* keep */ b) : c;
+    22 22 │   (/* keep */ Math.min(a, b)) < c ? (/* keep */ Math.min(a, b)) : c;
+    23    │ - (Math.min(a,·b)·/*·keep·*/)·<·c·?·(Math.min(a,·b)·/*·keep·*/)·:·c;
+       23 │ + Math.min((Math.min(a,·b)·/*·keep·*/)·,·c);
+    24 24 │   
   
 
 ```

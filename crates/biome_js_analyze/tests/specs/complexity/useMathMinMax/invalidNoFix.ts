@@ -16,3 +16,5 @@ function groupedTest() {
 
 Math.min(foo(), bar) < baz ? Math.min(foo(), bar) : baz;
 Math.random() < 0.5 ? Math.random() : 0.5;
+Math.min(...values) < 10 ? Math.min(...values) : 10;
+Math.max(...values) > 10 ? Math.max(...values) : 10;
