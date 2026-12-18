@@ -3938,6 +3938,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "useVueExpose",
+        TypeId::of::<biome_rule_options::use_vue_expose::UseVueExposeOptions>(),
+    ));
+    result.push((
         "style",
         "useVueHyphenatedAttributes",
         TypeId::of::<
