@@ -7226,6 +7226,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoSolidEarlyReturnConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoSolidEarlyReturnOptions" }
+			]
+		},
+		"NoSolidEarlyReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoSparseArrayConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10604,6 +10614,13 @@
 					"description": "Disallow passing an array with a single element to Promise.all(), Promise.any(), or Promise.race().\nSee https://biomejs.dev/linter/rules/no-single-promise-in-promise-methods",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoSinglePromiseInPromiseMethodsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noSolidEarlyReturn": {
+					"description": "Disallow early returns in Solid components.\nSee https://biomejs.dev/linter/rules/no-solid-early-return",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoSolidEarlyReturnConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -16997,6 +17014,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoSolidDestructuredPropsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoSolidEarlyReturnOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoSolidEarlyReturnOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

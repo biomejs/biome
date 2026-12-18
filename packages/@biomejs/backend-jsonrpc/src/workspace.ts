@@ -3502,6 +3502,11 @@ export interface Nursery {
 	 */
 	noSinglePromiseInPromiseMethods?: NoSinglePromiseInPromiseMethodsConfiguration;
 	/**
+	 * Disallow early returns in Solid components.
+	 * See https://biomejs.dev/linter/rules/no-solid-early-return
+	 */
+	noSolidEarlyReturn?: NoSolidEarlyReturnConfiguration;
+	/**
 	 * Disallow subtracting two values only to compare the result with 0.
 	 * See https://biomejs.dev/linter/rules/no-subtraction-comparison
 	 */
@@ -7137,6 +7142,8 @@ export type NoShortTimeValuesConfiguration =
 	RulePlainConfiguration | RuleWithNoShortTimeValuesOptions;
 export type NoSinglePromiseInPromiseMethodsConfiguration =
 	RulePlainConfiguration | RuleWithNoSinglePromiseInPromiseMethodsOptions;
+export type NoSolidEarlyReturnConfiguration =
+	RulePlainConfiguration | RuleWithNoSolidEarlyReturnOptions;
 export type NoSubtractionComparisonConfiguration =
 	RulePlainConfiguration | RuleWithNoSubtractionComparisonOptions;
 export type NoSvelteAddEventListenerConfiguration =
@@ -10106,6 +10113,14 @@ export interface RuleWithNoSinglePromiseInPromiseMethodsOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoSinglePromiseInPromiseMethodsOptions;
+}
+export interface RuleWithNoSolidEarlyReturnOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoSolidEarlyReturnOptions;
 }
 export interface RuleWithNoSubtractionComparisonOptions {
 	/**
@@ -13967,6 +13982,7 @@ export interface NoShortTimeValuesOptions {
 	minimum?: number;
 }
 export type NoSinglePromiseInPromiseMethodsOptions = {};
+export type NoSolidEarlyReturnOptions = {};
 export type NoSubtractionComparisonOptions = {};
 export type NoSvelteAddEventListenerOptions = {};
 export type NoSvelteAsyncStoreOptions = {};
@@ -16520,6 +16536,7 @@ export type Category =
 	| "lint/nursery/noSharedBranchCode"
 	| "lint/nursery/noShortTimeValues"
 	| "lint/nursery/noSinglePromiseInPromiseMethods"
+	| "lint/nursery/noSolidEarlyReturn"
 	| "lint/nursery/noSubtractionComparison"
 	| "lint/nursery/noSvelteAddEventListener"
 	| "lint/nursery/noSvelteAsyncStore"

@@ -150,6 +150,7 @@ static REACTNATIVE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|
 static SOLID_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
         RuleFilter::Rule("correctness", "noSolidDestructuredProps"),
+        RuleFilter::Rule("nursery", "noSolidEarlyReturn"),
         RuleFilter::Rule("performance", "useSolidForComponent"),
         RuleFilter::Rule("suspicious", "noDuplicatedSpreadProps"),
         RuleFilter::Rule("suspicious", "noReactSpecificProps"),

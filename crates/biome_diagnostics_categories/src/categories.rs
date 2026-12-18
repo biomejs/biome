@@ -358,6 +358,7 @@ define_categories! {
     "lint/nursery/noSharedBranchCode": "https://biomejs.dev/linter/rules/no-shared-branch-code",
     "lint/nursery/noShortTimeValues": "https://biomejs.dev/linter/rules/no-short-time-values",
     "lint/nursery/noSinglePromiseInPromiseMethods": "https://biomejs.dev/linter/rules/no-single-promise-in-promise-methods",
+    "lint/nursery/noSolidEarlyReturn": "https://biomejs.dev/linter/rules/no-solid-early-return",
     "lint/nursery/noSubtractionComparison": "https://biomejs.dev/linter/rules/no-subtraction-comparison",
     "lint/nursery/noSvelteAddEventListener": "https://biomejs.dev/linter/rules/no-svelte-add-event-listener",
     "lint/nursery/noSvelteAsyncStore": "https://biomejs.dev/linter/rules/no-svelte-async-store",
