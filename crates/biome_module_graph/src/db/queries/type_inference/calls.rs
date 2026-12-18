@@ -8,7 +8,8 @@
 mod implementation;
 
 pub(in crate::db) use implementation::{
-    ResolvedCallArgument, infer_call_expression_return_type_from_args,
+    ResolvedCallArgument, collect_callback_return_replacements,
+    infer_call_expression_return_type_from_args,
 };
 
 use self::implementation::{
@@ -131,12 +132,15 @@ pub fn infer_constructor_argument_type<'db>(
 
 /// Finds the function a value of type `input.ty` can be called as.
 ///
-/// A class instance contributes its type arguments, so a callable reached
-/// through `InstanceOf` describes its parameters and return type in terms of
-/// the arguments the instance was built with. Every other wrapper, and the
-/// shapes that are too ambiguous to resolve, are described on
-/// [`super::resolve_callable_type`]. Returns `None` for those shapes and when
-/// resolving the callee re-enters this query for the same type.
+/// A class or interface instance contributes its type arguments, so a callable
+/// reached through `InstanceOf` describes its parameters and return type in
+/// terms of the arguments the instance was built with. A union with `null` or
+/// `undefined` unwraps to its single remaining non-nullish member so optional
+/// or nullable callbacks (such as `((reason: unknown) => T) | null | undefined`)
+/// still resolve. Every other wrapper, and the shapes that are too ambiguous to
+/// resolve, are described on [`super::resolve_callable_type`]. Returns `None`
+/// for those shapes and when resolving the callee re-enters this query for the
+/// same type.
 ///
 /// In this example, calling `format` uses the signature
 /// `(value: number) => string`:
@@ -158,6 +162,31 @@ pub(in crate::db) fn resolve_callable_function<'db>(
         "resolve_callable_function",
         || resolve_callable_function_impl(db, input.ty(db)),
     )
+}
+
+/// Fast entry point for [`resolve_callable_function`] that avoids interning a
+/// Salsa query input for functions and types that cannot resolve to callables.
+#[inline]
+pub(in crate::db) fn resolve_callable_function_for_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<InferredFunction<'db>> {
+    match ty {
+        InferredTypeData::Function(function) => Some(function),
+        InferredTypeData::Local(_)
+        | InferredTypeData::GlobalType(_)
+        | InferredTypeData::GlobalLocal(_)
+        | InferredTypeData::Union(_)
+        | InferredTypeData::InstanceOf(_)
+        | InferredTypeData::Interface(_)
+        | InferredTypeData::Object(_)
+        | InferredTypeData::Literal(_)
+        | InferredTypeData::TypeofType(_)
+        | InferredTypeData::TypeofValue(_) => {
+            resolve_callable_function(db, CallableFunctionInput::new(db, ty))
+        }
+        _ => None,
+    }
 }
 
 // #endregion

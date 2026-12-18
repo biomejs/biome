@@ -2321,6 +2321,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::new_static("Shape"),
+            false,
         ));
         let mut shapes = vec![empty, length, interface];
         for name in ["Shape", "Array", "Promise", "Date"] {

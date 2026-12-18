@@ -1,0 +1,193 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue13412Invalid.ts
+---
+# Input
+```ts
+// should generate diagnostics
+
+interface Details {
+	details: Record<string, string>;
+}
+
+declare class Task<T> extends Promise<T> {
+	catch<TResult = never>(
+		onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+	): Task<T | TResult>;
+}
+
+declare function prime(): Task<Details>;
+
+export async function loadOmitted(): Promise<Record<string, string>> {
+	const got = await prime().catch();
+	return got?.details ?? {};
+}
+
+export async function loadNullArg(): Promise<Record<string, string>> {
+	const got = await prime().catch(null);
+	return got?.details ?? {};
+}
+
+export async function loadUndefinedArg(): Promise<Record<string, string>> {
+	const got = await prime().catch(undefined);
+	return got?.details ?? {};
+}
+
+```
+
+# Diagnostics
+```
+issue13412Invalid.ts:17:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    15 │ export async function loadOmitted(): Promise<Record<string, string>> {
+    16 │ 	const got = await prime().catch();
+  > 17 │ 	return got?.details ?? {};
+       │ 	       ^^^^^^^^^^^^
+    18 │ }
+    19 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    15 │ export async function loadOmitted(): Promise<Record<string, string>> {
+    16 │ 	const got = await prime().catch();
+  > 17 │ 	return got?.details ?? {};
+       │ 	                    ^^
+    18 │ }
+    19 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+issue13412Invalid.ts:17:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    15 │ export async function loadOmitted(): Promise<Record<string, string>> {
+    16 │ 	const got = await prime().catch();
+  > 17 │ 	return got?.details ?? {};
+       │ 	       ^^^
+    18 │ }
+    19 │ 
+  
+  i Replace ?. with ..
+  
+    15 │ export async function loadOmitted(): Promise<Record<string, string>> {
+    16 │ 	const got = await prime().catch();
+  > 17 │ 	return got?.details ?? {};
+       │ 	          ^^
+    18 │ }
+    19 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue13412Invalid.ts:22:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    20 │ export async function loadNullArg(): Promise<Record<string, string>> {
+    21 │ 	const got = await prime().catch(null);
+  > 22 │ 	return got?.details ?? {};
+       │ 	       ^^^^^^^^^^^^
+    23 │ }
+    24 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    20 │ export async function loadNullArg(): Promise<Record<string, string>> {
+    21 │ 	const got = await prime().catch(null);
+  > 22 │ 	return got?.details ?? {};
+       │ 	                    ^^
+    23 │ }
+    24 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+issue13412Invalid.ts:22:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    20 │ export async function loadNullArg(): Promise<Record<string, string>> {
+    21 │ 	const got = await prime().catch(null);
+  > 22 │ 	return got?.details ?? {};
+       │ 	       ^^^
+    23 │ }
+    24 │ 
+  
+  i Replace ?. with ..
+  
+    20 │ export async function loadNullArg(): Promise<Record<string, string>> {
+    21 │ 	const got = await prime().catch(null);
+  > 22 │ 	return got?.details ?? {};
+       │ 	          ^^
+    23 │ }
+    24 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```
+
+```
+issue13412Invalid.ts:27:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary nullish coalescing.
+  
+    25 │ export async function loadUndefinedArg(): Promise<Record<string, string>> {
+    26 │ 	const got = await prime().catch(undefined);
+  > 27 │ 	return got?.details ?? {};
+       │ 	       ^^^^^^^^^^^^
+    28 │ }
+    29 │ 
+  
+  i Drop ?? and the fallback expression.
+  
+    25 │ export async function loadUndefinedArg(): Promise<Record<string, string>> {
+    26 │ 	const got = await prime().catch(undefined);
+  > 27 │ 	return got?.details ?? {};
+       │ 	                    ^^
+    28 │ }
+    29 │ 
+  
+  i The left-hand side is guaranteed to be non-nullish, so the fallback is unreachable.
+  
+
+```
+
+```
+issue13412Invalid.ts:27:9 lint/suspicious/noUnnecessaryConditions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary optional chaining.
+  
+    25 │ export async function loadUndefinedArg(): Promise<Record<string, string>> {
+    26 │ 	const got = await prime().catch(undefined);
+  > 27 │ 	return got?.details ?? {};
+       │ 	       ^^^
+    28 │ }
+    29 │ 
+  
+  i Replace ?. with ..
+  
+    25 │ export async function loadUndefinedArg(): Promise<Record<string, string>> {
+    26 │ 	const got = await prime().catch(undefined);
+  > 27 │ 	return got?.details ?? {};
+       │ 	          ^^
+    28 │ }
+    29 │ 
+  
+  i The receiver is guaranteed to be non-nullish.
+  
+
+```

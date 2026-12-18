@@ -1029,3 +1029,828 @@ fn test_generic_class_method_computed_name_resolves_in_class_scope() {
         );
     }
 }
+
+#[test]
+fn test_infer_generic_optional_nullable_callback_with_promise_like_return() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface Details {
+                details: string;
+            }
+
+            declare class Task<T> extends Promise<T> {
+                catch<TResult = never>(
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): Task<T | TResult>;
+            }
+
+            declare function prime(): Task<Details>;
+            declare function plain(): Promise<Details>;
+            declare function fallbackPromiseLike(): PromiseLike<string>;
+
+            export async function run() {
+                const taskSync = await prime().catch(() => null);
+                const taskAsync = await prime().catch(async () => null);
+                const taskPromiseLike = await prime().catch(() => fallbackPromiseLike());
+                const plainSync = await plain().catch(() => null);
+                const plainPromiseLike = await plain().catch(() => fallbackPromiseLike());
+                const taskOmitted = await prime().catch();
+                const taskNullArg = await prime().catch(null);
+                const taskUndefinedArg = await prime().catch(undefined);
+                return {
+                    taskSync,
+                    taskAsync,
+                    taskPromiseLike,
+                    plainSync,
+                    plainPromiseLike,
+                    taskOmitted,
+                    taskNullArg,
+                    taskUndefinedArg,
+                };
+            }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["taskSync", "taskAsync", "plainSync"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_null(&db, ty),
+            "{name} must include null, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must preserve Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in ["taskPromiseLike", "plainPromiseLike"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_string(&db, ty),
+            "{name} must unwrap PromiseLike<string>, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must preserve Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in ["taskOmitted", "taskNullArg", "taskUndefinedArg"] {
+        let ty = binding_ty(name);
+        assert!(
+            !contains_inferred_null(&db, ty),
+            "{name} must fall back to never without null, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            !contains_inferred_undefined(&db, ty),
+            "{name} must fall back to never without undefined, got {}",
+            format_inferred_type(&db, ty)
+        );
+        assert!(
+            inferred.find_member_type(&db, ty, "details").is_some(),
+            "{name} must remain Details, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_infer_generic_nullable_callback_edge_cases() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            type Handler<T> = () => T | PromiseLike<T>;
+            type Loop = Loop | null;
+
+            declare function withAlias<T = never>(cb?: Handler<T> | null): T;
+            declare function withChainedDefault<T = never, U = T>(
+                cb?: ((reason: unknown) => T | PromiseLike<T>) | null,
+            ): U;
+            declare function withMixed<T = never>(cb: string | (() => T)): T;
+            declare function withMultipleCallables<T = never>(
+                cb: (() => T) | ((x: number) => T),
+            ): T;
+            declare function withLoop<T = never>(cb: Loop): T;
+
+            declare class OverloadedTask<T> extends Promise<T> {
+                catch<TResult = never>(
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): OverloadedTask<T | TResult>;
+                catch<TResult = never>(
+                    tag: string,
+                    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+                ): OverloadedTask<T | TResult>;
+            }
+            declare function overloadedPrime(): OverloadedTask<number>;
+
+            export const aliasSync = withAlias(() => 42);
+            export const aliasAsync = withAlias(async () => "ok");
+            export const aliasNull = withAlias(null);
+            export const chainedInferred = withChainedDefault(() => null);
+            export const chainedDefault = withChainedDefault();
+            export const mixedFallback = withMixed(() => 42);
+            export const multipleFallback = withMultipleCallables(() => 42);
+            export const loopFallback = withLoop(null);
+
+            export async function runOverloaded() {
+                const overloadedAsync = await overloadedPrime().catch(async () => null);
+                return overloadedAsync;
+            }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    assert!(
+        is_inferred_number_literal(&db, binding_ty("aliasSync"), "42"),
+        "aliasSync got {}",
+        format_inferred_type(&db, binding_ty("aliasSync"))
+    );
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("aliasAsync"), "ok"),
+        "aliasAsync got {}",
+        format_inferred_type(&db, binding_ty("aliasAsync"))
+    );
+    assert_eq!(binding_ty("aliasNull"), InferredTypeData::NeverKeyword);
+    assert_eq!(binding_ty("chainedInferred"), InferredTypeData::Null);
+    assert_eq!(binding_ty("chainedDefault"), InferredTypeData::NeverKeyword);
+    assert_eq!(binding_ty("mixedFallback"), InferredTypeData::NeverKeyword);
+    assert_eq!(
+        binding_ty("multipleFallback"),
+        InferredTypeData::NeverKeyword
+    );
+    assert_eq!(binding_ty("loopFallback"), InferredTypeData::NeverKeyword);
+
+    let overloaded_async = binding_ty("overloadedAsync");
+    assert!(
+        contains_inferred_number(&db, overloaded_async),
+        "overloadedAsync must include number, got {}",
+        format_inferred_type(&db, overloaded_async)
+    );
+    assert!(
+        contains_inferred_null(&db, overloaded_async),
+        "overloadedAsync must include null, got {}",
+        format_inferred_type(&db, overloaded_async)
+    );
+}
+
+#[test]
+fn test_overload_selection_checks_mixed_sync_or_promise_like_return_compatibility() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare function pick(cb: () => string | PromiseLike<number>): "first";
+            declare function pick(cb: () => Promise<boolean>): "second";
+
+            declare function wrap<T>(cb: () => T | PromiseLike<T>): T;
+            declare function wrap<T>(tag: string, cb: () => T | PromiseLike<T>): T;
+
+            declare function returnsPromiseBoolean(): Promise<boolean>;
+            declare function returnsPromiseLikeNumber(): PromiseLike<number>;
+            declare function returnsStringOrPromiseNumber(): string | Promise<number>;
+
+            export const selectedPromiseBoolean = pick(() => returnsPromiseBoolean());
+            export const selectedAsyncBoolean = pick(async () => true);
+            export const selectedSyncString = pick(() => "ok");
+            export const selectedAsyncNumber = pick(async () => 42);
+            export const selectedPromiseLikeNumber = pick(() => returnsPromiseLikeNumber());
+            export const selectedMixedValid = pick(() => returnsStringOrPromiseNumber());
+
+            export const wrappedPromise = wrap(() => returnsPromiseBoolean());
+            export const wrappedPromiseLike = wrap(() => returnsPromiseLikeNumber());
+            export const wrappedSync = wrap(() => "hello");
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["selectedPromiseBoolean", "selectedAsyncBoolean"] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, "second"),
+            "{name} must select the second overload, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in [
+        "selectedSyncString",
+        "selectedAsyncNumber",
+        "selectedPromiseLikeNumber",
+        "selectedMixedValid",
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, "first"),
+            "{name} must select the first overload, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    let wrapped_promise = binding_ty("wrappedPromise");
+    assert!(
+        is_inferred_boolean(&db, wrapped_promise),
+        "wrappedPromise must infer boolean, got {}",
+        format_inferred_type(&db, wrapped_promise)
+    );
+    let wrapped_promise_like = binding_ty("wrappedPromiseLike");
+    assert!(
+        is_inferred_number(&db, wrapped_promise_like),
+        "wrappedPromiseLike must infer number, got {}",
+        format_inferred_type(&db, wrapped_promise_like)
+    );
+    let wrapped_sync = binding_ty("wrappedSync");
+    assert!(
+        is_inferred_string_literal(&db, wrapped_sync, "hello"),
+        "wrappedSync must infer \"hello\", got {}",
+        format_inferred_type(&db, wrapped_sync)
+    );
+}
+
+#[test]
+fn test_overload_selection_recognizes_all_promise_like_return_unions() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            type AnyPromise<T> = Promise<T> | PromiseLike<T>;
+            type Cyclic = Cyclic | Cyclic;
+
+            declare function selectFromUnionArg(cb: () => PromiseLike<number>): "promise";
+            declare function selectFromUnionArg(cb: () => number): "sync";
+
+            declare function selectFromUnionParam(
+                cb: () => Promise<number> | PromiseLike<number>,
+            ): "promise";
+            declare function selectFromUnionParam(cb: () => number): "sync";
+
+            declare function returnsPromise(): Promise<number>;
+            declare function returnsPromiseLike(): PromiseLike<number>;
+            declare function returnsEitherPromise(): Promise<number> | PromiseLike<number>;
+            declare function returnsAliasedPromise(): AnyPromise<number>;
+            declare function returnsNumber(): number;
+            declare function returnsCyclic(): Cyclic;
+
+            export const argUnionToPromiseLike = selectFromUnionArg(() => returnsEitherPromise());
+            export const argAliasUnionToPromiseLike = selectFromUnionArg(() =>
+                returnsAliasedPromise(),
+            );
+            export const argSyncToPromiseLike = selectFromUnionArg(() => returnsNumber());
+
+            export const paramUnionFromPromise = selectFromUnionParam(() => returnsPromise());
+            export const paramUnionFromPromiseLike = selectFromUnionParam(() =>
+                returnsPromiseLike(),
+            );
+            export const paramUnionFromEither = selectFromUnionParam(() => returnsEitherPromise());
+            export const paramUnionFromSync = selectFromUnionParam(() => returnsNumber());
+            export const paramUnionFromCyclic = selectFromUnionParam(() => returnsCyclic());
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in [
+        "argUnionToPromiseLike",
+        "argAliasUnionToPromiseLike",
+        "paramUnionFromPromise",
+        "paramUnionFromPromiseLike",
+        "paramUnionFromEither",
+        "paramUnionFromCyclic",
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, "promise"),
+            "{name} must select the promise overload, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    for name in ["argSyncToPromiseLike", "paramUnionFromSync"] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, "sync"),
+            "{name} must select the sync overload, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_generic_class_constructor_infers_promise_and_promise_like_callback_return() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare class DeclaredBox<T> {
+                value: T;
+                constructor(producer: () => T | PromiseLike<T>);
+            }
+
+            class RuntimeBox<T> {
+                value: T;
+                constructor(producer?: (() => T | PromiseLike<T>) | null) {
+                    this.value = undefined as T;
+                }
+            }
+
+            declare function returnsPromiseString(): Promise<string>;
+            declare function returnsPromiseLikeNumber(): PromiseLike<number>;
+
+            export const declaredFromPromise = new DeclaredBox(() => returnsPromiseString()).value;
+            export const declaredFromAsync = new DeclaredBox(async () => "ok").value;
+            export const declaredFromPromiseLike = new DeclaredBox(() =>
+                returnsPromiseLikeNumber(),
+            ).value;
+            export const declaredFromSync = new DeclaredBox(() => true).value;
+
+            export const runtimeFromPromise = new RuntimeBox(() => returnsPromiseString()).value;
+            export const runtimeFromPromiseLike = new RuntimeBox(() =>
+                returnsPromiseLikeNumber(),
+            ).value;
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["declaredFromPromise", "runtimeFromPromise"] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string(&db, ty),
+            "{name} must infer string, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    let declared_from_async = binding_ty("declaredFromAsync");
+    assert!(
+        is_inferred_string_literal(&db, declared_from_async, "ok"),
+        "declaredFromAsync must infer \"ok\", got {}",
+        format_inferred_type(&db, declared_from_async)
+    );
+
+    for name in ["declaredFromPromiseLike", "runtimeFromPromiseLike"] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_number(&db, ty),
+            "{name} must infer number, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    let declared_from_sync = binding_ty("declaredFromSync");
+    assert!(
+        is_inferred_boolean(&db, declared_from_sync),
+        "declaredFromSync must infer boolean, got {}",
+        format_inferred_type(&db, declared_from_sync)
+    );
+}
+
+#[test]
+fn test_overload_selection_checks_promise_directionality_payload_unknown_and_sync_members() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare function selectSyncMember(
+                cb: () => { then: number } | PromiseLike<number>,
+            ): "first";
+            declare function selectSyncMember(cb: () => Promise<boolean>): "second";
+
+            declare function selectDirection(cb: () => Promise<number>): "promise";
+            declare function selectDirection(cb: () => PromiseLike<number>): "promiseLike";
+
+            declare function selectMixedDirection(cb: () => string | Promise<number>): "promise";
+            declare function selectMixedDirection(cb: () => PromiseLike<number>): "promiseLike";
+
+            declare function selectUnknown(cb: () => unknown): "unknown";
+            declare function selectUnknown(cb: () => void): "void";
+
+            declare function selectConcrete(cb: () => string): "string";
+            declare function selectConcrete(cb: () => PromiseLike<number>): "promiseLike";
+
+            declare function selectPayload(cb: () => PromiseLike<number>): "number";
+            declare function selectPayload(cb: () => Promise<boolean>): "boolean";
+
+            declare function returnsPromiseNumber(): Promise<number>;
+            declare function returnsPromiseBoolean(): Promise<boolean>;
+            declare function returnsPromiseLikeNumber(): PromiseLike<number>;
+
+            export const syncMemberMismatch = selectSyncMember(() => returnsPromiseBoolean());
+            export const dirPromise = selectDirection(() => returnsPromiseNumber());
+            export const dirPromiseLike = selectDirection(() => returnsPromiseLikeNumber());
+            export const mixedDirPromise = selectMixedDirection(() => returnsPromiseNumber());
+            export const mixedDirPromiseLike = selectMixedDirection(() =>
+                returnsPromiseLikeNumber(),
+            );
+            export const unknownFromPromiseLike = selectUnknown(() => returnsPromiseLikeNumber());
+            export const unknownFromPromise = selectUnknown(() => returnsPromiseNumber());
+            export const concreteRejectsPromiseLike = selectConcrete(() =>
+                returnsPromiseLikeNumber(),
+            );
+            export const payloadMismatch = selectPayload(() => returnsPromiseBoolean());
+            export const payloadCompatible = selectPayload(() => returnsPromiseNumber());
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for (name, expected) in [
+        ("syncMemberMismatch", "second"),
+        ("dirPromise", "promise"),
+        ("dirPromiseLike", "promiseLike"),
+        ("mixedDirPromise", "promise"),
+        ("mixedDirPromiseLike", "promiseLike"),
+        ("unknownFromPromiseLike", "unknown"),
+        ("unknownFromPromise", "unknown"),
+        ("concreteRejectsPromiseLike", "promiseLike"),
+        ("payloadMismatch", "boolean"),
+        ("payloadCompatible", "number"),
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, expected),
+            "{name} must select \"{expected}\", got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_local_promise_like_without_then_is_not_classified_as_promise_like() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface PromiseLike<T> {
+                value: T;
+            }
+            interface LocalThenable<T> extends PromiseLike<T> {
+                tag: string;
+            }
+
+            declare function selectLocal(cb: () => PromiseLike<number>): "local";
+            declare function selectLocal(cb: () => Promise<number>): "promise";
+
+            declare function selectBuiltinPromise(cb: () => Promise<number>): "promise";
+            declare function selectBuiltinPromise(cb: () => LocalThenable<number>): "localThenable";
+
+            declare function returnsPromiseNumber(): Promise<number>;
+            declare function returnsLocalPromiseLike(): PromiseLike<number>;
+            declare function returnsLocalThenable(): LocalThenable<number>;
+
+            export const selectedPromise = selectLocal(() => returnsPromiseNumber());
+            export const selectedLocal = selectLocal(() => returnsLocalPromiseLike());
+            export const selectedLocalThenable = selectBuiltinPromise(() => returnsLocalThenable());
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("selectedPromise"), "promise"),
+        "selectedPromise must select \"promise\", got {}",
+        format_inferred_type(&db, binding_ty("selectedPromise"))
+    );
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("selectedLocal"), "local"),
+        "selectedLocal must select \"local\", got {}",
+        format_inferred_type(&db, binding_ty("selectedLocal"))
+    );
+    assert!(
+        is_inferred_string_literal(&db, binding_ty("selectedLocalThenable"), "localThenable"),
+        "selectedLocalThenable must select \"localThenable\", got {}",
+        format_inferred_type(&db, binding_ty("selectedLocalThenable"))
+    );
+}
+
+#[test]
+fn test_infer_payload_from_union_of_promise_like_callback_returns() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare function wrap<T = never>(cb: () => T | PromiseLike<T>): T;
+
+            declare class Box<T> {
+                value: T;
+                constructor(cb: () => T | PromiseLike<T>);
+            }
+
+            declare function returnsEitherPromise(): Promise<number> | PromiseLike<number>;
+            declare function returnsMixedPromiseUnion(): Promise<number> | PromiseLike<string>;
+            declare function returnsSyncOrPromise(): boolean | Promise<number>;
+
+            export const fromEitherPromise = wrap(() => returnsEitherPromise());
+            export const fromMixedPromiseUnion = wrap(() => returnsMixedPromiseUnion());
+            export const fromSyncOrPromise = wrap(() => returnsSyncOrPromise());
+            export const constructorFromEitherPromise = new Box(() => returnsEitherPromise()).value;
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["fromEitherPromise", "constructorFromEitherPromise"] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_number(&db, ty),
+            "{name} must infer number, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+
+    let mixed_promise_union = binding_ty("fromMixedPromiseUnion");
+    assert!(
+        contains_inferred_number(&db, mixed_promise_union)
+            && contains_inferred_string(&db, mixed_promise_union),
+        "fromMixedPromiseUnion must infer number | string, got {}",
+        format_inferred_type(&db, mixed_promise_union)
+    );
+
+    let sync_or_promise = binding_ty("fromSyncOrPromise");
+    assert!(
+        contains_inferred_boolean(&db, sync_or_promise)
+            && contains_inferred_number(&db, sync_or_promise),
+        "fromSyncOrPromise must infer boolean | number, got {}",
+        format_inferred_type(&db, sync_or_promise)
+    );
+}
+
+#[test]
+fn test_overload_selection_accepts_promise_subclasses_any_and_never_callbacks() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface Task<T> extends Promise<T> {
+                cancel(): void;
+            }
+            interface Thenable<T> extends PromiseLike<T> {
+                tag: string;
+            }
+            declare class CustomPromise<T> extends Promise<T> {
+                extra: boolean;
+            }
+
+            declare function selectPromise(cb: () => Promise<number>): "promise";
+            declare function selectPromise(cb: () => PromiseLike<number>): "promiseLike";
+            declare function selectPromise(cb: () => string): "string";
+
+            declare function selectPayload(cb: () => Promise<number>): "number";
+            declare function selectPayload(cb: () => Promise<boolean>): "boolean";
+
+            declare function selectAnyOrNever(cb: () => Promise<number>): "promise";
+            declare function selectAnyOrNever(cb: () => string): "string";
+
+            declare function returnsTaskNumber(): Task<number>;
+            declare function returnsTaskBoolean(): Task<boolean>;
+            declare function returnsCustomPromiseNumber(): CustomPromise<number>;
+            declare function returnsThenableNumber(): Thenable<number>;
+            declare function returnsAny(): any;
+            declare function returnsNever(): never;
+            declare function returnsString(): string;
+
+            export const taskToPromise = selectPromise(() => returnsTaskNumber());
+            export const customPromiseToPromise = selectPromise(() => returnsCustomPromiseNumber());
+            export const thenableToPromiseLike = selectPromise(() => returnsThenableNumber());
+            export const taskPayloadMismatch = selectPayload(() => returnsTaskBoolean());
+            export const anyCallback = selectAnyOrNever(() => returnsAny());
+            export const neverCallback = selectAnyOrNever(() => returnsNever());
+            export const stringCallback = selectAnyOrNever(() => returnsString());
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for (name, expected) in [
+        ("taskToPromise", "promise"),
+        ("customPromiseToPromise", "promise"),
+        ("thenableToPromiseLike", "promiseLike"),
+        ("taskPayloadMismatch", "boolean"),
+        ("anyCallback", "promise"),
+        ("neverCallback", "promise"),
+        ("stringCallback", "string"),
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, expected),
+            "{name} must select \"{expected}\", got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_structural_thenable_and_large_union_overload_selection() {
+    let wide_union = (0..64)
+        .map(|i| format!("\"k{i}\""))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let source = format!(
+        r#"
+            interface StructuralThenable {{
+                then: PromiseLike<number>["then"];
+            }}
+            interface NotAThenable {{
+                then: number;
+            }}
+
+            declare function selectPromiseLike(cb: () => PromiseLike<number>): "promiseLike";
+            declare function selectPromiseLike(cb: () => unknown): "fallback";
+
+            declare function selectFullPromise(cb: () => Promise<number>): "promise";
+            declare function selectFullPromise(cb: () => unknown): "fallback";
+
+            declare function selectWideUnion(cb: () => PromiseLike<number> | {wide_union}): "wide";
+            declare function selectWideUnion(cb: () => unknown): "fallback";
+
+            declare function returnsStructuralThenable(): StructuralThenable;
+            declare function returnsNotAThenable(): NotAThenable;
+            declare function returnsPromiseLikeNumber(): PromiseLike<number>;
+
+            export const structuralMatchesPromiseLike = selectPromiseLike(() => returnsStructuralThenable());
+            export const invalidThenRejected = selectPromiseLike(() => returnsNotAThenable());
+            export const structuralRejectedByFullPromise = selectFullPromise(() => returnsStructuralThenable());
+            export const wideUnionKeepsFirstOverload = selectWideUnion(() => returnsPromiseLikeNumber());
+        "#
+    );
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for (name, expected) in [
+        ("structuralMatchesPromiseLike", "promiseLike"),
+        ("invalidThenRejected", "fallback"),
+        ("structuralRejectedByFullPromise", "fallback"),
+        ("wideUnionKeepsFirstOverload", "wide"),
+    ] {
+        let ty = binding_ty(name);
+        assert!(
+            is_inferred_string_literal(&db, ty, expected),
+            "{name} must select \"{expected}\", got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}
+
+#[test]
+fn test_mixed_generic_return_and_constructor_inference_budget_exhaustion() {
+    let wide_params = (0..64)
+        .map(|i| format!("P{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let wide_args = (0..64).map(|_| "number").collect::<Vec<_>>().join(", ");
+    let source = format!(
+        r#"
+            interface Wide<{wide_params}> {{
+                tag: P0;
+            }}
+
+            declare function wrap<T = never>(cb: () => PromiseLike<T> | string): T;
+            declare function returnsPromiseLikeOrString(): PromiseLike<number> | string;
+
+            declare class SingleBox<T> {{
+                value: T;
+                constructor(cb: () => T | PromiseLike<T>);
+            }}
+
+            declare class PairContainer<A, B> {{
+                first: A;
+                second: B;
+                constructor(first: A, cb: () => PromiseLike<B> | string);
+            }}
+
+            declare function returnsPromiseNumber(): Promise<number>;
+            declare function returnsWidePromiseOrString(): PromiseLike<Wide<{wide_args}>> | string;
+
+            export const mixedGeneric = wrap(() => returnsPromiseLikeOrString());
+            export const singleBoxValue = new SingleBox(() => returnsPromiseNumber()).value;
+            export const pairFirst = new PairContainer(1, () => returnsWidePromiseOrString()).first;
+        "#
+    );
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+    let binding_ty = |name: &str| {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        normalize_type(&db, module, ty)
+    };
+
+    for name in ["mixedGeneric", "singleBoxValue", "pairFirst"] {
+        let ty = binding_ty(name);
+        assert!(
+            contains_inferred_number(&db, ty),
+            "{name} must infer number, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}

@@ -783,7 +783,7 @@ fn declared_type_parameters<'db>(
 }
 
 /// Replaces each generic once without substituting inside its replacement.
-pub(in crate::db::type_inference) fn apply_substitutions<'db>(
+pub(in crate::db) fn apply_substitutions<'db>(
     db: &'db dyn ModuleDb,
     ty: InferredTypeData<'db>,
     substitutions: &[InferredTypeSubstitution<'db>],
@@ -1116,6 +1116,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Base"),
+            false,
         ));
         let parent = substitutions_for_instance(&db, target, &[InferredTypeData::Number], &[]);
         let unchanged =
@@ -1184,6 +1185,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Pair"),
+            false,
         ));
         let parent = substitutions_for_instance(
             &db,
@@ -1224,6 +1226,7 @@ mod tests {
             Box::default(),
             Box::default(),
             Text::from("Recursive"),
+            false,
         ));
         let argument = InferredTypeData::IndexedAccess(InternedIndexedAccessType::new(
             &db,

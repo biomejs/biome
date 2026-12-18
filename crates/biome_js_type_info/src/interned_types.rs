@@ -739,6 +739,17 @@ impl<'db> TypeData<'db> {
         self == Self::GlobalType(PROMISE_LIKE_ID_GLOBAL_TYPE_ID)
     }
 
+    /// Returns whether this is the handle or resolved definition of the
+    /// built-in `PromiseLike` interface.
+    pub fn is_builtin_promise_like_interface(self, db: &'db dyn TypeDb) -> bool {
+        self.is_promise_like_interface()
+            || matches!(
+                self,
+                Self::Interface(interface)
+                    if interface.is_builtin(db) && interface.name(db).text() == "PromiseLike"
+            )
+    }
+
     /// Recognizes built-in classes whose instances are non-primitive values.
     /// A user-defined class with the same name does not establish that fact.
     pub(crate) fn is_builtin_object_class(self, db: &'db dyn TypeDb) -> bool {
@@ -1183,6 +1194,7 @@ impl<'db> TypeData<'db> {
                 convert_references(db, &interface.extends, resolve_reference),
                 convert_type_members(db, &interface.members, resolve_reference, resolve_member),
                 interface.name.clone(),
+                is_builtin,
             )),
             raw::TypeData::Module(module) => Self::Module(InternedModule::new(
                 db,
@@ -1720,6 +1732,7 @@ impl<'db> TypeDataSlotReplacements<'db> {
                 self.take_types(interface.extends(db).len())?,
                 self.rebuild_type_members(interface.members(db))?,
                 interface.name(db).clone(),
+                interface.is_builtin(db),
             )),
             TypeData::Module(module) => TypeData::Module(InternedModule::new(
                 db,
@@ -2717,6 +2730,8 @@ pub struct InternedInterface<'db> {
     pub extends: Box<[TypeData<'db>]>,
     pub members: Box<[TypeMember<'db>]>,
     pub name: Text,
+    #[returns(copy)]
+    pub is_builtin: bool,
 }
 
 #[salsa::interned]
@@ -3842,6 +3857,7 @@ mod tests {
                 boxed([s.next()]),
                 boxed([named_member(s)]),
                 text("Interface"),
+                false,
             ))
         });
         assert_identity(&db, |s| {
