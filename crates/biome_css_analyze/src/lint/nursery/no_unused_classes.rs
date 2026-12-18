@@ -279,8 +279,10 @@ fn push_trailing_class_names(
     Some(())
 }
 
-/// Pushes to `class_names` the classes that end `selector`, resolving a trailing `&` or `&suffix`
-/// against the rule around it.
+/// Pushes to `class_names` the classes that end `selector`, resolving a trailing `&`/`&suffix`.
+///
+/// `None` means `selector` has no resolvable trailing class. Callers ignore it and keep what was
+/// already pushed, so the failure does not have to propagate.
 fn push_trailing_class_name(
     mut selector: AnyCssSelector,
     class_names: &mut Vec<String>,
