@@ -62,23 +62,23 @@ impl Rule for UseGithubActionsWorkflowStepName {
     type Options = UseGithubActionsWorkflowStepNameOptions;
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
-        if !is_github_workflow(ctx.file_path()) {
-            return Vec::new();
+        if is_github_workflow(ctx.file_path())
+            && let Some(jobs) = Workflow::from_root(ctx.query()).and_then(|workflow| workflow.jobs)
+        {
+            return jobs
+                .0
+                .into_iter()
+                .filter_map(|entry| entry.job.steps)
+                .flat_map(|steps| steps.0)
+                .filter_map(|entry| match entry.step.name {
+                    WorkflowName::Missing => Some(entry.range),
+                    WorkflowName::NotString(range) => Some(range),
+                    WorkflowName::Named { text, range } => text.trim().is_empty().then_some(range),
+                })
+                .collect();
         }
 
-        let Some(jobs) = Workflow::from_root(ctx.query()).and_then(|workflow| workflow.jobs) else {
-            return Vec::new();
-        };
-        jobs.0
-            .into_iter()
-            .filter_map(|entry| entry.job.steps)
-            .flat_map(|steps| steps.0)
-            .filter_map(|entry| match entry.step.name {
-                WorkflowName::Missing => Some(entry.range),
-                WorkflowName::NotString(range) => Some(range),
-                WorkflowName::Named { text, range } => text.trim().is_empty().then_some(range),
-            })
-            .collect()
+        Vec::new()
     }
 
     fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
