@@ -180,12 +180,6 @@ pub(crate) struct Scanner {
     /// Projects physical watcher roots back to every logical path alias.
     watch_aliases: Mutex<WatchAliases>,
 
-    /// The physical target of every symbolic link registered as a logical watch folder.
-    ///
-    /// Locked only while [`Self::watch_aliases`] is locked. A link that resolves to a new target
-    /// was retargeted, so the aliases derived through its previous target are stale.
-    watched_symlink_targets: Mutex<FxHashMap<Utf8PathBuf, Utf8PathBuf>>,
-
     /// The logical folders watched for the VCS ignore files of each project.
     ///
     /// These folders can be outside the project folder, so they are released separately when the
@@ -207,6 +201,9 @@ struct WatchAliases {
     /// Maps each logical path to its physical folder when the two differ.
     /// This includes folders reached through a symbolic link in an ancestor.
     by_logical: FxHashMap<Utf8PathBuf, Utf8PathBuf>,
+    /// Tracks the last physical target of each watched symbolic link so a
+    /// rescan can invalidate aliases derived from a previous target.
+    symlink_targets: FxHashMap<Utf8PathBuf, Utf8PathBuf>,
 }
 
 impl WatchAliases {
@@ -277,7 +274,6 @@ impl Scanner {
             scan_trackers: Default::default(),
             watched_folders: Default::default(),
             watch_aliases: Default::default(),
-            watched_symlink_targets: Default::default(),
             vcs_watch_folders: Default::default(),
             watcher_tx,
         }
@@ -837,7 +833,6 @@ impl Scanner {
 
         let (physical_folders, unused_folders) = {
             let mut aliases = self.watch_aliases.lock();
-            let mut symlink_targets = self.watched_symlink_targets.lock();
             let mut physical_folders = FxHashSet::default();
             let mut unused_folders = FxHashSet::default();
 
@@ -845,7 +840,8 @@ impl Scanner {
                 let is_symlink = fs.path_is_symlink(&logical_path);
                 let physical_path = physical_watch_path(fs, &logical_path, is_symlink, &aliases);
                 if is_symlink
-                    && symlink_targets
+                    && aliases
+                        .symlink_targets
                         .insert(logical_path.clone(), physical_path.clone())
                         .is_some_and(|previous_target| previous_target != physical_path)
                 {
@@ -940,8 +936,8 @@ impl Scanner {
                     unused_folders.insert(unused.to_path_buf());
                 },
             );
-            self.watched_symlink_targets
-                .lock()
+            aliases
+                .symlink_targets
                 .retain(|logical_path, _| !logical_paths.contains(logical_path));
             unused_folders
         };
@@ -952,8 +948,8 @@ impl Scanner {
     fn remove_watch_aliases(&self, path: &Utf8Path, mut callback: impl FnMut(&Utf8Path)) {
         let unused_physical_paths = {
             let mut aliases = self.watch_aliases.lock();
-            self.watched_symlink_targets
-                .lock()
+            aliases
+                .symlink_targets
                 .retain(|logical_path, _| !logical_path.starts_with(path));
             let mut unused_physical_paths = Vec::new();
             aliases.remove(

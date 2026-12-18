@@ -312,6 +312,10 @@ fn watcher_projects_events_to_every_symlink_alias() {
 
     let mut unwatched = Vec::new();
     scanner.remove_watch_aliases(&first_alias, |path| unwatched.push(path.to_path_buf()));
+    assert_eq!(
+        scanner.watch_aliases.lock().symlink_targets,
+        rustc_hash::FxHashMap::from_iter([(second_alias.clone(), external_path.clone())])
+    );
     assert!(unwatched.is_empty());
     assert!(!scanner.is_watched(&first_alias));
     assert!(scanner.is_watched(&second_alias));
@@ -386,6 +390,7 @@ fn watcher_keeps_descendant_aliases_when_releasing_an_exact_watch() {
     let os = fs.create_os();
     scanner.watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("api")]));
     scanner.remove_exact_watch_aliases(&FxHashSet::from_iter([link.clone()]));
+    assert!(scanner.watch_aliases.lock().symlink_targets.is_empty());
     scanner.watch_folders(&os, FxHashSet::from_iter([link.join("api/src")]));
 
     let Some(WatcherInstruction::WatchFolders(paths)) = watcher_rx.try_iter().last() else {
