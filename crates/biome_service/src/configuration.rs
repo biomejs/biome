@@ -203,6 +203,17 @@ impl LoadedConfiguration {
             .collect()
     }
 
+    /// Returns the resolved paths of the extended files, including the files
+    /// that [Self::extended_configurations] omits because they don't contain a
+    /// configuration, such as an empty file.
+    pub(crate) fn extended_configuration_paths(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.source
+            .extended_configurations
+            .as_slice()
+            .iter()
+            .filter_map(|extended| extended.source.file_path.as_deref())
+    }
+
     /// Return the path of the **directory** where the configuration is
     pub fn directory_path(&self) -> Option<&Utf8Path> {
         self.source.directory_path.as_deref()

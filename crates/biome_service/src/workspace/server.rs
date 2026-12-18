@@ -3432,7 +3432,7 @@ enum ScanSetupOutcome {
     Done(Box<ScanProjectResult>),
     /// The files phase still has to index the files that the setup phase
     /// found.
-    Files(ProjectScan),
+    Files(Box<ProjectScan>),
 }
 
 impl WorkspaceServerWithDb<'_> {
@@ -3511,7 +3511,7 @@ impl WorkspaceServerWithDb<'_> {
                 .scanner
                 .set_up_project_scan(self, project_key, scan_options)?
             {
-                Some(scan) => ScanSetupOutcome::Files(scan),
+                Some(scan) => ScanSetupOutcome::Files(Box::new(scan)),
                 None => ScanSetupOutcome::Done(Box::new(ScanProjectResult {
                     diagnostics,
                     duration: Duration::default(),
@@ -4223,7 +4223,7 @@ impl WorkspaceServerWithDb<'_> {
         }
         let mut result = self
             .scanner
-            .finish_project_scan(&workspace, scan, deferred_setup_paths);
+            .finish_project_scan(&workspace, *scan, deferred_setup_paths);
         result.diagnostics.extend(preparation_diagnostics);
         result.duration += preparation_duration;
         let (session, deferred_paths) = session.commit();

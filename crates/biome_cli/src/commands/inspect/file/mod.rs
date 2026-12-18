@@ -1,3 +1,4 @@
+use crate::commands::print_configuration_diagnostics;
 use crate::{CliDiagnostic, CliSession};
 use biome_configuration::ConfigurationPathHint;
 use biome_console::fmt::Formatter;
@@ -51,7 +52,7 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
     })?;
     let project_key = result.project_key;
 
-    workspace.scan_project(ScanProjectParams {
+    let result = workspace.scan_project(ScanProjectParams {
         project_key,
         watch: false,
         force: false,
@@ -63,6 +64,7 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
         )),
         inline_configuration: None,
     })?;
+    print_configuration_diagnostics(&result.diagnostics, console, false)?;
 
     let file_content = fs
         .read_file_from_path(path.as_path())

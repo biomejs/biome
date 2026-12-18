@@ -286,7 +286,7 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		projectKey: ProjectKey,
 		configuration: Configuration,
 	): void {
-		const { diagnostics } = tryCatchWrapper(() =>
+		const { configurationApplied, diagnostics } = tryCatchWrapper(() =>
 			this.workspace.scanProject({
 				projectKey,
 				configuration: { inline: configuration },
@@ -295,17 +295,20 @@ export class BiomeCommon<Configuration, Diagnostic> {
 				force: false,
 			}),
 		);
+		// An error can leave the configuration in effect, such as a missing
+		// ignore file.
+		if (configurationApplied) {
+			return;
+		}
 		const errors = diagnostics
 			.map((diagnostic) => diagnostic as DiagnosticSummary)
 			.filter(
 				(diagnostic) =>
 					diagnostic.severity === "error" || diagnostic.severity === "fatal",
 			);
-		if (errors.length > 0) {
-			throw new WasmError(
-				errors.map((diagnostic) => diagnostic.description ?? "").join("\n"),
-			);
-		}
+		throw new WasmError(
+			errors.map((diagnostic) => diagnostic.description ?? "").join("\n"),
+		);
 	}
 
 	/**
