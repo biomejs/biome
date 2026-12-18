@@ -1,11 +1,13 @@
-use biome_fs::MemoryFileSystem;
+use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_languages::HtmlFileSource;
 use biome_languages::css::EmbeddingStyleApplicability;
-use biome_module_graph::{ModuleDb, traverse_import_tree_for_html_classes};
+use biome_module_graph::{
+    CssImportNode, ModuleDb, build_import_tree_for_html, traverse_import_tree_for_html_classes,
+};
 use biome_service::db::WorkspaceDb;
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 
-use super::support::build_html_db;
+use super::support::{add_css_modules, build_html_db};
 
 /// Returns the classes of the import tree of a document made of a `div` and
 /// the `styles` elements.
@@ -169,4 +171,42 @@ fn test_svelte_global_pseudo_class_is_visible() {
         EmbeddingStyleApplicability::Global
     );
     assert!(classes.contains(&"prose".into()));
+}
+
+#[test]
+fn test_html_import_tree_nests_imported_stylesheets() {
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/styles.css".into(), "@import './other.css';");
+    fs.insert("/src/other.css".into(), ".other {}");
+    let mut db = build_html_db(
+        &fs,
+        &[(
+            "/src/index.html",
+            "<link rel=\"stylesheet\" href=\"./styles.css\" />",
+            HtmlFileSource::html(),
+        )],
+    );
+    add_css_modules(
+        &mut db,
+        &fs,
+        &[
+            BiomePath::new("/src/styles.css"),
+            BiomePath::new("/src/other.css"),
+        ],
+    );
+
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.html"))
+        .unwrap();
+    let tree = build_import_tree_for_html(&db, module).as_ref().unwrap();
+    assert_eq!(
+        tree.css_imports,
+        [CssImportNode {
+            path: Utf8PathBuf::from("/src/styles.css"),
+            imports: vec![CssImportNode {
+                path: Utf8PathBuf::from("/src/other.css"),
+                imports: Vec::new(),
+            }],
+        }]
+    );
 }
