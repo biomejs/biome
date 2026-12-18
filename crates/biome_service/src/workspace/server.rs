@@ -3159,16 +3159,6 @@ impl WorkspaceServerWithDb<'_> {
         project_db.get_referenced_files(project_key)
     }
 
-    fn project_get_nested_settings(
-        &self,
-        project_key: ProjectKey,
-        path: &Utf8Path,
-    ) -> Option<Arc<Settings>> {
-        let db = self.db_state.fork();
-        let project_db: &dyn ProjectDb = db.deref();
-        project_db.get_nested_settings(project_key, path)
-    }
-
     fn project_is_registered(&self, project_key: ProjectKey) -> bool {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
@@ -3968,23 +3958,13 @@ impl WorkspaceServerWithDb<'_> {
         let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
         let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
         let is_root = configuration.is_root();
-        let mut settings = if !is_root {
-            if !self.project_is_registered(project_key) {
-                return Err(WorkspaceError::no_project());
-            }
-
-            if let Some(workspace_directory) = &workspace_directory {
-                self.project_get_nested_settings(project_key, workspace_directory.as_path())
-                    .map_or_default(|settings| (*settings).clone())
-            } else {
-                return Err(WorkspaceError::no_workspace_directory());
-            }
-        } else {
-            (*self
-                .project_get_root_settings(project_key)
-                .ok_or_else(WorkspaceError::no_project)?)
-            .clone()
-        };
+        if !self.project_is_registered(project_key) {
+            return Err(WorkspaceError::no_project());
+        }
+        if !is_root && workspace_directory.is_none() {
+            return Err(WorkspaceError::no_workspace_directory());
+        }
+        let mut settings = Settings::default();
         settings.module_graph_resolution_kind = module_graph_resolution_kind;
 
         #[cfg(feature = "plugins")]
