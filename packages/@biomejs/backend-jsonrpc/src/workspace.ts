@@ -17273,7 +17273,13 @@ export interface ScanProjectParams {
 	watch: boolean;
 }
 /**
- * Where [Workspace::scan_project] loads the configuration of a project from.
+ * Where the workspace loads the configuration of a project from: either the
+ * configuration files that it finds on its file system from a hint, or a
+ * configuration that the client sends.
+ *
+ * The workspace loads configuration files again when they change. It uses a
+ * configuration that the client sends as is, for clients that don't have a
+ * file system.
  */
 export type ProjectConfiguration =
 	{ fileSystem: ConfigurationPathHint } | { inline: Configuration };
@@ -17333,11 +17339,11 @@ export interface ScanProjectResult {
 	configuration?: Configuration;
 	/**
 	 * Whether the configuration that the project loaded last is in effect.
-	 * When it isn't, an error in [Self::diagnostics] blocked it, and the
-	 * project kept its previous settings. One of the diagnostics can be an
-	 * error even when the configuration is in effect.
+	 * When it isn't, an error in `diagnostics` blocked it, and the project
+	 * kept its previous settings. One of the diagnostics can be an error even
+	 * when the configuration is in effect.
 	 */
-	configurationApplied?: boolean;
+	configurationApplied: boolean;
 	/**
 	 * A list of child configuration files found inside the project
 	 */
