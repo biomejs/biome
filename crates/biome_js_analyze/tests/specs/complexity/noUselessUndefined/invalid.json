@@ -17,6 +17,7 @@
 	"const [foo = undefined] = [];",
 
 	"function foo(bar = undefined) {}",
+	"function alias(a = undefined) { a = 2; return arguments[0]; }",
 	"function foo({bar = undefined}) {}",
 	"function foo({bar = undefined} = {}) {}",
 	"function foo([bar = undefined]) {}",
