@@ -158,38 +158,46 @@ impl Rule for UseMathMinMax {
         ));
 
         let args = {
-            let args = [
-                AnyJsCallArgument::AnyJsExpression(build_argument_expression(
-                    conditional,
+            let left_arg = build_argument_expression(
+                conditional,
+                &comparison.left,
+                matching_branch_expression(&comparison.left, &consequent, &alternate)?,
+                None,
+                matching_branch_separator_token(
                     &comparison.left,
-                    matching_branch_expression(&comparison.left, &consequent, &alternate)?,
-                    None,
-                    matching_branch_separator_token(
-                        &comparison.left,
-                        &consequent,
-                        &alternate,
-                        &question_mark_token,
-                        &colon_token,
-                    )?,
-                )?),
-                AnyJsCallArgument::AnyJsExpression(build_argument_expression(
-                    conditional,
+                    &consequent,
+                    &alternate,
+                    &question_mark_token,
+                    &colon_token,
+                )?,
+            )?;
+            let right_arg = build_argument_expression(
+                conditional,
+                &comparison.right,
+                matching_branch_expression(&comparison.right, &consequent, &alternate)?,
+                Some(&operator_token),
+                matching_branch_separator_token(
                     &comparison.right,
-                    matching_branch_expression(&comparison.right, &consequent, &alternate)?,
-                    Some(&operator_token),
-                    matching_branch_separator_token(
-                        &comparison.right,
-                        &consequent,
-                        &alternate,
-                        &question_mark_token,
-                        &colon_token,
-                    )?,
-                )?),
-            ];
+                    &consequent,
+                    &alternate,
+                    &question_mark_token,
+                    &colon_token,
+                )?,
+            )?;
+
+            let mut flattened_args =
+                flatten_same_method_call_arguments(left_arg, state.preferred_method);
+            flattened_args.extend(flatten_same_method_call_arguments(
+                right_arg,
+                state.preferred_method,
+            ));
+            let separators = (1..flattened_args.len())
+                .map(|_| make::token_decorated_with_space(T![,]))
+                .collect::<Vec<_>>();
 
             make::js_call_arguments(
                 make::token(T!['(']),
-                make::js_call_argument_list(args, [make::token_decorated_with_space(T![,])]),
+                make::js_call_argument_list(flattened_args, separators),
                 make::token(T![')']),
             )
         };
@@ -367,7 +375,7 @@ fn separator_comment_pieces(
         .collect()
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreferredMathMethod {
     Min,
     Max,
@@ -488,8 +496,11 @@ fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatab
             return Some(OperandRepeatability::DefinitelyNonIdempotent);
         }
 
-        if JsCallExpression::can_cast(node.kind())
-            || JsImportCallExpression::can_cast(node.kind())
+        if let Some(call) = JsCallExpression::cast(node.clone()) {
+            if math_min_max_call_method(&call).is_none() {
+                has_potential_repeated_evaluation = true;
+            }
+        } else if JsImportCallExpression::can_cast(node.kind())
             || JsNewExpression::can_cast(node.kind())
         {
             has_potential_repeated_evaluation = true;
@@ -501,6 +512,112 @@ fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatab
     } else {
         OperandRepeatability::Idempotent
     })
+}
+
+/// Returns the method if `call` is a non-optional `Math.min(...)` or `Math.max(...)` call.
+///
+/// Callers must have already verified that `Math` is not shadowed in the current scope.
+fn math_min_max_call_method(call: &JsCallExpression) -> Option<PreferredMathMethod> {
+    if call.optional_chain_token().is_some() {
+        return None;
+    }
+    let member = AnyJsMemberExpression::cast(call.callee().ok()?.omit_parentheses().into_syntax())?;
+    if member.is_optional_chain() {
+        return None;
+    }
+    let object = member
+        .object()
+        .ok()?
+        .omit_parentheses()
+        .as_js_identifier_expression()?
+        .name()
+        .ok()?;
+    if object.name().ok()? != "Math" {
+        return None;
+    }
+    match member.member_name()?.text() {
+        "min" => Some(PreferredMathMethod::Min),
+        "max" => Some(PreferredMathMethod::Max),
+        _ => None,
+    }
+}
+
+/// Flattens arguments when `expression` is a non-optional `Math.min`/`Math.max` call matching
+/// `preferred_method` (without spreads or inner wrapper comments), so nested min/max ternaries
+/// simplify to a single `Math.min(a, b, c)` / `Math.max(a, b, c)` call.
+fn flatten_same_method_call_arguments(
+    expression: AnyJsExpression,
+    preferred_method: PreferredMathMethod,
+) -> Vec<AnyJsCallArgument> {
+    if let Some(flattened) = try_flatten_same_method_call(&expression, preferred_method) {
+        return flattened;
+    }
+    vec![AnyJsCallArgument::AnyJsExpression(expression)]
+}
+
+fn try_flatten_same_method_call(
+    expression: &AnyJsExpression,
+    preferred_method: PreferredMathMethod,
+) -> Option<Vec<AnyJsCallArgument>> {
+    let unwrapped = expression.clone().omit_parentheses();
+    let call = unwrapped.as_js_call_expression()?;
+    if math_min_max_call_method(call) != Some(preferred_method) {
+        return None;
+    }
+    let callee = call.callee().ok()?;
+    let call_arguments = call.arguments().ok()?;
+    let l_paren = call_arguments.l_paren_token().ok()?;
+    let r_paren = call_arguments.r_paren_token().ok()?;
+
+    // Avoid discarding comments attached to the inner call wrapper itself.
+    if callee.syntax().has_comments_descendants()
+        || l_paren.has_leading_comments()
+        || l_paren.has_trailing_comments()
+        || r_paren.has_leading_comments()
+        || r_paren.has_trailing_comments()
+    {
+        return None;
+    }
+
+    let mut args = Vec::new();
+    for arg in call_arguments.args().iter() {
+        let AnyJsCallArgument::AnyJsExpression(arg_expr) = arg.ok()? else {
+            return None;
+        };
+        args.push(arg_expr);
+    }
+    if args.is_empty() {
+        return None;
+    }
+
+    // Preserve any leading/trailing comments carried on the outer argument expression.
+    let leading_comments: Vec<_> = expression
+        .syntax()
+        .first_leading_trivia()?
+        .pieces()
+        .filter(|piece| piece.is_comments())
+        .collect();
+    let trailing_comments: Vec<_> = expression
+        .syntax()
+        .last_trailing_trivia()?
+        .pieces()
+        .filter(|piece| piece.is_comments())
+        .collect();
+
+    if !leading_comments.is_empty() {
+        let first = args.first_mut()?;
+        *first = first.clone().prepend_trivia_pieces(leading_comments)?;
+    }
+    if !trailing_comments.is_empty() {
+        let last = args.last_mut()?;
+        *last = last.clone().append_trivia_pieces(trailing_comments)?;
+    }
+
+    Some(
+        args.into_iter()
+            .map(AnyJsCallArgument::AnyJsExpression)
+            .collect(),
+    )
 }
 
 /// Removes trivia from an operand before inserting it into `Math.min()`/`Math.max()`.
