@@ -934,8 +934,8 @@ pub(crate) fn validate_configuration_diagnostics(
     Ok(())
 }
 
-/// Prints the diagnostics of loading a configuration. Verbose diagnostics are
-/// printed only when `verbose` is `true`.
+/// Prints the diagnostics of loading a configuration. Verbose diagnostics and
+/// verbose advice are printed only when `verbose` is `true`.
 ///
 /// ## Errors
 ///
@@ -946,11 +946,9 @@ pub(crate) fn print_configuration_diagnostics(
     verbose: bool,
 ) -> Result<(), CliDiagnostic> {
     for diagnostic in diagnostics {
-        if diagnostic.tags().is_verbose() {
-            if verbose {
-                console.error(markup! {{PrintDiagnostic::verbose(diagnostic)}})
-            }
-        } else {
+        if verbose {
+            console.error(markup! {{PrintDiagnostic::verbose(diagnostic)}})
+        } else if !diagnostic.tags().is_verbose() {
             console.error(markup! {{PrintDiagnostic::simple(diagnostic)}})
         }
     }
