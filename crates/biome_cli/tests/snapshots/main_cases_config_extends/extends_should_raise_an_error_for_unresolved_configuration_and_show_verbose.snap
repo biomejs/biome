@@ -53,5 +53,9 @@ configuration ━━━━━━━━━━━━━━━━━━━━━━
     Caused by:
       Could not resolve formatTYPO.json: module not found
   
+  Verbose advice
+  
+    i Biome tried to resolve the configuration file "formatTYPO.json" in "extends" using "" as the base path.
+    
 
 ```
