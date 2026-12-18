@@ -5,7 +5,7 @@ use biome_diagnostics::PrintDescription;
 use biome_diagnostics::serde::Diagnostic;
 use bpaf::Bpaf;
 use camino::{Utf8Path, Utf8PathBuf};
-use crossbeam::channel::{Receiver, Sender, bounded, unbounded};
+use crossbeam::channel::{Receiver, Sender, bounded, never, unbounded};
 use notify::event::{CreateKind, ModifyKind, RemoveKind, RenameMode};
 use notify::recommended_watcher;
 use notify::{
@@ -14,6 +14,7 @@ use notify::{
 };
 use rustc_hash::FxHashSet;
 use std::fmt::{Display, Formatter};
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
@@ -88,20 +89,197 @@ impl FromStr for WatcherKind {
 /// Instructions to let the watcher either watch or unwatch a given folder.
 #[derive(Debug, Eq, PartialEq)]
 pub enum WatcherInstruction {
-    /// Watches the specified paths non-recursively.
+    /// Resolves logical folders and watches their physical locations non-recursively.
     WatchFolders(FxHashSet<Utf8PathBuf>),
 
     /// Unwatches the watched paths starting with the specified path.
     UnwatchFolder(Utf8PathBuf),
 
-    /// Unwatches the specified physical folders when they no longer have a logical alias.
-    UnwatchUnusedFolders(FxHashSet<Utf8PathBuf>),
+    /// Releases the specified logical folders while preserving their descendants.
+    UnwatchExactFolders(FxHashSet<Utf8PathBuf>),
 
     /// Re-indexes a file after it was closed by a client.
     ReindexFile(Utf8PathBuf),
 
     /// Stops the watcher entirely.
     Stop,
+}
+
+/// Physical paths accepted by the backend before it attempted to commit the batch.
+enum WatchResult {
+    Committed(FxHashSet<Utf8PathBuf>),
+    Failed(FxHashSet<Utf8PathBuf>),
+}
+
+/// Physical changes sent to the OS together. A deleted and recreated folder
+/// must be unwatched before it can be watched again.
+#[derive(Default)]
+struct WatchChanges {
+    remove: FxHashSet<Utf8PathBuf>,
+    add: FxHashSet<Utf8PathBuf>,
+}
+
+impl WatchChanges {
+    fn is_empty(&self) -> bool {
+        self.remove.is_empty() && self.add.is_empty()
+    }
+
+    // After a directory becomes a symlink, removing its watch can remove
+    // the target's FSEvents filter or a shared inotify descriptor.
+    fn restore_shared_targets(&mut self, workspace: &impl WorkspaceWatcherBridge) {
+        let mut targets = FxHashSet::default();
+        for path in &self.remove {
+            if let Ok(target) = path.canonicalize_utf8()
+                && target != *path
+                && workspace.remove_watched_folder(&target)
+            {
+                self.add.insert(target.clone());
+                targets.insert(target);
+            }
+        }
+        self.remove.extend(targets);
+    }
+
+    fn apply(mut self, mut paths: Box<dyn notify::PathsMut + '_>) -> WatchResult {
+        for path in self.remove {
+            if let Err(error) = paths.remove(path.as_std_path()) {
+                warn!("Error unwatching path {path}: {error}");
+            }
+        }
+        self.add.retain(|path| {
+            if let Err(error) = paths.add(path.as_std_path(), RecursiveMode::NonRecursive) {
+                warn!("Error watching path {path}: {error}");
+                return false;
+            }
+            true
+        });
+        match paths.commit() {
+            Ok(()) => WatchResult::Committed(self.add),
+            Err(error) => {
+                warn!("Error committing the watched paths: {error}");
+                WatchResult::Failed(self.add)
+            }
+        }
+    }
+}
+
+/// The event thread owns both alias updates and decisions about which
+/// physical watches can be reused while the OS processes the previous batch.
+#[derive(Default)]
+struct PendingWatches {
+    kind: WatcherKind,
+    changes: WatchChanges,
+    released: FxHashSet<Utf8PathBuf>,
+    rejected: FxHashSet<Utf8PathBuf>,
+}
+
+impl PendingWatches {
+    fn apply(
+        &mut self,
+        workspace: &impl WorkspaceWatcherBridge,
+        instruction: WatcherInstruction,
+    ) -> ControlFlow<()> {
+        match instruction {
+            WatcherInstruction::WatchFolders(paths) => {
+                let (physical, unused) = workspace.register_watch_folders(paths);
+                for path in physical {
+                    self.released.remove(&path);
+                    self.changes.add.insert(path);
+                }
+                for path in unused {
+                    if workspace.is_watch_alias(&path) {
+                        self.invalidate(workspace, path);
+                    } else {
+                        self.release(path);
+                    }
+                }
+            }
+            WatcherInstruction::UnwatchFolder(path) => {
+                for unused in workspace.remove_watch_aliases(|logical| logical.starts_with(&path)) {
+                    self.invalidate(workspace, unused);
+                }
+            }
+            WatcherInstruction::UnwatchExactFolders(paths) => {
+                for path in workspace.remove_watch_aliases(|logical| paths.contains(logical)) {
+                    self.release(path);
+                }
+            }
+            WatcherInstruction::ReindexFile(path) => Watcher::reindex_file(workspace, &path),
+            WatcherInstruction::Stop => return ControlFlow::Break(()),
+        }
+        ControlFlow::Continue(())
+    }
+
+    // A deleted or replaced directory cannot reuse its old watch, even
+    // when a scan has already found a new directory at the same path.
+    fn invalidate(&mut self, workspace: &impl WorkspaceWatcherBridge, path: Utf8PathBuf) {
+        self.changes.add.remove(&path);
+        self.released.remove(&path);
+        workspace.remove_watched_folder(&path);
+        self.changes.remove.insert(path);
+    }
+
+    fn release(&mut self, path: Utf8PathBuf) {
+        self.changes.add.remove(&path);
+        self.released.insert(path);
+    }
+
+    fn take_changes(&mut self, workspace: &impl WorkspaceWatcherBridge) -> WatchChanges {
+        for path in self.released.drain() {
+            if workspace.remove_watched_folder(&path) {
+                self.changes.remove.insert(path);
+            }
+        }
+        let mut changes = std::mem::take(&mut self.changes);
+        changes
+            .add
+            .retain(|path| !workspace.is_watching_folder(path));
+        if self.kind == WatcherKind::Recommended
+            && cfg!(any(
+                target_os = "macos",
+                target_os = "linux",
+                target_os = "android"
+            ))
+        {
+            changes.restore_shared_targets(workspace);
+        }
+        changes
+    }
+
+    fn acknowledge(&mut self, workspace: &impl WorkspaceWatcherBridge, result: WatchResult) {
+        match result {
+            WatchResult::Committed(added) => {
+                for path in added {
+                    // A queued deletion invalidates even a successful registration.
+                    if self.rejected.contains(&path) {
+                        // Polling may install a partial watch after reporting a read error.
+                        self.changes.remove.insert(path);
+                    } else if !self.changes.remove.contains(&path) {
+                        workspace.insert_watched_folder(path);
+                    }
+                }
+            }
+            WatchResult::Failed(added) => {
+                // FSEvents retains its path list even if restarting the stream failed.
+                // Remove those paths before installing another batch.
+                self.changes.remove.extend(workspace.take_watched_folders());
+                self.changes.remove.extend(added);
+            }
+        }
+        self.rejected.clear();
+    }
+
+    fn apply_queued(
+        &mut self,
+        workspace: &impl WorkspaceWatcherBridge,
+        instructions: &Receiver<WatcherInstruction>,
+    ) -> ControlFlow<()> {
+        // Limit the batch so later instructions cannot starve events.
+        instructions
+            .try_iter()
+            .take(instructions.len())
+            .try_for_each(|instruction| self.apply(workspace, instruction))
+    }
 }
 
 /// Channel for sending instructions to the watcher.
@@ -132,6 +310,7 @@ impl Drop for WatcherInstructionChannel {
 /// scanner, because the end result should be the same. And if we treat the
 /// watcher as part of the scanner, it's not even a contradiction :)
 pub struct Watcher {
+    kind: WatcherKind,
     /// Internal [`notify::Watcher`] instance.
     // Note: The `Watcher` trait doesn't require its implementations to be
     //       `Send`, but it appears all platform implementations are.
@@ -153,14 +332,7 @@ impl Watcher {
     pub fn new(
         watcher_configuration: WatcherOptions,
     ) -> Result<(Self, WatcherInstructionChannel), WorkspaceError> {
-        // We use a bounded channel, because watchers are
-        // [intrinsically unreliable](https://docs.rs/notify/latest/notify/#watching-large-directories).
-        // If we block the sender, some events may get dropped, but that was
-        // already a possibility. So there doesn't really seem to be a
-        // justification for using an unbounded sender, which could end up
-        // consuming an ever-increasing amount of memory.
-        // The actual size of the buffer is an arbitrary choice that we can
-        // tweak if we find a need for it.
+        // Bound the memory used by filesystem events during a scan.
         let (tx, rx) = bounded::<NotifyResult<NotifyEvent>>(128);
 
         info!(
@@ -172,7 +344,16 @@ impl Watcher {
             match &watcher_configuration.watcher_kind {
                 WatcherKind::Polling => {
                     let watcher = PollWatcher::new(
-                        tx.clone(),
+                        move |event: NotifyResult<NotifyEvent>| {
+                            // Polling continues after traversal errors such as symlink loops.
+                            if let Err(error) = &event
+                                && error.paths.is_empty()
+                            {
+                                warn!("Polling error: {error}");
+                            } else {
+                                let _ = tx.send(event);
+                            }
+                        },
                         Config::default().with_poll_interval(Duration::from_millis(
                             watcher_configuration.polling_interval as u64,
                         )),
@@ -191,6 +372,7 @@ impl Watcher {
             sender: instruction_tx,
         };
         let watcher = Self {
+            kind: watcher_configuration.watcher_kind,
             watcher,
             notify_rx: rx,
             instruction_rx,
@@ -208,52 +390,146 @@ impl Watcher {
     /// terminates.
     #[tracing::instrument(level = "debug", skip(self, workspace))]
     pub fn run(&mut self, workspace: &impl WorkspaceWatcherBridge) {
-        if self.watcher.is_none() {
+        let Some(watcher) = self.watcher.as_mut() else {
             return;
-        }
-        loop {
-            crossbeam::channel::select! {
-                recv(self.notify_rx) -> event => match event {
-                    Ok(Ok(event)) => {
-                        // TODO: Improve error propagation.
-                        let diagnostics = Self::handle_notify_event(workspace, event);
-                        for diagnostic in diagnostics {
-                            error!("{}", PrintDescription(&diagnostic));
+        };
+        // Inotify handles synchronous watch requests on the thread that sends events.
+        // Keep draining the bounded event queue while a request waits for that thread.
+        let notify_rx = std::mem::replace(&mut self.notify_rx, never());
+        std::thread::scope(|scope| {
+            let (tx, rx) = bounded::<WatchChanges>(1);
+            let (completed, acknowledgements) = bounded(1);
+            if let Err(error) = std::thread::Builder::new()
+                .name("biome-watcher-backend".into())
+                .spawn_scoped(scope, move || {
+                    for changes in rx {
+                        if completed.send(changes.apply(watcher.paths_mut())).is_err() {
+                            break;
                         }
                     }
-                    Ok(Err(error)) => {
-                        // TODO: Improve error propagation.
-                        warn!("Watcher error: {error}");
+                })
+            {
+                error!("Could not start the watcher backend thread: {error}");
+                return;
+            }
+            Self::process_events(
+                workspace,
+                self.kind.clone(),
+                self.instruction_rx.clone(),
+                notify_rx,
+                tx,
+                acknowledgements,
+            );
+        });
+        workspace.notify_stopped();
+    }
+
+    fn process_events(
+        workspace: &impl WorkspaceWatcherBridge,
+        kind: WatcherKind,
+        mut instructions: Receiver<WatcherInstruction>,
+        events: Receiver<NotifyResult<NotifyEvent>>,
+        changes: Sender<WatchChanges>,
+        completed: Receiver<WatchResult>,
+    ) {
+        let mut pending = PendingWatches {
+            kind,
+            ..Default::default()
+        };
+        let mut busy = false;
+        let mut stopping = false;
+        loop {
+            let mut notification = None;
+            let mut acknowledgement = None;
+            crossbeam::channel::select_biased! {
+                recv(completed) -> added => {
+                    let Ok(added) = added else {
+                        workspace.take_watched_folders();
                         break;
-                    },
-                    Err(_) => {
-                        // TODO: Improve error propagation.
-                        warn!("Watcher stopped unexpectedly");
-                        break;
-                    }
+                    };
+                    acknowledgement = Some(added);
+                    busy = false;
                 },
-                recv(self.instruction_rx) -> instruction => match instruction {
-                    Ok(WatcherInstruction::WatchFolders(paths)) => {
-                        self.watch_folders(workspace, paths);
+                recv(events) -> event => {
+                    let Ok(event) = event else {
+                        warn!("Watcher stopped unexpectedly");
+                        workspace.take_watched_folders();
+                        break;
+                    };
+                    notification = Some(event);
+                },
+                recv(instructions) -> instruction => {
+                    stopping = match instruction {
+                        Ok(instruction) => pending.apply(workspace, instruction).is_break(),
+                        Err(_) => true,
+                    };
+                }
+            }
+            // PollWatcher reports rejected paths through its event handler before
+            // returning success. Check events queued before publishing the batch.
+            let queued = if acknowledgement.is_some() {
+                events.len()
+            } else {
+                0
+            };
+            for event in notification
+                .into_iter()
+                .chain(events.try_iter().take(queued))
+            {
+                let event = match event {
+                    Ok(event) => event,
+                    Err(error) => {
+                        warn!("Watcher error: {error}");
+                        if error.paths.is_empty() {
+                            workspace.take_watched_folders();
+                            return;
+                        }
+                        if busy || acknowledgement.is_some() {
+                            pending.rejected.extend(
+                                error
+                                    .paths
+                                    .into_iter()
+                                    .filter_map(|path| Utf8PathBuf::from_path_buf(path).ok()),
+                            );
+                        }
+                        continue;
                     }
-                    Ok(WatcherInstruction::UnwatchFolder(path)) => {
-                        self.unwatch_folder(workspace, path);
-                    }
-                    Ok(WatcherInstruction::UnwatchUnusedFolders(paths)) => {
-                        self.unwatch_unused_folders(workspace, paths);
-                    }
-                    Ok(WatcherInstruction::ReindexFile(path)) => {
-                        Self::reindex_file(workspace, &path);
-                    }
-                    Ok(WatcherInstruction::Stop) | Err(_) => {
-                        debug!("stop");
-                        break; // Received stop instruction or workspace dropped.
+                };
+                // The previous event may have queued a retarget or a removal.
+                if !stopping {
+                    stopping = pending.apply_queued(workspace, &instructions).is_break();
+                }
+                if !stopping {
+                    for diagnostic in Self::handle_notify_event(workspace, event) {
+                        error!("{}", PrintDescription(&diagnostic));
                     }
                 }
             }
+            if !stopping {
+                stopping = pending.apply_queued(workspace, &instructions).is_break();
+            }
+            if let Some(added) = acknowledgement {
+                pending.acknowledge(workspace, added);
+            }
+            if !busy {
+                let batch = pending.take_changes(workspace);
+                if !batch.is_empty() {
+                    if changes.send(batch).is_err() {
+                        workspace.take_watched_folders();
+                        break;
+                    }
+                    busy = true;
+                }
+            }
+            if stopping {
+                if !busy {
+                    break;
+                }
+                // Drain the bounded event queue until the last OS request finishes.
+                instructions = never();
+            }
         }
-
-        workspace.notify_stopped();
+        debug!("stop");
     }
 
     #[tracing::instrument(level = "trace", skip(workspace))]
@@ -486,73 +762,6 @@ impl Watcher {
         if let Err(error) = workspace.index_file(project_key, workspace.fs().biome_path(path)) {
             // TODO: Improve error propagation.
             warn!("Error re-indexing path {path}: {error}");
-        }
-    }
-
-    #[tracing::instrument(level = "debug", skip(self, workspace, paths))]
-    fn watch_folders(
-        &mut self,
-        workspace: &impl WorkspaceWatcherBridge,
-        paths: FxHashSet<Utf8PathBuf>,
-    ) {
-        if let Some(mut watcher_paths) = self.watcher.as_mut().map(|w| w.paths_mut()) {
-            for path in paths {
-                let std_path = path.as_std_path();
-                if !workspace.insert_watched_folder(path.clone()) {
-                    continue; // Already watching.
-                }
-
-                if let Err(error) = watcher_paths.add(std_path, RecursiveMode::NonRecursive) {
-                    // TODO: Improve error propagation.
-                    warn!("Error watching path {path}: {error}");
-                }
-            }
-
-            if let Err(error) = watcher_paths.commit() {
-                // TODO: Improve error propagation.
-                warn!("Error committing the watched paths: {error}");
-            }
-        }
-    }
-
-    #[tracing::instrument(level = "debug", skip(self, workspace))]
-    fn unwatch_folder(&mut self, workspace: &impl WorkspaceWatcherBridge, path: Utf8PathBuf) {
-        if let Some(mut watcher_paths) = self.watcher.as_mut().map(|w| w.paths_mut()) {
-            workspace.remove_watch_aliases(&path, |watched_path| {
-                if let Err(error) = watcher_paths.remove(watched_path.as_std_path()) {
-                    // TODO: Improve error propagation.
-                    warn!("Error unwatching path {}: {error}", watched_path);
-                }
-            });
-
-            if let Err(error) = watcher_paths.commit() {
-                // TODO: Improve error propagation.
-                warn!("Error committing the watched paths: {error}");
-            }
-        }
-    }
-
-    #[tracing::instrument(level = "debug", skip(self, workspace))]
-    fn unwatch_unused_folders(
-        &mut self,
-        workspace: &impl WorkspaceWatcherBridge,
-        paths: FxHashSet<Utf8PathBuf>,
-    ) {
-        if let Some(mut watcher_paths) = self.watcher.as_mut().map(|w| w.paths_mut()) {
-            for path in paths {
-                if !workspace.remove_unused_watched_folder(&path) {
-                    continue;
-                }
-                if let Err(error) = watcher_paths.remove(path.as_std_path()) {
-                    // TODO: Improve error propagation.
-                    warn!("Error unwatching path {path}: {error}");
-                }
-            }
-
-            if let Err(error) = watcher_paths.commit() {
-                // TODO: Improve error propagation.
-                warn!("Error committing the watched paths: {error}");
-            }
         }
     }
 }
