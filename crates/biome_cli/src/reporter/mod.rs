@@ -25,6 +25,21 @@ use serde::Serialize;
 use std::io;
 use std::time::Duration;
 
+pub(crate) struct EvaluatedPaths {
+    pub(crate) paths: Vec<EvaluatedPath>,
+    pub(crate) sorted: std::cell::OnceCell<Vec<EvaluatedPath>>,
+}
+
+impl EvaluatedPaths {
+    fn sorted(&self) -> &[EvaluatedPath] {
+        self.sorted.get_or_init(|| {
+            let mut paths = self.paths.clone();
+            paths.sort_unstable_by(|left, right| left.path().cmp_processing_priority(right.path()));
+            paths
+        })
+    }
+}
+
 #[derive(Debug)]
 pub struct DiagnosticsPayload {
     pub diagnostics: Vec<Error>,
@@ -183,7 +198,7 @@ pub(crate) trait ReporterVisitor {
     fn report_handled_paths(
         &mut self,
         _writer: &mut dyn ReporterWriter,
-        _evaluated_paths: Vec<EvaluatedPath>,
+        _evaluated_paths: &[EvaluatedPath],
         _working_directory: Option<&Utf8Path>,
     ) -> io::Result<()> {
         Ok(())
