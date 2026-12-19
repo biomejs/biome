@@ -51,6 +51,11 @@ pub fn infer_expression_is_promise<'db>(
                 return TypeInferenceClassification::Indeterminate;
             };
             if let Some(ty) = infer_flow_expression_type(db, input) {
+                // Normalization turns such a union into `unknown`, as it does for
+                // a read without flow, so its other members can't decide the result.
+                if has_undetermined_member(db, ty) {
+                    return TypeInferenceClassification::Indeterminate;
+                }
                 return classify_inferred_promise_result(is_promise_type(db, ty));
             }
             classify_promise_result(classify_expression_promise(db, module, reference.clone()))
@@ -224,6 +229,18 @@ fn classify_promise_result(classification: PromiseClassification) -> TypeInferen
         PromiseClassification::DoesNotReturnPromise => TypeInferenceClassification::NoMatch,
         PromiseClassification::Indeterminate => TypeInferenceClassification::Indeterminate,
     }
+}
+
+/// Returns whether `ty` is a union with a member that is not determined, such
+/// as an indexed access that can't be evaluated.
+fn has_undetermined_member<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
+    let InferredTypeData::Union(union) = ty else {
+        return false;
+    };
+    union
+        .types(db)
+        .iter()
+        .any(|member| resolve_local_type_on_demand(db, *member).is_indeterminate())
 }
 
 /// Classifies `ty` as a Promise without resolving unrelated nested types.
