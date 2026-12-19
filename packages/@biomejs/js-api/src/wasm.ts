@@ -21,6 +21,29 @@ export interface OpenProjectResult {
 	 */
 	projectKey: ProjectKey;
 }
+
+export type FeatureKind = "format" | "lint";
+
+interface SupportsFeatureParams {
+	features: FeatureKind[];
+	ignoreKind: "path" | "ancestors";
+	path: BiomePath;
+	projectKey: ProjectKey;
+	skipIgnoreCheck?: boolean;
+}
+
+type SupportKind =
+	| "supported"
+	| "ignored"
+	| "protected"
+	| "featureNotEnabled"
+	| "fileNotSupported"
+	| "notRequested";
+
+interface FileFeaturesResult {
+	featuresSupported: Partial<Record<FeatureKind, SupportKind>>;
+}
+
 interface OpenFileParams {
 	content: FileContent;
 	path: BiomePath;
@@ -146,6 +169,7 @@ export interface Workspace<Configuration, Diagnostic> {
 	free(): void;
 	updateSettings(params: UpdateSettingsParams<Configuration>): void;
 	openProject(params: OpenProjectParams): OpenProjectResult;
+	fileFeatures(params: SupportsFeatureParams): FileFeaturesResult;
 	openFile(params: OpenFileParams): void;
 	closeFile(params: CloseFileParams): void;
 	pullDiagnostics(
