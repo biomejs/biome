@@ -686,3 +686,77 @@ fn should_migrate_empty_nested_config() {
         result,
     ));
 }
+
+#[test]
+fn should_migrate_nursery_preset() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let configuration_path = Utf8Path::new("biome.jsonc");
+    fs.insert(
+        configuration_path.into(),
+        r#"{
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "nursery": {
+        "recommended": true,
+        "noUnusedClasses": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["both-options/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "recommended": false,
+            "preset": "all"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["last-option/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noDanglingUnderscore": "error", // This comment describes noDanglingUnderscore.
+            "preset": "all"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["other-group/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "preset": "all"
+          }
+        }
+      }
+    }
+  ]
+}
+"#
+        .as_bytes(),
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["migrate", "--write"].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "should_migrate_nursery_preset",
+        fs,
+        console,
+        result,
+    ));
+}

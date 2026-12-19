@@ -1,0 +1,295 @@
+---
+source: crates/biome_migrate/tests/spec_tests.rs
+expression: invalid.jsonc
+---
+# Input
+```json
+// should generate diagnostics
+{
+  "linter": {
+    "rules": {
+      "nursery": {
+        // "noDanglingUnderscore": "error",
+        "preset": "recommended", // This comment describes the preset.
+        // This comment describes noUnusedClasses.
+        "noUnusedClasses": "error",
+      },
+    },
+  },
+  "overrides": [
+    {
+      "includes": ["last-member-with-trailing-comma/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error",
+            "recommended": true,
+          },
+        },
+      },
+    },
+    {
+      "includes": ["only-member-with-trailing-comma/**"],
+      "linter": { "rules": { "nursery": { "preset": "all", } } },
+    },
+    {
+      "includes": ["comments-before-last-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+            // "noDanglingUnderscore": "error",
+            "preset": "all"
+          },
+        },
+      },
+    },
+    {
+      "includes": ["next-member-on-same-line/**"],
+      "linter": {
+        "rules": {
+          "nursery": { // This comment describes the group.
+            "preset": "all", "noUnusedClasses": "error"
+          },
+        },
+      },
+    },
+    {
+      "includes": ["comment-before-next-member-on-same-line/**"],
+      "linter": { "rules": { "nursery": { "preset": "all", /* This comment describes noUnusedClasses. */ "noUnusedClasses": "error" } } },
+    },
+    {
+      "includes": ["closing-brace-on-same-line/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+            "recommended": false }
+        },
+      },
+    },
+    {
+      "includes": ["comma-first/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error" // This comment describes noUnusedClasses.
+            , "preset": "all" }
+        },
+      },
+    },
+  ],
+}
+
+```
+
+# Diagnostics
+```
+invalid.jsonc:7:9 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    5 │       "nursery": {
+    6 │         // "noDanglingUnderscore": "error",
+  > 7 │         "preset": "recommended", // This comment describes the preset.
+      │         ^^^^^^^^
+    8 │         // This comment describes noUnusedClasses.
+    9 │         "noUnusedClasses": "error",
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+     4  4 │       "rules": {
+     5  5 │         "nursery": {
+     6    │ - ········//·"noDanglingUnderscore":·"error",
+     7    │ - ········"preset":·"recommended",·//·This·comment·describes·the·preset.
+     8    │ - ········//·This·comment·describes·noUnusedClasses.
+        6 │ + ········//·"noDanglingUnderscore":·"error",
+        7 │ + ········//·This·comment·describes·noUnusedClasses.
+     9  8 │           "noUnusedClasses": "error",
+    10  9 │         },
+  
+
+```
+
+```
+invalid.jsonc:20:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option recommended has no effect in the nursery group.
+  
+    18 │           "nursery": {
+    19 │             "noUnusedClasses": "error",
+  > 20 │             "recommended": true,
+       │             ^^^^^^^^^^^^^
+    21 │           },
+    22 │         },
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    18 18 │             "nursery": {
+    19 19 │               "noUnusedClasses": "error",
+    20    │ - ············"recommended":·true,
+    21 20 │             },
+    22 21 │           },
+  
+
+```
+
+```
+invalid.jsonc:27:43 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    25 │     {
+    26 │       "includes": ["only-member-with-trailing-comma/**"],
+  > 27 │       "linter": { "rules": { "nursery": { "preset": "all", } } },
+       │                                           ^^^^^^^^
+    28 │     },
+    29 │     {
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    27 │ ······"linter":·{·"rules":·{·"nursery":·{·"preset":·"all",·}·}·},
+       │                                           -----------------      
+
+```
+
+```
+invalid.jsonc:36:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    34 │             "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+    35 │             // "noDanglingUnderscore": "error",
+  > 36 │             "preset": "all"
+       │             ^^^^^^^^
+    37 │           },
+    38 │         },
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    32 32 │           "rules": {
+    33 33 │             "nursery": {
+    34    │ - ············"noUnusedClasses":·"error",·//·This·comment·describes·noUnusedClasses.
+    35    │ - ············//·"noDanglingUnderscore":·"error",
+    36    │ - ············"preset":·"all"
+       34 │ + ············"noUnusedClasses":·"error"·//·This·comment·describes·noUnusedClasses.
+       35 │ + ············//·"noDanglingUnderscore":·"error",
+    37 36 │             },
+    38 37 │           },
+  
+
+```
+
+```
+invalid.jsonc:46:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    44 │         "rules": {
+    45 │           "nursery": { // This comment describes the group.
+  > 46 │             "preset": "all", "noUnusedClasses": "error"
+       │             ^^^^^^^^
+    47 │           },
+    48 │         },
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    44 44 │           "rules": {
+    45 45 │             "nursery": { // This comment describes the group.
+    46    │ - ············"preset":·"all",·"noUnusedClasses":·"error"
+       46 │ + ············"noUnusedClasses":·"error"
+    47 47 │             },
+    48 48 │           },
+  
+
+```
+
+```
+invalid.jsonc:53:43 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    51 │     {
+    52 │       "includes": ["comment-before-next-member-on-same-line/**"],
+  > 53 │       "linter": { "rules": { "nursery": { "preset": "all", /* This comment describes noUnusedClasses. */ "noUnusedClasses": "error" } } },
+       │                                           ^^^^^^^^
+    54 │     },
+    55 │     {
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    51 51 │       {
+    52 52 │         "includes": ["comment-before-next-member-on-same-line/**"],
+    53    │ - ······"linter":·{·"rules":·{·"nursery":·{·"preset":·"all",·/*·This·comment·describes·noUnusedClasses.·*/·"noUnusedClasses":·"error"·}·}·},
+       53 │ + ······"linter":·{·"rules":·{·"nursery":·{·/*·This·comment·describes·noUnusedClasses.·*/·"noUnusedClasses":·"error"·}·}·},
+    54 54 │       },
+    55 55 │       {
+  
+
+```
+
+```
+invalid.jsonc:61:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option recommended has no effect in the nursery group.
+  
+    59 │           "nursery": {
+    60 │             "noUnusedClasses": "error", // This comment describes noUnusedClasses.
+  > 61 │             "recommended": false }
+       │             ^^^^^^^^^^^^^
+    62 │         },
+    63 │       },
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    58 58 │           "rules": {
+    59 59 │             "nursery": {
+    60    │ - ············"noUnusedClasses":·"error",·//·This·comment·describes·noUnusedClasses.
+    61    │ - ············"recommended":·false·}
+       60 │ + ············"noUnusedClasses":·"error"·//·This·comment·describes·noUnusedClasses.
+       61 │ + ············}
+    62 62 │           },
+    63 63 │         },
+  
+
+```
+
+```
+invalid.jsonc:71:15 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    69 │           "nursery": {
+    70 │             "noUnusedClasses": "error" // This comment describes noUnusedClasses.
+  > 71 │             , "preset": "all" }
+       │               ^^^^^^^^
+    72 │         },
+    73 │       },
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    69 69 │             "nursery": {
+    70 70 │               "noUnusedClasses": "error" // This comment describes noUnusedClasses.
+    71    │ - ············,·"preset":·"all"·}
+       71 │ + ·············}
+    72 72 │           },
+    73 73 │         },
+  
+
+```

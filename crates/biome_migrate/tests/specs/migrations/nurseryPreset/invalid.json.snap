@@ -1,0 +1,249 @@
+---
+source: crates/biome_migrate/tests/spec_tests.rs
+expression: invalid.json
+---
+# Input
+```json
+{
+  "linter": {
+    "rules": {
+      "nursery": {
+        "preset": "recommended",
+        "noUnusedClasses": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["only-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "recommended": true
+          }
+        }
+      }
+    },
+    {
+      "includes": ["middle-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noFloatingPromises": "error",
+            "preset": "all",
+            "noUnusedClasses": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["last-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error",
+            "recommended": false
+          }
+        }
+      }
+    },
+    {
+      "includes": ["both-options/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "recommended": true,
+            "preset": "none"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["single-line/**"],
+      "linter": { "rules": { "nursery": { "noUnusedClasses": "error", "preset": "all" } } }
+    }
+  ]
+}
+
+```
+
+# Diagnostics
+```
+invalid.json:5:9 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    3 │     "rules": {
+    4 │       "nursery": {
+  > 5 │         "preset": "recommended",
+      │         ^^^^^^^^
+    6 │         "noUnusedClasses": "error"
+    7 │       }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+     3  3 │       "rules": {
+     4  4 │         "nursery": {
+     5    │ - ········"preset":·"recommended",
+     6  5 │           "noUnusedClasses": "error"
+     7  6 │         }
+  
+
+```
+
+```
+invalid.json:16:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option recommended has no effect in the nursery group.
+  
+    14 │         "rules": {
+    15 │           "nursery": {
+  > 16 │             "recommended": true
+       │             ^^^^^^^^^^^^^
+    17 │           }
+    18 │         }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    14 14 │           "rules": {
+    15 15 │             "nursery": {
+    16    │ - ············"recommended":·true
+    17 16 │             }
+    18 17 │           }
+  
+
+```
+
+```
+invalid.json:27:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    25 │           "nursery": {
+    26 │             "noFloatingPromises": "error",
+  > 27 │             "preset": "all",
+       │             ^^^^^^^^
+    28 │             "noUnusedClasses": "error"
+    29 │           }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    25 25 │             "nursery": {
+    26 26 │               "noFloatingPromises": "error",
+    27    │ - ············"preset":·"all",
+    28 27 │               "noUnusedClasses": "error"
+    29 28 │             }
+  
+
+```
+
+```
+invalid.json:39:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option recommended has no effect in the nursery group.
+  
+    37 │           "nursery": {
+    38 │             "noUnusedClasses": "error",
+  > 39 │             "recommended": false
+       │             ^^^^^^^^^^^^^
+    40 │           }
+    41 │         }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    36 36 │           "rules": {
+    37 37 │             "nursery": {
+    38    │ - ············"noUnusedClasses":·"error",
+    39    │ - ············"recommended":·false
+       38 │ + ············"noUnusedClasses":·"error"
+    40 39 │             }
+    41 40 │           }
+  
+
+```
+
+```
+invalid.json:49:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option recommended has no effect in the nursery group.
+  
+    47 │         "rules": {
+    48 │           "nursery": {
+  > 49 │             "recommended": true,
+       │             ^^^^^^^^^^^^^
+    50 │             "preset": "none"
+    51 │           }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    47 47 │           "rules": {
+    48 48 │             "nursery": {
+    49    │ - ············"recommended":·true,
+    50 49 │               "preset": "none"
+    51 50 │             }
+  
+
+```
+
+```
+invalid.json:50:13 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    48 │           "nursery": {
+    49 │             "recommended": true,
+  > 50 │             "preset": "none"
+       │             ^^^^^^^^
+    51 │           }
+    52 │         }
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    47 47 │           "rules": {
+    48 48 │             "nursery": {
+    49    │ - ············"recommended":·true,
+    50    │ - ············"preset":·"none"
+       49 │ + ············"recommended":·true
+    51 50 │             }
+    52 51 │           }
+  
+
+```
+
+```
+invalid.json:57:71 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The option preset has no effect in the nursery group.
+  
+    55 │     {
+    56 │       "includes": ["single-line/**"],
+  > 57 │       "linter": { "rules": { "nursery": { "noUnusedClasses": "error", "preset": "all" } } }
+       │                                                                       ^^^^^^^^
+    58 │     }
+    59 │   ]
+  
+  i Presets don't apply to nursery rules.
+  
+  i Safe fix: Remove the option.
+  
+    55 55 │       {
+    56 56 │         "includes": ["single-line/**"],
+    57    │ - ······"linter":·{·"rules":·{·"nursery":·{·"noUnusedClasses":·"error",·"preset":·"all"·}·}·}
+       57 │ + ······"linter":·{·"rules":·{·"nursery":·{·"noUnusedClasses":·"error"·}·}·}
+    58 58 │       }
+    59 59 │     ]
+  
+
+```

@@ -3,6 +3,7 @@ use crate::analyzers::ignore_scanner::IgnoreScanner;
 use crate::analyzers::includes::Includes;
 use crate::analyzers::monorepo::Monorepo;
 use crate::analyzers::no_restriected_globals::NoRestrictedGlobals;
+use crate::analyzers::nursery_preset::NurseryPreset;
 use crate::analyzers::organize_imports::OrganizeImports;
 use crate::analyzers::recommended::Recommended;
 use crate::analyzers::rule_mover::RuleMover;
@@ -18,6 +19,7 @@ mod ignore_scanner;
 mod includes;
 mod monorepo;
 mod no_restriected_globals;
+mod nursery_preset;
 mod organize_imports;
 mod recommended;
 mod rule_mover;
@@ -51,7 +53,8 @@ impl RuleGroup for MigrationGroup {
         // v2.5.0
         registry.record_rule::<Recommended>();
         // v2.6.0
-        registry.record_rule::<TailwindOptions>()
+        registry.record_rule::<TailwindOptions>();
+        registry.record_rule::<NurseryPreset>();
     }
 }
 
