@@ -1962,6 +1962,8 @@ mod tests {
         #[test]
         fn tsconfig_selection_updates_with_project_settings() {
             use biome_module_graph::{ResolutionMode, resolve_specifier};
+            #[cfg(feature = "lang_js")]
+            use biome_module_graph::{module_dependencies, resolve_js_module};
 
             let fs = MemoryFileSystem::default();
             fs.insert("/project/package.json".into(), "{}");
@@ -1976,7 +1978,9 @@ mod tests {
                 );
                 fs.insert(format!("/project/{target}.ts").into(), "");
             }
-            fs.insert("/project/nested/index.ts".into(), "");
+            let source = r#"import "@dep";"#;
+            fs.insert("/project/index.ts".into(), source);
+            fs.insert("/project/nested/index.ts".into(), source);
 
             let settings = |path: &str| {
                 let mut settings = Settings::default();
@@ -1992,9 +1996,30 @@ mod tests {
                 DbState::lsp(resolver_fs(&fs)),
             ] {
                 let project = state.insert_project("/project".into());
+                #[cfg(feature = "lang_js")]
+                let modules = ["/project/index.ts", "/project/nested/index.ts"].map(|path| {
+                    let root = biome_js_parser::parse(
+                        source,
+                        JsFileSource::ts(),
+                        biome_js_parser::JsParserOptions::default(),
+                    )
+                    .tree();
+                    let semantic_model = Arc::new(biome_js_semantic::semantic_model(
+                        &root,
+                        biome_js_semantic::SemanticModelOptions::default(),
+                    ));
+                    let (info, _, _) = resolve_js_module(
+                        &*state.fork(),
+                        root,
+                        &biome_fs::BiomePath::new(path),
+                        semantic_model,
+                        false,
+                    );
+                    state.upsert_module_kind(path.into(), ModuleInfoKind::Js(info))
+                });
                 let resolve = |directory: &str| {
                     let db = state.fork();
-                    resolve_specifier(
+                    let resolved = resolve_specifier(
                         &*db,
                         Utf8Path::new(directory),
                         "@dep",
@@ -2002,7 +2027,19 @@ mod tests {
                     )
                     .path()
                     .as_path()
-                    .map(Utf8Path::to_path_buf)
+                    .map(Utf8Path::to_path_buf);
+                    #[cfg(feature = "lang_js")]
+                    {
+                        let module = if directory == "/project" {
+                            modules[0]
+                        } else {
+                            modules[1]
+                        };
+                        let dependencies = module_dependencies(&*db, module);
+                        assert_eq!(dependencies.len(), 1);
+                        assert_eq!(dependencies.iter().next(), resolved.as_ref());
+                    }
+                    resolved
                 };
 
                 assert_eq!(resolve("/project"), Some("/project/default.ts".into()));

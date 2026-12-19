@@ -65,7 +65,9 @@ pub fn resolve_js_module_with_inference_mode(
         inference_mode,
     );
     let module_info = visitor.collect_info();
-    let dependencies = js_dependencies(db, path.as_path(), &module_info);
+    let directory = path.as_path().parent().unwrap_or(path.as_path());
+    let tsconfig_path = db.tsconfig_path_for_directory(directory);
+    let dependencies = js_dependencies(db, path.as_path(), &module_info, tsconfig_path.as_ref());
     let diagnostics = module_info.diagnostics().to_vec();
     (module_info, dependencies, diagnostics)
 }
@@ -95,7 +97,9 @@ pub fn resolve_prepared_html_module(
     path: &BiomePath,
 ) -> (HtmlModuleInfo, ModuleDependencies, Vec<ModuleDiagnostic>) {
     let module = HtmlModuleVisitor::new(prepared, path.as_path().to_path_buf()).visit();
-    let dependencies = html_dependencies(db, path.as_path(), &module);
+    let directory = path.as_path().parent().unwrap_or(path.as_path());
+    let tsconfig_path = db.tsconfig_path_for_directory(directory);
+    let dependencies = html_dependencies(db, path.as_path(), &module, tsconfig_path.as_ref());
     (module, dependencies, Vec::new())
 }
 

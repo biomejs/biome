@@ -132,13 +132,25 @@ pub fn resolve_specifier<'db>(
     specifier: &str,
     mode: ResolutionMode,
 ) -> &'db ResolvedSpecifier {
+    resolve_specifier_with_tsconfig(db, base_directory, specifier, mode, || {
+        db.tsconfig_path_for_directory(base_directory)
+    })
+}
+
+pub(crate) fn resolve_specifier_with_tsconfig<'db>(
+    db: &'db dyn ResolverDb,
+    base_directory: &Utf8Path,
+    specifier: &str,
+    mode: ResolutionMode,
+    tsconfig_path: impl FnOnce() -> Option<ConfiguredTsConfig>,
+) -> &'db ResolvedSpecifier {
     let tsconfig_path = if matches!(
         mode,
         ResolutionMode::JavaScript | ResolutionMode::HtmlScript
     ) && !is_relative_specifier(specifier)
         && !specifier.starts_with('/')
     {
-        db.tsconfig_path_for_directory(base_directory)
+        tsconfig_path()
     } else {
         None
     };
