@@ -5,9 +5,12 @@
 //! type aliases in this module are the formatter types for [RowanSource], and
 //! [prelude] exports them instead of the generic types.
 
+mod collection;
+
 use crate::TransformSourceMap;
 use crate::source::Source;
 use biome_rowan::{TextLen, TextRange, TextSize, TokenText};
+pub use collection::FormatCollection;
 
 /// Source code parsed into a `biome_rowan` syntax tree.
 ///
@@ -57,7 +60,7 @@ pub mod prelude {
 
     // These imports shadow the generic types of the glob import above.
     pub use super::{
-        BestFittingVariants, Document, FormatElement, FormatEmbedded, Interned, LineMode,
-        RowanSource, Tag,
+        BestFittingVariants, Document, FormatCollection, FormatElement, FormatEmbedded, Interned,
+        LineMode, RowanSource, Tag,
     };
 }

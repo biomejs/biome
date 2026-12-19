@@ -17,6 +17,8 @@ info: json/expand-when-multiple/comments.jsonc
   "arrayLineComment": [1 // last
   ],
   "emptyArrayComment": [/* empty */],
+  "emptyArrayLineComment": [// empty
+  ],
   // biome-ignore format: Preserve the explicit layout
   "suppressed": { "a": 1, "b": 2 }
 }
@@ -49,9 +51,7 @@ info: json/expand-when-multiple/comments.jsonc
 	"lineComment": {
 		"a": 1 // last
 	},
-	"emptyComment": {
-		/* empty */
-	},
+	"emptyComment": { /* empty */ },
 	"multipleArray": [
 		/* first */ 1,
 		/* between */ 2 /* last */
@@ -60,8 +60,9 @@ info: json/expand-when-multiple/comments.jsonc
 	"arrayLineComment": [
 		1 // last
 	],
-	"emptyArrayComment": [
-		/* empty */
+	"emptyArrayComment": [/* empty */],
+	"emptyArrayLineComment": [
+		// empty
 	],
 	// biome-ignore format: Preserve the explicit layout
 	"suppressed": { "a": 1, "b": 2 }

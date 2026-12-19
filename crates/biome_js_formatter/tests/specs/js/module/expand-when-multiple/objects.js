@@ -17,6 +17,8 @@ const singleComment = { a: 1 /* last */ };
 const lineComment = { a: 1 // last
 };
 const emptyComment = { /* empty */ };
+const nestedLineComment = { a: { b: 1, c: 2 } // tail
+};
 consume({ a: 1, b: 2 });
 const callback = () => ({ a: 1, b: 2 });
 // biome-ignore format: Preserve the explicit layout

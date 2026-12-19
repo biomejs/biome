@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use biome_formatter::{format_args, write};
+use biome_formatter::write;
 use biome_json_syntax::{JsonArrayValue, JsonArrayValueFields};
 use biome_rowan::AstSeparatedList;
 
@@ -13,21 +13,20 @@ impl FormatNodeRule<JsonArrayValue> for FormatJsonArrayValue {
             r_brack_token,
         } = node.as_fields();
 
-        let should_expand = f.comments().has_dangling_comments(node.syntax())
-            || f.options()
-                .expand()
-                .should_expand_for_length(elements.len());
-        let delimiter_spacing = f.options().delimiter_spacing().value();
-
         write!(
             f,
             [
                 l_brack_token.format(),
-                group(&soft_block_indent_with_maybe_space(
-                    &format_args![elements.format(), format_dangling_comments(node.syntax())],
-                    delimiter_spacing
-                ))
-                .should_expand(should_expand),
+                FormatCollection {
+                    node: node.syntax(),
+                    members: elements.format(),
+                    len: elements.len(),
+                    expand: f.options().expand(),
+                    spacing: f.options().delimiter_spacing().value(),
+                    group_id: None,
+                    allow_inline_parent: true,
+                    should_break: false,
+                },
                 line_suffix_boundary(),
                 r_brack_token.format()
             ]

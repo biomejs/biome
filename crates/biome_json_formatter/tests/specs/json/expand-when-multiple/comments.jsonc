@@ -9,6 +9,8 @@
   "arrayLineComment": [1 // last
   ],
   "emptyArrayComment": [/* empty */],
+  "emptyArrayLineComment": [// empty
+  ],
   // biome-ignore format: Preserve the explicit layout
   "suppressed": { "a": 1, "b": 2 }
 }
