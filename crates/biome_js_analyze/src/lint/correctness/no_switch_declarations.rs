@@ -1,15 +1,19 @@
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
 use biome_console::markup;
-use biome_diagnostics::Severity;
+use biome_diagnostics::{Applicability, Severity};
 use biome_js_factory::make;
+use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsDeclaration, AnyJsStatement, AnyJsSwitchClause, JsVariableStatement, T,
+    AnyJsArrayBindingPatternElement, AnyJsBindingPattern, AnyJsDeclaration,
+    AnyJsObjectBindingPatternMember, AnyJsStatement, AnyJsSwitchClause, JsIdentifierBinding,
+    JsVariableDeclaration, JsVariableStatement, T, TsIdentifierBinding,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TextRange};
 use biome_rule_options::no_switch_declarations::NoSwitchDeclarationsOptions;
 
 use crate::JsRuleAction;
+use crate::services::semantic::Semantic;
 
 declare_lint_rule! {
     /// Disallow declarations directly inside `switch` clauses.
@@ -83,7 +87,7 @@ declare_lint_rule! {
 }
 
 impl Rule for NoSwitchDeclarations {
-    type Query = Ast<AnyJsSwitchClause>;
+    type Query = Semantic<AnyJsSwitchClause>;
     type State = TextRange;
     type Signals = Box<[Self::State]>;
     type Options = NoSwitchDeclarationsOptions;
@@ -142,11 +146,155 @@ impl Rule for NoSwitchDeclarations {
         let mut mutation = ctx.root().begin();
         mutation.replace_token_discard_trivia(colon_token, new_colon_token);
         mutation.replace_node_discard_trivia(consequent, new_consequent);
+        let applicability = if clause_has_external_binding_reference(switch_clause, ctx.model()) {
+            Applicability::MaybeIncorrect
+        } else {
+            ctx.metadata().applicability()
+        };
         Some(JsRuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
-            ctx.metadata().applicability(),
+            applicability,
             markup! { "Wrap the "<Emphasis>"declaration"</Emphasis>" in a block." }.to_owned(),
             mutation,
         ))
+    }
+}
+
+fn clause_has_external_binding_reference(
+    switch_clause: &AnyJsSwitchClause,
+    model: &SemanticModel,
+) -> bool {
+    let consequent = switch_clause.consequent();
+    let consequent_range = consequent.range();
+    consequent.syntax().children().any(|node| {
+        if let Some(var_stmt) = JsVariableStatement::cast_ref(&node) {
+            var_stmt.declaration().is_ok_and(|decl| {
+                !decl.is_var()
+                    && variable_declaration_referenced_outside(&decl, consequent_range, model)
+            })
+        } else if let Some(decl) = AnyJsDeclaration::cast(node) {
+            declaration_referenced_outside(&decl, consequent_range, model)
+        } else {
+            false
+        }
+    })
+}
+
+fn js_binding_referenced_outside(
+    id: &JsIdentifierBinding,
+    clause_range: TextRange,
+    model: &SemanticModel,
+) -> bool {
+    model
+        .as_binding(id)
+        .all_references()
+        .any(|reference| !clause_range.contains_range(reference.syntax().text_trimmed_range()))
+}
+
+fn ts_binding_referenced_outside(
+    id: &TsIdentifierBinding,
+    clause_range: TextRange,
+    model: &SemanticModel,
+) -> bool {
+    model
+        .as_binding(id)
+        .all_references()
+        .any(|reference| !clause_range.contains_range(reference.syntax().text_trimmed_range()))
+}
+
+fn pattern_referenced_outside(
+    pattern: &AnyJsBindingPattern,
+    clause_range: TextRange,
+    model: &SemanticModel,
+) -> bool {
+    match pattern {
+        AnyJsBindingPattern::AnyJsBinding(binding) => binding
+            .as_js_identifier_binding()
+            .is_some_and(|id| js_binding_referenced_outside(id, clause_range, model)),
+        AnyJsBindingPattern::JsArrayBindingPattern(array) => array
+            .elements()
+            .into_iter()
+            .flatten()
+            .any(|element| match element {
+                AnyJsArrayBindingPatternElement::JsArrayBindingPatternElement(el) => el
+                    .pattern()
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                AnyJsArrayBindingPatternElement::JsArrayBindingPatternRestElement(rest) => rest
+                    .pattern()
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                AnyJsArrayBindingPatternElement::JsArrayHole(_) => false,
+            }),
+        AnyJsBindingPattern::JsObjectBindingPattern(object) => object
+            .properties()
+            .into_iter()
+            .flatten()
+            .any(|prop| match prop {
+                AnyJsObjectBindingPatternMember::JsObjectBindingPatternProperty(p) => p
+                    .pattern()
+                    .is_ok_and(|p| pattern_referenced_outside(&p, clause_range, model)),
+                AnyJsObjectBindingPatternMember::JsObjectBindingPatternShorthandProperty(p) => p
+                    .identifier()
+                    .ok()
+                    .and_then(|b| b.as_js_identifier_binding().cloned())
+                    .is_some_and(|id| js_binding_referenced_outside(&id, clause_range, model)),
+                AnyJsObjectBindingPatternMember::JsObjectBindingPatternRest(rest) => rest
+                    .binding()
+                    .ok()
+                    .and_then(|b| b.as_js_identifier_binding().cloned())
+                    .is_some_and(|id| js_binding_referenced_outside(&id, clause_range, model)),
+                AnyJsObjectBindingPatternMember::JsBogusBinding(_)
+                | AnyJsObjectBindingPatternMember::JsMetavariable(_) => false,
+            }),
+    }
+}
+
+fn variable_declaration_referenced_outside(
+    decl: &JsVariableDeclaration,
+    clause_range: TextRange,
+    model: &SemanticModel,
+) -> bool {
+    decl.declarators().into_iter().flatten().any(|declarator| {
+        declarator
+            .id()
+            .is_ok_and(|pattern| pattern_referenced_outside(&pattern, clause_range, model))
+    })
+}
+
+fn declaration_referenced_outside(
+    decl: &AnyJsDeclaration,
+    clause_range: TextRange,
+    model: &SemanticModel,
+) -> bool {
+    match decl {
+        AnyJsDeclaration::JsFunctionDeclaration(func) => func
+            .id()
+            .ok()
+            .and_then(|b| b.as_js_identifier_binding().cloned())
+            .is_some_and(|id| js_binding_referenced_outside(&id, clause_range, model)),
+        AnyJsDeclaration::JsClassDeclaration(class) => class
+            .id()
+            .ok()
+            .and_then(|b| b.as_js_identifier_binding().cloned())
+            .is_some_and(|id| js_binding_referenced_outside(&id, clause_range, model)),
+        AnyJsDeclaration::TsEnumDeclaration(en) => en
+            .id()
+            .ok()
+            .and_then(|b| b.as_js_identifier_binding().cloned())
+            .is_some_and(|id| js_binding_referenced_outside(&id, clause_range, model)),
+        AnyJsDeclaration::TsInterfaceDeclaration(iface) => iface
+            .id()
+            .ok()
+            .and_then(|b| b.as_ts_identifier_binding().cloned())
+            .is_some_and(|id| ts_binding_referenced_outside(&id, clause_range, model)),
+        AnyJsDeclaration::TsTypeAliasDeclaration(alias) => alias
+            .binding_identifier()
+            .ok()
+            .and_then(|b| b.as_ts_identifier_binding().cloned())
+            .is_some_and(|id| ts_binding_referenced_outside(&id, clause_range, model)),
+        AnyJsDeclaration::JsVariableDeclaration(var_decl) => {
+            !var_decl.is_var()
+                && variable_declaration_referenced_outside(var_decl, clause_range, model)
+        }
+        _ => false,
     }
 }
