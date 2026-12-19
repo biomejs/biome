@@ -433,16 +433,14 @@ impl Settings {
 
         // javascript settings
         #[cfg(feature = "lang_js")]
-        {
-            if let Some(javascript) = configuration.javascript {
-                self.experimental_js_embedded_snippets_enabled =
-                    javascript.experimental_embedded_snippets_enabled;
-                self.experimental_pnpm_catalogs_enabled = javascript
-                    .resolver
-                    .as_ref()
-                    .and_then(|resolver| resolver.experimental_pnpm_catalogs);
-                self.languages.javascript = javascript.into()
-            }
+        if let Some(javascript) = configuration.javascript {
+            self.experimental_js_embedded_snippets_enabled =
+                javascript.experimental_embedded_snippets_enabled;
+            self.experimental_pnpm_catalogs_enabled = javascript
+                .resolver
+                .as_ref()
+                .and_then(|resolver| resolver.experimental_pnpm_catalogs);
+            self.languages.javascript = javascript.into()
         }
         // json settings
         if let Some(json) = configuration.json {

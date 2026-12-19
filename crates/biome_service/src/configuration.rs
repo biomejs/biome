@@ -1294,10 +1294,17 @@ impl<'a> ConfigurationExtendsLoader<'a> {
         );
         let (mut configuration, diagnostics) = deserialized.consume();
         if let Some(configuration) = configuration.as_mut() {
-            let directory = resolved.file_path.parent().unwrap_or(Utf8Path::new(""));
-            Self::normalize_plugins(self.fs, configuration, &resolved.file_path, directory)?;
+            Self::normalize_plugins(
+                self.fs,
+                configuration,
+                &resolved.file_path,
+                resolved.file_path.parent().unwrap_or(Utf8Path::new("")),
+            )?;
             #[cfg(feature = "lang_css")]
-            normalize_css_globals(configuration, directory);
+            normalize_css_globals(
+                configuration,
+                resolved.file_path.parent().unwrap_or(Utf8Path::new("")),
+            );
         }
         let diagnostics = diagnostics
             .into_iter()

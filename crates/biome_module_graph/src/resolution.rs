@@ -1,8 +1,8 @@
 use crate::{ModuleDb, ModuleInfo, SUPPORTED_EXTENSIONS};
 use biome_resolver::{
-    ConfiguredTsConfig, ResolutionKind, ResolveError, ResolveOptions, ResolvedPath,
-    ResolvedSpecifier, ResolverDb, ResolverDbAdapter, ResolverPathData, SassLoadRule,
-    is_relative_specifier, resolve_sass, resolve_with_metadata,
+    ResolutionKind, ResolveError, ResolveOptions, ResolvedPath, ResolvedSpecifier, ResolverDb,
+    ResolverDbAdapter, ResolverPathData, SassLoadRule, is_relative_specifier, resolve_sass,
+    resolve_with_metadata,
 };
 use camino::Utf8Path;
 
@@ -71,9 +71,6 @@ pub struct ResolutionRequest<'db> {
     pub specifier: String,
     #[returns(copy)]
     pub mode: ResolutionMode,
-    /// Part of the request identity so replacing project settings in Shared mode
-    /// selects a new cached resolution.
-    pub tsconfig_path: Option<ConfiguredTsConfig>,
 }
 
 /// Resolves one interned module request using the path info in the database.
@@ -97,8 +94,14 @@ pub fn resolve_module_request<'db>(
             ResolvedSpecifier::new(ResolvedPath::new(resolved), ResolutionKind::Other)
         }
         ResolutionMode::JavaScript | ResolutionMode::HtmlScript => {
+            let tsconfig_path = if !is_relative_specifier(specifier) && !specifier.starts_with('/')
+            {
+                db.tsconfig_path_for_directory(base_directory)
+            } else {
+                None
+            };
             let options = ResolveOptions {
-                tsconfig_path: request.tsconfig_path(db).as_ref(),
+                tsconfig_path: tsconfig_path.as_ref(),
                 ..options
             };
             match resolve_with_metadata(specifier, base_directory, &proxy, &options) {
@@ -132,36 +135,8 @@ pub fn resolve_specifier<'db>(
     specifier: &str,
     mode: ResolutionMode,
 ) -> &'db ResolvedSpecifier {
-    resolve_specifier_with_tsconfig(db, base_directory, specifier, mode, || {
-        db.tsconfig_path_for_directory(base_directory)
-    })
-}
-
-pub(crate) fn resolve_specifier_with_tsconfig<'db>(
-    db: &'db dyn ResolverDb,
-    base_directory: &Utf8Path,
-    specifier: &str,
-    mode: ResolutionMode,
-    tsconfig_path: impl FnOnce() -> Option<ConfiguredTsConfig>,
-) -> &'db ResolvedSpecifier {
-    let tsconfig_path = if matches!(
-        mode,
-        ResolutionMode::JavaScript | ResolutionMode::HtmlScript
-    ) && !is_relative_specifier(specifier)
-        && !specifier.starts_with('/')
-    {
-        tsconfig_path()
-    } else {
-        None
-    };
     let base_directory = db.resolver_paths().get_or_create(db, base_directory);
-    let request = ResolutionRequest::new(
-        db,
-        base_directory,
-        specifier.to_string(),
-        mode,
-        tsconfig_path,
-    );
+    let request = ResolutionRequest::new(db, base_directory, specifier.to_string(), mode);
     resolve_module_request(db, request)
 }
 

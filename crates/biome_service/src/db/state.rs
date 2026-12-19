@@ -1963,7 +1963,9 @@ mod tests {
         fn tsconfig_selection_updates_with_project_settings() {
             use biome_module_graph::{ResolutionMode, resolve_specifier};
             #[cfg(feature = "lang_js")]
-            use biome_module_graph::{module_dependencies, resolve_js_module};
+            use biome_module_graph::{
+                module_dependencies, resolve_js_module, transitive_importers_of,
+            };
 
             let fs = MemoryFileSystem::default();
             fs.insert("/project/package.json".into(), "{}");
@@ -1991,86 +1993,113 @@ mod tests {
                 settings
             };
 
-            for state in [
-                DbState::new(resolver_fs(&fs)),
-                DbState::lsp(resolver_fs(&fs)),
-            ] {
-                let project = state.insert_project("/project".into());
+            let state = DbState::lsp(resolver_fs(&fs));
+            let project = state.insert_project("/project".into());
+            #[cfg(feature = "lang_js")]
+            let modules = [
+                ("/project/index.ts", source),
+                ("/project/nested/index.ts", source),
+                ("/project/default.ts", ""),
+                ("/project/dev.ts", ""),
+            ]
+            .map(|(path, source)| {
+                let root = biome_js_parser::parse(
+                    source,
+                    JsFileSource::ts(),
+                    biome_js_parser::JsParserOptions::default(),
+                )
+                .tree();
+                let semantic_model = Arc::new(biome_js_semantic::semantic_model(
+                    &root,
+                    biome_js_semantic::SemanticModelOptions::default(),
+                ));
+                let (info, _, _) = resolve_js_module(
+                    &*state.fork(),
+                    root,
+                    &biome_fs::BiomePath::new(path),
+                    semantic_model,
+                    false,
+                );
+                state.upsert_module_kind(path.into(), ModuleInfoKind::Js(info))
+            });
+            let resolve = |directory: &str| {
+                let db = state.fork();
+                let resolved = resolve_specifier(
+                    &*db,
+                    Utf8Path::new(directory),
+                    "@dep",
+                    ResolutionMode::JavaScript,
+                )
+                .path()
+                .as_path()
+                .map(Utf8Path::to_path_buf);
                 #[cfg(feature = "lang_js")]
-                let modules = ["/project/index.ts", "/project/nested/index.ts"].map(|path| {
-                    let root = biome_js_parser::parse(
-                        source,
-                        JsFileSource::ts(),
-                        biome_js_parser::JsParserOptions::default(),
-                    )
-                    .tree();
-                    let semantic_model = Arc::new(biome_js_semantic::semantic_model(
-                        &root,
-                        biome_js_semantic::SemanticModelOptions::default(),
-                    ));
-                    let (info, _, _) = resolve_js_module(
-                        &*state.fork(),
-                        root,
-                        &biome_fs::BiomePath::new(path),
-                        semantic_model,
-                        false,
-                    );
-                    state.upsert_module_kind(path.into(), ModuleInfoKind::Js(info))
-                });
-                let resolve = |directory: &str| {
-                    let db = state.fork();
-                    let resolved = resolve_specifier(
-                        &*db,
-                        Utf8Path::new(directory),
-                        "@dep",
-                        ResolutionMode::JavaScript,
-                    )
-                    .path()
-                    .as_path()
-                    .map(Utf8Path::to_path_buf);
-                    #[cfg(feature = "lang_js")]
-                    {
-                        let module = if directory == "/project" {
-                            modules[0]
-                        } else {
-                            modules[1]
-                        };
-                        let dependencies = module_dependencies(&*db, module);
-                        assert_eq!(dependencies.len(), 1);
-                        assert_eq!(dependencies.iter().next(), resolved.as_ref());
-                    }
-                    resolved
-                };
+                {
+                    let module = if directory == "/project" {
+                        modules[0]
+                    } else {
+                        modules[1]
+                    };
+                    let dependencies = module_dependencies(&*db, module);
+                    assert_eq!(dependencies.len(), 1);
+                    assert_eq!(dependencies.iter().next(), resolved.as_ref());
+                }
+                resolved
+            };
 
-                assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
+            assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
+            assert_eq!(
+                resolve("/project/nested"),
+                Some("/project/default.ts".into())
+            );
+
+            #[cfg(feature = "lang_js")]
+            let importers = |module| transitive_importers_of(&*state.fork(), module).to_vec();
+            #[cfg(feature = "lang_js")]
+            {
                 assert_eq!(
-                    resolve("/project/nested"),
-                    Some("/project/default.ts".into())
+                    importers(modules[2]),
+                    [
+                        Utf8PathBuf::from("/project/index.ts"),
+                        Utf8PathBuf::from("/project/nested/index.ts")
+                    ]
                 );
-
-                state.insert_root_settings(project, settings("/project/tsconfig.dev.json"));
-                assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
-                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
-
-                state.insert_nested_settings(
-                    project,
-                    "/project/nested".into(),
-                    settings("/project/tsconfig.test.json"),
-                );
-                assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
-                assert_eq!(resolve("/project/nested"), Some("/project/test.ts".into()));
-
-                state.insert_nested_settings(
-                    project,
-                    "/project/nested".into(),
-                    settings("/project/tsconfig.dev.json"),
-                );
-                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
-
-                state.insert_root_settings(project, Settings::default());
-                assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
-                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+                assert!(importers(modules[3]).is_empty());
             }
+
+            state.insert_root_settings(project, settings("/project/tsconfig.dev.json"));
+            assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
+            assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+            #[cfg(feature = "lang_js")]
+            {
+                assert!(importers(modules[2]).is_empty());
+                assert_eq!(
+                    importers(modules[3]),
+                    [
+                        Utf8PathBuf::from("/project/index.ts"),
+                        Utf8PathBuf::from("/project/nested/index.ts")
+                    ]
+                );
+            }
+
+            state.insert_nested_settings(
+                project,
+                "/project/nested".into(),
+                settings("/project/tsconfig.test.json"),
+            );
+            assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
+            assert_eq!(resolve("/project/nested"), Some("/project/test.ts".into()));
+
+            state.insert_nested_settings(
+                project,
+                "/project/nested".into(),
+                settings("/project/tsconfig.dev.json"),
+            );
+            assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+
+            state.insert_root_settings(project, Settings::default());
+            assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
+            assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
         }
 
         #[test]

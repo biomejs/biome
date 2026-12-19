@@ -2,49 +2,18 @@
 
 use crate::css_module_info::CssModuleInfo;
 use crate::html_module_info::HtmlModuleInfo;
-use crate::resolution::resolve_specifier_with_tsconfig;
 use crate::{
     JsModuleInfo, ModuleDb, ModuleDependencies, ModuleGraphGeneration, ModuleInfo, ModuleInfoKind,
-    ResolutionMode,
+    ResolutionMode, resolve_specifier,
 };
-use biome_resolver::{ConfiguredTsConfig, ResolutionKind, ResolverDb};
+use biome_resolver::{ResolutionKind, ResolverDb};
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashMap;
 
 /// Returns the resolved dependencies of `module`.
-pub fn module_dependencies(db: &dyn ModuleDb, module: ModuleInfo) -> &ModuleDependencies {
-    let path = module.path(db);
-    let tsconfig_path = match module.kind(db) {
-        ModuleInfoKind::Js(_) | ModuleInfoKind::Html(_) => {
-            db.tsconfig_path_for_directory(path.parent().unwrap_or(path))
-        }
-        ModuleInfoKind::Css(_) => None,
-    };
-    // Shared storage can replace settings without advancing the Salsa revision.
-    let request = ModuleDependenciesRequest::new(db, module, tsconfig_path);
-    module_dependencies_for_config(db, request)
-}
-
-#[salsa::interned]
-struct ModuleDependenciesRequest<'db> {
-    #[returns(copy)]
-    module: ModuleInfo,
-    tsconfig_path: Option<ConfiguredTsConfig>,
-}
-
 #[salsa::tracked]
-fn module_dependencies_for_config<'db>(
-    db: &'db dyn ModuleDb,
-    request: ModuleDependenciesRequest<'db>,
-) -> ModuleDependencies {
-    let module = request.module(db);
-    let path = module.path(db);
-    let tsconfig_path = request.tsconfig_path(db).as_ref();
-    match module.kind(db) {
-        ModuleInfoKind::Js(info) => js_dependencies(db, path, info, tsconfig_path),
-        ModuleInfoKind::Css(info) => css_dependencies(db, path, info),
-        ModuleInfoKind::Html(info) => html_dependencies(db, path, info, tsconfig_path),
-    }
+pub fn module_dependencies(db: &dyn ModuleDb, module: ModuleInfo) -> ModuleDependencies {
+    dependencies_of(db, module.path(db), module.kind(db))
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -79,13 +48,24 @@ pub(crate) fn module_importers(
     importers
 }
 
+fn dependencies_of(
+    db: &dyn ResolverDb,
+    path: &Utf8Path,
+    kind: &ModuleInfoKind,
+) -> ModuleDependencies {
+    match kind {
+        ModuleInfoKind::Js(info) => js_dependencies(db, path, info),
+        ModuleInfoKind::Css(info) => css_dependencies(db, path, info),
+        ModuleInfoKind::Html(info) => html_dependencies(db, path, info),
+    }
+}
+
 pub(crate) fn js_dependencies(
     db: &dyn ResolverDb,
     path: &Utf8Path,
     info: &JsModuleInfo,
-    tsconfig_path: Option<&ConfiguredTsConfig>,
 ) -> ModuleDependencies {
-    let mut dependencies = DependencyCollector::new(db, path, tsconfig_path);
+    let mut dependencies = DependencyCollector::new(db, path);
     for import in info.all_import_paths() {
         dependencies.resolve(&import.specifier, ResolutionMode::JavaScript);
     }
@@ -97,7 +77,7 @@ pub(crate) fn css_dependencies(
     path: &Utf8Path,
     info: &CssModuleInfo,
 ) -> ModuleDependencies {
-    let mut dependencies = DependencyCollector::new(db, path, None);
+    let mut dependencies = DependencyCollector::new(db, path);
     for import in info.imports.iter() {
         dependencies.resolve(&import.specifier, import.mode);
     }
@@ -108,9 +88,8 @@ pub(crate) fn html_dependencies(
     db: &dyn ResolverDb,
     path: &Utf8Path,
     info: &HtmlModuleInfo,
-    tsconfig_path: Option<&ConfiguredTsConfig>,
 ) -> ModuleDependencies {
-    let mut dependencies = DependencyCollector::new(db, path, tsconfig_path);
+    let mut dependencies = DependencyCollector::new(db, path);
     for import in &info.imported_stylesheets {
         dependencies.resolve(&import.specifier, ResolutionMode::Css);
     }
@@ -124,29 +103,20 @@ pub(crate) fn html_dependencies(
 struct DependencyCollector<'a> {
     db: &'a dyn ResolverDb,
     directory: &'a Utf8Path,
-    tsconfig_path: Option<&'a ConfiguredTsConfig>,
     dependencies: ModuleDependencies,
 }
 
 impl<'a> DependencyCollector<'a> {
-    fn new(
-        db: &'a dyn ResolverDb,
-        module_path: &'a Utf8Path,
-        tsconfig_path: Option<&'a ConfiguredTsConfig>,
-    ) -> Self {
+    fn new(db: &'a dyn ResolverDb, module_path: &'a Utf8Path) -> Self {
         Self {
             db,
             directory: module_path.parent().unwrap_or(module_path),
-            tsconfig_path,
             dependencies: ModuleDependencies::default(),
         }
     }
 
     fn resolve(&mut self, specifier: &str, mode: ResolutionMode) {
-        let resolved =
-            resolve_specifier_with_tsconfig(self.db, self.directory, specifier, mode, || {
-                self.tsconfig_path.cloned()
-            });
+        let resolved = resolve_specifier(self.db, self.directory, specifier, mode);
         // No file exists at the path of a module that a framework declares.
         // The workspace indexes the files that declare these modules.
         if resolved.kind() == ResolutionKind::FrameworkModule {
