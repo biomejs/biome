@@ -7,7 +7,7 @@ pub use spread_misuse::ObjectSpreadMisuse;
 
 use crate::TypeDb;
 use crate::interned_types::{
-    ConditionalType, Literal, ReturnType, TypeData, TypeMember, TypeMemberKind,
+    ClassParents, ConditionalType, Literal, ReturnType, TypeData, TypeMember, TypeMemberKind,
 };
 use crate::return_type_relation::{
     ReturnTypeRelation, compare_declared_return_type_owned,
@@ -547,17 +547,29 @@ impl<'db> InferredType<'db> {
             let available_frontier = remaining_steps.saturating_sub(pending.len());
             match data {
                 TypeData::Class(class) => {
-                    if let Some(base) = class.extends(self.db) {
-                        if available_frontier == 0 {
-                            return None;
-                        }
-                        pending.push_back((
-                            base,
-                            child_path,
+                    // Interface bases are instance types, so only an
+                    // instance inherits from them.
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    let interface_bases = if is_instance_target {
+                        interface_bases.as_ref()
+                    } else {
+                        &[]
+                    };
+                    let bases = extends.iter().chain(interface_bases.iter());
+                    if bases.clone().count() > available_frontier {
+                        return None;
+                    }
+                    pending.extend(bases.map(|base| {
+                        (
+                            *base,
+                            child_path.clone(),
                             is_instance_target,
                             is_promise_like_target,
-                        ));
-                    }
+                        )
+                    }));
                 }
                 TypeData::Generic(generic) => {
                     if let Some(constraint) = generic.constraint(self.db) {
@@ -749,7 +761,11 @@ impl<'db> InferredType<'db> {
             }
             let members = match data {
                 TypeData::Class(class) => {
-                    pending.extend(class.extends(self.db));
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    pending.extend(extends.iter().chain(interface_bases.iter()).copied());
                     Some(class.members(self.db))
                 }
                 TypeData::Interface(interface) => {
@@ -1379,7 +1395,11 @@ impl<'db> InferredType<'db> {
                     if has_index_signature(class.members(self.db)) {
                         return Some(true);
                     }
-                    pending.extend(class.extends(self.db));
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    pending.extend(extends.iter().chain(interface_bases.iter()).copied());
                 }
                 TypeData::Interface(interface) => {
                     if has_index_signature(interface.members(self.db)) {
@@ -1937,7 +1957,11 @@ impl<'db> InferredType<'db> {
                     }) {
                         return true;
                     }
-                    pending.extend(class.extends(self.db));
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    pending.extend(extends.iter().chain(interface_bases.iter()).copied());
                     pending.extend(class.implements(self.db).iter().copied());
                 }
                 TypeData::Interface(interface) => {
@@ -2019,6 +2043,18 @@ impl<'db> DepthFirstVisitor<TypeData<'db>> for CallableVisitor<'db> {
                 .members(self.db)
                 .iter()
                 .any(|member| member.kind.is_call_signature()),
+            // The call signatures of a built-in class, such as the call
+            // signature of `String`, belong to its constructor value. Those of
+            // another class come from the interfaces merged into it and belong
+            // to its instances.
+            TypeData::InstanceOf(instance) => matches!(
+                instance.ty(self.db).expand_canonical_global(self.db),
+                TypeData::Class(class) if !class.is_builtin(self.db)
+                    && class
+                        .members(self.db)
+                        .iter()
+                        .any(|member| member.kind.is_call_signature())
+            ),
             _ => false,
         };
         if data.callable_function(self.db).is_some() || has_call_signature {
@@ -2041,7 +2077,27 @@ impl<'db> DepthFirstVisitor<TypeData<'db>> for CallableVisitor<'db> {
                     self.indeterminate = true;
                 }
             }
-            TypeData::InstanceOf(instance) => context.push(instance.ty(self.db)),
+            TypeData::InstanceOf(instance) => {
+                let target = instance.ty(self.db);
+                // The instances of the parent class and the types extended by
+                // the interfaces merged into a class give their call
+                // signatures to its instances.
+                if let TypeData::Class(class) = target.expand_canonical_global(self.db)
+                    && !class.is_builtin(self.db)
+                {
+                    let ClassParents {
+                        extends,
+                        interface_bases,
+                    } = class.parents(self.db);
+                    context.extend(
+                        extends
+                            .iter()
+                            .map(|parent| TypeData::instance_of(self.db, *parent, Box::default())),
+                    );
+                    context.extend(interface_bases.iter().copied());
+                }
+                context.push(target);
+            }
             TypeData::Interface(interface) => {
                 context.extend(interface.extends(self.db).iter().copied());
             }
@@ -2194,7 +2250,7 @@ mod tests {
     use super::*;
     use crate::ObjectKind;
     use crate::interned_types::{
-        FunctionParameter, InternedClass, InternedConstructor, InternedFunction,
+        ClassParents, FunctionParameter, InternedClass, InternedConstructor, InternedFunction,
         InternedGenericTypeParameter, InternedInterface, InternedIntersection, InternedLiteral,
         InternedObject, InternedTuple, InternedTypeofType, InternedUnion, NamedFunctionParameter,
         TupleElementType, TypeMember, TypeMemberKind,
@@ -2328,7 +2384,7 @@ mod tests {
             let class = TypeData::Class(InternedClass::new(
                 &db,
                 Box::default(),
-                None,
+                ClassParents::default(),
                 Box::default(),
                 Box::default(),
                 Some(Text::new_static(name)),
@@ -2384,7 +2440,7 @@ mod tests {
         let class = TypeData::Class(InternedClass::new(
             &db,
             Box::default(),
-            None,
+            ClassParents::default(),
             Box::default(),
             Box::default(),
             Some(Text::new_static("Shape")),
