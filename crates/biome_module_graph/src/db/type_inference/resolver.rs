@@ -961,8 +961,11 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
     }
 
     /// Returns the type of the elements produced by spreading a value of type
-    /// `ty` into an array expression, or `Unknown` for iterables other than
-    /// arrays, tuples, and strings.
+    /// `ty` into an array expression.
+    ///
+    /// An instance of an iterable class or interface, such as a `Set`, produces
+    /// the values of the iteration protocol. The result is `Unknown` for other
+    /// types, including any union.
     fn resolve_spread_element_type(
         &mut self,
         ty: InferredTypeData<'db>,
@@ -1010,7 +1013,8 @@ impl<'db, 'a> ResolutionCtx<'db, 'a> {
         if is_string {
             InferredTypeData::String
         } else {
-            InferredTypeData::Unknown
+            self.resolve_instance_iterable_value_type(ty)
+                .unwrap_or(InferredTypeData::Unknown)
         }
     }
 
