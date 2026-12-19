@@ -1,5 +1,6 @@
 import type {
 	BiomePath,
+	FeatureKind,
 	FixFileMode,
 	Module,
 	OpenProjectResult,
@@ -298,6 +299,24 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		});
 	}
 
+	private shouldSkipFeature(
+		projectKey: ProjectKey,
+		path: BiomePath,
+		feature: FeatureKind,
+	): boolean {
+		return tryCatchWrapper(() => {
+			const { featuresSupported } = this.workspace.fileFeatures({
+				projectKey,
+				path,
+				features: [feature],
+				ignoreKind: "path",
+				skipIgnoreCheck: true,
+			});
+			const status = featuresSupported[feature];
+			return status === "featureNotEnabled" || status === "protected";
+		});
+	}
+
 	private withFile<T>(
 		projectKey: ProjectKey,
 		path: string,
@@ -345,6 +364,12 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		options: FormatContentOptions | FormatContentDebugOptions,
 	): FormatResult<Diagnostic> | FormatDebugResult<Diagnostic> {
+		if (this.shouldSkipFeature(projectKey, options.filePath, "format")) {
+			return isFormatContentDebug(options)
+				? { content, diagnostics: [], ir: "" }
+				: { content, diagnostics: [] };
+		}
+
 		return this.withFile(projectKey, options.filePath, content, (path) => {
 			let code = content;
 
@@ -404,6 +429,10 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		{ filePath, fixFileMode }: LintContentOptions,
 	): LintResult<Diagnostic> {
+		if (this.shouldSkipFeature(projectKey, filePath, "lint")) {
+			return { content, diagnostics: [] };
+		}
+
 		const maybeFixedContent = fixFileMode
 			? this.withFile(projectKey, filePath, content, (path) => {
 					const { code } = this.workspace.fixFile({

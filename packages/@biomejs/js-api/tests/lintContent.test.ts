@@ -22,6 +22,29 @@ describe("Biome WebAssembly lintContent", () => {
 		biome.shutdown();
 	});
 
+	it("should skip diagnostics when the linter is disabled", () => {
+		biome.applyConfiguration(projectKey, { linter: { enabled: false } });
+
+		const result = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+		});
+
+		expect(result).toEqual({ content: inputCode, diagnostics: [] });
+	});
+
+	it("should skip fixes and diagnostics when the language linter is disabled", () => {
+		biome.applyConfiguration(projectKey, {
+			javascript: { linter: { enabled: false } },
+		});
+
+		const result = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+			fixFileMode: "safeFixes",
+		});
+
+		expect(result).toEqual({ content: inputCode, diagnostics: [] });
+	});
+
 	describe("fixFileMode is undefined/omitted", () => {
 		it("should emit diagnostics", () => {
 			const result = biome.lintContent(projectKey, inputCode, {

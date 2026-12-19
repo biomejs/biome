@@ -39,6 +39,58 @@ describe("Biome WebAssembly formatContent", () => {
 		expect(result.diagnostics).toEqual([]);
 	});
 
+	it("should skip formatting when the formatter is disabled", () => {
+		biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+		const content = "function f   () {  }";
+
+		const result = biome.formatContent(projectKey, content, {
+			filePath: "example.js",
+		});
+
+		expect(result).toEqual({ content, diagnostics: [] });
+	});
+
+	it("should skip range formatting and debug output when disabled", () => {
+		biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+		const content = "let a   ; function g () {  }";
+
+		const result = biome.formatContent(projectKey, content, {
+			filePath: "example.js",
+			range: [20, 25],
+			debug: true,
+		});
+
+		expect(result).toEqual({ content, diagnostics: [], ir: "" });
+	});
+
+	it("should skip protected files when the formatter is disabled", () => {
+		biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+		const content = '{"name":"example"}';
+
+		const result = biome.formatContent(projectKey, content, {
+			filePath: "package-lock.json",
+		});
+
+		expect(result).toEqual({ content, diagnostics: [] });
+	});
+
+	it("should skip formatting only for the disabled language", () => {
+		biome.applyConfiguration(projectKey, {
+			json: { formatter: { enabled: false } },
+		});
+		const content = '{"foo":true}';
+
+		const result = biome.formatContent(projectKey, content, {
+			filePath: "example.json",
+		});
+
+		expect(result).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.formatContent(projectKey, "let a=1", { filePath: "example.js" })
+				.content,
+		).toEqual("let a = 1;\n");
+	});
+
 	it("should not format and have diagnostics", () => {
 		const content = "function   () {  }";
 		const result = biome.formatContent(projectKey, content, {
