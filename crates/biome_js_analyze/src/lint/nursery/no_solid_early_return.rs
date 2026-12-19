@@ -49,7 +49,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoSolidEarlyReturn {
-        version: "next",
+        version: "2.6.12",
         name: "noSolidEarlyReturn",
         language: "js",
         sources: &[RuleSource::EslintSolid("components-return-once").same()],
