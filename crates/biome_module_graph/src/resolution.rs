@@ -1,10 +1,10 @@
 use crate::{ModuleDb, ModuleInfo, SUPPORTED_EXTENSIONS};
 use biome_resolver::{
-    ResolutionKind, ResolveError, ResolveOptions, ResolvedPath, ResolvedSpecifier, ResolverDb,
-    ResolverDbAdapter, ResolverPathData, SassLoadRule, is_relative_specifier, resolve_sass,
-    resolve_with_metadata,
+    ConfiguredTsConfig, ResolutionKind, ResolveError, ResolveOptions, ResolvedPath,
+    ResolvedSpecifier, ResolverDb, ResolverDbAdapter, ResolverPathData, SassLoadRule,
+    is_relative_specifier, resolve_sass, resolve_with_metadata,
 };
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8Path;
 
 const JAVASCRIPT_EXTENSION_ALIASES: &[(&str, &[&str])] = &[
     ("js", &["ts", "tsx", "d.ts", "js", "jsx"]),
@@ -73,7 +73,7 @@ pub struct ResolutionRequest<'db> {
     pub mode: ResolutionMode,
     /// Part of the request identity so replacing project settings in Shared mode
     /// selects a new cached resolution.
-    pub tsconfig_path: Option<Utf8PathBuf>,
+    pub tsconfig_path: Option<ConfiguredTsConfig>,
 }
 
 /// Resolves one interned module request using the path info in the database.
@@ -98,7 +98,7 @@ pub fn resolve_module_request<'db>(
         }
         ResolutionMode::JavaScript | ResolutionMode::HtmlScript => {
             let options = ResolveOptions {
-                tsconfig_path: request.tsconfig_path(db).as_deref(),
+                tsconfig_path: request.tsconfig_path(db).as_ref(),
                 ..options
             };
             match resolve_with_metadata(specifier, base_directory, &proxy, &options) {

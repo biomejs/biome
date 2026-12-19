@@ -276,6 +276,7 @@ fn setup_benchmark(
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration::default(),
             workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),

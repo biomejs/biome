@@ -1175,6 +1175,17 @@ export interface JsResolverConfiguration {
 	 * Defaults to `false`.
 	 */
 	experimentalPnpmCatalogs?: Bool;
+	/**
+	 * Selects a TypeScript configuration for JavaScript and TypeScript module resolution.
+	 *
+	 * Relative paths are resolved from the Biome configuration that declares this option.
+	 * For example, set this to "configs/tsconfig.app.json" to use that file's path mappings.
+	 * If omitted, Biome discovers the package's tsconfig.json automatically.
+	 *
+	 * TypeScript configuration inheritance via `extends` is currently unsupported.
+	 * Declare the required path mappings, `baseUrl`, and `typeRoots` in the selected file.
+	 */
+	tsconfigPath?: string;
 }
 /**
  * Assist options specific to the JSON linter
@@ -15969,6 +15980,10 @@ export interface UpdateSettingsParams {
 	extendedConfigurations?: [BiomePath, Configuration][];
 	moduleGraphResolutionKind?: ModuleGraphResolutionKind;
 	projectKey: ProjectKey;
+	/**
+	 * The directory of the configuration that declares the TypeScript config path.
+	 */
+	tsconfigPathDirectory?: BiomePath;
 	workspaceDirectory?: BiomePath;
 }
 export type ModuleGraphResolutionKind = "none" | "modules" | "modulesAndTypes";

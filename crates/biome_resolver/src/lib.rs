@@ -326,6 +326,8 @@ fn resolve_module(
                 options,
             ),
             Err(_) if options.tsconfig_path.is_some() => {
+                // An explicitly selected TypeScript config can resolve aliases
+                // even in a project without a package manifest.
                 resolve_module_with_manifests(specifier, base_dir, None, fs, options)
             }
             Err(_) => resolve_dependency(specifier, base_dir, fs, options).map(Resolution::other),
@@ -348,8 +350,9 @@ fn resolve_module_with_manifests(
     options: &ResolveOptions,
 ) -> Result<Resolution, ResolveError> {
     let (tsconfig_path, tsconfig) = match (&options.tsconfig, options.tsconfig_path) {
-        (DiscoverableManifest::Auto, Some(path)) => {
-            let mut tsconfig = fs.read_tsconfig_json(path);
+        (DiscoverableManifest::Auto, Some(selection)) => {
+            let path = normalize_path(&selection.directory.join(&selection.path));
+            let mut tsconfig = fs.read_tsconfig_json(&path);
             if let Ok(tsconfig) = &mut tsconfig
                 && let Some(directory) = path.parent()
                 && let Some(type_roots) = &mut tsconfig.compiler_options.type_roots
@@ -358,7 +361,7 @@ fn resolve_module_with_manifests(
                     *root = normalize_path(&directory.join(root.as_str())).into_string();
                 }
             }
-            (Cow::Borrowed(path), tsconfig.map(Cow::Owned))
+            (Cow::Owned(path), tsconfig.map(Cow::Owned))
         }
         (DiscoverableManifest::Auto, None) => (
             Cow::Owned(package_path.join("tsconfig.json")),
@@ -1343,7 +1346,7 @@ pub struct ResolveOptions<'a> {
     pub tsconfig: DiscoverableManifest<&'a TsConfigJson>,
 
     /// Reads this file instead of discovering tsconfig.json when [Self::tsconfig] is automatic.
-    pub tsconfig_path: Option<&'a Utf8Path>,
+    pub tsconfig_path: Option<&'a ConfiguredTsConfig>,
 
     /// Directories to check for type definitions.
     ///
@@ -1508,6 +1511,13 @@ pub enum DiscoverableManifest<T> {
         manifest: T,
     },
     Off,
+}
+
+/// An explicit TypeScript configuration path and its declaring directory.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ConfiguredTsConfig {
+    pub directory: Utf8PathBuf,
+    pub path: Utf8PathBuf,
 }
 
 /// Different behaviours for the [`ResolveOptions::type_roots`] setting.

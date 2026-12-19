@@ -1593,6 +1593,10 @@ impl Session {
         info!("Configuration loaded successfully from disk.");
         info!("Update workspace settings.");
 
+        let mut tsconfig_path_directory = loaded_configuration
+            .source
+            .tsconfig_path_directory()
+            .map(Utf8Path::to_path_buf);
         let fs_configuration = loaded_configuration.resolved_configuration();
         let configuration_path = loaded_configuration
             .directory_path()
@@ -1632,6 +1636,9 @@ impl Session {
 
         let inline_configuration = self.inline_config();
         if let Some(inline_configuration) = inline_configuration {
+            if inline_configuration.tsconfig_path().is_some() {
+                tsconfig_path_directory = configuration_path.clone();
+            }
             configuration.merge_with(*inline_configuration);
         }
 
@@ -1697,6 +1704,9 @@ impl Session {
 
         let result = self.workspace().update_settings(UpdateSettingsParams {
             project_key,
+            tsconfig_path_directory: tsconfig_path_directory
+                .as_deref()
+                .map(|path| fs.biome_path(path)),
             workspace_directory: configuration_path.as_ref().map(|path| fs.biome_path(path)),
             configuration,
             extended_configurations: Default::default(),

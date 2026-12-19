@@ -112,6 +112,7 @@ fn setup_workspace(source: &str) -> (Box<dyn Workspace>, ProjectKey) {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 javascript: Some(JsConfiguration {

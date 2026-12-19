@@ -29,7 +29,7 @@ use papaya::{HashMap, HashSet};
 use salsa::{Durability, Setter};
 use std::sync::Arc;
 
-use crate::{PathInfo, ResolveError, ResolverFsProxy};
+use crate::{ConfiguredTsConfig, PathInfo, ResolveError, ResolverFsProxy};
 
 /// Provides the path info used by resolver queries.
 #[salsa::db]
@@ -46,7 +46,7 @@ pub trait ResolverDb: ParseDb {
     fn resolver_paths(&self) -> &ResolverPaths;
 
     /// Returns the TypeScript configuration selected for imports from this directory.
-    fn tsconfig_path_for_directory(&self, _directory: &Utf8Path) -> Option<Utf8PathBuf> {
+    fn tsconfig_path_for_directory(&self, _directory: &Utf8Path) -> Option<ConfiguredTsConfig> {
         None
     }
 

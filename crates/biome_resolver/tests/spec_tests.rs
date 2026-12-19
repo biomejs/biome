@@ -664,6 +664,30 @@ fn test_resolve_typescript_path_alias_from_project_reference() {
 }
 
 #[test]
+fn test_resolve_selected_tsconfig_without_package_json() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/project/config/tsconfig.app.json".into(),
+        r#"{"compilerOptions":{"paths":{"@dep":["../src/dep"]}}}"#,
+    );
+    fs.insert("/project/src/dep.ts".into(), "export {};");
+    let selection = ConfiguredTsConfig {
+        directory: "/project/config".into(),
+        path: "./nested/../tsconfig.app.json".into(),
+    };
+    let options = ResolveOptions {
+        extensions: &["ts"],
+        tsconfig_path: Some(&selection),
+        ..Default::default()
+    };
+
+    assert_eq!(
+        resolve("@dep", Utf8Path::new("/project/src"), &fs, &options),
+        Ok("/project/src/dep.ts".into())
+    );
+}
+
+#[test]
 fn test_failed_typescript_path_alias_uses_package_fallback() {
     let fs = MemoryFileSystem::default();
     fs.insert("/package.json".into(), "{}");

@@ -425,6 +425,7 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: git_settings_with_root(None),
@@ -467,6 +468,7 @@ fn scan_reports_an_unreadable_nested_ignore_file_and_keeps_indexing() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new(&fs.working_directory)),
             configuration: git_settings_with_root(None),
@@ -513,6 +515,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
     for (project_key, path) in [(web_key, "/repo/web"), (api_key, "/repo/api")] {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new(path)),
                 configuration: git_settings_with_root(Some("..")),
@@ -586,6 +589,7 @@ fn scanner_only_loads_used_type_definitions_from_node_modules() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Default::default(),
             workspace_directory: Some(fixtures_path.clone().into()),
@@ -667,6 +671,7 @@ fn scanner_ignored_files_are_not_loaded() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(fixtures_path.clone().into()),
@@ -721,6 +726,7 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(fixtures_path.clone().into()),

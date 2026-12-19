@@ -798,6 +798,9 @@ pub struct UpdateSettingsParams {
     pub project_key: ProjectKey,
     pub configuration: Configuration,
     pub workspace_directory: Option<BiomePath>,
+    /// The directory of the configuration that declares the TypeScript config path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tsconfig_path_directory: Option<BiomePath>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub extended_configurations: Vec<(BiomePath, Configuration)>,
     #[serde(default)]

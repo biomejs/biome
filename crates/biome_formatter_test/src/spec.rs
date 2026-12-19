@@ -129,6 +129,7 @@ impl<'a> SpecSnapshot<'a> {
         // 2. Apply initial configuration
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration: self.initial_configuration,
                 workspace_directory: None,
@@ -169,6 +170,7 @@ impl<'a> SpecSnapshot<'a> {
             // Apply options on top of initial configuration
             workspace
                 .update_settings(UpdateSettingsParams {
+                    tsconfig_path_directory: None,
                     project_key,
                     configuration: options_config,
                     workspace_directory: None,
@@ -231,6 +233,7 @@ impl<'a> SpecSnapshot<'a> {
                 // File has parse errors — enable formatWithErrors and retry
                 workspace
                     .update_settings(UpdateSettingsParams {
+                        tsconfig_path_directory: None,
                         project_key,
                         configuration: Configuration {
                             formatter: Some(

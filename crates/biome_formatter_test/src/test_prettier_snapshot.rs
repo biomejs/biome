@@ -260,6 +260,7 @@ where
 
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration,
                 workspace_directory: None,

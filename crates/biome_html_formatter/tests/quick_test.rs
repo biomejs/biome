@@ -24,6 +24,7 @@ fn quick_test() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key: project.project_key,
             configuration: Configuration {
                 html: Some(HtmlConfiguration {

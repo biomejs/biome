@@ -136,8 +136,7 @@ pub struct Settings {
     // TODO: remove once pnpm workspace catalogs support is stable
     #[cfg(feature = "lang_js")]
     pub experimental_pnpm_catalogs_enabled: Option<ExperimentalPnpmCatalogsEnabled>,
-    #[cfg(feature = "lang_js")]
-    pub(crate) tsconfig_path: Option<Utf8PathBuf>,
+    pub(crate) tsconfig_path: Option<biome_resolver::ConfiguredTsConfig>,
 }
 
 impl Settings {
@@ -353,9 +352,16 @@ impl Settings {
         let source = source.into();
         let configuration = source.resolve();
         let working_directory = source.directory_path.clone();
+        let tsconfig_directory = source.tsconfig_path_directory().map(Utf8Path::to_path_buf);
         self.configuration_provider = Some(source.clone());
         self.source = Some(source);
-        self.apply_configuration(configuration, working_directory)
+        self.apply_configuration(configuration, working_directory)?;
+        if let Some(selection) = &mut self.tsconfig_path
+            && let Some(directory) = tsconfig_directory
+        {
+            selection.directory = directory;
+        }
+        Ok(())
     }
 
     fn apply_configuration(
@@ -363,6 +369,14 @@ impl Settings {
         configuration: Configuration,
         working_directory: Option<Utf8PathBuf>,
     ) -> Result<(), WorkspaceError> {
+        self.tsconfig_path =
+            configuration
+                .tsconfig_path()
+                .map(|path| biome_resolver::ConfiguredTsConfig {
+                    directory: working_directory.clone().unwrap_or_default(),
+                    path: path.into(),
+                });
+
         // formatter part
         if let Some(formatter) = configuration.formatter {
             self.formatter = to_format_settings(
@@ -420,12 +434,6 @@ impl Settings {
         // javascript settings
         #[cfg(feature = "lang_js")]
         {
-            self.tsconfig_path = configuration
-                .javascript
-                .as_ref()
-                .and_then(|javascript| javascript.resolver.as_ref())
-                .and_then(|resolver| resolver.tsconfig_path.as_deref())
-                .map(Utf8PathBuf::from);
             if let Some(javascript) = configuration.javascript {
                 self.experimental_js_embedded_snippets_enabled =
                     javascript.experimental_embedded_snippets_enabled;

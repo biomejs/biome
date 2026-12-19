@@ -48,6 +48,10 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
     let path_hint = ConfigurationPathHint::default();
     let loaded_configuration = load_configuration(fs, path_hint)?;
     let extended_configurations = loaded_configuration.extended_configurations();
+    let tsconfig_path_directory = loaded_configuration
+        .source
+        .tsconfig_path_directory()
+        .map(|path| fs.biome_path(path));
     let configuration = loaded_configuration.resolved_configuration();
 
     let project_directory = fs.biome_path(
@@ -63,6 +67,7 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
     let project_key = result.project_key;
 
     workspace.update_settings(UpdateSettingsParams {
+        tsconfig_path_directory,
         project_key,
         configuration,
         workspace_directory: Some(project_directory),

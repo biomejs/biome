@@ -432,6 +432,10 @@ pub(crate) trait CommandRunner {
             loaded_configuration.diagnostics.len(),
         );
         let extended_configurations = loaded_configuration.extended_configurations();
+        let tsconfig_path_directory = loaded_configuration
+            .source
+            .tsconfig_path_directory()
+            .map(|path| fs.biome_path(path));
         let configuration = loaded_configuration.resolved_configuration();
         let directory_path = loaded_configuration
             .directory_path()
@@ -505,6 +509,7 @@ pub(crate) trait CommandRunner {
 
         // Update the settings of the project
         let result = workspace.update_settings(UpdateSettingsParams {
+            tsconfig_path_directory,
             project_key: open_project_result.project_key,
             workspace_directory: Some(fs.biome_path(project_dir)),
             configuration,

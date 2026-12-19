@@ -230,6 +230,7 @@ fn should_not_index_an_ignored_file_inside_vcs_ignore_file() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -274,6 +275,7 @@ fn nested_ignore_at_project_root_overrides_parent_vcs_root() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/repo/project")),
             configuration: Configuration {
@@ -323,6 +325,7 @@ fn intermediate_ancestor_ignore_applies_to_nested_project() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/repo/packages/project")),
             configuration: Configuration {
@@ -367,6 +370,7 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -436,6 +440,7 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/repo/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/repo/project")),
             configuration: Configuration {
@@ -500,6 +505,7 @@ fn scanner_ignore_entries_do_not_match_directories_that_contain_the_project() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/home/.cache/repo/packages/app")),
             configuration: Configuration {
@@ -542,6 +548,7 @@ fn should_not_index_an_ignored_file_inside_file_includes() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -584,6 +591,7 @@ fn should_index_an_ignored_file_if_it_is_a_dependency_of_a_non_ignored_file() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -632,6 +640,7 @@ fn should_not_index_a_force_ignored_file_even_if_it_is_a_dependency() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -677,6 +686,7 @@ fn should_not_index_dependency_with_scan_kind_known_files() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -719,6 +729,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -760,6 +771,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -804,6 +816,7 @@ fn should_not_index_inside_an_ignored_folder_inside_vcs_ignore_file() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new(fs.cli_path())),
             configuration: Configuration {

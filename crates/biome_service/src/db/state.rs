@@ -1959,7 +1959,6 @@ mod tests {
             data.info(&*state.fork()).clone()
         }
 
-        #[cfg(feature = "lang_js")]
         #[test]
         fn tsconfig_selection_updates_with_project_settings() {
             use biome_module_graph::{ResolutionMode, resolve_specifier};
@@ -1981,7 +1980,10 @@ mod tests {
 
             let settings = |path: &str| {
                 let mut settings = Settings::default();
-                settings.tsconfig_path = Some(path.into());
+                settings.tsconfig_path = Some(biome_resolver::ConfiguredTsConfig {
+                    directory: "/project".into(),
+                    path: path.into(),
+                });
                 settings
             };
 

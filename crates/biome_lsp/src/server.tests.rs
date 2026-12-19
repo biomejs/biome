@@ -6229,6 +6229,7 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
             "biome/update_settings",
             "update_settings",
             biome_service::workspace::UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration: Configuration {
                     tailwind: Some(biome_configuration::TailwindConfiguration {

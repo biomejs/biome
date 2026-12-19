@@ -125,6 +125,7 @@ impl Project {
     fn configure(&self, configuration: Configuration) -> Vec<Diagnostic> {
         self.workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key: self.project_key,
                 workspace_directory: Some(BiomePath::new("/project")),
                 configuration,

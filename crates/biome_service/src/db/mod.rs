@@ -1725,8 +1725,10 @@ impl ResolverDb for WorkspaceDb {
         &self.resolver_paths
     }
 
-    #[cfg(feature = "lang_js")]
-    fn tsconfig_path_for_directory(&self, directory: &Utf8Path) -> Option<Utf8PathBuf> {
+    fn tsconfig_path_for_directory(
+        &self,
+        directory: &Utf8Path,
+    ) -> Option<biome_resolver::ConfiguredTsConfig> {
         let _ = ProjectsGeneration::get(self).value(self);
         let project = self.find_project_for_path(directory)?;
         self.get_settings_based_on_path(project, directory)?

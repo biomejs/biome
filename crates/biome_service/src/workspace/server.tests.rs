@@ -92,6 +92,7 @@ fn tsconfig_change_reresolves_existing_importers() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -212,6 +213,7 @@ fn selecting_a_tsconfig_reresolves_existing_importers() {
     let update_settings = |configuration| {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new("/project")),
                 configuration,
@@ -381,6 +383,7 @@ fn scanned_lsp_workspace_with_configuration(
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new(project_path)),
             configuration,
@@ -785,6 +788,7 @@ import Card from './Card.vue';
     let (workspace, project_key, _) = lsp_workspace(&[(PATH, DISK)]);
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -1350,6 +1354,7 @@ fn added_dependency_directory_reresolves_existing_importers() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -1466,6 +1471,7 @@ fn package_types_change_discovers_unrecorded_target() {
         .project_key;
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -1577,6 +1583,7 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
     ] {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new(path)),
                 configuration: Configuration::default(),
@@ -1785,6 +1792,7 @@ fn assert_settings_query_routes(db_state: fn(Arc<dyn FsWithResolverProxy>) -> Db
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -1888,6 +1896,7 @@ fn json_language_hint_preserves_path_specific_sources() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -1995,6 +2004,7 @@ fn settings_query_preserves_sequential_analyzer_rule_options() {
     .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/project")),
@@ -2067,6 +2077,7 @@ fn settings_query_uses_inline_analyzer_override_indices() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: project_configuration,
             workspace_directory: Some(BiomePath::new("/project")),
@@ -2209,6 +2220,7 @@ fn parser_options_change_parses_open_documents_again() {
     let allow_comments = |allow_comments: bool| {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new("/project")),
                 configuration: Configuration {
@@ -2278,6 +2290,7 @@ fn update_configuration(
 ) {
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration,
@@ -2609,6 +2622,7 @@ fn process_file_preserves_embedded_content_after_formatting() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -2680,6 +2694,7 @@ fn process_file_reports_syntax_errors_for_formatted_output() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -2745,6 +2760,7 @@ fn process_file_reports_syntax_errors_added_by_formatting() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -2815,6 +2831,7 @@ fn process_html_file_with_syntax_category(
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -2943,6 +2960,7 @@ fn change_file_resumes_module_update_after_cancellation() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -3073,6 +3091,7 @@ fn lsp_workspace_with_project(
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -3537,6 +3556,7 @@ fn vcs_ignore_refresh_keeps_concurrent_settings_updates() {
     let update_settings = |formatter_enabled: bool| {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new("/project")),
                 configuration: Configuration {
@@ -3623,6 +3643,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -3664,6 +3685,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                     update_workspace
                         .as_workspace()
                         .update_settings(UpdateSettingsParams {
+                            tsconfig_path_directory: None,
                             project_key,
                             workspace_directory: Some(BiomePath::new("/project")),
                             configuration: Configuration::default(),
@@ -3747,6 +3769,7 @@ fn incremental_index_retries_pending_write() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
@@ -3772,6 +3795,7 @@ fn incremental_index_retries_pending_write() {
                 update_workspace
                     .as_workspace()
                     .update_settings(UpdateSettingsParams {
+                        tsconfig_path_directory: None,
                         project_key,
                         workspace_directory: Some(BiomePath::new("/project")),
                         configuration: Configuration::default(),
@@ -3971,6 +3995,7 @@ fn pnpm_workspace_update_reapplies_catalogs() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -4308,6 +4333,7 @@ function Foo({cond}) {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/project")),
@@ -4428,6 +4454,7 @@ function Foo({cond}) {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/project")),
@@ -4781,6 +4808,7 @@ const Bar = styled(Component)`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -4871,6 +4899,7 @@ const Grault = graphql(A).b()`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -4973,6 +5002,7 @@ fn format_js_with_embedded_css_with_interpolations() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5075,6 +5105,7 @@ fn format_js_with_embedded_css_breaking_interpolations() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5135,6 +5166,7 @@ const Empty = <div style />;"#;
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5210,6 +5242,7 @@ styled.div`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5287,6 +5320,7 @@ fn parses_embedded_css_with_interpolations() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5357,6 +5391,7 @@ const PortfolioIcon = styled.div`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5425,6 +5460,7 @@ fn issue_9994() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5533,6 +5569,7 @@ const Container = styled.div`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5658,6 +5695,7 @@ const Baz = graphql`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5745,6 +5783,7 @@ const highlight = foo`some tagged template` // unknown tagged template
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5812,6 +5851,7 @@ graphql(`
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5869,6 +5909,7 @@ fn issue_9484_propagate_expand_after_embed() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -5936,6 +5977,7 @@ const Table = () => {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {
@@ -6610,6 +6652,7 @@ fn virtual_documents_bypass_filesystem_overrides() {
         setup_workspace_and_open_project(MemoryFileSystem::default(), "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 formatter: Some(FormatterConfiguration {
@@ -6737,6 +6780,7 @@ fn virtual_full_html_documents_parse_embedded_scripts() {
         setup_workspace_and_open_project(MemoryFileSystem::default(), "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 html: Some(HtmlConfiguration {
@@ -7160,6 +7204,7 @@ fn virtual_documents_keep_client_project_contexts() {
     for (project_key, jsx_everywhere) in [(first_project, false), (second_project, true)] {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration: Configuration {
                     javascript: Some(JsConfiguration {
@@ -7257,6 +7302,7 @@ fn assert_virtual_document_rebinds_after_its_project_closes(
     for (project_key, jsx_everywhere) in [(first_project, false), (second_project, true)] {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration: Configuration {
                     javascript: Some(JsConfiguration {
@@ -7905,6 +7951,7 @@ fn go_to_definition_vue_class_to_inline_style() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/")),
@@ -8002,6 +8049,7 @@ foo();
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/")),
@@ -8092,6 +8140,7 @@ fn go_to_definition_vue_class_to_external_css() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/")),
@@ -8322,6 +8371,7 @@ fn fix_file_respects_inline_format_with_errors() {
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 configuration: Configuration {
                     formatter: Some(FormatterConfiguration {
@@ -8473,6 +8523,7 @@ const x = 1;
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration,
             workspace_directory: Some(BiomePath::new("/")),
@@ -8568,6 +8619,7 @@ export const useLet = defineRule({
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new("/project")),
                 configuration: Configuration {
@@ -8729,6 +8781,7 @@ export const reportArguments = defineRule({
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -9259,6 +9312,7 @@ fn css_globals_are_isolated_between_registered_projects() {
             .project_key;
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new(project_path)),
                 configuration: Configuration {

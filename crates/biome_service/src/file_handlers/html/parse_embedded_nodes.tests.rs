@@ -18,6 +18,7 @@ fn prepare_workspace(file: &str, content: &str) -> (LocalWorkspace, ProjectKey) 
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration: Configuration {

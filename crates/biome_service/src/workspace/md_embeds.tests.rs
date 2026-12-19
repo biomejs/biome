@@ -42,6 +42,7 @@ fn open_markdown(content: &str, configuration: Configuration) -> (LocalWorkspace
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: None,
             configuration,

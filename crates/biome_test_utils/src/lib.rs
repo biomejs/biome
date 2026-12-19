@@ -459,6 +459,7 @@ pub fn module_graph_for_html_test_file(
     // Also enable module graph resolution so imports are tracked.
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 html: Some(HtmlConfiguration {
@@ -1340,6 +1341,7 @@ pub fn analyze_with_workspace(
     // Push configuration into the workspace
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: config,
             workspace_directory: Some(BiomePath::new(&project_root)),

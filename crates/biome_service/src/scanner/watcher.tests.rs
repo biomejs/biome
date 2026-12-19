@@ -214,6 +214,7 @@ fn nested_ignore_file_events_refresh_matchers() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -342,6 +343,7 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
     for (project_key, path) in [(first_key, "/repo/a"), (second_key, "/repo/b")] {
         workspace
             .update_settings(UpdateSettingsParams {
+                tsconfig_path_directory: None,
                 project_key,
                 workspace_directory: Some(BiomePath::new(path)),
                 configuration: git_configuration(Some("..")),
@@ -435,6 +437,7 @@ fn root_ignore_file_events_refresh_matcher() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -520,6 +523,7 @@ fn root_ignore_file_events_preserve_coexisting_ignore_files() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {
@@ -602,6 +606,7 @@ fn git_info_exclude_events_refresh_root_matcher() {
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration {

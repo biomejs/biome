@@ -6,8 +6,6 @@ use super::{
 use crate::Watcher;
 #[cfg(feature = "lang_css")]
 use crate::configuration::normalize_css_globals;
-#[cfg(feature = "lang_js")]
-use crate::configuration::normalize_tsconfig_path;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
 use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
 use crate::diagnostics::{
@@ -3939,6 +3937,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     ) -> Result<UpdateSettingsResult, WorkspaceError> {
         let UpdateSettingsParams {
             workspace_directory,
+            tsconfig_path_directory,
             configuration,
             project_key,
             extended_configurations,
@@ -4009,9 +4008,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         #[cfg(feature = "lang_css")]
         normalize_css_globals(&mut configuration, &configuration_base);
 
-        #[cfg(feature = "lang_js")]
-        normalize_tsconfig_path(&mut configuration, &configuration_base);
-
         settings.merge_with_configuration(
             configuration,
             workspace_directory.clone(),
@@ -4020,6 +4016,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 .map(|(path, config)| (path.into(), config))
                 .collect(),
         )?;
+
+        if let Some(selection) = &mut settings.tsconfig_path {
+            selection.directory = tsconfig_path_directory
+                .map(|path| path.to_path_buf())
+                .unwrap_or(configuration_base);
+        }
 
         if let Some(stylesheet) = settings.tailwind.stylesheet() {
             // Scans index the files inside the project folder only.
@@ -5727,6 +5729,10 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
             let nested_directory_path = loaded_nested_configuration
                 .directory_path()
                 .map(Utf8Path::to_path_buf);
+            let mut tsconfig_path_directory = loaded_nested_configuration
+                .source
+                .tsconfig_path_directory()
+                .map(|path| self.fs.biome_path(path));
             let nested_configuration = loaded_nested_configuration.resolved_configuration();
             let extended_configurations = loaded_nested_configuration.extended_configurations();
             let diagnostics = loaded_nested_configuration.diagnostics;
@@ -5755,6 +5761,12 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                 let root_settings = self
                     .project_get_root_settings(project_key)
                     .ok_or_else(WorkspaceError::no_project)?;
+                if tsconfig_path_directory.is_none() {
+                    tsconfig_path_directory = root_settings
+                        .tsconfig_path
+                        .as_ref()
+                        .map(|selection| self.fs.biome_path(&selection.directory));
+                }
                 let mut root_configuration = root_settings
                     .source()
                     .ok_or_else(WorkspaceError::no_project)?;
@@ -5771,6 +5783,7 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
             let scan_kind = ProjectScanComputer::new(&nested_configuration).compute();
             let params = UpdateSettingsParams {
                 project_key,
+                tsconfig_path_directory,
                 workspace_directory: nested_directory_path
                     .as_ref()
                     .map(|path| self.fs.biome_path(path)),

@@ -112,7 +112,7 @@ pub struct JsResolverConfiguration {
     ///
     /// TypeScript configuration inheritance via `extends` is currently unsupported.
     /// Declare the required path mappings, `baseUrl`, and `typeRoots` in the selected file.
-    #[cfg_attr(feature = "cli", bpaf(hide))]
+    #[cfg_attr(feature = "cli", bpaf(pure(Default::default()), hide))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tsconfig_path: Option<String>,
 }
@@ -216,4 +216,17 @@ impl JsLinterConfiguration {
     pub fn is_enabled(&self) -> bool {
         self.enabled.unwrap_or_default().into()
     }
+}
+
+#[cfg(all(test, feature = "cli"))]
+#[test]
+fn tsconfig_path_is_configuration_only() {
+    use bpaf::Parser;
+
+    assert!(
+        js_resolver_configuration()
+            .to_options()
+            .run_inner(&["--tsconfig-path=tsconfig.app.json"][..])
+            .is_err()
+    );
 }

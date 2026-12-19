@@ -74,18 +74,6 @@ pub(crate) fn display_path(path: &Utf8Path) -> Cow<'_, str> {
     }
 }
 
-#[cfg(feature = "lang_js")]
-pub(crate) fn normalize_tsconfig_path(configuration: &mut Configuration, base: &Utf8Path) {
-    if let Some(path) = configuration
-        .javascript
-        .as_mut()
-        .and_then(|javascript| javascript.resolver.as_mut())
-        .and_then(|resolver| resolver.tsconfig_path.as_mut())
-    {
-        *path = normalize_path(&base.join(path.as_str())).into_string();
-    }
-}
-
 #[cfg(feature = "lang_css")]
 pub(crate) fn normalize_css_globals(configuration: &mut Configuration, base: &Utf8Path) {
     let resolve_globals = |globals: &mut FxHashSet<Box<str>>| {
@@ -178,13 +166,6 @@ impl LoadedConfiguration {
                         &configuration_file_path,
                         &external_resolution_base_path,
                     )?;
-                #[cfg(feature = "lang_js")]
-                normalize_tsconfig_path(
-                    partial_configuration,
-                    configuration_file_path
-                        .parent()
-                        .unwrap_or(external_resolution_base_path.as_path()),
-                );
                 // Normalize plugin paths relative to the configuration file directory so
                 // merged configurations (e.g. nested configs extending from root) can
                 // still load plugins defined in other configuration files.
@@ -1317,8 +1298,6 @@ impl<'a> ConfigurationExtendsLoader<'a> {
             Self::normalize_plugins(self.fs, configuration, &resolved.file_path, directory)?;
             #[cfg(feature = "lang_css")]
             normalize_css_globals(configuration, directory);
-            #[cfg(feature = "lang_js")]
-            normalize_tsconfig_path(configuration, directory);
         }
         let diagnostics = diagnostics
             .into_iter()
@@ -2799,6 +2778,45 @@ mod test {
                 .count(),
             1
         );
+    }
+
+    #[cfg(feature = "lang_js")]
+    #[test]
+    fn retains_tsconfig_path_and_declaring_directory() {
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            "/project/presets/base.json".into(),
+            r#"{"javascript":{"resolver":{"tsconfigPath":"tsconfig.app.json"}}}"#,
+        );
+        fs.insert(
+            "/project/other/base.json".into(),
+            r#"{"javascript":{"resolver":{"tsconfigPath":"tsconfig.app.json"}}}"#,
+        );
+
+        for (root, expected_directory) in [
+            (
+                r#"{"extends":["./presets/base.json","./other/base.json"]}"#,
+                "/project/other",
+            ),
+            (
+                r#"{"extends":["./presets/base.json"],"javascript":{"resolver":{"tsconfigPath":"tsconfig.app.json"}}}"#,
+                "/project",
+            ),
+        ] {
+            fs.insert("/project/biome.json".into(), root);
+            let loaded =
+                load_configuration(&fs, ConfigurationPathHint::FromWorkspace("/project".into()))
+                    .unwrap();
+            assert!(!loaded.has_errors());
+            assert_eq!(
+                loaded.resolved_configuration().tsconfig_path(),
+                Some("tsconfig.app.json")
+            );
+            assert_eq!(
+                loaded.source.tsconfig_path_directory(),
+                Some(camino::Utf8Path::new(expected_directory)),
+            );
+        }
     }
 
     #[test]

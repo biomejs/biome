@@ -70,6 +70,7 @@ fn local_server_retries_reads_interrupted_by_module_updates() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration::default(),
             workspace_directory: Some(BiomePath::new("/project")),
@@ -634,6 +635,7 @@ fn too_large_files_are_tracked_but_not_parsed() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 files: Some(FilesConfiguration {
@@ -697,6 +699,7 @@ fn plugins_are_loaded_and_used_during_analysis() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -775,6 +778,7 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
         .unwrap();
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -789,6 +793,7 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
         .unwrap();
 
     let result = workspace.update_settings(UpdateSettingsParams {
+        tsconfig_path_directory: None,
         project_key,
         configuration: Configuration {
             plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -863,6 +868,7 @@ language css;
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -934,6 +940,7 @@ fn plugins_may_use_invalid_span() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -1039,6 +1046,7 @@ const hasOwn = Object.hasOwn({ foo: 'bar' }, 'foo');"#,
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
@@ -1163,6 +1171,7 @@ fn correctly_scope_plugin_with_includes() {
 
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::PathWithOptions(

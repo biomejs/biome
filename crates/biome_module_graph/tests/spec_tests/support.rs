@@ -153,6 +153,7 @@ pub fn build_module_db_via_workspace(files: &[(&str, &str)]) -> WorkspaceDb {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/src");
     workspace
         .update_settings(UpdateSettingsParams {
+            tsconfig_path_directory: None,
             project_key,
             configuration: Configuration {
                 html: Some(HtmlConfiguration {
