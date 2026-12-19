@@ -93,7 +93,7 @@ a<b>();
 ```diff
 --- Prettier
 +++ Biome
-@@ -61,18 +61,18 @@
+@@ -61,11 +61,11 @@
  (a!?.())()();
  
  // Not `.callee`
@@ -107,10 +107,7 @@ a<b>();
  (a?.b!()).c?.();
  (a?.b())!.c?.();
  
- // `TSInstantiationExpression`
- a<b>();
--(a<b>)();
-+a<b>();
+@@ -75,4 +75,4 @@
  a?.b<c>;
  a?.b<c>;
  a?.b!<c>;
@@ -194,7 +191,7 @@ a?.b()!?.();
 
 // `TSInstantiationExpression`
 a<b>();
-a<b>();
+(a<b>)();
 a?.b<c>;
 a?.b<c>;
 a?.b!<c>;

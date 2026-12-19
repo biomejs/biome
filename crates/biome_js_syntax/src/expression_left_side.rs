@@ -45,6 +45,7 @@ impl AnyJsExpressionLeftSide {
                     AnyJsExpression::TsAsExpression(expr) => expr.expression().ok(),
                     AnyJsExpression::TsSatisfiesExpression(expr) => expr.expression().ok(),
                     AnyJsExpression::TsNonNullAssertionExpression(expr) => expr.expression().ok(),
+                    AnyJsExpression::TsInstantiationExpression(expr) => expr.expression().ok(),
                     AnyJsExpression::JsAssignmentExpression(expr) => {
                         return expr.left().ok().map(Self::from);
                     }

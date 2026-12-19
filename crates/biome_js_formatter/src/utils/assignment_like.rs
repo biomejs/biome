@@ -438,8 +438,8 @@ impl AnyJsAssignmentLike {
                         [type_parameters
                             .format()
                             .with_options(FormatTsTypeParametersOptions {
-                                group_id: None,
-                                is_type_or_interface_decl: true
+                                is_type_or_interface_decl: true,
+                                indent_trailing_comments: false,
                             }),]
                     )?;
                 }
