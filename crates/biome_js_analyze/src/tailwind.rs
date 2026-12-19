@@ -5,9 +5,11 @@ use biome_js_factory::make::{
     js_string_literal_single_quotes, js_template_chunk, js_template_chunk_element, jsx_string,
 };
 use biome_js_syntax::{
-    JsBinaryExpression, JsConditionalExpression, JsLanguage, JsLogicalExpression,
-    JsParenthesizedExpression, JsSyntaxKind, JsTemplateElement, JsTemplateElementList,
+    JsAssignmentExpression, JsAssignmentOperator, JsAwaitExpression, JsBinaryExpression,
+    JsConditionalExpression, JsLanguage, JsLogicalExpression, JsParenthesizedExpression,
+    JsSequenceExpression, JsSyntaxKind, JsTemplateElement, JsTemplateElementList,
     JsTemplateExpression, TsAsExpression, TsNonNullAssertionExpression, TsSatisfiesExpression,
+    TsTypeAssertionExpression,
 };
 use biome_rowan::{AstNode, BatchMutation, SyntaxKindSet, TextRange, TextSize};
 
@@ -73,7 +75,7 @@ pub(crate) fn apply_fixed_class_string(
 }
 
 /// Returns whether the start and the end of `node` touch other text of the
-/// same class string: another operand of a `+` expression, or the chunks around
+/// same class string through `+`, `+=`, or the chunks around
 /// a template substitution. Both do for `"b"` in `a + "b" + c`.
 pub(crate) fn concatenated_edges(node: &AnyTailwindClassString) -> (bool, bool) {
     let mut leading = false;
@@ -86,6 +88,8 @@ pub(crate) fn concatenated_edges(node: &AnyTailwindClassString) -> (bool, bool) 
             } else {
                 leading = true;
             }
+        } else if let Some(assignment) = JsAssignmentExpression::cast_ref(&ancestor) {
+            leading |= assignment.operator().ok() == Some(JsAssignmentOperator::AddAssign);
         } else if JsTemplateElement::can_cast(ancestor.kind()) {
             return (true, true);
         } else if !CONCATENATION_WRAPPER_KINDS.matches(ancestor.kind()) {
@@ -99,13 +103,16 @@ pub(crate) fn concatenated_edges(node: &AnyTailwindClassString) -> (bool, bool) 
 /// The nodes a class string can sit in while still being an operand of an outer
 /// `+` expression.
 const CONCATENATION_WRAPPER_KINDS: SyntaxKindSet<JsLanguage> = JsParenthesizedExpression::KIND_SET
+    .union(JsAwaitExpression::KIND_SET)
     .union(JsConditionalExpression::KIND_SET)
     .union(JsLogicalExpression::KIND_SET)
+    .union(JsSequenceExpression::KIND_SET)
     .union(JsTemplateExpression::KIND_SET)
     .union(JsTemplateElementList::KIND_SET)
     .union(TsAsExpression::KIND_SET)
     .union(TsSatisfiesExpression::KIND_SET)
-    .union(TsNonNullAssertionExpression::KIND_SET);
+    .union(TsNonNullAssertionExpression::KIND_SET)
+    .union(TsTypeAssertionExpression::KIND_SET);
 
 fn inner_text_start(node: &AnyTailwindClassString) -> Option<TextSize> {
     match node {

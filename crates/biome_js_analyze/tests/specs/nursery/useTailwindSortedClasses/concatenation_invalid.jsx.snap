@@ -1,0 +1,132 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: concatenation_invalid.jsx
+---
+# Input
+```jsx
+// should generate diagnostics
+<>
+  <button className={" px-2 p-4 " + myVar} />
+  <button className={myVar + " px-2 p-4"} />
+  <button className={before + " px-2 p-4 " + after} />
+  <button className={before + `  px-2 p-4
+${after}`} />
+</>
+
+```
+
+# Diagnostics
+```
+concatenation_invalid.jsx:3:22 lint/nursery/useTailwindSortedClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i These CSS classes should be sorted.
+  
+    1 │ // should generate diagnostics
+    2 │ <>
+  > 3 │   <button className={" px-2 p-4 " + myVar} />
+      │                      ^^^^^^^^^^^^
+    4 │   <button className={myVar + " px-2 p-4"} />
+    5 │   <button className={before + " px-2 p-4 " + after} />
+  
+  i A consistent class order makes class lists easier to read and keeps changes to them small.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Sort the classes.
+  
+    1 1 │   // should generate diagnostics
+    2 2 │   <>
+    3   │ - ··<button·className={"·px-2·p-4·"·+·myVar}·/>
+      3 │ + ··<button·className={"p-4·px-2·"·+·myVar}·/>
+    4 4 │     <button className={myVar + " px-2 p-4"} />
+    5 5 │     <button className={before + " px-2 p-4 " + after} />
+  
+
+```
+
+```
+concatenation_invalid.jsx:4:30 lint/nursery/useTailwindSortedClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i These CSS classes should be sorted.
+  
+    2 │ <>
+    3 │   <button className={" px-2 p-4 " + myVar} />
+  > 4 │   <button className={myVar + " px-2 p-4"} />
+      │                              ^^^^^^^^^^^
+    5 │   <button className={before + " px-2 p-4 " + after} />
+    6 │   <button className={before + `  px-2 p-4
+  
+  i A consistent class order makes class lists easier to read and keeps changes to them small.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Sort the classes.
+  
+    2 2 │   <>
+    3 3 │     <button className={" px-2 p-4 " + myVar} />
+    4   │ - ··<button·className={myVar·+·"·px-2·p-4"}·/>
+      4 │ + ··<button·className={myVar·+·"·p-4·px-2"}·/>
+    5 5 │     <button className={before + " px-2 p-4 " + after} />
+    6 6 │     <button className={before + `  px-2 p-4
+  
+
+```
+
+```
+concatenation_invalid.jsx:5:31 lint/nursery/useTailwindSortedClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i These CSS classes should be sorted.
+  
+    3 │   <button className={" px-2 p-4 " + myVar} />
+    4 │   <button className={myVar + " px-2 p-4"} />
+  > 5 │   <button className={before + " px-2 p-4 " + after} />
+      │                               ^^^^^^^^^^^^
+    6 │   <button className={before + `  px-2 p-4
+    7 │ ${after}`} />
+  
+  i A consistent class order makes class lists easier to read and keeps changes to them small.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Sort the classes.
+  
+    3 3 │     <button className={" px-2 p-4 " + myVar} />
+    4 4 │     <button className={myVar + " px-2 p-4"} />
+    5   │ - ··<button·className={before·+·"·px-2·p-4·"·+·after}·/>
+      5 │ + ··<button·className={before·+·"·p-4·px-2·"·+·after}·/>
+    6 6 │     <button className={before + `  px-2 p-4
+    7 7 │   ${after}`} />
+  
+
+```
+
+```
+concatenation_invalid.jsx:6:32 lint/nursery/useTailwindSortedClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  i These CSS classes should be sorted.
+  
+    4 │   <button className={myVar + " px-2 p-4"} />
+    5 │   <button className={before + " px-2 p-4 " + after} />
+  > 6 │   <button className={before + `  px-2 p-4
+      │                                ^^^^^^^^^^
+  > 7 │ ${after}`} />
+      │ 
+    8 │ </>
+    9 │ 
+  
+  i A consistent class order makes class lists easier to read and keeps changes to them small.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Sort the classes.
+  
+    4 4 │     <button className={myVar + " px-2 p-4"} />
+    5 5 │     <button className={before + " px-2 p-4 " + after} />
+    6   │ - ··<button·className={before·+·`··px-2·p-4
+    7   │ - ${after}`}·/>
+      6 │ + ··<button·className={before·+·`·p-4·px-2·${after}`}·/>
+    8 7 │   </>
+    9 8 │   
+  
+
+```
