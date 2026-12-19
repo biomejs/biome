@@ -1,0 +1,118 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: nameCollisionSloppy.cjs
+---
+# Input
+```cjs
+/* should generate diagnostics */
+
+// The fix is withheld: in sloppy mode, the function is also hoisted out of the `else` block,
+// and moving it out of the block changes how it is hoisted.
+function hoistedFunction(a) {
+    if (a) {
+        return 0;
+    } else {
+        function g() {}
+        return g;
+    }
+}
+
+// The fix is withheld: the moved function would redeclare a name of the enclosing scope.
+function redeclaresWithFunction(a) {
+    const g = 1;
+    if (a) {
+        return g;
+    } else {
+        function g() {}
+        return g;
+    }
+}
+
+// The fix is applied: no other code in the function uses `unique`.
+function noCollision(a) {
+    if (a) {
+        return 0;
+    } else {
+        let unique = 2;
+        return unique;
+    }
+}
+
+```
+
+# Diagnostics
+```
+nameCollisionSloppy.cjs:8:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+     6 │     if (a) {
+     7 │         return 0;
+   > 8 │     } else {
+       │       ^^^^^^
+   > 9 │         function g() {}
+  > 10 │         return g;
+  > 11 │     }
+       │     ^
+    12 │ }
+    13 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollisionSloppy.cjs:19:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    17 │     if (a) {
+    18 │         return g;
+  > 19 │     } else {
+       │       ^^^^^^
+  > 20 │         function g() {}
+  > 21 │         return g;
+  > 22 │     }
+       │     ^
+    23 │ }
+    24 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollisionSloppy.cjs:29:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    27 │     if (a) {
+    28 │         return 0;
+  > 29 │     } else {
+       │       ^^^^^^
+  > 30 │         let unique = 2;
+  > 31 │         return unique;
+  > 32 │     }
+       │     ^
+    33 │ }
+    34 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    27 27 │       if (a) {
+    28 28 │           return 0;
+    29    │ - ····}·else·{
+       29 │ + ····}
+    30 30 │           let unique = 2;
+    31 31 │           return unique;
+    32    │ - ····}
+    33 32 │   }
+    34 33 │   
+  
+
+```
