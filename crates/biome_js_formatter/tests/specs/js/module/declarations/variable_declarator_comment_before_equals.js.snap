@@ -1,0 +1,38 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/declarations/variable_declarator_comment_before_equals.js
+---
+
+# Input
+
+```js
+let a /* comment */
+ = 1;
+let b /*
+comment */
+ = 1;
+let c /* first */ /* second */
+ = 1;
+let d // line
+/* block */ = 1;
+let e /* comment */ = 1;
+for (let f /* comment */
+ = 0;;) {}
+
+```
+
+
+# Formatted
+
+```js
+let a = /* comment */ 1;
+let b =
+	/*
+comment */
+	1;
+let c = /* first */ /* second */ 1;
+let d = /* block */ 1; // line
+let e /* comment */ = 1;
+for (let f = /* comment */ 0; ;) {}
+
+```

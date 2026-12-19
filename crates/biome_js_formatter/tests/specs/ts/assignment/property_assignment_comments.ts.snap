@@ -40,6 +40,12 @@ class Test {
 		{ object: 3}
 }
 
+class B {
+	a
+	= // c
+		{b: 1}
+}
+
 ```
 
 
@@ -67,10 +73,17 @@ class Test {
 
 	prop8 /* comment */ = 8;
 
-	prop9: string = 3; // 1 // 2
+	prop9: string = 3; // 1
+	// 2
 
-	prop10: any = // 1 // 2
+	prop10: any = // 1
+		// 2
 		{ object: 3 };
+}
+
+class B {
+	a = // c
+		{ b: 1 };
 }
 
 ```

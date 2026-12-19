@@ -1,3 +1,4 @@
+use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::{FormatOptionalSemicolon, FormatStatementSemicolon};
 
@@ -39,7 +40,7 @@ impl Format<JsFormatContext> for AnyJsStatementWithArgument {
 
         if let Some(semicolon) = self.semicolon_token() {
             if let Some(argument) = argument {
-                write!(f, [space(), FormatReturnOrThrowArgument(&argument)])?;
+                write!(f, [space(), FormatReturnLikeArgument::new(&argument)])?;
             }
 
             let comments = f.context().comments();
@@ -66,7 +67,7 @@ impl Format<JsFormatContext> for AnyJsStatementWithArgument {
             Ok(())
         } else {
             if let Some(argument) = &argument {
-                write!(f, [space(), FormatReturnOrThrowArgument(argument)])?;
+                write!(f, [space(), FormatReturnLikeArgument::new(argument)])?;
             }
 
             write!(f, [FormatStatementSemicolon::new(None)])
@@ -97,29 +98,56 @@ impl AnyJsStatementWithArgument {
     }
 }
 
-pub(super) struct FormatReturnOrThrowArgument<'a>(&'a AnyJsExpression);
+/// Formats the argument of `return`, `throw`, or `yield`, wrapping it in parentheses
+/// when it has leading comments or when a sequence or binary argument breaks.
+pub(crate) struct FormatReturnLikeArgument<'a> {
+    argument: &'a AnyJsExpression,
+}
 
-impl Format<JsFormatContext> for FormatReturnOrThrowArgument<'_> {
+impl<'a> FormatReturnLikeArgument<'a> {
+    pub(crate) fn new(argument: &'a AnyJsExpression) -> Self {
+        Self { argument }
+    }
+}
+
+impl Format<JsFormatContext> for FormatReturnLikeArgument<'_> {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        let argument = self.0;
+        let argument = self.argument;
         let is_suppressed = f.comments().is_suppressed(argument.syntax());
 
         if has_argument_leading_comments(argument, f.context().comments())
             && !matches!(argument, AnyJsExpression::JsxTagExpression(_))
             && !is_suppressed
         {
+            match argument {
+                // These parentheses replace the assignment's own.
+                AnyJsExpression::JsAssignmentExpression(assignment) => write!(
+                    f,
+                    [
+                        token("("),
+                        block_indent(&assignment.format().with_options(false)),
+                        token(")")
+                    ]
+                ),
+                _ => write!(
+                    f,
+                    [token("("), block_indent(&argument.format()), token(")")]
+                ),
+            }
+        } else if let AnyJsExpression::JsSequenceExpression(sequence) = argument
+            && !is_suppressed
+        {
             write!(
                 f,
-                [token("("), &block_indent(&argument.format()), token(")")]
-            )
-        } else if JsSequenceExpression::can_cast(argument.syntax().kind()) && !is_suppressed {
-            write!(
-                f,
-                [group(&format_args![
-                    token("("),
-                    soft_block_indent(&argument.format()),
-                    token(")")
-                ])]
+                [
+                    format_leading_comments(sequence.syntax()),
+                    group(&format_args![
+                        token("("),
+                        soft_block_indent(&FormatSequenceWithoutComments { sequence }),
+                        token(")")
+                    ]),
+                    format_trailing_comments(sequence.syntax())
+                ]
             )
         } else if AnyJsBinaryLikeExpression::can_cast(argument.syntax().kind()) && !is_suppressed {
             write!(
@@ -133,6 +161,17 @@ impl Format<JsFormatContext> for FormatReturnOrThrowArgument<'_> {
         } else {
             write!(f, [argument.format()])
         }
+    }
+}
+
+/// Formats a sequence without its comments, which the caller prints outside its parentheses.
+struct FormatSequenceWithoutComments<'a> {
+    sequence: &'a JsSequenceExpression,
+}
+
+impl Format<JsFormatContext> for FormatSequenceWithoutComments<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        FormatJsSequenceExpression::default().fmt_node(self.sequence, f)
     }
 }
 

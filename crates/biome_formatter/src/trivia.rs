@@ -334,6 +334,9 @@ where
 
         let mut total_lines_before = 0;
         let mut previous_comment: Option<&SourceComment<Context::Language>> = None;
+        // Once a comment is in a line suffix, the comments after it must be too, or they would
+        // print before it.
+        let mut is_in_line_suffix = false;
 
         for comment in trailing_comments {
             total_lines_before += comment.lines_before();
@@ -355,7 +358,8 @@ where
             // trailing comment for `2`. We can simulate the above by checking
             // if this a comment on its own line; normal trailing comments are
             // always at the end of another expression.
-            if total_lines_before > 0 {
+            if total_lines_before > 0 || is_in_line_suffix {
+                is_in_line_suffix = true;
                 write!(
                     f,
                     [
@@ -392,6 +396,7 @@ where
                 let content =
                     format_with(|f| write!(f, [maybe_space(!should_nestle), format_comment]));
                 if comment.kind().is_line() {
+                    is_in_line_suffix = true;
                     write!(f, [line_suffix(&content), expand_parent()])?;
                 } else {
                     write!(f, [content])?;

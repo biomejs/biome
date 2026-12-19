@@ -358,6 +358,20 @@ impl NeedsParentheses for JsIdentifierExpression {
         let Ok(name) = self.name().and_then(|x| x.value_token()) else {
             return false;
         };
+        // `(await)(a);` in a script, where `await` is an identifier. `new await(a)` starts with `new`.
+        if name.text_trimmed() == "await"
+            && is_first_in_statement(
+                self.syntax(),
+                FirstInStatementMode::ExpressionOrExportDefault,
+            )
+            && !self
+                .syntax()
+                .ancestors()
+                .take_while(|node| node.kind() != JsSyntaxKind::JS_EXPRESSION_STATEMENT)
+                .any(|node| node.kind() == JsSyntaxKind::JS_NEW_EXPRESSION)
+        {
+            return true;
+        }
         // In non-strict mode (sloppy mode), `let` may be a variable name.
         // To disambiguate `let` from a let-declaration,
         // we have to enclose `let` between parentheses in some dge cases.
@@ -583,10 +597,11 @@ impl NeedsParentheses for JsSequenceExpression {
             return false;
         };
         match parent.kind() {
-            // The return and throw argument formatters add the parentheses themselves,
-            // wrapping the sequence in an indented block.
+            // The return, throw, and yield argument formatters add the parentheses
+            // themselves, wrapping the sequence in an indented block.
             JsSyntaxKind::JS_RETURN_STATEMENT
             | JsSyntaxKind::JS_THROW_STATEMENT
+            | JsSyntaxKind::JS_YIELD_ARGUMENT
             // There's a precedence for writing `x++, y++`
             | JsSyntaxKind::JS_FOR_STATEMENT
             // Handled as part of the arrow function formatting
@@ -1067,7 +1082,7 @@ pub(crate) enum FirstInStatementMode {
 ///
 /// Traverses upwards the tree for as long as the `node` is the left most expression until the node isn't
 /// the left most node or reached a statement.
-fn is_first_in_statement(node: &JsSyntaxNode, mode: FirstInStatementMode) -> bool {
+pub(crate) fn is_first_in_statement(node: &JsSyntaxNode, mode: FirstInStatementMode) -> bool {
     let mut current = Cow::Borrowed(node);
     let mut is_not_first_iteration = false;
     while let Some(parent) = current.parent() {
@@ -1080,9 +1095,11 @@ fn is_first_in_statement(node: &JsSyntaxNode, mode: FirstInStatementMode) -> boo
             | JsSyntaxKind::JS_TEMPLATE_EXPRESSION
             | JsSyntaxKind::JS_CALL_EXPRESSION
             | JsSyntaxKind::JS_NEW_EXPRESSION
+            | JsSyntaxKind::JS_POST_UPDATE_EXPRESSION
             | JsSyntaxKind::TS_AS_EXPRESSION
             | JsSyntaxKind::TS_SATISFIES_EXPRESSION
-            | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION => parent,
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_ASSIGNMENT => parent,
             JsSyntaxKind::JS_SEQUENCE_EXPRESSION => {
                 let expr = JsSequenceExpression::unwrap_cast(parent);
                 let is_left = expr

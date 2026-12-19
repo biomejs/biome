@@ -1,0 +1,47 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/comments/binary_operator_comments.js
+---
+
+# Input
+
+```js
+a = (
+  b // 1
+  + // 2
+  c // 3
+  + /* 4 */
+  d
+);
+call(
+  b // 1
+  + // 2
+  c
+);
+x = b // 1
+  + // 2
+  /* 3 */ c;
+
+```
+
+
+# Formatted
+
+```js
+a =
+	b + // 1
+	// 2
+	c + // 3
+	/* 4 */
+	d;
+call(
+	b + // 1
+		// 2
+		c,
+);
+x =
+	b + // 1
+	// 2
+	/* 3 */ c;
+
+```

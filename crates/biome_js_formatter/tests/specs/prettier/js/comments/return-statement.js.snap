@@ -204,15 +204,6 @@ function singleLineBlockNextLine() {
  }
  
  function excessiveEverything() {
-@@ -112,7 +112,7 @@
-   );
-   return (
-     // Reason for a
--    a = 1
-+    (a = 1)
-   );
- }
- 
 ```
 
 # Output
@@ -332,7 +323,7 @@ function sequenceExpressionInside() {
   );
   return (
     // Reason for a
-    (a = 1)
+    a = 1
   );
 }
 
