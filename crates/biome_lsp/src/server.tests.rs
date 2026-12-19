@@ -9033,3 +9033,99 @@ async fn connections_keep_their_own_content() -> Result<()> {
 
     Ok(())
 }
+
+#[tokio::test]
+#[expect(deprecated)]
+async fn watched_files_in_force_ignored_folders_do_not_rescan() -> Result<()> {
+    use futures::{SinkExt, StreamExt};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("biome.json")),
+        r#"{
+            "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+            "files": { "includes": ["**", "!**/excluded", "!!**/ignored"] }
+        }"#,
+    );
+    fs.insert(to_utf8_file_path_buf(uri!(".git/info/exclude")), "");
+    fs.insert(
+        to_utf8_file_path_buf(uri!("src/main.js")),
+        "export const a = 1;",
+    );
+
+    let factory = ServerFactory::new_with_fs(Arc::new(fs));
+    let (service, client) = factory.create().into_inner();
+    let (mut stream, mut sink) = client.split();
+    let scans = Arc::new(AtomicUsize::new(0));
+    let scan_counter = scans.clone();
+    let reader = tokio::spawn(async move {
+        while let Some(request) = stream.next().await {
+            let Some(id) = request.id() else {
+                continue;
+            };
+            let result = match request.method() {
+                "workspace/configuration" => serde_json::json!([WorkspaceSettings::default()]),
+                "window/workDoneProgress/create" => {
+                    scan_counter.fetch_add(1, Ordering::SeqCst);
+                    serde_json::Value::Null
+                }
+                _ => serde_json::Value::Null,
+            };
+            sink.send(tower_lsp_server::jsonrpc::Response::from_ok(
+                id.clone(),
+                result,
+            ))
+            .await?;
+        }
+        anyhow::Ok(())
+    });
+
+    let mut server = Server::new(service);
+    server
+        .request::<_, InitializeResult>(
+            "initialize",
+            "_init",
+            InitializeParams {
+                root_uri: Some(uri!("")),
+                capabilities: ClientCapabilities {
+                    window: Some(lsp::WindowClientCapabilities {
+                        work_done_progress: Some(true),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .await?;
+    server.initialized().await?;
+    assert_eq!(scans.load(Ordering::SeqCst), 1);
+
+    let mut expected_scans = 1;
+    for (path, rescans) in [
+        ("ignored/worktree/biome.json", false),
+        ("ignored/worktree/.gitignore", false),
+        ("excluded/biome.json", true),
+        (".git/info/exclude", true),
+        ("biome.json", true),
+    ] {
+        server
+            .notify(
+                "workspace/didChangeWatchedFiles",
+                lsp::DidChangeWatchedFilesParams {
+                    changes: vec![lsp::FileEvent {
+                        uri: Uri::from_str(&format!("{}{path}", uri!("").as_str()))?,
+                        typ: lsp::FileChangeType::CHANGED,
+                    }],
+                },
+            )
+            .await?;
+        expected_scans += usize::from(rescans);
+        assert_eq!(scans.load(Ordering::SeqCst), expected_scans, "{path}");
+    }
+
+    server.shutdown().await?;
+    reader.abort();
+    Ok(())
+}

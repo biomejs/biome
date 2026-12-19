@@ -674,6 +674,20 @@ impl Session {
             .collect()
     }
 
+    /// Returns whether a change to the watched file can be skipped, because the file is inside
+    /// a folder that is force-ignored with `!!`.
+    pub(crate) fn is_force_ignored_watched_file(&self, path: &Utf8Path) -> bool {
+        // VCS ignore files are read even from force-ignored folders, e.g. `.git/info/exclude`.
+        if self.is_vcs_watch_path(path) {
+            return false;
+        }
+        self.project_for_path(path).is_some_and(|project_key| {
+            self.workspace
+                .with_db_state(&self.db_state)
+                .is_in_force_ignored_folder(project_key, path)
+        })
+    }
+
     pub(crate) fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {
         let path = self.workspace().fs().biome_path(path);
         self.vcs_watch_paths
