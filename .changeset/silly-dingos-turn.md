@@ -1,0 +1,4 @@
+---
+"@biomejs/biome": patch
+---
+
