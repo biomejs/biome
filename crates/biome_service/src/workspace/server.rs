@@ -31,6 +31,10 @@ use crate::module_graph::resolve_js_module;
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
 use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
+use crate::scanner::ignore::{
+    IgnoreSettings, ProjectGitIgnores, read_project_git_ignores, resolve_git_info_exclude_path,
+    vcs_ignore_ancestor_directories,
+};
 use crate::scanner::{
     IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
     ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
@@ -427,140 +431,6 @@ impl Deref for WorkspaceServerWithDb<'_> {
     }
 }
 
-fn resolve_git_path(base: &Utf8Path, path: &str) -> Utf8PathBuf {
-    let path = Utf8Path::new(path);
-    let resolved_path = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        base.join(path)
-    };
-
-    normalize_path(&resolved_path)
-}
-
-fn resolve_git_info_exclude_path(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Option<Utf8PathBuf> {
-    let git_dir = resolve_git_dir(fs, directory)?;
-    let git_common_dir = resolve_git_common_dir(fs, &git_dir);
-
-    // Git treats `$GIT_DIR/info/exclude` as repository-local ignore rules. In a
-    // linked worktree, Git resolves this path through `commondir`, so the
-    // exclude file is shared from the common Git directory.
-    Some(git_common_dir.join("info/exclude"))
-}
-
-fn read_git_info_exclude_patterns(
-    fs: &dyn FsWithResolverProxy,
-    path: &Utf8Path,
-) -> Option<Vec<String>> {
-    fs.read_file_from_path(path)
-        .map(|content| content.lines().map(String::from).collect())
-        .ok()
-}
-
-fn read_ignore_file_patterns(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Option<Vec<String>> {
-    let mut patterns = Vec::new();
-    let mut found = false;
-    for file_name in VcsClientKind::Git.ignore_files() {
-        if let Ok(content) = fs.read_file_from_path(&directory.join(file_name)) {
-            found = true;
-            patterns.extend(content.lines().map(String::from));
-        }
-    }
-    found.then_some(patterns)
-}
-
-fn vcs_ignore_ancestor_directories(
-    vcs_root: &Utf8Path,
-    project_path: &Utf8Path,
-) -> Vec<Utf8PathBuf> {
-    let mut directories = vec![vcs_root.to_path_buf()];
-    let Ok(relative_path) = project_path.strip_prefix(vcs_root) else {
-        return directories;
-    };
-
-    let mut directory = vcs_root.to_path_buf();
-    for component in relative_path.components() {
-        directory.push(component.as_str());
-        directories.push(directory.clone());
-    }
-    directories
-}
-
-fn read_root_git_ignore_patterns(
-    fs: &dyn FsWithResolverProxy,
-    directory: &Utf8Path,
-) -> Vec<String> {
-    let mut patterns = resolve_git_info_exclude_path(fs, directory)
-        .as_deref()
-        .and_then(|path| read_git_info_exclude_patterns(fs, path))
-        .unwrap_or_default();
-    patterns.extend(read_ignore_file_patterns(fs, directory).unwrap_or_default());
-    patterns
-}
-
-/// The ignore rules of a project, read from its VCS root and from the directories between the VCS
-/// root and the project folder.
-struct ProjectGitIgnores {
-    /// The matchers of every ignore file that was read.
-    matches: VcsIgnoredPatterns,
-    /// The patterns of the ignore files between the VCS root and the project folder, keyed by
-    /// their directory.
-    ancestor_patterns: Vec<(Utf8PathBuf, Vec<String>)>,
-    /// Whether the ignore files of the VCS root contain no pattern.
-    root_is_empty: bool,
-}
-
-/// Reads the ignore files of `vcs_root` and of the directories between `vcs_root` and
-/// `project_path`.
-///
-/// The walk stops at the first directory that the patterns read so far ignore, because Git doesn't
-/// read the ignore files of ignored directories.
-fn read_project_git_ignores(
-    fs: &dyn FsWithResolverProxy,
-    vcs_root: &BiomePath,
-    project_path: Option<&Utf8Path>,
-) -> Result<ProjectGitIgnores, WorkspaceError> {
-    let root_patterns = read_root_git_ignore_patterns(fs, vcs_root.as_path());
-    let root_pattern_refs = root_patterns.iter().map(String::as_str).collect::<Vec<_>>();
-    let mut matches = VcsIgnoredPatterns::Git {
-        root: VcsIgnoredPatterns::git_ignore(vcs_root, root_pattern_refs.as_slice())?,
-        nested: vec![],
-    };
-
-    let mut ancestor_patterns = Vec::new();
-    if let Some(project_path) = project_path {
-        for ignore_directory in vcs_ignore_ancestor_directories(vcs_root.as_path(), project_path)
-            .into_iter()
-            .skip(1)
-        {
-            let ignore_directory = fs.biome_path(&ignore_directory);
-            if matches.is_ignored(&ignore_directory, true, IgnoreKind::Ancestors) {
-                break;
-            }
-            if let Some(patterns) = read_ignore_file_patterns(fs, ignore_directory.as_path()) {
-                let pattern_refs = patterns.iter().map(String::as_str).collect::<Vec<_>>();
-                matches.insert_git_match(VcsIgnoredPatterns::git_ignore(
-                    &ignore_directory,
-                    pattern_refs.as_slice(),
-                )?);
-                ancestor_patterns.push((ignore_directory.to_path_buf(), patterns));
-            }
-        }
-    }
-
-    Ok(ProjectGitIgnores {
-        matches,
-        ancestor_patterns,
-        root_is_empty: root_patterns.is_empty(),
-    })
-}
-
 /// Replaces the Git ignore matchers of `settings` with the ignore files of the project.
 ///
 /// Returns whether the ignore files of the VCS root contain no pattern.
@@ -575,40 +445,6 @@ fn load_project_git_ignore_patterns(
         settings.vcs_settings.ignore_matches = Some(ignores.matches);
     }
     Ok(ignores.root_is_empty)
-}
-
-fn resolve_git_dir(fs: &dyn FsWithResolverProxy, directory: &Utf8Path) -> Option<Utf8PathBuf> {
-    let dot_git = directory.join(".git");
-
-    // Linked worktrees and submodules use a `.git` file whose `gitdir:` entry
-    // points at the real Git directory. Regular repositories use `.git` as the
-    // Git directory itself.
-    match fs.read_file_from_path(dot_git.as_ref()) {
-        Ok(content) => content.lines().find_map(|line| {
-            let gitdir = line.strip_prefix("gitdir:")?.trim();
-            Some(resolve_git_path(directory, gitdir))
-        }),
-        Err(_) => fs.path_is_dir(&dot_git).then_some(dot_git),
-    }
-}
-
-fn resolve_git_common_dir(fs: &dyn FsWithResolverProxy, git_dir: &Utf8Path) -> Utf8PathBuf {
-    // A linked worktree's gitdir is worktree-specific, while repository-wide
-    // files such as `info/exclude` live under the common Git directory.
-    // `commondir` stores that path, relative to `git_dir` when not absolute.
-    let Ok(content) = fs.read_file_from_path(git_dir.join("commondir").as_ref()) else {
-        return git_dir.to_path_buf();
-    };
-
-    content
-        .lines()
-        .next()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map_or_else(
-            || git_dir.to_path_buf(),
-            |commondir| resolve_git_path(git_dir, commondir),
-        )
 }
 
 /// The `Workspace` object is long-lived, so we want it to be able to cross
@@ -2244,29 +2080,6 @@ impl WorkspaceServerWithDb<'_> {
 
         // Determine the ignore kind based on the kind of request.
         let ignore_kind = match request_kind {
-            IndexRequestKind::IgnoreFileDiscovery => {
-                let path = self.fs.biome_path(path);
-                let path_kind = if let Some(path_kind) = path_kind {
-                    path_kind
-                } else {
-                    self.fs.symlink_path_kind(path.as_path())?
-                };
-                let is_ignored = match path_kind {
-                    PathKind::Directory { .. } => {
-                        path.is_dependency()
-                            || self.project_is_ignored_by_files_config(
-                                project_key,
-                                path.as_path(),
-                                true,
-                                IgnoreKind::Ancestors,
-                            )
-                            || !scan_kind.targets_folder(path.as_path())
-                    }
-                    PathKind::File { is_symlink } => is_symlink || !path.is_ignore(),
-                };
-                return Ok(is_ignored);
-            }
-
             // A traversal that checked every folder containing `path` already
             // skipped the ignored ones, so checking `path` itself is enough.
             // File systems that don't check folders before their files, such
@@ -3055,17 +2868,17 @@ impl WorkspaceServerWithDb<'_> {
         };
         let project_path = self.project_get_path(project_key);
         let ProjectGitIgnores {
-            matches: VcsIgnoredPatterns::Git { root, .. },
-            ancestor_patterns,
+            matches: VcsIgnoredPatterns::Git { root, nested },
             ..
         } = read_project_git_ignores(self.fs.as_ref(), &vcs_root, project_path.as_deref())?;
         #[cfg(test)]
         self.scanner_test_state.enter_vcs_ignore_publish();
         self.store_git_ignores(
             project_key,
+            vcs_root.clone(),
             Some(root),
             vcs_root.to_path_buf(),
-            ancestor_patterns,
+            nested,
         )
     }
 
@@ -3116,18 +2929,6 @@ impl WorkspaceServerWithDb<'_> {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
         project_db.is_ignored_by_top_level_config(project_key, path, is_dir, ignore_kind)
-    }
-
-    fn project_is_ignored_by_files_config(
-        &self,
-        project_key: ProjectKey,
-        path: &Utf8Path,
-        is_dir: bool,
-        ignore_kind: IgnoreKind,
-    ) -> bool {
-        let db = self.db_state.fork();
-        let project_db: &dyn ProjectDb = db.deref();
-        project_db.is_ignored_by_files_config(project_key, path, is_dir, ignore_kind)
     }
 
     fn project_is_ignored(
@@ -3267,17 +3068,6 @@ impl WorkspaceServerWithDb<'_> {
     }
     fn project_set_root_settings(&self, project_key: ProjectKey, settings: Settings) {
         self.db_state.insert_root_settings(project_key, settings)
-    }
-
-    fn store_git_ignores(
-        &self,
-        project_key: ProjectKey,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        payload: Vec<(Utf8PathBuf, Vec<String>)>,
-    ) -> Result<(), WorkspaceError> {
-        self.db_state
-            .store_git_ignores(project_key, root_git_ignore, scope, payload)
     }
 
     // #endregion
@@ -5525,87 +5315,36 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
         Ok(returned_diagnostics)
     }
 
-    fn update_project_ignore_files(
+    fn get_ignore_settings(
         &self,
         project_key: ProjectKey,
-        scanned_directory: &Utf8Path,
-        paths: &[BiomePath],
-    ) -> Result<(), WorkspaceError> {
-        let settings = self
-            .project_get_root_settings(project_key)
+    ) -> Result<IgnoreSettings, WorkspaceError> {
+        let db = self.db_state.fork();
+        let project = db
+            .get_project(&project_key)
             .ok_or_else(WorkspaceError::no_project)?;
+        Ok(IgnoreSettings {
+            project_path: project.path(&*db).clone(),
+            root: project.root_settings(&*db).clone_arc(),
+            nested: project.nested_settings(&*db).clone(),
+        })
+    }
 
-        let vcs_settings = &settings.vcs_settings;
-
-        if !vcs_settings.is_enabled() || !vcs_settings.should_use_ignore_file() {
-            return Ok(());
-        }
-
-        let Some(mut applicable_matches) = vcs_settings.ignore_matches.clone() else {
-            return Ok(());
-        };
-        let root_ignore_path = applicable_matches.root_path().clone();
-        let root_git_ignore = if vcs_settings.client_kind == Some(VcsClientKind::Git)
-            && root_ignore_path.as_path() == scanned_directory
-        {
-            let patterns =
-                read_root_git_ignore_patterns(self.fs.as_ref(), root_ignore_path.as_path());
-            let patterns = patterns.iter().map(String::as_str).collect::<Vec<_>>();
-            let git_ignore = VcsIgnoredPatterns::git_ignore(&root_ignore_path, &patterns)?;
-            applicable_matches.replace_root_git_match(git_ignore.clone());
-            Some(git_ignore)
-        } else {
-            None
-        };
-
-        let scope = self.fs.biome_path(scanned_directory);
-        applicable_matches.replace_git_matches(&scope, &[]);
-        let mut filtered_paths = paths
-            .iter()
-            .filter_map(|path| {
-                let parent = path.parent()?;
-                (path.is_ignore() && root_ignore_path.as_path() != parent).then_some((path, parent))
-            })
-            .collect::<Vec<_>>();
-        filtered_paths.sort_unstable_by(|(left_path, left_parent), (right_path, right_parent)| {
-            left_parent
-                .components()
-                .count()
-                .cmp(&right_parent.components().count())
-                .then_with(|| left_path.cmp(right_path))
-        });
-
-        let mut payload = vec![];
-        for (path, dir_ignore_file) in filtered_paths {
-            if !vcs_settings.is_ignore_file(path.as_path())
-                || !path.starts_with(root_ignore_path.as_path())
-            {
-                continue;
-            }
-
-            let matcher_root = self.fs.biome_path(dir_ignore_file);
-            if applicable_matches.is_ignored(&matcher_root, true, IgnoreKind::Ancestors) {
-                continue;
-            }
-
-            let content = self.fs.read_file_from_path(path.as_path())?;
-            let patterns = content.lines().map(String::from).collect::<Vec<_>>();
-            let pattern_refs = patterns.iter().map(String::as_str).collect::<Vec<_>>();
-            applicable_matches.insert_git_match(VcsIgnoredPatterns::git_ignore(
-                &matcher_root,
-                &pattern_refs,
-            )?);
-            payload.push((dir_ignore_file.to_path_buf(), patterns));
-        }
-
-        self.store_git_ignores(
+    fn store_git_ignores(
+        &self,
+        project_key: ProjectKey,
+        expected_vcs_root: BiomePath,
+        root_git_ignore: Option<GitIgnoreMatcher>,
+        scope: Utf8PathBuf,
+        nested_git_ignores: Vec<GitIgnoreMatcher>,
+    ) -> Result<(), WorkspaceError> {
+        self.db_state.store_git_ignores(
             project_key,
+            expected_vcs_root,
             root_git_ignore,
-            scanned_directory.to_path_buf(),
-            payload,
-        )?;
-
-        Ok(())
+            scope,
+            nested_git_ignores,
+        )
     }
 
     fn notify(&self, notification: ServiceNotification) {
@@ -5771,14 +5510,28 @@ impl WorkspaceScannerBridge for LocalWorkspace {
             .update_project_config_files(project_key, files)
     }
 
-    fn update_project_ignore_files(
+    fn get_ignore_settings(
         &self,
         project_key: ProjectKey,
-        scanned_directory: &Utf8Path,
-        files: &[BiomePath],
+    ) -> Result<IgnoreSettings, WorkspaceError> {
+        self.as_workspace().get_ignore_settings(project_key)
+    }
+
+    fn store_git_ignores(
+        &self,
+        project_key: ProjectKey,
+        expected_vcs_root: BiomePath,
+        root_git_ignore: Option<GitIgnoreMatcher>,
+        scope: Utf8PathBuf,
+        nested_git_ignores: Vec<GitIgnoreMatcher>,
     ) -> Result<(), WorkspaceError> {
-        self.as_workspace()
-            .update_project_ignore_files(project_key, scanned_directory, files)
+        self.as_workspace().store_git_ignores(
+            project_key,
+            expected_vcs_root,
+            root_git_ignore,
+            scope,
+            nested_git_ignores,
+        )
     }
 
     #[inline]

@@ -177,28 +177,13 @@ pub trait ProjectDb: biome_db::Db {
             return false;
         };
 
-        // Deprecated: Check `experimentalScannerIgnores` too.
-        let root_settings = project_data.root_settings(self);
-        let ignore_entries = &root_settings.as_ref().files.scanner_ignore_entries;
-        let relative_path = path.strip_prefix(project_data.path(self)).unwrap_or(path);
-        if relative_path.components().any(|component| {
-            ignore_entries
-                .iter()
-                .any(|entry| entry == component.as_os_str().as_encoded_bytes())
-        }) {
-            return true;
-        }
-
-        let nested_settings = project_data.nested_settings(self);
-        let root_settings = project_data.root_settings(self);
-
-        let includes = nested_settings
-            .iter()
-            .find(|(project_path, _)| path.starts_with(project_path.as_ref()))
-            .map_or(&root_settings.as_ref().files.includes, |(_, settings)| {
-                &settings.as_ref().files.includes
-            });
-        includes.is_force_ignored(path)
+        is_force_ignored_for_settings(
+            project_data.path(self),
+            project_data.root_settings(self).as_ref(),
+            project_data.nested_settings(self),
+            path,
+            false,
+        )
     }
 
     fn is_ignored_by_top_level_config(
@@ -380,39 +365,14 @@ pub trait ProjectDb: biome_db::Db {
         is_dir: bool,
         ignore_kind: IgnoreKind,
     ) -> bool {
-        let nested_settings = project_data.nested_settings(self);
-        let root_settings = project_data.root_settings(self);
-        let nested = nested_settings
-            .iter()
-            .find(|(project_path, _)| path.starts_with(project_path.as_ref()));
-        let includes = nested.map_or(&root_settings.as_ref().files.includes, |(_, settings)| {
-            &settings.as_ref().files.includes
-        });
-        let mut is_included = if is_dir {
-            includes.is_dir_included(path)
-        } else {
-            includes.is_file_included(path)
-        };
-
-        // The folder of a nested configuration is where its `includes` start to apply. A
-        // traversal checked the folders above it against other settings, so they are checked
-        // again here, even with `IgnoreKind::Path`.
-        let is_nested_configuration_folder =
-            is_dir && nested.is_some_and(|(project_path, _)| path == project_path.as_ref());
-        if ignore_kind == IgnoreKind::Ancestors || is_nested_configuration_folder {
-            for ancestor in path.ancestors().skip(1) {
-                if !is_included
-                    || ancestor == project_data.path(self)
-                    || !ancestor.starts_with(project_data.path(self))
-                {
-                    break;
-                }
-
-                is_included = is_included && includes.is_dir_included(ancestor)
-            }
-        }
-
-        !is_included
+        is_ignored_by_files_config_for_settings(
+            project_data.path(self),
+            project_data.root_settings(self).as_ref(),
+            project_data.nested_settings(self),
+            path,
+            is_dir,
+            ignore_kind,
+        )
     }
 
     /// Checks whether the given `path` belongs to project with the given path
@@ -436,6 +396,75 @@ pub trait ProjectDb: biome_db::Db {
 
         belongs_to_project && !belongs_to_other
     }
+}
+
+/// Checks forced negations and scanner ignore entries without a database read.
+pub(crate) fn is_force_ignored_for_settings(
+    project_path: &Utf8Path,
+    root_settings: &Settings,
+    nested_settings: &BTreeMap<NestedPath, SettingsIdentity>,
+    path: &Utf8Path,
+    ancestors_checked: bool,
+) -> bool {
+    // Deprecated: Check `experimentalScannerIgnores` too.
+    let ignore_entries = &root_settings.files.scanner_ignore_entries;
+    let matches_entry = |name| ignore_entries.iter().any(|entry| entry == name);
+    let is_scanner_ignored = if ancestors_checked {
+        path != project_path
+            && path
+                .file_name()
+                .is_some_and(|name| matches_entry(name.as_bytes()))
+    } else {
+        path.strip_prefix(project_path)
+            .unwrap_or(path)
+            .components()
+            .any(|component| matches_entry(component.as_os_str().as_encoded_bytes()))
+    };
+    if is_scanner_ignored {
+        return true;
+    }
+
+    let includes = nested_settings
+        .iter()
+        .find(|(project_path, _)| path.starts_with(project_path.as_ref()))
+        .map_or(&root_settings.files.includes, |(_, settings)| {
+            &settings.as_ref().files.includes
+        });
+    includes.is_force_ignored(path)
+}
+
+pub(crate) fn is_ignored_by_files_config_for_settings(
+    project_path: &Utf8Path,
+    root_settings: &Settings,
+    nested_settings: &BTreeMap<NestedPath, SettingsIdentity>,
+    path: &Utf8Path,
+    is_dir: bool,
+    ignore_kind: IgnoreKind,
+) -> bool {
+    let nested = nested_settings
+        .iter()
+        .find(|(nested_path, _)| path.starts_with(nested_path.as_ref()));
+    let includes = nested.map_or(&root_settings.files.includes, |(_, settings)| {
+        &settings.as_ref().files.includes
+    });
+    let is_included = if is_dir {
+        includes.is_dir_included(path)
+    } else {
+        includes.is_file_included(path)
+    };
+    if !is_included {
+        return true;
+    }
+
+    // The folders above a nested configuration have been checked against other settings.
+    let is_nested_configuration_folder =
+        is_dir && nested.is_some_and(|(nested_path, _)| path == nested_path.as_ref());
+    (ignore_kind == IgnoreKind::Ancestors || is_nested_configuration_folder)
+        && path
+            .ancestors()
+            .skip(1)
+            .take_while(|ancestor| *ancestor != project_path && ancestor.starts_with(project_path))
+            .any(|ancestor| !includes.is_dir_included(ancestor))
 }
 
 /// A project path ordered by how deeply it is nested.

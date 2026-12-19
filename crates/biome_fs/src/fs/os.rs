@@ -12,7 +12,7 @@ use std::{
 };
 
 use biome_diagnostics::{DiagnosticExt, Error, IoError, Severity, category};
-use camino::{Utf8DirEntry, Utf8Path, Utf8PathBuf};
+use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::Mutex;
 use rayon::{Scope, scope};
 use rustc_hash::FxHashMap;
@@ -25,7 +25,7 @@ use crate::{
     fs::{TraversalContext, TraversalScope},
 };
 
-use super::{BoxedTraversal, File, FileSystemDiagnostic, FsErrorKind, PathKind};
+use super::{BoxedTraversal, DirectoryFiles, File, FileSystemDiagnostic, FsErrorKind, PathKind};
 
 /// Implementation of [FileSystem] that directly calls through to the underlying OS
 pub struct OsFileSystem {
@@ -345,6 +345,13 @@ enum Delivery {
 }
 
 impl Delivery {
+    fn files_before_directories(self, ctx: &dyn TraversalContext) -> &[&str] {
+        match self {
+            Self::Store => ctx.files_before_directories(),
+            Self::Handle => &[],
+        }
+    }
+
     fn deliver<'scope>(
         self,
         scope: &Scope<'scope>,
@@ -407,7 +414,14 @@ impl<'scope> OsTraversalScope<'scope, '_> {
         } else {
             crate::normalize_path(&self.working_directory.join(path))
         };
-        let file_type = match path.symlink_metadata() {
+        // A logical walk follows the input through the OS, but never expands
+        // links below it. Keep the input spelling for its directory-local files.
+        let metadata = if delivery.files_before_directories(ctx).is_empty() {
+            path.symlink_metadata()
+        } else {
+            path.metadata()
+        };
+        let file_type = match metadata {
             Ok(meta) => meta.file_type(),
             Err(err) => {
                 ctx.interner().intern_path(path.clone());
@@ -457,47 +471,55 @@ fn handle_dir<'scope>(
         }
     };
 
+    let names = route.delivery.files_before_directories(ctx);
+    let mut files = DirectoryFiles::default();
+    let mut directories = Vec::new();
     for entry in iter {
-        match entry {
-            Ok(entry) => handle_dir_entry(scope, ctx, state, entry, &route),
+        let entry = match entry {
+            Ok(entry) => entry,
             Err(err) => {
                 ctx.push_diagnostic(
                     IoError::from(err)
                         .with_category(category!("fs/io"))
                         .with_file_path(diagnostic_path.to_string()),
                 );
+                continue;
             }
+        };
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(err) => {
+                let path = diagnostic_path.join(entry.file_name());
+                ctx.push_diagnostic(
+                    IoError::from(err)
+                        .with_category(category!("fs/io"))
+                        .with_file_path(path.to_string()),
+                );
+                continue;
+            }
+        };
+        if names.is_empty() {
+            handle_any_file(
+                scope,
+                ctx,
+                state,
+                entry.path().to_path_buf(),
+                file_type,
+                &route,
+            );
+        } else if file_type.is_file() {
+            files.record(names, entry.path());
+        } else if file_type.is_dir() {
+            directories.push((entry.path().to_path_buf(), file_type));
         }
     }
-}
 
-/// Traverse a single directory entry, scheduling any file to execute the context
-/// handler and sub-directories for subsequent traversal
-fn handle_dir_entry<'scope>(
-    scope: &Scope<'scope>,
-    ctx: &'scope dyn TraversalContext,
-    state: &Arc<WalkState<'scope>>,
-    entry: Utf8DirEntry,
-    route: &Route,
-) {
-    let path = entry.path();
-    let diagnostic_path = route
-        .logical_parent
-        .as_deref()
-        .and_then(|parent| path.file_name().map(|file_name| parent.join(file_name)))
-        .unwrap_or_else(|| path.to_path_buf());
-    let file_type = match entry.file_type() {
-        Ok(file_type) => file_type,
-        Err(err) => {
-            ctx.push_diagnostic(
-                IoError::from(err)
-                    .with_category(category!("fs/io"))
-                    .with_file_path(diagnostic_path.to_string()),
-            );
-            return;
-        }
-    };
-    handle_any_file(scope, ctx, state, path.to_path_buf(), file_type, route);
+    // FileOwners can defer an aliased file until the walk ends. Directory-local
+    // files must instead be delivered at their logical path before descent.
+    files.store(ctx, diagnostic_path, names);
+    for (path, file_type) in directories {
+        handle_any_file(scope, ctx, state, path, file_type, &route);
+    }
 }
 
 fn canonicalize_physical_path(path: &Utf8Path) -> Utf8PathBuf {
@@ -699,8 +721,12 @@ fn handle_any_file<'scope>(
         if ctx.should_store_dirs() {
             ctx.store_path(biome_path);
         }
+        // Logical walks can only reach aliases through explicit inputs, not
+        // through a branching graph of child symlinks.
         if route.physical_ancestors.contains(&physical_path)
-            || (is_alias && !state.directory_aliases.try_enumerate(&physical_path))
+            || (is_alias
+                && route.delivery.files_before_directories(ctx).is_empty()
+                && !state.directory_aliases.try_enumerate(&physical_path))
         {
             return;
         }

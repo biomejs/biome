@@ -51,6 +51,23 @@ pub enum PathRelation<'a> {
     Outside,
 }
 
+impl<'a> PathRelation<'a> {
+    /// Relates two normalized paths without constructing a `BiomePath` for each entry.
+    pub(crate) fn from_paths(root: &Utf8Path, candidate: &'a Utf8Path) -> Self {
+        if root == candidate {
+            Self::Same
+        } else if let Ok(relative) = candidate.strip_prefix(root)
+            // Normalized relative paths keep `..` only as leading components, which escape a
+            // relative root instead of descending into it.
+            && relative.components().next() != Some(Utf8Component::ParentDir)
+        {
+            Self::Descendant(relative)
+        } else {
+            Self::Outside
+        }
+    }
+}
+
 const VIRTUAL_PATH_MARKER: &str = "\0biome-virtual-document\0";
 
 fn is_virtual_path(path: &Utf8Path) -> bool {
@@ -222,17 +239,7 @@ impl BiomePath {
     /// Descendant paths are returned relative to this root. Both paths are already lexically
     /// normalized, so callers can pass the relative path directly to scoped matchers.
     pub fn relation_to<'a>(&'a self, candidate: &'a Self) -> PathRelation<'a> {
-        if self.path == candidate.path {
-            PathRelation::Same
-        } else if let Ok(relative) = candidate.path.strip_prefix(&self.path)
-            // Normalized relative paths keep `..` only as leading components, which escape a
-            // relative root instead of descending into it.
-            && relative.components().next() != Some(Utf8Component::ParentDir)
-        {
-            PathRelation::Descendant(relative)
-        } else {
-            PathRelation::Outside
-        }
+        PathRelation::from_paths(&self.path, &candidate.path)
     }
 
     /// Compares paths by processing role and then by logical path.
