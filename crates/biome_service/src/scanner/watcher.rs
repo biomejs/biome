@@ -315,6 +315,27 @@ impl Watcher {
         })
     }
 
+    /// Processes files that a client saw created, changed or removed, as the
+    /// watcher processes its own events.
+    pub(crate) fn process_changed_paths(
+        workspace: &impl WorkspaceWatcherBridge,
+        paths: Vec<Utf8PathBuf>,
+    ) -> Vec<Diagnostic> {
+        let paths = Self::watched_paths(
+            workspace,
+            paths
+                .into_iter()
+                .map(Utf8PathBuf::into_std_path_buf)
+                .collect(),
+        );
+        let (existing_paths, missing_paths) = paths.into_iter().partition(|path| path.exists());
+        let result = Self::unload_paths(workspace, missing_paths).and_then(|mut diagnostics| {
+            diagnostics.extend(Self::index_paths(workspace, existing_paths)?);
+            Ok(diagnostics)
+        });
+        result.unwrap_or_else(|error| vec![Diagnostic::new(error)])
+    }
+
     fn rename_paths(
         workspace: &impl WorkspaceWatcherBridge,
         paths: Vec<PathBuf>,
@@ -345,6 +366,7 @@ impl Watcher {
             .flat_map(|path| workspace.logical_paths_for_watcher_event(&path))
             .filter_map(|path| {
                 if workspace.is_vcs_watch_path(&path)
+                    || workspace.is_configuration_watch_path(&path)
                     || workspace.fs().biome_path(&path).is_ignore()
                 {
                     return Some(path);
@@ -400,6 +422,16 @@ impl Watcher {
         workspace: &impl WorkspaceWatcherBridge,
         path: &Utf8Path,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        if workspace.is_configuration_watch_path(path) {
+            let mut diagnostics = workspace.reload_configurations_from(path)?;
+            // The file is also indexed when it belongs to a project, like any
+            // other file of the project.
+            if let Some(project_key) = workspace.find_project_for_path(path) {
+                diagnostics
+                    .extend(workspace.index_file(project_key, workspace.fs().biome_path(path))?);
+            }
+            return Ok(diagnostics);
+        }
         if workspace.is_vcs_watch_path(path) {
             return workspace.refresh_vcs_watch_path(path);
         }
@@ -427,6 +459,9 @@ impl Watcher {
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
         let mut diagnostics = vec![];
         for path in paths {
+            if workspace.is_configuration_watch_path(&path) {
+                diagnostics.extend(workspace.reload_configurations_from(&path)?);
+            }
             if workspace.is_vcs_watch_path(&path) {
                 diagnostics.extend(workspace.refresh_vcs_watch_path(&path)?);
                 continue;
@@ -456,6 +491,9 @@ impl Watcher {
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
         let mut diagnostics = vec![];
         for path in &paths {
+            if workspace.is_configuration_watch_path(path) {
+                diagnostics.extend(workspace.reload_configurations_from(path)?);
+            }
             if workspace.is_vcs_watch_path(path) {
                 diagnostics.extend(workspace.refresh_vcs_watch_path(path)?);
                 continue;

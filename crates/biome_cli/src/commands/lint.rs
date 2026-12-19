@@ -251,15 +251,13 @@ impl TraversalCommand for LintCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        mut loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-        _fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        loaded_configuration.merge_with(Configuration {
+        let mut configuration = Configuration {
             linter: if loaded_configuration
                 .linter
                 .as_ref()
@@ -276,11 +274,9 @@ impl TraversalCommand for LintCommandPayload {
             files: self.files_configuration.clone(),
             vcs: self.vcs_configuration.clone(),
             ..Default::default()
-        });
+        };
 
-        let css = loaded_configuration
-            .css
-            .get_or_insert_with(Default::default);
+        let css = configuration.css.get_or_insert_with(Default::default);
         if self.css_linter.is_some() {
             css.linter.merge_with(self.css_linter.clone());
         }
@@ -289,20 +285,16 @@ impl TraversalCommand for LintCommandPayload {
         }
 
         if self.graphql_linter.is_some() {
-            let graphql = loaded_configuration
-                .graphql
-                .get_or_insert_with(Default::default);
+            let graphql = configuration.graphql.get_or_insert_with(Default::default);
             graphql.linter.merge_with(self.graphql_linter.clone());
         }
         if self.javascript_linter.is_some() {
-            let javascript = loaded_configuration
+            let javascript = configuration
                 .javascript
                 .get_or_insert_with(Default::default);
             javascript.linter.merge_with(self.javascript_linter.clone());
         }
-        let json = loaded_configuration
-            .json
-            .get_or_insert_with(Default::default);
+        let json = configuration.json.get_or_insert_with(Default::default);
         if self.json_linter.is_some() {
             json.linter.merge_with(self.json_linter.clone());
         }
@@ -310,9 +302,7 @@ impl TraversalCommand for LintCommandPayload {
             json.parser.merge_with(self.json_parser.clone());
         }
 
-        let markdown = loaded_configuration
-            .markdown
-            .get_or_insert_with(Default::default);
+        let markdown = configuration.markdown.get_or_insert_with(Default::default);
         if self.markdown_linter.is_some() {
             markdown.linter.merge_with(self.markdown_linter.clone());
         }
@@ -323,7 +313,7 @@ impl TraversalCommand for LintCommandPayload {
             markdown.parser.merge_with(self.markdown_parser.clone());
         }
 
-        Ok(loaded_configuration)
+        Ok(configuration)
     }
 
     fn get_files_to_process(

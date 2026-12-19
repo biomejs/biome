@@ -21,7 +21,7 @@ use biome_service::settings::Settings;
 use biome_service::workspace::{RageEntry, RageParams, client};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::collections::BTreeSet;
-use std::{env, io, ops::Deref};
+use std::{env, io, ops::Deref, sync::Arc};
 use terminal_size::terminal_size;
 use tokio::runtime::Runtime;
 
@@ -153,7 +153,7 @@ impl Display for RunningBiomeServer {
 ")
                 .fmt(f)?;
 
-                        match client(transport, Box::new(OsFileSystem::default())) {
+                        match client(transport, Arc::new(OsFileSystem::default())) {
                             Ok(client) => WorkspaceRage(client.deref()).fmt(f)?,
                             Err(err) => {
                                 markup!(<Error>"\u{2716} Failed to connect: "</Error>).fmt(f)?;

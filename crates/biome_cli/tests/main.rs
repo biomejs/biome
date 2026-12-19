@@ -10,7 +10,7 @@ use snap_test::{CliRunResult, TestArgs, assert_cli_snapshot};
 use biome_cli::{CliDiagnostic, CliSession, Watcher, biome_command};
 use biome_console::{BufferConsole, Console, ConsoleExt, markup};
 use biome_flags::MemoryEnvironment;
-use biome_fs::{MemoryFileSystem, OsFileSystem};
+use biome_fs::MemoryFileSystem;
 use biome_resolver::FsWithResolverProxy;
 use biome_service::App;
 use bpaf::ParseFailure;
@@ -383,9 +383,8 @@ fn run_cli_with_session_options(
     use biome_service::{WorkspaceRef, workspace};
     use tokio::io::{duplex, split};
 
-    let factory = ServerFactory::new_cli_test_with_fs(Arc::new(OsFileSystem::new(
-        fs.working_directory().unwrap_or_default(),
-    )));
+    let fs: Arc<dyn FsWithResolverProxy> = Arc::from(fs);
+    let factory = ServerFactory::new_cli_test_with_fs(fs.clone());
     let connection = factory.create();
 
     let runtime = tokio::runtime::Builder::new_current_thread()

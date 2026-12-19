@@ -37,15 +37,21 @@ debugger; console.log("string");
 ```block
 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
   × Failed to resolve the configuration from formatTYPO.json
     
     Caused by:
       Could not resolve formatTYPO.json: module not found
   
-  Verbose advice
-  
-    i Biome tried to resolve the configuration file "formatTYPO.json" in "extends" using "" as the base path.
-    
-
 
 ```

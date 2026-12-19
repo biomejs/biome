@@ -1,7 +1,6 @@
 use super::*;
-use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
-use crate::workspace::UpdateSettingsParams;
+use crate::workspace::{ProjectConfiguration, ScanKind, ScanProjectParams};
 use biome_analyze::RuleCategoriesBuilder;
 use biome_configuration::MarkdownConfiguration;
 use biome_configuration::html::{HtmlConfiguration, HtmlFormatterConfiguration};
@@ -41,12 +40,15 @@ fn open_markdown(content: &str, configuration: Configuration) -> (LocalWorkspace
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration,
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 

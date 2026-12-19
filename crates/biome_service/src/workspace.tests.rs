@@ -1,11 +1,10 @@
 use super::{
     ChangeFileParams, CloseFileParams, CloseProjectParams, FileContent, FileFeaturesResult,
     FileGuard, GetFileContentParams, GetModuleGraphParams, GetSyntaxTreeParams, OpenFileParams,
-    OpenProjectParams, OpenProjectResult, PullDiagnosticsParams, ScanKind, ScanProjectParams,
-    UpdateKind, UpdateModuleGraphParams, UpdateSettingsParams, server,
+    OpenProjectParams, OpenProjectResult, ProjectConfiguration, PullDiagnosticsParams, ScanKind,
+    ScanProjectParams, UpdateKind, UpdateModuleGraphParams, server,
 };
 use crate::projects::ProjectKey;
-use crate::settings::ModuleGraphResolutionKind;
 use crate::{Workspace, WorkspaceError};
 use biome_analyze::RuleCategories;
 use biome_configuration::analyzer::{AnalyzerSelector, RuleGroup, RuleSelector};
@@ -69,21 +68,15 @@ fn local_server_retries_reads_interrupted_by_module_updates() {
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration: Configuration::default(),
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -555,6 +548,9 @@ fn files_loaded_by_the_scanner_are_only_unloaded_when_the_project_is_unregistere
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -633,18 +629,21 @@ fn too_large_files_are_tracked_but_not_parsed() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 files: Some(FilesConfiguration {
                     max_size: Some(NonZeroU64::new(10).unwrap().into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            workspace_directory: None,
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -696,17 +695,20 @@ fn plugins_are_loaded_and_used_during_analysis() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "./plugin.grit".to_string(),
                 )])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -774,33 +776,48 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "./plugin.grit".to_string(),
                 )])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
-    let result = workspace.update_settings(UpdateSettingsParams {
-        project_key,
-        configuration: Configuration {
-            plugins: Some(Plugins(vec![PluginConfiguration::Path(
-                "broken-plugin/missing".to_string(),
-            )])),
-            ..Default::default()
-        },
-        workspace_directory: Some(BiomePath::new("/project")),
-        extended_configurations: Default::default(),
-        module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-    });
-    assert!(matches!(result, Err(WorkspaceError::PluginErrors(_))));
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
+                plugins: Some(Plugins(vec![PluginConfiguration::Path(
+                    "broken-plugin/missing".to_string(),
+                )])),
+                ..Default::default()
+            }))),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity() == Severity::Error),
+        "a plugin that doesn't load is an error: {:?}",
+        result.diagnostics
+    );
 
     workspace
         .open_file(OpenFileParams {
@@ -862,17 +879,20 @@ language css;
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "./plugin.grit".to_string(),
                 )])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -933,17 +953,20 @@ fn plugins_may_use_invalid_span() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "./plugin.grit".to_string(),
                 )])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1038,9 +1061,14 @@ const hasOwn = Object.hasOwn({ foo: 'bar' }, 'foo');"#,
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "./plugin_a.grit".to_string(),
                 )])),
@@ -1065,20 +1093,8 @@ const hasOwn = Object.hasOwn({ foo: 'bar' }, 'foo');"#,
                     },
                 ])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-        })
-        .unwrap();
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1162,9 +1178,14 @@ fn correctly_scope_plugin_with_includes() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::PathWithOptions(
                     biome_plugin_loader::PluginWithOptions {
                         path: "./plugin_a.grit".to_string(),
@@ -1177,20 +1198,8 @@ fn correctly_scope_plugin_with_includes() {
                     },
                 )])),
                 ..Default::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-        })
-        .unwrap();
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
