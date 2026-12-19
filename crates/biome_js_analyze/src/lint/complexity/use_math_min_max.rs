@@ -343,14 +343,53 @@ fn flatten_conditional_operand(
             ))
             .collect::<Vec<_>>();
 
-    let args = match try_flatten_live_expression(condition_expression, preferred_method, model) {
+    let branch_interior = interior_comment_texts(branch_expression);
+    let source_expression = if branch_interior.is_empty() {
+        condition_expression
+    } else {
+        let condition_interior = interior_comment_texts(condition_expression);
+        if condition_interior == branch_interior {
+            condition_expression
+        } else if condition_interior.is_empty()
+            && is_node_equal(condition_expression.syntax(), branch_expression.syntax())
+        {
+            branch_expression
+        } else {
+            return None;
+        }
+    };
+
+    let args = match try_flatten_live_expression(source_expression, preferred_method, model) {
         Some(flattened) => flattened,
         None => vec![AnyJsCallArgument::AnyJsExpression(clean_argument(
-            condition_expression,
+            source_expression,
         )?)],
     };
 
     attach_outer_comments(args, leading_comments, trailing_comments)
+}
+
+fn interior_comment_texts(expression: &AnyJsExpression) -> Vec<String> {
+    let first_token = expression.syntax().first_token();
+    let last_token = expression.syntax().last_token();
+    let mut comments = Vec::new();
+    for token in expression.syntax().descendants_tokens(Direction::Next) {
+        if first_token.as_ref() != Some(&token) {
+            for piece in token.leading_trivia().pieces() {
+                if piece.is_comments() {
+                    comments.push(piece.text().to_string());
+                }
+            }
+        }
+        if last_token.as_ref() != Some(&token) {
+            for piece in token.trailing_trivia().pieces() {
+                if piece.is_comments() {
+                    comments.push(piece.text().to_string());
+                }
+            }
+        }
+    }
+    comments
 }
 
 fn matching_branch_separator_token<'a>(

@@ -30,3 +30,10 @@ Math.min(a, b) < c ? // keep
 	Math.min(a, b) : c;
 Math.max(a, b) < c ? c : // keep
 	Math.max(a, b);
+
+// Interior comments present only in the discarded branch are preserved.
+Math.min(a, b) < c ? Math.min(a, /* keep */ b) : c;
+
+// Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+Math.min(a, /* cond */ b) < c ? Math.min(a, /* branch */ b) : c;
+Math.min(a, b) < c ? (/* keep */ Math.min(a, b)) : c;

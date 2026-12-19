@@ -37,6 +37,13 @@ Math.min(a, b) < c ? // keep
 Math.max(a, b) < c ? c : // keep
 	Math.max(a, b);
 
+// Interior comments present only in the discarded branch are preserved.
+Math.min(a, b) < c ? Math.min(a, /* keep */ b) : c;
+
+// Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+Math.min(a, /* cond */ b) < c ? Math.min(a, /* branch */ b) : c;
+Math.min(a, b) < c ? (/* keep */ Math.min(a, b)) : c;
+
 ```
 
 # Diagnostics
@@ -450,6 +457,7 @@ invalidNested.js:31:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━
   > 32 │ 	Math.max(a, b);
        │ 	^^^^^^^^^^^^^^
     33 │ 
+    34 │ // Interior comments present only in the discarded branch are preserved.
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -462,6 +470,64 @@ invalidNested.js:31:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━
        31 │ + Math.max(//·keep
        32 │ + a·,·b·,·c);
     33 33 │   
+    34 34 │   // Interior comments present only in the discarded branch are preserved.
+  
+
+```
+
+```
+invalidNested.js:35:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    34 │ // Interior comments present only in the discarded branch are preserved.
+  > 35 │ Math.min(a, b) < c ? Math.min(a, /* keep */ b) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    36 │ 
+    37 │ // Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    33 33 │   
+    34 34 │   // Interior comments present only in the discarded branch are preserved.
+    35    │ - Math.min(a,·b)·<·c·?·Math.min(a,·/*·keep·*/·b)·:·c;
+       35 │ + Math.min(Math.min(a,·/*·keep·*/·b)·,·c);
+    36 36 │   
+    37 37 │   // Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+  
+
+```
+
+```
+invalidNested.js:38:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    37 │ // Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+  > 38 │ Math.min(a, /* cond */ b) < c ? Math.min(a, /* branch */ b) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39 │ Math.min(a, b) < c ? (/* keep */ Math.min(a, b)) : c;
+    40 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+
+```
+
+```
+invalidNested.js:39:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    37 │ // Distinct interior comments or parenthesized branch comments withhold the fix rather than dropping comments.
+    38 │ Math.min(a, /* cond */ b) < c ? Math.min(a, /* branch */ b) : c;
+  > 39 │ Math.min(a, b) < c ? (/* keep */ Math.min(a, b)) : c;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    40 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
 
 ```
