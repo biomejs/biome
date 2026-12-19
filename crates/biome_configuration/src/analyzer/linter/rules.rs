@@ -277,6 +277,7 @@ pub enum RuleName {
     NoInferrableTypes,
     NoInlineStyles,
     NoInnerDeclarations,
+    NoInstanceofBuiltins,
     NoInteractiveElementToNoninteractiveRole,
     NoInvalidBuiltinInstantiation,
     NoInvalidConstructorSuper,
@@ -1178,6 +1179,7 @@ impl RuleName {
             Self::NoInferrableTypes => "noInferrableTypes",
             Self::NoInlineStyles => "noInlineStyles",
             Self::NoInnerDeclarations => "noInnerDeclarations",
+            Self::NoInstanceofBuiltins => "noInstanceofBuiltins",
             Self::NoInteractiveElementToNoninteractiveRole => {
                 "noInteractiveElementToNoninteractiveRole"
             }
@@ -2091,6 +2093,7 @@ impl RuleName {
             Self::NoInferrableTypes => RuleGroup::Style,
             Self::NoInlineStyles => RuleGroup::Style,
             Self::NoInnerDeclarations => RuleGroup::Correctness,
+            Self::NoInstanceofBuiltins => RuleGroup::Nursery,
             Self::NoInteractiveElementToNoninteractiveRole => RuleGroup::A11y,
             Self::NoInvalidBuiltinInstantiation => RuleGroup::Correctness,
             Self::NoInvalidConstructorSuper => RuleGroup::Correctness,
@@ -2997,6 +3000,7 @@ impl std::str::FromStr for RuleName {
             "noInferrableTypes" => Ok(Self::NoInferrableTypes),
             "noInlineStyles" => Ok(Self::NoInlineStyles),
             "noInnerDeclarations" => Ok(Self::NoInnerDeclarations),
+            "noInstanceofBuiltins" => Ok(Self::NoInstanceofBuiltins),
             "noInteractiveElementToNoninteractiveRole" => {
                 Ok(Self::NoInteractiveElementToNoninteractiveRole)
             }
