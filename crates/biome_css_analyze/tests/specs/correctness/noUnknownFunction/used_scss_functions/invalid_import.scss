@@ -1,0 +1,6 @@
+/* should generate diagnostics */
+@import "fns";
+
+.a {
+  width: bpx(1);
+}

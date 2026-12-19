@@ -7,6 +7,7 @@ use biome_languages::LanguageDb;
 pub use biome_resolver::ResolverDb;
 use camino::{Utf8Path, Utf8PathBuf};
 use salsa::plumbing::{AsId, FromId};
+use std::sync::Arc;
 
 pub mod queries;
 mod type_inference;
@@ -113,6 +114,17 @@ pub trait ModuleDb: ResolverDb + TypeDb + LanguageDb {
     fn module_info_for_path(&self, path: &Utf8Path) -> Option<ModuleInfoKind> {
         self.module_for_path(path)
             .map(|info| info.kind(self).clone())
+    }
+
+    /// Returns the source text of `path` when this database can read it.
+    ///
+    /// An open file returns the text already stored for that path. A database
+    /// that owns a filesystem may also read a file that has not been opened,
+    /// so a rule can inspect a stylesheet named by `@use` or `@forward`
+    /// without scanning the project. The default is `None`.
+    fn stylesheet_source_text(&self, path: &Utf8Path) -> Option<Arc<str>> {
+        let _ = path;
+        None
     }
 
     /// Collects all module paths and their kinds.

@@ -1,0 +1,37 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalid.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@use "fns" as *;
+
+.a {
+  width: bpx(2);
+  height: not-declared(1);
+}
+
+```
+
+# Diagnostics
+```
+invalid.scss:6:11 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: not-declared
+  
+    4 │ .a {
+    5 │   width: bpx(2);
+  > 6 │   height: not-declared(1);
+      │           ^^^^^^^^^^^^
+    7 │ }
+    8 │ 
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```

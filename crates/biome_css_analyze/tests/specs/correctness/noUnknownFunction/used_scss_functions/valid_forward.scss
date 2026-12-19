@@ -1,0 +1,6 @@
+/* should not generate diagnostics */
+@forward "fns";
+
+.a {
+  width: bpx(1);
+}

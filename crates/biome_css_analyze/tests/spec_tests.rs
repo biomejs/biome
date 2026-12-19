@@ -171,7 +171,13 @@ pub(crate) fn analyze_and_snap(
 
     let mut code_fixes = Vec::new();
 
-    let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute();
+    let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute()
+        // `noUnknownFunction` reads stylesheets named by `@use` and `@forward`.
+        // Those fixtures live in their own directory so the module database can
+        // resolve them without parsing unrelated stylesheets in the rule directory.
+        || input_file
+            .parent()
+            .is_some_and(|parent| parent.file_name() == Some("used_scss_functions"));
     let project_layout = project_layout_for_test_file(input_file, &mut diagnostics);
 
     let mut services = CssAnalyzerServices::default()

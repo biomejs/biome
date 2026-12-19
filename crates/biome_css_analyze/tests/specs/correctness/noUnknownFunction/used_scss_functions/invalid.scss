@@ -1,0 +1,7 @@
+/* should generate diagnostics */
+@use "fns" as *;
+
+.a {
+  width: bpx(2);
+  height: not-declared(1);
+}

@@ -3,7 +3,7 @@ use biome_resolver::{
     ResolutionKind, ResolveOptions, ResolvedPath, ResolvedSpecifier, ResolverDb, ResolverDbAdapter,
     ResolverPathData, SassLoadRule, resolve_sass, resolve_with_metadata,
 };
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 
 const JAVASCRIPT_EXTENSION_ALIASES: &[(&str, &[&str])] = &[
     ("js", &["ts", "tsx", "d.ts", "js", "jsx"]),
@@ -90,6 +90,23 @@ pub fn resolve_module_request<'db>(
         }
         _ => resolve_with_metadata(specifier, base_directory, &proxy, &options).into(),
     }
+}
+
+/// Resolves a Sass `@use` or `@forward` URL relative to `base_directory`.
+pub fn resolve_sass_module_path(
+    db: &dyn ModuleDb,
+    base_directory: &Utf8Path,
+    specifier: &str,
+) -> Option<Utf8PathBuf> {
+    resolve_specifier(
+        db,
+        base_directory,
+        specifier,
+        ResolutionMode::Sass(SassLoadRule::Module),
+    )
+    .path()
+    .as_path()
+    .map(Utf8Path::to_path_buf)
 }
 
 /// Resolves `specifier` relative to `base_directory`.

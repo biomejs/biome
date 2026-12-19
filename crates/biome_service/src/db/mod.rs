@@ -1657,6 +1657,13 @@ impl ModuleDb for WorkspaceDb {
             f(*module);
         }
     }
+
+    fn stylesheet_source_text(&self, path: &Utf8Path) -> Option<Arc<str>> {
+        if let Some(source) = self.get_parsed_source(path) {
+            return Some(Arc::clone(source.text(self)));
+        }
+        self.fs.read_file_from_path(path).ok().map(Arc::from)
+    }
 }
 
 #[salsa::db]
