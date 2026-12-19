@@ -6,8 +6,8 @@ use biome_js_semantic::{Reference, ScopeId, SemanticModel, TsBindingReference};
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsCombinedSpecifier, AnyJsDeclaration,
     AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsImportClause, JsArrowFunctionExpression,
-    JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
-    JsRestParameter, JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType,
+    JsAssignmentExpression, JsAssignmentOperator, JsForVariableDeclaration, JsFormalParameter,
+    JsLanguage, JsRestParameter, JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType,
     TsModuleDeclaration, TsTypeParameter, inner_string_text,
 };
 use biome_js_type_info::{
@@ -15,7 +15,7 @@ use biome_js_type_info::{
     RawTypeData, RawTypeId, TypeData, TypeId, TypeImportQualifier, TypeMember, TypeMemberKind,
     TypeReference, TypeStore, UnionCollector, resolved::InferredLocalTypeId,
 };
-use biome_rowan::{AstNode, SyntaxKindSet, Text, TextRange, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxKindSet, Text, TextRange, TokenText};
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap;
 
@@ -645,10 +645,33 @@ impl JsModuleInfoCollector {
             let assignment = node
                 .ancestors()
                 .skip(1)
-                .find_map(|ancestor| JsAssignmentExpression::cast_ref(&ancestor))
-                .and_then(|assignment| assignment.right().ok());
-            if let Some(right) = assignment {
-                let data = TypeData::from_any_js_expression(self, scope_id, &right);
+                .find_map(|ancestor| JsAssignmentExpression::cast_ref(&ancestor));
+            if let Some(assignment) = assignment
+                && let Ok(right) = assignment.right()
+            {
+                let expression = right.clone().omit_parentheses();
+                let data = if matches!(assignment.operator(), Ok(JsAssignmentOperator::Assign))
+                    && assignment
+                        .left()
+                        .ok()
+                        .and_then(|left| left.as_any_js_assignment().cloned())
+                        .is_some_and(|left| left.omit_target_parentheses().syntax() == &node)
+                    && let Some(construction) = expression.as_js_new_expression()
+                    && construction.type_arguments().is_none()
+                    && construction
+                        .arguments()
+                        .is_none_or(|arguments| arguments.args().is_empty())
+                {
+                    TypeData::from_js_new_expression_with_context(
+                        self,
+                        reference_scope,
+                        construction,
+                        ty.clone(),
+                    )
+                    .unwrap_or_default()
+                } else {
+                    TypeData::from_any_js_expression(self, scope_id, &right)
+                };
                 let assigned_type = self.reference_to_owned_data(data);
                 union_collector.add(assigned_type);
                 saw_widening_reference = true;
