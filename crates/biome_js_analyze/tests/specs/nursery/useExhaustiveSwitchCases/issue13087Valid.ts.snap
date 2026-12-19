@@ -1,0 +1,37 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: issue13087Valid.ts
+---
+# Input
+```ts
+// should not generate diagnostics
+import type { Player } from "./issue12073Player.js";
+
+class GameController {
+	players: Record<number, Player>;
+
+	updatePlayersByEntries() {
+		for (const [i, player] of Object.entries(this.players)) {
+			switch (player.state) {
+				case "running":
+				case "jumping":
+				case "ducking":
+					break;
+			}
+		}
+	}
+
+	updatePlayersByValues() {
+		for (const player of Object.values(this.players)) {
+			switch (player.state) {
+				case "running":
+				case "jumping":
+				case "ducking":
+					break;
+			}
+		}
+	}
+}
+
+```
