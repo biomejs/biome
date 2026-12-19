@@ -5,7 +5,10 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::Merge;
 use biome_diagnostics::Severity;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+
+/// The text that stands for [Extends::ExtendsRoot] in a configuration.
+const EXTENDS_ROOT: &str = "//";
 
 /// Extends the current configuration with settings from other Biome configurations.
 ///
@@ -13,8 +16,7 @@ use serde::{Deserialize, Serialize};
 /// relative path or installed package specifier. Biome merges list entries from left to right:
 /// later configurations take precedence for single-value options, list entries are combined, and
 /// the current configuration is applied last.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, Merge)]
-#[serde(deny_unknown_fields, rename_all = "camelCase", untagged)]
+#[derive(Clone, Debug, Eq, PartialEq, Merge)]
 pub enum Extends {
     List(Box<[Box<str>]>),
     ExtendsRoot,
@@ -39,6 +41,15 @@ impl Default for Extends {
     }
 }
 
+impl Serialize for Extends {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::List(list) => list.serialize(serializer),
+            Self::ExtendsRoot => EXTENDS_ROOT.serialize(serializer),
+        }
+    }
+}
+
 impl Deserializable for Extends {
     fn deserialize<V: DeserializableValue>(
         ctx: &mut dyn DeserializationContext<State = V::State>,
@@ -47,7 +58,7 @@ impl Deserializable for Extends {
     ) -> Option<Self> {
         Some(if value.visitable_type(ctx)? == DeserializableType::Str {
             let deserialized_value: String = Deserializable::deserialize(ctx, value, name)?;
-            if &deserialized_value == "//" {
+            if deserialized_value == EXTENDS_ROOT {
                 Self::ExtendsRoot
             } else {
                 ctx.report(

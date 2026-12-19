@@ -1,7 +1,7 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseVueConsistentEventHyphenationOptions {
@@ -19,9 +19,7 @@ pub struct UseVueConsistentEventHyphenationOptions {
     pub ignore_tags: Option<Box<[Box<str>]>>,
 }
 
-#[derive(
-    Clone, Copy, Default, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize,
-)]
+#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum EventHyphenation {

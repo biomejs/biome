@@ -38,11 +38,12 @@ salsa                  = { workspace = true }
 smallvec               = { workspace = true }
 
 [dev-dependencies]
-biome_js_parser = { path = "../biome_js_parser" }
-criterion       = { workspace = true }
-insta           = { workspace = true, features = ["glob"] }
-json_comments   = { workspace = true }
-serde_json      = { workspace = true }
+biome_deserialize = { path = "../biome_deserialize" }
+biome_js_parser   = { path = "../biome_js_parser" }
+criterion         = { workspace = true }
+insta             = { workspace = true, features = ["glob"] }
+json_comments     = { workspace = true }
+serde_json        = { workspace = true }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]
 tikv-jemallocator = { workspace = true }

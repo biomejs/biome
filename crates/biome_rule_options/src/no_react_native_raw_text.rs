@@ -1,7 +1,7 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Merge, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Merge, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoReactNativeRawTextOptions {

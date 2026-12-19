@@ -21,7 +21,6 @@ pub fn is_redundant_alt(alt: &str) -> bool {
     Default,
     Clone,
     Debug,
-    serde::Deserialize,
     biome_deserialize_macros::Deserializable,
     biome_deserialize_macros::Merge,
     Eq,

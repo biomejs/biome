@@ -1588,45 +1588,10 @@ pub trait Rule: RuleMeta + Sized {
         None
     }
 
-    fn top_level_suppression(
-        ctx: &RuleContext<Self>,
-        suppression_action: &dyn SuppressionAction<Language = RuleLanguage<Self>>,
-    ) -> Option<SuppressAction<RuleLanguage<Self>>>
-    where
-        Self: 'static,
-    {
-        build_top_level_suppression(
-            ctx.root(),
-            <Self::Group as RuleGroup>::Category::CATEGORY,
-            <Self::Group as RuleGroup>::NAME,
-            Self::METADATA.name,
-            suppression_action,
-        )
-    }
-
-    /// Create a code action that allows you to suppress the rule. The function
-    /// returns the node to which the suppression comment is applied.
-    fn inline_suppression(
-        ctx: &RuleContext<Self>,
-        text_range: &TextRange,
-        suppression_action: &dyn SuppressionAction<Language = RuleLanguage<Self>>,
-        suppression_reason: Option<&str>,
-    ) -> Option<SuppressAction<RuleLanguage<Self>>>
-    where
-        Self: 'static,
-    {
-        build_inline_suppression(
-            ctx.root(),
-            text_range,
-            <Self::Group as RuleGroup>::Category::CATEGORY,
-            <Self::Group as RuleGroup>::NAME,
-            Self::METADATA.name,
-            suppression_action,
-            suppression_reason,
-        )
-    }
-
-    /// Returns a mutation to apply to the code
+    /// Returns a mutation to apply to the code.
+    ///
+    /// The analyzer only calls this for rules whose category is
+    /// [RuleCategory::Transformation].
     fn transform(
         _ctx: &RuleContext<Self>,
         _state: &Self::State,
@@ -1634,6 +1599,9 @@ pub trait Rule: RuleMeta + Sized {
         None
     }
 }
+
+/// Builds the action that suppresses a rule for the whole file. Returns `None`
+/// when the category of the rule can't be suppressed.
 pub(crate) fn build_top_level_suppression<L: Language>(
     root: L::Root,
     category: RuleCategory,
@@ -1678,8 +1646,9 @@ pub(crate) fn build_top_level_suppression<L: Language>(
     None
 }
 
-/// Shared by [Rule::inline_suppression] and plugin signals, and kept outside
-/// the trait so it is monomorphized once per language instead of once per rule.
+/// Builds the action that suppresses a rule on the line where `text_range`
+/// starts. Returns `None` when the category of the rule can't be suppressed, or
+/// when the language has no place for the comment.
 pub(crate) fn build_inline_suppression<L: Language>(
     root: L::Root,
     text_range: &TextRange,

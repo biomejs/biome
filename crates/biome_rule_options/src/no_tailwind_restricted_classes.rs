@@ -7,12 +7,12 @@ use biome_deserialize_macros::Deserializable;
 use biome_rowan::TextRange;
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Restricted classes or variants, keyed by pattern, in the order they're configured.
 pub type TailwindRestrictions = IndexMap<Box<str>, TailwindRestriction, FxBuildHasher>;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoTailwindRestrictedClassesOptions {
@@ -145,7 +145,7 @@ impl NoTailwindRestrictedClassesOptions {
 }
 
 /// The message and replacement of a restricted class or variant.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum TailwindRestriction {
@@ -185,7 +185,7 @@ impl Deserializable for TailwindRestriction {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct TailwindRestrictionOptions {

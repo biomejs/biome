@@ -91,6 +91,16 @@ fn run_valid_configurations(input: &'static str, _: &str, _: &str, _: &str) {
 
     let has_errors = result.has_errors();
 
+    if let Some(configuration) = &result.deserialized
+        && !has_errors
+    {
+        let json = serde_json::to_string(configuration).unwrap();
+        assert_eq!(
+            &serde_json::from_str::<Configuration>(&json).unwrap(),
+            configuration
+        );
+    }
+
     if !result.diagnostics().is_empty() {
         let diagnostics = result
             .into_diagnostics()
@@ -111,6 +121,38 @@ fn run_valid_configurations(input: &'static str, _: &str, _: &str, _: &str) {
         }
     } else {
         // test passed, no errors
+    }
+}
+
+#[test]
+fn configurations_survive_serde() {
+    for source in [
+        r#"{"root":false,"extends":"//"}"#,
+        // Only a program produces these two forms.
+        r#"{"overrides":[{"includes":"**/*.{md,txt}"}]}"#,
+        r#"{"plugins":[{"path":"/plugin","resolutionKind":"config","__resolvedPackageSpecifier":"@scope/plugin"}]}"#,
+        // A validator rejects this in a file, but merging can produce it.
+        r#"{"vcs":{"enabled":true}}"#,
+        r#"{"linter":{"rules":{"correctness":{"useExhaustiveDependencies":{"level":"on","options":{"hooks":[{"name":"a","closureIndex":0,"dependenciesIndex":1,"stableResult":true},{"name":"b","closureIndex":0,"dependenciesIndex":1,"stableResult":[1]},{"name":"c","closureIndex":0,"dependenciesIndex":1,"stableResult":["set"]}]}}}}}}"#,
+        r#"{"linter":{"rules":{"correctness":{"noRestrictedElements":{"level":"on","options":{"elements":{"z":"first","a":"second"}}}}}}}"#,
+        r#"{"linter":{"rules":{"nursery":{"noVueRestrictedCallAfterAwait":{"level":"on","options":{"functions":[{"module":"a","path":["default"]}]}}}}}}"#,
+        r#"{"assist":{"enabled":true,"actions":{"source":{"organizeImports":{"level":"on","options":{"groups":[":NODE:",":BLANK_LINE:",["react","!react-dom"]]}}}}}}"#,
+    ] {
+        let configuration: Configuration =
+            serde_json::from_str(source).unwrap_or_else(|err| panic!("{err}\n{source}"));
+        assert_eq!(serde_json::to_string(&configuration).unwrap(), source);
+    }
+}
+
+#[test]
+fn files_reject_forms_that_only_programs_produce() {
+    for source in [
+        r#"{ "overrides": [{ "includes": "*.md" }] }"#,
+        r#"{ "plugins": [{ "path": "./a.grit", "__resolvedPackageSpecifier": "a" }] }"#,
+    ] {
+        let result =
+            deserialize_from_json_str::<Configuration>(source, JsonParserOptions::default(), "");
+        assert!(result.has_errors(), "{source}");
     }
 }
 

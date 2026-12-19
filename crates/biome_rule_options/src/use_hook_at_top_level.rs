@@ -6,9 +6,9 @@ use biome_deserialize::{
 use biome_deserialize_macros::Merge;
 use biome_rowan::Text;
 use rustc_hash::FxHashSet;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseHookAtTopLevelOptions {

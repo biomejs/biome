@@ -2,10 +2,10 @@ use biome_deserialize::{
     DeserializableValidator, DeserializationContext, DeserializationDiagnostic,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Options for the `useConsistentArrowReturn` rule.
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 #[deserializable(with_validator)]
@@ -42,9 +42,7 @@ impl DeserializableValidator for UseConsistentArrowReturnOptions {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize, Default,
-)]
+#[derive(Clone, Copy, Debug, Deserializable, Merge, Eq, PartialEq, Serialize, Default)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum UseConsistentArrowReturnStyle {

@@ -377,13 +377,16 @@ fn slice(text: &str, range: TextRange) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::restricted_classes;
+    use biome_deserialize::json::deserialize_from_str;
     use biome_rowan::AstNode;
     use biome_rule_options::no_tailwind_restricted_classes::NoTailwindRestrictedClassesOptions;
     use biome_tailwind_parser::TailwindParserOptions;
     use biome_tailwind_parser::parse_tailwind;
 
     fn options(json: &str) -> NoTailwindRestrictedClassesOptions {
-        serde_json::from_str(json).unwrap()
+        let result = deserialize_from_str(json);
+        assert!(!result.has_errors(), "{:?}", result.diagnostics());
+        result.into_deserialized().unwrap()
     }
 
     /// Returns the matched texts and the fixed class strings.

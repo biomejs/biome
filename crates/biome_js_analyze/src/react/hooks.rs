@@ -214,7 +214,7 @@ pub(crate) fn react_hook_with_dependency(
 
 /// Specifies which, if any, of the returns of a React hook are stable.
 /// See [is_binding_react_stable].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct StableReactHookConfiguration {
     /// Name of the React hook
     pub(crate) hook_name: Box<str>,
