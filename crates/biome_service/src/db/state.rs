@@ -1959,6 +1959,81 @@ mod tests {
             data.info(&*state.fork()).clone()
         }
 
+        #[cfg(feature = "lang_js")]
+        #[test]
+        fn tsconfig_selection_updates_with_project_settings() {
+            use biome_module_graph::{ResolutionMode, resolve_specifier};
+
+            let fs = MemoryFileSystem::default();
+            fs.insert("/project/package.json".into(), "{}");
+            for (config, target) in [
+                ("tsconfig.json", "default"),
+                ("tsconfig.dev.json", "dev"),
+                ("tsconfig.test.json", "test"),
+            ] {
+                fs.insert(
+                    format!("/project/{config}").into(),
+                    format!(r#"{{"compilerOptions":{{"paths":{{"@dep":["./{target}"]}}}}}}"#),
+                );
+                fs.insert(format!("/project/{target}.ts").into(), "");
+            }
+            fs.insert("/project/nested/index.ts".into(), "");
+
+            let settings = |path: &str| {
+                let mut settings = Settings::default();
+                settings.tsconfig_path = Some(path.into());
+                settings
+            };
+
+            for state in [
+                DbState::new(resolver_fs(&fs)),
+                DbState::lsp(resolver_fs(&fs)),
+            ] {
+                let project = state.insert_project("/project".into());
+                let resolve = |directory: &str| {
+                    let db = state.fork();
+                    resolve_specifier(
+                        &*db,
+                        Utf8Path::new(directory),
+                        "@dep",
+                        ResolutionMode::JavaScript,
+                    )
+                    .path()
+                    .as_path()
+                    .map(Utf8Path::to_path_buf)
+                };
+
+                assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
+                assert_eq!(
+                    resolve("/project/nested"),
+                    Some("/project/default.ts".into())
+                );
+
+                state.insert_root_settings(project, settings("/project/tsconfig.dev.json"));
+                assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
+                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+
+                state.insert_nested_settings(
+                    project,
+                    "/project/nested".into(),
+                    settings("/project/tsconfig.test.json"),
+                );
+                assert_eq!(resolve("/project"), Some("/project/dev.ts".into()));
+                assert_eq!(resolve("/project/nested"), Some("/project/test.ts".into()));
+
+                state.insert_nested_settings(
+                    project,
+                    "/project/nested".into(),
+                    settings("/project/tsconfig.dev.json"),
+                );
+                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+
+                state.insert_root_settings(project, Settings::default());
+                assert_eq!(resolve("/project"), Some("/project/default.ts".into()));
+                assert_eq!(resolve("/project/nested"), Some("/project/dev.ts".into()));
+            }
+        }
+
         #[test]
         fn owned_updates_notify_the_resolver_only_for_new_manifest_sources() {
             let fs = MemoryFileSystem::default();

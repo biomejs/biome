@@ -11,7 +11,7 @@ fn request<'db>(
     let base_directory = db
         .resolver_paths
         .get_or_create(db, Utf8Path::new(base_directory));
-    ResolutionRequest::new(db, base_directory, specifier.to_string(), mode)
+    ResolutionRequest::new(db, base_directory, specifier.to_string(), mode, None)
 }
 
 #[test]

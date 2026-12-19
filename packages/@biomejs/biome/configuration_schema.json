@@ -3013,7 +3013,7 @@
 					"anyOf": [{ "$ref": "#/$defs/Bool" }, { "type": "null" }]
 				},
 				"tsconfigPath": {
-					"description": "Selects a TypeScript configuration for JavaScript and TypeScript module resolution.\n\nRelative paths are resolved from the Biome configuration that declares this option.\nFor example, set this to \"configs/tsconfig.app.json\" to use that file's path mappings.\nIf omitted, Biome discovers the package's tsconfig.json automatically.",
+					"description": "Selects a TypeScript configuration for JavaScript and TypeScript module resolution.\n\nRelative paths are resolved from the Biome configuration that declares this option.\nFor example, set this to \"configs/tsconfig.app.json\" to use that file's path mappings.\nIf omitted, Biome discovers the package's tsconfig.json automatically.\n\nTypeScript configuration inheritance via `extends` is currently unsupported.\nDeclare the required path mappings, `baseUrl`, and `typeRoots` in the selected file.",
 					"type": ["string", "null"]
 				}
 			},

@@ -71,6 +71,9 @@ pub struct ResolutionRequest<'db> {
     pub specifier: String,
     #[returns(copy)]
     pub mode: ResolutionMode,
+    /// Part of the request identity so replacing project settings in Shared mode
+    /// selects a new cached resolution.
+    pub tsconfig_path: Option<Utf8PathBuf>,
 }
 
 /// Resolves one interned module request using the path info in the database.
@@ -94,13 +97,8 @@ pub fn resolve_module_request<'db>(
             ResolvedSpecifier::new(ResolvedPath::new(resolved), ResolutionKind::Other)
         }
         ResolutionMode::JavaScript | ResolutionMode::HtmlScript => {
-            let tsconfig_path = if is_relative_specifier(specifier) || specifier.starts_with('/') {
-                None
-            } else {
-                selected_tsconfig_path(db, request.base_directory(db)).as_deref()
-            };
             let options = ResolveOptions {
-                tsconfig_path,
+                tsconfig_path: request.tsconfig_path(db).as_deref(),
                 ..options
             };
             match resolve_with_metadata(specifier, base_directory, &proxy, &options) {
@@ -124,11 +122,6 @@ pub fn resolve_module_request<'db>(
     }
 }
 
-#[salsa::tracked(returns(ref))]
-fn selected_tsconfig_path(db: &dyn ResolverDb, directory: ResolverPathData) -> Option<Utf8PathBuf> {
-    db.tsconfig_path_for_directory(directory.path(db))
-}
-
 /// Resolves `specifier` relative to `base_directory`.
 ///
 /// Every module-graph consumer resolves through this function, so indexing,
@@ -139,8 +132,24 @@ pub fn resolve_specifier<'db>(
     specifier: &str,
     mode: ResolutionMode,
 ) -> &'db ResolvedSpecifier {
+    let tsconfig_path = if matches!(
+        mode,
+        ResolutionMode::JavaScript | ResolutionMode::HtmlScript
+    ) && !is_relative_specifier(specifier)
+        && !specifier.starts_with('/')
+    {
+        db.tsconfig_path_for_directory(base_directory)
+    } else {
+        None
+    };
     let base_directory = db.resolver_paths().get_or_create(db, base_directory);
-    let request = ResolutionRequest::new(db, base_directory, specifier.to_string(), mode);
+    let request = ResolutionRequest::new(
+        db,
+        base_directory,
+        specifier.to_string(),
+        mode,
+        tsconfig_path,
+    );
     resolve_module_request(db, request)
 }
 
