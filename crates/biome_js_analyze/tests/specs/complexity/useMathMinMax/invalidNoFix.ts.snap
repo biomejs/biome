@@ -20,6 +20,11 @@ function groupedTest() {
     return (foo.bar() > 10) ? 10 : foo.bar();
 }
 
+Math.min(foo(), bar) < baz ? Math.min(foo(), bar) : baz;
+Math.random() < 0.5 ? Math.random() : 0.5;
+Math.min(...values) < 10 ? Math.min(...values) : 10;
+Math.max(...values) > 10 ? Math.max(...values) : 10;
+
 ```
 
 # Diagnostics
@@ -99,6 +104,88 @@ invalidNoFix.ts:14:12 lint/complexity/useMathMinMax ━━━━━━━━━�
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```
+
+```
+invalidNoFix.ts:17:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    15 │ }
+    16 │ 
+  > 17 │ Math.min(foo(), bar) < baz ? Math.min(foo(), bar) : baz;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ Math.random() < 0.5 ? Math.random() : 0.5;
+    19 │ Math.min(...values) < 10 ? Math.min(...values) : 10;
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```
+
+```
+invalidNoFix.ts:18:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    17 │ Math.min(foo(), bar) < baz ? Math.min(foo(), bar) : baz;
+  > 18 │ Math.random() < 0.5 ? Math.random() : 0.5;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │ Math.min(...values) < 10 ? Math.min(...values) : 10;
+    20 │ Math.max(...values) > 10 ? Math.max(...values) : 10;
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```
+
+```
+invalidNoFix.ts:19:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    17 │ Math.min(foo(), bar) < baz ? Math.min(foo(), bar) : baz;
+    18 │ Math.random() < 0.5 ? Math.random() : 0.5;
+  > 19 │ Math.min(...values) < 10 ? Math.min(...values) : 10;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ Math.max(...values) > 10 ? Math.max(...values) : 10;
+    21 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```
+
+```
+invalidNoFix.ts:20:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    18 │ Math.random() < 0.5 ? Math.random() : 0.5;
+    19 │ Math.min(...values) < 10 ? Math.min(...values) : 10;
+  > 20 │ Math.max(...values) > 10 ? Math.max(...values) : 10;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Consider using Math.max() instead.
   
   i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
   
