@@ -1,0 +1,49 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/class/getter_parens_comments.js
+---
+
+# Input
+
+```js
+class A {
+  get a(/* comment */) {}
+  get b(
+    // comment
+  ) {}
+  get c(/* a very long comment that does not fit on the line with the getter name */) {}
+  get d() /* after parens */ {}
+}
+
+object = {
+  get a(/* comment */) {},
+  get b(
+    // comment
+  ) {},
+};
+
+```
+
+
+# Formatted
+
+```js
+class A {
+	get a(/* comment */) {}
+	get b(
+		// comment
+	) {}
+	get c(
+		/* a very long comment that does not fit on the line with the getter name */
+	) {}
+	get d() /* after parens */ {}
+}
+
+object = {
+	get a(/* comment */) {},
+	get b(
+		// comment
+	) {},
+};
+
+```

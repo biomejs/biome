@@ -115,17 +115,8 @@ get getter(
  call = call(/* call argument */);
  fn = function (/* function parameter */) {};
  arrow = (/* function parameter */) => {};
-@@ -7,15 +11,19 @@
- c = class {
-   constructor(/* class constructor parameter */) {}
-   method(/* class method parameter */) {}
--  get getter(/* class getter parameter */) {}
-+  get getter() /* class getter parameter */ {}
- };
- object = {
-   method(/* object method parameter */) {},
--  get getter(/* object getter parameter */) {},
-+  get getter() /* object getter parameter */ {},
+@@ -14,8 +18,12 @@
+   get getter(/* object getter parameter */) {},
  };
  
 -array = [/* array */];
@@ -139,21 +130,8 @@ get getter(
  call = call(/* call argument */);
  fn = function (/* function parameter */) {};
  arrow = (/* arrow parameter */) => {};
-@@ -23,15 +31,23 @@
- c = class {
-   constructor(/* class constructor parameter */) {}
-   method(/* class method parameter */) {}
--  get getter(/* class getter parameter */) {}
-+  get getter() {
-+    /* class getter parameter */
-+  }
- };
- object = {
-   method(/* object method parameter */) {},
--  get getter(/* object getter parameter */) {},
-+  get getter() {
-+    /* object getter parameter */
-+  },
+@@ -30,8 +38,12 @@
+   get getter(/* object getter parameter */) {},
  };
  
 -array = [/* array */];
@@ -167,43 +145,6 @@ get getter(
  call = call(/* call argument */);
  fn = function (/* function parameter */) {};
  arrow = (/* function parameter */) => {};
-@@ -39,11 +55,15 @@
- c = class {
-   constructor(/* class constructor parameter */) {}
-   method(/* class method parameter */) {}
--  get getter(/* class getter parameter */) {}
-+  get getter() {
-+    /* class getter parameter */
-+  }
- };
- object = {
-   method(/* object method parameter */) {},
--  get getter(/* object getter parameter */) {},
-+  get getter() {
-+    /* object getter parameter */
-+  },
- };
- 
- array = [
-@@ -72,15 +92,13 @@
-   method(
-     /* class method parameter long long long long long long long long long long long long long long */
-   ) {}
--  get getter(
--    /* class getter parameter long long long long long long long long long long long long long long */
--  ) {}
-+  get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
- };
- object = {
-   method(
-     /* object method parameter long long long long long long long long long long long long long long */
-   ) {},
--  get getter(
-+  get getter() {
-     /* object getter parameter long long long long long long long long long long long long long long */
--  ) {},
-+  },
- };
 ```
 
 # Output
@@ -222,11 +163,11 @@ newFoo = new Foo(/* new argument */);
 c = class {
   constructor(/* class constructor parameter */) {}
   method(/* class method parameter */) {}
-  get getter() /* class getter parameter */ {}
+  get getter(/* class getter parameter */) {}
 };
 object = {
   method(/* object method parameter */) {},
-  get getter() /* object getter parameter */ {},
+  get getter(/* object getter parameter */) {},
 };
 
 array = [
@@ -242,15 +183,11 @@ newFoo = new Foo(/* new argument */);
 c = class {
   constructor(/* class constructor parameter */) {}
   method(/* class method parameter */) {}
-  get getter() {
-    /* class getter parameter */
-  }
+  get getter(/* class getter parameter */) {}
 };
 object = {
   method(/* object method parameter */) {},
-  get getter() {
-    /* object getter parameter */
-  },
+  get getter(/* object getter parameter */) {},
 };
 
 array = [
@@ -266,15 +203,11 @@ newFoo = new Foo(/* new argument */);
 c = class {
   constructor(/* class constructor parameter */) {}
   method(/* class method parameter */) {}
-  get getter() {
-    /* class getter parameter */
-  }
+  get getter(/* class getter parameter */) {}
 };
 object = {
   method(/* object method parameter */) {},
-  get getter() {
-    /* object getter parameter */
-  },
+  get getter(/* object getter parameter */) {},
 };
 
 array = [
@@ -303,29 +236,31 @@ c = class {
   method(
     /* class method parameter long long long long long long long long long long long long long long */
   ) {}
-  get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
+  get getter(
+    /* class getter parameter long long long long long long long long long long long long long long */
+  ) {}
 };
 object = {
   method(
     /* object method parameter long long long long long long long long long long long long long long */
   ) {},
-  get getter() {
+  get getter(
     /* object getter parameter long long long long long long long long long long long long long long */
-  },
+  ) {},
 };
 ```
 
 # Lines exceeding max width of 80 characters
 ```
-   70:   /* array long long long long long long long long long long long long long long long long */
-   73:   /* object long long long long long long long long long long long long long long long long */
-   77:     /* call argument long long long long long long long long long long long long long long */
-   80:   /* function long parameter long long long long long long long long long long long long long */
-   83:   /* function long parameter long long long long long long long long long long long long long */
-   86:   /* new argument long long long long long long long long long long long long long long */
-   90:     /* class constructor parameter long long long long long long long long long long long long long long */
-   93:     /* class method parameter long long long long long long long long long long long long long long */
-   95:   get getter() /* class getter parameter long long long long long long long long long long long long long long */ {}
-   99:     /* object method parameter long long long long long long long long long long long long long long */
-  102:     /* object getter parameter long long long long long long long long long long long long long long */
+   62:   /* array long long long long long long long long long long long long long long long long */
+   65:   /* object long long long long long long long long long long long long long long long long */
+   69:     /* call argument long long long long long long long long long long long long long long */
+   72:   /* function long parameter long long long long long long long long long long long long long */
+   75:   /* function long parameter long long long long long long long long long long long long long */
+   78:   /* new argument long long long long long long long long long long long long long long */
+   82:     /* class constructor parameter long long long long long long long long long long long long long long */
+   85:     /* class method parameter long long long long long long long long long long long long long long */
+   88:     /* class getter parameter long long long long long long long long long long long long long long */
+   93:     /* object method parameter long long long long long long long long long long long long long long */
+   96:     /* object getter parameter long long long long long long long long long long long long long long */
 ```

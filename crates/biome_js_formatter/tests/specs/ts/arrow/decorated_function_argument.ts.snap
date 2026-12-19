@@ -1,0 +1,127 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/arrow/decorated_function_argument.ts
+---
+
+# Input
+
+```ts
+const Counter = decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+let Other = decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+const Expr = decorator("my-counter")((props: { initialCount?: number; label?: string }) => props.label);
+
+const Member = ns.decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+export = decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+module.exports = decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+const Short = decorator("a")((props: { a: number }) => {});
+
+const Two = decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+}, extra);
+
+export default decorator("my-counter")((props: { initialCount?: number; label?: string }) => {
+  return null;
+});
+
+const ReturnType = decorator("my-counter")((a): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => { return 1; });
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+const Counter = decorator("my-counter")((props: {
+	initialCount?: number;
+	label?: string;
+}) => {
+	return null;
+});
+
+let Other = decorator("my-counter")(
+	(props: { initialCount?: number; label?: string }) => {
+		return null;
+	},
+);
+
+const Expr = decorator("my-counter")(
+	(props: { initialCount?: number; label?: string }) => props.label,
+);
+
+const Member = ns.decorator("my-counter")((props: {
+	initialCount?: number;
+	label?: string;
+}) => {
+	return null;
+});
+
+export = decorator("my-counter")((props: {
+	initialCount?: number;
+	label?: string;
+}) => {
+	return null;
+});
+
+module.exports = decorator("my-counter")((props: {
+	initialCount?: number;
+	label?: string;
+}) => {
+	return null;
+});
+
+const Short = decorator("a")((props: { a: number }) => {});
+
+const Two = decorator("my-counter")(
+	(props: { initialCount?: number; label?: string }) => {
+		return null;
+	},
+	extra,
+);
+
+export default decorator("my-counter")((props: {
+	initialCount?: number;
+	label?: string;
+}) => {
+	return null;
+});
+
+const ReturnType = decorator("my-counter")((
+	a,
+): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => {
+	return 1;
+});
+
+```
+
+# Lines exceeding max width of 80 characters
+```
+   57: ): Promise<Array<Map<string, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>>> => {
+```

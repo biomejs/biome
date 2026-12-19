@@ -33,204 +33,209 @@ reformat: output mismatch
 @@ -1,13 +1,13 @@
 -const []: Foo = // bar
 -  expr;
-+const []// bar
++const [] // bar
 +: Foo = expr;
  
 -const {}: Foo = // bar
 -  expr;
-+const {}// bar
++const {} // bar
 +: Foo = expr;
  
 -const [foo1]: Foo = // bar
 -  expr;
-+const [foo1]// bar
++const [foo1] // bar
 +: Foo = expr;
  
  const {
    foo2,
 -}: Foo = // bar
 -  expr;
-+}// bar
++} // bar
 +: Foo = expr;
 
 IR differences:
 --- re-formatted IR
 +++ formatted IR
-@@ -8,134 +8,138 @@
+@@ -7,135 +7,139 @@
+         source_position(6),
          "[",
          source_position(7),
-         "]",
--        line_suffix([" ", source_position(8), "// bar"]),
+-        "]",
+-        line_suffix([" ", source_position(9), "// bar"]),
 -        expand_parent,
--        source_position(15),
+-        source_position(16),
++        "] ",
 +        source_position(11),
 +        "// bar",
 +        hard_line_break,
 +        source_position(20),
          ": ",
--        source_position(17),
+-        source_position(18),
 +        source_position(22),
          "Foo"
        ]),
        " ",
--      source_position(21),
+-      source_position(22),
 +      source_position(26),
        "=",
        group("#assignment_like-1", [indent([soft_line_break_or_space])]),
        line_suffix_boundary,
        indent_if_group_breaks("#assignment_like-1", [
          " ",
--        source_position(23),
+-        source_position(24),
 +        source_position(28),
          "expr"
        ])
      ])
    ]),
--  source_position(27),
+-  source_position(28),
 +  source_position(32),
    ";",
    empty_line,
    group(expand: propagated, [
--    source_position(30),
+-    source_position(31),
 +    source_position(35),
      "const ",
      group(expand: propagated, [
        group(expand: propagated, [
--        source_position(36),
+-        source_position(37),
 +        source_position(41),
          "{",
--        source_position(37),
-+        source_position(42),
-         "}",
--        line_suffix([" ", source_position(38), "// bar"]),
+-        source_position(38),
+-        "}",
+-        line_suffix([" ", source_position(40), "// bar"]),
 -        expand_parent,
--        source_position(45),
+-        source_position(47),
++        source_position(42),
++        "} ",
 +        source_position(46),
 +        "// bar",
 +        hard_line_break,
 +        source_position(55),
          ": ",
--        source_position(47),
+-        source_position(49),
 +        source_position(57),
          "Foo"
        ]),
        " ",
--      source_position(51),
+-      source_position(53),
 +      source_position(61),
        "=",
        group("#assignment_like-2", [indent([soft_line_break_or_space])]),
        line_suffix_boundary,
        indent_if_group_breaks("#assignment_like-2", [
          " ",
--        source_position(53),
+-        source_position(55),
 +        source_position(63),
          "expr"
        ])
      ])
    ]),
--  source_position(57),
+-  source_position(59),
 +  source_position(67),
    ";",
    empty_line,
    group(expand: propagated, [
--    source_position(60),
+-    source_position(62),
 +    source_position(70),
      "const ",
      group(expand: propagated, [
        group(expand: propagated, [
--        source_position(66),
+-        source_position(68),
 +        source_position(76),
          "[",
          group([
            indent([
              soft_line_break,
--            group([source_position(67), "foo1"]),
+-            group([source_position(69), "foo1"]),
 +            group([source_position(77), "foo1"]),
              if_group_breaks([","])
            ]),
            soft_line_break
          ]),
--        source_position(71),
-+        source_position(81),
-         "]",
--        line_suffix([" ", source_position(72), "// bar"]),
+-        source_position(73),
+-        "]",
+-        line_suffix([" ", source_position(75), "// bar"]),
 -        expand_parent,
--        source_position(79),
+-        source_position(82),
++        source_position(81),
++        "] ",
 +        source_position(85),
 +        "// bar",
 +        hard_line_break,
 +        source_position(94),
          ": ",
--        source_position(81),
+-        source_position(84),
 +        source_position(96),
          "Foo"
        ]),
        " ",
--      source_position(85),
+-      source_position(88),
 +      source_position(100),
        "=",
        group("#assignment_like-3", [indent([soft_line_break_or_space])]),
        line_suffix_boundary,
        indent_if_group_breaks("#assignment_like-3", [
          " ",
--        source_position(87),
+-        source_position(90),
 +        source_position(102),
          "expr"
        ])
      ])
    ]),
--  source_position(91),
+-  source_position(94),
 +  source_position(106),
    ";",
    empty_line,
    group(expand: propagated, [
--    source_position(94),
+-    source_position(97),
 +    source_position(109),
      "const ",
      group(expand: propagated, [
        group(expand: propagated, [
--        source_position(100),
+-        source_position(103),
 +        source_position(115),
          "{",
          indent([
            soft_line_break_or_space,
--          source_position(104),
+-          source_position(107),
 +          source_position(116),
            "foo2",
--          if_group_breaks([source_position(108), ","])
+-          if_group_breaks([source_position(111), ","])
 +          if_group_breaks([","])
          ]),
          soft_line_break_or_space,
--        source_position(110),
-+        source_position(120),
-         "}",
--        line_suffix([" ", source_position(111), "// bar"]),
+-        source_position(113),
+-        "}",
+-        line_suffix([" ", source_position(115), "// bar"]),
 -        expand_parent,
--        source_position(118),
-+        source_position(124),
+-        source_position(122),
+-        ": ",
++        source_position(120),
++        "} ",
+         source_position(124),
 +        "// bar",
 +        hard_line_break,
 +        source_position(133),
-         ": ",
--        source_position(120),
++        ": ",
 +        source_position(135),
          "Foo"
        ]),
        " ",
--      source_position(124),
+-      source_position(128),
 +      source_position(139),
        "=",
        group("#assignment_like-4", [indent([soft_line_break_or_space])]),
        line_suffix_boundary,
        indent_if_group_breaks("#assignment_like-4", [
          " ",
--        source_position(126),
+-        source_position(130),
 +        source_position(141),
          "expr"
        ])
      ])
    ]),
--  source_position(130),
+-  source_position(134),
 +  source_position(145),
    ";",
    hard_line_break

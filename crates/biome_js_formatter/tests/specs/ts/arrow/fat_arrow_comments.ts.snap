@@ -1,0 +1,39 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/arrow/fat_arrow_comments.ts
+---
+
+# Input
+
+```ts
+const f1 = (a): any /* b */ /* c */ => a;
+const f2 = (a): any => // comment
+  a;
+foo((a): any /* b */ /* c */ => a);
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+const f1 = (a): any /* b */ /* c */ => a;
+const f2 = (a): any =>
+	// comment
+	a;
+foo((a): any /* b */ /* c */ => a);
+
+```

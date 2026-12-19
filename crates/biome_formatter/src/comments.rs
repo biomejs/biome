@@ -263,6 +263,7 @@ pub struct DecoratedComment<L: Language> {
     comment: SyntaxTriviaPieceComments<L>,
     kind: CommentKind,
     suppression_kind: Option<SuppressionKind>,
+    is_before_removed_r_paren: bool,
 }
 
 impl<L: Language> DecoratedComment<L> {
@@ -323,6 +324,12 @@ impl<L: Language> DecoratedComment<L> {
     /// doesn't change that.
     pub fn preceding_node(&self) -> Option<&SyntaxNode<L>> {
         self.preceding.as_ref()
+    }
+
+    /// Returns `true` if the comment is right before the `)` of parentheses removed by a syntax
+    /// transform: `(a /* comment */)`.
+    pub fn is_before_removed_r_paren(&self) -> bool {
+        self.is_before_removed_r_paren
     }
 
     /// Takes the [`preceding_node`](DecoratedComment::preceding_node) and replaces it with [None].
