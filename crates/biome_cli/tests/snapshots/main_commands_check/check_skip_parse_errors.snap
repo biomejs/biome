@@ -64,8 +64,8 @@ valid.js format ━━━━━━━━━━━━━━━━━━━━━�
 
   × Formatter would have printed the following content:
   
-    1 │ for·(;·true;·);
-      │    +  +     +  
+    1 │ for·(;·true;);
+      │    +  +       
 
 ```
 

@@ -52,19 +52,8 @@ for (;a = function (x = b in c) {};);
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,21 +1,21 @@
- // https://github.com/babel/babel/blob/HEAD/packages/babel-generator/test/fixtures/parentheses/in-inside-for/input.js
- 
--for (var a = (b in c); ;);
--for (var a = 1 || (b in c); ;);
--for (var a = 1 + (2 || (b in c)); ;);
--for (var a = () => (b in c); ;);
--for (var a = 1 || (() => (b in c)); ;);
-+for (var a = (b in c); ; );
-+for (var a = 1 || (b in c); ; );
-+for (var a = 1 + (2 || (b in c)); ; );
-+for (var a = () => (b in c); ; );
-+for (var a = 1 || (() => (b in c)); ; );
+@@ -7,7 +7,7 @@
+ for (var a = 1 || (() => (b in c)); ;);
  for (
    var a = () => {
 -    (b in c);
@@ -72,49 +61,6 @@ for (;a = function (x = b in c) {};);
    };
    ;
  );
--for (var a = [(b in c)]; ;);
--for (var a = { b: (b in c) }; ;);
--for (var a = (x = (b in c)) => {}; ;);
--for (var a = class extends (b in c) {}; ;);
--for (var a = function (x = (b in c)) {}; ;);
-+for (var a = [(b in c)]; ; );
-+for (var a = { b: (b in c) }; ; );
-+for (var a = (x = (b in c)) => {}; ; );
-+for (var a = class extends (b in c) {}; ; );
-+for (var a = function (x = (b in c)) {}; ; );
- 
- for (var a in b in c);
- for (var a in 1 || b in c);
-@@ -31,19 +31,19 @@
- for (var a in class extends (b in c) {});
- for (var a in function (x = b in c) {});
- 
--for (; (a = b in c););
--for (; (a = 1 || b in c););
--for (; (a = 1 + (2 || b in c)););
--for (; (a = () => b in c););
--for (; (a = 1 || (() => b in c)););
-+for (; (a = b in c); );
-+for (; (a = 1 || b in c); );
-+for (; (a = 1 + (2 || b in c)); );
-+for (; (a = () => b in c); );
-+for (; (a = 1 || (() => b in c)); );
- for (
-   ;
-   (a = () => {
-     b in c;
-   });
- );
--for (; (a = [b in c]););
--for (; (a = { b: b in c }););
--for (; (a = (x = b in c) => {}););
--for (; (a = class extends (b in c) {}););
--for (; (a = function (x = b in c) {}););
-+for (; (a = [b in c]); );
-+for (; (a = { b: b in c }); );
-+for (; (a = (x = b in c) => {}); );
-+for (; (a = class extends (b in c) {}); );
-+for (; (a = function (x = b in c) {}); );
 ```
 
 # Output
@@ -122,22 +68,22 @@ for (;a = function (x = b in c) {};);
 ```js
 // https://github.com/babel/babel/blob/HEAD/packages/babel-generator/test/fixtures/parentheses/in-inside-for/input.js
 
-for (var a = (b in c); ; );
-for (var a = 1 || (b in c); ; );
-for (var a = 1 + (2 || (b in c)); ; );
-for (var a = () => (b in c); ; );
-for (var a = 1 || (() => (b in c)); ; );
+for (var a = (b in c); ;);
+for (var a = 1 || (b in c); ;);
+for (var a = 1 + (2 || (b in c)); ;);
+for (var a = () => (b in c); ;);
+for (var a = 1 || (() => (b in c)); ;);
 for (
   var a = () => {
     b in c;
   };
   ;
 );
-for (var a = [(b in c)]; ; );
-for (var a = { b: (b in c) }; ; );
-for (var a = (x = (b in c)) => {}; ; );
-for (var a = class extends (b in c) {}; ; );
-for (var a = function (x = (b in c)) {}; ; );
+for (var a = [(b in c)]; ;);
+for (var a = { b: (b in c) }; ;);
+for (var a = (x = (b in c)) => {}; ;);
+for (var a = class extends (b in c) {}; ;);
+for (var a = function (x = (b in c)) {}; ;);
 
 for (var a in b in c);
 for (var a in 1 || b in c);
@@ -153,22 +99,22 @@ for (var a in (x = b in c) => {});
 for (var a in class extends (b in c) {});
 for (var a in function (x = b in c) {});
 
-for (; (a = b in c); );
-for (; (a = 1 || b in c); );
-for (; (a = 1 + (2 || b in c)); );
-for (; (a = () => b in c); );
-for (; (a = 1 || (() => b in c)); );
+for (; (a = b in c););
+for (; (a = 1 || b in c););
+for (; (a = 1 + (2 || b in c)););
+for (; (a = () => b in c););
+for (; (a = 1 || (() => b in c)););
 for (
   ;
   (a = () => {
     b in c;
   });
 );
-for (; (a = [b in c]); );
-for (; (a = { b: b in c }); );
-for (; (a = (x = b in c) => {}); );
-for (; (a = class extends (b in c) {}); );
-for (; (a = function (x = b in c) {}); );
+for (; (a = [b in c]););
+for (; (a = { b: b in c }););
+for (; (a = (x = b in c) => {}););
+for (; (a = class extends (b in c) {}););
+for (; (a = function (x = b in c) {}););
 ```
 
 # Lines exceeding max width of 80 characters
