@@ -1,0 +1,15 @@
+# should not generate diagnostics
+query test {
+  users {
+    id
+    name
+    email
+  }
+}
+
+# Duplicate arguments and variables are reported by noDuplicateArgumentNames and noDuplicateVariableNames
+query test($v: String, $v: String) {
+  users(first: 100, first: 50) {
+    id
+  }
+}
