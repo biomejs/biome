@@ -13,6 +13,7 @@ use biome_rule_options::use_consistent_function_style::{
     FunctionStyle, UseConsistentFunctionStyleOptions,
 };
 use biome_rule_options::use_consistent_unicode_bom::UnicodeBom;
+use biome_rule_options::use_uint8_array_hex::UseUint8ArrayHexOptions;
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -812,6 +813,11 @@ impl Rules {
                                 result.insert(Rule::UnicornNumericSeparatorsStyle(conf));
                             }
                         }
+                        "unicorn/prefer-uint8array-hex" => {
+                            if let Some(conf) = RuleConf::deserialize(ctx, &value, name) {
+                                result.insert(Rule::UnicornPreferUint8ArrayHex(conf));
+                            }
+                        }
                         // Other rules
                         rule_name => {
                             if let Some(conf) = RuleConf::<()>::deserialize(ctx, &value, name) {
@@ -1405,6 +1411,7 @@ pub(crate) enum Rule {
     UnicornConsistentJsonFileRead(RuleConf<eslint_unicorn::ConsistentJsonFileReadOption>),
     UnicornFilenameCase(RuleConf<eslint_unicorn::FilenameCaseOptions>),
     UnicornNumericSeparatorsStyle(RuleConf<eslint_unicorn::NumericSeparatorsStyleOptions>),
+    UnicornPreferUint8ArrayHex(RuleConf<UseUint8ArrayHexOptions>),
     UnusedImportsNoUnusedVars(RuleConf<NoUnusedVarsOptions>),
     VueBlockLang(RuleConf<eslint_vue::BlockLangOptions>),
     VueNoRestrictedHtmlElements(RuleConf<eslint_vue::RestrictedHtmlElement>),
@@ -1463,6 +1470,7 @@ impl Rule {
             Self::UnicornNumericSeparatorsStyle(_) => {
                 Cow::Borrowed("unicorn/numeric-separators-style")
             }
+            Self::UnicornPreferUint8ArrayHex(_) => Cow::Borrowed("unicorn/prefer-uint8array-hex"),
             Self::UnusedImportsNoUnusedVars(_) => Cow::Borrowed("unused-imports/no-unused-vars"),
             Self::VueNoRestrictedHtmlElements(_) => {
                 Cow::Borrowed("vue/no-restricted-html-elements")

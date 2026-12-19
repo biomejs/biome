@@ -1,0 +1,78 @@
+---
+source: crates/biome_cli/src/execute/migrate/eslint_to_biome.rs
+expression: valid.jsonc
+---
+## ESLint Config
+
+```json
+{
+	"overrides": [
+		{
+			"files": ["node.js"],
+			"rules": {
+				"unicorn/prefer-uint8array-hex": [
+					"error",
+					{ "checkBufferDecoding": false }
+				]
+			}
+		},
+		{
+			"files": ["web.js"],
+			"rules": {
+				"unicorn/prefer-uint8array-hex": [
+					"warn",
+					{ "checkBufferDecoding": true }
+				]
+			}
+		}
+	],
+	"rules": { "unicorn/prefer-uint8array-hex": "warn" }
+}
+
+```
+
+## Biome Config Before Migration
+
+```json
+{}
+
+```
+
+## Biome Config After Migration
+
+```json
+{
+	"linter": {
+		"rules": { "preset": "none", "nursery": { "useUint8ArrayHex": "warn" } }
+	},
+	"overrides": [
+		{
+			"includes": ["node.js"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"useUint8ArrayHex": {
+							"level": "error",
+							"options": { "checkBufferDecoding": false }
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["web.js"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"useUint8ArrayHex": {
+							"level": "warn",
+							"options": { "checkBufferDecoding": true }
+						}
+					}
+				}
+			}
+		}
+	]
+}
+
+```

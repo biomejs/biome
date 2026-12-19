@@ -620,6 +620,7 @@ define_categories! {
     "lint/nursery/useTopLevelDescribe": "https://biomejs.dev/linter/rules/use-top-level-describe",
     "lint/nursery/useTopLevelHeading": "https://biomejs.dev/linter/rules/use-top-level-heading",
     "lint/nursery/useTopLevelRequire": "https://biomejs.dev/linter/rules/use-top-level-require",
+    "lint/nursery/useUint8ArrayHex": "https://biomejs.dev/linter/rules/use-uint8-array-hex",
     "lint/nursery/useUnaryMinus": "https://biomejs.dev/linter/rules/use-unary-minus",
     "lint/nursery/useUniqueArgumentNames": "https://biomejs.dev/linter/rules/use-unique-argument-names",
     "lint/nursery/useUniqueFieldDefinitionNames": "https://biomejs.dev/linter/rules/use-unique-field-definition-names",
