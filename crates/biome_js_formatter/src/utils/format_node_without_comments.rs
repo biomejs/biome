@@ -139,7 +139,7 @@ impl FormatRule<AnyJsExpression> for FormatAnyJsExpressionWithoutComments {
                 FormatJsPreUpdateExpression.fmt_node(node, f)
             }
             AnyJsExpression::JsSequenceExpression(node) => {
-                FormatJsSequenceExpression.fmt_node(node, f)
+                FormatJsSequenceExpression::default().fmt_node(node, f)
             }
             AnyJsExpression::JsStaticMemberExpression(node) => {
                 FormatJsStaticMemberExpression.fmt_node(node, f)

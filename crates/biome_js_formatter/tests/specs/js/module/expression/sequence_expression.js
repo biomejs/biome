@@ -31,3 +31,28 @@ aLongIdentifierName,
     aLongIdentifierName,
     aLongIdentifierName,
     aLongIdentifierName;
+
+({} = a), b;
+(function () {}), b;
+(class {}), b;
+"use strict", b;
+if (x) a, b;
+a, b; // trailing
+// leading
+a, b;
+(a, b);
+a, (b, c);
+(a, b), c;
+((a, b)), c;
+((a, b), c), d;
+((a), b), c;
+(a), b, c;
+(a, b /* c */), d;
+x = (a, (b, c));
+x = (aaaaaaaaaaaaaaaaaaaaaaaa, (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccccc), ddddddddddddddd);
+(aaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, ccccccccccccccccc), dddddddddddddddddd, eeeeeeeeeeeeeeeeeeeee;
+for ((a = 1, b), c;;) {}
+for (a, (b = 1, c);;) {}
+for (a = 1, b, c;;) {}
+x => ((a, b), c);
+x = /** @type {Foo} */ (a, b);
