@@ -70,6 +70,10 @@ impl Rule for NoApproximativeNumericConstant {
             return None;
         };
         let (decimal, fraction) = num.split_once('.')?;
+        // Trailing zeros carry no precision, so they must not count towards the
+        // minimum number of significant digits. Otherwise a literal such as
+        // `3.000` would be reported as an approximation of `Math.PI`.
+        let fraction = fraction.trim_end_matches('0');
         if fraction.len() < (MIN_FRACTION_DIGITS as usize)
             || !matches!(decimal, "" | "0" | "1" | "2" | "3")
             || fraction.contains(['e', 'E'])
