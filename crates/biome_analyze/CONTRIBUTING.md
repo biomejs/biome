@@ -811,7 +811,9 @@ and do not need to be handled by the rule itself.
 > We instead provide a ***`serde`-inspired*** implementation in `biome_deserialize` and `biome_deserialize_macros` that [differs in some aspects](../biome_deserialize/README.md), like being fault-tolerant.
 
 The compiler should warn you that `MyRuleOptions` does not implement some required types.
-We currently require implementing _serde_'s `Deserialize`/`Serialize` traits.
+We currently require implementing `biome_deserialize`'s `Deserializable` trait and _serde_'s `Serialize` trait.
+Don't implement _serde_'s `Deserialize` trait: configurations that clients send to the workspace are read with `Deserializable` too, without running validators.
+`Serialize` must write a form that `Deserializable` reads back as the same value.
 
 Also, we use other `serde` macros to adjust the JSON configuration:
 - `rename_all = "camelCase"`: it renames all fields in camel-case, so they are in line with the naming style of the `biome.json`.
@@ -825,9 +827,9 @@ You can simply use the derive macros provided by `serde`, `biome_deserialize` an
 ```rust
 // crates/biome_rule_options/lib/use_my_rule.rs
 use biome_deserialize_macros::Deserializable;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, Deserializable)]
+#[derive(Debug, Default, Clone, Serialize, Deserializable)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseMyRuleOptions {

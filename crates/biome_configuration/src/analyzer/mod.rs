@@ -17,12 +17,12 @@ use biome_string_case::Case;
 use rustc_hash::FxHashSet;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::fmt::{Debug, Display, Formatter};
 use std::ops::Deref;
 use std::str::FromStr;
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
@@ -126,7 +126,7 @@ where
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleFixConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
@@ -280,7 +280,6 @@ impl From<RuleAssistPlainConfiguration> for Severity {
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
     Merge,
 )]
@@ -300,7 +299,7 @@ pub enum RulePlainConfiguration {
     Error,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleAssistConfiguration<T: Default> {
     Plain(RuleAssistPlainConfiguration),
@@ -403,7 +402,6 @@ where
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
 )]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -430,9 +428,7 @@ impl Merge for RuleAssistPlainConfiguration {
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleAssistWithOptions<T: Default> {
     /// The severity of the emitted diagnostics by the rule
@@ -473,9 +469,7 @@ where
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -520,9 +514,7 @@ where
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithFixOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -1089,7 +1081,7 @@ pub trait RuleGroupExt: Default + Merge + Debug + From<GroupPlainConfiguration> 
     fn set_recommended(&mut self, value: Option<bool>);
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum SeverityOrGroup<G> {
     Plain(GroupPlainConfiguration),
@@ -1147,7 +1139,6 @@ where
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
     Merge,
 )]

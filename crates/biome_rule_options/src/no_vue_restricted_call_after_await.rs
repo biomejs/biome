@@ -2,9 +2,9 @@ use biome_deserialize::{
     Deserializable, DeserializableType, DeserializableValue, DeserializationContext,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoVueRestrictedCallAfterAwaitOptions {
@@ -21,7 +21,7 @@ impl NoVueRestrictedCallAfterAwaitOptions {
     }
 }
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RestrictedFunction {
@@ -37,7 +37,7 @@ pub struct RestrictedFunction {
     pub message: Option<Box<str>>,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum RestrictedFunctionPath {
@@ -57,7 +57,7 @@ impl RestrictedFunctionPath {
     }
 
     fn is_default(&self) -> bool {
-        matches!(self.names(), [name] if name.as_ref() == Self::DEFAULT_NAME)
+        matches!(self, Self::Name(name) if name.as_ref() == Self::DEFAULT_NAME)
     }
 }
 

@@ -111,6 +111,7 @@ impl Visitor for ReactCompilerVisitor {
             self.options = Some(
                 ctx.options
                     .rule_options::<UseReactCompiler>()
+                    .cloned()
                     .unwrap_or_default(),
             );
         }

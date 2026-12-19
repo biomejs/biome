@@ -604,7 +604,7 @@ fn generate_for_groups(
             use biome_deserialize_macros::{Deserializable, Merge};
             use biome_diagnostics::{Category, Severity};
             use rustc_hash::FxHashSet;
-            use serde::{Deserialize, Serialize};
+            use serde::Serialize;
             use crate::analyzer::presets::PresetConfig;
             use biome_analyze::RulePreset;
             #[cfg(feature = "schema")]
@@ -671,7 +671,7 @@ fn generate_for_groups(
                 }
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Actions {
@@ -760,7 +760,7 @@ fn generate_for_groups(
             use biome_deserialize_macros::{Deserializable, Merge};
             use biome_diagnostics::{Category, Severity};
             use rustc_hash::FxHashSet;
-            use serde::{Deserialize, Serialize};
+            use serde::Serialize;
             use crate::analyzer::presets::PresetConfig;
             use biome_analyze::RulePreset;
             #[cfg(feature = "schema")]
@@ -827,7 +827,7 @@ fn generate_for_groups(
                 }
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Rules {

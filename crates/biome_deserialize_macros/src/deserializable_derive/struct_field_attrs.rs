@@ -31,6 +31,10 @@ pub struct StructFieldAttrs {
     /// If `true`, this field will not be deserialized at all.
     pub skip: bool,
 
+    /// If `true`, this field is only known when the value comes from another
+    /// program. A file that contains it has an unknown key.
+    pub transport_only: bool,
+
     /// Optional validation function to be called on the field value.
     pub validate: Option<Path>,
 
@@ -65,6 +69,8 @@ impl TryFrom<&Vec<Attribute>> for StructFieldAttrs {
                                 opts.rest = true;
                             } else if path.is_ident("skip") {
                                 opts.skip = true;
+                            } else if path.is_ident("transport_only") {
+                                opts.transport_only = true;
                             } else {
                                 let path_str = path.to_token_stream().to_string();
                                 return Err(Error::new(
