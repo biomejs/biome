@@ -16,6 +16,7 @@ use crate::syntax::object::{is_at_object_member_name, parse_object_member_name};
 use crate::syntax::pattern::{ParseArrayPattern, ParseObjectPattern, ParseWithDefaultPattern};
 use biome_js_syntax::{JsSyntaxKind::*, *};
 use biome_parser::diagnostic::expected_any;
+use biome_parser::event::Event;
 use biome_parser::parse_recovery::ParseRecoveryTokenSet;
 use biome_rowan::AstNode;
 
@@ -253,6 +254,10 @@ fn try_expression_to_assignment(
         return Err(target);
     }
 
+    if let Some(assignment) = try_retype_as_assignment(p, &target) {
+        return Ok(assignment);
+    }
+
     // At this point it's guaranteed that the root node can be mapped to an assignment,
     // but it's not yet guaranteed if it is valid or not (for example, a static member expression
     // is valid, except if it uses optional chaining).
@@ -260,6 +265,75 @@ fn try_expression_to_assignment(
     rewrite_events(&mut reparse_assignment, checkpoint, p);
 
     Ok(reparse_assignment.result.unwrap())
+}
+
+/// Converts the most common assignment targets by changing their events in place, which
+/// avoids replaying them through [ReparseAssignment]. Produces the same tree and diagnostics
+/// as [ReparseAssignment], and returns `None` for any target it doesn't handle.
+fn try_retype_as_assignment(p: &mut JsParser, target: &CompletedMarker) -> Option<CompletedMarker> {
+    match target.kind(p) {
+        JS_IDENTIFIER_EXPRESSION => {
+            let identifier = target.preceded_child(p)?;
+            if identifier.kind(p) != JS_REFERENCE_IDENTIFIER {
+                return None;
+            }
+
+            let mut assignment = target.clone().replace_with_preceded_child(p)?;
+            assignment.change_kind(p, JS_IDENTIFIER_ASSIGNMENT);
+
+            let name = assignment.text(p);
+            if matches!(name, "eval" | "arguments") && p.state().strict().is_some() {
+                let error = p.err_builder(
+                    format!("Illegal use of `{name}` as an identifier in strict mode"),
+                    assignment.range(p),
+                );
+                p.error(error);
+                assignment.change_to_bogus(p);
+            }
+
+            Some(assignment)
+        }
+        kind @ (JS_STATIC_MEMBER_EXPRESSION | JS_COMPUTED_MEMBER_EXPRESSION) => {
+            let mut assignment = target.clone();
+            let optional = direct_tokens(assignment.own_events(p)).any(|token| token == T![?.]);
+
+            if optional {
+                assignment.change_kind(p, JS_BOGUS_ASSIGNMENT);
+                let range = assignment.range(p);
+                p.error(
+                    p.err_builder(
+                        format!("Invalid assignment to `{}`", assignment.text(p)),
+                        range,
+                    )
+                    .with_hint("This expression cannot be assigned to"),
+                );
+            } else if kind == JS_STATIC_MEMBER_EXPRESSION {
+                assignment.change_kind(p, JS_STATIC_MEMBER_ASSIGNMENT);
+            } else {
+                assignment.change_kind(p, JS_COMPUTED_MEMBER_ASSIGNMENT);
+            }
+
+            Some(assignment)
+        }
+        _ => None,
+    }
+}
+
+/// Returns the kinds of the tokens in `events` that aren't inside a child node.
+fn direct_tokens(events: &[Event<JsSyntaxKind>]) -> impl Iterator<Item = JsSyntaxKind> + '_ {
+    let mut depth = 0usize;
+    events.iter().filter_map(move |event| match event {
+        Event::Start { kind, .. } if *kind != JsSyntaxKind::TOMBSTONE => {
+            depth += 1;
+            None
+        }
+        Event::Finish => {
+            depth -= 1;
+            None
+        }
+        Event::Token { kind, .. } if depth == 0 => Some(*kind),
+        _ => None,
+    })
 }
 
 struct ReparseAssignment {
