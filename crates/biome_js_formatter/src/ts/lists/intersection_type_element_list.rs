@@ -23,15 +23,19 @@ impl FormatRule<TsIntersectionTypeElementList> for FormatTsIntersectionTypeEleme
 
             let is_object_type_like = is_object_like_type(node);
 
+            let has_leading_own_line_comment =
+                f.comments().has_leading_own_line_comment(node.syntax());
+
             // always inline first element
             if index == 0 {
                 write!(f, [node.format()])?;
-            } else if !is_prev_object_type_like && !is_object_type_like {
-                // If no object is involved, go to the next line if it breaks. Keep `&` before an
-                // own-line comment: Prettier's `& // c` moves the comment when formatted again.
-                if operator_linebreak.is_before()
-                    && !f.comments().has_leading_own_line_comment(node.syntax())
-                {
+            } else if (!is_prev_object_type_like && !is_object_type_like)
+                || has_leading_own_line_comment
+            {
+                // If no object is involved, or the element starts with an own-line comment, go
+                // to the next line if it breaks. Keep `&` before an own-line comment: Prettier's
+                // `& // c` moves the comment when formatted again.
+                if operator_linebreak.is_before() && !has_leading_own_line_comment {
                     write!(
                         f,
                         [indent(&format_args![

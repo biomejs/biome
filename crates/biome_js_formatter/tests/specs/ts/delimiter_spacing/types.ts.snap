@@ -909,7 +909,7 @@ function f13< T extends U[] >() {}
 function f14< T extends () => U >() {}
 
 // Type parameter extending conditional type
-function f15< T extends U extends V ? W : X >() {}
+function f15< T extends ( U extends V ? W : X ) >() {}
 
 // Generic method in class
 class A3 {

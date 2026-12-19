@@ -964,11 +964,7 @@ export interface JsForOfStatement extends JsAstNode {
 	withBody(value: AnyJsStatement): JsForOfStatement;
 	token(
 		field:
-			| "forToken"
-			| "awaitToken"
-			| "lParenToken"
-			| "ofToken"
-			| "rParenToken",
+			"forToken" | "awaitToken" | "lParenToken" | "ofToken" | "rParenToken",
 	): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
