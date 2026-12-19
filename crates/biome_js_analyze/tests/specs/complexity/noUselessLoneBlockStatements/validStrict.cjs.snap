@@ -1,0 +1,32 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: validStrict.cjs
+---
+# Input
+```cjs
+/* should not generate diagnostics */
+"use strict";
+
+{
+ function h() {}
+}
+
+function nested() {
+ "use strict";
+ {
+  function h() {}
+ }
+ return typeof h;
+}
+
+class K {
+ m() {
+  {
+   function h() {}
+  }
+  return typeof h;
+ }
+}
+
+```
