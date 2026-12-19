@@ -68,11 +68,6 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_array_delete::NoArrayDeleteOptions>(),
     ));
     result.push((
-        "nursery",
-        "noArrayForEach",
-        TypeId::of::<biome_rule_options::no_array_for_each::NoArrayForEachOptions>(),
-    ));
-    result.push((
         "suspicious",
         "noArrayIndexKey",
         TypeId::of::<biome_rule_options::no_array_index_key::NoArrayIndexKeyOptions>(),
@@ -1579,6 +1574,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<
             biome_rule_options::no_solid_destructured_props::NoSolidDestructuredPropsOptions,
         >(),
+    ));
+    result.push((
+        "nursery",
+        "noSolidEarlyReturn",
+        TypeId::of::<biome_rule_options::no_solid_early_return::NoSolidEarlyReturnOptions>(),
     ));
     result.push((
         "suspicious",
@@ -3123,7 +3123,9 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "useGetterReturn",
         TypeId::of::<biome_rule_options::use_getter_return::UseGetterReturnOptions>(),
     ));
+    result.push(("nursery", "useGithubActionsWorkflowJobName", TypeId::of::<biome_rule_options::use_github_actions_workflow_job_name::UseGithubActionsWorkflowJobNameOptions>()));
     result.push(("nursery", "useGithubActionsWorkflowName", TypeId::of::<biome_rule_options::use_github_actions_workflow_name::UseGithubActionsWorkflowNameOptions>()));
+    result.push(("nursery", "useGithubActionsWorkflowStepName", TypeId::of::<biome_rule_options::use_github_actions_workflow_step_name::UseGithubActionsWorkflowStepNameOptions>()));
     result.push((
         "nursery",
         "useGlobalRegexInMatchAll",

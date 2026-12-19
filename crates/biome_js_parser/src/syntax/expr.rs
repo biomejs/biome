@@ -1653,6 +1653,13 @@ impl RewriteParseEvents for DeleteExpressionRewriter {
             };
 
             self.exited_private_name = kind == JS_PRIVATE_NAME;
+        } else if kind == JS_SEQUENCE_EXPRESSION {
+            // `delete (a, b)` and `delete (0, this.#x)` are valid: the operand is a
+            // sequence expression, not the identifier or private member that happens
+            // to be its last element.
+            self.exited_ident_expr = None;
+            self.exited_private_member_expr = None;
+            self.exited_private_name = false;
         }
 
         self.result = Some(node.into());

@@ -30,7 +30,7 @@ pub struct Workflow {
     pub run_name: Option<String>,
     pub on: Option<WorkflowTriggers>,
     pub env: Option<FxHashMap<String, Scalar>>,
-    pub jobs: Option<FxHashMap<String, Job>>,
+    pub jobs: Option<Jobs>,
 }
 
 impl Workflow {
@@ -133,10 +133,69 @@ impl<S> DeserializationVisitor<S> for WorkflowNameVisitor {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct Jobs(pub Vec<JobEntry>);
+
+impl Jobs {
+    pub fn get(&self, id: &str) -> Option<&Job> {
+        self.0
+            .iter()
+            .find_map(|entry| (entry.id == id).then_some(&entry.job))
+    }
+}
+
+#[derive(Debug)]
+pub struct JobEntry {
+    pub id: String,
+    pub range: TextRange,
+    pub job: Job,
+}
+
+impl Deserializable for Jobs {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, JobsVisitor, name)
+    }
+}
+
+struct JobsVisitor;
+
+impl<S> DeserializationVisitor<S> for JobsVisitor {
+    type Output = Jobs;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::MAP;
+
+    fn visit_map(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut jobs = Vec::new();
+        for (key, value) in members.flatten() {
+            let Some(id) = Text::deserialize(ctx, &key, "") else {
+                continue;
+            };
+            let Some(job) = Job::deserialize(ctx, &value, &id) else {
+                continue;
+            };
+            jobs.push(JobEntry {
+                id: id.text().to_string(),
+                range: key.range(),
+                job,
+            });
+        }
+        Some(Jobs(jobs))
+    }
+}
+
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub struct Job {
-    pub name: Option<String>,
+    pub name: WorkflowName,
     #[deserializable(rename = "runs-on")]
     pub runs_on: Option<RunsOn>,
     pub needs: Option<OneOrMany>,
@@ -144,14 +203,61 @@ pub struct Job {
     pub env: Option<FxHashMap<String, Scalar>>,
     pub uses: Option<String>,
     pub with: Option<FxHashMap<String, Scalar>>,
-    pub steps: Option<Vec<Step>>,
+    pub steps: Option<Steps>,
+}
+
+#[derive(Debug, Default)]
+pub struct Steps(pub Vec<StepEntry>);
+
+#[derive(Debug)]
+pub struct StepEntry {
+    pub range: TextRange,
+    pub step: Step,
+}
+
+impl Deserializable for Steps {
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
+        name: &str,
+    ) -> Option<Self> {
+        value.deserialize(ctx, StepsVisitor, name)
+    }
+}
+
+struct StepsVisitor;
+
+impl<S> DeserializationVisitor<S> for StepsVisitor {
+    type Output = Steps;
+    const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::ARRAY;
+
+    fn visit_array(
+        self,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        items: &mut dyn ExactSizeIterator<Item = Option<Box<dyn DeserializableValue<State = S>>>>,
+        _range: TextRange,
+        _name: &str,
+    ) -> Option<Self::Output> {
+        let mut steps = Vec::with_capacity(items.len());
+        for (index, item) in items.enumerate() {
+            let Some(item) = item else {
+                continue;
+            };
+            let range = item.range();
+            ctx.enter_index(index, range);
+            let step = Step::deserialize(ctx, &item, "");
+            ctx.exit_index();
+            steps.extend(step.map(|step| StepEntry { range, step }));
+        }
+        Some(Steps(steps))
+    }
 }
 
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub struct Step {
     pub id: Option<String>,
-    pub name: Option<String>,
+    pub name: WorkflowName,
     pub r#if: Option<Condition>,
     pub uses: Option<String>,
     pub run: Option<String>,
@@ -587,8 +693,8 @@ jobs:
         assert_eq!(env["EMPTY"], Scalar::Null);
 
         let jobs = workflow.jobs.unwrap();
-        let build = &jobs["build"];
-        assert_eq!(build.name.as_deref(), Some("Build"));
+        let build = jobs.get("build").unwrap();
+        assert!(matches!(&build.name, WorkflowName::Named { text, .. } if text == "Build"));
         assert_eq!(
             build.runs_on,
             Some(RunsOn {
@@ -607,7 +713,14 @@ jobs:
             ))
         );
 
-        let steps = build.steps.as_ref().unwrap();
+        let steps: Vec<_> = build
+            .steps
+            .as_ref()
+            .unwrap()
+            .0
+            .iter()
+            .map(|entry| &entry.step)
+            .collect();
         assert_eq!(steps.len(), 3);
         assert_eq!(steps[0].uses.as_deref(), Some("actions/checkout@v4"));
         assert_eq!(steps[1].id.as_deref(), Some("setup"));
@@ -622,7 +735,7 @@ jobs:
             Scalar::String("bar".to_string())
         );
 
-        let deploy = &jobs["deploy"];
+        let deploy = jobs.get("deploy").unwrap();
         assert_eq!(
             deploy.uses.as_deref(),
             Some("./.github/workflows/deploy.yml")
@@ -654,12 +767,15 @@ jobs:
         );
         let jobs = workflow.jobs.unwrap();
         assert_eq!(
-            jobs["a"].runs_on.as_ref().unwrap().labels,
+            jobs.get("a").unwrap().runs_on.as_ref().unwrap().labels,
             ["self-hosted", "linux"]
         );
-        assert_eq!(jobs["a"].needs, Some(OneOrMany(vec!["build".to_string()])));
         assert_eq!(
-            jobs["b"].runs_on,
+            jobs.get("a").unwrap().needs,
+            Some(OneOrMany(vec!["build".to_string()]))
+        );
+        assert_eq!(
+            jobs.get("b").unwrap().runs_on,
             Some(RunsOn {
                 group: Some("large".to_string()),
                 labels: vec!["ubuntu-22.04".to_string()]
@@ -700,6 +816,6 @@ jobs:
         assert!(!diagnostics.is_empty());
 
         let workflow = parse("jobs:\n  a:\n    steps: build\n");
-        assert!(workflow.jobs.unwrap()["a"].steps.is_none());
+        assert!(workflow.jobs.unwrap().get("a").unwrap().steps.is_none());
     }
 }

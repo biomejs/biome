@@ -5,7 +5,7 @@ use crate::runner::diagnostics::{ResultExt, ResultIoExt, UnhandledDiagnostic};
 use crate::runner::execution::Execution;
 use biome_console::{Console, ConsoleExt};
 use biome_diagnostics::{
-    DiagnosticExt, DiagnosticTags, Error, PrintDiagnostic, Severity, category,
+    DiagnosticExt, DiagnosticTags, Error, PrintDiagnostic, Severity, SharedSourceCode, category,
 };
 use biome_fs::{BiomePath, File, FileSystem, OpenOptions, resolve_symbolic_link_target};
 use biome_languages::DocumentFileSource;
@@ -64,7 +64,7 @@ pub(crate) enum Message {
     },
     Diagnostics {
         file_path: String,
-        content: String,
+        source_code: SharedSourceCode,
         diagnostics: Vec<Error>,
         skipped_diagnostics: u32,
         /// Total number of errors returned by the workspace (may exceed diagnostics.len()
@@ -356,10 +356,10 @@ impl<'ctx, 'app> WorkspaceFile<'ctx, 'app> {
 mod tests {
     use super::{ChangedFile, FileStatus, ProcessFile, WorkspaceFile};
     use crate::runner::crawler::CrawlerContext;
-    use crate::runner::execution::{AnalyzerSelectors, Execution};
+    use crate::runner::execution::Execution;
     use crate::runner::process_file::Message;
-    use biome_console::MarkupBuf;
-    use biome_diagnostics::{Category, Error, Severity, category};
+    use crate::runner::test_utils::TestExecution;
+    use biome_diagnostics::{Error, Severity};
     use biome_fs::{
         BiomePath, FileSystem, FileSystemExt, MemoryFileSystem, PathInterner, PathKind,
         TraversalContext,
@@ -367,61 +367,13 @@ mod tests {
     use biome_service::Workspace;
     use biome_service::projects::ProjectKey;
     use biome_service::workspace::{
-        FeatureName, FeaturesBuilder, FeaturesSupported, FileContent, GetFileContentParams,
-        OpenFileParams, OpenProjectParams, OpenProjectResult, SupportKind, server,
+        FeaturesSupported, FileContent, GetFileContentParams, OpenFileParams, OpenProjectParams,
+        OpenProjectResult, server,
     };
     use camino::Utf8PathBuf;
     use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
     use std::hash::RandomState;
     use std::sync::Arc;
-    use std::time::Duration;
-
-    #[derive(Debug)]
-    struct TestExecution {
-        write: bool,
-    }
-
-    impl Execution for TestExecution {
-        fn wanted_features(&self) -> FeatureName {
-            FeaturesBuilder::new().with_all().build()
-        }
-
-        fn not_requested_features(&self) -> FeatureName {
-            FeaturesBuilder::new().build()
-        }
-
-        fn can_handle(&self, _features: FeaturesSupported) -> bool {
-            true
-        }
-
-        fn is_vcs_targeted(&self) -> bool {
-            false
-        }
-
-        fn supports_kind(&self, _file_features: &FeaturesSupported) -> Option<SupportKind> {
-            None
-        }
-
-        fn get_stdin_file_path(&self) -> Option<&str> {
-            None
-        }
-
-        fn as_diagnostic_category(&self) -> &'static Category {
-            category!("check")
-        }
-
-        fn requires_write_access(&self) -> bool {
-            self.write
-        }
-
-        fn analyzer_selectors(&self) -> AnalyzerSelectors {
-            AnalyzerSelectors::default()
-        }
-
-        fn summary_phrase(&self, _files: usize, _duration: &Duration) -> MarkupBuf {
-            MarkupBuf::default()
-        }
-    }
 
     struct TestContext<'a> {
         fs: Arc<MemoryFileSystem>,

@@ -2962,11 +2962,6 @@ export interface Nursery {
 	 */
 	noArrayDelete?: NoArrayDeleteConfiguration;
 	/**
-	 * Disallow the forEach() method in favor of for...of loops.
-	 * See https://biomejs.dev/linter/rules/no-array-for-each
-	 */
-	noArrayForEach?: NoArrayForEachConfiguration;
-	/**
 	 * Disallow calling array methods on the arguments object.
 	 * See https://biomejs.dev/linter/rules/no-array-methods-on-arguments
 	 */
@@ -3506,6 +3501,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-single-promise-in-promise-methods
 	 */
 	noSinglePromiseInPromiseMethods?: NoSinglePromiseInPromiseMethodsConfiguration;
+	/**
+	 * Disallow early returns in Solid components.
+	 * See https://biomejs.dev/linter/rules/no-solid-early-return
+	 */
+	noSolidEarlyReturn?: NoSolidEarlyReturnConfiguration;
 	/**
 	 * Disallow subtracting two values only to compare the result with 0.
 	 * See https://biomejs.dev/linter/rules/no-subtraction-comparison
@@ -4427,10 +4427,20 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require a name for the jobs of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name
+	 */
+	useGithubActionsWorkflowJobName?: UseGithubActionsWorkflowJobNameConfiguration;
+	/**
 	 * Require a name for GitHub Actions workflows.
 	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-name
 	 */
 	useGithubActionsWorkflowName?: UseGithubActionsWorkflowNameConfiguration;
+	/**
+	 * Require a name for the steps of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name
+	 */
+	useGithubActionsWorkflowStepName?: UseGithubActionsWorkflowStepNameConfiguration;
 	/**
 	 * Require regular expressions passed to matchAll() to have the g flag.
 	 * See https://biomejs.dev/linter/rules/use-global-regex-in-match-all
@@ -6930,8 +6940,6 @@ export type NoArgumentsCallerOrCalleeConfiguration =
 	RulePlainConfiguration | RuleWithNoArgumentsCallerOrCalleeOptions;
 export type NoArrayDeleteConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayDeleteOptions;
-export type NoArrayForEachConfiguration =
-	RulePlainConfiguration | RuleWithNoArrayForEachOptions;
 export type NoArrayMethodsOnArgumentsConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
@@ -7149,6 +7157,8 @@ export type NoShortTimeValuesConfiguration =
 	RulePlainConfiguration | RuleWithNoShortTimeValuesOptions;
 export type NoSinglePromiseInPromiseMethodsConfiguration =
 	RulePlainConfiguration | RuleWithNoSinglePromiseInPromiseMethodsOptions;
+export type NoSolidEarlyReturnConfiguration =
+	RulePlainConfiguration | RuleWithNoSolidEarlyReturnOptions;
 export type NoSubtractionComparisonConfiguration =
 	RulePlainConfiguration | RuleWithNoSubtractionComparisonOptions;
 export type NoSvelteAddEventListenerConfiguration =
@@ -7517,8 +7527,12 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseGithubActionsWorkflowJobNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowNameOptions;
+export type UseGithubActionsWorkflowStepNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowStepNameOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
 	RulePlainConfiguration | RuleWithUseGlobalRegexInMatchAllOptions;
 export type UseGlobalRegexInReplaceAllConfiguration =
@@ -9561,10 +9575,6 @@ export interface RuleWithNoArrayDeleteOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayDeleteOptions;
 }
-export interface RuleWithNoArrayForEachOptions {
-	level: RulePlainConfiguration;
-	options?: NoArrayForEachOptions;
-}
 export interface RuleWithNoArrayMethodsOnArgumentsOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayMethodsOnArgumentsOptions;
@@ -10124,6 +10134,14 @@ export interface RuleWithNoSinglePromiseInPromiseMethodsOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoSinglePromiseInPromiseMethodsOptions;
+}
+export interface RuleWithNoSolidEarlyReturnOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoSolidEarlyReturnOptions;
 }
 export interface RuleWithNoSubtractionComparisonOptions {
 	/**
@@ -11125,9 +11143,17 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseGithubActionsWorkflowJobNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowJobNameOptions;
+}
 export interface RuleWithUseGithubActionsWorkflowNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowNameOptions;
+}
+export interface RuleWithUseGithubActionsWorkflowStepNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowStepNameOptions;
 }
 export interface RuleWithUseGlobalRegexInMatchAllOptions {
 	level: RulePlainConfiguration;
@@ -13704,7 +13730,6 @@ export type NoAccidentalBitwiseOperatorsOptions = {};
 export type NoAmdOptions = {};
 export type NoArgumentsCallerOrCalleeOptions = {};
 export type NoArrayDeleteOptions = {};
-export type NoArrayForEachOptions = {};
 export type NoArrayMethodsOnArgumentsOptions = {};
 export type NoArrayReduceOptions = {};
 export type NoArraySortForMinMaxOptions = {};
@@ -13990,6 +14015,7 @@ export interface NoShortTimeValuesOptions {
 	minimum?: number;
 }
 export type NoSinglePromiseInPromiseMethodsOptions = {};
+export type NoSolidEarlyReturnOptions = {};
 export type NoSubtractionComparisonOptions = {};
 export type NoSvelteAddEventListenerOptions = {};
 export type NoSvelteAsyncStoreOptions = {};
@@ -14542,7 +14568,9 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseGithubActionsWorkflowJobNameOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
+export type UseGithubActionsWorkflowStepNameOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
 /**
@@ -16410,7 +16438,6 @@ export type Category =
 	| "lint/nursery/noAmd"
 	| "lint/nursery/noArgumentsCallerOrCallee"
 	| "lint/nursery/noArrayDelete"
-	| "lint/nursery/noArrayForEach"
 	| "lint/nursery/noArrayMethodsOnArguments"
 	| "lint/nursery/noArrayReduce"
 	| "lint/nursery/noArraySortForMinMax"
@@ -16545,6 +16572,7 @@ export type Category =
 	| "lint/nursery/noSharedBranchCode"
 	| "lint/nursery/noShortTimeValues"
 	| "lint/nursery/noSinglePromiseInPromiseMethods"
+	| "lint/nursery/noSolidEarlyReturn"
 	| "lint/nursery/noSubtractionComparison"
 	| "lint/nursery/noSvelteAddEventListener"
 	| "lint/nursery/noSvelteAsyncStore"
@@ -16739,6 +16767,8 @@ export type Category =
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
 	| "lint/nursery/useGithubActionsWorkflowName"
+	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
 	| "lint/nursery/useImportRestrictions"

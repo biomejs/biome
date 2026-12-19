@@ -3,7 +3,7 @@
 use std::io;
 use std::io::{IsTerminal, Read, Write};
 use std::panic::RefUnwindSafe;
-use termcolor::{ColorChoice, StandardStream, StandardStreamLock};
+use termcolor::{BufferedStandardStream, ColorChoice};
 use write::{StringBuffer, Termcolor};
 
 pub mod fmt;
@@ -96,9 +96,9 @@ impl<T: Console + ?Sized> ConsoleExt for T {
 /// Implementation of [Console] printing messages to the standard output and standard error
 pub struct EnvConsole {
     /// Channel to print messages
-    out: StandardStream,
+    out: BufferedStandardStream,
     /// Channel to print errors
-    err: StandardStream,
+    err: BufferedStandardStream,
     /// Channel to read arbitrary input
     r#in: io::Stdin,
     /// Whether the reader of `out` has gone away
@@ -146,8 +146,8 @@ impl EnvConsole {
         let (out_mode, err_mode) = Self::compute_color(colors);
 
         Self {
-            out: StandardStream::stdout(out_mode),
-            err: StandardStream::stderr(err_mode),
+            out: BufferedStandardStream::stdout(out_mode),
+            err: BufferedStandardStream::stderr(err_mode),
             r#in: io::stdin(),
             out_closed: false,
             err_closed: false,
@@ -156,11 +156,14 @@ impl EnvConsole {
 
     pub fn set_color(&mut self, colors: ColorMode) {
         let (out_mode, err_mode) = Self::compute_color(colors);
-        self.out = StandardStream::stdout(out_mode);
-        self.err = StandardStream::stderr(err_mode);
+        self.out = BufferedStandardStream::stdout(out_mode);
+        self.err = BufferedStandardStream::stderr(err_mode);
     }
 
-    /// Runs `func` with a lock on the stream for `level`.
+    /// Runs `func` on the stream for `level`, then flushes the stream.
+    ///
+    /// The stream is buffered because the standard error is not, and printing
+    /// markup produces at least one write per markup node.
     ///
     /// A broken pipe means nobody is reading the stream anymore (e.g. the
     /// output was piped into `head`), so the stream is marked as closed and
@@ -168,18 +171,34 @@ impl EnvConsole {
     fn write_with(
         &mut self,
         level: LogLevel,
-        func: impl FnOnce(&mut StandardStreamLock) -> io::Result<()>,
+        func: impl FnOnce(&mut BufferedStandardStream) -> io::Result<()>,
     ) {
-        let (stream, closed) = match level {
-            LogLevel::Error => (&self.err, &mut self.err_closed),
-            LogLevel::Log => (&self.out, &mut self.out_closed),
+        let closed = match level {
+            LogLevel::Error => &mut self.err_closed,
+            LogLevel::Log => &mut self.out_closed,
         };
 
         if *closed {
             return;
         }
 
-        match func(&mut stream.lock()) {
+        // A long message reaches the stream in several writes. Holding the
+        // lock keeps the output of other threads from landing between them.
+        //
+        // The flush also happens when `func` fails, so that the part of the
+        // message that `func` printed before failing reaches the stream.
+        let result = match level {
+            LogLevel::Error => {
+                let _lock = io::stderr().lock();
+                func(&mut self.err).and(self.err.flush())
+            }
+            LogLevel::Log => {
+                let _lock = io::stdout().lock();
+                func(&mut self.out).and(self.out.flush())
+            }
+        };
+
+        match result {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::BrokenPipe => *closed = true,
             Err(error) => panic!("Failed to write to the console: {error}"),

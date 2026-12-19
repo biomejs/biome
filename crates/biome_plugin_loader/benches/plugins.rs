@@ -370,6 +370,41 @@ fn load(bencher: Bencher, case: &LoadCase) {
     bencher.bench_local(|| black_box(case.1.load(case.0)));
 }
 
+#[divan::bench(args = [1, 25, 50])]
+fn load_typescript(bencher: Bencher, rules: usize) {
+    let mut source = String::from(
+        r#"import { ast, defineRule, registerDiagnostic, type JsCallExpression } from "@biomejs/runtime/plugin";
+"#,
+    );
+    for index in 0..rules {
+        writeln!(
+            source,
+            r#"
+const restricted{index}: ReadonlySet<string> = new Set(["legacy{index}", "unsafe{index}"]);
+
+function isRestricted{index}(node: JsCallExpression): boolean {{
+    const callee = node.callee;
+    return callee?.kind === "JS_IDENTIFIER_EXPRESSION" && restricted{index}.has(callee.text);
+}}
+
+export const noRestrictedCall{index} = defineRule({{
+    query: ast("JS_CALL_EXPRESSION"),
+    run(node: JsCallExpression): void {{
+        if (!isRestricted{index}(node)) return;
+        const message: string = "Restricted function call";
+        registerDiagnostic(node, "error", message);
+    }},
+}});"#
+        )
+        .unwrap();
+    }
+    let path = Utf8Path::new("/plugin.ts");
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(path.into(), source);
+    collect_js_garbage();
+    bencher.bench_local(|| AnalyzerJsPlugin::load(fs.clone(), path, None).unwrap());
+}
+
 /// First analysis with a freshly loaded plugin. JS plugins create their
 /// context lazily in every thread, so this is what each worker thread pays
 /// once per run. Dropping the plugin, which tears down the JS context, is

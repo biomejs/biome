@@ -3629,16 +3629,6 @@
 			]
 		},
 		"NoArrayDeleteOptions": { "type": "object", "additionalProperties": false },
-		"NoArrayForEachConfiguration": {
-			"oneOf": [
-				{ "$ref": "#/$defs/RulePlainConfiguration" },
-				{ "$ref": "#/$defs/RuleWithNoArrayForEachOptions" }
-			]
-		},
-		"NoArrayForEachOptions": {
-			"type": "object",
-			"additionalProperties": false
-		},
 		"NoArrayIndexKeyConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -7236,6 +7226,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoSolidEarlyReturnConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoSolidEarlyReturnOptions" }
+			]
+		},
+		"NoSolidEarlyReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoSparseArrayConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -9855,13 +9855,6 @@
 						{ "type": "null" }
 					]
 				},
-				"noArrayForEach": {
-					"description": "Disallow the forEach() method in favor of for...of loops.\nSee https://biomejs.dev/linter/rules/no-array-for-each",
-					"anyOf": [
-						{ "$ref": "#/$defs/NoArrayForEachConfiguration" },
-						{ "type": "null" }
-					]
-				},
 				"noArrayMethodsOnArguments": {
 					"description": "Disallow calling array methods on the arguments object.\nSee https://biomejs.dev/linter/rules/no-array-methods-on-arguments",
 					"anyOf": [
@@ -10621,6 +10614,13 @@
 					"description": "Disallow passing an array with a single element to Promise.all(), Promise.any(), or Promise.race().\nSee https://biomejs.dev/linter/rules/no-single-promise-in-promise-methods",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoSinglePromiseInPromiseMethodsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noSolidEarlyReturn": {
+					"description": "Disallow early returns in Solid components.\nSee https://biomejs.dev/linter/rules/no-solid-early-return",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoSolidEarlyReturnConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11920,10 +11920,24 @@
 						{ "type": "null" }
 					]
 				},
+				"useGithubActionsWorkflowJobName": {
+					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowJobNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowName": {
 					"description": "Require a name for GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-name",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseGithubActionsWorkflowNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useGithubActionsWorkflowStepName": {
+					"description": "Require a name for the steps of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowStepNameConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -13725,15 +13739,6 @@
 				},
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoArrayDeleteOptions" }
-			},
-			"additionalProperties": false,
-			"required": ["level"]
-		},
-		"RuleWithNoArrayForEachOptions": {
-			"type": "object",
-			"properties": {
-				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
-				"options": { "$ref": "#/$defs/NoArrayForEachOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -17030,6 +17035,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoSolidDestructuredPropsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoSolidEarlyReturnOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoSolidEarlyReturnOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -20556,11 +20574,29 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseGithubActionsWorkflowJobNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowJobNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseGithubActionsWorkflowNameOptions": {
 			"type": "object",
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseGithubActionsWorkflowStepNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowStepNameOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -26832,6 +26868,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseGithubActionsWorkflowJobNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowJobNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowJobNameOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"UseGithubActionsWorkflowNameConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -26839,6 +26885,16 @@
 			]
 		},
 		"UseGithubActionsWorkflowNameOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowStepNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowStepNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowStepNameOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
