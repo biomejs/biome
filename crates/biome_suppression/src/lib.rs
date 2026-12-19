@@ -4,7 +4,6 @@ use biome_console::fmt::Formatter;
 use biome_console::markup;
 use biome_diagnostics::{Category, Diagnostic, Location, LogCategory, Severity, Visit, category};
 use biome_rowan::{TextLen, TextRange, TextSize};
-use std::ops::Add;
 
 /// Single instance of a suppression comment, with the following syntax:
 ///
@@ -170,6 +169,8 @@ pub fn parse_suppression_comment_with_line_prefix(
             return None;
         }
 
+        let directive_start = line;
+
         // it's a biome-ignore comment
         // Checks for `/biome[-_]ignore/i` without a regex, or skip the line
         // entirely if it doesn't match
@@ -177,34 +178,34 @@ pub fn parse_suppression_comment_with_line_prefix(
             line = line.strip_prefix(pattern)?;
         }
 
-        for all_pattern in ALL_PATTERNS {
-            if let Some(result) = line.strip_prefix(all_pattern) {
-                kind = SuppressionKind::All;
-                line = result;
-            }
+        if let Some(result) = ALL_PATTERNS
+            .iter()
+            .find_map(|pattern| line.strip_prefix(pattern))
+        {
+            kind = SuppressionKind::All;
+            line = result;
+        } else if let Some(result) = RANGE_START_PATTERNS
+            .iter()
+            .find_map(|pattern| line.strip_prefix(pattern))
+        {
+            kind = SuppressionKind::RangeStart;
+            line = result;
+        } else if let Some(result) = RANGE_END_PATTERNS
+            .iter()
+            .find_map(|pattern| line.strip_prefix(pattern))
+        {
+            kind = SuppressionKind::RangeEnd;
+            line = result;
         }
 
-        for start_pattern in RANGE_START_PATTERNS {
-            if let Some(result) = line.strip_prefix(start_pattern) {
-                kind = SuppressionKind::RangeStart;
-                line = result;
-            }
-        }
-
-        for end_pattern in RANGE_END_PATTERNS {
-            if let Some(result) = line.strip_prefix(end_pattern) {
-                kind = SuppressionKind::RangeEnd;
-                line = result;
-            }
+        // Reject unknown or chained hyphenated suffixes such as `biome-ignore-all-start`.
+        if line.starts_with('-') {
+            return None;
         }
 
         let original_size = line.text_len();
         let line = line.trim_start();
-        let range = base.find(kind.as_str()).map(|start| {
-            let start = TextSize::from(start as u32);
-            let end = start.add(kind.text_len());
-            TextRange::new(start, end)
-        })?;
+        let range = TextRange::at(offset_from(base, directive_start), kind.text_len());
 
         Some(
             parse_suppression_line(line, kind, range, original_size - line.text_len()).map_err(
@@ -1055,6 +1056,82 @@ mod tests_biome_ignore_inline {
                 span: TextRange::new(TextSize::from(16), TextSize::from(23))
             })],
         );
+    }
+
+    #[test]
+    fn parse_case_insensitive_and_underscore_suppressions() {
+        for (comment, expected_directive) in [
+            ("// BIOME-IGNORE lint: explanation", "BIOME-IGNORE"),
+            ("// biome_ignore lint: explanation", "biome_ignore"),
+            ("// biome-ignore-ALL lint: explanation", "biome-ignore-ALL"),
+            (
+                "// biome-ignore-START lint: explanation",
+                "biome-ignore-START",
+            ),
+            ("// biome-ignore-END lint: explanation", "biome-ignore-END"),
+        ] {
+            let parsed = parse_suppression_comment(comment).collect::<Vec<_>>();
+            let [Ok(suppression)] = parsed.as_slice() else {
+                panic!("expected single parsed suppression for {comment:?}, got {parsed:?}");
+            };
+            assert_eq!(
+                &comment[suppression.range()],
+                expected_directive,
+                "input: {comment:?}"
+            );
+            assert_eq!(
+                &comment[suppression.reason_range()],
+                "explanation",
+                "input: {comment:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn parse_multiline_block_comment_with_multiple_suppressions() {
+        let comment = concat!(
+            "/**\n",
+            " * biome-ignore lint: first reason\n",
+            " * biome-ignore format: second reason\n",
+            " */",
+        );
+        let parsed = parse_suppression_comment(comment).collect::<Vec<_>>();
+        let [Ok(first), Ok(second)] = parsed.as_slice() else {
+            panic!("expected two parsed suppressions, got {parsed:?}");
+        };
+
+        assert_eq!(&comment[first.range()], "biome-ignore");
+        assert_eq!(&comment[first.reason_range()], "first reason");
+
+        assert_eq!(&comment[second.range()], "biome-ignore");
+        assert!(
+            second.range().start() > first.range().end(),
+            "second suppression range {:?} should come after first {:?}",
+            second.range(),
+            first.range()
+        );
+        assert_eq!(&comment[second.reason_range()], "second reason");
+    }
+
+    #[test]
+    fn parse_multiline_block_comment_with_prose_mentioning_biome_ignore() {
+        let comment = concat!(
+            "/**\n",
+            " * Note: using biome-ignore below\n",
+            " * biome-ignore lint: actual reason\n",
+            " */",
+        );
+        let parsed = parse_suppression_comment(comment).collect::<Vec<_>>();
+        let [Ok(suppression)] = parsed.as_slice() else {
+            panic!("expected single parsed suppression, got {parsed:?}");
+        };
+
+        let expected_start = comment
+            .rfind("biome-ignore")
+            .expect("directive present in comment");
+        assert_eq!(usize::from(suppression.range().start()), expected_start);
+        assert_eq!(&comment[suppression.range()], "biome-ignore");
+        assert_eq!(&comment[suppression.reason_range()], "actual reason");
     }
 }
 
