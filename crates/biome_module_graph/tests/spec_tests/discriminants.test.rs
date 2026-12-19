@@ -1533,9 +1533,11 @@ fn destructured_elements_that_do_not_narrow_each_other() {
             ("mutable", "v", &["number", "string"]),
             ("readDefault", "v", &["number", "string"]),
             ("testedDefault", "v", &["number", "string"]),
-            // Biome types the rest of a union as an empty object, with or
-            // without the test, where TypeScript gives a union.
-            ("restElement", "rest", &["[]"]),
+            (
+                "restElement",
+                "rest",
+                &[r#"["v": number]"#, r#"["v": string]"#],
+            ),
             ("notDiscriminant", "kind", &["string: c", "string: s"]),
             ("written", "v", &["number", "string"]),
             ("writtenInClosure", "v", &["number", "string"]),
