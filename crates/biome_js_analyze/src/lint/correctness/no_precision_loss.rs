@@ -116,7 +116,9 @@ fn is_precision_lost(node: &JsNumberLiteralExpression) -> Option<bool> {
 }
 
 fn is_precision_lost_in_base_10(num: &str) -> Option<bool> {
-    const MAX_SIGNIFICANT_DIGITS_BASE10: u32 = 17;
+    // ESLint's `no-loss-of-precision` caps the requested precision at 100
+    // significant digits and reports every longer literal.
+    const MAX_SIGNIFICANT_DIGITS_BASE10: u32 = 100;
     let normalized = NormalizedNumber::new(num);
     let precision = normalized.precision();
     if precision == 0 {
