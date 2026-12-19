@@ -164,6 +164,7 @@ fn javascript_resolver_experimental_pnpm_catalogs_is_opt_in() {
         javascript: Some(JsConfiguration {
             resolver: Some(JsResolverConfiguration {
                 experimental_pnpm_catalogs: Some(true.into()),
+                ..Default::default()
             }),
             ..Default::default()
         }),

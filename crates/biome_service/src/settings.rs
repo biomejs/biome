@@ -136,6 +136,8 @@ pub struct Settings {
     // TODO: remove once pnpm workspace catalogs support is stable
     #[cfg(feature = "lang_js")]
     pub experimental_pnpm_catalogs_enabled: Option<ExperimentalPnpmCatalogsEnabled>,
+    #[cfg(feature = "lang_js")]
+    pub(crate) tsconfig_path: Option<Utf8PathBuf>,
 }
 
 impl Settings {
@@ -417,14 +419,22 @@ impl Settings {
 
         // javascript settings
         #[cfg(feature = "lang_js")]
-        if let Some(javascript) = configuration.javascript {
-            self.experimental_js_embedded_snippets_enabled =
-                javascript.experimental_embedded_snippets_enabled;
-            self.experimental_pnpm_catalogs_enabled = javascript
-                .resolver
+        {
+            self.tsconfig_path = configuration
+                .javascript
                 .as_ref()
-                .and_then(|resolver| resolver.experimental_pnpm_catalogs);
-            self.languages.javascript = javascript.into()
+                .and_then(|javascript| javascript.resolver.as_ref())
+                .and_then(|resolver| resolver.tsconfig_path.as_deref())
+                .map(Utf8PathBuf::from);
+            if let Some(javascript) = configuration.javascript {
+                self.experimental_js_embedded_snippets_enabled =
+                    javascript.experimental_embedded_snippets_enabled;
+                self.experimental_pnpm_catalogs_enabled = javascript
+                    .resolver
+                    .as_ref()
+                    .and_then(|resolver| resolver.experimental_pnpm_catalogs);
+                self.languages.javascript = javascript.into()
+            }
         }
         // json settings
         if let Some(json) = configuration.json {

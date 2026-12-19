@@ -3011,6 +3011,10 @@
 				"experimentalPnpmCatalogs": {
 					"description": "Enables pnpm workspace catalog resolution for JavaScript package manifests.\n\nOpt-in:\n- Set `javascript.resolver.experimentalPnpmCatalogs` to `true`.\n\nScope:\n- Resolves `catalog:` and `catalog:<name>` dependency versions from\n  `package.json`.\n- Applies to `dependencies`, `devDependencies`, and `peerDependencies`.\n\nFail-safe behavior:\n- If `pnpm-workspace.yaml` is missing, unreadable, or cannot be parsed,\n  Biome silently falls back to the default behavior (as if this option\n  were disabled).\n- Unknown keys and unsupported value shapes in `pnpm-workspace.yaml` are\n  ignored.\n\nLimitations:\n- Only `pnpm-workspace.yaml` is read.\n- Biome only reads top-level `catalog` / `catalogs` mappings and scalar\n  string entries.\n\nDefaults to `false`.",
 					"anyOf": [{ "$ref": "#/$defs/Bool" }, { "type": "null" }]
+				},
+				"tsconfigPath": {
+					"description": "Selects a TypeScript configuration for JavaScript and TypeScript module resolution.\n\nRelative paths are resolved from the Biome configuration that declares this option.\nFor example, set this to \"configs/tsconfig.app.json\" to use that file's path mappings.\nIf omitted, Biome discovers the package's tsconfig.json automatically.\n\nTypeScript configuration inheritance via `extends` is currently unsupported.\nDeclare the required path mappings, `baseUrl`, and `typeRoots` in the selected file.",
+					"type": ["string", "null"]
 				}
 			},
 			"additionalProperties": false

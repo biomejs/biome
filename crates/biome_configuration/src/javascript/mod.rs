@@ -103,6 +103,18 @@ pub struct JsResolverConfiguration {
     #[cfg_attr(feature = "cli", bpaf(hide))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub experimental_pnpm_catalogs: Option<ExperimentalPnpmCatalogsEnabled>,
+
+    /// Selects a TypeScript configuration for JavaScript and TypeScript module resolution.
+    ///
+    /// Relative paths are resolved from the Biome configuration that declares this option.
+    /// For example, set this to "configs/tsconfig.app.json" to use that file's path mappings.
+    /// If omitted, Biome discovers the package's tsconfig.json automatically.
+    ///
+    /// TypeScript configuration inheritance via `extends` is currently unsupported.
+    /// Declare the required path mappings, `baseUrl`, and `typeRoots` in the selected file.
+    #[cfg_attr(feature = "cli", bpaf(hide))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tsconfig_path: Option<String>,
 }
 
 pub type UnsafeParameterDecoratorsEnabled = Bool<false>;

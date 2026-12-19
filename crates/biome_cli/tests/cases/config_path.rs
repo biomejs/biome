@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
+use crate::{run_cli, run_cli_with_dyn_fs};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::Utf8Path;
 
 #[test]
@@ -94,6 +94,63 @@ fn set_config_path_to_file() {
         module_path!(),
         "set_config_path_to_file",
         fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn resolves_tsconfig_relative_to_the_declaring_biome_config() {
+    const TEST_NAME: &str = "resolves_tsconfig_relative_to_the_declaring_biome_config";
+    let mut fs = TemporaryFs::new(TEST_NAME);
+    fs.create_file("package.json", "{}");
+    fs.create_file(
+        "config/project.biome.json",
+        r#"{
+  "javascript": { "resolver": { "tsconfigPath": "tsconfig.app.json" } },
+  "linter": {
+    "rules": { "preset": "none", "correctness": { "noUnresolvedImports": "error" } }
+  }
+}"#,
+    );
+    fs.create_file(
+        "config/tsconfig.app.json",
+        r#"{
+  "compilerOptions": {
+    "paths": { "@settings": ["../src/settings"] },
+    "typeRoots": ["./types"]
+  }
+}"#,
+    );
+    fs.create_file(
+        "config/types/custom.d.ts",
+        "export declare const label: string;",
+    );
+    fs.create_file("src/settings.ts", "export const value = 1;");
+    fs.create_file(
+        "src/index.ts",
+        "export { label } from 'custom';\nexport { value } from '@settings';\n",
+    );
+
+    let mut console = BufferConsole::default();
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--config-path=config/project.biome.json",
+                "src/index.ts",
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        TEST_NAME,
+        fs.create_mem(),
         console,
         result,
     ));

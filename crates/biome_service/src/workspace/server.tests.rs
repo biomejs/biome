@@ -189,6 +189,163 @@ fn tsconfig_change_reresolves_existing_importers() {
     assert_eq!(resolved_import(&workspace.get_db()), None);
 }
 
+#[cfg(all(feature = "lang_js", feature = "module_graph"))]
+#[test]
+fn selecting_a_tsconfig_reresolves_existing_importers() {
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert("/project/package.json".into(), b"{}");
+    fs.insert(
+        "/project/tsconfig.json".into(),
+        br#"{"compilerOptions":{"paths":{"@dep":["./src/default"]}}}"#,
+    );
+    fs.insert(
+        "/project/config/tsconfig.dev.json".into(),
+        br#"{"compilerOptions":{"baseUrl":"../src","paths":{"@dep":["dev"]}}}"#,
+    );
+    let importer = "/project/src/index.ts";
+    fs.insert(importer.into(), b"import { value } from '@dep';");
+    fs.insert("/project/src/default.ts".into(), b"export const value = 0;");
+    fs.insert("/project/src/dev.ts".into(), b"export const value = 1;");
+    fs.insert("/project/src/edited.ts".into(), b"export const value = 2;");
+
+    let (workspace, project_key) = scanned_lsp_workspace(&fs, "/project");
+    let update_settings = |configuration| {
+        workspace
+            .update_settings(UpdateSettingsParams {
+                project_key,
+                workspace_directory: Some(BiomePath::new("/project")),
+                configuration,
+                extended_configurations: vec![],
+                module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            })
+            .unwrap();
+    };
+    let resolve = || resolved_import(&workspace, importer, "@dep");
+    assert_eq!(
+        resolve(),
+        Some(Utf8PathBuf::from("/project/src/default.ts"))
+    );
+
+    let configured_path = "config/tsconfig.dev.json";
+    update_settings(Configuration {
+        javascript: Some(JsConfiguration {
+            resolver: Some(JsResolverConfiguration {
+                tsconfig_path: Some(configured_path.into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    assert_eq!(resolve(), Some(Utf8PathBuf::from("/project/src/dev.ts")));
+
+    let config = BiomePath::new("/project/config/tsconfig.dev.json");
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: config.clone(),
+            content: FileContent::FromClient {
+                content: r#"{"compilerOptions":{"paths":{"@dep":["../src/dev"]}}}"#.into(),
+                version: 1,
+            },
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+    workspace
+        .change_file(ChangeFileParams {
+            project_key,
+            path: config.clone(),
+            content: r#"{"compilerOptions":{"paths":{"@dep":["../src/edited"]}}}"#.into(),
+            version: 2,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+    assert_eq!(resolve(), Some(Utf8PathBuf::from("/project/src/edited.ts")));
+
+    workspace
+        .close_file(CloseFileParams {
+            project_key,
+            path: config.clone(),
+        })
+        .unwrap();
+    assert_eq!(resolve(), Some(Utf8PathBuf::from("/project/src/dev.ts")));
+
+    fs.remove(config.as_path());
+    watcher(&workspace)
+        .unload_file(config.as_path(), project_key)
+        .unwrap();
+    assert_eq!(resolve(), None);
+
+    update_settings(Configuration::default());
+    assert_eq!(
+        resolve(),
+        Some(Utf8PathBuf::from("/project/src/default.ts"))
+    );
+}
+
+#[cfg(all(feature = "lang_js", feature = "module_graph"))]
+#[test]
+fn nested_projects_use_the_tsconfig_from_the_declaring_configuration() {
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(
+        "/project/config/tsconfig.root.json".into(),
+        br#"{"compilerOptions":{"paths":{"@dep":["./root"]}}}"#,
+    );
+    fs.insert("/project/config/root.ts".into(), b"export const value = 1;");
+    fs.insert(
+        "/project/packages/inherited/biome.json".into(),
+        br#"{"extends":"//"}"#,
+    );
+    fs.insert(
+        "/project/packages/overridden/biome.json".into(),
+        br#"{"root":false,"extends":["../../shared/biome-config.json"]}"#,
+    );
+    fs.insert(
+        "/project/shared/biome-config.json".into(),
+        br#"{"javascript":{"resolver":{"tsconfigPath":"tsconfig.shared.json"}}}"#,
+    );
+    fs.insert(
+        "/project/shared/tsconfig.shared.json".into(),
+        br#"{"references":[{"path":"./tsconfig.lib.json"}]}"#,
+    );
+    fs.insert(
+        "/project/shared/tsconfig.lib.json".into(),
+        br#"{"compilerOptions":{"paths":{"@dep":["./lib"]}}}"#,
+    );
+    fs.insert("/project/shared/lib.ts".into(), b"export const value = 2;");
+    let inherited = "/project/packages/inherited/index.ts";
+    let overridden = "/project/packages/overridden/index.ts";
+    fs.insert(inherited.into(), b"import { value } from '@dep';");
+    fs.insert(overridden.into(), b"import { value } from '@dep';");
+
+    let (workspace, _) = scanned_lsp_workspace_with_configuration(
+        &fs,
+        "/project",
+        Configuration {
+            javascript: Some(JsConfiguration {
+                resolver: Some(JsResolverConfiguration {
+                    tsconfig_path: Some("config/tsconfig.root.json".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        resolved_import(&workspace, inherited, "@dep"),
+        Some(Utf8PathBuf::from("/project/config/root.ts")),
+    );
+    assert_eq!(
+        resolved_import(&workspace, overridden, "@dep"),
+        Some(Utf8PathBuf::from("/project/shared/lib.ts")),
+    );
+}
+
 /// Creates an Owned-mode workspace for `project_path` and scans it.
 #[cfg(feature = "module_graph")]
 fn scanned_lsp_workspace(
@@ -3820,6 +3977,7 @@ fn pnpm_workspace_update_reapplies_catalogs() {
                 javascript: Some(JsConfiguration {
                     resolver: Some(JsResolverConfiguration {
                         experimental_pnpm_catalogs: Some(Bool(true)),
+                        ..Default::default()
                     }),
                     ..Default::default()
                 }),

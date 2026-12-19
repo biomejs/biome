@@ -45,6 +45,11 @@ pub trait ResolverDb: ParseDb {
     /// Returns the lookup table of the known resolver paths.
     fn resolver_paths(&self) -> &ResolverPaths;
 
+    /// Returns the TypeScript configuration selected for imports from this directory.
+    fn tsconfig_path_for_directory(&self, _directory: &Utf8Path) -> Option<Utf8PathBuf> {
+        None
+    }
+
     /// Returns the path of the module that a framework declares for
     /// `specifier`, as imported by a file in `directory`, such as the module
     /// that Astro declares for `astro:content`.
