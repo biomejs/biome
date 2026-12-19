@@ -153,7 +153,8 @@ impl Project {
         let mut folders = BTreeSet::new();
         while let Ok(instruction) = self.watcher_rx.try_recv() {
             if let WatcherInstruction::WatchFolders(paths) = instruction {
-                for path in paths {
+                let (physical, _) = self.watcher_bridge().register_watch_folders(paths);
+                for path in physical {
                     self.workspace.scanner.insert_watched_folder(path.clone());
                     folders.insert(path);
                 }

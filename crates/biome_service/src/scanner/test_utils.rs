@@ -142,6 +142,13 @@ impl WorkspaceWatcherBridge for MockWorkspaceWatcherBridge<'_> {
         Ok(Vec::new())
     }
 
+    fn register_watch_folders(
+        &self,
+        folders: FxHashSet<Utf8PathBuf>,
+    ) -> (FxHashSet<Utf8PathBuf>, FxHashSet<Utf8PathBuf>) {
+        (folders, FxHashSet::default())
+    }
+
     fn insert_watched_folder(&self, path: Utf8PathBuf) -> bool {
         let newly_watched = self.watched_folders.pin().insert(path);
         self.tx.send(()).expect("can send notification");
@@ -155,19 +162,31 @@ impl WorkspaceWatcherBridge for MockWorkspaceWatcherBridge<'_> {
             .unwrap_or_else(|| vec![path.to_path_buf()])
     }
 
-    fn remove_watch_aliases(&self, path: &Utf8Path, mut callback: impl FnMut(&Utf8Path)) {
-        self.watched_folders.pin().retain(|watched_path| {
-            if watched_path.starts_with(path) {
-                callback(watched_path);
-                false
-            } else {
-                true
-            }
-        });
-        self.tx.send(()).expect("can send notification");
+    fn remove_watch_aliases(&self, matches: impl Fn(&Utf8Path) -> bool) -> FxHashSet<Utf8PathBuf> {
+        self.watched_folders
+            .pin()
+            .iter()
+            .filter(|path| matches(path))
+            .cloned()
+            .collect()
     }
 
-    fn remove_unused_watched_folder(&self, path: &Utf8Path) -> bool {
+    fn is_watch_alias(&self, _path: &Utf8Path) -> bool {
+        false
+    }
+
+    fn is_watching_folder(&self, path: &Utf8Path) -> bool {
+        self.watched_folders.pin().contains(path)
+    }
+
+    fn take_watched_folders(&self) -> FxHashSet<Utf8PathBuf> {
+        let watched = self.watched_folders.pin();
+        let paths = watched.iter().cloned().collect();
+        watched.clear();
+        paths
+    }
+
+    fn remove_watched_folder(&self, path: &Utf8Path) -> bool {
         let removed = self.watched_folders.pin().remove(path);
         self.tx.send(()).expect("can send notification");
         removed
