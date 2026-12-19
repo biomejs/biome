@@ -1,0 +1,16 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue11439UnionValid.ts
+---
+# Input
+```ts
+/* should not generate diagnostics */
+
+declare function choose(fn: () => number | string | undefined): string | undefined;
+declare function choose(fn: () => number | string): string;
+
+declare const callback: () => number | string;
+
+export const a1 = choose(callback)?.length;
+
+```
