@@ -5,9 +5,10 @@ use std::{borrow::Cow, sync::Arc};
 use biome_js_semantic::{Reference, ScopeId, SemanticModel, TsBindingReference};
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsCombinedSpecifier, AnyJsDeclaration,
-    AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsImportClause, JsArrowFunctionExpression,
-    JsAssignmentExpression, JsForVariableDeclaration, JsFormalParameter, JsLanguage,
-    JsRestParameter, JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType,
+    AnyJsExportClause, AnyJsExportDefaultDeclaration, AnyJsExportNamedSpecifier, AnyJsExpression,
+    AnyJsImportClause, AnyTsModuleName, JsArrowFunctionExpression, JsAssignmentExpression,
+    JsForVariableDeclaration, JsFormalParameter, JsLanguage, JsRestParameter, JsSyntaxKind,
+    JsSyntaxNode, JsVariableDeclaration, TsInferType, TsMappedType, TsModuleBlock,
     TsModuleDeclaration, TsTypeParameter, inner_string_text,
 };
 use biome_js_type_info::{
@@ -84,6 +85,10 @@ pub(super) struct JsModuleInfoCollector {
     /// How much type inference work to perform when finalizing the module info
     inference_mode: TypeInferenceMode,
 
+    /// Whether the module is a declaration file (`.d.ts`), where namespaces
+    /// are ambient and their members are implicitly exported.
+    pub(super) is_definition_file: bool,
+
     /// CSS class references from JSX `className` or `class` attributes
     /// (static string literals only).
     pub(super) referenced_classes: Vec<CssClassReference>,
@@ -157,6 +162,7 @@ impl JsModuleInfoCollector {
             static_imports: IndexMap::new(),
             diagnostics: Vec::new(),
             inference_mode: TypeInferenceMode::Disabled,
+            is_definition_file: false,
             referenced_classes: Vec::new(),
             directives: Box::default(),
         }
@@ -678,8 +684,8 @@ impl JsModuleInfoCollector {
     }
 
     /// Given a binding name and scope, looks up the binding and, if it is a
-    /// namespace or module declaration, inserts all direct child-scope bindings
-    /// into `exports`.
+    /// namespace or module declaration, inserts the bindings declared directly
+    /// in its body into `exports`.
     fn collect_namespace_exports_for_binding(
         &self,
         name: &str,
@@ -697,21 +703,78 @@ impl JsModuleInfoCollector {
             return;
         }
 
-        // Collect bindings from immediate child scopes of the namespace
-        // binding's scope.
+        let Some(declaration) = self
+            .semantic_model
+            .as_binding_by_range(binding.range)
+            .and_then(|binding| binding.tree().declaration())
+            .and_then(|declaration| TsModuleDeclaration::cast(declaration.into_syntax()))
+        else {
+            return;
+        };
+
+        // A namespace may be declared in several blocks, which TypeScript
+        // merges. For each block, members of an ambient namespace
+        // (`declare namespace`, or any namespace in a declaration file) are
+        // exported implicitly, unless the block has an export declaration such
+        // as `export {}`. Otherwise, only members with an `export` modifier
+        // are exported.
+        let bodies: Vec<(TsModuleBlock, bool)> = merged_namespace_declarations(&declaration)
+            .into_iter()
+            .filter_map(|declaration| {
+                let body = declaration.body().ok()?;
+                let exports_all_members = (self.is_definition_file
+                    || is_in_ambient_context(declaration.syntax()))
+                    && !has_export_declaration(&body);
+                Some((body, exports_all_members))
+            })
+            .collect();
+
+        // We look at the syntax rather than at scopes, because members such as
+        // `const` declarations live in the namespace's own scope while
+        // functions, interfaces and type aliases each create a child scope.
+        // This also keeps nested bindings, such as type parameters, out of the
+        // exports.
+        let mut members = Vec::new();
         for child_binding in &self.bindings {
             if child_binding.name.is_empty() {
                 continue;
             }
 
-            let child_scope = &self.semantic_model.scope_from_id(child_binding.scope_id);
-            if child_scope
-                .parent()
-                .is_some_and(|parent| parent.id() == binding.scope_id)
-            {
+            let Some((block, membership)) = self
+                .semantic_model
+                .as_binding_by_range(child_binding.range)
+                .and_then(|binding| namespace_membership(binding.tree().syntax()))
+            else {
+                continue;
+            };
+            let Some(body_index) = bodies.iter().position(|(body, _)| body.syntax() == &block)
+            else {
+                continue;
+            };
+
+            let is_exported = match membership {
+                NamespaceMembership::Exported => true,
+                NamespaceMembership::NotExported => bodies[body_index].1,
+            };
+            if is_exported {
                 exports
                     .entry(child_binding.name.clone())
                     .or_insert_with(|| JsExport::Own(JsOwnExport::Binding(child_binding.range)));
+            }
+            members.push((body_index, child_binding));
+        }
+
+        // Members listed in an export clause, such as `export { run }`.
+        for (body_index, (body, _)) in bodies.iter().enumerate() {
+            for (local_name, exported_name) in namespace_export_specifiers(body) {
+                let member = members.iter().find(|(index, member)| {
+                    *index == body_index && member.name.text() == local_name.text()
+                });
+                if let Some((_, member)) = member {
+                    exports
+                        .entry(exported_name)
+                        .or_insert_with(|| JsExport::Own(JsOwnExport::Binding(member.range)));
+                }
             }
         }
     }
@@ -1090,6 +1153,189 @@ impl JsModuleInfo {
             directives: collector.directives,
         }))
     }
+}
+
+/// Whether a binding declared directly in a namespace body is exported.
+enum NamespaceMembership {
+    /// The member has an `export` modifier.
+    Exported,
+    /// The member has no `export` modifier.
+    NotExported,
+}
+
+/// Returns the namespace body in which the binding with the identifier
+/// `binding` is declared directly, and whether it's exported from it. Returns
+/// `None` if it isn't declared directly in a namespace body, such as a
+/// parameter, a type parameter, or a member of a nested namespace.
+fn namespace_membership(binding: &JsSyntaxNode) -> Option<(JsSyntaxNode, NamespaceMembership)> {
+    let mut declaration = binding.parent()?;
+
+    // In `namespace B.C {}`, only `B` is a member of the enclosing namespace.
+    while declaration.kind() == JsSyntaxKind::TS_QUALIFIED_MODULE_NAME {
+        if declaration.text_trimmed_range().start() != binding.text_trimmed_range().start() {
+            return None;
+        }
+        declaration = declaration.parent()?;
+    }
+
+    // In `const { a, b: [c] } = value`, the declaration is the declarator.
+    while matches!(
+        declaration.kind(),
+        JsSyntaxKind::JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY
+            | JsSyntaxKind::JS_OBJECT_BINDING_PATTERN_PROPERTY
+            | JsSyntaxKind::JS_OBJECT_BINDING_PATTERN_REST
+            | JsSyntaxKind::JS_OBJECT_BINDING_PATTERN_PROPERTY_LIST
+            | JsSyntaxKind::JS_OBJECT_BINDING_PATTERN
+            | JsSyntaxKind::JS_ARRAY_BINDING_PATTERN_ELEMENT
+            | JsSyntaxKind::JS_ARRAY_BINDING_PATTERN_REST_ELEMENT
+            | JsSyntaxKind::JS_ARRAY_BINDING_PATTERN_ELEMENT_LIST
+            | JsSyntaxKind::JS_ARRAY_BINDING_PATTERN
+    ) {
+        declaration = declaration.parent()?;
+    }
+
+    if !matches!(
+        declaration.kind(),
+        JsSyntaxKind::JS_VARIABLE_DECLARATOR
+            | JsSyntaxKind::JS_FUNCTION_DECLARATION
+            | JsSyntaxKind::JS_CLASS_DECLARATION
+            | JsSyntaxKind::TS_DECLARE_FUNCTION_DECLARATION
+            | JsSyntaxKind::TS_ENUM_DECLARATION
+            | JsSyntaxKind::TS_INTERFACE_DECLARATION
+            | JsSyntaxKind::TS_MODULE_DECLARATION
+            | JsSyntaxKind::TS_TYPE_ALIAS_DECLARATION
+            | JsSyntaxKind::TS_IMPORT_EQUALS_DECLARATION
+    ) {
+        return None;
+    }
+
+    let mut is_exported = false;
+    for ancestor in declaration.ancestors().skip(1) {
+        match ancestor.kind() {
+            JsSyntaxKind::TS_MODULE_BLOCK => {
+                let membership = if is_exported {
+                    NamespaceMembership::Exported
+                } else if declaration.kind() == JsSyntaxKind::TS_IMPORT_EQUALS_DECLARATION {
+                    // An `import X = ...` alias is only a member when exported
+                    // explicitly, even in an ambient namespace.
+                    return None;
+                } else {
+                    NamespaceMembership::NotExported
+                };
+                return Some((ancestor, membership));
+            }
+            JsSyntaxKind::JS_EXPORT => is_exported = true,
+            JsSyntaxKind::JS_VARIABLE_DECLARATOR_LIST
+            | JsSyntaxKind::JS_VARIABLE_DECLARATION
+            | JsSyntaxKind::JS_VARIABLE_STATEMENT
+            | JsSyntaxKind::JS_VARIABLE_DECLARATION_CLAUSE
+            | JsSyntaxKind::JS_MODULE_ITEM_LIST
+            | JsSyntaxKind::TS_DECLARE_STATEMENT
+            | JsSyntaxKind::TS_EXPORT_DECLARE_CLAUSE => {}
+            _ => return None,
+        }
+    }
+
+    None
+}
+
+/// Returns `declaration` together with the other declarations of the same
+/// namespace in the same scope, which TypeScript merges into one namespace.
+fn merged_namespace_declarations(declaration: &TsModuleDeclaration) -> Vec<TsModuleDeclaration> {
+    let name = |declaration: &TsModuleDeclaration| {
+        declaration.name().ok().and_then(|name| match name {
+            AnyTsModuleName::AnyTsIdentifierBinding(binding) => {
+                Some(binding.syntax().text_trimmed().to_string())
+            }
+            AnyTsModuleName::TsQualifiedModuleName(_) => None,
+        })
+    };
+    let is_list = |node: &JsSyntaxNode| {
+        matches!(
+            node.kind(),
+            JsSyntaxKind::JS_MODULE_ITEM_LIST | JsSyntaxKind::JS_STATEMENT_LIST
+        )
+    };
+
+    let container = declaration.syntax().ancestors().skip(1).find(is_list);
+    let (Some(container), Some(target_name)) = (container, name(declaration)) else {
+        return vec![declaration.clone()];
+    };
+
+    container
+        .descendants()
+        .filter_map(TsModuleDeclaration::cast)
+        .filter(|candidate| {
+            candidate
+                .syntax()
+                .ancestors()
+                .skip(1)
+                .find(is_list)
+                .as_ref()
+                == Some(&container)
+                && name(candidate).as_ref() == Some(&target_name)
+        })
+        .collect()
+}
+
+/// Returns the local and exported names of the specifiers in the export
+/// clauses of a namespace body, such as `export { run, load as fetch }`.
+fn namespace_export_specifiers(body: &TsModuleBlock) -> Vec<(TokenText, Text)> {
+    let mut specifiers = Vec::new();
+    for item in body.items() {
+        let Some(clause) = biome_js_syntax::JsExport::cast(item.into_syntax())
+            .and_then(|export| export.export_clause().ok())
+        else {
+            continue;
+        };
+        let AnyJsExportClause::JsExportNamedClause(clause) = clause else {
+            continue;
+        };
+        for specifier in clause.specifiers().into_iter().flatten() {
+            let local_name = match &specifier {
+                AnyJsExportNamedSpecifier::JsExportNamedShorthandSpecifier(specifier) => {
+                    specifier.name()
+                }
+                AnyJsExportNamedSpecifier::JsExportNamedSpecifier(specifier) => {
+                    specifier.local_name()
+                }
+            }
+            .and_then(|name| name.value_token());
+            if let (Ok(local_name), Ok(exported_name)) = (local_name, specifier.exported_name()) {
+                specifiers.push((local_name.token_text_trimmed(), exported_name));
+            }
+        }
+    }
+    specifiers
+}
+
+/// Returns whether the namespace `declaration` is in an ambient context, that
+/// is, declared with `declare` or nested in a namespace declared with it.
+fn is_in_ambient_context(declaration: &JsSyntaxNode) -> bool {
+    declaration.ancestors().skip(1).any(|ancestor| {
+        matches!(
+            ancestor.kind(),
+            JsSyntaxKind::TS_DECLARE_STATEMENT | JsSyntaxKind::TS_EXPORT_DECLARE_CLAUSE
+        )
+    })
+}
+
+/// Returns whether the namespace body has an export declaration such as
+/// `export {}` or `export * from "..."`, which turns off the implicit export
+/// of the members of an ambient namespace.
+fn has_export_declaration(body: &TsModuleBlock) -> bool {
+    body.items().into_iter().any(|item| {
+        biome_js_syntax::JsExport::cast(item.into_syntax())
+            .and_then(|export| export.export_clause().ok())
+            .is_some_and(|clause| {
+                matches!(
+                    clause,
+                    AnyJsExportClause::JsExportNamedClause(_)
+                        | AnyJsExportClause::JsExportNamedFromClause(_)
+                        | AnyJsExportClause::JsExportFromClause(_)
+                )
+            })
+    })
 }
 
 /// Groups the bindings declared inside each `namespace` or `module`
