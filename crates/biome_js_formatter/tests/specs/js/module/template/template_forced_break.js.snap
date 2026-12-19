@@ -1,0 +1,43 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/template/template_forced_break.js
+---
+
+# Input
+
+```js
+a = `${[[1, 2, 3], [4, 5, 6]]}`;
+
+a = `${[{ a: 1, b: 2 }, { a: 1, b: 2 }]} x`;
+
+a = `${[1, 2, 3]}`;
+
+test.each`
+  a | b
+  ${[[1, 2], [3, 4]]} | ${2}
+`("each", () => {});
+
+```
+
+
+# Formatted
+
+```js
+a = `${[
+	[1, 2, 3],
+	[4, 5, 6],
+]}`;
+
+a = `${[
+	{ a: 1, b: 2 },
+	{ a: 1, b: 2 },
+]} x`;
+
+a = `${[1, 2, 3]}`;
+
+test.each`
+	a                   | b
+	${[[1, 2], [3, 4]]} | ${2}
+`("each", () => {});
+
+```

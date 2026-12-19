@@ -204,6 +204,11 @@ impl MemberChain {
         if self.head.members().len() == 1 {
             let only_member = &self.head.members()[0];
 
+            // Merging would print the head's trailing comment after the first group.
+            if comments.has_trailing_comments(only_member.syntax()) {
+                return false;
+            }
+
             let in_expression_statement =
                 parent.is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT);
 
