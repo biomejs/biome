@@ -1,5 +1,251 @@
 # @biomejs/biome
 
+## 2.6.12
+
+### Patch Changes
+
+- [#13636](https://github.com/biomejs/biome/pull/13636) [`47b5d28`](https://github.com/biomejs/biome/commit/47b5d2886637888aa1b5b254e2b126c1f2d5c395) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noDeclarationsBeforeEarlyExit`](https://biomejs.dev/linter/rules/no-declarations-before-early-exit/), which reports `let` and `const` declarations placed before an early `return`, `throw`, `break`, `continue`, or `process.exit()` when the variable is only used after it.
+  
+  ```js
+  function greet(name) {
+      const greeting = "Hello";
+      if (!name) {
+          return;
+      }
+      console.log(greeting, name);
+  }
+  ```
+
+- [#13635](https://github.com/biomejs/biome/pull/13635) [`4152d29`](https://github.com/biomejs/biome/commit/4152d29336b58a05bd8116453cf1e9e9cfc8c11f) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noExcessiveNestedCalls`](https://biomejs.dev/linter/rules/no-excessive-nested-calls/), which reports calls nested too deeply inside the arguments of other calls. The `max` option sets the allowed depth, which defaults to `3`.
+  
+  ```js
+  foo(bar(baz(qux()))); // `qux()` is reported
+  ```
+
+- [#13612](https://github.com/biomejs/biome/pull/13612) [`cc0d7a8`](https://github.com/biomejs/biome/commit/cc0d7a8c2e173ac465a08c2bdadd2ec90e20fc26) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`noMisleadingLineBreaks`](https://biomejs.dev/linter/rules/no-misleading-line-breaks/), which reports line breaks that look like the end of a statement but aren't.
+  
+  ```js
+  const foo = bar
+  (1 || 2).baz(); // calls `bar` as a function
+  ```
+
+- [#13599](https://github.com/biomejs/biome/pull/13599) [`f22bdd2`](https://github.com/biomejs/biome/commit/f22bdd25dc47482b077da9a539c62119af8b7e46) Thanks [@dyc3](https://github.com/dyc3)! - Added the nursery rule [`useAsyncPromiseFunction`](https://biomejs.dev/linter/rules/use-async-promise-function/), which requires functions that return a Promise to be `async`. It requires type information.
+  
+  ```ts
+  // Reported: returns a Promise, but isn't `async`.
+  const load = () => Promise.resolve("value");
+  ```
+
+- [#13277](https://github.com/biomejs/biome/pull/13277) [`1db2329`](https://github.com/biomejs/biome/commit/1db2329d4ccd0ebcaf2a052f3a763167f8b32770) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`useGithubActionsWorkflowJobName`](https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name/), which requires the jobs of GitHub Actions workflows to have a non-empty `name`.
+  
+  ```yaml
+  # The workflow job missing a "name" key.
+  name: CI
+  on: push
+  jobs:
+    build:
+      runs-on: ubuntu-latest
+  ```
+
+- [#13255](https://github.com/biomejs/biome/pull/13255) [`4f46ea9`](https://github.com/biomejs/biome/commit/4f46ea94806ffd3d16faee9398b199f6876deac6) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`useGithubActionsWorkflowName`](https://biomejs.dev/linter/rules/use-github-actions-workflow-name/), which requires GitHub Actions workflows to have a non-empty top-level `name`.
+  
+  ```yaml
+  # The workflow missing a top-level "name" key.
+  on: push
+  jobs:
+    build:
+      runs-on: ubuntu-latest
+  ```
+
+- [#13278](https://github.com/biomejs/biome/pull/13278) [`7d3e449`](https://github.com/biomejs/biome/commit/7d3e449687419cea9b4e89cf7bdc786b29f0f5e2) Thanks [@Netail](https://github.com/Netail)! - Added the nursery rule [`useGithubActionsWorkflowStepName`](https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name/), which requires the steps of GitHub Actions workflows to have a non-empty `name`.
+  
+  ```yaml
+  # The workflow step missing a "name" key.
+  name: CI
+  on: push
+  jobs:
+    build:
+      name: Build
+      runs-on: ubuntu-latest
+      steps:
+        - uses: actions/checkout@v4
+  ```
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Fixed [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) for Svelte store subscriptions. The rule now reports a `$store` reference in `<script module>` and in `.svelte.js` and `.svelte.ts` files, because Svelte allows store subscriptions only in the instance script and the template of a component:
+  
+  ```svelte
+  <script module>
+    import { writable } from "svelte/store";
+    export const count = writable(0);
+    export const read = () => $count; // now reported
+  </script>
+  ```
+
+- [#13695](https://github.com/biomejs/biome/pull/13695) [`e0c454f`](https://github.com/biomejs/biome/commit/e0c454fa79fbe8408ceb8f06dba07dade659b247) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13687](https://github.com/biomejs/biome/issues/13687): emitted diagnostics use less memory.
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte and Astro expressions that start on a new line, such as `on:click={⏎ () => count++ }`. Biome left their code unformatted the first time and formatted it the second time.
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Improved name resolution in Svelte components when Full Support is enabled. Names declared by `{#each}`, `{#snippet}`, `{#await}`, and `{@const}` are now visible only inside their block, so [`noUnusedVariables`](https://biomejs.dev/linter/rules/no-unused-variables/) and [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) now report a script binding that such a name shadows. In components that use legacy syntax, such as `$:` or `export let`, these rules and [`noUndeclaredVariables`](https://biomejs.dev/linter/rules/no-undeclared-variables/) no longer report anything.
+  
+  The import `item` is now reported as unused:
+  
+  ```svelte
+  <script>
+    import item from "./item.js";
+    let items = [];
+  </script>
+  
+  {#each items as item}{item}{/each}
+  ```
+
+- [#12944](https://github.com/biomejs/biome/pull/12944) [`beab831`](https://github.com/biomejs/biome/commit/beab8310bdd1109a2dfb12c1a9d17eb460f11a28) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noInvalidDirectionInLinearGradient`](https://biomejs.dev/linter/rules/no-invalid-direction-in-linear-gradient/) reporting directions it can't know, such as `linear-gradient(var(--top), red, blue)` or `linear-gradient($dir-top, red, blue)` in SCSS. A direction that contains a function call, a Sass variable, or interpolation is no longer checked.
+
+- [#13767](https://github.com/biomejs/biome/pull/13767) [`a0ddcf2`](https://github.com/biomejs/biome/commit/a0ddcf2fd8bca32562b5f6ce46a766fc032c383f) Thanks [@tannn86](https://github.com/tannn86)! - Fixed [#8431](https://github.com/biomejs/biome/issues/8431): [`noSuspiciousSemicolonInJsx`](https://biomejs.dev/linter/rules/no-suspicious-semicolon-in-jsx/) no longer reports semicolons inside `<script>` and `<style>` elements, where the content is code and not markup.
+
+- [#12943](https://github.com/biomejs/biome/pull/12943) [`dc81fe0`](https://github.com/biomejs/biome/commit/dc81fe08e601db0061e71beaca07cae332a92b23) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noUselessEscapeInString`](https://biomejs.dev/linter/rules/no-useless-escape-in-string/) reporting `\#{` in SCSS strings. The backslash stops Sass from interpolating, so the rule's safe fix changed the compiled CSS: `content: "\#{foo}"` compiles to `"#{foo}"`, but without the backslash Sass evaluates `foo`.
+
+- [#13724](https://github.com/biomejs/biome/pull/13724) [`d58b407`](https://github.com/biomejs/biome/commit/d58b4079b9b4a7f4916c711a6fea0e6f956fae70) Thanks [@Athish2002](https://github.com/Athish2002)! - Fixed [#11940](https://github.com/biomejs/biome/issues/11940): Changed [`useShorthandFunctionType`](https://biomejs.dev/linter/rules/use-shorthand-function-type/) from a safe fix to an unsafe fix, because converting an interface with a call signature into a `type` alias breaks declaration merging and module/global augmentations.
+
+- [#13638](https://github.com/biomejs/biome/pull/13638) [`8eee7af`](https://github.com/biomejs/biome/commit/8eee7af6ee4c3a7d42f7d68d01e6962db00a6c6c) Thanks [@ematipico](https://github.com/ematipico)! - Improved the support of Svelte `{#await}` blocks when Full Support is enabled. Biome now parses and formats destructuring patterns after `then` and `catch`, and reports the patterns that Svelte rejects, such as `{:then value = fallback}`.
+  
+  ```diff
+  -{#await promise then {data,items:[first]}}
+  +{#await promise then { data, items: [first] }}
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the formatting of Svelte and Astro expressions that end with a `//` comment when Full Support is enabled. Biome printed the closing `}` after the comment, which turned the comment into text of the page.
+  
+  ```diff
+  -<p>{total // in euros
+  -}</p>
+  +<p>
+  +	{total // in euros
+  +	}
+  +</p>
+  ```
+
+- [#13638](https://github.com/biomejs/biome/pull/13638) [`8eee7af`](https://github.com/biomejs/biome/commit/8eee7af6ee4c3a7d42f7d68d01e6962db00a6c6c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed parse errors on Svelte components that the Svelte compiler accepts, when Full Support is enabled:
+  
+  - Each blocks without an item, such as `{#each items}...{/each}`, are now valid.
+  - A component is now TypeScript when its first `<script>` with a `lang` attribute has `lang="ts"`. Previously, a `<script>` without `lang` next to `<script module lang="ts">` was parsed as JavaScript.
+  - Directive names can now start with a store subscription, such as `$store` in `use:$store.action`.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed false positives of [`useHeadingContent`](https://biomejs.dev/linter/rules/use-heading-content/), [`useAnchorContent`](https://biomejs.dev/linter/rules/use-anchor-content/), and [`useControlLabel`](https://biomejs.dev/linter/rules/use-control-label/) in HTML-ish files when Full Support is enabled. The rules reported an element as empty when its content is a `<slot>`. The following code is now valid:
+  
+  ```vue
+  <template>
+    <h1><slot /></h1>
+  </template>
+  ```
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed false positives of [`useButtonType`](https://biomejs.dev/linter/rules/use-button-type/), [`useIframeTitle`](https://biomejs.dev/linter/rules/use-iframe-title/), [`useValidAnchor`](https://biomejs.dev/linter/rules/use-valid-anchor/), [`useMediaCaption`](https://biomejs.dev/linter/rules/use-media-caption/), and [`useIframeSandbox`](https://biomejs.dev/linter/rules/use-iframe-sandbox/) in Vue, Svelte, and Astro files when Full Support is enabled. The rules reported a missing attribute on an element with a spread attribute, which can provide it. The rules now ignore such elements, as they do in JSX. `useMediaCaption` ignores a `video` with a spread attribute, which can provide `muted`, but still reports an `audio`, because a spread attribute can't provide its caption track:
+  
+  ```svelte
+  <button {...props}>Save</button>
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte attributes such as `0={0}` and `true={true}`. Biome wrote them as the shorthands `{0}` and `{true}`, which Svelte rejects because a shorthand must be an identifier that isn't a reserved word.
+
+- [#13783](https://github.com/biomejs/biome/pull/13783) [`1309b6f`](https://github.com/biomejs/biome/commit/1309b6fdd848942c59d758e2b764f63974d38691) Thanks [@JohnAdib](https://github.com/JohnAdib)! - Added the nursery rule [`usePlaywrightWebFirstAssertions`](https://biomejs.dev/linter/rules/use-playwright-web-first-assertions/). It suggests retrying Playwright assertions when a test checks locator state only once.
+  
+  ```js
+  import { expect, test } from "@playwright/test";
+  
+  test("shows the status", async ({ page }) => {
+      expect(await page.getByRole("status").isVisible()).toBe(true);
+  });
+  ```
+
+- [#13740](https://github.com/biomejs/biome/pull/13740) [`41ae46b`](https://github.com/biomejs/biome/commit/41ae46b4dca77190f445d3eeffa469d687ddfb87) Thanks [@dyc3](https://github.com/dyc3)! - Fixed [#13738](https://github.com/biomejs/biome/issues/13738): [`noUselessEscapeInString`](https://biomejs.dev/linter/rules/no-useless-escape-in-string/) no longer reports the escaped slash in `"<\/script>"`. Removing it would end an inline `<script>` element early.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the safe fix of [`useNamingConvention`](https://biomejs.dev/linter/rules/use-naming-convention/) in Vue, Svelte, and Astro components when Full Support is enabled. The fix renamed a variable in the script but not in the template, which broke the component. Biome still reports the variable, and no longer offers the fix when the template uses it:
+  
+  ```svelte
+  <script>
+  	const user_name = "Ada";
+  </script>
+  
+  <p>{user_name}</p>
+  ```
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - Fixed range and on-type formatting requests from editors for HTML files, and for Vue, Svelte, and Astro files when Full Support is enabled. Biome formats these files only as a whole, so the language server now answers these requests with no edits instead of reporting an internal error. Formatting the whole document is unchanged.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Improved code fixes applied in bulk, with `--write` in the CLI and the fix-all action in editors:
+  
+  - Biome no longer fixes code that a `biome-ignore` comment covers, in Vue, Svelte, and Astro files when Full Support is enabled, and in code embedded in JavaScript and Markdown files.
+  - Rules that read the whole component, such as [`noUnusedImports`](https://biomejs.dev/linter/rules/no-unused-imports/) and [`useConst`](https://biomejs.dev/linter/rules/use-const/), now apply all their fixes in one run, in Vue, Svelte, and Astro files when Full Support is enabled.
+  - Biome now writes back the fixes of Vue directive values, such as `@click="let a = 1; alert(a)"`, when Full Support is enabled. It leaves a value unchanged, with all of its fixes, when one fix would put the value's own quote inside it, form a character reference such as `&quot;`, or remove the last `;` of an event handler.
+
+- [#13639](https://github.com/biomejs/biome/pull/13639) [`80b4010`](https://github.com/biomejs/biome/commit/80b40101cc4f8f875aa5276dee83c2663c221332) Thanks [@ematipico](https://github.com/ematipico)! - When Full Support is enabled, fixed the formatting of Svelte templates written for a preprocessor, such as `<template lang="pug">` or `<template type="text/pug">`. Biome reflowed their content as HTML, which broke the indentation that Pug relies on. Biome now keeps the content of a top-level `<template>` whose `lang` or `type` names a language other than HTML as it's written.
+
+- [#13798](https://github.com/biomejs/biome/pull/13798) [`b35e629`](https://github.com/biomejs/biome/commit/b35e6293b2df7ddf791757515a67888365196ac5) Thanks [@ematipico](https://github.com/ematipico)! - Fixed the `inlineConfig` editor setting and the JavaScript API rejecting or misreading some options that work in `biome.json`: `stableResult: true` in [`useExhaustiveDependencies`](https://biomejs.dev/linter/rules/use-exhaustive-dependencies/), and `":BLANK_LINE:"` in [`organizeImports`](https://biomejs.dev/assist/actions/organize-imports/).
+
+- [#13766](https://github.com/biomejs/biome/pull/13766) [`a7b6164`](https://github.com/biomejs/biome/commit/a7b6164e78ec1f225053e879fa3d7860ae2dfafb) Thanks [@dyc3](https://github.com/dyc3)! - Removed the nursery rule `noArrayForEach`, in favor of the existing rule [`noForEach`](https://biomejs.dev/linter/rules/no-for-each/). Run `biome migrate --write` to replace `noArrayForEach` with `noForEach` in your configuration.
+
+- [#12971](https://github.com/biomejs/biome/pull/12971) [`ba89673`](https://github.com/biomejs/biome/commit/ba896735f8d11e7023ae14452e47c7cbef30a220) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [#12791](https://github.com/biomejs/biome/issues/12791): [`noDuplicateProperties`](https://biomejs.dev/linter/rules/no-duplicate-properties/) now joins SCSS nested property names the way Sass does, and reports properties that are set twice once the names are joined.
+  
+  ```scss
+  .a {
+    border-radius: 1px;
+    border: {
+      radius: 2px;
+    }
+  }
+  ```
+
+- [#12970](https://github.com/biomejs/biome/pull/12970) [`1bb1722`](https://github.com/biomejs/biome/commit/1bb1722785991178b941cdeac7a35253b2f81399) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noDuplicateProperties`](https://biomejs.dev/linter/rules/no-duplicate-properties/) and [`noDuplicateCustomProperties`](https://biomejs.dev/linter/rules/no-duplicate-custom-properties/) missing duplicates in blocks outside a style rule. Both rules now check SCSS `@mixin` bodies and top-level `@include` content blocks.
+  
+  ```scss
+  @mixin colors {
+    color: red;
+    color: blue;
+  }
+  ```
+  
+  [`noDuplicateProperties`](https://biomejs.dev/linter/rules/no-duplicate-properties/) no longer reports repeated CSS Modules `composes` declarations, which are needed to compose classes from more than one file.
+
+- [#12972](https://github.com/biomejs/biome/pull/12972) [`6192ac6`](https://github.com/biomejs/biome/commit/6192ac6ae55964fc5b4639344bf5102bfd18f888) Thanks [@vibbix](https://github.com/vibbix)! - Fixed [`noUnusedClasses`](https://biomejs.dev/linter/rules/no-unused-classes/) missing classes built from an SCSS parent selector suffix. The rule now checks `&__element` in `.block { &__element {} }` as the class `block__element`.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a false positive of [`noDuplicateAttributes`](https://biomejs.dev/linter/rules/no-duplicate-attributes/) in Svelte components when Full Support is enabled. The rule reported an element with several `on:` directives for the same event, which Svelte allows. The following code is now valid:
+  
+  ```svelte
+  <button on:click={save} on:click={close}>Save</button>
+  ```
+
+- [#13745](https://github.com/biomejs/biome/pull/13745) [`2a75a71`](https://github.com/biomejs/biome/commit/2a75a715f5d3e26918d0c8a3fdaec2fec1888bc9) Thanks [@dyc3](https://github.com/dyc3)! - Improved performance when loading TypeScript plugins with many type annotations.
+
+- [#13637](https://github.com/biomejs/biome/pull/13637) [`3834197`](https://github.com/biomejs/biome/commit/383419718e8739552c6378889b6788b81fdfd371) Thanks [@ematipico](https://github.com/ematipico)! - Improved [`useConst`](https://biomejs.dev/linter/rules/use-const/) in Svelte components when Full Support is enabled. The rule now reports `let` declarations that neither the script nor the template reassigns. It no longer reports declarations initialized with `$props()`, `$derived()`, or `$derived.by()` in `.svelte.js` and `.svelte.ts` files.
+  
+  ```svelte
+  <script>
+    let title = "Inventory"; // now reported
+    let count = 0; // still valid, because the template reassigns it
+  </script>
+  
+  <h1>{title}</h1>
+  <button onclick={() => count++}>{count}</button>
+  ```
+
+- [#13764](https://github.com/biomejs/biome/pull/13764) [`96cc352`](https://github.com/biomejs/biome/commit/96cc3527d03ad96f9ff52dbc5069e8b4b18155f9) Thanks [@abinrajmk8](https://github.com/abinrajmk8)! - Fixed [#13763](https://github.com/biomejs/biome/issues/13763): Sequence expressions used as `delete` operands, such as `delete (a, b)`, are now accepted by the Javascript parser.
+
+- [#11876](https://github.com/biomejs/biome/pull/11876) [`838a2cc`](https://github.com/biomejs/biome/commit/838a2ccb730251db7dc35f058451dd7268c0ea1b) Thanks [@necofuryai](https://github.com/necofuryai)! - Fixed [#11872](https://github.com/biomejs/biome/issues/11872), a false positive in [`useAnchorContent`](https://biomejs.dev/linter/rules/use-anchor-content/) for Vue, Svelte, and Astro files with Full Support enabled. The rule now counts a visible custom component with an explicit closing tag as link content, so `<a><Icon></Icon></a>` passes just like `<a><Icon /></a>`.
+  
+  In Astro, `Image` ignores its children, so the rule now accepts `<a><Image alt="Home"></Image></a>` and reports `<a><Image alt="">Home</Image></a>`.
+
+- [#13640](https://github.com/biomejs/biome/pull/13640) [`8158e22`](https://github.com/biomejs/biome/commit/8158e22fb10c12865f780b29ae50198abc89014c) Thanks [@ematipico](https://github.com/ematipico)! - Fixed a false positive of [`noGlobalAssign`](https://biomejs.dev/linter/rules/no-global-assign/) in Svelte components when Full Support is enabled. The rule reported an assignment in the instance script to a variable that the module script declares, when the variable has the name of a global such as `status`. The following code is now valid:
+  
+  ```svelte
+  <script module>
+  	let status = $state('idle');
+  </script>
+  
+  <script>
+  	status = 'ready';
+  </script>
+  ```
+
+- [#8858](https://github.com/biomejs/biome/pull/8858) [`92d0ce2`](https://github.com/biomejs/biome/commit/92d0ce2f29874818627f165ba45571fb463b84e5) Thanks [@Yumeo0](https://github.com/Yumeo0)! - Added the new nursery rule [`noSolidEarlyReturn`](https://biomejs.dev/linter/rules/no-solid-early-return/) that disallows early returns and conditional return expressions in Solid components, which break reactivity since component functions only run once.
+
 ## 2.6.11
 
 ### Patch Changes
