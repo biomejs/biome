@@ -32,6 +32,18 @@ type Comments /* comment 1 */ = /* comment 2 */ { /* comment 3 */
     /* comment 4 */ lorem: /* comment 5 */ boolean; /* comment 6 */
 /* comment 7 */ };
 
+type LineCommentBeforeEq // a comment
+= {
+    prop: string;
+};
+
+type LineCommentAfterEq = // a comment
+{
+    prop: string;
+};
+
+type InlineWithComments = /* comment 1 */ { /* comment 2 */ x: number; };
+
 // These should be valid and not trigger errors
 type Union = { a: string } | { b: number };
 type Intersection = { a: string } & { b: number };
@@ -245,7 +257,7 @@ invalid.ts:25:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━�
   > 27 │ /* comment 7 */ };
        │ ^^^^^^^^^^^^^^^^^^
     28 │ 
-    29 │ // These should be valid and not trigger errors
+    29 │ type LineCommentBeforeEq // a comment
   
   i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
   
@@ -254,12 +266,109 @@ invalid.ts:25:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━�
     23 23 │   };
     24 24 │   
     25    │ - type·Comments·/*·comment·1·*/·=·/*·comment·2·*/·{·/*·comment·3·*/
-       25 │ + interface·Comments·/*·comment·1·*/·{
+       25 │ + interface·Comments·/*·comment·1·*/·/*·comment·2·*/·{·/*·comment·3·*/
     26 26 │       /* comment 4 */ lorem: /* comment 5 */ boolean; /* comment 6 */
     27    │ - /*·comment·7·*/·};
        27 │ + /*·comment·7·*/·}
     28 28 │   
-    29 29 │   // These should be valid and not trigger errors
+    29 29 │   type LineCommentBeforeEq // a comment
+  
+
+```
+
+```
+invalid.ts:29:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use of the type detected.
+  
+    27 │ /* comment 7 */ };
+    28 │ 
+  > 29 │ type LineCommentBeforeEq // a comment
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 30 │ = {
+  > 31 │     prop: string;
+  > 32 │ };
+       │ ^^
+    33 │ 
+    34 │ type LineCommentAfterEq = // a comment
+  
+  i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
+  
+  i Unsafe fix: Use interface.
+  
+    27 27 │   /* comment 7 */ };
+    28 28 │   
+    29    │ - type·LineCommentBeforeEq·//·a·comment
+    30    │ - =·{
+       29 │ + interface·LineCommentBeforeEq·//·a·comment
+       30 │ + {
+    31 31 │       prop: string;
+    32    │ - };
+       32 │ + }
+    33 33 │   
+    34 34 │   type LineCommentAfterEq = // a comment
+  
+
+```
+
+```
+invalid.ts:34:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use of the type detected.
+  
+    32 │ };
+    33 │ 
+  > 34 │ type LineCommentAfterEq = // a comment
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 35 │ {
+  > 36 │     prop: string;
+  > 37 │ };
+       │ ^^
+    38 │ 
+    39 │ type InlineWithComments = /* comment 1 */ { /* comment 2 */ x: number; };
+  
+  i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
+  
+  i Unsafe fix: Use interface.
+  
+    32 32 │   };
+    33 33 │   
+    34    │ - type·LineCommentAfterEq·=·//·a·comment
+       34 │ + interface·LineCommentAfterEq·//·a·comment
+    35 35 │   {
+    36 36 │       prop: string;
+    37    │ - };
+       37 │ + }
+    38 38 │   
+    39 39 │   type InlineWithComments = /* comment 1 */ { /* comment 2 */ x: number; };
+  
+
+```
+
+```
+invalid.ts:39:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use of the type detected.
+  
+    37 │ };
+    38 │ 
+  > 39 │ type InlineWithComments = /* comment 1 */ { /* comment 2 */ x: number; };
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    40 │ 
+    41 │ // These should be valid and not trigger errors
+  
+  i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
+  
+  i Unsafe fix: Use interface.
+  
+    37 37 │   };
+    38 38 │   
+    39    │ - type·InlineWithComments·=·/*·comment·1·*/·{·/*·comment·2·*/·x:·number;·};
+       39 │ + interface·InlineWithComments·/*·comment·1·*/·{·/*·comment·2·*/
+       40 │ + ····x:·number;
+       41 │ + }
+    40 42 │   
+    41 43 │   // These should be valid and not trigger errors
   
 
 ```

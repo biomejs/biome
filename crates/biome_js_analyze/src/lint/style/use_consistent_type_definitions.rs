@@ -9,7 +9,10 @@ use biome_js_syntax::{
     AnyJsDeclarationClause, AnyTsType, AnyTsTypeMember, JsSyntaxKind, TsInterfaceDeclaration,
     TsTypeAliasDeclaration,
 };
-use biome_rowan::{AstNode, AstNodeList, BatchMutationExt, TriviaPieceKind};
+use biome_rowan::{
+    AstNode, AstNodeList, BatchMutationExt, TriviaPieceKind, chain_trivia_pieces,
+    trim_leading_trivia_pieces, trim_trailing_trivia_pieces,
+};
 use biome_rule_options::use_consistent_type_definitions::{
     ConsistentTypeDefinition, UseConsistentTypeDefinitionsOptions,
 };
@@ -227,11 +230,17 @@ fn convert_type_alias_to_interface(
 ) -> Option<TsInterfaceDeclaration> {
     let id = type_alias.binding_identifier().ok()?;
     let type_params = type_alias.type_parameters();
+    let eq_token = type_alias.eq_token().ok()?;
     let ty = type_alias.ty().ok()?;
 
     // Only convert if it's an object type
     if let AnyTsType::TsObjectType(object_type) = ty {
         let members = object_type.members();
+        let l_curly = object_type.l_curly_token().ok()?;
+        let l_curly_token = l_curly.prepend_trivia_pieces(chain_trivia_pieces(
+            eq_token.leading_trivia().pieces(),
+            trim_leading_trivia_pieces(eq_token.trailing_trivia().pieces()),
+        ));
 
         // Check if this is an inline type (all on one line)
         let object_text = object_type.syntax().to_string();
@@ -305,10 +314,13 @@ fn convert_type_alias_to_interface(
             }
 
             let new_members = make::ts_type_member_list(formatted_members);
+            let l_curly_token = l_curly_token.with_trailing_trivia_pieces(
+                trim_trailing_trivia_pieces(l_curly_token.trailing_trivia().pieces()),
+            );
 
             (
                 new_members,
-                make::token(JsSyntaxKind::L_CURLY),
+                l_curly_token,
                 make::token(JsSyntaxKind::R_CURLY).with_leading_newline(),
             )
         } else {
@@ -326,7 +338,7 @@ fn convert_type_alias_to_interface(
                 make::token(JsSyntaxKind::R_CURLY).with_leading_newline()
             };
 
-            (members, make::token(JsSyntaxKind::L_CURLY), r_curly_token)
+            (members, l_curly_token, r_curly_token)
         };
 
         let mut interface_builder = make::ts_interface_declaration(
