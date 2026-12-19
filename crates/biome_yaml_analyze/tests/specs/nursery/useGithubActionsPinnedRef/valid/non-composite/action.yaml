@@ -1,0 +1,5 @@
+# should not generate diagnostics
+name: JavaScript action
+runs:
+  using: node20
+  main: index.js
