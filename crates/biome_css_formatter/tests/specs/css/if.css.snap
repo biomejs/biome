@@ -743,10 +743,10 @@ h1::before {
 .complex-nested {
 	width: calc(
 		100% -
-		if(
-			media(width >= 1024px): if(style(--sidebar: visible): 300px; else: 0px);
-			else: if(style(--mobile-nav: open): 100%; else: 0px);
-		)
+			if(
+				media(width >= 1024px): if(style(--sidebar: visible): 300px; else: 0px);
+				else: if(style(--mobile-nav: open): 100%; else: 0px);
+			)
 	);
 }
 
