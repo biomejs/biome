@@ -3458,6 +3458,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_parse_int_radix::UseParseIntRadixOptions>(),
     ));
     result.push(("correctness", "usePlaywrightValidDescribeCallback", TypeId::of::<biome_rule_options::use_playwright_valid_describe_callback::UsePlaywrightValidDescribeCallbackOptions>()));
+    result.push(("nursery", "usePlaywrightWebFirstAssertions", TypeId::of::<biome_rule_options::use_playwright_web_first_assertions::UsePlaywrightWebFirstAssertionsOptions>()));
     result.push((
         "nursery",
         "usePromiseParamNames",

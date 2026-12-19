@@ -1,0 +1,197 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+// should generate diagnostics
+import { expect, test as scenario } from "@playwright/test";
+import * as playwright from "playwright/test";
+
+scenario("shows the status", async ({ page: app }) => {
+    expect(await app.getByRole("status").isVisible()).toBe(true);
+    const button = app.getByRole("button").filter({ hasText: "Submit" }).first();
+    const submit = button;
+    expect(await submit.isEnabled()).toEqual(false);
+    expect(await submit.isEnabled()).toStrictEqual(false);
+    expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+    expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
+});
+
+playwright.test.fail.only("checks an embedded alert", (async ({ page }) => {
+    const alert = page.frameLocator("iframe").locator(".alert");
+    playwright.expect.soft(await alert.isVisible(), "alert").toBeTruthy();
+
+    const embedded = page.locator("iframe").contentFrame();
+    playwright.expect(await embedded.getByRole("button").isEnabled()).toBeTruthy();
+    playwright.expect(await embedded.owner().isVisible()).toBe(true);
+}));
+
+```
+
+# Diagnostics
+```
+invalid.js:6:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+    5 │ scenario("shows the status", async ({ page: app }) => {
+  > 6 │     expect(await app.getByRole("status").isVisible()).toBe(true);
+      │                                          ^^^^^^^^^
+    7 │     const button = app.getByRole("button").filter({ hasText: "Submit" }).first();
+    8 │     const submit = button;
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying toBeVisible() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:9:25 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+     7 │     const button = app.getByRole("button").filter({ hasText: "Submit" }).first();
+     8 │     const submit = button;
+   > 9 │     expect(await submit.isEnabled()).toEqual(false);
+       │                         ^^^^^^^^^
+    10 │     expect(await submit.isEnabled()).toStrictEqual(false);
+    11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying not.toBeEnabled() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:10:25 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+     8 │     const submit = button;
+     9 │     expect(await submit.isEnabled()).toEqual(false);
+  > 10 │     expect(await submit.isEnabled()).toStrictEqual(false);
+       │                         ^^^^^^^^^
+    11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+    12 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying not.toBeEnabled() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:11:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+     9 │     expect(await submit.isEnabled()).toEqual(false);
+    10 │     expect(await submit.isEnabled()).toStrictEqual(false);
+  > 11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+       │                                          ^^^^^^^^^
+    12 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
+    13 │ });
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying not.toBeChecked() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:42 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+    10 │     expect(await submit.isEnabled()).toStrictEqual(false);
+    11 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeTruthy();
+  > 12 │     expect(await app.getByLabel("Agree").isChecked()).not.toBeFalsy();
+       │                                          ^^^^^^^^^
+    13 │ });
+    14 │ 
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying toBeChecked() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:17:40 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+    15 │ playwright.test.fail.only("checks an embedded alert", (async ({ page }) => {
+    16 │     const alert = page.frameLocator("iframe").locator(".alert");
+  > 17 │     playwright.expect.soft(await alert.isVisible(), "alert").toBeTruthy();
+       │                                        ^^^^^^^^^
+    18 │ 
+    19 │     const embedded = page.locator("iframe").contentFrame();
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying toBeVisible() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:20:58 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+    19 │     const embedded = page.locator("iframe").contentFrame();
+  > 20 │     playwright.expect(await embedded.getByRole("button").isEnabled()).toBeTruthy();
+       │                                                          ^^^^^^^^^
+    21 │     playwright.expect(await embedded.owner().isVisible()).toBe(true);
+    22 │ }));
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying toBeEnabled() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:21:46 lint/nursery/usePlaywrightWebFirstAssertions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This locator state is checked only once.
+  
+    19 │     const embedded = page.locator("iframe").contentFrame();
+    20 │     playwright.expect(await embedded.getByRole("button").isEnabled()).toBeTruthy();
+  > 21 │     playwright.expect(await embedded.owner().isVisible()).toBe(true);
+       │                                              ^^^^^^^^^
+    22 │ }));
+    23 │ 
+  
+  i The assertion can fail before an asynchronous page update completes.
+  
+  i Use the retrying toBeVisible() assertion and await its result.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
