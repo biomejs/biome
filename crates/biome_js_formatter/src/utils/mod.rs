@@ -24,11 +24,12 @@ use crate::prelude::*;
 pub(crate) use assignment_like::{
     AnyJsAssignmentLike, AssignmentLikeLayout, with_assignment_layout,
 };
-use biome_formatter::{Buffer, format_args, write};
+use biome_formatter::{Buffer, Expand, format_args, write};
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage, Modifier,
+    AnyJsExpression, AnyJsStatement, AnyTsTypeMember, JsCallExpression, JsInitializerClause,
+    JsLanguage, Modifier,
 };
-use biome_js_syntax::{JsSyntaxKind, JsSyntaxToken};
+use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, AstNodeList};
 use biome_text_size::TextSize;
 pub(crate) use conditional::{AnyJsConditional, ConditionalJsxChain};
@@ -36,6 +37,32 @@ pub(crate) use object_like::JsObjectLike;
 pub(crate) use object_pattern_like::JsObjectPatternLike;
 pub(crate) use string_utils::*;
 pub(crate) use typescript::{is_object_like_type, should_hug_type};
+
+pub(crate) fn allow_inline_parent(node: &JsSyntaxNode, f: &JsFormatter) -> bool {
+    use JsSyntaxKind::*;
+
+    if f.options().expand() != Expand::WhenMultiple {
+        return false;
+    }
+
+    match node.parent().map(|parent| parent.kind()) {
+        Some(
+            JS_ARRAY_ELEMENT_LIST
+            | JS_PROPERTY_OBJECT_MEMBER
+            | TS_TUPLE_TYPE_ELEMENT_LIST
+            | TS_NAMED_TUPLE_TYPE_ELEMENT
+            | TS_OPTIONAL_TUPLE_TYPE_ELEMENT
+            | TS_REST_TUPLE_TYPE_ELEMENT,
+        ) => true,
+        Some(JS_SPREAD) => node.grand_parent().is_some_and(|parent| {
+            matches!(parent.kind(), JS_ARRAY_ELEMENT_LIST | JS_OBJECT_MEMBER_LIST)
+        }),
+        Some(TS_TYPE_ANNOTATION | TS_RETURN_TYPE_ANNOTATION) => node
+            .grand_parent()
+            .is_some_and(|parent| AnyTsTypeMember::can_cast(parent.kind())),
+        _ => false,
+    }
+}
 
 /// Tests if expression is a long curried call
 ///

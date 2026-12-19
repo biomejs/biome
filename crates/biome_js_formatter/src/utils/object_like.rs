@@ -1,5 +1,6 @@
 use crate::JsFormatContext;
 use crate::prelude::*;
+use crate::utils::allow_inline_parent;
 use biome_formatter::{Expand, write};
 use biome_formatter::{Format, FormatResult};
 use biome_js_syntax::{
@@ -32,10 +33,10 @@ impl JsObjectLike {
         }
     }
 
-    fn members_are_empty(&self) -> bool {
+    fn members_len(&self) -> usize {
         match self {
-            Self::JsObjectExpression(oe) => oe.members().is_empty(),
-            Self::TsObjectType(ot) => ot.members().is_empty(),
+            Self::JsObjectExpression(oe) => oe.members().len(),
+            Self::TsObjectType(ot) => ot.members().len(),
         }
     }
 
@@ -57,40 +58,41 @@ impl Format<JsFormatContext> for JsObjectLike {
 
         write!(f, [self.l_curly_token().format(),])?;
 
-        if self.members_are_empty() {
+        let members_len = self.members_len();
+        let expand = f.options().expand();
+        let spacing = f.options().bracket_spacing().value();
+
+        // If the object type is the type annotation of the only parameter in a function,
+        // try to hug the parameter; we don't create a group and inline the contents here.
+        //
+        // For example:
+        // ```ts
+        // const fn = ({ foo }: { foo: string }) => { ... };
+        //                      ^ do not break properties here
+        // ```
+        let should_hug = self.parent::<TsTypeAnnotation>().is_some_and(|node| {
+            node.parent::<JsFormalParameter>().is_some_and(|node| {
+                node.parent::<JsParameterList>()
+                    .is_some_and(|node| node.len() == 1)
+            })
+        });
+
+        if should_hug && members_len > 0 && expand != Expand::WhenMultiple {
+            write!(f, [soft_block_indent_with_maybe_space(&members, spacing)])?;
+        } else {
             write!(
                 f,
-                [format_dangling_comments(self.syntax()).with_block_indent(),]
+                [FormatCollection {
+                    node: self.syntax(),
+                    members,
+                    len: members_len,
+                    expand,
+                    spacing,
+                    allow_inline_parent: allow_inline_parent(self.syntax(), f),
+                    group_id: None,
+                    should_break: expand == Expand::Auto && self.members_have_leading_newline(),
+                }]
             )?;
-        } else {
-            let should_insert_space_around_brackets = f.options().bracket_spacing().value();
-            let should_expand = (f.options().expand() == Expand::Auto
-                && self.members_have_leading_newline())
-                || f.options().expand() == Expand::Always;
-
-            // If the object type is the type annotation of the only parameter in a function,
-            // try to hug the parameter; we don't create a group and inline the contents here.
-            //
-            // For example:
-            // ```ts
-            // const fn = ({ foo }: { foo: string }) => { ... };
-            //                      ^ do not break properties here
-            // ```
-            let should_hug = self.parent::<TsTypeAnnotation>().is_some_and(|node| {
-                node.parent::<JsFormalParameter>().is_some_and(|node| {
-                    node.parent::<JsParameterList>()
-                        .is_some_and(|node| node.len() == 1)
-                })
-            });
-
-            let inner =
-                &soft_block_indent_with_maybe_space(&members, should_insert_space_around_brackets);
-
-            if should_hug {
-                write!(f, [inner])?;
-            } else {
-                write!(f, [group(inner).should_expand(should_expand)])?;
-            }
         }
 
         write!(f, [self.r_curly_token().format()])

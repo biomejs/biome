@@ -1,32 +1,25 @@
 use crate::prelude::*;
-use biome_formatter::{Expand, FormatContext, format_args, write};
+use biome_formatter::{Expand, format_args, write};
 use biome_json_syntax::JsonObjectValue;
-use biome_rowan::AstNode;
+use biome_rowan::{AstNode, AstSeparatedList};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsonObjectValue;
 
 impl FormatNodeRule<JsonObjectValue> for FormatJsonObjectValue {
     fn fmt_fields(&self, node: &JsonObjectValue, f: &mut JsonFormatter) -> FormatResult<()> {
-        let should_insert_space_around_brackets = f.context().options().bracket_spacing().value();
-        let should_expand = (f.context().options().expand() == Expand::Auto
-            && node.json_member_list().syntax().has_leading_newline())
-            || f.context().options().expand() == Expand::Always
-            || f.comments().has_dangling_comments(node.syntax());
-
-        let list = format_with(|f| {
-            write!(
-                f,
-                [group(&soft_block_indent_with_maybe_space(
-                    &format_args![
-                        &node.json_member_list().format(),
-                        format_dangling_comments(node.syntax()),
-                    ],
-                    should_insert_space_around_brackets
-                ))
-                .should_expand(should_expand)]
-            )
-        });
+        let members = node.json_member_list();
+        let expand = f.options().expand();
+        let list = FormatCollection {
+            node: node.syntax(),
+            members: members.format(),
+            len: members.len(),
+            expand,
+            spacing: f.options().bracket_spacing().value(),
+            group_id: None,
+            allow_inline_parent: true,
+            should_break: expand == Expand::Auto && members.syntax().has_leading_newline(),
+        };
 
         if f.comments().has_leading_comments(node.syntax()) {
             write!(

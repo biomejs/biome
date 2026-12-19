@@ -1,6 +1,7 @@
 use crate::prelude::*;
+use crate::utils::allow_inline_parent;
 
-use biome_formatter::{Expand, FormatRuleWithOptions, write};
+use biome_formatter::{FormatRuleWithOptions, write};
 use biome_js_syntax::JsArrayExpression;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
@@ -32,37 +33,26 @@ impl FormatNodeRule<JsArrayExpression> for FormatJsArrayExpression {
 
         let r_brack_token = r_brack_token?;
 
-        if elements.is_empty() {
-            write!(
-                f,
-                [
-                    l_brack_token.format(),
-                    format_dangling_comments(node.syntax()).with_block_indent(),
-                    r_brack_token.format(),
-                ]
-            )
-        } else {
-            let group_id = f.group_id("array");
+        let group_id = f.group_id("array");
+        let should_break = !self.options.is_force_flat_mode && should_break(&elements)?;
 
-            let should_expand = (!self.options.is_force_flat_mode && should_break(&elements)?)
-                || f.options().expand() == Expand::Always;
-            let should_insert_space_around_brackets = f.options().delimiter_spacing().value();
-            let elements = elements.format().with_options(Some(group_id));
-
-            write!(
-                f,
-                [
-                    l_brack_token.format(),
-                    group(&soft_block_indent_with_maybe_space(
-                        &elements,
-                        should_insert_space_around_brackets
-                    ))
-                    .with_group_id(Some(group_id))
-                    .should_expand(should_expand),
-                    r_brack_token.format()
-                ]
-            )
-        }
+        write!(
+            f,
+            [
+                l_brack_token.format(),
+                FormatCollection {
+                    node: node.syntax(),
+                    members: elements.format().with_options(Some(group_id)),
+                    len: elements.len(),
+                    expand: f.options().expand(),
+                    spacing: f.options().delimiter_spacing().value(),
+                    allow_inline_parent: allow_inline_parent(node.syntax(), f),
+                    group_id: Some(group_id),
+                    should_break,
+                },
+                r_brack_token.format()
+            ]
+        )
     }
 
     fn needs_parentheses(&self, item: &JsArrayExpression) -> bool {
