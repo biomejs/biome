@@ -1,0 +1,185 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/if-statement/if-comments.js
+---
+
+# Input
+
+```js
+async function f1() {
+  if (untrackedChoice === 0) /* Cancel */ {
+    return null;
+  } else if (untrackedChoice === 1) /* Add */ {
+    await repository.addAll(Array.from(untrackedChanges.keys()));
+    shouldAmend = true;
+  } else if (untrackedChoice === 2) /* Allow Untracked */ {
+    allowUntracked = true;
+  }
+}
+
+async function f2() {
+  if (untrackedChoice === 0) /* Cancel */
+    null;
+  else if (untrackedChoice === 1) /* Add */
+    shouldAmend = true;
+  else if (untrackedChoice === 2) /* Allow Untracked */
+    allowUntracked = true;
+}
+
+async function f3() {
+  if (untrackedChoice === 0) /* Cancel */ // Cancel
+    null;
+  else if (untrackedChoice === 1) /* Add */ // Add
+    shouldAmend = true;
+  else if (untrackedChoice === 2) /* Allow Untracked */ // Allow Untracked
+    allowUntracked = true;
+}
+
+async function f4() {
+  if (untrackedChoice === 0)
+    /* Cancel */ {
+      return null;
+    }
+  else if (untrackedChoice === 1)
+    /* Add */ {
+      await repository.addAll(Array.from(untrackedChanges.keys()));
+      shouldAmend = true;
+    }
+  else if (untrackedChoice === 2)
+    /* Allow Untracked */ {
+      allowUntracked = true;
+    }
+}
+
+async function f5() {
+  if (untrackedChoice === 0) {
+    /* Cancel */ return null;
+  } else if (untrackedChoice === 1) {
+    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+    shouldAmend = true;
+  } else if (untrackedChoice === 2) {
+    /* Allow Untracked */ allowUntracked = true;
+  }
+}
+
+// https://github.com/prettier/prettier/issues/13079
+if (dotPos > this.pos) /** transition forward */;
+      else /** transition backward */;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,11 +1,11 @@
+ async function f1() {
+-  if (untrackedChoice === 0) /* Cancel */ {
+-    return null;
+-  } else if (untrackedChoice === 1) /* Add */ {
+-    await repository.addAll(Array.from(untrackedChanges.keys()));
++  if (untrackedChoice === 0) {
++    /* Cancel */ return null;
++  } else if (untrackedChoice === 1) {
++    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+     shouldAmend = true;
+-  } else if (untrackedChoice === 2) /* Allow Untracked */ {
+-    allowUntracked = true;
++  } else if (untrackedChoice === 2) {
++    /* Allow Untracked */ allowUntracked = true;
+   }
+ }
+ 
+@@ -28,16 +28,13 @@
+ }
+ 
+ async function f4() {
+-  if (untrackedChoice === 0)
+-  /* Cancel */ {
+-    return null;
+-  } else if (untrackedChoice === 1)
+-  /* Add */ {
+-    await repository.addAll(Array.from(untrackedChanges.keys()));
++  if (untrackedChoice === 0) {
++    /* Cancel */ return null;
++  } else if (untrackedChoice === 1) {
++    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+     shouldAmend = true;
+-  } else if (untrackedChoice === 2)
+-  /* Allow Untracked */ {
+-    allowUntracked = true;
++  } else if (untrackedChoice === 2) {
++    /* Allow Untracked */ allowUntracked = true;
+   }
+ }
+ 
+@@ -53,5 +50,5 @@
+ }
+ 
+ // https://github.com/prettier/prettier/issues/13079
+-if (dotPos > this.pos) /** transition forward */ ;
+-else /** transition backward */ ;
++if (dotPos > this.pos /** transition forward */);
++/** transition backward */ else;
+```
+
+# Output
+
+```js
+async function f1() {
+  if (untrackedChoice === 0) {
+    /* Cancel */ return null;
+  } else if (untrackedChoice === 1) {
+    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+    shouldAmend = true;
+  } else if (untrackedChoice === 2) {
+    /* Allow Untracked */ allowUntracked = true;
+  }
+}
+
+async function f2() {
+  if (untrackedChoice === 0) /* Cancel */ null;
+  else if (untrackedChoice === 1) /* Add */ shouldAmend = true;
+  else if (untrackedChoice === 2) /* Allow Untracked */ allowUntracked = true;
+}
+
+async function f3() {
+  if (untrackedChoice === 0)
+    /* Cancel */ // Cancel
+    null;
+  else if (untrackedChoice === 1)
+    /* Add */ // Add
+    shouldAmend = true;
+  else if (untrackedChoice === 2)
+    /* Allow Untracked */ // Allow Untracked
+    allowUntracked = true;
+}
+
+async function f4() {
+  if (untrackedChoice === 0) {
+    /* Cancel */ return null;
+  } else if (untrackedChoice === 1) {
+    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+    shouldAmend = true;
+  } else if (untrackedChoice === 2) {
+    /* Allow Untracked */ allowUntracked = true;
+  }
+}
+
+async function f5() {
+  if (untrackedChoice === 0) {
+    /* Cancel */ return null;
+  } else if (untrackedChoice === 1) {
+    /* Add */ await repository.addAll(Array.from(untrackedChanges.keys()));
+    shouldAmend = true;
+  } else if (untrackedChoice === 2) {
+    /* Allow Untracked */ allowUntracked = true;
+  }
+}
+
+// https://github.com/prettier/prettier/issues/13079
+if (dotPos > this.pos /** transition forward */);
+/** transition backward */ else;
+```

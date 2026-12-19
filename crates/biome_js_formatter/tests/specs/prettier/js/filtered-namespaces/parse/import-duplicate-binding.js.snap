@@ -1,0 +1,124 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/parse/import-duplicate-binding.js
+---
+
+# Input
+
+```js
+import { a } as ns from "x";
+import ns from "y";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,6 @@
+-import { a } as ns from "x";
++import { a }
++as;
++ns;
++from;
++("x");
+ import ns from "y";
+```
+
+# Output
+
+```js
+import { a }
+as;
+ns;
+from;
+("x");
+import ns from "y";
+```
+
+# Errors
+```
+import-duplicate-binding.js:1:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import { a } as ns from "x";
+      │              ^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i Remove as
+  
+import-duplicate-binding.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a } as ns from "x";
+      │                 ^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a } as ns from "x";
+      │                 ^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a } as ns from "x";
+      │              ^^^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+import-duplicate-binding.js:1:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a } as ns from "x";
+      │                    ^^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a } as ns from "x";
+      │                    ^^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a } as ns from "x";
+      │                 ^^^^^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+import-duplicate-binding.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a } as ns from "x";
+      │                         ^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a } as ns from "x";
+      │                         ^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a } as ns from "x";
+      │                    ^^^^^^^^
+    2 │ import ns from "y";
+    3 │ 
+  
+
+```

@@ -29,4 +29,4 @@ the snapshots:
 3. Go to `crates/biome_formatter_test/src/prettier` directory
 4. Install prettier ``pnpm install``
 5. Go to `crates/biome_graphql_formatter/tests/specs/prettier` directory
-6. Run `node prepare_tests.js <prettier root directory>`
+6. Run `node prepare_tests.cjs <prettier root directory>`

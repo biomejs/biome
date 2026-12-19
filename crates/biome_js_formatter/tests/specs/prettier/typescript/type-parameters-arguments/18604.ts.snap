@@ -1,0 +1,71 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/type-parameters-arguments/18604.ts
+---
+
+# Input
+
+```ts
+foo<
+  // Comment
+  Type
+>(
+  // Comment
+  value
+)
+
+foo<
+  /* Comment */
+  Type
+>(
+  /* Comment */
+  value
+)
+
+foo<
+  /* Comment */ Type
+>(
+  /* Comment */ value
+)
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -14,4 +14,6 @@
+   value,
+ );
+ 
+-foo</* Comment */ Type>(/* Comment */ value);
++foo<
++  /* Comment */ Type
++>(/* Comment */ value);
+```
+
+# Output
+
+```ts
+foo<
+  // Comment
+  Type
+>(
+  // Comment
+  value,
+);
+
+foo<
+  /* Comment */
+  Type
+>(
+  /* Comment */
+  value,
+);
+
+foo<
+  /* Comment */ Type
+>(/* Comment */ value);
+```

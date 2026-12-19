@@ -1,0 +1,178 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/binary-expressions/less-than-greater-than.ts
+---
+
+# Input
+
+```ts
+(a < b) > (c ? c : c);
+(a < b) > `${c}`;
+((a < b) < c) > d;
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,3 +1,3 @@
+-a<b>(c ? c : c);
+-a<b>`${c}`;
++a < b > (c ? c : c);
++a < b > `${c}`;
+ a < b < c > d;
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,87 +1,90 @@
+ [
+-  source_position(0),
+-  "a",
+-  source_position(2),
+-  "<",
+-  source_position(4),
+-  "b",
+-  source_position(6),
+-  ">",
+-  group([
+-    source_position(8),
+-    "(",
++  group("#logicalChain-1", [
++    group([source_position(0), "a"]),
+     indent([
+-      soft_line_break,
++      " ",
++      source_position(2),
++      "<",
++      soft_line_break_or_space,
++      source_position(4),
++      "b ",
++      source_position(6),
++      ">",
++      soft_line_break_or_space,
++      "(",
+       group([
+-        source_position(9),
++        source_position(8),
+         "c",
+         indent([
+           soft_line_break_or_space,
+-          source_position(11),
++          source_position(10),
+           "? ",
+-          align("  ", [source_position(13), "c"]),
++          align("  ", [source_position(12), "c"]),
+           soft_line_break_or_space,
+-          source_position(15),
++          source_position(14),
+           ": ",
+-          align("  ", [source_position(17), "c"])
++          align("  ", [source_position(16), "c"])
+         ])
+       ]),
+-      if_group_breaks([","])
+-    ]),
+-    soft_line_break,
+-    source_position(18),
+-    ")"
++      ")"
++    ])
+   ]),
+-  source_position(19),
++  source_position(17),
+   ";",
+   hard_line_break,
+-  source_position(21),
+-  "a",
+-  source_position(23),
+-  "<",
+-  source_position(25),
+-  "b",
+-  source_position(27),
+-  ">",
+-  line_suffix_boundary,
+-  source_position(29),
+-  "`",
+-  group([
+-    source_position(30),
+-    "${",
+-    source_position(32),
+-    "c",
+-    line_suffix_boundary,
+-    source_position(33),
+-    "}"
++  group("#logicalChain-2", [
++    group([source_position(19), "a"]),
++    indent([
++      " ",
++      source_position(21),
++      "<",
++      soft_line_break_or_space,
++      source_position(23),
++      "b ",
++      source_position(25),
++      ">",
++      soft_line_break_or_space,
++      line_suffix_boundary,
++      source_position(27),
++      "`",
++      group([
++        source_position(28),
++        "${",
++        source_position(30),
++        "c",
++        line_suffix_boundary,
++        source_position(31),
++        "}"
++      ]),
++      source_position(32),
++      "`"
++    ])
+   ]),
+-  source_position(34),
+-  "`",
+-  source_position(35),
++  source_position(33),
+   ";",
+   hard_line_break,
+-  group("#logicalChain-1", [
+-    group([source_position(37), "a"]),
++  group("#logicalChain-3", [
++    group([source_position(35), "a"]),
+     indent([
+       " ",
+-      source_position(39),
++      source_position(37),
+       "<",
+       soft_line_break_or_space,
+-      source_position(41),
++      source_position(39),
+       "b ",
+-      source_position(43),
++      source_position(41),
+       "<",
+       soft_line_break_or_space,
+-      source_position(45),
++      source_position(43),
+       "c ",
+-      source_position(47),
++      source_position(45),
+       ">",
+       soft_line_break_or_space,
+-      source_position(49),
++      source_position(47),
+       "d"
+     ])
+   ]),
+-  source_position(50),
++  source_position(48),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

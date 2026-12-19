@@ -1,0 +1,358 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/binary-expression/inline-object-array.js
+---
+
+# Input
+
+```js
+prevState = prevState || {
+  catalogs: [],
+  loadState: LOADED,
+  opened: false,
+  searchQuery: '',
+  selectedCatalog: null,
+};
+
+prevState = prevState ||
+  defaultState || {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: '',
+    selectedCatalog: null,
+  };
+
+prevState = prevState ||
+  defaultState && {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: '',
+    selectedCatalog: null,
+  };
+
+prevState = prevState || useDefault && defaultState || {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: '',
+    selectedCatalog: null,
+  };
+
+this.steps = steps || [
+  {
+    name: 'mock-module',
+    path: '/nux/mock-module',
+  },
+];
+
+this.steps = steps || checkStep && [
+  {
+    name: 'mock-module',
+    path: '/nux/mock-module',
+  },
+];
+
+this.steps = steps && checkStep || [
+  {
+    name: 'mock-module',
+    path: '/nux/mock-module',
+  },
+];
+
+async function* create () {
+  const result = doSomething();
+  return (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  yield (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  throw (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  await (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+}
+
+function* create2 () {
+  const result = doSomething();
+  return (
+    shouldReturn && result.ok && result || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  yield (
+    shouldReturn && result.ok && result || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  throw (
+    shouldReturn && result.ok && result || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+  await (
+    shouldReturn && result.ok && result || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+}
+
+const obj = {
+  state: shouldHaveState &&
+    stateIsOK && {
+      loadState: LOADED,
+      opened: false
+    },
+  loadNext: stateIsOK && hasNext || {
+      skipNext: true
+    },
+  loaded: true
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -67,14 +67,12 @@
+       updatedAt: result.updatedAt,
+     }
+   );
+-  yield (
+-    shouldReturn &&
++  yield shouldReturn &&
+     result.ok && {
+       status: "ok",
+       createdAt: result.createdAt,
+       updatedAt: result.updatedAt,
+-    }
+-  );
++    };
+   throw (
+     shouldReturn &&
+     result.ok && {
+@@ -100,26 +98,24 @@
+       updatedAt: result.updatedAt,
+     }
+   );
+-  yield (
++  yield (shouldReturn && result.ok && result) || {
++    status: "ok",
++    createdAt: result.createdAt,
++    updatedAt: result.updatedAt,
++  };
++  throw (
+     (shouldReturn && result.ok && result) || {
+       status: "ok",
+       createdAt: result.createdAt,
+       updatedAt: result.updatedAt,
+     }
+   );
+-  throw (
+-    (shouldReturn && result.ok && result) || {
++  await (
++    shouldReturn && result.ok && result || {
+       status: "ok",
+       createdAt: result.createdAt,
+-      updatedAt: result.updatedAt,
++      updatedAt: result.updatedAt
+     }
+-  );
+-  (await)(
+-    (shouldReturn && result.ok && result) || {
+-      status: "ok",
+-      createdAt: result.createdAt,
+-      updatedAt: result.updatedAt,
+-    },
+   );
+ }
+ 
+```
+
+# Output
+
+```js
+prevState = prevState || {
+  catalogs: [],
+  loadState: LOADED,
+  opened: false,
+  searchQuery: "",
+  selectedCatalog: null,
+};
+
+prevState = prevState ||
+  defaultState || {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: "",
+    selectedCatalog: null,
+  };
+
+prevState =
+  prevState ||
+  (defaultState && {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: "",
+    selectedCatalog: null,
+  });
+
+prevState = prevState ||
+  (useDefault && defaultState) || {
+    catalogs: [],
+    loadState: LOADED,
+    opened: false,
+    searchQuery: "",
+    selectedCatalog: null,
+  };
+
+this.steps = steps || [
+  {
+    name: "mock-module",
+    path: "/nux/mock-module",
+  },
+];
+
+this.steps =
+  steps ||
+  (checkStep && [
+    {
+      name: "mock-module",
+      path: "/nux/mock-module",
+    },
+  ]);
+
+this.steps = (steps && checkStep) || [
+  {
+    name: "mock-module",
+    path: "/nux/mock-module",
+  },
+];
+
+async function* create() {
+  const result = doSomething();
+  return (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    }
+  );
+  yield shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    };
+  throw (
+    shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    }
+  );
+  await (shouldReturn &&
+    result.ok && {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    });
+}
+
+function* create2() {
+  const result = doSomething();
+  return (
+    (shouldReturn && result.ok && result) || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    }
+  );
+  yield (shouldReturn && result.ok && result) || {
+    status: "ok",
+    createdAt: result.createdAt,
+    updatedAt: result.updatedAt,
+  };
+  throw (
+    (shouldReturn && result.ok && result) || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt,
+    }
+  );
+  await (
+    shouldReturn && result.ok && result || {
+      status: "ok",
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }
+  );
+}
+
+const obj = {
+  state: shouldHaveState &&
+    stateIsOK && {
+      loadState: LOADED,
+      opened: false,
+    },
+  loadNext: (stateIsOK && hasNext) || {
+    skipNext: true,
+  },
+  loaded: true,
+};
+```
+
+# Errors
+```
+inline-object-array.js:115:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    113 │     }
+    114 │   );
+  > 115 │   await (
+        │   ^^^^^
+    116 │     shouldReturn && result.ok && result || {
+    117 │       status: "ok",
+  
+
+```

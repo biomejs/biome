@@ -1,0 +1,37 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/arrow-function/issue-14563.ts
+---
+
+# Input
+
+```ts
+const myFunc =
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  <T extends any>(a: T) =>
+    (b: string) => {};
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,4 @@
+ const myFunc =
+   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-  <T extends any>(a: T) =>
++    <T extends any>(a: T) =>
+     (b: string) => {};
+```
+
+# Output
+
+```ts
+const myFunc =
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    <T extends any>(a: T) =>
+    (b: string) => {};
+```

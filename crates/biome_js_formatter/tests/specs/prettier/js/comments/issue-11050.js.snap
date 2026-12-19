@@ -1,0 +1,87 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/issue-11050.js
+---
+
+# Input
+
+```js
+test =
+  /* @ts-ignore */
+  (arg1, arg2, arg3, arg4, arg5) => (arg6, art7, arg8, arg9, arg10, arg11, arg12) => 'blah'
+
+test =
+  /* @ts-ignore */
+
+    (arg1, arg2, arg3, arg4, arg5) =>
+    (arg6, art7, arg8, arg9, arg10, arg11, arg12) =>
+      "blah";
+
+testFunction =
+  // @ts-ignore ts-migrate(7031) FIXME: Binding element 'terms' implicitly has an 'any' ty... Remove this comment to see the full error message
+    ({ foo1 }, { foo2 }) =>
+    (foo3, foo4) => {
+      return null;
+    };
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,19 +1,19 @@
+ test =
+   /* @ts-ignore */
+-  (arg1, arg2, arg3, arg4, arg5) =>
++    (arg1, arg2, arg3, arg4, arg5) =>
+     (arg6, art7, arg8, arg9, arg10, arg11, arg12) =>
+       "blah";
+ 
+ test =
+   /* @ts-ignore */
+ 
+-  (arg1, arg2, arg3, arg4, arg5) =>
++    (arg1, arg2, arg3, arg4, arg5) =>
+     (arg6, art7, arg8, arg9, arg10, arg11, arg12) =>
+       "blah";
+ 
+ testFunction =
+   // @ts-ignore ts-migrate(7031) FIXME: Binding element 'terms' implicitly has an 'any' ty... Remove this comment to see the full error message
+-  ({ foo1 }, { foo2 }) =>
++    ({ foo1 }, { foo2 }) =>
+     (foo3, foo4) => {
+       return null;
+     };
+```
+
+# Output
+
+```js
+test =
+  /* @ts-ignore */
+    (arg1, arg2, arg3, arg4, arg5) =>
+    (arg6, art7, arg8, arg9, arg10, arg11, arg12) =>
+      "blah";
+
+test =
+  /* @ts-ignore */
+
+    (arg1, arg2, arg3, arg4, arg5) =>
+    (arg6, art7, arg8, arg9, arg10, arg11, arg12) =>
+      "blah";
+
+testFunction =
+  // @ts-ignore ts-migrate(7031) FIXME: Binding element 'terms' implicitly has an 'any' ty... Remove this comment to see the full error message
+    ({ foo1 }, { foo2 }) =>
+    (foo3, foo4) => {
+      return null;
+    };
+```
+
+# Lines exceeding max width of 80 characters
+```
+   15:   // @ts-ignore ts-migrate(7031) FIXME: Binding element 'terms' implicitly has an 'any' ty... Remove this comment to see the full error message
+```

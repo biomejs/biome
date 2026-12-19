@@ -1,0 +1,451 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/comments/16121.ts
+---
+
+# Input
+
+```ts
+export type IntersectionType =
+  & FirstPart
+  // Presence of comment makes this non-idempotent
+  & {
+    an: string,
+    object: string,
+    type: string,
+  }
+
+
+export type IntersectionType =
+  & FirstPart
+  // Comment Line 1
+  // Comment Line 2
+  & {
+    an: string,
+    object: string,
+    type: string,
+  }
+
+export type IntersectionType =
+  | FirstPart
+  // Presence of comment is not a problem
+  | {
+      an: string;
+      object: string;
+      type: string;
+    };
+
+export type IntersectionType =
+  | FirstPart
+  // Comment Line 1
+  // Comment Line 2
+  | {
+      an: string;
+      object: string;
+      type: string;
+    };
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,10 +1,13 @@
+-export type IntersectionType = FirstPart & { // Presence of comment makes this non-idempotent
+-  an: string;
+-  object: string;
+-  type: string;
+-};
++export type IntersectionType =
++  FirstPart & // Presence of comment makes this non-idempotent
++  {
++    an: string;
++    object: string;
++    type: string;
++  };
+ 
+-export type IntersectionType = FirstPart & // Comment Line 2 // Comment Line 1
++export type IntersectionType = FirstPart & // Comment Line 1
++// Comment Line 2
+ {
+   an: string;
+   object: string;
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -14,199 +14,193 @@
+       indent_if_group_breaks("#assignment_like-1", [
+         " ",
+         group(expand: propagated, [
+-          source_position(33),
+-          "FirstPart",
+-          line_suffix([
+-            " ",
+-            source_position(45),
+-            "// Presence of comment makes this non-idempotent"
+-          ]),
+-          expand_parent,
+-          " ",
+-          source_position(43),
++          source_position(35),
++          "FirstPart ",
++          source_position(98),
+           "& ",
+-          source_position(96),
++          source_position(47),
++          "// Presence of comment makes this non-idempotent",
++          hard_line_break,
++          source_position(100),
+           "{",
+           group(expand: true, [
+             indent([
+               soft_line_break_or_space,
+               group([
+-                source_position(102),
++                source_position(106),
+                 "an",
+-                source_position(104),
++                source_position(108),
+                 ": ",
+-                source_position(106),
++                source_position(110),
+                 "string"
+               ]),
+               ";",
+               soft_line_break_or_space,
+               group([
+-                source_position(118),
++                source_position(122),
+                 "object",
+-                source_position(124),
++                source_position(128),
+                 ": ",
+-                source_position(126),
++                source_position(130),
+                 "string"
+               ]),
+               ";",
+               soft_line_break_or_space,
+               group([
+-                source_position(138),
+-                "type",
+                 source_position(142),
++                "type",
++                source_position(146),
+                 ": ",
+-                source_position(144),
++                source_position(148),
+                 "string"
+               ]),
+               if_group_breaks([";"])
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(154),
++          source_position(158),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(155),
+   ";",
+   empty_line,
+-  source_position(158),
++  source_position(162),
+   "export ",
+-  source_position(165),
++  source_position(169),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(170), "IntersectionType"]),
++      group([source_position(174), "IntersectionType"]),
+       " ",
+-      source_position(187),
++      source_position(191),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+         group(expand: propagated, [
+-          source_position(189),
+-          "FirstPart",
+-          line_suffix([" ", source_position(201), "// Comment Line 1"]),
+-          expand_parent,
+-          " ",
+-          source_position(199),
++          source_position(197),
++          "FirstPart ",
++          source_position(249),
+           "& ",
+-          source_position(219),
++          source_position(209),
++          "// Comment Line 1",
++          hard_line_break,
++          source_position(229),
+           "// Comment Line 2",
+           hard_line_break,
+-          source_position(237),
++          source_position(251),
+           "{",
+           group(expand: true, [
+             indent([
+               soft_line_break_or_space,
+               group([
+-                source_position(241),
++                source_position(257),
+                 "an",
+-                source_position(243),
++                source_position(259),
+                 ": ",
+-                source_position(245),
++                source_position(261),
+                 "string"
+               ]),
+               ";",
+               soft_line_break_or_space,
+               group([
+-                source_position(255),
++                source_position(273),
+                 "object",
+-                source_position(261),
++                source_position(279),
+                 ": ",
+-                source_position(263),
++                source_position(281),
+                 "string"
+               ]),
+               ";",
+               soft_line_break_or_space,
+               group([
+-                source_position(273),
++                source_position(293),
+                 "type",
+-                source_position(277),
++                source_position(297),
+                 ": ",
+-                source_position(279),
++                source_position(299),
+                 "string"
+               ]),
+               if_group_breaks([";"])
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(287),
++          source_position(309),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(288),
+   ";",
+   empty_line,
+-  source_position(291),
++  source_position(312),
+   "export ",
+-  source_position(298),
++  source_position(319),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(303), "IntersectionType"]),
++      group([source_position(324), "IntersectionType"]),
+       " ",
+-      source_position(320),
++      source_position(341),
+       "=",
+       group(expand: propagated, [
+         indent([
+           soft_line_break_or_space,
+           " ",
+           group(expand: propagated, [
+-            if_group_breaks([source_position(324), "| "]),
+-            align("  ", [source_position(326), "FirstPart"]),
++            if_group_breaks([source_position(345), "| "]),
++            align("  ", [source_position(347), "FirstPart"]),
+             line_suffix([
+               hard_line_break,
+-              source_position(338),
++              source_position(359),
+               "// Presence of comment is not a problem"
+             ]),
+             expand_parent,
+             soft_line_break_or_space,
+-            source_position(380),
++            source_position(401),
+             "| ",
+             align("  ", [
+-              source_position(382),
++              source_position(403),
+               "{",
+               group(expand: true, [
+                 indent([
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(390),
++                    source_position(411),
+                     "an",
+-                    source_position(392),
++                    source_position(413),
+                     ": ",
+-                    source_position(394),
++                    source_position(415),
+                     "string"
+                   ]),
+                   ";",
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(408),
++                    source_position(429),
+                     "object",
+-                    source_position(414),
++                    source_position(435),
+                     ": ",
+-                    source_position(416),
++                    source_position(437),
+                     "string"
+                   ]),
+                   ";",
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(430),
++                    source_position(451),
+                     "type",
+-                    source_position(434),
++                    source_position(455),
+                     ": ",
+-                    source_position(436),
++                    source_position(457),
+                     "string"
+                   ]),
+                   if_group_breaks([";"])
+                 ]),
+                 soft_line_break_or_space
+               ]),
+-              source_position(448),
++              source_position(469),
+               "}"
+             ])
+           ])
+@@ -214,80 +208,80 @@
+       ])
+     ])
+   ]),
+-  source_position(449),
++  source_position(470),
+   ";",
+   empty_line,
+-  source_position(452),
++  source_position(473),
+   "export ",
+-  source_position(459),
++  source_position(480),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(464), "IntersectionType"]),
++      group([source_position(485), "IntersectionType"]),
+       " ",
+-      source_position(481),
++      source_position(502),
+       "=",
+       group(expand: propagated, [
+         indent([
+           soft_line_break_or_space,
+           " ",
+           group(expand: propagated, [
+-            if_group_breaks([source_position(485), "| "]),
+-            align("  ", [source_position(487), "FirstPart"]),
++            if_group_breaks([source_position(506), "| "]),
++            align("  ", [source_position(508), "FirstPart"]),
+             line_suffix([
+               hard_line_break,
+-              source_position(499),
++              source_position(520),
+               "// Comment Line 1"
+             ]),
+             expand_parent,
+             line_suffix([
+               hard_line_break,
+-              source_position(519),
++              source_position(540),
+               "// Comment Line 2"
+             ]),
+             expand_parent,
+             soft_line_break_or_space,
+-            source_position(539),
++            source_position(560),
+             "| ",
+             align("  ", [
+-              source_position(541),
++              source_position(562),
+               "{",
+               group(expand: true, [
+                 indent([
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(549),
++                    source_position(570),
+                     "an",
+-                    source_position(551),
++                    source_position(572),
+                     ": ",
+-                    source_position(553),
++                    source_position(574),
+                     "string"
+                   ]),
+                   ";",
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(567),
++                    source_position(588),
+                     "object",
+-                    source_position(573),
++                    source_position(594),
+                     ": ",
+-                    source_position(575),
++                    source_position(596),
+                     "string"
+                   ]),
+                   ";",
+                   soft_line_break_or_space,
+                   group([
+-                    source_position(589),
++                    source_position(610),
+                     "type",
+-                    source_position(593),
++                    source_position(614),
+                     ": ",
+-                    source_position(595),
++                    source_position(616),
+                     "string"
+                   ]),
+                   if_group_breaks([";"])
+                 ]),
+                 soft_line_break_or_space
+               ]),
+-              source_position(607),
++              source_position(628),
+               "}"
+             ])
+           ])
+@@ -295,7 +289,7 @@
+       ])
+     ])
+   ]),
+-  source_position(608),
++  source_position(629),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

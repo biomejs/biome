@@ -1,0 +1,120 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/decorators/export-comments.js
+---
+
+# Input
+
+```js
+export /* c */ @dec class C11 {}
+export /* c */
+@dec class C12 {}
+export
+/* c */ @dec class C13 {}
+export
+/* c */
+@dec class C14 {}
+
+export // c
+@dec class C21 {}
+export
+// c
+@dec class C22 {}
+
+export /* c */ @dec1 @dec2 class C31 {}
+
+export default /* c */ @dec class C41 {}
+
+export @dec /* c */ class C51 {}
+
+@dec export class C61 {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,18 +1,31 @@
+-export /* c */ @dec class C11 {}
+ export /* c */
+-@dec class C12 {}
+-export /* c */ @dec class C13 {}
++@dec
++class C11 {}
+ export /* c */
+-@dec class C14 {}
++@dec
++class C12 {}
++export /* c */
++@dec
++class C13 {}
++export /* c */
++@dec
++class C14 {}
+ 
+ export // c
+-@dec class C21 {}
++@dec
++class C21 {}
+ export // c
+-@dec class C22 {}
++@dec
++class C22 {}
+ 
+-export /* c */ @dec1 @dec2 class C31 {}
++export /* c */
++@dec1
++@dec2
++class C31 {}
+ 
+-export default /* c */ @dec class C41 {}
++export default /* c */
++@dec
++class C41 {}
+ 
+ export
+ @dec /* c */
+```
+
+# Output
+
+```js
+export /* c */
+@dec
+class C11 {}
+export /* c */
+@dec
+class C12 {}
+export /* c */
+@dec
+class C13 {}
+export /* c */
+@dec
+class C14 {}
+
+export // c
+@dec
+class C21 {}
+export // c
+@dec
+class C22 {}
+
+export /* c */
+@dec1
+@dec2
+class C31 {}
+
+export default /* c */
+@dec
+class C41 {}
+
+export
+@dec /* c */
+class C51 {}
+
+@dec
+export class C61 {}
+```

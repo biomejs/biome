@@ -1,0 +1,204 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/return-statement-2.js
+---
+
+# Input
+
+```js
+function foo() {
+  return ( // Comment
+    a, b
+  );
+  return (
+    // Comment
+    a, b
+  );
+  return /* Comment*/ (
+    a, b
+  );
+  return (/* Comment*/
+    a, b
+  );
+  return (
+    /* Comment*/
+    a, b
+  );
+
+  return ( // Comment
+    a = b
+  );
+  return (
+    // Comment
+    a = b
+  );
+
+  throw (
+    // Comment
+    a, b
+  );
+
+  throw (
+    // Comment
+    a = b
+  );
+}
+
+// #4032
+function transitionedFromBleepToBloop() {
+  return !!(
+    // Start with a bloop.
+    thing != null && (thing.foo && thing.foo.bar === 'bloop') &&
+    // End up with a bleep.
+    (thing.foo && thing.foo.bar === 'bleep')
+  );
+
+  return Boolean(
+    // Start with a bloop.
+    thing != null && (thing.foo && thing.foo.bar === 'bloop') &&
+    // End up with a bleep.
+    (thing.foo && thing.foo.bar === 'bleep')
+  );
+
+  return foo(
+    // Start with a bloop.
+    thing != null && (thing.foo && thing.foo.bar === 'bloop') &&
+    // End up with a bleep.
+    (thing.foo && thing.foo.bar === 'bleep')
+  );
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -7,7 +7,7 @@
+     // Comment
+     a, b
+   );
+-  return /* Comment*/ (a, b);
++  return (/* Comment*/ a, b);
+   return (
+     /* Comment*/
+     a, b
+@@ -19,11 +19,11 @@
+ 
+   return (
+     // Comment
+-    a = b
++    (a = b)
+   );
+   return (
+     // Comment
+-    a = b
++    (a = b)
+   );
+ 
+   throw (
+@@ -33,7 +33,7 @@
+ 
+   throw (
+     // Comment
+-    a = b
++    (a = b)
+   );
+ }
+ 
+@@ -52,11 +52,11 @@
+   return Boolean(
+     // Start with a bloop.
+     thing != null &&
+-    thing.foo &&
+-    thing.foo.bar === "bloop" &&
+-    // End up with a bleep.
+-    thing.foo &&
+-    thing.foo.bar === "bleep",
++      thing.foo &&
++      thing.foo.bar === "bloop" &&
++      // End up with a bleep.
++      thing.foo &&
++      thing.foo.bar === "bleep",
+   );
+ 
+   return foo(
+```
+
+# Output
+
+```js
+function foo() {
+  return (
+    // Comment
+    a, b
+  );
+  return (
+    // Comment
+    a, b
+  );
+  return (/* Comment*/ a, b);
+  return (
+    /* Comment*/
+    a, b
+  );
+  return (
+    /* Comment*/
+    a, b
+  );
+
+  return (
+    // Comment
+    (a = b)
+  );
+  return (
+    // Comment
+    (a = b)
+  );
+
+  throw (
+    // Comment
+    a, b
+  );
+
+  throw (
+    // Comment
+    (a = b)
+  );
+}
+
+// #4032
+function transitionedFromBleepToBloop() {
+  return !!(
+    // Start with a bloop.
+    thing != null &&
+    thing.foo &&
+    thing.foo.bar === "bloop" &&
+    // End up with a bleep.
+    thing.foo &&
+    thing.foo.bar === "bleep"
+  );
+
+  return Boolean(
+    // Start with a bloop.
+    thing != null &&
+      thing.foo &&
+      thing.foo.bar === "bloop" &&
+      // End up with a bleep.
+      thing.foo &&
+      thing.foo.bar === "bleep",
+  );
+
+  return foo(
+    // Start with a bloop.
+    thing != null &&
+      thing.foo &&
+      thing.foo.bar === "bloop" &&
+      // End up with a bleep.
+      thing.foo &&
+      thing.foo.bar === "bleep",
+  );
+}
+```

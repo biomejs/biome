@@ -1,0 +1,196 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/intersection/mutiple-comments/17192.ts
+---
+
+# Input
+
+```ts
+export type ErrorLike =
+  SerializedProps<Error> &
+  // cause is a new addition to Error that is not yet available in all runtimes. We have added
+  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+  { cause?: unknown };
+
+export type ErrorLike2 =
+  SerializedProps<Error> & // cause is a new addition to Error that is not yet available in all runtimes. We have added
+  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+  { cause?: unknown };
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,8 +1,10 @@
+ export type ErrorLike =
+-  SerializedProps<Error> & // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  SerializedProps<Error> & // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  // it to try and pinpoint additional reasoning for failures such as Node's fetch.
+   // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+   { cause?: unknown };
+ 
+ export type ErrorLike2 =
+-  SerializedProps<Error> & // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  SerializedProps<Error> & // it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added
++  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+   { cause?: unknown };
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -21,111 +21,110 @@
+           source_position(42),
+           "Error",
+           source_position(47),
+-          ">",
+-          line_suffix([
+-            " ",
+-            source_position(51),
+-            "// cause is a new addition to Error that is not yet available in all runtimes. We have added"
+-          ]),
+-          expand_parent,
+-          " ",
++          "> ",
+           source_position(49),
+           "& ",
+-          source_position(146),
++          source_position(53),
++          "// cause is a new addition to Error that is not yet available in all runtimes. We have added",
++          hard_line_break,
++          source_position(148),
+           "// it to try and pinpoint additional reasoning for failures such as Node's fetch.",
+           hard_line_break,
+-          source_position(230),
++          source_position(232),
+           "// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause",
+           hard_line_break,
+-          source_position(328),
++          source_position(330),
+           "{",
+           group([
+             indent([
+               soft_line_break_or_space,
+               group([
+-                source_position(330),
++                source_position(332),
+                 "cause",
+-                source_position(335),
++                source_position(337),
+                 "?",
+-                source_position(336),
++                source_position(338),
+                 ": ",
+-                source_position(338),
++                source_position(340),
+                 "unknown"
+               ]),
+               if_group_breaks([";"])
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(346),
++          source_position(348),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(347),
++  source_position(349),
+   ";",
+   empty_line,
+-  source_position(350),
++  source_position(352),
+   "export ",
+-  source_position(357),
++  source_position(359),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(362), "ErrorLike2"]),
++      group([source_position(364), "ErrorLike2"]),
+       " ",
+-      source_position(373),
++      source_position(375),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+         group(expand: propagated, [
+-          source_position(377),
++          source_position(379),
+           "SerializedProps",
+-          source_position(392),
++          source_position(394),
+           "<",
+-          source_position(393),
++          source_position(395),
+           "Error",
+-          source_position(398),
++          source_position(400),
+           ">",
+           line_suffix([
+             " ",
+-            source_position(402),
+-            "// it to try and pinpoint additional reasoning for failures such as Node's fetch. // cause is a new addition to Error that is not yet available in all runtimes. We have added"
++            source_position(404),
++            "// cause is a new addition to Error that is not yet available in all runtimes. We have added"
+           ]),
+           expand_parent,
+           " ",
+-          source_position(400),
++          source_position(402),
+           "& ",
+-          source_position(579),
++          source_position(499),
++          "// it to try and pinpoint additional reasoning for failures such as Node's fetch.",
++          hard_line_break,
++          source_position(583),
+           "// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause",
+           hard_line_break,
+-          source_position(677),
++          source_position(681),
+           "{",
+           group([
+             indent([
+               soft_line_break_or_space,
+               group([
+-                source_position(679),
++                source_position(683),
+                 "cause",
+-                source_position(684),
++                source_position(688),
+                 "?",
+-                source_position(685),
++                source_position(689),
+                 ": ",
+-                source_position(687),
++                source_position(691),
+                 "unknown"
+               ]),
+               if_group_breaks([";"])
+             ]),
+             soft_line_break_or_space
+           ]),
+-          source_position(695),
++          source_position(699),
+           "}"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(696),
++  source_position(700),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

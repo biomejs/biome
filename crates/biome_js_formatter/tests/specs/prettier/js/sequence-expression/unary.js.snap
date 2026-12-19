@@ -1,0 +1,42 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/sequence-expression/unary.js
+---
+
+# Input
+
+```js
+!(a, b);
+!(aLongIdentifierName, aLongIdentifierName, aLongIdentifierName, aLongIdentifierName);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,7 +1,5 @@
+ !(a, b);
+-!(
+-  aLongIdentifierName,
+-  aLongIdentifierName,
+-  aLongIdentifierName,
+-  aLongIdentifierName
+-);
++!(aLongIdentifierName,
++aLongIdentifierName,
++aLongIdentifierName,
++aLongIdentifierName);
+```
+
+# Output
+
+```js
+!(a, b);
+!(aLongIdentifierName,
+aLongIdentifierName,
+aLongIdentifierName,
+aLongIdentifierName);
+```

@@ -1,0 +1,183 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/parse/export-attributes.js
+---
+
+# Input
+
+```js
+export defer { a } as ns from "x" with { type: "json" };
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1 +1,10 @@
+-export defer { a } as ns from "x" with { type: "json" };
++export
++defer;
++{
++  a;
++}
++as;
++ns;
++from;
++("x");
++with { type: "json" }
+```
+
+# Output
+
+```js
+export
+defer;
+{
+  a;
+}
+as;
+ns;
+from;
+("x");
+with { type: "json" }
+```
+
+# Errors
+```
+export-attributes.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'defer'.
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │        ^^^^^
+    2 │ 
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │        ^^^^^
+    2 │ 
+  
+export-attributes.js:1:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │              ^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │              ^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │        ^^^^^^^
+    2 │ 
+  
+export-attributes.js:1:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                       ^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                       ^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                    ^^^^^
+    2 │ 
+  
+export-attributes.js:1:26 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                          ^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                          ^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                       ^^^^^^^
+    2 │ 
+  
+export-attributes.js:1:31 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                               ^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                               ^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                          ^^^^^^^^
+    2 │ 
+  
+export-attributes.js:1:35 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                                   ^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                                   ^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                               ^^^^^^^^
+    2 │ 
+  
+export-attributes.js:1:40 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `(` but instead found `{`
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                                        ^
+    2 │ 
+  
+  i Remove {
+  
+export-attributes.js:1:35 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+  > 1 │ export defer { a } as ns from "x" with { type: "json" };
+      │                                   ^^^^^^^^^^^^^^^^^^^^^
+    2 │ 
+  
+
+```

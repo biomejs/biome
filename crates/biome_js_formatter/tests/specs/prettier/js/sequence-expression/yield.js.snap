@@ -1,0 +1,145 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/sequence-expression/yield.js
+---
+
+# Input
+
+```js
+function* f() {
+  yield (a, b);
+  yield (aLongIdentifierName, aLongIdentifierName, aLongIdentifierName, aLongIdentifierName);
+  yield* (aLongIdentifierName, aLongIdentifierName, aLongIdentifierName, aLongIdentifierName);
+  yield (
+    // comment
+    a, b
+  );
+}
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -8,6 +8,6 @@
+   aLongIdentifierName,
+   aLongIdentifierName,
+   aLongIdentifierName);
+-  yield; // comment
+-  a, b;
++  yield// comment
++  (a, b);
+ }
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -36,73 +36,77 @@
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(61),
++      source_position(59),
+       "aLongIdentifierName",
+-      source_position(80),
++      source_position(78),
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(84),
++      source_position(80),
+       "aLongIdentifierName",
+-      source_position(103),
++      source_position(99),
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(107),
++      source_position(101),
+       "aLongIdentifierName"
+     ]),
+     ")",
+-    source_position(126),
++    source_position(120),
+     ";",
+     hard_line_break,
+-    source_position(130),
++    source_position(124),
+     "yield",
+-    source_position(135),
++    source_position(129),
+     "* (",
+     group([
+-      source_position(137),
++      source_position(131),
+       "aLongIdentifierName",
+-      source_position(156),
++      source_position(150),
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(160),
++      source_position(152),
+       "aLongIdentifierName",
+-      source_position(179),
++      source_position(171),
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(183),
++      source_position(173),
+       "aLongIdentifierName",
+-      source_position(202),
++      source_position(192),
+       ",",
+       line_suffix_boundary,
+       soft_line_break_or_space,
+-      source_position(206),
++      source_position(194),
+       "aLongIdentifierName"
+     ]),
+     ")",
+-    source_position(225),
++    source_position(213),
+     ";",
+     hard_line_break,
+-    source_position(229),
+-    "yield;",
+-    line_suffix([" ", source_position(234), "// comment"]),
+-    expand_parent,
++    source_position(217),
++    "yield",
++    source_position(224),
++    "// comment",
+     hard_line_break,
++    " (",
+     group([
+-      source_position(247),
++      source_position(239),
+       "a",
+-      source_position(248),
++      source_position(240),
+       ",",
+       line_suffix_boundary,
+-      indent([soft_line_break_or_space, source_position(250), "b"])
++      soft_line_break_or_space,
++      source_position(242),
++      "b"
+     ]),
+-    source_position(251),
++    ")",
++    source_position(246),
+     ";"
+   ]),
+   hard_line_break,
+-  source_position(253),
++  source_position(248),
+   "}",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

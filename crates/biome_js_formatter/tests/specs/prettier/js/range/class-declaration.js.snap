@@ -21,10 +21,7 @@ let    x
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,5 +1,7 @@
-+
-+
- class a {
+@@ -4,4 +4,4 @@
    b() {}
  }
  

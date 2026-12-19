@@ -9,12 +9,14 @@ info: typescript/class/empty-method-body.ts
 // #9324
 
 class foo1 {
-  bar() /* bat */;
+  bar() /* 11 */;
+  bar2/* 12 */() ;
 }
 
 // #9367
 class Test {
-  foo (/* 2 */) /* 3 */;
+  foo (/* 21 */) /* 22 */;
+  foo2 /* 31 */ (/* 32 */) ;
 }
 
 ```
@@ -25,18 +27,20 @@ class Test {
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,10 +1,10 @@
+@@ -1,12 +1,12 @@
  // #9324
  
  class foo1 {
--  bar /* bat */();
-+  bar() /* bat */;
+-  bar(); /* 11 */
++  bar() /* 11 */;
+   bar2 /* 12 */();
  }
  
  // #9367
  class Test {
--  foo /* 3 */(/* 2 */);
-+  foo(/* 2 */) /* 3 */;
+-  foo(/* 21 */); /* 22 */
++  foo(/* 21 */) /* 22 */;
+   foo2 /* 31 */(/* 32 */);
  }
 ```
 
@@ -46,11 +50,13 @@ class Test {
 // #9324
 
 class foo1 {
-  bar() /* bat */;
+  bar() /* 11 */;
+  bar2 /* 12 */();
 }
 
 // #9367
 class Test {
-  foo(/* 2 */) /* 3 */;
+  foo(/* 21 */) /* 22 */;
+  foo2 /* 31 */(/* 32 */);
 }
 ```

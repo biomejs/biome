@@ -1,0 +1,498 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/if-statement/blank-lines.js
+---
+
+# Input
+
+```js
+// 11
+if (1) {
+  a();
+}
+
+// 12
+else if (2) {
+  a();
+}
+
+// 13
+else {
+  a();
+}
+
+/* 21 */
+if (1) {
+  a();
+}
+
+/* 22 */
+else if (2) {
+  a();
+}
+
+/* 23 */
+else {
+  a();
+}
+
+// 31
+if (1)
+  a();
+
+// 32
+else if (2)
+  a();
+
+// 33
+else
+  a();
+
+// 31
+if (1)
+  a();
+
+// 32
+else if (2)
+  a();
+
+// 33
+else
+  a();
+
+/* 41 */ if (1) {
+  a();
+}
+
+/* 42 */ else if (2) {
+  a();
+}
+
+/* 43 */ else {
+  a();
+}
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -17,10 +17,12 @@
+ if (1) {
+   a();
+ } else if (2) {
+-  /* 22 */
++
++/* 22 */
+   a();
+ } else {
+-  /* 23 */
++
++/* 23 */
+   a();
+ }
+ 
+@@ -41,9 +43,11 @@
+ /* 41 */ if (1) {
+   a();
+ } else if (2) {
+-  /* 42 */
++
++/* 42 */
+   a();
+ } else {
+-  /* 43 */
++
++/* 43 */
+   a();
+ }
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -120,30 +120,29 @@
+     ]),
+     hard_line_break,
+     source_position(103),
+-    "}"
++    "}",
++    line_suffix([empty_line, source_position(106), "/* 22 */"]),
++    expand_parent
+   ]),
+   " ",
+-  source_position(105),
++  source_position(115),
+   "else",
+   group(expand: propagated, [
+     " ",
+     group(expand: propagated, [
+-      source_position(110),
++      source_position(120),
+       "if ",
+-      source_position(113),
++      source_position(123),
+       "(",
+       group([
+-        indent([soft_line_break, source_position(114), "2"]),
++        indent([soft_line_break, source_position(124), "2"]),
+         soft_line_break
+       ]),
+-      source_position(115),
++      source_position(125),
+       ") ",
+-      source_position(117),
++      source_position(127),
+       "{",
+       indent([
+-        hard_line_break,
+-        source_position(120),
+-        "/* 22 */",
+         hard_line_break,
+         source_position(131),
+         "a",
+@@ -156,19 +155,18 @@
+       ]),
+       hard_line_break,
+       source_position(136),
+-      "}"
++      "}",
++      line_suffix([empty_line, source_position(139), "/* 23 */"]),
++      expand_parent
+     ]),
+     " ",
+-    source_position(138),
++    source_position(148),
+     "else",
+     group(expand: propagated, [
+       " ",
+-      source_position(143),
++      source_position(153),
+       "{",
+       indent([
+-        hard_line_break,
+-        source_position(146),
+-        "/* 23 */",
+         hard_line_break,
+         source_position(157),
+         "a",
+@@ -201,235 +199,233 @@
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(178),
++      source_position(180),
+       "a",
+-      source_position(179),
++      source_position(181),
+       "(",
+-      source_position(180),
++      source_position(182),
+       ")",
+-      source_position(181),
++      source_position(183),
+       ";"
+     ])
+   ]),
+   hard_line_break,
+-  source_position(183),
++  source_position(186),
+   "// 32",
+   hard_line_break,
+-  source_position(189),
++  source_position(192),
+   "else",
+   group(expand: propagated, [
+     " ",
+     group([
+-      source_position(194),
++      source_position(197),
+       "if ",
+-      source_position(197),
++      source_position(200),
+       "(",
+       group([
+-        indent([soft_line_break, source_position(198), "2"]),
++        indent([soft_line_break, source_position(201), "2"]),
+         soft_line_break
+       ]),
+-      source_position(199),
++      source_position(202),
+       ")",
+       indent([
+         soft_line_break_or_space,
+-        source_position(201),
++        source_position(206),
+         "a",
+-        source_position(202),
++        source_position(207),
+         "(",
+-        source_position(203),
++        source_position(208),
+         ")",
+-        source_position(204),
++        source_position(209),
+         ";"
+       ])
+     ]),
+     hard_line_break,
+-    source_position(206),
++    source_position(212),
+     "// 33",
+     hard_line_break,
+-    source_position(212),
++    source_position(218),
+     "else",
+     group([
+       indent([
+         soft_line_break_or_space,
+-        source_position(217),
++        source_position(225),
+         "a",
+-        source_position(218),
++        source_position(226),
+         "(",
+-        source_position(219),
++        source_position(227),
+         ")",
+-        source_position(220),
++        source_position(228),
+         ";"
+       ])
+     ])
+   ]),
+   empty_line,
+-  source_position(223),
++  source_position(231),
+   "// 31",
+   hard_line_break,
+   group([
+-    source_position(229),
++    source_position(237),
+     "if ",
+-    source_position(232),
++    source_position(240),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(233), "1"]),
++      indent([soft_line_break, source_position(241), "1"]),
+       soft_line_break
+     ]),
+-    source_position(234),
++    source_position(242),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(236),
++      source_position(246),
+       "a",
+-      source_position(237),
++      source_position(247),
+       "(",
+-      source_position(238),
++      source_position(248),
+       ")",
+-      source_position(239),
++      source_position(249),
+       ";"
+     ])
+   ]),
+   hard_line_break,
+-  source_position(241),
++  source_position(252),
+   "// 32",
+   hard_line_break,
+-  source_position(247),
++  source_position(258),
+   "else",
+   group(expand: propagated, [
+     " ",
+     group([
+-      source_position(252),
++      source_position(263),
+       "if ",
+-      source_position(255),
++      source_position(266),
+       "(",
+       group([
+-        indent([soft_line_break, source_position(256), "2"]),
++        indent([soft_line_break, source_position(267), "2"]),
+         soft_line_break
+       ]),
+-      source_position(257),
++      source_position(268),
+       ")",
+       indent([
+         soft_line_break_or_space,
+-        source_position(259),
++        source_position(272),
+         "a",
+-        source_position(260),
++        source_position(273),
+         "(",
+-        source_position(261),
++        source_position(274),
+         ")",
+-        source_position(262),
++        source_position(275),
+         ";"
+       ])
+     ]),
+     hard_line_break,
+-    source_position(264),
++    source_position(278),
+     "// 33",
+     hard_line_break,
+-    source_position(270),
++    source_position(284),
+     "else",
+     group([
+       indent([
+         soft_line_break_or_space,
+-        source_position(275),
++        source_position(291),
+         "a",
+-        source_position(276),
++        source_position(292),
+         "(",
+-        source_position(277),
++        source_position(293),
+         ")",
+-        source_position(278),
++        source_position(294),
+         ";"
+       ])
+     ])
+   ]),
+   empty_line,
+-  source_position(281),
++  source_position(297),
+   "/* 41 */ ",
+   group(expand: propagated, [
+-    source_position(290),
++    source_position(306),
+     "if ",
+-    source_position(293),
++    source_position(309),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(294), "1"]),
++      indent([soft_line_break, source_position(310), "1"]),
+       soft_line_break
+     ]),
+-    source_position(295),
++    source_position(311),
+     ") ",
+-    source_position(297),
++    source_position(313),
+     "{",
+     indent([
+       hard_line_break,
+-      source_position(301),
++      source_position(317),
+       "a",
+-      source_position(302),
++      source_position(318),
+       "(",
+-      source_position(303),
++      source_position(319),
+       ")",
+-      source_position(304),
++      source_position(320),
+       ";"
+     ]),
+     hard_line_break,
+-    source_position(306),
+-    "}"
++    source_position(322),
++    "}",
++    line_suffix([empty_line, source_position(325), "/* 42 */"]),
++    expand_parent
+   ]),
+   " ",
+-  source_position(308),
++  source_position(334),
+   "else",
+   group(expand: propagated, [
+     " ",
+     group(expand: propagated, [
+-      source_position(313),
++      source_position(339),
+       "if ",
+-      source_position(316),
++      source_position(342),
+       "(",
+       group([
+-        indent([soft_line_break, source_position(317), "2"]),
++        indent([soft_line_break, source_position(343), "2"]),
+         soft_line_break
+       ]),
+-      source_position(318),
++      source_position(344),
+       ") ",
+-      source_position(320),
++      source_position(346),
+       "{",
+       indent([
+-        hard_line_break,
+-        source_position(323),
+-        "/* 42 */",
+         hard_line_break,
+-        source_position(334),
++        source_position(350),
+         "a",
+-        source_position(335),
++        source_position(351),
+         "(",
+-        source_position(336),
++        source_position(352),
+         ")",
+-        source_position(337),
++        source_position(353),
+         ";"
+       ]),
+       hard_line_break,
+-      source_position(339),
+-      "}"
++      source_position(355),
++      "}",
++      line_suffix([empty_line, source_position(358), "/* 43 */"]),
++      expand_parent
+     ]),
+     " ",
+-    source_position(341),
++    source_position(367),
+     "else",
+     group(expand: propagated, [
+       " ",
+-      source_position(346),
++      source_position(372),
+       "{",
+       indent([
+-        hard_line_break,
+-        source_position(349),
+-        "/* 43 */",
+         hard_line_break,
+-        source_position(360),
++        source_position(376),
+         "a",
+-        source_position(361),
++        source_position(377),
+         "(",
+-        source_position(362),
++        source_position(378),
+         ")",
+-        source_position(363),
++        source_position(379),
+         ";"
+       ]),
+       hard_line_break,
+-      source_position(365),
++      source_position(381),
+       "}"
+     ])
+   ]),
+
+```

@@ -1,0 +1,565 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/superclass-parentheses.js
+---
+
+# Input
+
+```js
+struct Logical extends (A || B) {}
+struct Binary extends (A + B) {}
+struct Conditional extends (test ? A : B) {}
+struct Sequence extends (A, B) {}
+struct Arrow extends (() => A) {}
+struct Assignment extends (A = B) {}
+struct Unary extends (!A) {}
+struct Await extends (await A) {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,8 +1,40 @@
+-struct Logical extends (A || B) {}
+-struct Binary extends (A + B) {}
+-struct Conditional extends (test ? A : B) {}
+-struct Sequence extends (A, B) {}
+-struct Arrow extends (() => A) {}
+-struct Assignment extends (A = B) {}
+-struct Unary extends (!A) {}
+-struct Await extends (await A) {}
++struct;
++Logical;
++extends (A || B)
++{
++}
++struct;
++Binary;
++extends (A + B)
++{
++}
++struct;
++Conditional;
++extends (test ? A : B)
++{
++}
++struct;
++Sequence;
++extends (A, B)
++{
++}
++struct;
++Arrow;
++extends (() => A)
++{
++}
++struct;
++Assignment;
++extends (A = B)
++{
++}
++struct;
++Unary;
++extends (!A)
++{
++}
++struct;
++Await;
++extends (await A)
++{
++}
+```
+
+# Output
+
+```js
+struct;
+Logical;
+extends (A || B)
+{
+}
+struct;
+Binary;
+extends (A + B)
+{
+}
+struct;
+Conditional;
+extends (test ? A : B)
+{
+}
+struct;
+Sequence;
+extends (A, B)
+{
+}
+struct;
+Arrow;
+extends (() => A)
+{
+}
+struct;
+Assignment;
+extends (A = B)
+{
+}
+struct;
+Unary;
+extends (!A)
+{
+}
+struct;
+Await;
+extends (await A)
+{
+}
+```
+
+# Errors
+```
+superclass-parentheses.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │        ^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │        ^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │ ^^^^^^^^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+superclass-parentheses.js:1:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │                ^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │                ^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct Logical extends (A || B) {}
+      │        ^^^^^^^^^^^^^^^
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  
+superclass-parentheses.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │        ^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │        ^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │ ^^^^^^^^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+superclass-parentheses.js:2:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │               ^^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │               ^^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct Logical extends (A || B) {}
+  > 2 │ struct Binary extends (A + B) {}
+      │        ^^^^^^^^^^^^^^
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  
+superclass-parentheses.js:3:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │        ^^^^^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │        ^^^^^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │ ^^^^^^^^^^^^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+superclass-parentheses.js:3:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │                    ^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │                    ^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct Logical extends (A || B) {}
+    2 │ struct Binary extends (A + B) {}
+  > 3 │ struct Conditional extends (test ? A : B) {}
+      │        ^^^^^^^^^^^^^^^^^^^
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  
+superclass-parentheses.js:4:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │        ^^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │        ^^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+  i ...Which is required to end this statement
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │ ^^^^^^^^^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+superclass-parentheses.js:4:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │                 ^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │                 ^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+  i ...Which is required to end this statement
+  
+    2 │ struct Binary extends (A + B) {}
+    3 │ struct Conditional extends (test ? A : B) {}
+  > 4 │ struct Sequence extends (A, B) {}
+      │        ^^^^^^^^^^^^^^^^
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  
+superclass-parentheses.js:5:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │        ^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │        ^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+  i ...Which is required to end this statement
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │ ^^^^^^^^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+superclass-parentheses.js:5:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │              ^^^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │              ^^^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+  i ...Which is required to end this statement
+  
+    3 │ struct Conditional extends (test ? A : B) {}
+    4 │ struct Sequence extends (A, B) {}
+  > 5 │ struct Arrow extends (() => A) {}
+      │        ^^^^^^^^^^^^^
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  
+superclass-parentheses.js:6:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │        ^^^^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │        ^^^^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+  i ...Which is required to end this statement
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │ ^^^^^^^^^^^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+superclass-parentheses.js:6:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │                   ^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │                   ^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+  i ...Which is required to end this statement
+  
+    4 │ struct Sequence extends (A, B) {}
+    5 │ struct Arrow extends (() => A) {}
+  > 6 │ struct Assignment extends (A = B) {}
+      │        ^^^^^^^^^^^^^^^^^^
+    7 │ struct Unary extends (!A) {}
+    8 │ struct Await extends (await A) {}
+  
+superclass-parentheses.js:7:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │        ^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │        ^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │ ^^^^^^^^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+superclass-parentheses.js:7:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │              ^^^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │              ^^^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    5 │ struct Arrow extends (() => A) {}
+    6 │ struct Assignment extends (A = B) {}
+  > 7 │ struct Unary extends (!A) {}
+      │        ^^^^^^^^^^^^^
+    8 │ struct Await extends (await A) {}
+    9 │ 
+  
+superclass-parentheses.js:8:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │        ^^^^^
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │        ^^^^^
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │ ^^^^^^^^^^^^
+    9 │ 
+  
+superclass-parentheses.js:8:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │              ^^^^^^^
+    9 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │              ^^^^^^^
+    9 │ 
+  
+  i ...Which is required to end this statement
+  
+    6 │ struct Assignment extends (A = B) {}
+    7 │ struct Unary extends (!A) {}
+  > 8 │ struct Await extends (await A) {}
+      │        ^^^^^^^^^^^^^
+    9 │ 
+  
+
+```

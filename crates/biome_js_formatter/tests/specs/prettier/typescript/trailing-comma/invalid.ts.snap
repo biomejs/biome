@@ -1,0 +1,76 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/trailing-comma/invalid.ts
+---
+
+# Input
+
+```ts
+const {
+  longKeySoThisWillGoOnMultipleLines,
+  longKeySoThisWillGoOnMultipleLines2,
+  longKeySoThisWillGoOnMultipleLines3,
+  ...rest,
+} = something;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -2,5 +2,5 @@
+   longKeySoThisWillGoOnMultipleLines,
+   longKeySoThisWillGoOnMultipleLines2,
+   longKeySoThisWillGoOnMultipleLines3,
+-  ...rest
++  ...rest,
+ } = something;
+```
+
+# Output
+
+```ts
+const {
+  longKeySoThisWillGoOnMultipleLines,
+  longKeySoThisWillGoOnMultipleLines2,
+  longKeySoThisWillGoOnMultipleLines3,
+  ...rest,
+} = something;
+```
+
+# Errors
+```
+invalid.ts:5:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × rest element may not have a trailing comma
+  
+    3 │   longKeySoThisWillGoOnMultipleLines2,
+    4 │   longKeySoThisWillGoOnMultipleLines3,
+  > 5 │   ...rest,
+      │          ^
+    6 │ } = something;
+    7 │ 
+  
+  i Remove the trailing comma here
+  
+    3 │   longKeySoThisWillGoOnMultipleLines2,
+    4 │   longKeySoThisWillGoOnMultipleLines3,
+  > 5 │   ...rest,
+      │          ^
+    6 │ } = something;
+    7 │ 
+  
+  i Rest element
+  
+    3 │   longKeySoThisWillGoOnMultipleLines2,
+    4 │   longKeySoThisWillGoOnMultipleLines3,
+  > 5 │   ...rest,
+      │   ^^^^^^^
+    6 │ } = something;
+    7 │ 
+  
+
+```

@@ -1,0 +1,226 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/union/consistent-with-flow/function-type-param.ts
+---
+
+# Input
+
+```ts
+type a1 = (
+  a:  | {//
+      }
+    | {//
+      },
+  ) => void
+
+type a2 = (
+a:
+// Comment
+    | {//
+      }
+    | {//
+      },
+  ) => void
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -2,18 +2,18 @@
+   a:
+     | {
+         //
+-      }// //
++      }//
+     | {
+         //
+-      }//, //,
++      }//,
+ ) => void;
+ 
+ type a2 = (
+   a: // Comment
+     | {
+         //
+-      }// //
++      }//
+     | {
+         //
+-      }//, //,
++      }//,
+ ) => void;
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -25,128 +25,118 @@
+                 indent([
+                   if_group_breaks([
+                     soft_line_break_or_space,
+-                    source_position(21),
++                    source_position(18),
+                     "| "
+                   ]),
+                   align("  ", [
+-                    source_position(23),
++                    source_position(20),
+                     "{",
+-                    indent([hard_line_break, source_position(33), "//"]),
++                    indent([hard_line_break, source_position(21), "//"]),
+                     hard_line_break,
+-                    source_position(42),
++                    source_position(30),
+                     "}"
+                   ]),
+-                  source_position(33),
++                  source_position(21),
+                   "//",
+-                  line_suffix([" ", source_position(43), "//"]),
+-                  expand_parent,
+                   soft_line_break_or_space,
+-                  source_position(50),
++                  source_position(36),
+                   "| ",
+                   align("  ", [
+-                    source_position(52),
++                    source_position(38),
+                     "{",
+-                    indent([hard_line_break, source_position(62), "//"]),
++                    indent([hard_line_break, source_position(39), "//"]),
+                     hard_line_break,
+-                    source_position(71),
++                    source_position(48),
+                     "}"
+                   ]),
+-                  source_position(62),
++                  source_position(39),
+                   "//"
+                 ])
+               ])
+             ]),
+-            line_suffix([" ", source_position(72), "//,"]),
+-            expand_parent,
+-            if_group_breaks([","])
++            if_group_breaks([source_position(49), ","])
+           ]),
+           soft_line_break,
+-          source_position(76),
++          source_position(53),
+           ") ",
+-          source_position(78),
++          source_position(55),
+           "=> ",
+-          source_position(81),
++          source_position(58),
+           "void"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(85),
+   ";",
+   empty_line,
+-  source_position(88),
++  source_position(64),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(93), "a2"]),
++      group([source_position(69), "a2"]),
+       " ",
+-      source_position(96),
++      source_position(72),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+         group(expand: propagated, [
+-          source_position(98),
++          source_position(74),
+           "(",
+           indent([
+             soft_line_break,
+             group(expand: propagated, [
+-              source_position(102),
++              source_position(76),
+               "a",
+-              source_position(103),
++              source_position(77),
+               ": ",
+-              source_position(105),
++              source_position(79),
+               "// Comment",
+               hard_line_break,
+               group(expand: propagated, [
+                 indent([
+                   soft_line_break,
+-                  if_group_breaks([source_position(120), "| "]),
++                  if_group_breaks([source_position(94), "| "]),
+                   align("  ", [
+-                    source_position(122),
++                    source_position(96),
+                     "{",
+-                    indent([hard_line_break, source_position(132), "//"]),
++                    indent([hard_line_break, source_position(97), "//"]),
+                     hard_line_break,
+-                    source_position(141),
++                    source_position(106),
+                     "}"
+                   ]),
+-                  source_position(132),
++                  source_position(97),
+                   "//",
+-                  line_suffix([" ", source_position(142), "//"]),
+-                  expand_parent,
+                   soft_line_break_or_space,
+-                  source_position(149),
++                  source_position(112),
+                   "| ",
+                   align("  ", [
+-                    source_position(151),
++                    source_position(114),
+                     "{",
+-                    indent([hard_line_break, source_position(161), "//"]),
++                    indent([hard_line_break, source_position(115), "//"]),
+                     hard_line_break,
+-                    source_position(170),
++                    source_position(124),
+                     "}"
+                   ]),
+-                  source_position(161),
++                  source_position(115),
+                   "//"
+                 ])
+               ])
+             ]),
+-            line_suffix([" ", source_position(171), "//,"]),
+-            expand_parent,
+-            if_group_breaks([","])
++            if_group_breaks([source_position(125), ","])
+           ]),
+           soft_line_break,
+-          source_position(175),
++          source_position(129),
+           ") ",
+-          source_position(177),
++          source_position(131),
+           "=> ",
+-          source_position(180),
++          source_position(134),
+           "void"
+         ])
+       ])
+     ])
+   ]),
+-  source_position(184),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

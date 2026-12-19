@@ -1,0 +1,91 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/type-parameters-arguments/19505.ts
+---
+
+# Input
+
+```ts
+createObject<{
+        // dangling comment
+        [key in keyof Function]: TypeInfo | null
+    }>()
+
+createObject<
+// comment
+{
+        [key in keyof Function]: TypeInfo | null
+    }>()
+
+createObject<
+{
+        [key in keyof Function]: TypeInfo | null
+    }
+// comment
+>()
+
+foo<{
+  // comment
+}>();
+
+foo<[
+  // comment
+]>();
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -10,12 +10,10 @@
+   }
+ >();
+ 
+-createObject<
+-  {
+-    [key in keyof Function]: TypeInfo | null;
+-  }
+-  // comment
+->();
++createObject<{
++  [key in keyof Function]: TypeInfo | null;
++}>();
++// comment
+ 
+ foo<{
+   // comment
+```
+
+# Output
+
+```ts
+createObject<{
+  // dangling comment
+  [key in keyof Function]: TypeInfo | null;
+}>();
+
+createObject<
+  // comment
+  {
+    [key in keyof Function]: TypeInfo | null;
+  }
+>();
+
+createObject<{
+  [key in keyof Function]: TypeInfo | null;
+}>();
+// comment
+
+foo<{
+  // comment
+}>();
+
+foo<
+  [
+    // comment
+  ]
+>();
+```

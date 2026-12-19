@@ -1,0 +1,111 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/bracket-spacing/bracket-spacing.js
+---
+
+# Input
+
+```js
+import {foo} as ns from 'foo'
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1 +1,5 @@
+-import { foo } as ns from "foo";
++import {foo}
++as;
++ns;
++from;
++("foo");
+```
+
+# Output
+
+```js
+import {foo}
+as;
+ns;
+from;
+("foo");
+```
+
+# Errors
+```
+bracket-spacing.js:1:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │              ^^
+    2 │ 
+  
+  i Remove as
+  
+bracket-spacing.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │              ^^^^^
+    2 │ 
+  
+bracket-spacing.js:1:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                 ^^^^^^^
+    2 │ 
+  
+bracket-spacing.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                         ^^^^^
+    2 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                         ^^^^^
+    2 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import {foo} as ns from 'foo'
+      │                    ^^^^^^^^^^
+    2 │ 
+  
+
+```

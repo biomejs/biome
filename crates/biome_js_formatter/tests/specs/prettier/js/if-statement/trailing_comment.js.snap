@@ -1,0 +1,63 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/if-statement/trailing_comment.js
+---
+
+# Input
+
+```js
+if (code === 92 /* '\' */) {}
+if (code === 92 /* '\' */ /* '\' */) {}
+
+if (code === 92) /* '\' */ {}
+if (code === 92) { /* '\' */ }
+
+if (
+  1
+  // Comment
+) {
+  a;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -3,7 +3,8 @@
+ if (code === 92 /* '\' */ /* '\' */) {
+ }
+ 
+-if (code === 92) /* '\' */ {
++if (code === 92) {
++  /* '\' */
+ }
+ if (code === 92) {
+   /* '\' */
+```
+
+# Output
+
+```js
+if (code === 92 /* '\' */) {
+}
+if (code === 92 /* '\' */ /* '\' */) {
+}
+
+if (code === 92) {
+  /* '\' */
+}
+if (code === 92) {
+  /* '\' */
+}
+
+if (
+  1
+  // Comment
+) {
+  a;
+}
+```

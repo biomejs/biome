@@ -1,0 +1,49 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/require/long-module-name.js
+---
+
+# Input
+
+```js
+require("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+require.resolve("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+require.resolve.paths("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,7 @@
+ require("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+-require.resolve("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+-require.resolve
+-  .paths("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
++require.resolve(
++  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
++);
++require.resolve.paths(
++  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
++);
+```
+
+# Output
+
+```js
+require("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+require.resolve(
+  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
+);
+require.resolve.paths(
+  "./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module",
+);
+```
+
+# Lines exceeding max width of 80 characters
+```
+    1: require("./a/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+```

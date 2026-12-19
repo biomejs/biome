@@ -1,0 +1,165 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/chain-expression/member-chain.ts
+---
+
+# Input
+
+```ts
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol!
+  )
+  .annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+  )!
+  .annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+  )
+  .annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay()!;
+
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol!
+  )
+  ?.annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+  )!
+  ?.annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+
+bifornCringerMoshedPerplexSawder = (
+    glimseGlyphsHazardNoopsTieTie
+    ?. averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+  )
+  ?.annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay()!;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,16 +1,19 @@
+-bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+-  ?.averredBathersBoxroomBuggyNurl
+-  ?.anodyneCondosMalateOverateRetinol!).annularCooeedSplicesWalksWayWay
++bifornCringerMoshedPerplexSawder = (
++  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
++    ?.anodyneCondosMalateOverateRetinol!
++).annularCooeedSplicesWalksWayWay
+   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+   .annularCooeedSplicesWalksWayWay();
+-bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+-  ?.averredBathersBoxroomBuggyNurl
+-  ?.anodyneCondosMalateOverateRetinol)!.annularCooeedSplicesWalksWayWay
++bifornCringerMoshedPerplexSawder = (
++  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
++    ?.anodyneCondosMalateOverateRetinol
++)!.annularCooeedSplicesWalksWayWay
+   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+   .annularCooeedSplicesWalksWayWay();
+-bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+-  ?.averredBathersBoxroomBuggyNurl
+-  ?.anodyneCondosMalateOverateRetinol).annularCooeedSplicesWalksWayWay
++bifornCringerMoshedPerplexSawder = (
++  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
++    ?.anodyneCondosMalateOverateRetinol
++).annularCooeedSplicesWalksWayWay
+   .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+   .annularCooeedSplicesWalksWayWay()!;
+ 
+@@ -21,11 +24,12 @@
+     )
+     .annularCooeedSplicesWalksWayWay();
+ 
+-bifornCringerMoshedPerplexSawder = (glimseGlyphsHazardNoopsTieTie
+-  ?.averredBathersBoxroomBuggyNurl
+-  ?.anodyneCondosMalateOverateRetinol)!?.annularCooeedSplicesWalksWayWay
+-  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+-  .annularCooeedSplicesWalksWayWay();
++bifornCringerMoshedPerplexSawder =
++  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
++    ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
++      annularCooeedSplicesWalksWayWay,
++    )
++    .annularCooeedSplicesWalksWayWay();
+ 
+ bifornCringerMoshedPerplexSawder =
+   glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol?.annularCooeedSplicesWalksWayWay
+```
+
+# Output
+
+```ts
+bifornCringerMoshedPerplexSawder = (
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol!
+).annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+bifornCringerMoshedPerplexSawder = (
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+)!.annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay();
+bifornCringerMoshedPerplexSawder = (
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol
+).annularCooeedSplicesWalksWayWay
+  .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+  .annularCooeedSplicesWalksWayWay()!;
+
+bifornCringerMoshedPerplexSawder =
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+      annularCooeedSplicesWalksWayWay,
+    )
+    .annularCooeedSplicesWalksWayWay();
+
+bifornCringerMoshedPerplexSawder =
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl
+    ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+      annularCooeedSplicesWalksWayWay,
+    )
+    .annularCooeedSplicesWalksWayWay();
+
+bifornCringerMoshedPerplexSawder =
+  glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol?.annularCooeedSplicesWalksWayWay
+    .annularCooeedSplicesWalksWayWay(annularCooeedSplicesWalksWayWay)
+    .annularCooeedSplicesWalksWayWay()!;
+```
+
+# Lines exceeding max width of 80 characters
+```
+   22:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+   29:     ?.anodyneCondosMalateOverateRetinol!?.annularCooeedSplicesWalksWayWay.annularCooeedSplicesWalksWayWay(
+   35:   glimseGlyphsHazardNoopsTieTie?.averredBathersBoxroomBuggyNurl?.anodyneCondosMalateOverateRetinol?.annularCooeedSplicesWalksWayWay
+```
