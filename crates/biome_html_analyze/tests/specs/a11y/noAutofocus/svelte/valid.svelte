@@ -15,6 +15,9 @@
 <div popover><input {autofocus} /></div>
 <div popover="auto"><button autofocus>Submit</button></div>
 
+<dialog autofocus>content</dialog>
+<div popover autofocus>content</div>
+
 <!-- nested cases -->
 <dialog>
     <div>
