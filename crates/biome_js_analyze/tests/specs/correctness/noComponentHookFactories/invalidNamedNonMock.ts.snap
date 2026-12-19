@@ -1,0 +1,95 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidNamedNonMock.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+import { vi } from "vitest";
+
+function componentFactory() {
+    register(function EmptyComponent() {
+        return null;
+    });
+    register(function useLocalHook() {
+        return useState(0);
+    });
+    return function ReturnedComponent() {
+        return null;
+    };
+}
+
+vi.hoisted(() => {
+    return register(function EmptyComponent() {
+        return null;
+    });
+});
+
+```
+
+# Diagnostics
+```
+invalidNamedNonMock.ts:5:23 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define component EmptyComponent inside a function.
+  
+    4 │ function componentFactory() {
+  > 5 │     register(function EmptyComponent() {
+      │                       ^^^^^^^^^^^^^^
+    6 │         return null;
+    7 │     });
+  
+  i React treats components defined inside functions as completely different on each call, destroying the entire subtree and losing all state. Move it to the module level.
+  
+
+```
+
+```
+invalidNamedNonMock.ts:8:23 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define hook useLocalHook inside a function.
+  
+     6 │         return null;
+     7 │     });
+   > 8 │     register(function useLocalHook() {
+       │                       ^^^^^^^^^^^^
+     9 │         return useState(0);
+    10 │     });
+  
+  i Each call creates a new hook identity, causing React to lose its state across renders. Move it to the module level.
+  
+
+```
+
+```
+invalidNamedNonMock.ts:11:21 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define component ReturnedComponent inside a function.
+  
+     9 │         return useState(0);
+    10 │     });
+  > 11 │     return function ReturnedComponent() {
+       │                     ^^^^^^^^^^^^^^^^^
+    12 │         return null;
+    13 │     };
+  
+  i React treats components defined inside functions as completely different on each call, destroying the entire subtree and losing all state. Move it to the module level.
+  
+
+```
+
+```
+invalidNamedNonMock.ts:17:30 lint/correctness/noComponentHookFactories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not define component EmptyComponent inside a function.
+  
+    16 │ vi.hoisted(() => {
+  > 17 │     return register(function EmptyComponent() {
+       │                              ^^^^^^^^^^^^^^
+    18 │         return null;
+    19 │     });
+  
+  i React treats components defined inside functions as completely different on each call, destroying the entire subtree and losing all state. Move it to the module level.
+  
+
+```

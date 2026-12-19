@@ -9,9 +9,9 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsExpression, AnyJsFunction, AnyJsParameter,
-    JsAssignmentExpression,
-    JsCallExpression, JsFunctionExpression, JsInitializerClause, JsPropertyClassMember,
-    JsPropertyObjectMember, JsSyntaxNode, JsSyntaxToken, JsxTagExpression,
+    JsAssignmentExpression, JsCallArgumentList, JsCallArguments, JsCallExpression,
+    JsFunctionExpression, JsInitializerClause, JsPropertyClassMember, JsPropertyObjectMember,
+    JsSyntaxNode, JsSyntaxToken, JsxTagExpression,
 };
 use biome_rowan::{AstNode, SyntaxResult, declare_node_union};
 use biome_rule_options::no_component_hook_factories::NoComponentHookFactoriesOptions;
@@ -121,14 +121,11 @@ impl Rule for NoComponentHookFactories {
                 // Capitalised object keys are often fixed API names, so require the function to render JSX or call a hook.
                 if let AnyPotentialReactComponentDeclaration::JsPropertyObjectMember(member) = decl
                     && !matches!(member.value(), Ok(AnyJsExpression::JsClassExpression(_)))
-                    && !syntax
-                        .descendants()
-                        .skip(1)
-                        .any(|node| {
-                            JsxTagExpression::can_cast(node.kind())
-                                || JsCallExpression::cast(node)
-                                    .is_some_and(|call| is_react_hook_call(&call))
-                        })
+                    && !syntax.descendants().skip(1).any(|node| {
+                        JsxTagExpression::can_cast(node.kind())
+                            || JsCallExpression::cast(node)
+                                .is_some_and(|call| is_react_hook_call(&call))
+                    })
                 {
                     return None;
                 }
@@ -165,7 +162,10 @@ impl Rule for NoComponentHookFactories {
                 }
 
                 let is_hook = is_react_hook_name(name);
-                if !is_hook && !is_react_component_name(name) {
+                if !is_hook
+                    && (!is_react_component_name(name)
+                        || is_vitest_mock_implementation(expr).unwrap_or(false))
+                {
                     return None;
                 }
 
@@ -270,6 +270,19 @@ fn is_inside_test_mock_callback(syntax: &JsSyntaxNode) -> bool {
         .ancestors()
         .skip(1)
         .any(|ancestor| is_test_mock_call(&ancestor).unwrap_or(false))
+}
+
+fn is_vitest_mock_implementation(expression: &JsFunctionExpression) -> Option<bool> {
+    let call = AnyJsExpression::cast_ref(expression.syntax())?
+        .outer_expression()?
+        .parent::<JsCallArgumentList>()?
+        .parent::<JsCallArguments>()?
+        .parent::<JsCallExpression>()?;
+    let callee = call.callee().ok()?.omit_parentheses();
+    Some(
+        callee.get_callee_member_name()?.text_trimmed() == "fn"
+            && callee.get_callee_object_name()?.text_trimmed() == "vi",
+    )
 }
 
 fn is_test_mock_call(ancestor: &JsSyntaxNode) -> Option<bool> {
