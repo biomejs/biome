@@ -773,17 +773,21 @@ impl ListBlockList {
     /// or a list; in a tight item, the code block stays on the next line.
     fn has_inner_blank_line(&self) -> bool {
         let syntax = self.content.syntax();
-        let in_quote = syntax
+        let quote_depth = syntax
             .ancestors()
-            .any(|node| MdQuote::can_cast(node.kind()));
+            .filter(|node| MdQuote::can_cast(node.kind()))
+            .count();
         let mut seen_content = false;
         let mut pending_blank = false;
-        for line in syntax.text_trimmed().to_string().lines() {
-            let rest = if in_quote {
-                line.trim_start_matches(|c: char| c == '>' || c.is_whitespace())
-            } else {
-                line.trim_start()
-            };
+        for line in syntax.to_string().lines() {
+            // A literal '>' in a fenced code block belongs to the code.
+            let mut rest = line.trim_start();
+            for _ in 0..quote_depth {
+                let Some(content) = rest.strip_prefix('>') else {
+                    break;
+                };
+                rest = content.trim_start();
+            }
             if rest.is_empty() {
                 pending_blank |= seen_content;
             } else if pending_blank {
@@ -792,7 +796,13 @@ impl ListBlockList {
                 seen_content = true;
             }
         }
-        false
+
+        // A blank before the next bullet separates items in the same list.
+        pending_blank
+            && syntax
+                .parent()
+                .and_then(|bullet| bullet.next_sibling())
+                .is_some()
     }
 
     fn newline_has_comments(newline: &biome_markdown_syntax::MdNewline) -> bool {

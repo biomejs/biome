@@ -20,6 +20,31 @@ info: markdown/fenced_code_block_after_paragraph_in_list.md
    ```
 2. next
 
+---
+
+> - example
+>   ```
+>   >
+>   ```
+> - next
+
+---
+
+- a
+  ```
+  x
+  ```
+
+- b
+
+---
+
+> > - nested
+> >   ```
+> >   >
+> >   ```
+> > - next
+
 ```
 
 
@@ -39,5 +64,31 @@ info: markdown/fenced_code_block_after_paragraph_in_list.md
    echo before
    ```
 2. next
+
+---
+
+> - example
+>   ```
+>   >
+>   ```
+> - next
+
+---
+
+- a
+
+  ```
+  x
+  ```
+
+- b
+
+---
+
+> > - nested
+> >   ```
+> >   >
+> >   ```
+> > - next
 
 ```
