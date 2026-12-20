@@ -15,6 +15,7 @@ use biome_parser::lexer::{
 use biome_rowan::SyntaxKind;
 use biome_toml_syntax::{T, TextRange, TextSize, TomlSyntaxKind, TomlSyntaxKind::*};
 use biome_unicode_table::{Dispatch::*, lookup_byte};
+use std::borrow::Cow;
 
 /// Selects how the lexer interprets the next token.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
@@ -242,13 +243,13 @@ impl<'src> TomlLexer<'src> {
             COM => self.consume_byte(T![,]),
             IDT | ZER | DIG | MIN => match context {
                 TomlLexContext::Key => self.consume_bare_key(),
-                TomlLexContext::Value => self.consume_value_word(),
+                TomlLexContext::Value => self.consume_value(current),
             },
             PRD => match context {
                 TomlLexContext::Key => self.consume_byte(T![.]),
-                TomlLexContext::Value => self.consume_value_word(),
+                TomlLexContext::Value => self.consume_value(current),
             },
-            PLS | COL if context == TomlLexContext::Value => self.consume_value_word(),
+            PLS | COL if context == TomlLexContext::Value => self.consume_value(current),
             UNI if self.position == 0 => {
                 if let Some((bom, bom_size)) = self.consume_potential_bom(UNICODE_BOM) {
                     self.unicode_bom_length = bom_size;
@@ -325,12 +326,8 @@ impl<'src> TomlLexer<'src> {
     fn consume_bare_key(&mut self) -> TomlSyntaxKind {
         self.assert_current_char_boundary();
 
-        while let Some(byte) = self.current_byte() {
-            if is_bare_key_byte(byte) {
-                self.advance(1);
-            } else {
-                break;
-            }
+        while self.is_at_bare_key_byte() {
+            self.advance(1);
         }
         TOML_BARE_KEY_LITERAL
     }
@@ -680,423 +677,433 @@ impl<'src> TomlLexer<'src> {
         }
     }
 
-    /// Consumes a number, boolean, special float, or date-time.
-    fn consume_value_word(&mut self) -> TomlSyntaxKind {
+    /// Returns `true` at a byte that can be part of a bare key: `A-Za-z0-9_-`.
+    #[inline]
+    fn is_at_bare_key_byte(&self) -> bool {
+        self.current_byte()
+            .is_some_and(|byte| matches!(lookup_byte(byte), IDT | ZER | DIG | MIN))
+    }
+
+    /// Returns `true` at a byte that can be part of a number, boolean, date, or
+    /// time.
+    #[inline]
+    fn is_at_value_byte(&self) -> bool {
+        self.current_byte().is_some_and(|byte| {
+            matches!(lookup_byte(byte), IDT | ZER | DIG | MIN | PLS | PRD | COL)
+        })
+    }
+
+    /// Returns the value of the `count` digits at `offset` from the current
+    /// position, or `None` if one of the bytes isn't a digit.
+    #[inline]
+    fn digits_at(&self, offset: usize, count: usize) -> Option<u32> {
+        let mut value = 0;
+        for offset in offset..offset + count {
+            value = value * 10 + char::from(self.byte_at(offset)?).to_digit(10)?;
+        }
+        Some(value)
+    }
+
+    /// Consumes a number, boolean, date, or time.
+    fn consume_value(&mut self, current: u8) -> TomlSyntaxKind {
         self.assert_current_char_boundary();
 
-        let start = self.position;
-        self.consume_value_word_bytes();
-
-        // A space may separate the date and time of a date-time. Only treat it
-        // as a delimiter when a time follows, so `1979-05-27 # comment` still
-        // lexes as a local date.
-        if self.position - start == 10
-            && self.current_byte() == Some(b' ')
-            && is_full_date(&self.source.as_bytes()[start..self.position])
-            && matches!(
-                (self.byte_at(1), self.byte_at(2), self.byte_at(3)),
-                (Some(b'0'..=b'9'), Some(b'0'..=b'9'), Some(b':'))
-            )
-        {
-            self.advance(1);
-            self.consume_value_word_bytes();
+        if self.byte_at(4) == Some(b'-') && self.digits_at(0, 4).is_some() {
+            return self.consume_date();
+        }
+        if self.byte_at(2) == Some(b':') && self.digits_at(0, 2).is_some() {
+            return self.consume_local_time();
         }
 
-        let word = &self.source.as_bytes()[start..self.position];
-        let range = TextRange::new(
-            TextSize::from(start as u32),
-            TextSize::from(self.position as u32),
-        );
-
-        match classify_value(word) {
-            Ok(kind) => kind,
-            Err(ValueError {
-                kind,
-                message,
-                hint,
-            }) => {
-                let mut diagnostic = ParseDiagnostic::new(message, range);
-                if let Some(hint) = hint {
-                    diagnostic = diagnostic.with_hint(hint);
-                }
-                self.push_diagnostic(diagnostic);
-                kind
-            }
+        match current {
+            b'+' | b'-' if matches!(self.peek_byte(), Some(b'i' | b'n')) => self.consume_keyword(),
+            b'+' | b'-' | b'0'..=b'9' => self.consume_number(),
+            _ => self.consume_keyword(),
         }
     }
 
-    fn consume_value_word_bytes(&mut self) {
-        while let Some(byte) = self.current_byte() {
-            if is_value_word_byte(byte) {
+    /// Consumes `true`, `false`, `inf`, or `nan`.
+    fn consume_keyword(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
+        let start = self.text_position();
+        while self.is_at_value_byte() {
+            self.advance(1);
+        }
+
+        let text = &self.source[TextRange::new(start, self.text_position())];
+        let (message, hint) = match text {
+            "true" => return T![true],
+            "false" => return T![false],
+            "inf" | "+inf" | "-inf" | "nan" | "+nan" | "-nan" => return TOML_FLOAT_LITERAL,
+            _ if text.eq_ignore_ascii_case("true") || text.eq_ignore_ascii_case("false") => {
+                ("Booleans must be lowercase.", "Use `true` or `false`.")
+            }
+            _ if text.eq_ignore_ascii_case("inf") || text.eq_ignore_ascii_case("nan") => (
+                "Special float values must be lowercase.",
+                "Use `inf` or `nan`.",
+            ),
+            _ => (
+                "Invalid value.",
+                "Strings must be quoted, for example `\"value\"`.",
+            ),
+        };
+
+        self.consume_invalid_value(start, message, Some(hint))
+    }
+
+    /// Consumes an integer or a float, such as `-1_000` or `6.5e-3`:
+    /// <https://toml.io/en/v1.1.0#integer>
+    fn consume_number(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
+        let start = self.text_position();
+        let is_signed = matches!(self.current_byte(), Some(b'+' | b'-'));
+        if is_signed {
+            self.advance(1);
+        }
+
+        let has_leading_zero = match (self.current_byte(), self.peek_byte()) {
+            (Some(b'0'), Some(b'x' | b'X' | b'o' | b'O' | b'b' | b'B')) => {
+                return self.consume_prefixed_integer(start, is_signed);
+            }
+            (Some(b'0'), Some(b'0'..=b'9' | b'_')) => true,
+            (Some(b'0'..=b'9'), _) => false,
+            _ => return self.consume_invalid_value(start, "Invalid number.", None),
+        };
+
+        if self.consume_digits(start, 10) == ERROR_TOKEN {
+            return ERROR_TOKEN;
+        }
+
+        let kind = match self.current_byte() {
+            Some(b'.' | b'e' | b'E') => self.consume_fraction_and_exponent(start),
+            _ => TOML_INTEGER_LITERAL,
+        };
+        if kind == ERROR_TOKEN {
+            return ERROR_TOKEN;
+        }
+
+        if self.is_at_value_byte() {
+            return self.consume_invalid_value(start, "Invalid number.", None);
+        }
+
+        if has_leading_zero {
+            return self.consume_invalid_value(start, "Leading zeros aren't allowed.", None);
+        }
+
+        let text = &self.source[TextRange::new(start, self.text_position())];
+        if kind == TOML_INTEGER_LITERAL && !fits_in_i64(text, 10) {
+            return self.consume_invalid_value(start, INTEGER_OUT_OF_RANGE, None);
+        }
+
+        kind
+    }
+
+    /// Consumes a hexadecimal, octal, or binary integer, such as `0xFF`, after
+    /// its sign. `start` is the position of the sign or the prefix.
+    fn consume_prefixed_integer(&mut self, start: TextSize, is_signed: bool) -> TomlSyntaxKind {
+        self.assert_byte(b'0');
+
+        let radix = match self.peek_byte() {
+            Some(b'x') => 16,
+            Some(b'o') => 8,
+            Some(b'b') => 2,
+            _ => {
+                return self.consume_invalid_value(
+                    start,
+                    "Integer prefixes must be lowercase.",
+                    Some("Use `0x`, `0o`, or `0b`."),
+                );
+            }
+        };
+        self.advance(2);
+
+        if is_signed {
+            return self.consume_invalid_value(
+                start,
+                "Hexadecimal, octal, and binary integers can't have a sign.",
+                None,
+            );
+        }
+
+        let digits_start = self.text_position();
+        if self.consume_digits(start, radix) == ERROR_TOKEN {
+            return ERROR_TOKEN;
+        }
+
+        if self.is_at_value_byte() {
+            return self.consume_invalid_value(start, "Invalid number.", None);
+        }
+
+        let digits = &self.source[TextRange::new(digits_start, self.text_position())];
+        if !fits_in_i64(digits, radix) {
+            return self.consume_invalid_value(start, INTEGER_OUT_OF_RANGE, None);
+        }
+
+        TOML_INTEGER_LITERAL
+    }
+
+    /// Consumes the fraction, the exponent, or both, of the float that starts at
+    /// `start`: <https://toml.io/en/v1.1.0#float>
+    fn consume_fraction_and_exponent(&mut self, start: TextSize) -> TomlSyntaxKind {
+        if self.current_byte() == Some(b'.') {
+            self.advance(1);
+            if self.consume_digits(start, 10) == ERROR_TOKEN {
+                return ERROR_TOKEN;
+            }
+        }
+
+        if matches!(self.current_byte(), Some(b'e' | b'E')) {
+            self.advance(1);
+            if matches!(self.current_byte(), Some(b'+' | b'-')) {
                 self.advance(1);
+            }
+            if self.consume_digits(start, 10) == ERROR_TOKEN {
+                return ERROR_TOKEN;
+            }
+        }
+
+        TOML_FLOAT_LITERAL
+    }
+
+    /// Consumes one or more digits in `radix` of the number that starts at
+    /// `start`. The digits can have single underscores between them.
+    fn consume_digits(&mut self, start: TextSize, radix: u32) -> TomlSyntaxKind {
+        let digits_start = self.position;
+        let mut is_after_digit = false;
+        let mut has_misplaced_underscore = false;
+
+        while let Some(byte) = self.current_byte() {
+            if byte == b'_' {
+                has_misplaced_underscore |= !is_after_digit;
+                is_after_digit = false;
+            } else if char::from(byte).is_digit(radix) {
+                is_after_digit = true;
             } else {
                 break;
             }
+            self.advance(1);
         }
-    }
-}
 
-/// Bare keys: `A-Za-z0-9_-`.
-#[inline]
-fn is_bare_key_byte(byte: u8) -> bool {
-    matches!(lookup_byte(byte), IDT | ZER | DIG | MIN)
-}
-
-/// Bytes that can appear in a number, boolean, special float, or date-time.
-#[inline]
-fn is_value_word_byte(byte: u8) -> bool {
-    matches!(lookup_byte(byte), IDT | ZER | DIG | MIN | PLS | PRD | COL)
-}
-
-struct ValueError {
-    /// The kind to use for the invalid token.
-    kind: TomlSyntaxKind,
-    message: &'static str,
-    hint: Option<&'static str>,
-}
-
-impl ValueError {
-    const fn new(kind: TomlSyntaxKind, message: &'static str) -> Self {
-        Self {
-            kind,
-            message,
-            hint: None,
+        if self.position == digits_start {
+            let (message, hint) = match radix {
+                16 => ("Expected hexadecimal digits.", None),
+                8 => ("Expected octal digits.", None),
+                2 => ("Expected binary digits.", None),
+                _ => (
+                    "Expected digits.",
+                    Some("A decimal point and an exponent must be followed by digits."),
+                ),
+            };
+            return self.consume_invalid_value(start, message, hint);
         }
+
+        if has_misplaced_underscore || !is_after_digit {
+            return self.consume_invalid_value(
+                start,
+                "An underscore must be surrounded by digits.",
+                None,
+            );
+        }
+
+        TOML_INTEGER_LITERAL
     }
 
-    const fn with_hint(mut self, hint: &'static str) -> Self {
-        self.hint = Some(hint);
-        self
-    }
-}
+    /// Consumes a date, which can be followed by a time and a time offset, such
+    /// as `1979-05-27` or `1979-05-27T07:32:00Z`:
+    /// <https://toml.io/en/v1.1.0#offset-date-time>
+    fn consume_date(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
 
-type ValueResult = Result<TomlSyntaxKind, ValueError>;
+        let start = self.text_position();
+        let (Some(year), Some(b'-'), Some(month), Some(b'-'), Some(day)) = (
+            self.digits_at(0, 4),
+            self.byte_at(4),
+            self.digits_at(5, 2),
+            self.byte_at(7),
+            self.digits_at(8, 2),
+        ) else {
+            return self.consume_invalid_value(
+                start,
+                "Invalid date-time.",
+                Some("Dates use the `YYYY-MM-DD` format."),
+            );
+        };
+        self.advance(10);
 
-fn classify_value(word: &[u8]) -> ValueResult {
-    match word {
-        b"true" => return Ok(T![true]),
-        b"false" => return Ok(T![false]),
-        b"inf" | b"+inf" | b"-inf" | b"nan" | b"+nan" | b"-nan" => return Ok(TOML_FLOAT_LITERAL),
-        _ => {}
-    }
-
-    if word.len() >= 10 && word[4] == b'-' && word[7] == b'-' {
-        return classify_date_time(word);
-    }
-
-    if word.len() >= 5 && word[2] == b':' {
-        return classify_local_time(word);
-    }
-
-    let first = word[0];
-    if first.is_ascii_digit() || first == b'+' || first == b'-' {
-        return classify_number(word);
-    }
-
-    if word.eq_ignore_ascii_case(b"true") || word.eq_ignore_ascii_case(b"false") {
-        return Err(ValueError::new(ERROR_TOKEN, "Booleans must be lowercase.")
-            .with_hint("Use `true` or `false`."));
-    }
-
-    if word.eq_ignore_ascii_case(b"inf") || word.eq_ignore_ascii_case(b"nan") {
-        return Err(ValueError::new(
-            ERROR_TOKEN,
-            "Special float values must be lowercase.",
-        ));
-    }
-
-    Err(ValueError::new(ERROR_TOKEN, "Invalid value.")
-        .with_hint("Strings must be quoted, for example `\"value\"`."))
-}
-
-fn classify_number(word: &[u8]) -> ValueResult {
-    let (negative, unsigned) = match word[0] {
-        b'+' => (false, &word[1..]),
-        b'-' => (true, &word[1..]),
-        _ => (false, word),
-    };
-    let signed = unsigned.len() != word.len();
-
-    match unsigned {
-        b"inf" | b"nan" => return Ok(TOML_FLOAT_LITERAL),
-        [] => return Err(ValueError::new(ERROR_TOKEN, "Invalid number.")),
-        _ => {}
-    }
-
-    if let [
-        b'0',
-        prefix @ (b'x' | b'o' | b'b' | b'X' | b'O' | b'B'),
-        digits @ ..,
-    ] = unsigned
-    {
-        let radix = match prefix.to_ascii_lowercase() {
-            b'x' => 16,
-            b'o' => 8,
-            _ => 2,
+        let has_time = match self.current_byte() {
+            Some(b'T' | b't') => true,
+            // The space can also be followed by a comment, as in
+            // `1979-05-27 # comment`.
+            Some(b' ') => self.byte_at(3) == Some(b':') && self.digits_at(1, 2).is_some(),
+            _ => false,
         };
 
-        if prefix.is_ascii_uppercase() {
-            return Err(ValueError::new(
-                TOML_INTEGER_LITERAL,
-                "Integer prefixes must be lowercase.",
-            )
-            .with_hint("Use `0x`, `0o`, or `0b`."));
+        if has_time {
+            self.advance(1);
+            if self.consume_time(start) == ERROR_TOKEN
+                || self.consume_time_offset(start) == ERROR_TOKEN
+            {
+                return ERROR_TOKEN;
+            }
+        } else if self.is_at_value_byte() {
+            return self.consume_invalid_value(
+                start,
+                "Invalid date-time.",
+                Some("Separate the date and the time with `T` or a space."),
+            );
         }
 
-        if signed {
-            return Err(ValueError::new(
-                TOML_INTEGER_LITERAL,
-                "Hexadecimal, octal, and binary integers can't have a sign.",
-            ));
+        if !(1..=12).contains(&month) {
+            return self.consume_invalid_value(start, "The month must be between 01 and 12.", None);
         }
 
-        let value = parse_digits(digits, radix).map_err(|error| error.into_value_error())?;
-        if value > i64::MAX as u64 {
-            return Err(integer_out_of_range());
+        if day < 1 || day > days_in_month(year, month) {
+            return self.consume_invalid_value(start, "The day doesn't exist in this month.", None);
         }
 
-        return Ok(TOML_INTEGER_LITERAL);
+        TOML_DATE_LITERAL
     }
 
-    let int_end = unsigned
-        .iter()
-        .position(|byte| matches!(byte, b'.' | b'e' | b'E'))
-        .unwrap_or(unsigned.len());
-    let (int_part, rest) = unsigned.split_at(int_end);
+    /// Consumes a time without a date, such as `07:32:00`:
+    /// <https://toml.io/en/v1.1.0#local-time>
+    fn consume_local_time(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
 
-    let int_value = parse_digits(int_part, 10).map_err(|error| error.into_value_error())?;
-    if int_part.len() > 1 && int_part[0] == b'0' {
-        return Err(ValueError::new(
-            if rest.is_empty() {
-                TOML_INTEGER_LITERAL
-            } else {
-                TOML_FLOAT_LITERAL
-            },
-            "Leading zeros aren't allowed.",
-        ));
+        let start = self.text_position();
+        if self.consume_time(start) == ERROR_TOKEN {
+            return ERROR_TOKEN;
+        }
+
+        if self.is_at_value_byte() {
+            return self.consume_invalid_time(start);
+        }
+
+        TOML_TIME_LITERAL
     }
 
-    if rest.is_empty() {
-        let max = if negative {
-            i64::MIN.unsigned_abs()
-        } else {
-            i64::MAX as u64
+    /// Consumes the `HH:MM`, `HH:MM:SS`, or `HH:MM:SS.fraction` of the date-time
+    /// or time that starts at `start`.
+    fn consume_time(&mut self, start: TextSize) -> TomlSyntaxKind {
+        let (Some(hour), Some(b':'), Some(minute)) =
+            (self.digits_at(0, 2), self.byte_at(2), self.digits_at(3, 2))
+        else {
+            return self.consume_invalid_time(start);
         };
-        if int_value > max {
-            return Err(integer_out_of_range());
+        self.advance(5);
+
+        let mut second = 0;
+        if self.current_byte() == Some(b':') {
+            let Some(value) = self.digits_at(1, 2) else {
+                return self.consume_invalid_time(start);
+            };
+            second = value;
+            self.advance(3);
+
+            if self.current_byte() == Some(b'.') {
+                self.advance(1);
+                if !matches!(self.current_byte(), Some(b'0'..=b'9')) {
+                    return self.consume_invalid_time(start);
+                }
+                while matches!(self.current_byte(), Some(b'0'..=b'9')) {
+                    self.advance(1);
+                }
+            }
         }
-        return Ok(TOML_INTEGER_LITERAL);
+
+        // TOML allows a second of 60 for leap seconds.
+        if hour > 23 || minute > 59 || second > 60 {
+            return self.consume_invalid_value(start, "The time is out of range.", None);
+        }
+
+        TOML_TIME_LITERAL
     }
 
-    let mut rest = rest;
-    if let [b'.', fraction @ ..] = rest {
-        let fraction_end = fraction
-            .iter()
-            .position(|byte| matches!(byte, b'e' | b'E'))
-            .unwrap_or(fraction.len());
-        let (digits, after) = fraction.split_at(fraction_end);
-        parse_digits(digits, 10).map_err(|error| error.into_float_error())?;
-        rest = after;
+    /// Consumes the optional time offset, such as `Z` or `-07:00`, at the end of
+    /// the date-time that starts at `start`.
+    fn consume_time_offset(&mut self, start: TextSize) -> TomlSyntaxKind {
+        match self.current_byte() {
+            Some(b'Z' | b'z') => self.advance(1),
+            Some(b'+' | b'-') => {
+                let (Some(hours), Some(b':'), Some(minutes)) =
+                    (self.digits_at(1, 2), self.byte_at(3), self.digits_at(4, 2))
+                else {
+                    return self.consume_invalid_time_offset(start);
+                };
+                self.advance(6);
+
+                if hours > 23 || minutes > 59 {
+                    return self.consume_invalid_value(
+                        start,
+                        "The time offset is out of range.",
+                        None,
+                    );
+                }
+            }
+            _ if self.is_at_value_byte() => return self.consume_invalid_time(start),
+            _ => {}
+        }
+
+        if self.is_at_value_byte() {
+            return self.consume_invalid_time_offset(start);
+        }
+
+        TOML_DATE_LITERAL
     }
 
-    if let [b'e' | b'E', exponent @ ..] = rest {
-        let digits = match exponent {
-            [b'+' | b'-', digits @ ..] => digits,
-            digits => digits,
-        };
-        parse_digits(digits, 10).map_err(|error| error.into_float_error())?;
-        rest = &[];
+    #[cold]
+    fn consume_invalid_time_offset(&mut self, start: TextSize) -> TomlSyntaxKind {
+        self.consume_invalid_value(
+            start,
+            "Invalid date-time.",
+            Some("Time offsets use the `Z` or `+HH:MM` format."),
+        )
     }
 
-    if rest.is_empty() {
-        Ok(TOML_FLOAT_LITERAL)
+    #[cold]
+    fn consume_invalid_time(&mut self, start: TextSize) -> TomlSyntaxKind {
+        self.consume_invalid_value(
+            start,
+            "Invalid time.",
+            Some("Times use the `HH:MM:SS` format, optionally followed by a fraction."),
+        )
+    }
+
+    /// Consumes the rest of the invalid value that starts at `start`, so it's a
+    /// single token, and reports the whole value.
+    #[cold]
+    fn consume_invalid_value(
+        &mut self,
+        start: TextSize,
+        message: &str,
+        hint: Option<&str>,
+    ) -> TomlSyntaxKind {
+        while self.is_at_value_byte() {
+            self.advance(1);
+        }
+
+        let mut diagnostic = ParseDiagnostic::new(message, start..self.text_position());
+        if let Some(hint) = hint {
+            diagnostic = diagnostic.with_hint(hint);
+        }
+        self.push_diagnostic(diagnostic);
+
+        ERROR_TOKEN
+    }
+}
+
+const INTEGER_OUT_OF_RANGE: &str = "This integer doesn't fit in a 64-bit signed integer.";
+
+/// Returns `true` if the integer in `text`, which can have underscores, fits in
+/// an [`i64`].
+fn fits_in_i64(text: &str, radix: u32) -> bool {
+    let digits = if text.contains('_') {
+        Cow::Owned(text.replace('_', ""))
     } else {
-        Err(ValueError::new(TOML_FLOAT_LITERAL, "Invalid float."))
-    }
-}
-
-fn integer_out_of_range() -> ValueError {
-    ValueError::new(
-        TOML_INTEGER_LITERAL,
-        "This integer doesn't fit in a 64-bit signed integer.",
-    )
-}
-
-enum DigitsError {
-    Empty,
-    InvalidDigit,
-    Underscore,
-}
-
-impl DigitsError {
-    fn into_value_error(self) -> ValueError {
-        match self {
-            Self::Empty => ValueError::new(TOML_INTEGER_LITERAL, "Expected digits."),
-            Self::InvalidDigit => ValueError::new(ERROR_TOKEN, "Invalid number."),
-            Self::Underscore => underscore_error(TOML_INTEGER_LITERAL),
-        }
-    }
-
-    fn into_float_error(self) -> ValueError {
-        match self {
-            Self::Empty => ValueError::new(TOML_FLOAT_LITERAL, "Expected digits.")
-                .with_hint("A decimal point and an exponent must be followed by digits."),
-            Self::InvalidDigit => ValueError::new(TOML_FLOAT_LITERAL, "Invalid float."),
-            Self::Underscore => underscore_error(TOML_FLOAT_LITERAL),
-        }
-    }
-}
-
-fn underscore_error(kind: TomlSyntaxKind) -> ValueError {
-    ValueError::new(kind, "An underscore must be surrounded by digits.")
-}
-
-/// Parses `digits` in `radix`, allowing single underscores between digits.
-///
-/// Returns the value saturated at `u64::MAX`.
-fn parse_digits(digits: &[u8], radix: u32) -> Result<u64, DigitsError> {
-    if digits.is_empty() {
-        return Err(DigitsError::Empty);
-    }
-
-    let mut value: u64 = 0;
-    let mut previous_is_digit = false;
-    for &byte in digits {
-        if byte == b'_' {
-            if !previous_is_digit {
-                return Err(DigitsError::Underscore);
-            }
-            previous_is_digit = false;
-            continue;
-        }
-
-        let Some(digit) = (byte as char).to_digit(radix) else {
-            return Err(DigitsError::InvalidDigit);
-        };
-        value = value
-            .saturating_mul(u64::from(radix))
-            .saturating_add(u64::from(digit));
-        previous_is_digit = true;
-    }
-
-    if previous_is_digit {
-        Ok(value)
-    } else {
-        Err(DigitsError::Underscore)
-    }
-}
-
-fn is_full_date(word: &[u8]) -> bool {
-    word.len() == 10
-        && word[4] == b'-'
-        && word[7] == b'-'
-        && word[..4].iter().all(u8::is_ascii_digit)
-        && word[5..7].iter().all(u8::is_ascii_digit)
-        && word[8..10].iter().all(u8::is_ascii_digit)
-}
-
-fn classify_date_time(word: &[u8]) -> ValueResult {
-    let invalid = || ValueError::new(ERROR_TOKEN, "Invalid date-time.");
-
-    if !is_full_date(&word[..10]) {
-        return Err(invalid().with_hint("Dates use the `YYYY-MM-DD` format."));
-    }
-
-    let year = two_digits(&word[0..2]) * 100 + two_digits(&word[2..4]);
-    let month = two_digits(&word[5..7]);
-    let day = two_digits(&word[8..10]);
-
-    if !(1..=12).contains(&month) {
-        return Err(ValueError::new(
-            TOML_DATE_LITERAL,
-            "The month must be between 01 and 12.",
-        ));
-    }
-
-    if day < 1 || day > days_in_month(year, month) {
-        return Err(ValueError::new(
-            TOML_DATE_LITERAL,
-            "The day doesn't exist in this month.",
-        ));
-    }
-
-    let Some((&delimiter, time)) = word[10..].split_first() else {
-        return Ok(TOML_DATE_LITERAL);
+        Cow::Borrowed(text)
     };
-
-    if !matches!(delimiter, b'T' | b't' | b' ') {
-        return Err(invalid().with_hint("Separate the date and the time with `T` or a space."));
-    }
-
-    let offset_start = time
-        .iter()
-        .position(|byte| matches!(byte, b'Z' | b'z' | b'+' | b'-'))
-        .unwrap_or(time.len());
-    let (time, offset) = time.split_at(offset_start);
-
-    validate_partial_time(time)?;
-
-    match offset {
-        [] | [b'Z' | b'z'] => Ok(TOML_DATE_LITERAL),
-        [b'+' | b'-', h1, h2, b':', m1, m2]
-            if [h1, h2, m1, m2].iter().all(|b| b.is_ascii_digit()) =>
-        {
-            if two_digits(&[*h1, *h2]) > 23 || two_digits(&[*m1, *m2]) > 59 {
-                return Err(ValueError::new(TOML_DATE_LITERAL, "Invalid time offset."));
-            }
-            Ok(TOML_DATE_LITERAL)
-        }
-        _ => Err(invalid().with_hint("Time offsets use the `Z` or `+HH:MM` format.")),
-    }
-}
-
-fn classify_local_time(word: &[u8]) -> ValueResult {
-    validate_partial_time(word)?;
-    Ok(TOML_TIME_LITERAL)
-}
-
-/// Validates `HH:MM[:SS[.fraction]]`.
-///
-/// A second of 60 is accepted because TOML allows leap seconds.
-fn validate_partial_time(time: &[u8]) -> Result<(), ValueError> {
-    let invalid = || {
-        ValueError::new(ERROR_TOKEN, "Invalid time.")
-            .with_hint("Times use the `HH:MM:SS` format, optionally followed by a fraction.")
-    };
-
-    let (hour, minute, rest) = match time {
-        [h1, h2, b':', m1, m2, rest @ ..]
-            if [h1, h2, m1, m2].iter().all(|byte| byte.is_ascii_digit()) =>
-        {
-            (two_digits(&[*h1, *h2]), two_digits(&[*m1, *m2]), rest)
-        }
-        _ => return Err(invalid()),
-    };
-
-    let second = match rest {
-        [] => 0,
-        [b':', s1, s2, fraction @ ..] if s1.is_ascii_digit() && s2.is_ascii_digit() => {
-            match fraction {
-                [] => {}
-                [b'.', digits @ ..]
-                    if !digits.is_empty() && digits.iter().all(u8::is_ascii_digit) => {}
-                _ => return Err(invalid()),
-            }
-            two_digits(&[*s1, *s2])
-        }
-        _ => return Err(invalid()),
-    };
-
-    if hour > 23 || minute > 59 || second > 60 {
-        return Err(ValueError::new(ERROR_TOKEN, "The time is out of range."));
-    }
-
-    Ok(())
-}
-
-#[inline]
-fn two_digits(bytes: &[u8]) -> u32 {
-    u32::from(bytes[0] - b'0') * 10 + u32::from(bytes[1] - b'0')
+    i64::from_str_radix(&digits, radix).is_ok()
 }
 
 fn days_in_month(year: u32, month: u32) -> u32 {
