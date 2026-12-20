@@ -3162,6 +3162,11 @@ export interface Nursery {
 	 */
 	noErasingOperation?: NoErasingOperationConfiguration;
 	/**
+	 * Disallow ESLint suppression comments in projects that use Biome.
+	 * See https://biomejs.dev/linter/rules/no-eslint-suppressions
+	 */
+	noEslintSuppressions?: NoEslintSuppressionsConfiguration;
+	/**
 	 * Enforce a maximum depth that blocks can be nested.
 	 * See https://biomejs.dev/linter/rules/no-excessive-nested-blocks
 	 */
@@ -7020,6 +7025,8 @@ export type NoEagerArrayMethodsInLoopsConfiguration =
 	RulePlainConfiguration | RuleWithNoEagerArrayMethodsInLoopsOptions;
 export type NoErasingOperationConfiguration =
 	RulePlainConfiguration | RuleWithNoErasingOperationOptions;
+export type NoEslintSuppressionsConfiguration =
+	RulePlainConfiguration | RuleWithNoEslintSuppressionsOptions;
 export type NoExcessiveNestedBlocksConfiguration =
 	RulePlainConfiguration | RuleWithNoExcessiveNestedBlocksOptions;
 export type NoExcessiveNestedCallsConfiguration =
@@ -9782,6 +9789,14 @@ export interface RuleWithNoEagerArrayMethodsInLoopsOptions {
 export interface RuleWithNoErasingOperationOptions {
 	level: RulePlainConfiguration;
 	options?: NoErasingOperationOptions;
+}
+export interface RuleWithNoEslintSuppressionsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoEslintSuppressionsOptions;
 }
 export interface RuleWithNoExcessiveNestedBlocksOptions {
 	level: RulePlainConfiguration;
@@ -13799,6 +13814,7 @@ export interface NoDynamicRequireOptions {
 }
 export type NoEagerArrayMethodsInLoopsOptions = {};
 export type NoErasingOperationOptions = {};
+export type NoEslintSuppressionsOptions = {};
 export interface NoExcessiveNestedBlocksOptions {
 	/**
 	 * Names of at-rules whose blocks don't count as a nesting level and are never reported,
@@ -16486,6 +16502,7 @@ export type Category =
 	| "lint/nursery/noEagerArrayMethodsInLoops"
 	| "lint/nursery/noEmptyObjectKeys"
 	| "lint/nursery/noErasingOperation"
+	| "lint/nursery/noEslintSuppressions"
 	| "lint/nursery/noExcessiveNestedBlocks"
 	| "lint/nursery/noExcessiveNestedCallbacks"
 	| "lint/nursery/noExcessiveNestedCalls"
@@ -16766,8 +16783,8 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
-	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"

@@ -1,0 +1,50 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: lineSeparators.js
+---
+# Input
+```js
+/* should generate diagnostics */
+// eslint-disable-next-line no-debugger debugger;
+// eslint-disable-next-line no-debugger
+debugger; debugger;
+
+```
+
+# Diagnostics
+```
+lineSeparators.js:2:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ // eslint-disable-next-line no-debuggerU+2028debugger;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ // eslint-disable-next-line no-debugger
+    4 │ debugger;U+2028debugger;
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+lineSeparators.js:3:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    1 │ /* should generate diagnostics */
+    2 │ // eslint-disable-next-line no-debuggerU+2028debugger;
+  > 3 │ // eslint-disable-next-line no-debugger
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ debugger;U+2028debugger;
+    5 │ 
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

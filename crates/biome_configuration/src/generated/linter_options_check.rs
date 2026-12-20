@@ -647,6 +647,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_erasing_operation::NoErasingOperationOptions>(),
     ));
     result.push((
+        "nursery",
+        "noEslintSuppressions",
+        TypeId::of::<biome_rule_options::no_eslint_suppressions::NoEslintSuppressionsOptions>(),
+    ));
+    result.push((
         "suspicious",
         "noEvolvingTypes",
         TypeId::of::<biome_rule_options::no_evolving_types::NoEvolvingTypesOptions>(),

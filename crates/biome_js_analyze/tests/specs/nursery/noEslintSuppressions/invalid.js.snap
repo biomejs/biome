@@ -1,0 +1,426 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+// eslint-disable-next-line no-debugger -- temporary breakpoint
+debugger;
+// eslint-disable-next-line no-console, no-debugger -- diagnostic output
+console.log("test");
+/* eslint-disable-next-line no-debugger */
+debugger;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+const input = JSON.parse("{}");
+// eslint-disable-next-line unknown-rule, no-debugger
+debugger;
+// eslint-disable-next-line import/named
+import { value } from "module";
+// eslint-disable-next-line
+console.log(value);
+// eslint-disable-next-line no-debugger
+
+debugger;
+console.log(value); // eslint-disable-line no-console
+/* eslint-disable no-debugger */
+debugger;
+/* eslint-enable no-debugger */
+// eslint-disable-next-line no-debugger --not-a-description
+debugger;
+// eslint-disable-next-line "no-debugger", 'no-console', --- diagnostic output
+console.log("test");
+// eslint-disable-next-line ,,
+debugger;
+// eslint-disable-next-line no-debugger-- malformed delimiter
+debugger;
+// eslint-disable-next-line no-debugger﻿-- diagnostic output
+debugger;
+// eslint-disable-next-line no-debugger -- 
+debugger;
+
+```
+
+# Diagnostics
+```
+invalid.js:2:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ // eslint-disable-next-line no-debugger -- temporary breakpoint
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ debugger;
+    4 │ // eslint-disable-next-line no-console, no-debugger -- diagnostic output
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+     1  1 │   /* should generate diagnostics */
+     2    │ - //·eslint-disable-next-line·no-debugger·--·temporary·breakpoint
+        2 │ + //·biome-ignore·lint/suspicious/noDebugger:·temporary·breakpoint
+     3  3 │   debugger;
+     4  4 │   // eslint-disable-next-line no-console, no-debugger -- diagnostic output
+  
+
+```
+
+```
+invalid.js:4:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    2 │ // eslint-disable-next-line no-debugger -- temporary breakpoint
+    3 │ debugger;
+  > 4 │ // eslint-disable-next-line no-console, no-debugger -- diagnostic output
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ console.log("test");
+    6 │ /* eslint-disable-next-line no-debugger */
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+     2  2 │   // eslint-disable-next-line no-debugger -- temporary breakpoint
+     3  3 │   debugger;
+     4    │ - //·eslint-disable-next-line·no-console,·no-debugger·--·diagnostic·output
+        4 │ + //·biome-ignore·lint/suspicious/noConsole·lint/suspicious/noDebugger:·diagnostic·output
+     5  5 │   console.log("test");
+     6  6 │   /* eslint-disable-next-line no-debugger */
+  
+
+```
+
+```
+invalid.js:6:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    4 │ // eslint-disable-next-line no-console, no-debugger -- diagnostic output
+    5 │ console.log("test");
+  > 6 │ /* eslint-disable-next-line no-debugger */
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ debugger;
+    8 │ // eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+     4  4 │   // eslint-disable-next-line no-console, no-debugger -- diagnostic output
+     5  5 │   console.log("test");
+     6    │ - /*·eslint-disable-next-line·no-debugger·*/
+        6 │ + /*·biome-ignore·lint/suspicious/noDebugger:·migrated·from·ESLint·*/
+     7  7 │   debugger;
+     8  8 │   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+  
+
+```
+
+```
+invalid.js:8:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+     6 │ /* eslint-disable-next-line no-debugger */
+     7 │ debugger;
+   > 8 │ // eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ const input = JSON.parse("{}");
+    10 │ // eslint-disable-next-line unknown-rule, no-debugger
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+     6  6 │   /* eslint-disable-next-line no-debugger */
+     7  7 │   debugger;
+     8    │ - //·eslint-disable-next-line·@typescript-eslint/no-explicit-any·--·external·API
+        8 │ + //·biome-ignore·lint/suspicious/noExplicitAny:·external·API
+     9  9 │   const input = JSON.parse("{}");
+    10 10 │   // eslint-disable-next-line unknown-rule, no-debugger
+  
+
+```
+
+```
+invalid.js:10:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+     8 │ // eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+     9 │ const input = JSON.parse("{}");
+  > 10 │ // eslint-disable-next-line unknown-rule, no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ debugger;
+    12 │ // eslint-disable-next-line import/named
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    10 │ // eslint-disable-next-line unknown-rule, no-debugger
+    11 │ debugger;
+  > 12 │ // eslint-disable-next-line import/named
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ import { value } from "module";
+    14 │ // eslint-disable-next-line
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:14:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    12 │ // eslint-disable-next-line import/named
+    13 │ import { value } from "module";
+  > 14 │ // eslint-disable-next-line
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ console.log(value);
+    16 │ // eslint-disable-next-line no-debugger
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:16:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    14 │ // eslint-disable-next-line
+    15 │ console.log(value);
+  > 16 │ // eslint-disable-next-line no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ 
+    18 │ debugger;
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:19:21 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    18 │ debugger;
+  > 19 │ console.log(value); // eslint-disable-line no-console
+       │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ /* eslint-disable no-debugger */
+    21 │ debugger;
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:20:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    18 │ debugger;
+    19 │ console.log(value); // eslint-disable-line no-console
+  > 20 │ /* eslint-disable no-debugger */
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ debugger;
+    22 │ /* eslint-enable no-debugger */
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:22:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    20 │ /* eslint-disable no-debugger */
+    21 │ debugger;
+  > 22 │ /* eslint-enable no-debugger */
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ // eslint-disable-next-line no-debugger --not-a-description
+    24 │ debugger;
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:23:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    21 │ debugger;
+    22 │ /* eslint-enable no-debugger */
+  > 23 │ // eslint-disable-next-line no-debugger --not-a-description
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ debugger;
+    25 │ // eslint-disable-next-line "no-debugger", 'no-console', --- diagnostic output
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:25:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    23 │ // eslint-disable-next-line no-debugger --not-a-description
+    24 │ debugger;
+  > 25 │ // eslint-disable-next-line "no-debugger", 'no-console', --- diagnostic output
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    26 │ console.log("test");
+    27 │ // eslint-disable-next-line ,,
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+    23 23 │   // eslint-disable-next-line no-debugger --not-a-description
+    24 24 │   debugger;
+    25    │ - //·eslint-disable-next-line·"no-debugger",·'no-console',·---·diagnostic·output
+       25 │ + //·biome-ignore·lint/suspicious/noDebugger·lint/suspicious/noConsole:·diagnostic·output
+    26 26 │   console.log("test");
+    27 27 │   // eslint-disable-next-line ,,
+  
+
+```
+
+```
+invalid.js:27:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    25 │ // eslint-disable-next-line "no-debugger", 'no-console', --- diagnostic output
+    26 │ console.log("test");
+  > 27 │ // eslint-disable-next-line ,,
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    28 │ debugger;
+    29 │ // eslint-disable-next-line no-debugger␠-- malformed delimiter
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:29:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    27 │ // eslint-disable-next-line ,,
+    28 │ debugger;
+  > 29 │ // eslint-disable-next-line no-debugger␠-- malformed delimiter
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    30 │ debugger;
+    31 │ // eslint-disable-next-line no-debugger�-- diagnostic output
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:31:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    29 │ // eslint-disable-next-line no-debugger␠-- malformed delimiter
+    30 │ debugger;
+  > 31 │ // eslint-disable-next-line no-debugger�-- diagnostic output
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    32 │ debugger;
+    33 │ // eslint-disable-next-line no-debugger -- ␠
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+    29 29 │   // eslint-disable-next-line no-debugger␠-- malformed delimiter
+    30 30 │   debugger;
+    31    │ - //·eslint-disable-next-line·no-debugger�--·diagnostic·output
+       31 │ + //·biome-ignore·lint/suspicious/noDebugger:·diagnostic·output
+    32 32 │   debugger;
+    33 33 │   // eslint-disable-next-line no-debugger -- ␠
+  
+
+```
+
+```
+invalid.js:33:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    31 │ // eslint-disable-next-line no-debugger�-- diagnostic output
+    32 │ debugger;
+  > 33 │ // eslint-disable-next-line no-debugger -- ␠
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │ debugger;
+    35 │ 
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+    31 31 │   // eslint-disable-next-line no-debugger�-- diagnostic output
+    32 32 │   debugger;
+    33    │ - //·eslint-disable-next-line·no-debugger·--·␠
+       33 │ + //·biome-ignore·lint/suspicious/noDebugger:·migrated·from·ESLint
+    34 34 │   debugger;
+    35 35 │   
+  
+
+```
