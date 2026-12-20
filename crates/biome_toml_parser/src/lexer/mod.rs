@@ -1,14 +1,8 @@
-//! A byte-oriented TOML 1.1 lexer.
+//! Lexer for [TOML 1.1](https://toml.io/en/v1.1.0).
 //!
-//! TOML tokens depend on their position: `1.5` is a float on the right-hand
-//! side of `=` but the dotted key `1`.`5` on the left-hand side, and `[[` opens
-//! an array-of-tables header at the start of a line but two nested arrays in a
-//! value. The parser selects a [`TomlLexContext`] for every token it requests.
-//!
-//! The lexer validates the lexical rules of the specification (escape
-//! sequences, control characters, number formats, date-time ranges) and reports
-//! violations as diagnostics while still producing a token, so the tree stays
-//! lossless and the parser can continue.
+//! The same text can be a different token in a key and in a value. For example,
+//! `1.5 = 1.5` assigns the float `1.5` to the key `5` of the table `1`. The
+//! parser passes a [`TomlLexContext`] to say which of the two it expects.
 
 #[rustfmt::skip]
 mod tests;
@@ -274,14 +268,21 @@ impl<'src> TomlLexer<'src> {
     }
 
     fn consume_whitespace(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         while matches!(self.current_byte(), Some(b' ' | b'\t')) {
             self.advance(1);
         }
         WHITESPACE
     }
 
-    /// Consumes a `\r`. TOML only accepts it as part of a CRLF line ending.
+    /// Consumes a `\r`, and reports it if it isn't followed by a `\n`.
+    ///
+    /// TOML only allows LF and CRLF as newlines:
+    /// <https://toml.io/en/v1.1.0#preliminaries>
     fn consume_carriage_return(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         if self.peek_byte() == Some(b'\n') {
             self.advance(2);
         } else {
@@ -298,7 +299,13 @@ impl<'src> TomlLexer<'src> {
         NEWLINE
     }
 
+    /// Consumes a comment up to the end of the line, and reports the control
+    /// characters in it.
+    ///
+    /// TOML doesn't allow control characters other than tab in comments:
+    /// <https://toml.io/en/v1.1.0#comment>
     fn consume_comment(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
         self.assert_byte(b'#');
         self.advance(1);
 
@@ -316,6 +323,8 @@ impl<'src> TomlLexer<'src> {
     }
 
     fn consume_bare_key(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         while let Some(byte) = self.current_byte() {
             if is_bare_key_byte(byte) {
                 self.advance(1);
@@ -327,6 +336,8 @@ impl<'src> TomlLexer<'src> {
     }
 
     fn consume_unexpected_character(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         let start = self.text_position();
         let char = self.current_char_unchecked();
         self.advance_char_unchecked();
@@ -353,7 +364,13 @@ impl<'src> TomlLexer<'src> {
         ERROR_TOKEN
     }
 
-    /// Reports and skips a control character that isn't allowed in `place`.
+    /// Reports and skips a control character that isn't allowed in `place`,
+    /// which is a comment or one of the kinds of string.
+    ///
+    /// TOML doesn't allow control characters other than tab in either of them,
+    /// except for the newlines of multi-line strings:
+    /// - Comments: <https://toml.io/en/v1.1.0#comment>
+    /// - Strings: <https://toml.io/en/v1.1.0#string>
     fn consume_control_character(&mut self, place: &str) {
         let start = self.text_position();
         let char = self.current_char_unchecked();
@@ -370,7 +387,15 @@ impl<'src> TomlLexer<'src> {
         );
     }
 
+    /// Consumes a basic string, such as `"a\tb"`, or a multi-line basic string
+    /// if it starts with `"""`.
+    ///
+    /// A basic string is surrounded by double quotes, can contain escape
+    /// sequences, and must be on a single line:
+    /// <https://toml.io/en/v1.1.0#string>
     fn consume_basic_string(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         let start = self.text_position();
         self.assert_byte(b'"');
 
@@ -405,6 +430,11 @@ impl<'src> TomlLexer<'src> {
         TOML_BASIC_STRING_LITERAL
     }
 
+    /// Consumes the rest of a multi-line basic string, such as `"""a"""`, after
+    /// its opening quotes. `start` is the position of the opening quotes.
+    ///
+    /// It's a basic string that can also contain newlines, and up to two
+    /// consecutive double quotes without escaping them.
     fn consume_multiline_basic_string_body(&mut self, start: TextSize) -> TomlSyntaxKind {
         loop {
             match self.current_byte() {
@@ -429,7 +459,15 @@ impl<'src> TomlLexer<'src> {
         TOML_ML_BASIC_STRING_LITERAL
     }
 
+    /// Consumes a literal string, such as `'C:\temp'`, or a multi-line literal
+    /// string if it starts with `'''`.
+    ///
+    /// A literal string is surrounded by single quotes, has no escape
+    /// sequences, and must be on a single line:
+    /// <https://toml.io/en/v1.1.0#string>
     fn consume_literal_string(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         let start = self.text_position();
         self.assert_byte(b'\'');
 
@@ -463,6 +501,11 @@ impl<'src> TomlLexer<'src> {
         TOML_LITERAL_STRING_LITERAL
     }
 
+    /// Consumes the rest of a multi-line literal string, such as `'''a'''`,
+    /// after its opening quotes. `start` is the position of the opening quotes.
+    ///
+    /// It's a literal string that can also contain newlines, and up to two
+    /// consecutive single quotes.
     fn consume_multiline_literal_string_body(&mut self, start: TextSize) -> TomlSyntaxKind {
         loop {
             match self.current_byte() {
@@ -578,8 +621,21 @@ impl<'src> TomlLexer<'src> {
                 }
                 self.push_diagnostic(
                     ParseDiagnostic::new("Invalid escape sequence.", start..self.text_position())
-                        .with_hint(
-                            "Valid escape sequences are `\\b`, `\\t`, `\\n`, `\\f`, `\\r`, `\\e`, `\\\"`, `\\\\`, `\\xHH`, `\\uHHHH`, and `\\UHHHHHHHH`.",
+                        .with_alternatives(
+                            "Expected one of the following escape sequences:",
+                            &[
+                                r"\b",
+                                r"\t",
+                                r"\n",
+                                r"\f",
+                                r"\r",
+                                r"\e",
+                                r#"\""#,
+                                r"\\",
+                                r"\xHH",
+                                r"\uHHHH",
+                                r"\UHHHHHHHH",
+                            ],
                         ),
                 );
             }
@@ -623,6 +679,8 @@ impl<'src> TomlLexer<'src> {
 
     /// Consumes a number, boolean, special float, or date-time.
     fn consume_value_word(&mut self) -> TomlSyntaxKind {
+        self.assert_current_char_boundary();
+
         let start = self.position;
         self.consume_value_word_bytes();
 
