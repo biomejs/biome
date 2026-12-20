@@ -371,7 +371,10 @@ impl<'src> TomlLexer<'src> {
     /// except for the newlines of multi-line strings:
     /// - Comments: <https://toml.io/en/v1.1.0#comment>
     /// - Strings: <https://toml.io/en/v1.1.0#string>
+    #[cold]
     fn consume_control_character(&mut self, place: &str) {
+        self.assert_current_char_boundary();
+
         let start = self.text_position();
         let char = self.current_char_unchecked();
         self.advance_char_unchecked();
