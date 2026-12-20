@@ -36,3 +36,4 @@ it("conditional it.skip", async () => {
 test("conditional fixme", async () => {
     test.fixme(isFlaky, "Flaky on CI");
 });
+test.skip(({ browserName }) => browserName === "firefox", "Not supported on Firefox");

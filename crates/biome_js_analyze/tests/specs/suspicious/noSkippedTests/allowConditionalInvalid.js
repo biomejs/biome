@@ -27,3 +27,7 @@ test("skipped step", async () => {
     await test.step.skip("skipped step", async () => {});
 });
 describe.skip(isLinux);
+const name = "computed name";
+test.skip(name, () => {});
+test["skip"](name, () => {});
+it.fixme(name, function () {});

@@ -302,7 +302,10 @@ fn detect_bare_skip_call(
             }
             // 1-2 arg conditional skip
             if (arg_count == 1 || arg_count == 2) && !has_string_first_arg(call_expr) {
-                if allow_conditional {
+                // A function as the second argument means a named test with a
+                // computed name, such as `test.skip(name, () => {})`, not a
+                // conditional skip.
+                if allow_conditional && !has_function_second_arg(call_expr) {
                     return None;
                 }
                 return Some(SkipState {
@@ -413,6 +416,19 @@ fn collect_callee_names_rec(
 }
 
 /// Checks if the first argument of a call expression is a string literal or template literal.
+fn has_function_second_arg(call_expr: &JsCallExpression) -> bool {
+    let Ok(args) = call_expr.arguments() else {
+        return false;
+    };
+    let Some(Ok(second_arg)) = args.args().iter().nth(1) else {
+        return false;
+    };
+    matches!(
+        second_arg.as_any_js_expression(),
+        Some(AnyJsExpression::JsArrowFunctionExpression(_) | AnyJsExpression::JsFunctionExpression(_))
+    )
+}
+
 fn has_string_first_arg(call_expr: &JsCallExpression) -> bool {
     let Ok(args) = call_expr.arguments() else {
         return false;

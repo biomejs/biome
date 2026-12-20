@@ -33,6 +33,10 @@ test("skipped step", async () => {
     await test.step.skip("skipped step", async () => {});
 });
 describe.skip(isLinux);
+const name = "computed name";
+test.skip(name, () => {});
+test["skip"](name, () => {});
+it.fixme(name, function () {});
 
 ```
 
@@ -317,7 +321,8 @@ allowConditionalInvalid.js:29:10 lint/suspicious/noSkippedTests  FIXABLE  ━━
     28 │ });
   > 29 │ describe.skip(isLinux);
        │          ^^^^
-    30 │ 
+    30 │ const name = "computed name";
+    31 │ test.skip(name, () => {});
   
   i Disabling tests is useful when debugging or creating placeholder while working.
   
@@ -329,7 +334,85 @@ allowConditionalInvalid.js:29:10 lint/suspicious/noSkippedTests  FIXABLE  ━━
     28 28 │   });
     29    │ - describe.skip(isLinux);
        29 │ + describe(isLinux);
-    30 30 │   
+    30 30 │   const name = "computed name";
+    31 31 │   test.skip(name, () => {});
+  
+
+```
+
+```
+allowConditionalInvalid.js:31:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    29 │ describe.skip(isLinux);
+    30 │ const name = "computed name";
+  > 31 │ test.skip(name, () => {});
+       │      ^^^^
+    32 │ test["skip"](name, () => {});
+    33 │ it.fixme(name, function () {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    29 29 │   describe.skip(isLinux);
+    30 30 │   const name = "computed name";
+    31    │ - test.skip(name,·()·=>·{});
+       31 │ + test(name,·()·=>·{});
+    32 32 │   test["skip"](name, () => {});
+    33 33 │   it.fixme(name, function () {});
+  
+
+```
+
+```
+allowConditionalInvalid.js:32:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    30 │ const name = "computed name";
+    31 │ test.skip(name, () => {});
+  > 32 │ test["skip"](name, () => {});
+       │      ^^^^^^
+    33 │ it.fixme(name, function () {});
+    34 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    32 │ test["skip"](name,·()·=>·{});
+       │     --------                 
+
+```
+
+```
+allowConditionalInvalid.js:33:4 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    31 │ test.skip(name, () => {});
+    32 │ test["skip"](name, () => {});
+  > 33 │ it.fixme(name, function () {});
+       │    ^^^^^
+    34 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    31 31 │   test.skip(name, () => {});
+    32 32 │   test["skip"](name, () => {});
+    33    │ - it.fixme(name,·function·()·{});
+       33 │ + it(name,·function·()·{});
+    34 34 │   
   
 
 ```
