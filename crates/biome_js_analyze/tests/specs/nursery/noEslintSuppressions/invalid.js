@@ -32,3 +32,16 @@ debugger;
 debugger;
 // eslint-disable-next-line no-debugger -- 
 debugger;
+// biome-ignore lint/suspicious/noConsole: existing reason
+// eslint-disable-next-line no-debugger
+console.log("test"); debugger;
+// biome-ignore lint/suspicious/noConsole: separate line
+console.log("test");
+// eslint-disable-next-line no-debugger
+debugger;
+console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+// eslint-disable-next-line no-debugger
+debugger;
+// eslint-disable-next-line no-debugger
+debugger; // biome-ignore lint/suspicious/noConsole: following suppression
+console.log("test");

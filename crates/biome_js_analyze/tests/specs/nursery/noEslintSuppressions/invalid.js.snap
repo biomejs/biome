@@ -38,6 +38,19 @@ debugger;
 debugger;
 // eslint-disable-next-line no-debugger -- 
 debugger;
+// biome-ignore lint/suspicious/noConsole: existing reason
+// eslint-disable-next-line no-debugger
+console.log("test"); debugger;
+// biome-ignore lint/suspicious/noConsole: separate line
+console.log("test");
+// eslint-disable-next-line no-debugger
+debugger;
+console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+// eslint-disable-next-line no-debugger
+debugger;
+// eslint-disable-next-line no-debugger
+debugger; // biome-ignore lint/suspicious/noConsole: following suppression
+console.log("test");
 
 ```
 
@@ -407,7 +420,7 @@ invalid.js:33:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━�
   > 33 │ // eslint-disable-next-line no-debugger -- ␠
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     34 │ debugger;
-    35 │ 
+    35 │ // biome-ignore lint/suspicious/noConsole: existing reason
   
   i Use a Biome suppression with the appropriate rule name and an explanation.
   
@@ -420,7 +433,152 @@ invalid.js:33:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━�
     33    │ - //·eslint-disable-next-line·no-debugger·--·␠
        33 │ + //·biome-ignore·lint/suspicious/noDebugger:·migrated·from·ESLint
     34 34 │   debugger;
-    35 35 │   
+    35 35 │   // biome-ignore lint/suspicious/noConsole: existing reason
+  
+
+```
+
+```
+invalid.js:36:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    34 │ debugger;
+    35 │ // biome-ignore lint/suspicious/noConsole: existing reason
+  > 36 │ // eslint-disable-next-line no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    37 │ console.log("test"); debugger;
+    38 │ // biome-ignore lint/suspicious/noConsole: separate line
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:40:1 lint/nursery/noEslintSuppressions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    38 │ // biome-ignore lint/suspicious/noConsole: separate line
+    39 │ console.log("test");
+  > 40 │ // eslint-disable-next-line no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    41 │ debugger;
+    42 │ console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Migrate the ESLint suppression to Biome.
+  
+    38 38 │   // biome-ignore lint/suspicious/noConsole: separate line
+    39 39 │   console.log("test");
+    40    │ - //·eslint-disable-next-line·no-debugger
+       40 │ + //·biome-ignore·lint/suspicious/noDebugger:·migrated·from·ESLint
+    41 41 │   debugger;
+    42 42 │   console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+  
+
+```
+
+```
+invalid.js:43:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    41 │ debugger;
+    42 │ console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+  > 43 │ // eslint-disable-next-line no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    44 │ debugger;
+    45 │ // eslint-disable-next-line no-debugger
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:45:1 lint/nursery/noEslintSuppressions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ESLint suppression has no effect on Biome diagnostics.
+  
+    43 │ // eslint-disable-next-line no-debugger
+    44 │ debugger;
+  > 45 │ // eslint-disable-next-line no-debugger
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    46 │ debugger; // biome-ignore lint/suspicious/noConsole: following suppression
+    47 │ console.log("test");
+  
+  i Use a Biome suppression with the appropriate rule name and an explanation.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:35:1 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
+  
+    33 │ // eslint-disable-next-line no-debugger -- ␠
+    34 │ debugger;
+  > 35 │ // biome-ignore lint/suspicious/noConsole: existing reason
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    36 │ // eslint-disable-next-line no-debugger
+    37 │ console.log("test"); debugger;
+  
+
+```
+
+```
+invalid.js:38:1 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
+  
+    36 │ // eslint-disable-next-line no-debugger
+    37 │ console.log("test"); debugger;
+  > 38 │ // biome-ignore lint/suspicious/noConsole: separate line
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39 │ console.log("test");
+    40 │ // eslint-disable-next-line no-debugger
+  
+
+```
+
+```
+invalid.js:42:22 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
+  
+    40 │ // eslint-disable-next-line no-debugger
+    41 │ debugger;
+  > 42 │ console.log("test"); // biome-ignore lint/suspicious/noConsole: existing trailing suppression
+       │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    43 │ // eslint-disable-next-line no-debugger
+    44 │ debugger;
+  
+
+```
+
+```
+invalid.js:46:11 suppressions/unused ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Suppression comment has no effect. Remove the suppression or make sure you are suppressing the correct rule.
+  
+    44 │ debugger;
+    45 │ // eslint-disable-next-line no-debugger
+  > 46 │ debugger; // biome-ignore lint/suspicious/noConsole: following suppression
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    47 │ console.log("test");
+    48 │ 
   
 
 ```

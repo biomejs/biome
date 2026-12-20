@@ -5,9 +5,10 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsRoot, JsLanguage, JsSyntaxKind};
+use biome_js_syntax::{AnyJsRoot, JsLanguage, JsSyntaxKind, JsSyntaxNode};
 use biome_rowan::{AstNode, BatchMutationExt, TextRange, TextSize};
 use biome_rule_options::no_eslint_suppressions::NoEslintSuppressionsOptions;
+use biome_suppression::parse_suppression_comment;
 use rustc_hash::FxHashMap;
 use std::sync::LazyLock;
 
@@ -113,6 +114,9 @@ impl Rule for NoEslintSuppressions {
         {
             return None;
         }
+        if has_neighboring_suppression(root, root.text_range_with_trivia().start() + start + end) {
+            return None;
+        }
         let updated = token.with_leading_trivia(pieces.iter().enumerate().map(|(i, piece)| {
             let text = if i == index {
                 replacement.as_str()
@@ -130,6 +134,44 @@ impl Rule for NoEslintSuppressions {
             mutation,
         ))
     }
+}
+
+fn has_neighboring_suppression(root: &JsSyntaxNode, end: TextSize) -> bool {
+    let mut line_breaks = 0;
+    let mut previous = root.token_at_offset(end).left_biased();
+    while let Some(token) = previous {
+        let range = token.text_range();
+        let limit = range.end().min(end);
+        let text = &token.text()[..usize::from(limit - range.start())];
+        let mut cutoff = range.start();
+        for (offset, _) in text.rmatch_indices('\n') {
+            line_breaks += 1;
+            if line_breaks == 3 {
+                cutoff = range.start() + TextSize::of(&text[..offset]);
+                break;
+            }
+        }
+        if token
+            .leading_trivia()
+            .pieces()
+            .chain(token.trailing_trivia().pieces())
+            .any(|piece| {
+                piece.kind().is_comment()
+                    && piece.text_range().end() <= limit
+                    && piece.text_range().end() > cutoff
+                    && parse_suppression_comment(piece.text()).any(|suppression| {
+                        suppression.is_ok_and(|suppression| suppression.kind.is_classic())
+                    })
+            })
+        {
+            return true;
+        }
+        if line_breaks == 3 {
+            break;
+        }
+        previous = token.prev_token();
+    }
+    false
 }
 
 fn eslint_directive(comment: &str) -> Option<(&str, &str)> {
