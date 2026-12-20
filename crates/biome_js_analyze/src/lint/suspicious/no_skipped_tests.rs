@@ -1,15 +1,21 @@
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext,
+    FixKind, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext,
     declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIfStatement, JsSyntaxKind, JsSyntaxNode};
+use biome_js_syntax::binding_ext::AnyJsBindingDeclaration;
+use biome_js_syntax::{
+    AnyJsCallArgument, AnyJsExpression, JsCallExpression, JsIfStatement, JsReferenceIdentifier,
+    JsSyntaxKind, JsSyntaxNode,
+};
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
 use biome_rule_options::no_skipped_tests::NoSkippedTestsOptions;
 
 use crate::JsRuleAction;
+use crate::services::semantic::Semantic;
+use biome_js_semantic::SemanticModel;
 use crate::ast_utils::is_function_boundary;
 
 declare_lint_rule! {
@@ -109,7 +115,7 @@ declare_lint_rule! {
 const FUNCTION_NAMES: [&str; 6] = ["skip", "fixme", "xdescribe", "xit", "xtest", "xsuite"];
 
 impl Rule for NoSkippedTests {
-    type Query = Ast<JsCallExpression>;
+    type Query = Semantic<JsCallExpression>;
     type State = SkipState;
     type Signals = Option<Self::State>;
     type Options = NoSkippedTestsOptions;
@@ -140,7 +146,7 @@ impl Rule for NoSkippedTests {
         // Path 2: Bare skip/fixme calls (e.g., test.skip() or test.fixme() with 0 args),
         // bracket notation (test["skip"]), and Playwright describe/step patterns
         if let Some(skip_state) =
-            detect_bare_skip_call(node, &callee, ctx.options().allow_conditional())
+            detect_bare_skip_call(node, &callee, ctx.options().allow_conditional(), ctx.model())
         {
             return Some(skip_state);
         }
@@ -231,6 +237,7 @@ fn detect_bare_skip_call(
     call_expr: &JsCallExpression,
     callee: &AnyJsExpression,
     allow_conditional: bool,
+    model: &SemanticModel,
 ) -> Option<SkipState> {
     // Collect the member names from the callee chain
     let names = collect_callee_names(callee)?;
@@ -306,7 +313,7 @@ fn detect_bare_skip_call(
                 // conditional skips. Any other second argument, such as a callback
                 // in `test.skip(name, () => {})` or `test.skip(name, callback)`, means
                 // a named skipped test.
-                if allow_conditional && is_conditional_skip_overload(call_expr) {
+                if allow_conditional && is_conditional_skip_overload(call_expr, model) {
                     return None;
                 }
                 return Some(SkipState {
@@ -369,15 +376,19 @@ fn is_inside_if_block(call_expr: &JsCallExpression) -> bool {
 }
 
 /// Returns `true` when `function` is passed directly as an argument to a `test` or `it` call,
-/// such as `test("name", async () => {})`, and not to `describe` or `suite`.
+/// such as `test("name", async () => {})`, and not to `describe`, `suite`, `beforeAll` or `afterAll`.
 fn is_test_callback(function: &JsSyntaxNode) -> bool {
     let Some(call_expr) = function
         .ancestors()
         .skip(1)
         .take_while(|node| {
-            node.kind() == JsSyntaxKind::JS_CALL_ARGUMENT_LIST
-                || node.kind() == JsSyntaxKind::JS_CALL_ARGUMENTS
-                || node.kind() == JsSyntaxKind::JS_CALL_EXPRESSION
+            matches!(
+                node.kind(),
+                JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION
+                    | JsSyntaxKind::JS_CALL_ARGUMENT_LIST
+                    | JsSyntaxKind::JS_CALL_ARGUMENTS
+                    | JsSyntaxKind::JS_CALL_EXPRESSION
+            )
         })
         .find_map(JsCallExpression::cast)
     else {
@@ -392,7 +403,7 @@ fn is_test_callback(function: &JsSyntaxNode) -> bool {
     matches!(names.first(), Some((_, root)) if matches!(root.text(), "test" | "it"))
         && !names
             .iter()
-            .any(|(_, name)| matches!(name.text(), "describe" | "suite"))
+            .any(|(_, name)| matches!(name.text(), "describe" | "suite" | "beforeAll" | "afterAll"))
 }
 
 fn annotation_for(name: &str) -> &'static str {
@@ -448,24 +459,62 @@ fn collect_callee_names_rec(
 }
 
 /// Checks if the first argument of a call expression is a string literal or template literal.
-fn is_conditional_skip_overload(call_expr: &JsCallExpression) -> bool {
+fn is_conditional_skip_overload(call_expr: &JsCallExpression, model: &SemanticModel) -> bool {
     let Ok(args) = call_expr.arguments() else {
         return false;
     };
-    let Some(second_arg) = args.args().iter().nth(1) else {
+    let mut args = args.args().iter();
+    let Some(Ok(first_arg)) = args.next() else {
+        return false;
+    };
+    if matches!(first_arg, AnyJsCallArgument::JsSpread(_)) {
+        // `test.skip(...args)` can stand for a named test, so it isn't treated as conditional.
+        return false;
+    }
+    let Some(second_arg) = args.next() else {
         return true;
     };
-    let Ok(second_arg) = second_arg else {
+    let Ok(AnyJsCallArgument::AnyJsExpression(reason)) = second_arg else {
         return false;
     };
-    let Some(expr) = second_arg.as_any_js_expression() else {
+    match reason.omit_parentheses() {
+        AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
+        AnyJsExpression::JsTemplateExpression(_) => true,
+        // A variable holding the reason, unless it refers to a function used as the test callback
+        AnyJsExpression::JsIdentifierExpression(id) => {
+            id.name().is_ok_and(|name| !refers_to_function(&name, model))
+        }
+        _ => false,
+    }
+}
+
+/// Returns `true` when `reference` may hold a function: a function declaration, a variable
+/// initialised with a function, or a binding whose value isn't known locally, such as an import.
+fn refers_to_function(reference: &JsReferenceIdentifier, model: &SemanticModel) -> bool {
+    let Some(binding) = model.binding(reference) else {
+        // An unresolved global, such as a reason defined by the test environment
         return false;
     };
-    matches!(
-        expr.clone().omit_parentheses(),
-        AnyJsExpression::AnyJsLiteralExpression(lit)
-            if lit.as_js_string_literal_expression().is_some()
-    ) || matches!(expr.clone().omit_parentheses(), AnyJsExpression::JsTemplateExpression(_))
+    let Some(declaration) = binding.tree().declaration() else {
+        return true;
+    };
+    match declaration
+        .parent_binding_pattern_declaration()
+        .unwrap_or(declaration)
+    {
+        AnyJsBindingDeclaration::JsVariableDeclarator(declarator) => declarator
+            .initializer()
+            .and_then(|initializer| initializer.expression().ok())
+            .is_none_or(|value| {
+                matches!(
+                    value.omit_parentheses(),
+                    AnyJsExpression::JsArrowFunctionExpression(_)
+                        | AnyJsExpression::JsFunctionExpression(_)
+                )
+            }),
+        AnyJsBindingDeclaration::JsFormalParameter(_) => false,
+        _ => true,
+    }
 }
 
 fn has_string_first_arg(call_expr: &JsCallExpression) -> bool {

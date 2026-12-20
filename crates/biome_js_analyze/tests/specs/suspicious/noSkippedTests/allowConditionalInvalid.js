@@ -44,3 +44,15 @@ describe("skip inside an if in a suite callback", () => {
         it.skip();
     }
 });
+
+function namedCallback() {}
+test.skip(name, namedCallback);
+
+const args = [name, () => {}];
+test.skip(...args);
+
+test.beforeAll(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});

@@ -37,3 +37,14 @@ test("conditional fixme", async () => {
     test.fixme(isFlaky, "Flaky on CI");
 });
 test.skip(({ browserName }) => browserName === "firefox", "Not supported on Firefox");
+
+const webkitReason = "Not supported on WebKit";
+test("reason in a variable", async ({ browserName }) => {
+    test.skip(browserName === "webkit", webkitReason);
+});
+
+test("parenthesised callback", (async () => {
+    if (isLinux) {
+        test.skip();
+    }
+}));

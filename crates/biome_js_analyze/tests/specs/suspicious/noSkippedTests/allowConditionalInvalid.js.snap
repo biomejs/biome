@@ -51,6 +51,18 @@ describe("skip inside an if in a suite callback", () => {
     }
 });
 
+function namedCallback() {}
+test.skip(name, namedCallback);
+
+const args = [name, () => {}];
+test.skip(...args);
+
+test.beforeAll(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});
+
 ```
 
 # Diagnostics
@@ -539,6 +551,88 @@ allowConditionalInvalid.js:44:12 lint/suspicious/noSkippedTests  FIXABLE  ━━
        44 │ + ········it();
     45 45 │       }
     46 46 │   });
+  
+
+```
+
+```
+allowConditionalInvalid.js:49:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    48 │ function namedCallback() {}
+  > 49 │ test.skip(name, namedCallback);
+       │      ^^^^
+    50 │ 
+    51 │ const args = [name, () => {}];
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    47 47 │   
+    48 48 │   function namedCallback() {}
+    49    │ - test.skip(name,·namedCallback);
+       49 │ + test(name,·namedCallback);
+    50 50 │   
+    51 51 │   const args = [name, () => {}];
+  
+
+```
+
+```
+allowConditionalInvalid.js:52:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    51 │ const args = [name, () => {}];
+  > 52 │ test.skip(...args);
+       │      ^^^^
+    53 │ 
+    54 │ test.beforeAll(() => {
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    50 50 │   
+    51 51 │   const args = [name, () => {}];
+    52    │ - test.skip(...args);
+       52 │ + test(...args);
+    53 53 │   
+    54 54 │   test.beforeAll(() => {
+  
+
+```
+
+```
+allowConditionalInvalid.js:56:14 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    54 │ test.beforeAll(() => {
+    55 │     if (isLinux) {
+  > 56 │         test.skip();
+       │              ^^^^
+    57 │     }
+    58 │ });
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    54 54 │   test.beforeAll(() => {
+    55 55 │       if (isLinux) {
+    56    │ - ········test.skip();
+       56 │ + ········test();
+    57 57 │       }
+    58 58 │   });
   
 
 ```
