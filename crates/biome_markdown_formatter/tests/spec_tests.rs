@@ -12,7 +12,7 @@ mod formatter {
 }
 
 #[test]
-fn list_fence_spacing_is_independent_of_line_endings() {
+fn fence_spacing_is_independent_of_line_endings() {
     use biome_markdown_formatter::format_node;
     use biome_markdown_parser::{MarkdownParserOptions, parse_markdown};
 
@@ -30,6 +30,10 @@ fn list_fence_spacing_is_independent_of_line_endings() {
         }
     }
 
+    check(
+        "before\n```bash\necho hey\n```\nafter\n",
+        "before\n\n```bash\necho hey\n```\n\nafter\n",
+    );
     for tight in [
         "- a\n  ```\n  x\n  ```\n- b\n",
         "- outer\n  - s1\n\n  - s2\n  ```\n  z\n  ```\n- next\n",

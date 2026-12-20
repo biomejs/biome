@@ -566,7 +566,8 @@ impl Format<MarkdownFormatContext> for DefaultBlockListFormatter {
                 } else if previous_block.is_fenced_code_block()
                     && !is_leading
                     && !is_trailing
-                    && next_content_block_is_list(&self.node, index + 1, content_count)
+                    && (iter.peek().is_some_and(|(_, next)| next.is_paragraph())
+                        || next_content_block_is_list(&self.node, index + 1, content_count))
                 {
                     // A fenced code block doesn't print its own line
                     // terminator, so the first newline of this run is the
