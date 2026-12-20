@@ -25,3 +25,7 @@ function unconstrained<T>(callback: T) {
 }
 declare const mixedFunction: Function | string;
 mixedFunction();
+type TypedAlias = () => number;
+function aliasedTypedConstraint<T extends TypedAlias>(callback: T) {
+    callback();
+}

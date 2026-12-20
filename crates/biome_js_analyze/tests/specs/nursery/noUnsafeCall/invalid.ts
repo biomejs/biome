@@ -33,3 +33,7 @@ function constrained<T extends Function>(callback: T) {
 function chained<T extends Function, U extends T>(callback: U) {
     callback();
 }
+type ConstraintAlias = Function;
+function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
+    callback();
+}

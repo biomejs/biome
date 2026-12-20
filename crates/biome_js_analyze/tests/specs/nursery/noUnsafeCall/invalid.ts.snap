@@ -39,6 +39,10 @@ function constrained<T extends Function>(callback: T) {
 function chained<T extends Function, U extends T>(callback: U) {
     callback();
 }
+type ConstraintAlias = Function;
+function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
+    callback();
+}
 
 ```
 
@@ -452,7 +456,28 @@ invalid.ts:34:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
   > 34 │     callback();
        │     ^^^^^^^^
     35 │ }
-    36 │ 
+    36 │ type ConstraintAlias = Function;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:38:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    36 │ type ConstraintAlias = Function;
+    37 │ function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
+  > 38 │     callback();
+       │     ^^^^^^^^
+    39 │ }
+    40 │ 
   
   i TypeScript cannot check that the value accepts these arguments or returns the expected type.
   
