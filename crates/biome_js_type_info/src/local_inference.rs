@@ -10,8 +10,8 @@ use biome_js_syntax::{
     AnyJsArrayBindingPatternElement, AnyJsArrayElement, AnyJsArrowFunctionParameters,
     AnyJsAssignmentPattern, AnyJsBinding, AnyJsBindingPattern, AnyJsCallArgument, AnyJsClassMember,
     AnyJsClassMemberName, AnyJsConstructorParameter, AnyJsDeclaration, AnyJsDeclarationClause,
-    AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsFormalParameter, AnyJsFunction,
-    AnyJsFunctionBody, AnyJsLiteralExpression, AnyJsName, AnyJsObjectBindingPatternMember,
+    AnyJsExportDefaultDeclaration, AnyJsExpression, AnyJsFormalParameter, AnyJsFunctionBody,
+    AnyJsFunctionBoundary, AnyJsLiteralExpression, AnyJsName, AnyJsObjectBindingPatternMember,
     AnyJsObjectMember, AnyJsObjectMemberName, AnyJsParameter, AnyJsTemplateElement,
     AnyTsModuleName, AnyTsName, AnyTsReturnType, AnyTsTupleTypeElement, AnyTsType, AnyTsTypeMember,
     AnyTsTypePredicateParameterName, ClassMemberName, JsArrayBindingPattern, JsArrayExpression,
@@ -3644,7 +3644,7 @@ fn type_from_function_body(
 ) -> TypeData {
     let mut return_types: Vec<_> = body
         .syntax()
-        .pruned_descendents(|node| !AnyJsFunction::can_cast(node.kind()))
+        .pruned_descendents(|node| !AnyJsFunctionBoundary::can_cast(node.kind()))
         .filter_map(JsReturnStatement::cast)
         .map(|return_statement| {
             return_statement.argument().map_or(
