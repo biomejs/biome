@@ -7182,6 +7182,12 @@
 		},
 		"NoSkippedTestsOptions": {
 			"type": "object",
+			"properties": {
+				"allowConditional": {
+					"description": "Allow skipping a test from inside its body when the skip depends on a condition:\n`test.skip()` and `test.fixme()` inside an `if` block, and `test.skip(condition)`.\nDisabled by default.",
+					"type": ["boolean", "null"]
+				}
+			},
 			"additionalProperties": false
 		},
 		"NoSolidDestructuredPropsConfiguration": {

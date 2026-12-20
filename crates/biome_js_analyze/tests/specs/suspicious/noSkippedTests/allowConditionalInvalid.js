@@ -1,0 +1,29 @@
+/* should generate diagnostics */
+test.skip("skipped test", () => {});
+it.skip("skipped test", () => {});
+describe.skip("skipped suite", () => {});
+xit("skipped test", () => {});
+test["skip"]("bracket notation", async () => {});
+
+test("bare skip outside if", async () => {
+    test.skip();
+});
+
+test("skip in the condition of an if", async () => {
+    if (test.skip()) {
+    }
+});
+
+test("skip in a function declared inside an if", async () => {
+    if (isLinux) {
+        const skipLater = () => {
+            test.skip();
+        };
+    }
+});
+
+test.describe.skip("skipped suite", () => {});
+test("skipped step", async () => {
+    await test.step.skip("skipped step", async () => {});
+});
+describe.skip(isLinux);

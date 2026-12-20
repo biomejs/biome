@@ -1,0 +1,38 @@
+/* should not generate diagnostics */
+test("skip inside if", async () => {
+    if (!process.env.CI) {
+        test.skip();
+    }
+});
+
+test("fixme inside else", async () => {
+    if (isLinux) {
+        doSomething();
+    } else {
+        test.fixme();
+    }
+});
+
+test("skip inside nested block of if", async () => {
+    if (isWindows) {
+        for (const item of items) {
+            it.skip();
+        }
+    }
+});
+
+test("conditional skip", async ({ browserName }) => {
+    test.skip(browserName === "firefox");
+});
+
+test("conditional skip with reason", async ({ browserName }) => {
+    test.skip(browserName === "webkit", "Not supported on WebKit");
+});
+
+it("conditional it.skip", async () => {
+    it.skip(isMobile);
+});
+
+test("conditional fixme", async () => {
+    test.fixme(isFlaky, "Flaky on CI");
+});

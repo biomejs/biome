@@ -5,11 +5,12 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression};
-use biome_rowan::{AstSeparatedList, BatchMutationExt, TextRange};
+use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIfStatement};
+use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
 use biome_rule_options::no_skipped_tests::NoSkippedTestsOptions;
 
 use crate::JsRuleAction;
+use crate::ast_utils::is_function_boundary;
 
 declare_lint_rule! {
     /// Disallow disabled tests.
@@ -48,6 +49,45 @@ declare_lint_rule! {
     /// ```js
     /// test.only("test", () => {});
     /// test("test", () => {});
+    /// ```
+    ///
+    /// ## Options
+    ///
+    /// The rule provides the option described below.
+    ///
+    /// ### allowConditional
+    ///
+    /// When set to `true`, the rule allows a test to skip itself from inside its body when the
+    /// skip depends on a condition. This covers `test.skip()` and `test.fixme()` (or `it.skip()`
+    /// and `it.fixme()`) inside an `if` block, and `test.skip(condition)` with an optional
+    /// reason as the second argument.
+    ///
+    /// The rule still reports every other skipped test, including `describe.skip(condition)`.
+    ///
+    /// Default: `false`
+    ///
+    /// ```json,options
+    /// {
+    ///     "options": {
+    ///         "allowConditional": true
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// ```js,use_options
+    /// test("runs everywhere except Firefox", async ({ browserName }) => {
+    ///     test.skip(browserName === "firefox", "Not supported on Firefox");
+    /// });
+    ///
+    /// test("runs only on CI", async () => {
+    ///     if (!process.env.CI) {
+    ///         test.skip();
+    ///     }
+    /// });
+    /// ```
+    ///
+    /// ```js,expect_diagnostic,use_options
+    /// test.skip("test", () => {});
     /// ```
     ///
     pub NoSkippedTests {
@@ -99,7 +139,9 @@ impl Rule for NoSkippedTests {
 
         // Path 2: Bare skip/fixme calls (e.g., test.skip() or test.fixme() with 0 args),
         // bracket notation (test["skip"]), and Playwright describe/step patterns
-        if let Some(skip_state) = detect_bare_skip_call(node, &callee) {
+        if let Some(skip_state) =
+            detect_bare_skip_call(node, &callee, ctx.options().allow_conditional())
+        {
             return Some(skip_state);
         }
 
@@ -182,9 +224,13 @@ pub struct SkipState {
 /// - `test.describe.skip(...)`, `test.describe.fixme(...)`
 /// - `test.describe.parallel.skip(...)`, `test.describe.serial.skip(...)`
 /// - `test.step.skip(...)`, `test.step.fixme(...)`
+///
+/// When `allow_conditional` is `true`, a 0-arg `test`/`it` skip inside an `if` block and a
+/// 1-2 arg conditional `test`/`it` skip aren't reported.
 fn detect_bare_skip_call(
     call_expr: &JsCallExpression,
     callee: &AnyJsExpression,
+    allow_conditional: bool,
 ) -> Option<SkipState> {
     // Collect the member names from the callee chain
     let names = collect_callee_names(callee)?;
@@ -246,6 +292,9 @@ fn detect_bare_skip_call(
             }
             // 0-arg bare skip/fixme
             if arg_count == 0 {
+                if allow_conditional && is_inside_if_block(call_expr) {
+                    return None;
+                }
                 return Some(SkipState {
                     range: name_range,
                     annotation,
@@ -253,6 +302,9 @@ fn detect_bare_skip_call(
             }
             // 1-2 arg conditional skip
             if (arg_count == 1 || arg_count == 2) && !has_string_first_arg(call_expr) {
+                if allow_conditional {
+                    return None;
+                }
                 return Some(SkipState {
                     range: name_range,
                     annotation,
@@ -286,6 +338,26 @@ fn detect_bare_skip_call(
         range: name_range,
         annotation,
     })
+}
+
+/// Returns `true` if the call is in the consequent or the `else` branch of an `if` statement
+/// within the same function. A call in the condition of the `if` statement doesn't count.
+fn is_inside_if_block(call_expr: &JsCallExpression) -> bool {
+    let mut child = call_expr.syntax().clone();
+    for ancestor in call_expr.syntax().ancestors().skip(1) {
+        if is_function_boundary(ancestor.kind()) {
+            return false;
+        }
+        if let Some(if_statement) = JsIfStatement::cast_ref(&ancestor)
+            && if_statement
+                .test()
+                .is_ok_and(|test| test.syntax() != &child)
+        {
+            return true;
+        }
+        child = ancestor;
+    }
+    false
 }
 
 fn annotation_for(name: &str) -> &'static str {

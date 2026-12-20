@@ -15312,7 +15312,14 @@ export interface NoShadowOptions {
 }
 export type NoShadowRestrictedNamesOptions = {};
 export type NoShorthandPropertyOverridesOptions = {};
-export type NoSkippedTestsOptions = {};
+export interface NoSkippedTestsOptions {
+	/**
+	 * Allow skipping a test from inside its body when the skip depends on a condition:
+	 * `test.skip()` and `test.fixme()` inside an `if` block, and `test.skip(condition)`.
+	 * Disabled by default.
+	 */
+	allowConditional?: boolean;
+}
 export type NoSparseArrayOptions = {};
 export type NoSuspiciousSemicolonInJsxOptions = {};
 export type NoTemplateCurlyInStringOptions = {};
